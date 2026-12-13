@@ -26,7 +26,7 @@ page.on('requestfailed', (r) => bad.push(`요청 실패 ${r.url()} ${r.failure()
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
 
-await page.goto(origin + BASE, { waitUntil: 'networkidle' });
+await page.goto(origin + BASE + '?check=input', { waitUntil: 'networkidle' });
 await page.waitForFunction(() => window.__agp);
 const snap = () => page.evaluate(() => window.__agp.snapshot());
 
@@ -89,8 +89,8 @@ check('창 포커스를 잃으면 눌림 해제', s.input.steer === 0 && s.point
 await touch('touchEnd', [p1]);
 
 // 버튼 크기
-const sizes = await page.$$eval('button', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-check('모든 버튼 최소 48 CSS px', sizes.every((v) => v >= 48), sizes.map(Math.round).join(','));
+const sizes = await page.$$eval('button', (bs) => bs.filter((b) => b.offsetParent !== null).map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+check('보이는 모든 버튼 최소 48 CSS px', sizes.every((v) => v >= 48), sizes.map(Math.round).join(','));
 
 // 세로 전환 → 정지 + 안내, 가로 복귀 후에도 정지 유지
 await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
@@ -220,7 +220,7 @@ const pp = await pctx.newPage();
 const pErrors = [];
 pp.on('console', (m) => { if (m.type() === 'error') pErrors.push(m.text()); });
 pp.on('pageerror', (e) => pErrors.push(String(e)));
-await pp.goto(origin + BASE, { waitUntil: 'networkidle' });
+await pp.goto(origin + BASE + '?check=input', { waitUntil: 'networkidle' });
 await pp.waitForFunction(() => window.__agp);
 const psnap = () => pp.evaluate(() => window.__agp.snapshot());
 let q = await psnap();

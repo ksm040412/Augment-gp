@@ -24,3 +24,4 @@ button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
 #rotate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(15, 27, 42, 0.96); text-align: center; font-size: 20px; line-height: 1.6; }
 #rotate[hidden] { display: none; }
+body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only="drive"] { display: none; }

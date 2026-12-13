@@ -29,10 +29,12 @@ test('모든 경로가 상대 경로다 (하위 경로 배포 대비)', () => {
   }
 });
 
-test('0단계 범위: 서버 연결, 저장, DRS 코드가 없다', () => {
+test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 ./data/ 상대 경로만', () => {
   for (const f of shipped) {
     const s = read(f);
-    assert.doesNotMatch(s, /WebSocket|fetch\(|XMLHttpRequest|localStorage/, f);
+    assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB/, f);
+    // fetch 는 같은 저장소 안의 상대 경로 데이터 파일만 허용
+    for (const m of s.matchAll(/fetch\(\s*([^,)]+)/g)) assert.match(m[1], /^['"]\.\/data\/[\w.-]+\.json['"]$/, `${f}: ${m[1]}`);
     assert.doesNotMatch(s, /\bDRS\b|['"]Space['"]\s*:/, f);
   }
 });
@@ -42,4 +44,17 @@ test('index.html 에 빈 favicon(또는 상대 경로 로컬 아이콘)이 지�
   const m = read('index.html').match(/<link[^>]+rel="icon"[^>]+href="([^"]+)"/);
   assert.ok(m, 'favicon link 없음');
   assert.ok(m[1] === 'data:,' || m[1].startsWith('./'), m[1]);
+});
+
+test('1-1 범위: AI·증강 코드가 아직 없다', () => {
+  for (const f of shipped) {
+    if (!f.startsWith('js/')) continue;
+    assert.doesNotMatch(read(f), /augments\.json|createAI|aiDriver/, f);
+  }
+});
+
+test('data/tracks.json: 하버 링이 있고 단위는 m', () => {
+  const d = JSON.parse(read('data/tracks.json'));
+  assert.equal(d.unit, 'm');
+  assert.ok(d.tracks['harbor-ring'].controlPoints.length >= 10);
 });

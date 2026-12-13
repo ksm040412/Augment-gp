@@ -1,10 +1,11 @@
 // 운전 입력 한 칸 (PRD 11쪽 '운전 입력').
 // 차량 ID, 물리 계산 순번(tick), 입력 순번(seq), 조향 -1~1, 가속·제동 0~1.
+// recover: 1이면 이번 계산에서 막힘 복구 요청 (제안: 재현할 수 있도록 입력에 포함).
 // kind: 'set'  = 이번 계산에 쓸 새 값
 //       'hold' = 새 입력이 없으니 이전 값을 그대로 쓴다 (입력 없음과 이전 입력 유지를 구분)
 const clamp = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 
-export function makeInputFrame({ carId, tick, seq, steer, throttle, brake }) {
+export function makeInputFrame({ carId, tick, seq, steer, throttle, brake, recover = 0 }) {
   return Object.freeze({
     kind: 'set',
     carId: String(carId),
@@ -13,6 +14,7 @@ export function makeInputFrame({ carId, tick, seq, steer, throttle, brake }) {
     steer: clamp(steer, -1, 1),
     throttle: clamp(throttle, 0, 1),
     brake: clamp(brake, 0, 1),
+    recover: recover ? 1 : 0,
   });
 }
 
