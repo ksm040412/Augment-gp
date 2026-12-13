@@ -217,6 +217,76 @@ await A.context.close();
   await C.context.close();
 }
 
+// ---- [v0.1.2 검토1] 조절 패널이 열린 동안에는 경기를 재개할 수 없다 (자동 가속 켬 상태)
+{
+  const D = await open({ ...devices['iPad Pro 11 landscape'] });
+  await D.page.keyboard.down('KeyW');
+  await D.page.waitForTimeout(800);
+  await D.page.keyboard.up('KeyW');
+  await D.page.locator('#tune').tap();
+  await D.page.locator('#auto-accel').tap();
+  const before = (await D.snap()).drive;
+  await D.page.keyboard.press('Escape');
+  await D.page.waitForTimeout(300);
+  await D.page.locator('#pause').tap();
+  await D.page.waitForTimeout(300);
+  await D.page.locator('.row[data-key="gripScale"] [data-dir="1"]').tap();
+  await D.page.keyboard.press('Escape');
+  await D.page.waitForTimeout(500);
+  let d = await D.snap();
+  const same = d.drive.tick === before.tick && d.drive.x === before.x && d.drive.y === before.y && d.drive.speed === before.speed && d.drive.time === before.time;
+  check('[검토1] 패널 열림 + 자동 가속: Esc·⏸재개를 눌러도 정지 유지, 위치·속도·경기 시간 그대로', d.paused && d.panelOpen && d.autoAccel && same,
+    `정지 ${d.paused}, 계산 ${before.tick}→${d.drive.tick}, 속도 ${before.speed.toFixed(2)}→${d.drive.speed.toFixed(2)}`);
+  await D.page.locator('#tune-close').tap();
+  await D.page.waitForTimeout(400);
+  d = await D.snap();
+  check('[검토1] 패널을 닫아도 직접 재개 전까지 정지 유지', d.paused && !d.panelOpen && d.drive.tick === before.tick);
+  await D.page.keyboard.press('Escape');
+  await D.page.waitForTimeout(500);
+  d = await D.snap();
+  check('[검토1] 닫은 뒤 Esc로 재개하면 자동 가속으로 다시 달린다', !d.paused && d.drive.tick > before.tick && d.drive.speed > before.speed);
+  await D.page.locator('#tune').tap();
+  await D.page.waitForTimeout(100);
+  const t1 = (await D.snap()).drive.tick;
+  await D.page.locator('#tune').tap(); // ⚙ 조절을 다시 눌러 닫기
+  await D.page.locator('#pause').tap();
+  await D.page.waitForTimeout(300);
+  d = await D.snap();
+  check('[검토1] ⚙ 버튼으로 닫고 ▶ 재개하면 정상 진행', !d.paused && !d.panelOpen && d.drive.tick > t1);
+  check('[검토1] 콘솔 오류 0건', D.errors.length === 0, D.errors.join(' | '));
+  await D.context.close();
+}
+
+// ---- [v0.1.2 검토2] 복구 직후 첫 화면부터 차가 화면 안에 보인다 (1194×834, 고정형·회전형)
+for (const mode of ['fixed', 'rotate']) {
+  const E = await open({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  if (mode === 'rotate') await E.page.keyboard.press('KeyC');
+  await E.page.keyboard.down('KeyW');
+  // 체크포인트 1번 직전까지 달린다 (체크포인트 간격 약 144m, 출발 20m 뒤)
+  await E.page.waitForFunction(() => { const d = window.__agp.snapshot().drive; return d.started && d.s > 120; }, null, { timeout: 15000 });
+  const r = await E.page.evaluate(async () => {
+    const cam = await import('./js/render/camera.js');
+    const out = [];
+    const rec0 = window.__agp.snapshot().drive.recoveries;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+    // 이후 화면 40장 동안 그려진 카메라로 차 중심의 화면 위치를 잰다
+    for (let i = 0; i < 40; i++) {
+      await new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+      const s = window.__agp.snapshot();
+      if (s.drive.recoveries === rec0) continue;
+      const m = cam.cameraMatrix({ ...s.camera }, innerWidth, innerHeight);
+      const p = cam.worldToScreen(m, s.drive.x, s.drive.y);
+      out.push(p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight);
+    }
+    return { frames: out.length, off: out.filter((v) => !v).length, mode: window.__agp.snapshot().camera.mode };
+  });
+  await E.page.keyboard.up('KeyW');
+  const snaps = (await E.snap()).cameraSnaps;
+  check(`[검토2] ${mode === 'fixed' ? '고정형' : '회전형'}: 주행·카메라 전환 중에는 카메라를 바로 옮기지 않고, 복구 1회에 1번만`, snaps === 1, `${snaps}회`);
+  check(`[검토2] ${mode === 'fixed' ? '트랙 고정형' : '진행 방향 회전형'}: 복구 직후 화면 이탈 0프레임`, r.mode === mode && r.frames > 30 && r.off === 0, `${r.frames}장 중 이탈 ${r.off}장`);
+  await E.context.close();
+}
+
 // ---- 사지방 PC 크기, 키보드로 한 바퀴 일부 주행
 const P = await open({ viewport: { width: 1366, height: 768 } });
 await P.page.keyboard.down('KeyW');
