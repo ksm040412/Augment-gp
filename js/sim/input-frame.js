@@ -2,7 +2,8 @@
 // 차량 ID, 물리 계산 순번(tick), 입력 순번(seq), 조향 -1~1, 가속·제동 0~1.
 // recover: 1이면 이번 계산에서 막힘 복구 요청 (제안: 재현할 수 있도록 입력에 포함).
 // kind: 'set'  = 이번 계산에 쓸 새 값
-//       'hold' = 새 입력이 없으니 이전 값을 그대로 쓴다 (입력 없음과 이전 입력 유지를 구분)
+//       'hold' = 새 입력이 없으니 이전 조향·가속·제동을 그대로 쓴다 (입력 없음과 이전 입력 유지를 구분).
+//                복구(recover) 같은 일회성 명령은 hold 로 반복되지 않는다.
 const clamp = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 
 export function makeInputFrame({ carId, tick, seq, steer, throttle, brake, recover = 0 }) {

@@ -7,7 +7,8 @@ import { project, poseAt, deltaS, wrapS } from './track.js';
 const START_BEHIND = 20; // 결승선 20m 뒤에서 출발 (제안)
 
 export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' } = {}) {
-  const start = poseAt(track, track.length - START_BEHIND);
+  const startS = track.length - START_BEHIND;
+  const start = poseAt(track, startS);
   const car = createCar(start);
   const p = project(track, car.x, car.y);
   return {
@@ -32,6 +33,14 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' 
     stuck: 0,
     recoveries: 0,
     lastSeq: 0,
+    // 유효 진행 거리: 매 계산의 중심선 이동량(뒤로 가면 −)을 더한 값. 랩 경계를 넘어도 끊기지 않는다.
+    dist: 0,
+    // 복구 기준점: 마지막 정상 체크포인트(출발 전에는 출발 위치)와 그때의 진행 거리
+    anchorS: startS,
+    anchorDist: 0,
+    anchorBehind: 0,      // 기준점보다 얼마나 뒤에 놓을지 (출발 위치는 0, 체크포인트는 15m)
+    // hold 프레임이 오면 쓸 마지막 운전 입력 (일회성 명령 recover 는 저장하지 않는다)
+    held: { steer: 0, throttle: 0, brake: 0 },
   };
 }
 
@@ -40,10 +49,12 @@ function surfaceOf(lateral, halfWidth) {
 }
 
 // 최근 정상 체크포인트 뒤에서 정지 상태로 다시 시작. 진행 거리는 얻지 않는다 [PRD 3쪽].
+// 이미 그보다 뒤에 있으면(후진·역주행) 지금 진행 거리 그대로 중심선 위에 놓는다 → 복구로 앞으로 가지 않는다.
 export function recover(session) {
   const { track } = session;
-  const baseS = session.lastCp >= 0 ? track.checkpoints[session.lastCp] : track.length - START_BEHIND + RECOVERY.behindCheckpoint;
-  const pose = poseAt(track, baseS - RECOVERY.behindCheckpoint);
+  const offsetNow = session.dist - session.anchorDist; // 기준점 대비 지금 위치(뒤면 −)
+  const offset = Math.min(-session.anchorBehind, offsetNow);
+  const pose = poseAt(track, session.anchorS + offset);
   Object.assign(session.car, { x: pose.x, y: pose.y, heading: pose.heading, vx: 0, vy: 0, steer: 0, reverseHold: 0 });
   const p = project(track, pose.x, pose.y, pose.index);
   session.index = p.index;
@@ -51,6 +62,7 @@ export function recover(session) {
   session.lateral = p.lateral;
   session.halfWidth = p.halfWidth;
   session.surface = surfaceOf(p.lateral, p.halfWidth);
+  session.dist = session.anchorDist + offset;
   session.stuck = 0;
   session.wallContact = Infinity;
   session.recoveries += 1;
@@ -81,18 +93,29 @@ function crossCheckpoints(session, sPrev, sNow) {
   }
   session.lastCp = session.nextCp;
   session.nextCp = (session.nextCp + 1) % track.checkpoints.length;
+  session.anchorS = track.checkpoints[session.lastCp];
+  session.anchorDist = session.dist - ds + before; // 체크포인트를 지난 순간의 진행 거리
+  session.anchorBehind = RECOVERY.behindCheckpoint;
 }
 
-// frame: makeInputFrame 결과 (steer, throttle, brake, recover)
+// frame: makeInputFrame 결과 (kind 'set': steer, throttle, brake, recover)
+//        또는 makeHoldFrame 결과 (kind 'hold': 이전 운전 입력 유지, 일회성 명령은 없음)
 export function stepSession(session, frame) {
   const { track, car, params } = session;
   session.tick += 1;
   session.time = session.tick * DT;
   session.lastSeq = frame.seq ?? session.lastSeq;
 
-  if (frame.recover) { recover(session); return session; }
+  let drive;
+  if (frame.kind === 'hold') {
+    drive = session.held;
+  } else {
+    drive = { steer: frame.steer, throttle: frame.throttle, brake: frame.brake };
+    session.held = drive;
+    if (frame.recover) { recover(session); return session; }
+  }
 
-  stepCar(car, frame, params, session.surface, DT);
+  stepCar(car, drive, params, session.surface, DT);
 
   // 위치 → 중심선 투영
   const sPrev = session.s;
@@ -126,6 +149,7 @@ export function stepSession(session, frame) {
   session.lateral = p.lateral;
   session.halfWidth = p.halfWidth;
   session.surface = surfaceOf(p.lateral, p.halfWidth);
+  session.dist += deltaS(track, sPrev, session.s);
   crossCheckpoints(session, sPrev, session.s);
 
   // 막힘 자동 복구 (제안): 잔디 위이거나 0.5초 안에 벽에 닿았고, 거의 멈춘 채 3초
@@ -145,7 +169,7 @@ export function sessionView(session) {
     lapTime: session.started ? session.time - session.lapStart : 0,
     lastLap: session.lastLap, bestLap: session.bestLap,
     s: session.s, lateral: session.lateral, nextCp: session.nextCp, lastCp: session.lastCp,
-    recoveries: session.recoveries, tick: session.tick, time: session.time,
+    recoveries: session.recoveries, tick: session.tick, time: session.time, dist: session.dist,
     progress: wrapS(session.track, session.s) / session.track.length,
   };
 }
