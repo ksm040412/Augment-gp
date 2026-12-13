@@ -15,7 +15,7 @@
 
 ## 실행 방식 (설치·빌드·외부 CDN 없음)
 - HTML, CSS, 순수 JavaScript ES 모듈, Canvas 2D만 쓴다. `npm install`이나 빌드 없이 `index.html`을 열면 실행된다.
-- 모든 경로는 상대 경로(`./js/...`)로 쓴다. GitHub Pages 하위 경로(`/augment-gp/`)에서 열린다.
+- 모든 경로는 상대 경로(`./js/...`)로 쓴다. GitHub Pages 하위 경로(`/Augment-gp/`)에서 열린다.
 - 외부 주소(http, https, CDN)를 배포 파일에 넣지 않는다. `tests/static.test.mjs`가 검사한다.
 - 브라우저 저장 키는 반드시 `augment-gp.`로 시작한다. 같은 github.io 주소의 다른 게임과 저장 공간을 함께 쓰기 때문이다. 다른 키를 읽거나 지우지 않는다. `localStorage.clear()`는 금지다.
 
@@ -66,6 +66,6 @@
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
 | `npm run test:browser` | Chromium 브라우저 검사. playwright가 있는 환경에서 실행 |
 | `npm run check:prd` | PDF와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
-| `npm run serve` | http://localhost:8123/augment-gp/ 로 하위 경로 실행 |
+| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다.

@@ -16,7 +16,7 @@ PRD 8~11쪽 기준으로 새 저장소의 뼈대를 만든다. 캔버스에 버�
 | PDF와 docs/PRD.md의 범위 기호·표·음수·쪽 번호 일치 | **통과** (`npm run check:prd`, 13쪽 모두 일치) |
 | 캔버스에 버전과 입력값 표시 | **통과** (Chromium 화면 확인) |
 | 왼손 조향 + 오른손 가속 동시 누름 → 한쪽만 떼도 다른 쪽 유지 | **통과** (단위 검사 + Chromium 터치 이벤트) |
-| 하위 경로(`/augment-gp/`)에서 상대 경로로 모든 파일 로딩, 외부 요청 0건 | **통과** (Chromium) |
+| 하위 경로(`/Augment-gp/`)에서 상대 경로로 모든 파일 로딩, 외부 요청 0건 | **통과** (Chromium) |
 | 설치·빌드·외부 CDN 없음 | **통과** (정적 검사) |
 | 양쪽 기기에서 같은 버전과 입력 반응 확인 (PRD 10쪽 0단계 통과 조건) | **미확인**: 사용자가 실기기에서 확인해야 함 |
 
@@ -51,6 +51,9 @@ PRD 8~11쪽 기준으로 새 저장소의 뼈대를 만든다. 캔버스에 버�
 - 화면 해상도 배율 상한은 2배다. 성능을 위해서다.
 - 0단계 확인 화면 배치와 '테스트 다시' 버튼은 개발용이다. 1단계 이후 정식 화면으로 바뀐다.
 
+### 저장소 이름
+- 실제 저장소 이름은 `ksm040412/Augment-gp`(대문자 A)다. PRD 1쪽의 권장명은 augment-gp지만 주소와 검사는 실제 이름에 맞춘다. 게임 코드는 상대 경로만 써서 이름과 상관없이 동작한다.
+
 ### 미검증 항목
 - M1 iPad Safari 실기기: 멀티터치, 확대·스크롤 차단, 길게 누르기 메뉴 차단, 회전 시 정지
 - 사지방 PC Chrome·Edge 실기기: 키보드 입력, 사지방에서 github.io 접속 가능 여부
@@ -67,7 +70,7 @@ PRD 8~11쪽 기준으로 새 저장소의 뼈대를 만든다. 캔버스에 버�
 Claude는 병합하거나 배포 설정을 바꾸지 않는다. 아래는 사용자가 아이패드에서 하는 순서다.
 
 **1. 병합 요청 만들기**
-1. Safari에서 `github.com/ksm040412/augment-gp`를 연다.
+1. Safari에서 `github.com/ksm040412/Augment-gp`를 연다.
 2. 위쪽 노란 안내의 **Compare & pull request**를 누른다. 안내가 없으면 **Pull requests** → **New pull request**를 누르고, compare에서 `claude/affectionate-newton-v8yrzf`를 고른다.
 3. **Create pull request**를 누른다.
 4. **Merge pull request** → **Confirm merge**를 누른다.
@@ -76,7 +79,9 @@ Claude는 병합하거나 배포 설정을 바꾸지 않는다. 아래는 사용
 1. 저장소 위쪽 **Settings**를 누른다.
 2. 왼쪽 메뉴에서 **Pages**를 누른다.
 3. Source는 **Deploy from a branch**, Branch는 **main**과 **/(root)**를 고르고 **Save**를 누른다.
-4. 1~2분 뒤 같은 화면 위쪽에 주소가 나온다: `https://ksm040412.github.io/augment-gp/`
+4. 1~2분 뒤 같은 화면 위쪽에 주소가 나온다: `https://ksm040412.github.io/Augment-gp/`
+   - 저장소 이름이 대문자 A로 시작하므로 주소도 **Augment-gp**로 쓴다. 소문자로 쓰면 열리지 않을 수 있다.
+   - 2026-12-13 확인: 이 저장소는 Pages가 이미 켜져 있다. Settings → Pages에서 Branch가 main, /(root)인지만 확인한다.
 
 **3. 실기기 확인 (iPad와 사지방 PC 각각)**
 1. 위 주소를 연다. 화면 위쪽에 **v0.0.1 · 0단계 · 입력 확인**이 보이는지 본다.

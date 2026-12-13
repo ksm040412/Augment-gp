@@ -1,12 +1,12 @@
-// 개발용 정적 서버. 저장소를 GitHub Pages처럼 하위 경로(/augment-gp/)에서 연다.
-// 사용법: node tools/serve.mjs [포트]   → http://localhost:8123/augment-gp/
+// 개발용 정적 서버. 저장소를 GitHub Pages처럼 하위 경로(/Augment-gp/)에서 연다.
+// 사용법: node tools/serve.mjs [포트]   → http://localhost:8123/Augment-gp/
 // 하위 경로 밖(/)의 요청은 404로 돌려서, 절대 경로를 쓴 파일이 있으면 바로 드러나게 한다.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const BASE = '/augment-gp/';
+export const BASE = '/Augment-gp/';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
