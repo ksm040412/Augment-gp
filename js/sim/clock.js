@@ -3,9 +3,14 @@
 // 계산 한 번마다 tick 이 1씩 오르고, onStep(tick) 이 그 tick 으로 한 번씩 불린다.
 // 예: 60Hz에서 35ms가 지나면 onStep(1), onStep(2) 순서로 불린다 (같은 tick 이 두 번 나오지 않는다).
 // 숨긴 탭에서 돌아왔을 때 밀린 시간을 따라잡지 않도록 한 번에 최대 maxSteps까지만 계산하고 나머지는 버린다.
+// 부동소수점 경계 보정: 누적 시간을 'ms'가 아니라 '계산 몇 번 분량'으로 센다.
+// 33.333…ms(30FPS) 두 번과 16.666…ms(60FPS) 네 번이 같은 시각인데도
+// 0.9999999 처럼 경계 바로 아래로 떨어져 계산 순번이 1 어긋나는 일을 막는다 (Codex 검토 4).
+const EDGE_EPS = 1e-6; // 계산 1회의 백만분의 1 (약 17나노초) 이내면 경계에 닿은 것으로 본다
+
 export function createFixedClock({ hz = 60, maxSteps = 5 } = {}) {
   const stepMs = 1000 / hz;
-  let acc = 0;
+  let acc = 0; // 단위: 계산 횟수 (1 = stepMs)
   let tick = 0;
 
   return {
@@ -15,9 +20,10 @@ export function createFixedClock({ hz = 60, maxSteps = 5 } = {}) {
     },
     advance(elapsedMs, onStep) {
       if (!(elapsedMs > 0)) return 0;
-      acc += elapsedMs;
-      let steps = Math.floor(acc / stepMs);
-      acc -= steps * stepMs;
+      acc += (elapsedMs * hz) / 1000;
+      let steps = Math.floor(acc + EDGE_EPS);
+      acc -= steps;
+      if (acc < 0) acc = 0; // 경계 보정으로 생긴 아주 작은 음수 제거
       if (steps > maxSteps) {
         steps = maxSteps;
         acc = 0; // 밀린 시간은 버린다
