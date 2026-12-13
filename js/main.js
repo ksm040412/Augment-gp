@@ -62,7 +62,9 @@ function refreshInput() {
 }
 
 // 탭 이탈·회전·취소: 모든 눌림을 비우고, 진행 중인 멀티터치 검사도 처음부터.
+// 아직 계산되지 않은 복구 요청도 버린다 (탭 복귀 뒤 예전 요청이 실행되지 않게, Codex 검토 5).
 function clearAll() {
+  pendingRecover = false;
   touch.clearAll();
   keys.clearAll();
   if (!touchTest.done) touchTest.reset();
@@ -71,6 +73,7 @@ function clearAll() {
 
 function setPaused(p) {
   paused = p;
+  pendingRecover = false; // 정지·재개 사이에 남은 복구 요청은 버린다
   clock.resetAccumulator();
   pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
   pauseBtn.setAttribute('aria-pressed', String(paused));

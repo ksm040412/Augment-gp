@@ -25,6 +25,11 @@ console.log(`  250→100km/h 제동 ${timeUntil(250, { steer: 0, throttle: 0, br
 const g1 = createCar({ x: 0, y: 0, heading: 0 }); g1.vx = 200 / 3.6;
 for (let i = 0; i < 60; i++) stepCar(g1, go, P, 'grass', DT);
 console.log(`  잔디: 200km/h에서 가속 유지 1초 뒤 ${kmh(forwardSpeed(g1)).toFixed(0)}km/h`);
+const g2 = createCar({ x: 0, y: 0, heading: 0 });
+for (let i = 0; i < 180; i++) stepCar(g2, go, P, 'grass', DT);
+const g3 = createCar({ x: 0, y: 0, heading: 0 });
+for (let i = 0; i < 180; i++) stepCar(g3, { steer: 0, throttle: 0, brake: 1 }, P, 'grass', DT);
+console.log(`  잔디 정지에서 3초: 가속 ${g2.x.toFixed(1)}m 전진, 브레이크(후진) ${(-g3.x).toFixed(1)}m 후진, 가속 유지 최고 ${kmh(forwardSpeed(g2)).toFixed(0)}km/h`);
 
 const def = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring'];
 const track = buildTrack(def);

@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildTrack, poseAt, project } from '../js/sim/track.js';
+import { buildTrack, poseAt, project, deltaS } from '../js/sim/track.js';
 import { createCar, stepCar, forwardSpeed } from '../js/sim/car.js';
 import { createSession, stepSession, sessionView } from '../js/sim/session.js';
-import { makeInputFrame } from '../js/sim/input-frame.js';
+import { makeInputFrame, makeHoldFrame } from '../js/sim/input-frame.js';
 import { DEFAULT_CAR as P, DT, CAR_SIZE, RECOVERY } from '../js/sim/params.js';
 import { createTestDriver } from './helpers/driver.mjs';
 
@@ -286,4 +286,214 @@ test('[11쪽] 기록된 입력으로 화면 없이 한 바퀴를 재현하면 �
   assert.deepEqual(sessionView(b), sessionView(a));
   assert.deepEqual(b.lapTimes, a.lapTimes);
   assert.deepEqual({ ...b.car }, { ...a.car });
+});
+
+// ===== Codex v0.1.0 검토 회귀 검사 =====
+
+// --- 1. 복구로 앞으로 가는 악용
+function driveUntilCp(s, cp) {
+  const drive = createTestDriver(track, P);
+  while (s.lastCp !== cp) stepSession(s, frame(drive(s)));
+}
+function reverseFor(s, sec) {
+  for (let i = 0; i < Math.round(60 * sec); i++) stepSession(s, frame({ brake: 1 }));
+}
+
+test('[검토1] 체크포인트를 지나 멀리 후진한 뒤 수동 복구: 앞으로 가지 않는다', () => {
+  const s = createSession(track);
+  driveUntilCp(s, 2);
+  reverseFor(s, 30);
+  const cpS = track.checkpoints[2];
+  const behind = deltaS(track, cpS, s.s);
+  assert.ok(behind < -RECOVERY.behindCheckpoint - 10, `체크포인트 대비 ${behind.toFixed(1)}m`);
+  const before = { s: s.s, dist: s.dist, nextCp: s.nextCp, lap: s.lap };
+  stepSession(s, frame({ recover: 1 }));
+  assert.ok(deltaS(track, before.s, s.s) <= 1e-6, `복구 이동 ${deltaS(track, before.s, s.s).toFixed(3)}m`);
+  assert.ok(s.dist <= before.dist + 1e-6);
+  assert.equal(s.nextCp, before.nextCp);
+  assert.equal(s.lap, before.lap);
+  assert.equal(Math.hypot(s.car.vx, s.car.vy), 0);
+});
+
+test('[검토1] 체크포인트 바로 뒤(15m 안)까지만 후진했다면 기존처럼 체크포인트 15m 뒤로 복구', () => {
+  const s = createSession(track);
+  driveUntilCp(s, 2);
+  // 멈춘 뒤 아주 조금만 후진 → 아직 체크포인트 앞쪽 또는 15m 안
+  reverseFor(s, 3);
+  const before = s.s;
+  stepSession(s, frame({ recover: 1 }));
+  const target = track.checkpoints[2] - RECOVERY.behindCheckpoint;
+  assert.ok(Math.abs(deltaS(track, target, s.s)) < 0.5 || deltaS(track, before, s.s) <= 1e-6);
+  assert.ok(deltaS(track, before, s.s) <= 1e-6, '어느 경우든 앞으로 가지 않음');
+});
+
+test('[검토1] 랩 경계: 결승선(0번)을 지나 1랩을 마친 뒤 결승선 뒤로 후진하고 복구', () => {
+  const s = createSession(track);
+  const drive = createTestDriver(track, P);
+  while (s.lap < 1) stepSession(s, frame(drive(s)));
+  assert.equal(s.lastCp, 0);
+  reverseFor(s, 35);
+  const before = { s: s.s, dist: s.dist, lap: s.lap, nextCp: s.nextCp };
+  assert.ok(deltaS(track, 0, s.s) < -RECOVERY.behindCheckpoint, `결승선 대비 ${deltaS(track, 0, s.s).toFixed(1)}m`);
+  stepSession(s, frame({ recover: 1 }));
+  assert.ok(deltaS(track, before.s, s.s) <= 1e-6, `복구 이동 ${deltaS(track, before.s, s.s).toFixed(3)}m`);
+  assert.equal(s.lap, before.lap);
+  // 다시 앞으로 달려 결승선을 넘어도 랩이 오르지 않는다 (다음 체크포인트는 1번)
+  for (let i = 0; i < 60 * 8; i++) stepSession(s, frame({ throttle: 1 }));
+  assert.equal(s.lap, before.lap);
+});
+
+test('[검토1] 출발 전 후진 뒤 복구: 출발 위치로 끌어올려지지 않는다', () => {
+  const s = createSession(track);
+  const start = s.s;
+  reverseFor(s, 6);
+  const before = s.s;
+  assert.ok(deltaS(track, start, before) < -5, `출발 대비 ${deltaS(track, start, before).toFixed(1)}m`);
+  stepSession(s, frame({ recover: 1 }));
+  assert.ok(deltaS(track, before, s.s) <= 1e-6);
+  assert.equal(s.started, false);
+  // 출발 전 앞으로만 갔다면 기존처럼 출발 위치로
+  const t = createSession(track);
+  for (let i = 0; i < 30; i++) stepSession(t, frame({ throttle: 1 }));
+  stepSession(t, frame({ recover: 1 }));
+  assert.ok(Math.abs(deltaS(track, start, t.s)) < 0.5);
+});
+
+test('[검토1] 자동 복구도 앞으로 가지 않는다 (후진 후 잔디에서 3초 정지)', () => {
+  const s = createSession(track);
+  driveUntilCp(s, 2);
+  reverseFor(s, 30);
+  // 같은 진행 거리에서 옆 잔디로 옮겨 멈춰 둔다 (진행 거리 변화 없음)
+  const pose = poseAt(track, s.s);
+  const i = pose.index, lat = track.hw[i] + 4;
+  Object.assign(s.car, { x: pose.x - track.ty[i] * lat, y: pose.y + track.tx[i] * lat, vx: 0, vy: 0 });
+  const before = s.s;
+  for (let k = 0; k < Math.ceil(60 * (RECOVERY.stuckTime + 0.3)); k++) stepSession(s, frame());
+  assert.equal(s.recoveries, 1);
+  assert.ok(deltaS(track, before, s.s) <= 0.5, `자동 복구 이동 ${deltaS(track, before, s.s).toFixed(2)}m`);
+});
+
+test('[검토1] 진행 거리(dist)는 후진하면 줄고, 정상 주행 1랩이면 코스 길이만큼 는다', () => {
+  const s = createSession(track);
+  const drive = createTestDriver(track, P);
+  while (s.lap < 1) stepSession(s, frame(drive(s)));
+  const atLap = s.dist;
+  while (s.lap < 2) stepSession(s, frame(drive(s)));
+  assert.ok(Math.abs(s.dist - atLap - track.length) < 2, `1랩 진행 ${(s.dist - atLap).toFixed(1)}m / 코스 ${track.length.toFixed(1)}m`);
+  const d0 = s.dist;
+  reverseFor(s, 10);
+  assert.ok(s.dist < d0);
+});
+
+// --- 2. hold 입력
+test('[검토2] 가속 뒤 hold 프레임: 좌표·방향·속도가 NaN 이 아니고 이전 입력을 유지한다', () => {
+  const a = createSession(track), b = createSession(track);
+  for (let i = 1; i <= 60; i++) {
+    const f = makeInputFrame({ carId: 'car-0', tick: i, seq: i, steer: -1, throttle: 1, brake: 0 });
+    stepSession(a, f); stepSession(b, f);
+  }
+  for (let i = 61; i <= 120; i++) {
+    stepSession(a, makeHoldFrame({ carId: 'car-0', tick: i, seq: i }));
+    stepSession(b, makeInputFrame({ carId: 'car-0', tick: i, seq: i, steer: -1, throttle: 1, brake: 0 }));
+  }
+  for (const k of ['x', 'y', 'heading', 'vx', 'vy']) assert.ok(Number.isFinite(a.car[k]), k);
+  assert.deepEqual({ ...a.car }, { ...b.car }, 'hold 60회 = 같은 입력 60회');
+});
+
+test('[검토2] 복구 뒤 hold 프레임은 복구를 반복하지 않는다', () => {
+  const s = createSession(track);
+  for (let i = 0; i < 120; i++) stepSession(s, frame({ throttle: 1 }));
+  stepSession(s, frame({ throttle: 1, recover: 1 }));
+  assert.equal(s.recoveries, 1);
+  for (let i = 0; i < 60; i++) stepSession(s, makeHoldFrame({ carId: 'car-0', tick: 0, seq: 0 }));
+  assert.equal(s.recoveries, 1);
+  assert.ok(Math.hypot(s.car.vx, s.car.vy) > 1, 'hold 는 복구 프레임의 운전 입력(가속)을 유지');
+});
+
+test('[검토2] 첫 입력이 hold 면 입력 없음(0)으로 처리한다', () => {
+  const s = createSession(track);
+  for (let i = 0; i < 30; i++) stepSession(s, makeHoldFrame({ carId: 'car-0', tick: i, seq: i }));
+  assert.equal(Math.hypot(s.car.vx, s.car.vy), 0);
+  assert.ok(Number.isFinite(s.car.x));
+});
+
+// --- 3. 잔디 저속 탈출
+test('[검토3] 잔디에 멈춘 차가 가속 3초로 스스로 움직인다 (5m 이상)', () => {
+  const c = createCar({ x: 0, y: 0, heading: 0 });
+  for (let i = 0; i < 180; i++) stepCar(c, IN({ throttle: 1 }), P, 'grass', DT);
+  assert.ok(c.x > 5, `${c.x.toFixed(2)}m`);
+});
+
+test('[검토3] 잔디에 멈춘 차가 후진으로도 빠져나온다 (3초 동안 2m 이상)', () => {
+  const c = createCar({ x: 0, y: 0, heading: 0 });
+  for (let i = 0; i < 180; i++) stepCar(c, IN({ brake: 1 }), P, 'grass', DT);
+  assert.ok(c.x < -2, `${c.x.toFixed(2)}m`);
+});
+
+test('[검토3] 잔디 고속 급감속은 그대로: 200km/h에서 1초 뒤 130km/h 미만', () => {
+  const c = createCar({ x: 0, y: 0, heading: 0 });
+  c.vx = 200 / 3.6;
+  for (let i = 0; i < 60; i++) stepCar(c, IN({ throttle: 1 }), P, 'grass', DT);
+  assert.ok(kmh(forwardSpeed(c)) < 130, `${kmh(forwardSpeed(c)).toFixed(0)}km/h`);
+});
+
+test('[검토3] 세션: 잔디에 멈춘 차가 가속으로 도로에 돌아오고 자동 복구가 일어나지 않는다', () => {
+  const s = createSession(track);
+  placeAt(s, 300, track.hw[150] + 6, poseAt(track, 300).heading - 0.5); // 도로 쪽으로 비스듬히
+  stepSession(s, frame());
+  assert.equal(s.surface, 'grass');
+  let back = false;
+  for (let i = 0; i < 60 * 10 && !back; i++) { stepSession(s, frame({ throttle: 1 })); back = s.surface === 'asphalt'; }
+  assert.ok(back, '10초 안에 도로 복귀');
+  assert.equal(s.recoveries, 0);
+});
+
+// --- 4. FPS별 계산 순번
+import { createFixedClock, createFrameTimer } from '../js/sim/clock.js';
+function ticksAtCommonTimes(fps, seconds, commonHz) {
+  const c = createFixedClock({ hz: 60 });
+  const t = createFrameTimer(c);
+  const every = fps / commonHz;
+  const out = [];
+  for (let k = 0; k <= seconds * fps; k++) {
+    t.frame((k * 1000) / fps, true);
+    if (k % every === 0) out.push(c.tick);
+  }
+  return out;
+}
+
+test('[검토4] 120초 동안 30/60/120 FPS 공통 시각의 계산 순번이 모두 같다', () => {
+  const a = ticksAtCommonTimes(30, 120, 30), b = ticksAtCommonTimes(60, 120, 30), c = ticksAtCommonTimes(120, 120, 30);
+  assert.equal(a.length, 3601);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i] || b[i] !== c[i]) diff++;
+  assert.equal(diff, 0, `${diff}개 시각에서 순번 차이`);
+  assert.equal(b.at(-1), 7200, '120초 = 7200회');
+});
+
+test('[검토4] 같은 입력이면 30/60 FPS 화면에서 같은 시각의 차 위치가 같다', () => {
+  const run = (fps) => {
+    const c = createFixedClock({ hz: 60 });
+    const t = createFrameTimer(c);
+    const s = createSession(track);
+    const drive = createTestDriver(track, P);
+    const pos = [];
+    for (let k = 0; k <= 60 * fps; k++) {
+      t.frame((k * 1000) / fps, true, (tick) => stepSession(s, makeInputFrame({ carId: 'car-0', tick, seq: tick, ...drive(s) })));
+      if (k % (fps / 30) === 0) pos.push([s.car.x, s.car.y]);
+    }
+    return pos;
+  };
+  const a = run(30), b = run(60);
+  let maxD = 0;
+  for (let i = 0; i < a.length; i++) maxD = Math.max(maxD, Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]));
+  assert.equal(maxD, 0, `최대 위치 차이 ${maxD}m`);
+});
+
+test('[검토4] 기본 수치는 바뀌지 않았다: 300km/h, 0→100 3.02초, 250→100 2.03초', () => {
+  const t100 = timeUntil(0, IN({ throttle: 1 }), (c) => kmh(forwardSpeed(c)) >= 100).t;
+  const tb = timeUntil(250, IN({ brake: 1 }), (c) => kmh(forwardSpeed(c)) <= 100).t;
+  assert.equal(t100.toFixed(2), '3.02');
+  assert.equal(tb.toFixed(2), '2.03');
+  assert.equal(P.vmax * 3.6, 300);
 });

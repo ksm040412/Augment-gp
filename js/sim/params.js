@@ -25,6 +25,9 @@ export const DEFAULT_CAR = Object.freeze({
   grassDrag: 18.0,        // 잔디 추가 감속 m/s² [PRD '급격히 떨어진다'] 값은 제안
   grassAccel: 0.5,        // 잔디 가속 배율 (제안)
   grassMaxSpeed: 90 / 3.6,// 잔디 위 사실상 상한 (제안)
+  grassHighFactor: 1.5,   // 90km/h 초과 시 잔디 감속 배율 → 18×1.5 = 27m/s² (제안)
+  grassLowFactor: 0.35,   // 90km/h 이하 잔디 감속 배율 최대치 → 6.3m/s² (제안)
+  grassLowRamp: 12.0,     // 저속 잔디 저항이 최대가 되는 속도 m/s(약 43km/h). 그 아래는 속도에 비례 (v0.1.1 제안)
   offTrackDragScale: 1.0, // 코스 이탈 추가 감속 배율. 카드 C05(−50%)가 이 값을 0.5로 만든다
   wallSpeedKeep: 0.6,     // 벽에 닿으면 속도 60% 유지 (제안)
   wallBounce: 0.2,        // 벽 반대 방향 튕김 (제안)

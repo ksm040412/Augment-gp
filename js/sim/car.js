@@ -57,8 +57,11 @@ export function stepCar(car, input, P, surface, dt) {
     }
   }
   if (grass) {
-    const extra = P.grassDrag * P.offTrackDragScale * (Math.abs(u) > P.grassMaxSpeed ? 1.5 : 0.35);
-    a -= Math.sign(u) * extra;
+    // 고속(90km/h 초과)은 급감속 그대로. 저속 저항은 속도에 비례해 0에서 시작한다
+    // → 잔디에 멈춰도 가속(앞)이나 후진(뒤)으로 스스로 빠져나올 수 있다 (Codex 검토 3, 제안값).
+    const absU = Math.abs(u);
+    const factor = absU > P.grassMaxSpeed ? P.grassHighFactor : P.grassLowFactor * Math.min(1, absU / P.grassLowRamp);
+    a -= Math.sign(u) * P.grassDrag * P.offTrackDragScale * factor;
   }
   let uNew = u + a * dt;
   // 감속(제동·마찰·잔디)이 0을 넘어 반대 방향으로 밀지 않게 한다.
