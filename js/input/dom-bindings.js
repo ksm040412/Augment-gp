@@ -2,26 +2,37 @@
 import { KEYMAP } from './key-state.js';
 
 // data-control 속성이 있는 버튼마다 손가락을 따로 추적한다.
-export function bindTouchButtons(root, tracker, onChange) {
+// onPointer({ type: 'down'|'up'|'cancel', pointerId, pointerType, control }) 로 원래 이벤트 종류를 알린다.
+export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) {
+  const controlOf = new Map(); // pointerId -> control (해제 알림용)
+  const emit = (type, e) => onPointer({ type, pointerId: e.pointerId, pointerType: e.pointerType, control: controlOf.get(e.pointerId) });
+
+  const release = (type) => (e) => {
+    if (!tracker.up(e.pointerId)) return; // 이미 처리된 손가락 (pointerup 뒤 lostpointercapture 등)
+    emit(type, e);
+    controlOf.delete(e.pointerId);
+    onChange();
+  };
+
   for (const el of root.querySelectorAll('[data-control]')) {
     const control = el.dataset.control;
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       // 손가락이 버튼 밖으로 나가도 떼는 순간을 이 버튼이 받도록 붙잡는다.
       try { el.setPointerCapture(e.pointerId); } catch { /* 일부 브라우저는 실패할 수 있음 */ }
-      tracker.down(e.pointerId, control);
+      if (!tracker.down(e.pointerId, control)) return;
+      controlOf.set(e.pointerId, control);
+      emit('down', e);
       onChange();
     });
-    const release = (e) => {
-      if (tracker.up(e.pointerId)) onChange();
-    };
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', release);
-    el.addEventListener('lostpointercapture', release);
+    el.addEventListener('pointerup', release('up'));
+    el.addEventListener('pointercancel', release('cancel'));
+    // pointerup 없이 붙잡기가 풀리면 정상 해제가 아니므로 취소로 본다.
+    el.addEventListener('lostpointercapture', release('cancel'));
   }
   // 안전망: 버튼이 아닌 곳에서 손가락이 떨어져도 해제한다.
-  window.addEventListener('pointerup', (e) => { if (tracker.up(e.pointerId)) onChange(); });
-  window.addEventListener('pointercancel', (e) => { if (tracker.up(e.pointerId)) onChange(); });
+  window.addEventListener('pointerup', release('up'));
+  window.addEventListener('pointercancel', release('cancel'));
 }
 
 export function bindKeyboard(keys, onChange, onPause) {
@@ -38,10 +49,15 @@ export function bindKeyboard(keys, onChange, onPause) {
 }
 
 // 탭 이탈, 창 포커스 잃음, 화면 회전 때 눌림 상태를 모두 비운다 (PRD 3쪽).
-export function bindSafetyClear(clearAll) {
+// onHidden/onVisible 은 탭 숨김·복귀 때 시간 기준을 다시 잡는 데 쓴다.
+export function bindSafetyClear(clearAll, { onHidden = () => {}, onVisible = () => {} } = {}) {
   window.addEventListener('blur', clearAll);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearAll(); });
   window.addEventListener('orientationchange', clearAll);
+  document.addEventListener('visibilitychange', () => {
+    clearAll();
+    if (document.hidden) onHidden();
+    else onVisible();
+  });
 }
 
 // 경기 화면에서 스크롤·확대·텍스트 선택·길게 누르기 메뉴를 막는다.

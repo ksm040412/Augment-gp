@@ -36,3 +36,10 @@ test('0단계 범위: 서버 연결, 저장, DRS 코드가 없다', () => {
     assert.doesNotMatch(s, /\bDRS\b|['"]Space['"]\s*:/, f);
   }
 });
+
+// --- 문제 5: favicon 404
+test('index.html 에 빈 favicon(또는 상대 경로 로컬 아이콘)이 지정돼 있다', () => {
+  const m = read('index.html').match(/<link[^>]+rel="icon"[^>]+href="([^"]+)"/);
+  assert.ok(m, 'favicon link 없음');
+  assert.ok(m[1] === 'data:,' || m[1].startsWith('./'), m[1]);
+});
