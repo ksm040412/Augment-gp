@@ -1,5 +1,6 @@
 // 코스와 차 그리기. 좌표는 m 단위 (applyCamera 뒤에 호출).
 import { CAR_SIZE } from '../sim/params.js';
+import { poseAt } from '../sim/track.js';
 
 const COLORS = { sea: '#0e2a3d', grass: '#2e6a3c', asphalt: '#3a3f47', edge: '#e9eef2', wall: '#c6d0d9', cp: 'rgba(255,255,255,0.10)' };
 
@@ -76,6 +77,25 @@ export function drawTrack(ctx, track, view) {
       ctx.restore();
     }
   }
+}
+
+// 1-3 헤어핀 측정 구간의 시작·끝선 (노란 점선, 도로 폭 + 잔디까지)
+export function drawSectionMarks(ctx, track, section) {
+  ctx.save();
+  ctx.strokeStyle = '#ffcf5a';
+  ctx.lineWidth = 0.6;
+  ctx.setLineDash([1.5, 1.2]);
+  for (const sAt of [section.startS, section.endS]) {
+    const p = poseAt(track, sAt);
+    const i = p.index ?? 0;
+    const half = track.hw[i] + track.grass * 0.5;
+    const nx = -Math.sin(p.heading), ny = Math.cos(p.heading);
+    ctx.beginPath();
+    ctx.moveTo(p.x - nx * half, p.y - ny * half);
+    ctx.lineTo(p.x + nx * half, p.y + ny * half);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawCar(ctx, car, color = '#e8533f') {
