@@ -235,3 +235,96 @@ test('[구조] 화면 글은 textContent 로만 넣는다 (innerHTML 없음), ha
   }
   assert.doesNotMatch(readFileSync(new URL('../js/sim/hairpin.js', import.meta.url), 'utf8'), /\b(document|window|navigator)\./);
 });
+
+// ===== Codex v0.1.4 검토 1: 시작선·끝선을 넘는 계산에서 새로 생긴 이탈·벽 접촉
+import { TUNING_DEFAULT, stepTuning } from '../js/sim/tuning.js';
+
+function runWith(stepOpts) {
+  // stepOpts(sBefore, sAfter) → fakeStep 옵션. 700m 에서 2m 씩, 738→740 계산이 시작선을 넘는다
+  const log = createHairpinLog(track, HP);
+  const fs = fakeSession();
+  let run = null;
+  while (!run) { const before = fs.s; run = fakeStep(log, fs, stepOpts(before, (before + 2) % track.length)); }
+  return run;
+}
+
+test('[검토1] 시작선을 넘는 계산에서 도로→잔디로 나가면 코스 이탈 1회', () => {
+  const run = runWith((a) => ({ surface: a >= 738 && a < 760 ? 'grass' : 'asphalt' }));
+  assert.equal(run.offTrack, 1);
+  assert.ok(Math.abs(run.grassTime - 11 * DT) < 1e-12, run.grassTime);
+});
+
+test('[검토1] 시작선 전부터 잔디에 있었으면 이탈로 세지 않는다 (잔디 시간은 구간 안만)', () => {
+  const run = runWith((a) => ({ surface: a >= 730 && a < 760 ? 'grass' : 'asphalt' }));
+  assert.equal(run.offTrack, 0);
+  assert.ok(Math.abs(run.grassTime - 11 * DT) < 1e-12, run.grassTime);
+});
+
+test('[검토1] 시작선을 넘는 계산에서 벽에 새로 닿으면 1회, 전부터 닿아 있었으면 0회', () => {
+  assert.equal(runWith((a) => ({ wall: a === 738 })).wallHits, 1);
+  assert.equal(runWith((a) => ({ wall: a === 736 || a === 738 })).wallHits, 0);
+});
+
+test('[검토1] 끝선을 넘는 계산에서 새로 생긴 이탈·벽 접촉도 센다 (1138→1140)', () => {
+  const run = runWith((a) => ({ surface: a === 1138 ? 'grass' : 'asphalt', wall: a === 1138 }));
+  assert.equal(run.status, 'ok');
+  assert.equal(run.offTrack, 1);
+  assert.equal(run.wallHits, 1);
+  assert.ok(Math.abs(run.grassTime - DT) < 1e-12);
+});
+
+test('[검토1] 끝선을 넘은 다음 계산의 이탈은 세지 않는다', () => {
+  const run = runWith((a) => ({ surface: a === 1140 ? 'grass' : 'asphalt' }));
+  assert.equal(run.offTrack, 0);
+});
+
+test('[검토1] Codex 재현: 739.990m → 741.287m 계산에서 잔디로 나가면 이탈 1회', () => {
+  const log = createHairpinLog(track, HP);
+  const fs = fakeSession(); fs.s = 739.990;
+  fakeStep(log, fs, { ds: 0 });
+  fakeStep(log, fs, { ds: 1.297, surface: 'grass' });
+  assert.ok(log.active);
+  let run = null;
+  for (let i = 0; i < 63; i++) fakeStep(log, fs, { surface: 'grass' });
+  while (!run) run = fakeStep(log, fs);
+  assert.equal(run.offTrack, 1);
+  assert.ok(Math.abs(run.grassTime - 64 * DT) < 1e-12, run.grassTime);
+});
+
+// ===== Codex v0.1.4 검토 2: 실제 값이 같은 조절은 기록하지 않는다
+test('[검토2] 기본값에 기본값을 다시 적용하면 변경 기록이 생기지 않는다', () => {
+  const s = createSession(track);
+  const params = s.params;
+  setTuning(s, TUNING_DEFAULT);
+  setTuning(s, { steerSensitivity: 1, brakeScale: 1, gripScale: 1.0000001 }); // 정규화하면 같은 값
+  assert.equal(s.tuningLog.length, 0);
+  assert.equal(s.params, params);
+});
+
+test('[검토2] 최대·최소에서 같은 버튼을 더 눌러도 기록은 실제로 바뀐 횟수만큼', () => {
+  const s = createSession(track);
+  let t = s.tuning;
+  for (let i = 0; i < 9; i++) { t = stepTuning(t, 'gripScale', 1); setTuning(s, t); }
+  assert.equal(s.tuning.gripScale, 1.5);
+  assert.equal(s.tuningLog.length, 5); // 1.1, 1.2, 1.3, 1.4, 1.5
+  for (let i = 0; i < 15; i++) { t = stepTuning(t, 'steerSensitivity', -1); setTuning(s, t); }
+  assert.equal(s.tuning.steerSensitivity, 0.5);
+  assert.equal(s.tuningLog.length, 10); // 0.9 ~ 0.5
+  setTuning(s, TUNING_DEFAULT);
+  assert.equal(s.tuningLog.length, 11);
+});
+
+test('[검토2] 헤어핀 구간 안에서 같은 값을 다시 적용해도 측정은 무효가 아니다, 실제로 바꾸면 무효', () => {
+  for (const [t, expect] of [[TUNING_DEFAULT, 'ok'], [{ gripScale: 1.1 }, '조절 변경']]) {
+    const s = createSession(track);
+    const log = createHairpinLog(track, HP);
+    const drive = createTestDriver(track, P);
+    let applied = false;
+    for (let i = 1; log.runs.length === 0; i++) {
+      if (log.active && !applied) { setTuning(s, t); applied = true; }
+      stepSession(s, makeInputFrame({ carId: 'car-0', tick: i, seq: i, ...drive(s) }));
+      updateHairpin(log, s);
+    }
+    assert.equal(log.runs[0].status, expect);
+  }
+});
