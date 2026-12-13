@@ -287,6 +287,87 @@ for (const mode of ['fixed', 'rotate']) {
   await E.context.close();
 }
 
+// ---- 1-3: 헤어핀 측정과 기록표 (검사용 운전자가 페이지 안에서 키보드 이벤트로 운전)
+async function startBot(page) {
+  await page.evaluate(async () => {
+    const { buildTrack } = await import('./js/sim/track.js');
+    const { DEFAULT_CAR } = await import('./js/sim/params.js');
+    const { createTestDriver } = await import('./tests/helpers/driver.mjs');
+    const data = await (await fetch('./data/tracks.json')).json();
+    const track = buildTrack(data.tracks['harbor-ring']);
+    const drive = createTestDriver(track, DEFAULT_CAR, { cornerMargin: 0.7, brakeMargin: 0.75 });
+    const down = new Set();
+    const set = (code, on) => {
+      if (on && !down.has(code)) { down.add(code); window.dispatchEvent(new KeyboardEvent('keydown', { code })); }
+      if (!on && down.has(code)) { down.delete(code); window.dispatchEvent(new KeyboardEvent('keyup', { code })); }
+    };
+    window.__botStop = () => { clearInterval(window.__bot); for (const c of [...down]) set(c, false); };
+    window.__bot = setInterval(() => {
+      const d = window.__agp.snapshot().drive;
+      const i = drive({ car: { x: d.x, y: d.y, heading: d.heading, vx: d.forward * Math.cos(d.heading), vy: d.forward * Math.sin(d.heading) }, s: d.s });
+      set('KeyA', i.steer < 0); set('KeyD', i.steer > 0); set('KeyW', i.throttle > 0); set('KeyS', i.brake > 0);
+    }, 16);
+  });
+}
+{
+  const H = await open({ ...devices['iPad Pro 11 landscape'], permissions: ['clipboard-read', 'clipboard-write'] });
+  await startBot(H.page);
+  await H.page.waitForFunction(() => window.__agp.snapshot().hairpin.active, null, { timeout: 40000 });
+  let h = await H.snap();
+  check('[1-3] 노란 시작선을 정방향으로 넘으면 헤어핀 측정 시작', h.hairpin.active && h.drive.s >= 740 && h.drive.s < 800, `${h.drive.s.toFixed(0)}m`);
+  await H.page.waitForFunction(() => window.__agp.snapshot().hairpin.records.length >= 1, null, { timeout: 40000 });
+  h = await H.snap();
+  let r = h.hairpin.records[0];
+  check('[1-3] 1회 완료 기록: 시간·조향 보정·코스 이탈·기기·카메라·설정', r.status === 'ok' && r.time > 6 && r.time < 12 && r.corrections === r.steerInputs - 1
+    && r.device === 'iPad Safari' && r.camera === '트랙 고정' && r.autoAccel === '끔' && r.tuning.gripScale === 1,
+    `${r.time.toFixed(2)}초, 보정 ${r.corrections}, 이탈 ${r.offTrack}, ${r.device}`);
+  // 두 번째: 구간 도중 카메라를 바꾸면 '전환됨'으로 따로 묶는다
+  await H.page.waitForFunction(() => window.__agp.snapshot().hairpin.active, null, { timeout: 60000 });
+  await H.page.keyboard.press('KeyC');
+  await H.page.waitForFunction(() => window.__agp.snapshot().hairpin.records.length >= 2, null, { timeout: 40000 });
+  await H.page.evaluate(() => window.__botStop());
+  h = await H.snap();
+  r = h.hairpin.records[1];
+  check('[1-3] 구간 도중 카메라를 바꾼 기록은 카메라 "전환됨"', r.status === 'ok' && r.n === 2 && r.camera === '전환됨', r.camera);
+
+  await H.page.locator('#tune').tap();
+  await H.page.locator('#records-open').tap();
+  h = await H.snap();
+  check('[1-3] 조절 → 📋 기록 보기: 기록 화면이 열리고 경기는 정지', h.recordsOpen && !h.panelOpen && h.paused && await H.page.locator('#records').isVisible());
+  const tick0 = h.drive.tick;
+  await H.page.keyboard.press('Escape');
+  await H.page.evaluate(() => document.getElementById('pause').click());
+  await H.page.waitForTimeout(300);
+  h = await H.snap();
+  check('[1-3] 기록 화면이 열린 동안 Esc·재개로 경기가 진행되지 않는다', h.paused && h.drive.tick === tick0);
+  const rows = await H.page.$$eval('#records-table tbody tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent)));
+  check('[1-3] 표: 최신 기록이 위, 2줄', rows.length === 2 && rows[0][0] === '2' && rows[1][0] === '1' && rows[0][2] === '전환됨', JSON.stringify(rows.map((x) => x.slice(0, 3))));
+  const rSizes = await H.page.$$eval('#records button', (bs) => bs.filter((b) => b.offsetParent !== null).map((b) => { const q = b.getBoundingClientRect(); return Math.min(q.width, q.height); }));
+  check('[1-3] 기록 화면 버튼 모두 최소 48 CSS px', rSizes.every((v) => v >= 48), rSizes.map(Math.round).join(','));
+  await H.page.locator('#records-copy').tap();
+  await H.page.waitForTimeout(200);
+  const clip = await H.page.evaluate(() => navigator.clipboard.readText());
+  const area = await H.page.inputValue('#records-text');
+  check('[1-3] 결과 복사: 클립보드 = 글 상자, 제목·2줄·요약 포함', clip === area && /^증강 GP v[\d.]+ · 1번 헤어핀\(740~1140m\) 기록/.test(clip) && /\n1 \| iPad Safari \| 트랙 고정/.test(clip) && /\n2 \| iPad Safari \| 전환됨/.test(clip) && /\[요약\]/.test(clip),
+    clip.split('\n').length + '줄');
+  const scroll = await H.page.evaluate(() => {
+    const fire = (el) => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    return { table: fire(document.querySelector('#records-table')), text: fire(document.querySelector('#records-text')), canvas: fire(document.querySelector('#screen')) };
+  });
+  check('[1-3] 기록 표·글 상자만 손가락 스크롤 허용, 경기 화면은 계속 막음', !scroll.table && !scroll.text && scroll.canvas, JSON.stringify(scroll));
+  await H.page.locator('#records-clear').tap();
+  h = await H.snap();
+  check('[1-3] 기록 지우기 1번 누름: 아직 지우지 않음', h.hairpin.records.length === 2 && (await H.page.locator('#records-clear').textContent()).includes('한 번 더'));
+  await H.page.locator('#records-clear').tap();
+  h = await H.snap();
+  check('[1-3] 3초 안에 한 번 더: 지움', h.hairpin.records.length === 0 && (await H.page.$$('#records-table tbody tr')).length === 0);
+  await H.page.locator('#records-back').tap();
+  h = await H.snap();
+  check('[1-3] ← 조절: 조절 패널로 돌아가고 여전히 정지', h.panelOpen && !h.recordsOpen && h.paused);
+  check('[1-3] 콘솔 오류·요청 실패 0건', H.errors.length === 0 && H.bad.length === 0, [...H.errors, ...H.bad].join(' | '));
+  await H.context.close();
+}
+
 // ---- 사지방 PC 크기, 키보드로 한 바퀴 일부 주행
 const P = await open({ viewport: { width: 1366, height: 768 } });
 await P.page.keyboard.down('KeyW');
@@ -299,6 +380,7 @@ await P.page.waitForTimeout(4000);
 s = await P.snap();
 check('PC 키보드 S: 정지 후 0.5초 더 누르면 후진', s.drive.forward < -0.3, `${(s.drive.forward * 3.6).toFixed(1)}km/h`);
 await P.page.keyboard.up('KeyS');
+check('[1-3] PC 크기 기기 이름: PC Chrome', s.device === 'PC Chrome', s.device);
 check('PC 콘솔 오류·요청 실패 0건', P.errors.length === 0 && P.bad.length === 0, [...P.errors, ...P.bad].join(' | '));
 await P.context.close();
 
