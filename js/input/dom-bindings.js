@@ -35,8 +35,18 @@ export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) 
   window.addEventListener('pointercancel', release('cancel'));
 }
 
+// 게임 단축키로 처리할 키인가. Ctrl·Cmd·Alt 조합(복사·전체 선택 등)과
+// 글 상자·입력 칸 안에서 누른 키는 브라우저에 맡긴다 (Codex v0.1.4 검토 3).
+export function isGameKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  const t = e.target;
+  if (t instanceof Element && t.closest('textarea, input, select, [contenteditable]')) return false;
+  return true;
+}
+
 export function bindKeyboard(keys, onChange, onPause) {
   window.addEventListener('keydown', (e) => {
+    if (!isGameKey(e)) return;
     if (e.code === 'Escape') { onPause(); e.preventDefault(); return; }
     if (e.code in KEYMAP) {
       e.preventDefault();
@@ -44,7 +54,7 @@ export function bindKeyboard(keys, onChange, onPause) {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (keys.keyUp(e.code)) onChange();
+    if (keys.keyUp(e.code)) onChange(); // 떼는 것은 조합키와 관계없이 항상 처리 (눌림이 남지 않게)
   });
 }
 
@@ -68,6 +78,6 @@ export function blockPageGestures() {
   document.addEventListener('touchmove', stopOutside, { passive: false });
   document.addEventListener('gesturestart', stop);
   document.addEventListener('dblclick', stop);
-  document.addEventListener('contextmenu', stop);
+  document.addEventListener('contextmenu', stopOutside); // 기록 글 상자에서는 복사 메뉴 허용
   document.addEventListener('selectstart', stopOutside);
 }

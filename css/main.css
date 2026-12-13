@@ -51,7 +51,7 @@ body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only=
 #records th { position: sticky; top: 0; background: #16283b; }
 #records tr.invalid td { color: #8aa0b4; }
 #records textarea { margin-top: 6px; width: 100%; font: 11px ui-monospace, Menlo, monospace; color: #e8eef4; background: #0b1520;
-  border: 1px solid #3a5674; border-radius: 8px; -webkit-user-select: text; user-select: text; touch-action: pan-y; }
+  border: 1px solid #3a5674; border-radius: 8px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: pan-y; }
 #records .row { display: flex; gap: 10px; margin-top: 8px; }
 #records .foot { justify-content: space-between; }
 #records button { min-height: 48px; min-width: 140px; font-size: 16px; }
