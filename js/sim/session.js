@@ -52,6 +52,8 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' 
 // 개발용 조절값 적용 (1-2). 다음 계산부터 반영하고, 몇 번째 계산 뒤에 바꿨는지 기록한다.
 export function setTuning(session, tuning) {
   const t = normalizeTuning(tuning);
+  // 정규화한 값이 지금과 같으면 아무것도 바꾸지 않고 기록하지 않는다 (Codex v0.1.4 검토 2)
+  if (Object.keys(t).every((k) => t[k] === session.tuning[k])) return session.tuning;
   session.tuning = t;
   session.params = paramsWithTuning(session.baseParams, t);
   session.tuningLog.push({ tick: session.tick, tuning: t });
