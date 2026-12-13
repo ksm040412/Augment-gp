@@ -75,7 +75,7 @@ test('터치와 키보드는 같은 값으로 합쳐진다', () => {
 
 test('입력 프레임은 범위를 벗어난 값과 NaN을 고친다', () => {
   const f = makeInputFrame({ carId: 'car-0', tick: 5, seq: 9, steer: -3, throttle: 2, brake: NaN });
-  assert.deepEqual({ ...f }, { kind: 'set', carId: 'car-0', tick: 5, seq: 9, steer: -1, throttle: 1, brake: 0 });
+  assert.deepEqual({ ...f }, { kind: 'set', carId: 'car-0', tick: 5, seq: 9, steer: -1, throttle: 1, brake: 0, recover: 0 });
   assert.ok(Object.isFrozen(f));
   assert.equal(makeHoldFrame({ carId: 'car-0', tick: 6, seq: 10 }).kind, 'hold');
   assert.ok(sameValues(f, makeInputFrame({ carId: 'x', tick: 0, seq: 0, steer: -1, throttle: 1, brake: 0 })));
