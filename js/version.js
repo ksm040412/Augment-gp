@@ -1,3 +1,3 @@
 // 화면에 표시하는 버전. 배포할 때마다 올린다 (두 기기에서 같은 버전인지 확인하는 용도).
-export const VERSION = '0.0.1';
+export const VERSION = '0.0.2';
 export const STAGE_LABEL = '0단계 · 입력 확인';
