@@ -3,6 +3,7 @@
 import { DT, DEFAULT_CAR, CAR_SIZE, RECOVERY } from './params.js';
 import { createCar, stepCar, speedOf, forwardSpeed } from './car.js';
 import { project, poseAt, deltaS, wrapS } from './track.js';
+import { normalizeTuning, paramsWithTuning, TUNING_DEFAULT } from './tuning.js';
 
 const START_BEHIND = 20; // 결승선 20m 뒤에서 출발 (제안)
 
@@ -12,7 +13,11 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' 
   const car = createCar(start);
   const p = project(track, car.x, car.y);
   return {
-    track, carId, params: { ...carParams },
+    track, carId,
+    baseParams: { ...carParams },
+    tuning: TUNING_DEFAULT,
+    tuningLog: [],          // 조절값 변경 기록 [{ tick, tuning }] → 같은 입력+기록이면 같은 결과
+    params: { ...carParams },
     car,
     tick: 0,
     time: 0,              // 경기 시계(초) = tick × DT
@@ -42,6 +47,15 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' 
     // hold 프레임이 오면 쓸 마지막 운전 입력 (일회성 명령 recover 는 저장하지 않는다)
     held: { steer: 0, throttle: 0, brake: 0 },
   };
+}
+
+// 개발용 조절값 적용 (1-2). 다음 계산부터 반영하고, 몇 번째 계산 뒤에 바꿨는지 기록한다.
+export function setTuning(session, tuning) {
+  const t = normalizeTuning(tuning);
+  session.tuning = t;
+  session.params = paramsWithTuning(session.baseParams, t);
+  session.tuningLog.push({ tick: session.tick, tuning: t });
+  return t;
 }
 
 function surfaceOf(lateral, halfWidth) {
@@ -171,5 +185,6 @@ export function sessionView(session) {
     s: session.s, lateral: session.lateral, nextCp: session.nextCp, lastCp: session.lastCp,
     recoveries: session.recoveries, tick: session.tick, time: session.time, dist: session.dist,
     progress: wrapS(session.track, session.s) / session.track.length,
+    tuning: session.tuning,
   };
 }
