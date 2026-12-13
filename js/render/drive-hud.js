@@ -20,6 +20,11 @@ export function drawDriveHud(ctx, width, height, v) {
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillStyle = '#8aa0b4';
   ctx.fillText(`v${v.version} · ${v.stage} · ${v.fps} FPS`, 14, 132); // 하단 조작 버튼과 겹치지 않게 위쪽
+  if (v.tuning) {
+    // 1-2: 비교 기록용으로 지금 설정을 함께 표시한다
+    const t = v.tuning;
+    ctx.fillText(`카메라 ${v.camera} · 감도 ${t.steerSensitivity.toFixed(1)}× · 제동 ${Math.round(t.brakeScale * 100)}% · 그립 ${Math.round(t.gripScale * 100)}% · 자동 가속 ${v.autoAccel ? '켬' : '끔'}`, 14, 150);
+  }
 
   const kmh = Math.round(Math.abs(v.forward) * 3.6);
   ctx.textAlign = 'center';
@@ -31,12 +36,12 @@ export function drawDriveHud(ctx, width, height, v) {
   if (v.surface === 'grass') {
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillStyle = '#ffcf5a';
-    ctx.fillText('잔디 · 감속 중', width / 2, 20);
+    ctx.fillText('잔디 · 감속 중', width / 2, 76); // 상단 버튼 줄(약 60px) 아래
   }
   if (v.paused) {
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillStyle = '#ffcf5a';
-    ctx.fillText('일시정지 (▶ 재개 또는 Esc)', width / 2, 46);
+    ctx.fillText('일시정지 (▶ 재개 또는 Esc)', width / 2, 102);
   }
   ctx.textAlign = 'left';
 }
