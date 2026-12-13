@@ -13,7 +13,7 @@ import { createSession, stepSession, sessionView, setTuning } from './sim/sessio
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
 import { drawHud } from './render/hud.js';
-import { createCamera, updateCamera, applyCamera, nextCameraMode, CAMERA_LABEL } from './render/camera.js';
+import { createCamera, updateCamera, applyCamera, nextCameraMode, snapCamera, CAMERA_LABEL } from './render/camera.js';
 import { prepareTrackView, drawTrack, drawCar } from './render/track-view.js';
 import { drawDriveHud } from './render/drive-hud.js';
 
@@ -53,6 +53,8 @@ let pendingRecover = false;
 let session = null;
 let trackView = null;
 let loadError = '';
+let cameraSnaps = 0;            // 검사용: 카메라를 바로 옮긴 횟수
+let cameraRecoveries = 0;       // 카메라가 마지막으로 본 복구 횟수. 늘면 카메라를 차 위치로 바로 옮긴다
 let autoAccel = false;          // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (제안)
 let tuning = TUNING_DEFAULT;    // 개발용 조절값. 저장하지 않는다 (새로고침하면 기본값)
 
@@ -87,14 +89,17 @@ function setPaused(p) {
   pauseBtn.setAttribute('aria-pressed', String(paused));
 }
 
-// 세로 화면에서는 버튼·Esc 로 재개할 수 없다. 가로로 돌아온 뒤 직접 재개한다.
+const panelOpen = () => !panel.hidden;
+
+// 세로 화면이거나 조절 패널이 열려 있으면 버튼·Esc 로 재개할 수 없다.
+// 가로로 돌아오거나 패널을 닫은 뒤 직접 재개한다 (Codex v0.1.2 검토 1).
 function togglePause() {
-  if (portrait) return;
+  if (portrait || panelOpen()) return;
   setPaused(!paused);
 }
 
 function requestRecover() {
-  if (MODE === 'drive' && session && !paused && !portrait) pendingRecover = true;
+  if (MODE === 'drive' && session && !paused && !portrait && !panelOpen()) pendingRecover = true;
 }
 
 // ---- 1-2: 카메라·조절 패널·자동 가속 (화면 쪽 설정. 경기 계산에는 조절값과 입력 프레임으로만 전달)
@@ -205,6 +210,9 @@ function drawDrive(now) {
     ctx.fillText(loadError ? `코스를 불러오지 못했습니다: ${loadError}` : '코스 불러오는 중…', 24, 40);
     return;
   }
+  // 수동·자동 복구 직후에는 부드럽게 따라가지 않고 차 위치로 바로 옮긴다 → 복구 첫 화면부터 차가 보인다 (Codex v0.1.2 검토 2).
+  // 일반 주행과 카메라 방식 전환은 그대로 부드럽게 따라간다.
+  if (session.recoveries !== cameraRecoveries) { snapCamera(camera); cameraRecoveries = session.recoveries; cameraSnaps += 1; }
   updateCamera(camera, session.car, Math.min(0.1, (now - lastNow) / 1000));
   applyCamera(ctx, camera, w, h, dpr);
   drawTrack(ctx, session.track, trackView);
@@ -217,7 +225,8 @@ function drawDrive(now) {
 }
 
 function frame(now) {
-  timer.frame(now, !paused && !portrait && (MODE === 'input' || !!session), onStep);
+  // 패널이 열려 있는 동안은 어떤 경우에도 경기 계산을 하지 않는다 (이중 안전장치)
+  timer.frame(now, !paused && !portrait && !panelOpen() && (MODE === 'input' || !!session), onStep);
   fpsCount++;
   if (now - fpsStart >= 1000) {
     fps = Math.round((fpsCount * 1000) / (now - fpsStart));
@@ -245,7 +254,7 @@ window.__agp = Object.freeze({
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? sessionView(session) : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
-    autoAccel, tuning, panelOpen: !panel.hidden,
+    autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,
     tuningLog: session ? session.tuningLog.map((e) => ({ ...e })) : [],
   }),
 });
