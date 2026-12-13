@@ -254,3 +254,59 @@ test('[구조] js/sim 은 화면·입력·DOM 코드를 불러오거나 쓰지 �
     assert.doesNotMatch(src, /\b(document|window|localStorage)\.|\b(Date\.now|Math\.random|requestAnimationFrame)\b/, f);
   }
 });
+
+// ===== Codex v0.1.2 검토 2: 복구 직후 카메라
+import { snapCamera } from '../js/render/camera.js';
+import { recover } from '../js/sim/session.js';
+
+function cameraAfterRecovery(mode, snap) {
+  const s = createSession(track);
+  const drive = createTestDriver(track, P);
+  const cam = createCamera(mode);
+  // 체크포인트 1번 직전까지 달린다
+  while (!(s.lastCp === 0 && deltaToNext(s) < 10)) { stepSession(s, makeInputFrame({ carId: 'car-0', tick: 0, seq: 0, ...drive(s) })); updateCamera(cam, s.car, 1 / 60); }
+  recover(s);
+  if (snap) snapCamera(cam);
+  updateCamera(cam, s.car, 1 / 60);
+  const m = cameraMatrix(cam, 1194, 834);
+  return { cam, s, p: worldToScreen(m, s.car.x, s.car.y) };
+}
+function deltaToNext(s) {
+  const cp = track.checkpoints[s.nextCp];
+  return ((cp - s.s) % track.length + track.length) % track.length;
+}
+const inView = (p) => p.x >= 0 && p.y >= 0 && p.x <= 1194 && p.y <= 834;
+
+test('[검토2] 체크포인트 직전 복구: 카메라를 바로 옮기면 첫 화면부터 차가 화면 안 (두 방식)', () => {
+  for (const mode of ['fixed', 'rotate']) {
+    const { p } = cameraAfterRecovery(mode, true);
+    assert.ok(inView(p), `${mode}: (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+  }
+});
+
+test('[검토2] 대조: 바로 옮기지 않으면(기존 방식) 첫 화면에 차가 화면 밖이다', () => {
+  for (const mode of ['fixed', 'rotate']) {
+    const { p } = cameraAfterRecovery(mode, false);
+    assert.ok(!inView(p), `${mode}: (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+  }
+});
+
+test('[검토2] snapCamera 는 카메라 방식을 바꾸지 않고, 다음 갱신에서 목표(차 위치·방향)로 바로 맞춘다', () => {
+  const cam = createCamera('rotate');
+  const car = createCar({ x: 10, y: 20, heading: 1.2 });
+  updateCamera(cam, car, 1 / 60);
+  car.x = 500; car.y = -300; car.heading = -2.0;
+  snapCamera(cam);
+  assert.equal(cam.mode, 'rotate');
+  updateCamera(cam, car, 1 / 60);
+  assert.deepEqual([cam.x, cam.y, cam.angle], [500, -300, -2.0]);
+});
+
+test('[검토2] 바로 옮기지 않은 일반 갱신은 기존처럼 부드럽게 따라간다', () => {
+  const cam = createCamera('fixed');
+  const car = createCar({ x: 0, y: 0, heading: 0 });
+  updateCamera(cam, car, 1 / 60);
+  car.x = 100;
+  updateCamera(cam, car, 1 / 60);
+  assert.ok(cam.x > 0 && cam.x < 15, `한 화면에 ${cam.x.toFixed(2)}m 만 이동`);
+});
