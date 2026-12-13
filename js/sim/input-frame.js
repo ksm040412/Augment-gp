@@ -1,0 +1,25 @@
+// 운전 입력 한 칸 (PRD 11쪽 '운전 입력').
+// 차량 ID, 물리 계산 순번(tick), 입력 순번(seq), 조향 -1~1, 가속·제동 0~1.
+// kind: 'set'  = 이번 계산에 쓸 새 값
+//       'hold' = 새 입력이 없으니 이전 값을 그대로 쓴다 (입력 없음과 이전 입력 유지를 구분)
+const clamp = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
+
+export function makeInputFrame({ carId, tick, seq, steer, throttle, brake }) {
+  return Object.freeze({
+    kind: 'set',
+    carId: String(carId),
+    tick: tick | 0,
+    seq: seq | 0,
+    steer: clamp(steer, -1, 1),
+    throttle: clamp(throttle, 0, 1),
+    brake: clamp(brake, 0, 1),
+  });
+}
+
+export function makeHoldFrame({ carId, tick, seq }) {
+  return Object.freeze({ kind: 'hold', carId: String(carId), tick: tick | 0, seq: seq | 0 });
+}
+
+export function sameValues(a, b) {
+  return !!a && !!b && a.steer === b.steer && a.throttle === b.throttle && a.brake === b.brake;
+}
