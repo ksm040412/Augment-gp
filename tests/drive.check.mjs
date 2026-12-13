@@ -135,6 +135,88 @@ check('외부 요청·404·요청 실패 0건', A.bad.length === 0, A.bad.join('
 check('콘솔 오류 0건', A.errors.length === 0, A.errors.join(' | '));
 await A.context.close();
 
+// ---- 1-2: 카메라 2종, 개발용 조절 패널, 자동 가속 (iPad 가로)
+{
+  const C = await open({ ...devices['iPad Pro 11 landscape'] });
+  const cc = await C.context.newCDPSession(C.page);
+  const tap = async (sel) => { await C.page.locator(sel).tap(); await C.page.waitForTimeout(80); };
+  const mid = async (sel) => { const b = await C.page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const TT = { ...(await mid('[data-control="throttle"]')), id: 7 };
+  const BB = { ...(await mid('[data-control="brake"]')), id: 8 };
+  const t2 = (type, pts) => cc.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  let c = await C.snap();
+  check('[1-2] 처음 카메라는 트랙 고정, 자동 가속 끔, 조절 기본값', c.camera.mode === 'fixed' && !c.autoAccel && c.tuning.gripScale === 1 && c.tuningLog.length === 0);
+
+  // 카메라 전환: 같은 입력(가속 버튼)으로 달리며 바꾼다
+  await t2('touchStart', [TT]);
+  await C.page.waitForTimeout(1500);
+  const tickBefore = (await C.snap()).drive.tick;
+  await tap('#camera');
+  c = await C.snap();
+  const label = await C.page.locator('#camera').textContent();
+  check('[1-2] 🎥 버튼: 진행 방향 회전으로 바뀌고 경기는 멈추지 않는다', c.camera.mode === 'rotate' && label.includes('회전') && c.drive.tick > tickBefore && !c.paused, label);
+  await C.page.waitForTimeout(1200);
+  c = await C.snap();
+  const dAng = Math.abs(Math.atan2(Math.sin(c.camera.angle - c.drive.heading), Math.cos(c.camera.angle - c.drive.heading)));
+  check('[1-2] 회전형: 화면 방향이 차 진행 방향을 따라간다', dAng < 0.3, `차이 ${(dAng * 180 / Math.PI).toFixed(1)}°`);
+  await t2('touchEnd', []);
+  await C.page.keyboard.press('KeyC');
+  await C.page.waitForTimeout(80);
+  check('[1-2] C 키로 트랙 고정으로 돌아온다 (제안)', (await C.snap()).camera.mode === 'fixed');
+
+  // 조절 패널
+  await tap('#tune');
+  c = await C.snap();
+  check('[1-2] ⚙ 조절: 패널이 열리고 경기가 멈춘다', c.panelOpen && c.paused && await C.page.locator('#panel').isVisible());
+  const pSizes = await C.page.$$eval('#panel button, #top button', (bs) => bs.filter((b) => b.offsetParent !== null).map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+  check('[1-2] 패널과 상단의 보이는 버튼 모두 최소 48 CSS px', pSizes.every((v) => v >= 48), pSizes.map(Math.round).join(','));
+  const pb = await C.page.locator('#panel').boundingBox();
+  const vp = C.page.viewportSize();
+  check('[1-2] 패널이 화면 안에 다 들어온다', pb.x >= 0 && pb.y >= 0 && pb.x + pb.width <= vp.width && pb.y + pb.height <= vp.height, `${Math.round(pb.width)}×${Math.round(pb.height)}`);
+  await tap('.row[data-key="steerSensitivity"] [data-dir="1"]');
+  await tap('.row[data-key="brakeScale"] [data-dir="-1"]');
+  for (let i = 0; i < 8; i++) await tap('.row[data-key="gripScale"] [data-dir="1"]');
+  c = await C.snap();
+  const out = await C.page.$$eval('#panel output', (os) => os.map((o) => o.textContent));
+  check('[1-2] 감도 +1칸·제동 −1칸·그립 +8칸 → 1.1× / 90% / 150%(상한)', c.tuning.steerSensitivity === 1.1 && c.tuning.brakeScale === 0.9 && c.tuning.gripScale === 1.5 && out.join(',') === '1.1×,90%,150%', out.join(','));
+  check('[1-2] 조절값 변경이 계산 순번과 함께 기록된다 (재현용)', c.tuningLog.length === 10 && c.tuningLog.every((e) => e.tick === c.drive.tick), `${c.tuningLog.length}건`);
+  check('[1-2] HUD 설정 표시값과 경기 값이 같다', JSON.stringify(c.drive.tuning) === JSON.stringify(c.tuning));
+  await tap('#tune-reset');
+  c = await C.snap();
+  check('[1-2] 기본값으로: 1.0× / 100% / 100%, 자동 가속 끔', c.tuning.steerSensitivity === 1 && c.tuning.brakeScale === 1 && c.tuning.gripScale === 1 && !c.autoAccel);
+
+  // 자동 가속
+  await tap('#auto-accel');
+  check('[1-2] 자동 가속 켬 표시', (await C.snap()).autoAccel && (await C.page.locator('#auto-accel').getAttribute('aria-pressed')) === 'true');
+  await tap('#tune-close');
+  c = await C.snap();
+  check('[1-2] 닫기: 패널이 닫혀도 직접 재개 전까지 정지 유지', !c.panelOpen && c.paused);
+  const v0 = kmh(c.drive);
+  await tap('#pause');
+  await C.page.waitForTimeout(1500);
+  c = await C.snap();
+  const v1 = kmh(c.drive);
+  check('[1-2] 자동 가속: 아무것도 누르지 않아도 가속', v1 > v0 + 30 && c.lastFrame.throttle === 1, `${v0} → ${v1}km/h`);
+  await t2('touchStart', [BB]);
+  await C.page.waitForTimeout(500);
+  c = await C.snap();
+  const v2 = kmh(c.drive);
+  check('[1-2] 자동 가속 중 브레이크: 감속 (제동 우선)', v2 < v1 && c.lastFrame.brake === 1, `${v1} → ${v2}km/h`);
+  await t2('touchEnd', []);
+  await C.page.waitForTimeout(500);
+  c = await C.snap();
+  check('[1-2] 브레이크를 놓으면 다시 가속', kmh(c.drive) > v2 && c.lastFrame.throttle === 1 && c.lastFrame.brake === 0, `${v2} → ${kmh(c.drive)}km/h`);
+  await t2('touchStart', [BB, TT]);
+  await C.page.waitForTimeout(300);
+  const w1 = kmh(await C.snap().then((x) => x.drive));
+  await C.page.waitForTimeout(300);
+  c = await C.snap();
+  check('[1-2] 자동 가속 + 가속·브레이크 동시: 제동 우선으로 감속', kmh(c.drive) < w1, `${w1} → ${kmh(c.drive)}km/h`);
+  await t2('touchEnd', []);
+  check('[1-2] 콘솔 오류·요청 실패 0건', C.errors.length === 0 && C.bad.length === 0, [...C.errors, ...C.bad].join(' | '));
+  await C.context.close();
+}
+
 // ---- 사지방 PC 크기, 키보드로 한 바퀴 일부 주행
 const P = await open({ viewport: { width: 1366, height: 768 } });
 await P.page.keyboard.down('KeyW');
