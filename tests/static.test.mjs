@@ -1,0 +1,38 @@
+// 정적 검사: 외부 주소(CDN) 없음, 상대 경로만 사용, 물리·서버·DRS 코드 없음.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+function walk(dir) {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+const shipped = ['index.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+
+test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
+  for (const f of shipped) {
+    assert.doesNotMatch(read(f), /https?:\/\/|["'(]\/\/[a-z]/i, f);
+  }
+});
+
+test('모든 경로가 상대 경로다 (하위 경로 배포 대비)', () => {
+  for (const f of shipped) {
+    const s = read(f);
+    assert.doesNotMatch(s, /(?:src|href)\s*=\s*["']\//, `${f}: 절대 경로 src/href`);
+    assert.doesNotMatch(s, /from\s+["']\//, `${f}: 절대 경로 import`);
+    assert.doesNotMatch(s, /url\(\s*["']?\//, `${f}: 절대 경로 url()`);
+  }
+});
+
+test('0단계 범위: 서버 연결, 저장, DRS 코드가 없다', () => {
+  for (const f of shipped) {
+    const s = read(f);
+    assert.doesNotMatch(s, /WebSocket|fetch\(|XMLHttpRequest|localStorage/, f);
+    assert.doesNotMatch(s, /\bDRS\b|['"]Space['"]\s*:/, f);
+  }
+});
