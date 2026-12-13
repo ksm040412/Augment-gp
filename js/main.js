@@ -1,18 +1,19 @@
 // 진입점: 입력 장치 연결, 고정 간격 시계, 화면 그리기.
-// 기본 화면 = 하버 링 단독 주행 (1단계 1-1). '?check=input' = 0단계 입력 확인 화면.
+// 기본 화면 = 하버 링 단독 주행 (1단계 1-1, 1-2 카메라 2종·조절 패널·자동 가속). '?check=input' = 0단계 입력 확인 화면.
 // AI·증강·서버는 아직 없다.
 import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
 import { createPointerTracker } from './input/pointer-tracker.js';
 import { createKeyState } from './input/key-state.js';
-import { combineInputs } from './input/combine.js';
+import { combineInputs, applyAutoAccel } from './input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures } from './input/dom-bindings.js';
 import { createFixedClock, createFrameTimer } from './sim/clock.js';
 import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
-import { createSession, stepSession, sessionView } from './sim/session.js';
+import { createSession, stepSession, sessionView, setTuning } from './sim/session.js';
+import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
 import { drawHud } from './render/hud.js';
-import { createCamera, updateCamera, applyCamera } from './render/camera.js';
+import { createCamera, updateCamera, applyCamera, nextCameraMode, CAMERA_LABEL } from './render/camera.js';
 import { prepareTrackView, drawTrack, drawCar } from './render/track-view.js';
 import { drawDriveHud } from './render/drive-hud.js';
 
@@ -29,6 +30,11 @@ const pauseBtn = document.getElementById('pause');
 const resetBtn = document.getElementById('test-reset');
 const recoverBtn = document.getElementById('recover');
 const rotateNote = document.getElementById('rotate');
+const cameraBtn = document.getElementById('camera');
+const cameraPanelBtn = document.getElementById('camera-panel');
+const tuneBtn = document.getElementById('tune');
+const panel = document.getElementById('panel');
+const autoBtn = document.getElementById('auto-accel');
 
 const touch = createPointerTracker();
 const keys = createKeyState();
@@ -47,6 +53,8 @@ let pendingRecover = false;
 let session = null;
 let trackView = null;
 let loadError = '';
+let autoAccel = false;          // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (제안)
+let tuning = TUNING_DEFAULT;    // 개발용 조절값. 저장하지 않는다 (새로고침하면 기본값)
 
 const isPortrait = () => window.innerHeight > window.innerWidth;
 let portrait = isPortrait();
@@ -55,7 +63,7 @@ let paused = portrait;
 
 function refreshInput() {
   const pressed = [touch.pressed(), keys.pressed()];
-  input = combineInputs(...pressed);
+  input = applyAutoAccel(combineInputs(...pressed), MODE === 'drive' && autoAccel);
   for (const el of pads.querySelectorAll('[data-control]')) {
     el.classList.toggle('on', pressed.some((s) => s.has(el.dataset.control)));
   }
@@ -87,6 +95,34 @@ function togglePause() {
 
 function requestRecover() {
   if (MODE === 'drive' && session && !paused && !portrait) pendingRecover = true;
+}
+
+// ---- 1-2: 카메라·조절 패널·자동 가속 (화면 쪽 설정. 경기 계산에는 조절값과 입력 프레임으로만 전달)
+function toggleCamera() {
+  const mode = nextCameraMode(camera);
+  cameraBtn.textContent = `🎥 ${CAMERA_LABEL[mode]}`;
+  cameraPanelBtn.textContent = CAMERA_LABEL[mode];
+}
+
+function renderPanel() {
+  for (const row of panel.querySelectorAll('.row[data-key]')) {
+    const v = tuning[row.dataset.key];
+    row.querySelector('output').textContent = row.dataset.key === 'steerSensitivity' ? `${v.toFixed(1)}×` : `${Math.round(v * 100)}%`;
+  }
+  autoBtn.textContent = autoAccel ? '켬' : '끔';
+  autoBtn.setAttribute('aria-pressed', String(autoAccel));
+}
+
+function applyTuning(t) {
+  tuning = session ? setTuning(session, t) : t;
+  renderPanel();
+}
+
+function openPanel(open) {
+  panel.hidden = !open;
+  tuneBtn.setAttribute('aria-expanded', String(open));
+  if (open && !paused) setPaused(true); // 패널을 만지는 동안 경기를 멈춘다. 닫은 뒤 직접 재개 (제안)
+  clearAll();
 }
 
 function checkOrientation() {
@@ -121,6 +157,7 @@ async function loadTrack() {
     const track = buildTrack(data.tracks[TRACK_ID]);
     trackView = prepareTrackView(track);
     session = createSession(track, { carId: PLAYER_CAR });
+    if (tuning !== TUNING_DEFAULT) setTuning(session, tuning); // 불러오기 전에 바꾼 값이 있으면 적용
   } catch (e) {
     loadError = String(e.message || e);
   }
@@ -134,6 +171,19 @@ bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer
 pauseBtn.addEventListener('click', togglePause);
 resetBtn.addEventListener('click', () => touchTest.reset());
 recoverBtn.addEventListener('click', requestRecover);
+cameraBtn.addEventListener('click', toggleCamera);
+cameraPanelBtn.addEventListener('click', toggleCamera);
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && MODE === 'drive' && !e.repeat) toggleCamera(); }); // 카메라 키 (제안)
+tuneBtn.addEventListener('click', () => openPanel(panel.hidden));
+document.getElementById('tune-close').addEventListener('click', () => openPanel(false));
+document.getElementById('tune-reset').addEventListener('click', () => { autoAccel = false; applyTuning(TUNING_DEFAULT); refreshInput(); });
+autoBtn.addEventListener('click', () => { autoAccel = !autoAccel; renderPanel(); refreshInput(); });
+for (const row of panel.querySelectorAll('.row[data-key]')) {
+  for (const b of row.querySelectorAll('button[data-dir]')) {
+    b.addEventListener('click', () => applyTuning(stepTuning(tuning, row.dataset.key, Number(b.dataset.dir))));
+  }
+}
+renderPanel();
 window.addEventListener('resize', resize);
 resize();
 setPaused(paused);
@@ -160,7 +210,10 @@ function drawDrive(now) {
   drawTrack(ctx, session.track, trackView);
   drawCar(ctx, session.car);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawDriveHud(ctx, w, h, { ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused });
+  drawDriveHud(ctx, w, h, {
+    ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
+    camera: CAMERA_LABEL[camera.mode], autoAccel,
+  });
 }
 
 function frame(now) {
@@ -191,5 +244,8 @@ window.__agp = Object.freeze({
     pointers: touch.count(), tick: clock.tick,
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? sessionView(session) : null,
+    camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
+    autoAccel, tuning, panelOpen: !panel.hidden,
+    tuningLog: session ? session.tuningLog.map((e) => ({ ...e })) : [],
   }),
 });

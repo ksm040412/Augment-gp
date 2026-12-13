@@ -91,6 +91,8 @@ await touch('touchEnd', [p1]);
 // 버튼 크기
 const sizes = await page.$$eval('button', (bs) => bs.filter((b) => b.offsetParent !== null).map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
 check('보이는 모든 버튼 최소 48 CSS px', sizes.every((v) => v >= 48), sizes.map(Math.round).join(','));
+const driveOnly = await page.$$eval('#recover, #camera, #tune, #panel', (els) => els.map((e) => e.offsetParent !== null));
+check('입력 확인 화면에는 주행용 버튼(복구·카메라·조절)과 패널이 숨겨져 있다', driveOnly.every((v) => !v), driveOnly.join(','));
 
 // 세로 전환 → 정지 + 안내, 가로 복귀 후에도 정지 유지
 await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
