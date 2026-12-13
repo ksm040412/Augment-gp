@@ -30,6 +30,13 @@ export function nextCameraMode(cam) {
   return setCameraMode(cam, CAMERA_MODES[(CAMERA_MODES.indexOf(cam.mode) + 1) % CAMERA_MODES.length]);
 }
 
+// 다음 updateCamera 에서 따라가기 없이 차 위치·방향·확대로 바로 맞춘다.
+// 복구처럼 차가 순간 이동할 때만 쓴다. 카메라 방식(mode)은 그대로 둔다.
+export function snapCamera(cam) {
+  cam.ready = false;
+  return cam;
+}
+
 // 진행 방향(라디안, 0 = +x). 앞으로 충분히 빠르면 속도 방향, 아니면 차가 향한 방향.
 export function travelDirection(car) {
   const sp = Math.hypot(car.vx, car.vy);
