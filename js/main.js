@@ -12,9 +12,12 @@ import { buildTrack } from './sim/track.js';
 import { createSession, stepSession, sessionView, setTuning } from './sim/session.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
+import { createHairpinLog, updateHairpin, clearHairpinRuns } from './sim/hairpin.js';
+import { recordsText, renderRecordsTable } from './ui/hairpin-records.js';
+import { deviceLabel } from './ui/device.js';
 import { drawHud } from './render/hud.js';
 import { createCamera, updateCamera, applyCamera, nextCameraMode, snapCamera, CAMERA_LABEL } from './render/camera.js';
-import { prepareTrackView, drawTrack, drawCar } from './render/track-view.js';
+import { prepareTrackView, drawTrack, drawCar, drawSectionMarks } from './render/track-view.js';
 import { drawDriveHud } from './render/drive-hud.js';
 
 const PLAYER_CAR = 'car-0';
@@ -35,6 +38,11 @@ const cameraPanelBtn = document.getElementById('camera-panel');
 const tuneBtn = document.getElementById('tune');
 const panel = document.getElementById('panel');
 const autoBtn = document.getElementById('auto-accel');
+const recordsEl = document.getElementById('records');
+const recordsTable = document.getElementById('records-table');
+const recordsTextEl = document.getElementById('records-text');
+const recordsStatus = document.getElementById('records-status');
+const DEVICE = deviceLabel(navigator); // 1-3 기록용 기기 이름 (제안)
 
 const touch = createPointerTracker();
 const keys = createKeyState();
@@ -53,6 +61,11 @@ let pendingRecover = false;
 let session = null;
 let trackView = null;
 let loadError = '';
+// 1-3 헤어핀 기록: 경기 쪽 측정(hairpinLog) + 화면 쪽 정보(기기·카메라·자동 가속)를 합친 목록
+let hairpinLog = null;
+let hairpinMeta = null;         // 지금 달리는 구간의 시작 때 화면 설정
+const hairpinRecords = [];
+let hairpinFlash = null;        // 방금 끝난 기록 (화면에 잠시 표시)
 let cameraSnaps = 0;            // 검사용: 카메라를 바로 옮긴 횟수
 let cameraRecoveries = 0;       // 카메라가 마지막으로 본 복구 횟수. 늘면 카메라를 차 위치로 바로 옮긴다
 let autoAccel = false;          // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (제안)
@@ -89,7 +102,7 @@ function setPaused(p) {
   pauseBtn.setAttribute('aria-pressed', String(paused));
 }
 
-const panelOpen = () => !panel.hidden;
+const panelOpen = () => !panel.hidden || !recordsEl.hidden; // 조절 패널 또는 헤어핀 기록 화면
 
 // 세로 화면이거나 조절 패널이 열려 있으면 버튼·Esc 로 재개할 수 없다.
 // 가로로 돌아오거나 패널을 닫은 뒤 직접 재개한다 (Codex v0.1.2 검토 1).
@@ -105,6 +118,7 @@ function requestRecover() {
 // ---- 1-2: 카메라·조절 패널·자동 가속 (화면 쪽 설정. 경기 계산에는 조절값과 입력 프레임으로만 전달)
 function toggleCamera() {
   const mode = nextCameraMode(camera);
+  if (hairpinMeta) hairpinMeta.camera = '전환됨'; // 구간 도중 카메라를 바꾸면 따로 묶는다
   cameraBtn.textContent = `🎥 ${CAMERA_LABEL[mode]}`;
   cameraPanelBtn.textContent = CAMERA_LABEL[mode];
 }
@@ -125,9 +139,55 @@ function applyTuning(t) {
 
 function openPanel(open) {
   panel.hidden = !open;
+  recordsEl.hidden = true;
   tuneBtn.setAttribute('aria-expanded', String(open));
   if (open && !paused) setPaused(true); // 패널을 만지는 동안 경기를 멈춘다. 닫은 뒤 직접 재개 (제안)
   clearAll();
+}
+
+// ---- 1-3: 헤어핀 기록 화면
+function renderRecords() {
+  renderRecordsTable(recordsTable, hairpinRecords);
+  recordsTextEl.value = hairpinLog ? recordsText(hairpinRecords, { version: VERSION, section: hairpinLog.section }) : '';
+}
+
+function openRecords(open) {
+  // 조절 패널과 자리를 바꾼다. 둘 중 하나라도 열려 있으면 경기는 멈춘 상태로 유지된다.
+  recordsEl.hidden = !open;
+  panel.hidden = open;
+  recordsStatus.textContent = '';
+  if (open) renderRecords();
+}
+
+async function copyRecords() {
+  renderRecords();
+  const text = recordsTextEl.value;
+  try {
+    await navigator.clipboard.writeText(text);
+    recordsStatus.textContent = '복사했습니다. Claude 대화창에 붙여 넣어 주세요.';
+  } catch {
+    // 클립보드를 쓸 수 없으면 글 상자를 선택해 직접 복사하게 한다
+    recordsTextEl.focus();
+    recordsTextEl.select();
+    recordsStatus.textContent = '자동 복사가 안 됩니다. 아래 글 상자를 길게 눌러 전체 선택 → 복사해 주세요.';
+  }
+}
+
+function hairpinMetaNow() {
+  return { device: DEVICE, camera: CAMERA_LABEL[camera.mode], autoAccel: autoAccel ? '켬' : '끔' };
+}
+
+function trackHairpin() {
+  if (!hairpinLog) return;
+  const wasActive = !!hairpinLog.active;
+  const run = updateHairpin(hairpinLog, session);
+  if (!wasActive && hairpinLog.active) hairpinMeta = hairpinMetaNow();
+  if (run) {
+    hairpinRecords.push({ ...run, ...(hairpinMeta || hairpinMetaNow()) });
+    if (hairpinRecords.length > hairpinLog.runs.length) hairpinRecords.splice(0, hairpinRecords.length - hairpinLog.runs.length);
+    hairpinMeta = null;
+    hairpinFlash = { run: hairpinRecords[hairpinRecords.length - 1], until: session.time + 5 };
+  }
 }
 
 function checkOrientation() {
@@ -151,7 +211,7 @@ function onStep(tick) {
   pendingRecover = false;
   frameTicks.push(tick);
   if (frameTicks.length > FRAME_LOG_SIZE) frameTicks.shift();
-  if (session) stepSession(session, lastFrame);
+  if (session) { stepSession(session, lastFrame); trackHairpin(); }
 }
 
 async function loadTrack() {
@@ -162,6 +222,8 @@ async function loadTrack() {
     const track = buildTrack(data.tracks[TRACK_ID]);
     trackView = prepareTrackView(track);
     session = createSession(track, { carId: PLAYER_CAR });
+    const hp = data.tracks[TRACK_ID].hairpin;
+    if (hp) { hairpinLog = createHairpinLog(track, hp); document.getElementById('records-section').textContent = `${hp.name} ${hp.startS}~${hp.endS}m · ${DEVICE}`; }
     if (tuning !== TUNING_DEFAULT) setTuning(session, tuning); // 불러오기 전에 바꾼 값이 있으면 적용
   } catch (e) {
     loadError = String(e.message || e);
@@ -179,10 +241,32 @@ recoverBtn.addEventListener('click', requestRecover);
 cameraBtn.addEventListener('click', toggleCamera);
 cameraPanelBtn.addEventListener('click', toggleCamera);
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && MODE === 'drive' && !e.repeat) toggleCamera(); }); // 카메라 키 (제안)
-tuneBtn.addEventListener('click', () => openPanel(panel.hidden));
+tuneBtn.addEventListener('click', () => openPanel(!panelOpen()));
 document.getElementById('tune-close').addEventListener('click', () => openPanel(false));
+document.getElementById('records-open').addEventListener('click', () => openRecords(true));
+document.getElementById('records-back').addEventListener('click', () => openRecords(false));
+document.getElementById('records-copy').addEventListener('click', copyRecords);
+// 실수로 지우지 않게 3초 안에 두 번 눌러야 지운다 (제안)
+let clearArmedUntil = 0;
+const clearBtn = document.getElementById('records-clear');
+clearBtn.addEventListener('click', () => {
+  const now = performance.now();
+  if (now > clearArmedUntil) {
+    clearArmedUntil = now + 3000;
+    clearBtn.textContent = '한 번 더 누르면 지움';
+    setTimeout(() => { if (performance.now() >= clearArmedUntil) clearBtn.textContent = '기록 지우기'; }, 3050);
+    return;
+  }
+  clearArmedUntil = 0;
+  clearBtn.textContent = '기록 지우기';
+  if (hairpinLog) clearHairpinRuns(hairpinLog);
+  hairpinRecords.length = 0;
+  hairpinFlash = null;
+  renderRecords();
+  recordsStatus.textContent = '기록을 지웠습니다.';
+});
 document.getElementById('tune-reset').addEventListener('click', () => { autoAccel = false; applyTuning(TUNING_DEFAULT); refreshInput(); });
-autoBtn.addEventListener('click', () => { autoAccel = !autoAccel; renderPanel(); refreshInput(); });
+autoBtn.addEventListener('click', () => { autoAccel = !autoAccel; if (hairpinMeta) hairpinMeta.autoAccel = '바뀜'; renderPanel(); refreshInput(); });
 for (const row of panel.querySelectorAll('.row[data-key]')) {
   for (const b of row.querySelectorAll('button[data-dir]')) {
     b.addEventListener('click', () => applyTuning(stepTuning(tuning, row.dataset.key, Number(b.dataset.dir))));
@@ -216,11 +300,17 @@ function drawDrive(now) {
   updateCamera(camera, session.car, Math.min(0.1, (now - lastNow) / 1000));
   applyCamera(ctx, camera, w, h, dpr);
   drawTrack(ctx, session.track, trackView);
+  if (hairpinLog) drawSectionMarks(ctx, session.track, hairpinLog.section);
   drawCar(ctx, session.car);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawDriveHud(ctx, w, h, {
     ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
     camera: CAMERA_LABEL[camera.mode], autoAccel,
+    hairpin: hairpinLog && {
+      active: hairpinLog.active && { corrections: Math.max(0, hairpinLog.active.steerInputs - 1), offTrack: hairpinLog.active.offTrack },
+      flash: hairpinFlash && session.time < hairpinFlash.until ? hairpinFlash.run : null,
+      done: hairpinRecords.filter((r) => r.status === 'ok').length,
+    },
   });
 }
 
@@ -255,6 +345,8 @@ window.__agp = Object.freeze({
     loaded: !!session, loadError, drive: session ? sessionView(session) : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,
+    recordsOpen: !recordsEl.hidden, device: DEVICE,
+    hairpin: hairpinLog ? { active: !!hairpinLog.active, records: hairpinRecords.map((r) => ({ ...r })) } : null,
     tuningLog: session ? session.tuningLog.map((e) => ({ ...e })) : [],
   }),
 });

@@ -63,9 +63,11 @@ export function bindSafetyClear(clearAll, { onHidden = () => {}, onVisible = () 
 // 경기 화면에서 스크롤·확대·텍스트 선택·길게 누르기 메뉴를 막는다.
 export function blockPageGestures() {
   const stop = (e) => e.preventDefault();
-  document.addEventListener('touchmove', stop, { passive: false });
+  // 예외: data-scroll 이 붙은 곳(1-3 기록 표·복사 글 상자)만 손가락 스크롤과 글자 선택을 허용한다
+  const stopOutside = (e) => { if (!(e.target instanceof Element && e.target.closest('[data-scroll]'))) e.preventDefault(); };
+  document.addEventListener('touchmove', stopOutside, { passive: false });
   document.addEventListener('gesturestart', stop);
   document.addEventListener('dblclick', stop);
   document.addEventListener('contextmenu', stop);
-  document.addEventListener('selectstart', stop);
+  document.addEventListener('selectstart', stopOutside);
 }

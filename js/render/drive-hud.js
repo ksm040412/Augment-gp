@@ -38,6 +38,21 @@ export function drawDriveHud(ctx, width, height, v) {
     ctx.fillStyle = '#ffcf5a';
     ctx.fillText('잔디 · 감속 중', width / 2, 76); // 상단 버튼 줄(약 60px) 아래
   }
+  if (v.hairpin) {
+    // 1-3: 헤어핀 측정 중 / 방금 끝난 기록
+    const h = v.hairpin;
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    if (h.active) {
+      ctx.fillStyle = '#ffcf5a';
+      ctx.fillText(`헤어핀 측정 중 · 조향 보정 ${h.active.corrections} · 코스 이탈 ${h.active.offTrack}`, width / 2, 128);
+    } else if (h.flash) {
+      const r = h.flash;
+      ctx.fillStyle = r.status === 'ok' ? '#3ad1b0' : '#ffcf5a';
+      ctx.fillText(r.status === 'ok'
+        ? `헤어핀 #${r.n} ${r.time.toFixed(2)}초 · 조향 보정 ${r.corrections} · 코스 이탈 ${r.offTrack} (완료 ${h.done}회)`
+        : `헤어핀 #${r.n} 무효 (${r.status})`, width / 2, 128);
+    }
+  }
   if (v.paused) {
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillStyle = '#ffcf5a';
