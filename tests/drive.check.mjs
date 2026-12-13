@@ -74,6 +74,46 @@ await A.page.waitForTimeout(150);
 s = await A.snap();
 check('R 키로도 복구 (제안)', s.drive.recoveries === 2);
 
+// [검토5] R 키 직후(계산 전) 탭을 숨겼다 돌아오면 예전 복구 요청이 실행되지 않는다
+const rec0 = (await A.snap()).drive.recoveries;
+const sameFrame = await A.page.evaluate(() => {
+  const t0 = window.__agp.snapshot().tick;
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR' }));
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+  return window.__agp.snapshot().tick === t0; // 같은 계산 안에서 일어났는지
+});
+await A.page.waitForTimeout(300);
+await A.page.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+await A.page.waitForTimeout(400);
+s = await A.snap();
+check('[검토5] R 직후 탭 숨김 → 복귀: 예전 복구 요청 실행 0건', sameFrame && s.drive.recoveries === rec0 && s.drive.tick > 0, `복구 ${rec0} → ${s.drive.recoveries}`);
+
+// [검토5] R 직후(계산 전) 정지했다가 재개해도 실행되지 않는다
+const rec1 = s.drive.recoveries;
+await A.page.evaluate(() => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR' }));
+  document.getElementById('pause').click();
+});
+await A.page.waitForTimeout(200);
+await A.page.click('#pause');
+await A.page.waitForTimeout(300);
+s = await A.snap();
+check('[검토5] R 직후 정지 → 재개: 예전 복구 요청 실행 0건', s.drive.recoveries === rec1 && !s.paused);
+
+// 대조: 숨기지 않으면 R 은 정상적으로 복구된다
+await A.page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' })));
+await A.page.waitForTimeout(150);
+s = await A.snap();
+check('[검토5] 대조: 아무 일 없으면 R 복구는 정상 실행', s.drive.recoveries === rec1 + 1);
+
 await A.page.waitForTimeout(400);
 s = await A.snap();
 const ft = s.frameTicks;
