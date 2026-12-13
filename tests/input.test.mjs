@@ -4,7 +4,7 @@ import { createPointerTracker } from '../js/input/pointer-tracker.js';
 import { createKeyState } from '../js/input/key-state.js';
 import { combineInputs } from '../js/input/combine.js';
 import { makeInputFrame, makeHoldFrame, sameValues } from '../js/sim/input-frame.js';
-import { createFixedClock } from '../js/sim/clock.js';
+import { createFixedClock, createFrameTimer } from '../js/sim/clock.js';
 import { createTouchTest } from '../js/ui/touch-test.js';
 
 test('왼손 조향 + 오른손 가속을 동시에 누른 뒤 가속만 떼면 조향은 유지된다', () => {
@@ -97,22 +97,128 @@ test('고정 시계: 숨긴 탭에서 10초 뒤 돌아와도 최대 5회만 계�
   assert.equal(c.advance(-5), 0);
 });
 
-test('멀티터치 확인 순서: 동시 누름 → 한쪽 떼기 → 모두 떼기', () => {
+// --- 문제 1: 멀티터치 검사 오판정 (Codex 0단계 검토)
+const T = (type, pointerId, control, pointerType = 'touch') => ({ type, pointerId, pointerType, control });
+
+test('멀티터치 검사: 실제 터치 2개로 동시 누름 → 가속만 떼기 → 조향 떼기 = 통과', () => {
   const s = createTouchTest();
-  assert.equal(s.update({ steer: -1, throttle: 0 }), 0);
-  assert.equal(s.update({ steer: -1, throttle: 1 }), 1);
-  assert.equal(s.update({ steer: -1, throttle: 0 }), 2);
+  s.handle(T('down', 1, 'left'));
+  assert.equal(s.step, 0, '한 손가락만으로는 시작하지 않음');
+  s.handle(T('down', 2, 'throttle'));
+  assert.equal(s.step, 1);
+  s.handle(T('up', 2, 'throttle'));
+  assert.equal(s.step, 2);
   assert.equal(s.released, '가속');
-  assert.equal(s.update({ steer: 0, throttle: 0 }), 3);
+  s.handle(T('up', 1, 'left'));
   assert.ok(s.done);
-  s.reset();
-  s.update({ steer: 1, throttle: 1 });
-  s.update({ steer: 0, throttle: 1 });
-  assert.equal(s.released, '조향');
 });
 
-test('멀티터치 확인: 두 손을 동시에 떼면 처음부터 다시', () => {
+test('멀티터치 검사: 조향을 먼저 떼도 통과 (▶ 사용)', () => {
   const s = createTouchTest();
-  s.update({ steer: -1, throttle: 1 });
-  assert.equal(s.update({ steer: 0, throttle: 0 }), 0);
+  s.handle(T('down', 5, 'right'));
+  s.handle(T('down', 6, 'throttle'));
+  s.handle(T('up', 5, 'right'));
+  assert.equal(s.released, '조향');
+  s.handle(T('up', 6, 'throttle'));
+  assert.ok(s.done);
+});
+
+test('멀티터치 검사: 마우스·펜 포인터로는 진행되지 않음', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left', 'mouse'));
+  s.handle(T('down', 2, 'throttle', 'pen'));
+  assert.equal(s.step, 0);
+  s.handle(T('down', 3, 'left'));
+  s.handle(T('down', 4, 'throttle', 'mouse'));
+  assert.equal(s.step, 0, '터치 1개 + 마우스 1개도 안 됨');
+});
+
+test('멀티터치 검사: 같은 손가락 하나로는 조향·가속을 동시에 채울 수 없음', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left'));
+  s.handle(T('down', 1, 'throttle')); // 같은 pointerId 재사용
+  assert.equal(s.step, 0);
+});
+
+test('멀티터치 검사: pointercancel 로는 통과하지 않고 처음부터 다시', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left'));
+  s.handle(T('down', 2, 'throttle'));
+  s.handle(T('cancel', 2, 'throttle'));
+  assert.equal(s.step, 0);
+  s.handle(T('cancel', 1, 'left'));
+  assert.equal(s.step, 0);
+  assert.equal(s.done, false);
+});
+
+test('멀티터치 검사: 2단계에서 남은 손가락이 취소되면 처음부터', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left'));
+  s.handle(T('down', 2, 'throttle'));
+  s.handle(T('up', 2, 'throttle'));
+  s.handle(T('cancel', 1, 'left'));
+  assert.equal(s.step, 0);
+});
+
+test('멀티터치 검사: reset()(탭 이탈·회전)은 진행 중인 검사를 지운다', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left'));
+  s.handle(T('down', 2, 'throttle'));
+  s.reset();
+  assert.equal(s.step, 0);
+  s.handle(T('up', 2, 'throttle')); // 리셋 전 손가락의 해제는 무시
+  s.handle(T('up', 1, 'left'));
+  assert.equal(s.step, 0);
+});
+
+test('멀티터치 검사: 상관없는 세 번째 손가락을 떼도 단계가 바뀌지 않음', () => {
+  const s = createTouchTest();
+  s.handle(T('down', 1, 'left'));
+  s.handle(T('down', 2, 'throttle'));
+  s.handle(T('down', 3, 'brake'));
+  s.handle(T('up', 3, 'brake'));
+  assert.equal(s.step, 1);
+});
+
+// --- 문제 3: 계산 순번(tick) 중복
+test('고정 시계: 35ms 경과 시 tick 은 [1,2] (중복 없음)', () => {
+  const c = createFixedClock({ hz: 60 });
+  const ticks = [];
+  assert.equal(c.advance(35, (t) => ticks.push(t)), 2);
+  assert.deepEqual(ticks, [1, 2]);
+  c.advance(35, (t) => ticks.push(t));
+  assert.deepEqual(ticks, [1, 2, 3, 4], '다음 프레임도 이어서 연속');
+});
+
+test('고정 시계: 최대 횟수로 잘려도 tick 은 연속', () => {
+  const c = createFixedClock({ hz: 60, maxSteps: 5 });
+  const ticks = [];
+  c.advance(10_000, (t) => ticks.push(t));
+  c.advance(1000 / 60 + 0.01, (t) => ticks.push(t));
+  assert.deepEqual(ticks, [1, 2, 3, 4, 5, 6]);
+});
+
+// --- 문제 4: 탭 복귀 시간 처리
+test('프레임 타이머: 숨긴 동안의 시간은 계산하지 않고, 복귀 첫 프레임은 기준만 잡는다', () => {
+  const c = createFixedClock({ hz: 60 });
+  const t = createFrameTimer(c);
+  assert.equal(t.frame(0, true), 0, '첫 프레임은 기준 시각만');
+  assert.equal(t.frame(17, true), 1);
+  t.hide();
+  assert.equal(t.frame(3000, true), 0, '숨긴 동안 프레임이 와도 계산 없음');
+  assert.equal(t.frame(9000, true), 0);
+  t.show();
+  assert.equal(t.frame(10_000, true), 0, '복귀 직후 추가 계산 없음');
+  assert.equal(t.frame(10_017, true), 1);
+  assert.equal(c.tick, 2);
+});
+
+test('프레임 타이머: 정지 중 시간은 쌓이지 않는다', () => {
+  const c = createFixedClock({ hz: 60 });
+  const t = createFrameTimer(c);
+  t.frame(0, true);
+  t.frame(10, true); // 10ms 쌓임
+  t.frame(5000, false); // 정지
+  assert.equal(t.frame(5000 + 8, true), 0, '정지 전 10ms 가 남아 있으면 18ms 로 1회 계산됨');
+  assert.equal(c.tick, 0);
 });
