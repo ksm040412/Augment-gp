@@ -1,0 +1,37 @@
+// 차량 기본값. 단위: m, s, m/s, m/s².
+// [PRD] 표시는 PRD 3쪽 기준값, 나머지는 Claude 제안값(1단계 조절 패널과 실기기 시험으로 조정).
+export const DT = 1 / 60; // [PRD 8쪽] 초당 60회 고정 계산
+
+export const CAR_SIZE = Object.freeze({ length: 5.0, width: 2.0 }); // [PRD 길이 약 5m] 폭은 제안
+
+export const DEFAULT_CAR = Object.freeze({
+  vmax: 300 / 3.6,        // [PRD] 최고속도 300km/h
+  engineAccel: 9.6,       // 0→100km/h 약 3초가 되도록 맞춘 값 [PRD 목표 약 3초]
+  brakeDecel: 20.5,       // 250→100km/h 약 2초가 되도록 맞춘 값 [PRD 목표 약 2초]
+  rollDrag: 0.6,          // 가속을 떼었을 때 감속 (제안)
+  airDrag: 0.0006,        // 속도² 비례 감속 (제안)
+  reverseDelay: 0.5,      // [PRD] 정지 후 0.5초 더 누르면 후진
+  reverseAccel: 4.0,      // 제안
+  reverseMax: 8.0,        // 후진 최고 약 29km/h (제안)
+  steerRise: 4.0,         // 조향이 끝까지 가는 속도 (1/초). 누른 시간에 따라 부드럽게 [PRD]
+  steerReturn: 8.0,       // 손을 떼면 돌아오는 속도 (제안)
+  steerSensitivity: 1.0,  // 조향 감도 배율 (1-2 조절 패널)
+  minRadius: 7.0,         // 저속 최소 회전 반경 m (제안)
+  maxYaw: 2.0,            // 최대 회전 속도 rad/s (제안)
+  grip: 28.0,             // 아스팔트 횡그립 m/s² (약 2.9g, 제안)
+  yawGripMargin: 1.1,     // 그립 한계를 조금 넘겨 미끄러질 여지 (제안)
+  slideScrub: 0.4,        // 미끄러질 때 속도 손실 (제안)
+  grassGrip: 0.5,         // 잔디 그립 배율 (제안)
+  grassDrag: 18.0,        // 잔디 추가 감속 m/s² [PRD '급격히 떨어진다'] 값은 제안
+  grassAccel: 0.5,        // 잔디 가속 배율 (제안)
+  grassMaxSpeed: 90 / 3.6,// 잔디 위 사실상 상한 (제안)
+  offTrackDragScale: 1.0, // 코스 이탈 추가 감속 배율. 카드 C05(−50%)가 이 값을 0.5로 만든다
+  wallSpeedKeep: 0.6,     // 벽에 닿으면 속도 60% 유지 (제안)
+  wallBounce: 0.2,        // 벽 반대 방향 튕김 (제안)
+});
+
+export const RECOVERY = Object.freeze({
+  behindCheckpoint: 15,   // 최근 체크포인트보다 15m 뒤 (제안)
+  stuckSpeed: 1.0,        // m/s 미만이면 멈춘 것으로 봄 (제안)
+  stuckTime: 3.0,         // 잔디·벽에서 3초 멈추면 자동 복구 (제안)
+});
