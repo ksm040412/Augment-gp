@@ -4,6 +4,7 @@
 //   구간 시작·끝: 정방향으로 시작선(startS)을 넘으면 시작, 끝선(endS)을 넘으면 완료. 넘은 시각은 계산 간격 안에서 보간
 //   조향 입력: 조향이 0이거나 반대 방향이었다가 새로 꺾인 횟수
 //   조향 보정 횟수: 조향 입력 − 1 (처음 꺾어 들어가는 1번은 보정이 아님, 최소 0)
+//   경계: 시작선·끝선을 넘는 계산에서 생긴 조향·이탈·벽 접촉은 구간 안으로 센다
 //   코스 이탈: 도로 → 잔디로 나간 횟수.  벽 접촉: 벽에 새로 닿은 횟수.  잔디 시간: 잔디 위에 있던 시간(초)
 //   무효: 구간 안에서 복구했거나, 조절값을 바꿨거나, 시작선보다 5m 넘게 뒤로 갔을 때
 import { DT } from './params.js';
@@ -93,7 +94,11 @@ export function updateHairpin(log, session) {
         startTime: start, startTick: session.tick, dist: over,
         // 시작선을 넘는 계산의 조향도 구간 안의 입력으로 센다
         steerInputs: steer !== 0 && (log.lastSteer === 0 || Math.sign(steer) !== Math.sign(log.lastSteer)) ? 1 : 0,
-        offTrack: 0, wallHits: 0, grassTime: session.surface === 'grass' ? DT : 0,
+        // 시작선을 넘는 계산에서 새로 생긴 이탈·벽 접촉도 구간 안으로 센다 (Codex v0.1.4 검토 1).
+        // 시작선 전부터 잔디·벽에 있었으면 새로 생긴 것이 아니므로 세지 않는다. 끝선을 넘는 계산도 같은 규칙(구간 안).
+        offTrack: session.surface === 'grass' && log.lastSurface !== 'grass' ? 1 : 0,
+        wallHits: session.wallContact === 0 && log.lastWall !== 0 ? 1 : 0,
+        grassTime: session.surface === 'grass' ? DT : 0,
         entryKmh: kmh, minKmh: kmh,
       };
     }
