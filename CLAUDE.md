@@ -1,7 +1,9 @@
 # 증강 GP 작업 규칙
 
 ## 기준
-- 최종 기준은 `docs/PRD.md`(= `docs/source/Augment-GP-PRD-v1.3.pdf`)다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
+- 최종 기준은 `docs/PRD.md`(= `docs/source/Augment-GP-PRD-v1.4.pdf`, 2026-12-14 사용자 전달)다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
+- 이전 기준 v1.3은 `docs/PRD-v1.3.md`와 `docs/source/Augment-GP-PRD-v1.3.pdf`에 보존한다. 게임 버전과 문서 버전은 따로 관리한다.
+- v1.4 핵심: 첫 출시부터 로우폴리 3D 온보드 시점(기본 T-Cam, 선택 콕핏). 탑다운 2D는 비교·디버깅용으로 남긴다. 3D 전환 작업은 14쪽, 검증표는 15쪽.
 - v1.2의 DRS와 '온라인 병행 일정'은 폐기됐다. DRS는 만들지 않는다.
 - PRD에 없는 값은 코드·문서에 **제안**으로 표시하고 PROGRESS.md에 근거를 남긴다.
 - Racing-Manager 저장소와 그 저장 데이터는 건드리지 않는다.
@@ -14,7 +16,9 @@
 - 실제 팀·선수·서킷·로고와 'F1', 'Formula 1' 이름은 쓰지 않는다.
 
 ## 실행 방식 (설치·빌드·외부 CDN 없음)
-- HTML, CSS, 순수 JavaScript ES 모듈, Canvas 2D만 쓴다. `npm install`이나 빌드 없이 `index.html`을 열면 실행된다.
+- HTML·CSS·JavaScript ES 모듈과 3D 렌더러를 쓴다 (PRD 8쪽). `npm install`이나 빌드 없이 `index.html`을 열면 실행된다.
+  - 3D 렌더러는 **제안**: Three.js와 WebGL 2를 3D-0에서 먼저 검증한다. 채택하면 버전을 고정하고 모듈과 라이선스를 저장소 안에 넣어 상대 경로로 불러온다. 외부 CDN은 쓰지 않는다.
+  - 기존 Canvas 2D 화면은 비교·디버깅용으로 남긴다. 대체 화면이 열리는 것만으로 3D 통과로 보지 않는다 (PRD 14쪽).
 - 모든 경로는 상대 경로(`./js/...`)로 쓴다. GitHub Pages 하위 경로(`/Augment-gp/`)에서 열린다.
 - 외부 주소(http, https, CDN)를 배포 파일에 넣지 않는다. `tests/static.test.mjs`가 검사한다.
 - 브라우저 저장 키는 반드시 `augment-gp.`로 시작한다. 같은 github.io 주소의 다른 게임과 저장 공간을 함께 쓰기 때문이다. 다른 키를 읽거나 지우지 않는다. `localStorage.clear()`는 금지다.
@@ -39,6 +43,9 @@
 
 ## 단계
 - 한 번에 한 단계만 한다. 단계 목록과 통과 조건은 PRD 10쪽에 있다. 현재 단계는 PROGRESS.md 맨 위에 있다.
+- v1.4 순서 (PRD 10·14쪽): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증.
+  - 2-1b(출발 신호·8대 화면)는 v1.4를 받기 전에 이미 구현·병합됐다(PR #15). 사용자 결정(2026-12-14)으로 그대로 두고, 3D 전환 뒤 3D 화면에서 다시 확인한다.
+- 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 온라인 구현은 8단계를 통과한 뒤 O0(무료 서버 조사와 사지방 연결 시험)부터 한다.
 - 게임 물리는 1단계부터, 서버는 O0 이후에 만든다.
@@ -68,7 +75,7 @@
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
 | `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호). playwright가 있는 환경에서 실행 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
-| `npm run check:prd` | PDF와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
+| `npm run check:prd` | PDF(v1.4)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
 | `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다.
