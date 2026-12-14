@@ -18,6 +18,7 @@
 ## 실행 방식 (설치·빌드·외부 CDN 없음)
 - HTML·CSS·JavaScript ES 모듈과 3D 렌더러를 쓴다 (PRD 8쪽). `npm install`이나 빌드 없이 `index.html`을 열면 실행된다.
   - 3D 렌더러는 **제안**: Three.js와 WebGL 2를 3D-0에서 먼저 검증한다. 채택하면 버전을 고정하고 모듈과 라이선스를 저장소 안에 넣어 상대 경로로 불러온다. 외부 CDN은 쓰지 않는다.
+  - 3D 전환 설계(의존 관계, 좌표, 카메라, HUD, 성능, 기술 비교)는 `docs/3D-MIGRATION.md`에 있다.
   - 기존 Canvas 2D 화면은 비교·디버깅용으로 남긴다. 대체 화면이 열리는 것만으로 3D 통과로 보지 않는다 (PRD 14쪽).
 - 모든 경로는 상대 경로(`./js/...`)로 쓴다. GitHub Pages 하위 경로(`/Augment-gp/`)에서 열린다.
 - 외부 주소(http, https, CDN)를 배포 파일에 넣지 않는다. `tests/static.test.mjs`가 검사한다.
