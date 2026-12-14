@@ -1,7 +1,7 @@
 // 3D 시험 화면의 흐름 (PRD 14쪽).
 // - ?view=3d                → 3D-1 하버 링 시험 (코스 자료로 만든 3D 도로·경계선·연석, 확인용 임시 카메라)
 // - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
-// - &cam=overview|straight|left|right|tour → 하버 링 시작 카메라 (검사·스크린샷용)
+// - &cam=overview|straight|left|right|tour|tcam → 하버 링 시작 카메라 (검사·스크린샷용, tcam = 3D-2 기본 T-Cam)
 // 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.

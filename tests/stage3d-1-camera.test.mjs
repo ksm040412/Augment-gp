@@ -145,6 +145,9 @@ test('물리·코스·연석 보존: 물리 heading 과 poseAt 은 그대로, �
   // 카메라 계산은 Three.js·DOM 을 쓰지 않는다 (Node 에서 바로 실행)
   const src = read('js/render/3d/chase-camera.js');
   assert.ok(!/three|document|window|Date\.now|Math\.random/.test(src.replace(/\/\/.*$/gm, '')));
-  // 장면 파일은 물리 heading 을 카메라에 직접 쓰지 않는다
-  assert.ok(!/\.heading\b/.test(read('js/render/3d/harbor-scene.js').replace(/\/\/.*$/gm, '')));
+  // 장면 파일은 물리 heading(poseAt().heading·track.heading)을 카메라·차에 직접 쓰지 않는다.
+  // 3D-2: 차 자세의 heading 은 그리기용 매끄러운 방향(smoothHeading)에서만 온다
+  const scene = read('js/render/3d/harbor-scene.js').replace(/\/\/.*$/gm, '');
+  assert.ok(!/poseAt\([^)]*\)\.heading|track\.heading|\bp\.heading/.test(scene));
+  assert.match(scene, /const poseOf = [^\n]*heading: smoothHeading\(track, tourS\)/);
 });
