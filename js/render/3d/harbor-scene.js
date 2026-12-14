@@ -32,19 +32,20 @@ function toThree(g) {
   return geo;
 }
 
-// 경계선(한 색)과 연석(점마다 빨강·흰색)을 합친 형상. 재질 색은 팔레트에서 읽는다 (Three.js 가 sRGB → 선형으로 바꿔 준다)
-function markingsGeometry(lines, curbs) {
+// 경계선(한 색)·연석(점마다 빨강·흰색)·결승선 체크무늬(점마다 검정·흰색)를 합친 형상. 재질 색은 팔레트에서 읽는다 (Three.js 가 sRGB → 선형으로 바꿔 준다)
+function markingsGeometry(lines, curbs, finish) {
   const line = new THREE.Color(COLORS.line), red = new THREE.Color(COLORS.curbRed), white = new THREE.Color(COLORS.curbWhite);
-  const nv = lines.vertexCount + curbs.vertexCount;
-  const col = new Float32Array(nv * 3);
-  for (let k = 0; k < lines.vertexCount; k++) col.set([line.r, line.g, line.b], k * 3);
-  for (let k = 0; k < curbs.vertexCount; k++) { const c = curbs.red[k] ? red : white; col.set([c.r, c.g, c.b], (lines.vertexCount + k) * 3); }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
-  pos.set(lines.positions); pos.set(curbs.positions, lines.positions.length);
-  nor.set(lines.normals); nor.set(curbs.normals, lines.normals.length);
-  const idx = new Uint32Array(lines.indices.length + curbs.indices.length);
-  idx.set(lines.indices);
-  for (let k = 0; k < curbs.indices.length; k++) idx[lines.indices.length + k] = curbs.indices[k] + lines.vertexCount;
+  const fw = new THREE.Color(COLORS.finish), fb = new THREE.Color(COLORS.finishBlack);
+  const parts = [[lines, () => line], [curbs, (k) => (curbs.red[k] ? red : white)], [finish, (k) => (finish.dark[k] ? fb : fw)]];
+  const nv = parts.reduce((a, [g]) => a + g.vertexCount, 0), ni = parts.reduce((a, [g]) => a + g.indices.length, 0);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  let v0 = 0, i0 = 0;
+  for (const [g, color] of parts) {
+    pos.set(g.positions, v0 * 3); nor.set(g.normals, v0 * 3);
+    for (let k = 0; k < g.vertexCount; k++) { const c = color(k); col.set([c.r, c.g, c.b], (v0 + k) * 3); }
+    for (let k = 0; k < g.indices.length; k++) idx[i0 + k] = g.indices[k] + v0;
+    v0 += g.vertexCount; i0 += g.indices.length;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -73,9 +74,9 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     asphalt: new THREE.Mesh(toThree(geo.asphalt), mat(COLORS.asphalt, 2)),
     grass: new THREE.Mesh(toThree(geo.grass), mat(COLORS.grass, 2)),
     wall: new THREE.Mesh(toThree(geo.wall), mat(COLORS.wall, 0)),
-    finish: new THREE.Mesh(toThree(geo.finish), mat(COLORS.finish, 0)),
-    // 경계선 + 적백 연석: 점 색으로 한 덩어리 → 그리기 1회 (연석 칸마다 Mesh 를 만들지 않는다)
-    markings: new THREE.Mesh(markingsGeometry(geo.lines, geo.curbs), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })),
+    // 경계선 + 적백 연석 + 결승선 체크무늬: 점 색으로 한 덩어리 → 그리기 1회 (칸마다 Mesh 를 만들지 않는다).
+    // 결승선은 경계선 안쪽에만 있어 같은 덩어리 안에서 겹치는 면이 없고, 아래 아스팔트는 깊이를 뒤로 민다(layer 2) → 깜빡임 없음
+    markings: new THREE.Mesh(markingsGeometry(geo.lines, geo.curbs, geo.finish), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })),
   };
   for (const [name, m] of Object.entries(meshes)) { m.name = name; scene.add(m); }
   // 바다(바닥) — 코스 밖 넓은 평면 하나 (임시)

@@ -239,7 +239,7 @@ export function joinCurbPieces(pieces, track, gapM) {
 
 // 코스 3D 형상 전체. 층마다 따로 돌려준다 (재질을 나중에 바꾸기 쉽게):
 // asphalt(아스팔트), lines(좌우 경계선), curbs(적백 연석, 점마다 색), grass(좌우 잔디), wall(좌우 벽: 안쪽 면·윗면·바깥 면), finish(결승선 띠).
-// 그릴 때는 lines + curbs 를 점 색(vertex color) 한 덩어리로 합쳐 그리기 1회로 그린다 (harbor-scene.js).
+// 그릴 때는 lines + curbs + finish 를 점 색(vertex color) 한 덩어리로 합쳐 그리기 1회로 그린다 (harbor-scene.js).
 // 결승선 무늬·제동 거리판·체크포인트 표시·주변 장식은 이후 작업에서 같은 방식(띠·점 목록)으로 층을 더한다.
 export function buildTrackGeometry(track, plan = curbPlan(track)) {
   const wall = (i) => track.hw[i] + track.grass;
@@ -295,14 +295,32 @@ function buildCurbs(track, plan) {
   };
 }
 
-// 결승선: 중심선 첫 점(s = 0, data/tracks.json 첫 제어점)에서 진행 방향으로 FINISH_DEPTH 만큼, 도로 폭 전체
+// 결승선 체크무늬 (3D-1, Codex 디자인 제안): 중심선 첫 점(s = 0, data/tracks.json 첫 제어점)에서 진행 방향으로 FINISH_DEPTH(3m),
+// 옆으로는 좌우 흰 경계선 안쪽 끝 사이(경계선은 결승선을 지나 그대로 이어진다 → 자연스럽게 연결, 같은 높이에서 겹치는 면 없음).
+// 칸 크기 약 0.6m (제안, 지시 0.5~0.75m): 폭과 깊이를 칸 수로 나눠 칸이 딱 맞게 한다. 칸마다 점을 따로 써서 색이 번지지 않게 한다.
+// 랩·체크포인트 판정(js/sim)은 바꾸지 않는다. 그림만이다.
+export const FINISH_CELL = 0.6;
 export function finishLine(track) {
-  const h = track.hw[0], fx = track.tx[0], fy = track.ty[0];
+  const h = track.hw[0] - MARKINGS.lineWidth, fx = track.tx[0], fy = track.ty[0];
+  const cols = Math.max(2, Math.round((2 * h) / FINISH_CELL)), rows = Math.max(2, Math.round(FINISH_DEPTH / FINISH_CELL));
+  const cw = (2 * h) / cols, rd = FINISH_DEPTH / rows;
   const at = (along, o) => { const q = offsetPoint(track, 0, o); return toWorld(q.x + fx * along, q.y + fy * along, 0); };
-  const positions = new Float32Array([...at(0, -h), ...at(0, h), ...at(FINISH_DEPTH, -h), ...at(FINISH_DEPTH, h)]);
-  const normals = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
-  const indices = new Uint32Array([0, 1, 2, 1, 3, 2]);
-  return { name: 'finish', positions, normals, indices, vertexCount: 4, triangleCount: 2 };
+  const pos = [], nor = [], idx = [], dark = [], cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const d = (r + c) % 2 === 0 ? 1 : 0; // 왼쪽 앞 칸 = 검정
+    const a0 = r * rd, a1 = (r + 1) * rd, o0 = -h + c * cw, o1 = -h + (c + 1) * cw;
+    const base = pos.length / 3;
+    for (const [al, o] of [[a0, o0], [a0, o1], [a1, o0], [a1, o1]]) { pos.push(...at(al, o)); nor.push(0, 1, 0); dark.push(d); }
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2); // 바닥 띠와 같은 규칙 (a = 왼쪽, b = 오른쪽 → 위)
+    const m = at((a0 + a1) / 2, (o0 + o1) / 2);
+    cells.push({ row: r, col: c, dark: d === 1, x: m[0], y: m[2], along: (a0 + a1) / 2, lateral: (o0 + o1) / 2 });
+  }
+  return {
+    name: 'finish', positions: new Float32Array(pos), normals: new Float32Array(nor), indices: new Uint32Array(idx),
+    dark: new Uint8Array(dark), // 점마다 1 = 검정, 0 = 흰색
+    rows, cols, cellWidth: cw, cellDepth: rd, halfWidth: h, cells,
+    vertexCount: pos.length / 3, triangleCount: idx.length / 3,
+  };
 }
 
 export function geometryTotals(geo) {

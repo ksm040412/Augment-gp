@@ -138,8 +138,8 @@ test('물리·코스·연석 보존: 물리 heading 과 poseAt 은 그대로, �
   // poseAt 은 여전히 구간 heading 을 돌려준다 (물리용, 이번 작업에서 바꾸지 않음)
   for (const i of [0, 474, 1000]) assert.equal(poseAt(track, track.cum[i] + 0.5).heading, track.heading[i]);
   const t = geometryTotals(buildTrackGeometry(track, plan));
-  // 형상 크기: 3D-1 연석 배치 개선(v0.2.12) 뒤 값. 정점 26,638·삼각형 25,968, 연석 12구간
-  assert.deepEqual([t.vertices, t.triangles], [26638, 25968]);
+  // 형상 크기: 결승선 체크무늬(v0.2.13) 뒤 값. 정점 27,114·삼각형 26,206, 연석 12구간 그대로
+  assert.deepEqual([t.vertices, t.triangles], [27114, 26206]);
   assert.equal(plan.runs.length, 12);
   assert.equal(HEADING_SPAN, 2);
   // 카메라 계산은 Three.js·DOM 을 쓰지 않는다 (Node 에서 바로 실행)

@@ -9,7 +9,7 @@ import { startServer, BASE } from '../tools/serve.mjs';
 import { decodePng } from './helpers/png.mjs';
 import { buildTrack, poseAt } from '../js/sim/track.js';
 import { PALETTE } from '../js/render/3d/harbor-palette.js';
-import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL } from '../js/render/3d/track-geometry.js';
+import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL, finishLine } from '../js/render/3d/track-geometry.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
@@ -52,7 +52,7 @@ async function waitFor(page, fn, ms = 15000) {
 // 벽 옆면만 조명 때문에 어두워진다 → 벽 색 × 옆면 밝기(측정값 110,121,113 근처)도 'wall' 로 본다.
 const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 const REF = [['asphalt', PALETTE.asphalt], ['grass', PALETTE.grass], ['sea', PALETTE.sea], ['sky', PALETTE.sky], ['curbRed', PALETTE.curbRed], ['curbWhite', PALETTE.curbWhite],
-  ['line', PALETTE.line], ['wall', PALETTE.wall], ['finish', PALETTE.finish]].map(([k, h]) => [k, hex(h)]).concat([['wall', [110, 121, 113]]]);
+  ['line', PALETTE.line], ['wall', PALETTE.wall], ['finish', PALETTE.finish], ['finishBlack', PALETTE.finishBlack]].map(([k, h]) => [k, hex(h)]).concat([['wall', [110, 121, 113]]]);
 function kind(r, g, b) {
   let best = 'other', bd = 30; // 이 거리(RGB) 안에서만 분류 (제안). 경계의 섞인 색은 'other'
   for (const [k, c] of REF) { const d = Math.hypot(r - c[0], g - c[1], b - c[2]); if (d < bd) { bd = d; best = k; } }
@@ -86,9 +86,10 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   const g = s.geometry;
   // 3D-1 첫 작업: 정점 20722 · 삼각형 20720 · 호출 5회 → 두 번째 작업(경계선·연석): 정점 26116 · 삼각형 25716 · 호출 6회
   // → 연석 배치 개선(코너마다 진입·정점·탈출 12구간): 정점 26638 · 삼각형 25968 · 호출 6회 (연석만 늘어남)
-  check('형상 크기: 정점 26638 · 삼각형 25968 (아스팔트 2302, 경계선 4604, 연석 644, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 26638 && g.triangles === 25968
-    && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 644 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
-  check('그리기 호출 6회 이하 (아스팔트·경계선+연석·잔디·벽·결승선·바다 — 경계선·연석 추가로 +1)', s.calls > 0 && s.calls <= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
+  // → 결승선 체크무늬(24×5칸, 경계선+연석과 한 덩어리): 코스 정점 27114 · 삼각형 26206, 결승선 따로 그리던 1회가 줄어듦
+  check('코스 형상 크기: 정점 27114 · 삼각형 26206 (아스팔트 2302, 경계선 4604, 연석 644, 잔디 4604, 벽 13812, 결승선 체크무늬 240)', g.vertices === 27114 && g.triangles === 26206
+    && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 644 && g.layers.wall.triangles === 13812 && g.layers.finish.triangles === 240, JSON.stringify(g.layers));
+  check('그리기 호출 6회 이하 (아스팔트·경계선+연석+결승선·잔디·벽·바다, 제동 거리판 추가 시 +1)', s.calls > 0 && s.calls <= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
   check('카메라 기본 = 전체, 진단 정보에 코스·카메라 표시', s.view === 'overview' && (await page.textContent('#view3d-info-body')).includes('카메라: 전체 (임시)') && (await page.textContent('#view3d-cam')).includes('전체'));
 
   // 전체 화면: 코스 전체가 화면 안 + 2D 지도와 같은 방향(x 오른쪽, y 아래) — 좌우·상하 반전 없음
@@ -137,6 +138,14 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   check('임시 카메라 버튼 순서: 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → 전체', order.join(',') === 'straight,left,right,tour,overview', order.join(','));
   const goView = async (v) => { for (let k = 0; k < 6 && (await snap(page)).view !== v; k++) { await page.click('#view3d-cam'); await wait(200); } await wait(250); };
   const plan = curbPlan(track);
+  // 결승선 체크무늬: 평면 점 (x, y)가 어느 칸 위인지 (칸 밖이면 null). 형상과 같은 계산(finishLine)을 쓴다
+  const FIN = finishLine(track);
+  const finishCellAt = (x, y) => {
+    const dx = x - track.xs[0], dy = y - track.ys[0], along = dx * track.tx[0] + dy * track.ty[0], lat = -dx * track.ty[0] + dy * track.tx[0];
+    if (along < 0 || along > FIN.rows * FIN.cellDepth || Math.abs(lat) > FIN.halfWidth) return null;
+    const r = Math.min(FIN.rows - 1, Math.floor(along / FIN.cellDepth)), c = Math.min(FIN.cols - 1, Math.floor((lat + FIN.halfWidth) / FIN.cellWidth));
+    return FIN.cells[r * FIN.cols + c];
+  };
   const near = (pk, p, want) => { for (const [du, dv] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (pk.at(p.u + du / pk.png.width, p.v + dv / pk.png.height) === want) return true; return false; };
   const inView = (p) => p.inFront && p.u > 0.02 && p.u < 0.98 && p.v > 0.12 && p.v < 0.98;
 
@@ -290,9 +299,10 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
         const i = poseAt(track, s + d).index, pr = roadProfile(track, plan, i), k = (i + 1) % track.count;
         const mid = (o) => { const a = offsetPoint(track, i, o), b = offsetPoint(track, k, o); return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
         // 결승선 띠(s = 0 ~ 3m, 흰색, 분류는 'line') 위의 도로 표본은 결승선 색을 기대한다
-        const fin = (() => { const c = (track.cum[i] + track.cum[i + 1]) / 2; return c >= 0 && c <= 3; })();
-        const road = fin ? 'line' : 'asphalt';
-        pts.push([mid(0), road, '도로 가운데'], [mid(pr.curbL + 1.5), road, '도로 왼쪽'], [mid(pr.curbR - 1.5), road, '도로 오른쪽'],
+        // 결승선 체크무늬(s = 0~3m) 위의 도로 표본은 그 칸의 색(검정 또는 흰색, 흰색은 분류상 'line')을 기대한다
+        const road = (o) => { const [x, y] = mid(o); const c = finishCellAt(x, y); return [[x, y], c ? (c.dark ? 'finishBlack' : 'line') : 'asphalt']; };
+        const [p0, w0] = road(0), [p1, w1] = road(pr.curbL + 1.5), [p2, w2] = road(pr.curbR - 1.5);
+        pts.push([p0, w0, '도로 가운데'], [p1, w1, '도로 왼쪽'], [p2, w2, '도로 오른쪽'],
           [mid(-track.hw[i] + MARKINGS.lineWidth / 2), 'line', '왼쪽 경계선'], [mid(track.hw[i] - MARKINGS.lineWidth / 2), 'line', '오른쪽 경계선'],
           [mid(-track.hw[i] - track.grass / 2), 'grass', '왼쪽 잔디'], [mid(track.hw[i] + track.grass / 2), 'grass', '오른쪽 잔디']);
         for (const r of plan.runs) {
@@ -319,6 +329,51 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
       `표본 ${judged}개, 틀림 ${bad.length}개${bad.length ? ' — ' + bad.slice(0, 6).join(' / ') : ''}`);
     const back = await waitFor(page, (x) => x.tourHold === false, 5000);
     check('A. 고정 거리 검사 뒤 순회가 다시 움직임 (검사용 정지 해제)', back.tourHold === false);
+  }
+  // 결승선 체크무늬: 순회 카메라를 결승선 앞뒤 여러 지점에 세워, 화면에 충분히 크게 보이는 칸(가로·세로 6px 이상, 제안)의
+  // 가운데 색이 계획(검정·흰색 교대)과 같은지. 같은 지점을 두 번 그려 픽셀이 같은지(깜빡임 없음)도 본다.
+  {
+    await goView('tour');
+    const wasOpen = (await snap(page)).infoOpen;
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const res = [];
+    let judgedAll = 0, flick = 0;
+    for (const s0 of [-24, -18, -12, -8, -4, 2]) {
+      const s = ((s0 % track.length) + track.length) % track.length;
+      await page.evaluate((s) => window.__agp3d.holdTour(s), s);
+      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - s) < 1e-6, 5000);
+      const f0 = (await snap(page)).frames; await waitFor(page, (x) => x.frames >= f0 + 2, 5000);
+      const pk = await pixels(page);
+      // 칸 가운데와 칸 네 변 가운데(크기 확인용)
+      const pts = FIN.cells.flatMap((c) => {
+        const ax = track.tx[0], ay = track.ty[0], nx = -track.ty[0], ny = track.tx[0];
+        const hw2 = FIN.cellWidth / 2, hd = FIN.cellDepth / 2;
+        return [[c.x, c.y], [c.x - nx * hw2, c.y - ny * hw2], [c.x + nx * hw2, c.y + ny * hw2], [c.x - ax * hd, c.y - ay * hd], [c.x + ax * hd, c.y + ay * hd]];
+      });
+      const pp = await proj(page, pts);
+      const px = (a, b) => Math.hypot((a.u - b.u) * pk.png.width, (a.v - b.v) * pk.png.height);
+      let judged = 0;
+      const wrong = [];
+      FIN.cells.forEach((c, k) => {
+        const [m, l, r, f, b] = pp.slice(5 * k, 5 * k + 5);
+        if (![m, l, r, f, b].every((q) => q.inFront) || !inView(m) || px(l, r) < 6 || px(f, b) < 6) return;
+        judged++;
+        const got = pk.at(m.u, m.v), want = c.dark ? 'finishBlack' : 'line';
+        if (got !== want) wrong.push(`${c.row},${c.col}:${got}`);
+      });
+      // 같은 지점을 다시 그려 결승선 칸 픽셀이 같은지 (겹친 면이 있으면 프레임마다 바뀐다)
+      const f1 = (await snap(page)).frames; await waitFor(page, (x) => x.frames >= f1 + 2, 5000);
+      const pk2 = await pixels(page);
+      FIN.cells.forEach((c, k) => { const m = pp[5 * k]; if (m.inFront && inView(m) && pk.at(m.u, m.v) !== pk2.at(m.u, m.v)) flick++; });
+      judgedAll += judged;
+      res.push(`${Math.round(s0)}m:${judged}칸${wrong.length ? `·틀림 ${wrong.length}(${wrong.slice(0, 3).join(' ')})` : ''}`);
+      if (process.env.SHOTDIR && s0 === -12) writeFileSync(join(process.env.SHOTDIR, '3d-1-finish.png'), await page.screenshot());
+      res.wrong = (res.wrong || 0) + wrong.length;
+    }
+    await page.evaluate(() => window.__agp3d.holdTour(null));
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    check(`결승선 체크무늬: s = 0 위치에서 흑백 칸이 계획대로 교대 (결승선 앞뒤 6개 지점, 판정 칸 ${judgedAll}개)`, (res.wrong || 0) === 0 && judgedAll >= 60, res.join(' / '));
+    check('결승선 통과 중 깜빡임 없음: 같은 지점을 다시 그려도 결승선 칸 픽셀이 같음', flick === 0, `바뀐 칸 ${flick}개`);
   }
   // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
   //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).
