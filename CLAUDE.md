@@ -85,4 +85,6 @@ Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다. Chrom
 
 ## 화면 크기 (제안)
 - 짧은 변 600px 미만을 작은 화면(휴대폰)으로 본다: `js/render/layout.js` `isCompactScreen` 과 CSS `@media (max-width: 599px), (max-height: 599px)` 가 같은 기준이다. iPad·PC 배치는 이 기준 밖이라 바뀌지 않는다.
+- 작은 화면 중 세로 320px 미만(예: 667×280)은 '낮은 화면'(`isLowScreen`)이다. 기록 상자 아래 작은 글씨 줄을 상자 안 한 줄로 줄이고 출발 신호 상자를 낮게 그린다. 속도·랩·출발 신호는 그대로 보인다.
+- 스크롤이 필요한 창(⚙ 조절 패널, 기록 표 등)에는 `data-scroll`을 붙인다. 전역 터치 차단(`js/input/dom-bindings.js`)의 예외가 된다. 조절 패널 안 버튼은 `touch-action: pan-y`로 위아래 밀기를 스크롤에 넘긴다. 주행 조작 버튼은 `touch-action: none` 그대로 둔다.
 - 휴대폰은 PRD 공식 대상 기기가 아니다. 배치 보완만 하고 대상 기기 목록은 바꾸지 않는다.

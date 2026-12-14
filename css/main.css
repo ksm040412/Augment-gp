@@ -33,8 +33,12 @@ button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
 #rotate[hidden] { display: none; }
 body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only="drive"] { display: none; }
 #panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(440px, 92vw); max-height: 92vh; overflow: auto; padding: 14px 18px 12px;
-  background: rgba(15, 27, 42, 0.96); border: 2px solid #3a5674; border-radius: 16px; }
+  width: min(440px, 92vw); max-height: 92vh; max-height: 92dvh; overflow: auto; padding: 14px 18px 12px;
+  background: rgba(15, 27, 42, 0.96); border: 2px solid #3a5674; border-radius: 16px;
+  /* 작은 화면에서 내용이 화면보다 길면 손가락으로 위아래 스크롤 (전역 터치 차단의 예외: data-scroll) */
+  touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* 패널 안 버튼에서 시작한 위아래 밀기도 스크롤이 되게 한다(누르기는 그대로). 주행 조작 버튼(#pads)은 그대로 touch-action: none */
+#panel button { touch-action: pan-y; }
 #panel[hidden] { display: none; }
 #panel h2 { margin: 0 0 8px; font-size: 18px; }
 #panel h2 small { font-size: 12px; font-weight: normal; color: #8aa0b4; }
