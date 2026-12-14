@@ -448,6 +448,24 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     // 기준(제안): 바로 상관 0.5 이상, 거울상보다 0.1 이상 높음
     check('제동 거리판: 좌우 6개 판 모두 숫자가 바로 읽힘 (같은 글꼴 기준 판과 바로 상관이 높고 거울상 상관보다 0.1 이상 높음)', out.every((o) => o.cN >= 0.5 && o.cN - o.cM >= 0.1), txt);
   }
+  // 검사용 probe 동시 요청 회귀 검사 (Codex 검토 보완, 2026-12-14): 예전에는 요청 칸이 하나라 두 번째 요청이 첫 요청을 지워
+  // 첫 Promise 가 영원히 끝나지 않았다. 세 요청(한 프레임 2개 + 연속 3프레임 1개)을 한 번에 보내 모두 끝나는지, 각자 자기 지점을 받는지 본다.
+  {
+    await goView('tour');
+    const r = await page.evaluate(async () => {
+      const a = window.__agp3d.probe({ points: [{ ahead: 20, lateral: 0 }] });
+      const b = window.__agp3d.probe({ points: [{ ahead: 30, lateral: 3 }, { ahead: 40, lateral: -3 }] });
+      const c = window.__agp3d.probe({ frames: 3, points: [{ ahead: 25, lateral: 0 }] });
+      const timeout = new Promise((res) => setTimeout(() => res('timeout'), 5000));
+      const all = await Promise.race([Promise.all([a, b, c]), timeout]);
+      if (all === 'timeout') return { timeout: true };
+      const [ra, rb, rc] = all;
+      return { timeout: false, fa: ra.frame, fb: rb.frame, fc: rc.map((x) => x.frame), na: ra.points.length, nb: rb.points.length, nc: rc.map((x) => x.points.length), la: ra.points[0].ahead, lb: rb.points.map((p) => p.ahead) };
+    });
+    const ok = !r.timeout && r.fa === r.fb && r.na === 1 && r.nb === 2 && r.la === 20 && r.lb.join() === '30,40'
+      && r.fc.length === 3 && r.fc[0] === r.fa && r.fc[1] === r.fa + 1 && r.fc[2] === r.fa + 2 && r.nc.every((n) => n === 1);
+    check('검사용 probe 동시 요청: 앞 요청이 사라지지 않고 3개 모두 끝남 (같은 프레임 2개는 같은 프레임 번호, 연속 3프레임은 +1씩, 각자 자기 지점)', ok, JSON.stringify(r));
+  }
   // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
   //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).
   //    이전 방식은 진단창 숫자(250ms마다 갱신)와 화면 캡처 시점이 달라 느린 환경에서 표본 대부분이 '지연'으로 빠졌다.
