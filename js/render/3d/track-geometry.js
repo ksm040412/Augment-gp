@@ -7,6 +7,7 @@
 // - 경계: 도로 끝 = 반폭 hw(아스팔트/잔디 판정 경계), 벽 안쪽 면 = hw + grass,
 //   차 중심 충돌 한계 = hw + grass − CAR_SIZE.width / 2 (js/sim/session.js). 물리 좌표는 바꾸지 않는다.
 import { CAR_SIZE } from '../../sim/params.js';
+import { brakeBoardPoints } from '../track-view.js';
 
 // 임시 벽 모양 (제안). 최종 모양·재질은 Codex 디자인 확정 뒤 정한다. 벽 안쪽 면 위치는 물리와 같다.
 export const WALL = Object.freeze({ height: 1.0, thickness: 0.6 });
@@ -191,9 +192,8 @@ export function curbPlan(track) {
   }
   const left = new Float64Array(n), right = new Float64Array(n);
   const runs = [];
-  const gap = Math.round(C.joinGap / ds);
   for (const side of ['right', 'left']) {
-    const merged = joinCurbPieces(pieces.filter((p) => p.side === side && p.to - p.from >= 2), n, gap);
+    const merged = joinCurbPieces(pieces.filter((p) => p.side === side && p.to - p.from >= 2), track, C.joinGap);
     const width = side === 'right' ? right : left;
     for (const r of merged) {
       const len = r.to - r.from + 1;
@@ -210,14 +210,19 @@ export function curbPlan(track) {
   return { left, right, runs, corners };
 }
 
-// 같은 쪽 연석 조각을 잇는다: 겹치거나 틈이 gap 칸 미만이면 하나로 (폭은 큰 쪽, 용도 목록은 합침). 한 바퀴 넘김도 처리.
+// 같은 쪽 연석 조각을 잇는다: 겹치거나, 앞 조각 끝점과 다음 조각 시작점 사이 실제 진행 거리가 gapM 미만이면 하나로
+// (폭은 큰 쪽, 용도 목록은 합침). 정확히 gapM 이면 잇지 않는다. 결승선을 넘는 한 바퀴 순환에도 같은 거리 규칙을 쓴다.
 // 조각: { from, to (점 번호, 음수·n 이상 가능), width, minRadius, corner, role } → [{ from, to, width, minRadius, parts }]
-export function joinCurbPieces(pieces, n, gap) {
+// (Codex P2: 이전에는 '점 번호 차 − 1'을 칸 수와 비교해 한 칸(약 2m)이 빠졌다 → 실제 10.002m 간격도 이어졌다)
+export function joinCurbPieces(pieces, track, gapM) {
+  const n = track.count;
+  const sU = (i) => track.cum[((i % n) + n) % n] + Math.floor(i / n) * track.length; // 감지 않은 점 번호의 진행 거리
+  const gapBetween = (endIdx, startIdx) => sU(startIdx) - sU(endIdx);               // 끝점 → 시작점 실제 거리 (겹치면 0 이하)
   const list = pieces.map((p) => ({ ...p })).sort((p, q) => p.from - q.from);
   const merged = [];
   for (const p of list) {
     const last = merged[merged.length - 1];
-    if (last && p.from - last.to - 1 < gap) {
+    if (last && gapBetween(last.to, p.from) < gapM) {
       last.to = Math.max(last.to, p.to); last.width = Math.max(last.width, p.width);
       last.minRadius = Math.min(last.minRadius, p.minRadius); last.parts.push({ corner: p.corner, role: p.role });
     } else merged.push({ from: p.from, to: p.to, width: p.width, minRadius: p.minRadius, parts: [{ corner: p.corner, role: p.role }] });
@@ -225,7 +230,7 @@ export function joinCurbPieces(pieces, n, gap) {
   // 마지막 구간이 한 바퀴를 넘어 첫 구간과 이어지는지 확인
   if (merged.length > 1) {
     const first = merged[0], last = merged[merged.length - 1];
-    if (first.from + n - last.to - 1 < gap) {
+    if (gapBetween(last.to, first.from + n) < gapM) {
       last.to = Math.max(last.to, first.to + n); last.width = Math.max(last.width, first.width);
       last.minRadius = Math.min(last.minRadius, first.minRadius); last.parts.push(...first.parts); merged.shift();
     }
@@ -235,7 +240,7 @@ export function joinCurbPieces(pieces, n, gap) {
 
 // 코스 3D 형상 전체. 층마다 따로 돌려준다 (재질을 나중에 바꾸기 쉽게):
 // asphalt(아스팔트), lines(좌우 경계선), curbs(적백 연석, 점마다 색), grass(좌우 잔디), wall(좌우 벽: 안쪽 면·윗면·바깥 면), finish(결승선 띠).
-// 그릴 때는 lines + curbs 를 점 색(vertex color) 한 덩어리로 합쳐 그리기 1회로 그린다 (harbor-scene.js).
+// 그릴 때는 lines + curbs + finish 를 점 색(vertex color) 한 덩어리로 합쳐 그리기 1회로 그린다 (harbor-scene.js).
 // 결승선 무늬·제동 거리판·체크포인트 표시·주변 장식은 이후 작업에서 같은 방식(띠·점 목록)으로 층을 더한다.
 export function buildTrackGeometry(track, plan = curbPlan(track)) {
   const wall = (i) => track.hw[i] + track.grass;
@@ -291,14 +296,88 @@ function buildCurbs(track, plan) {
   };
 }
 
-// 결승선: 중심선 첫 점(s = 0, data/tracks.json 첫 제어점)에서 진행 방향으로 FINISH_DEPTH 만큼, 도로 폭 전체
+// 결승선 체크무늬 (3D-1, Codex 디자인 제안): 중심선 첫 점(s = 0, data/tracks.json 첫 제어점)에서 진행 방향으로 FINISH_DEPTH(3m),
+// 옆으로는 좌우 흰 경계선 안쪽 끝 사이(경계선은 결승선을 지나 그대로 이어진다 → 자연스럽게 연결, 같은 높이에서 겹치는 면 없음).
+// 칸 크기 약 0.6m (제안, 지시 0.5~0.75m): 폭과 깊이를 칸 수로 나눠 칸이 딱 맞게 한다. 칸마다 점을 따로 써서 색이 번지지 않게 한다.
+// 랩·체크포인트 판정(js/sim)은 바꾸지 않는다. 그림만이다.
+export const FINISH_CELL = 0.6;
 export function finishLine(track) {
-  const h = track.hw[0], fx = track.tx[0], fy = track.ty[0];
+  const h = track.hw[0] - MARKINGS.lineWidth, fx = track.tx[0], fy = track.ty[0];
+  const cols = Math.max(2, Math.round((2 * h) / FINISH_CELL)), rows = Math.max(2, Math.round(FINISH_DEPTH / FINISH_CELL));
+  const cw = (2 * h) / cols, rd = FINISH_DEPTH / rows;
   const at = (along, o) => { const q = offsetPoint(track, 0, o); return toWorld(q.x + fx * along, q.y + fy * along, 0); };
-  const positions = new Float32Array([...at(0, -h), ...at(0, h), ...at(FINISH_DEPTH, -h), ...at(FINISH_DEPTH, h)]);
-  const normals = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
-  const indices = new Uint32Array([0, 1, 2, 1, 3, 2]);
-  return { name: 'finish', positions, normals, indices, vertexCount: 4, triangleCount: 2 };
+  const pos = [], nor = [], idx = [], dark = [], cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const d = (r + c) % 2 === 0 ? 1 : 0; // 왼쪽 앞 칸 = 검정
+    const a0 = r * rd, a1 = (r + 1) * rd, o0 = -h + c * cw, o1 = -h + (c + 1) * cw;
+    const base = pos.length / 3;
+    for (const [al, o] of [[a0, o0], [a0, o1], [a1, o0], [a1, o1]]) { pos.push(...at(al, o)); nor.push(0, 1, 0); dark.push(d); }
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2); // 바닥 띠와 같은 규칙 (a = 왼쪽, b = 오른쪽 → 위)
+    const m = at((a0 + a1) / 2, (o0 + o1) / 2);
+    cells.push({ row: r, col: c, dark: d === 1, x: m[0], y: m[2], along: (a0 + a1) / 2, lateral: (o0 + o1) / 2 });
+  }
+  return {
+    name: 'finish', positions: new Float32Array(pos), normals: new Float32Array(nor), indices: new Uint32Array(idx),
+    dark: new Uint8Array(dark), // 점마다 1 = 검정, 0 = 흰색
+    rows, cols, cellWidth: cw, cellDepth: rd, halfWidth: h, cells,
+    vertexCount: pos.length / 3, triangleCount: idx.length / 3,
+  };
+}
+
+// 제동 거리판 (3D-1, PRD 7쪽 하버 링 '제동 거리판으로 추월할 지점을 익힌다'). 그림만 있고 주행 계산·충돌에는 영향 없음.
+// - 위치는 2D 화면과 같은 계산(js/render/track-view.js brakeBoardPoints, data/tracks.json brakeBoards)을 그대로 쓴다:
+//   헤어핀 기준 cornerS(900m) 앞 300·200·100m, 도로 끝에서 3m 바깥 잔디 위, 도로 양쪽 → 6개.
+// - 판: 흰 바탕 숫자판(앞면, 다가오는 차 쪽을 봄) + 벽 색 몸통(뒷면·윗면·옆면·아랫면) + 기둥 1개. 크기는 BOARD (Codex 디자인 제안값).
+// - 앞면 텍스처 좌표(u)는 다가오는 운전자 기준 왼쪽 0 → 오른쪽 1, v 는 아래 → 위 → 좌우 어느 쪽 판도 숫자가 바로 읽힌다.
+//   같은 숫자는 같은 텍스처 칸(slot)을 쓴다 (labels 순서).
+export const BOARD = Object.freeze({ width: 2.0, height: 1.2, bottom: 0.6, thickness: 0.08, postWidth: 0.12 });
+export function brakeBoardGeometry(track, boardsDef) {
+  const pts = brakeBoardPoints(track, boardsDef);
+  const labels = [...new Set(pts.map((b) => b.dist))].sort((a, b) => b - a); // 300, 200, 100
+  const face = { pos: [], nor: [], uv: [], idx: [] }, body = { pos: [], nor: [], idx: [] };
+  const boards = [];
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // 사각형 p0 p1 p2 p3 (둘레 순서)을 바깥 법선 n 이 앞면이 되도록 넣는다
+  const quad = (g, p0, p1, p2, p3, n, uvs) => {
+    const c = cross3(sub3(p1, p0), sub3(p3, p0));
+    const flip = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] < 0;
+    const order = flip ? [0, 3, 2, 1] : [0, 1, 2, 3];
+    const P = [p0, p1, p2, p3], base = g.pos.length / 3;
+    for (const k of order) { g.pos.push(...P[k]); g.nor.push(...n); if (uvs) g.uv.push(...uvs[k]); }
+    g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const B = BOARD;
+  for (const b of pts) {
+    const fx = Math.cos(b.heading), fy = Math.sin(b.heading), rx = -fy, ry = fx; // 진행 방향, 오른쪽 (2D 와 같은 heading)
+    const P = (along, lat, h) => toWorld(b.x + fx * along + rx * lat, b.y + fy * along + ry * lat, h);
+    const w = B.width / 2, z0 = B.bottom, z1 = B.bottom + B.height, t = B.thickness;
+    const back = [fx, 0, fy], front = [-fx, 0, -fy], right = [rx, 0, ry], left = [-rx, 0, -ry];
+    const slot = labels.indexOf(b.dist), K = labels.length;
+    const vTop = 1 - slot / K, vBot = 1 - (slot + 1) / K;
+    // 앞면: 왼쪽 아래 → 오른쪽 아래 → 오른쪽 위 → 왼쪽 위
+    quad(face, P(0, -w, z0), P(0, w, z0), P(0, w, z1), P(0, -w, z1), front, [[0, vBot], [1, vBot], [1, vTop], [0, vTop]]);
+    // 몸통 (앞면 바로 뒤로 두께 t)
+    quad(body, P(t, -w, z0), P(t, w, z0), P(t, w, z1), P(t, -w, z1), back);
+    quad(body, P(0, -w, z1), P(0, w, z1), P(t, w, z1), P(t, -w, z1), [0, 1, 0]);
+    quad(body, P(0, -w, z0), P(0, w, z0), P(t, w, z0), P(t, -w, z0), [0, -1, 0]);
+    quad(body, P(0, w, z0), P(t, w, z0), P(t, w, z1), P(0, w, z1), right);
+    quad(body, P(0, -w, z0), P(t, -w, z0), P(t, -w, z1), P(0, -w, z1), left);
+    // 기둥: 판 가운데 아래, 땅에서 판 아래까지
+    const pw = B.postWidth / 2;
+    quad(body, P(0, -pw, 0), P(0, pw, 0), P(0, pw, z0), P(0, -pw, z0), front);
+    quad(body, P(t, -pw, 0), P(t, pw, 0), P(t, pw, z0), P(t, -pw, z0), back);
+    quad(body, P(0, pw, 0), P(t, pw, 0), P(t, pw, z0), P(0, pw, z0), right);
+    quad(body, P(0, -pw, 0), P(t, -pw, 0), P(t, -pw, z0), P(0, -pw, z0), left);
+    // 도로 어느 쪽인지(진행 방향 오른쪽 = right): 2D 점 목록은 거리마다 [오른쪽, 왼쪽] 순서
+    boards.push({ dist: b.dist, x: b.x, y: b.y, heading: b.heading, slot, side: boards.length % 2 === 0 ? 'right' : 'left' });
+  }
+  const f32 = (a) => new Float32Array(a);
+  return {
+    labels, boards,
+    face: { name: 'boardFace', positions: f32(face.pos), normals: f32(face.nor), uvs: f32(face.uv), indices: new Uint32Array(face.idx), vertexCount: face.pos.length / 3, triangleCount: face.idx.length / 3 },
+    body: { name: 'boardBody', positions: f32(body.pos), normals: f32(body.nor), indices: new Uint32Array(body.idx), vertexCount: body.pos.length / 3, triangleCount: body.idx.length / 3 },
+  };
 }
 
 export function geometryTotals(geo) {

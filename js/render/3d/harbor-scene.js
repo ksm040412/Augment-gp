@@ -5,7 +5,8 @@
 // - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
 import { CHASE, TOUR_CAM, advanceTour, chaseCamera } from './chase-camera.js';
-import { buildTrackGeometry, curbPlan, geometryTotals, trackBounds, viewSpots } from './track-geometry.js';
+import { poseAt } from '../../sim/track.js';
+import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
 
 export const COLORS = PALETTE;
@@ -31,19 +32,20 @@ function toThree(g) {
   return geo;
 }
 
-// 경계선(한 색)과 연석(점마다 빨강·흰색)을 합친 형상. 재질 색은 팔레트에서 읽는다 (Three.js 가 sRGB → 선형으로 바꿔 준다)
-function markingsGeometry(lines, curbs) {
+// 경계선(한 색)·연석(점마다 빨강·흰색)·결승선 체크무늬(점마다 검정·흰색)를 합친 형상. 재질 색은 팔레트에서 읽는다 (Three.js 가 sRGB → 선형으로 바꿔 준다)
+function markingsGeometry(lines, curbs, finish) {
   const line = new THREE.Color(COLORS.line), red = new THREE.Color(COLORS.curbRed), white = new THREE.Color(COLORS.curbWhite);
-  const nv = lines.vertexCount + curbs.vertexCount;
-  const col = new Float32Array(nv * 3);
-  for (let k = 0; k < lines.vertexCount; k++) col.set([line.r, line.g, line.b], k * 3);
-  for (let k = 0; k < curbs.vertexCount; k++) { const c = curbs.red[k] ? red : white; col.set([c.r, c.g, c.b], (lines.vertexCount + k) * 3); }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
-  pos.set(lines.positions); pos.set(curbs.positions, lines.positions.length);
-  nor.set(lines.normals); nor.set(curbs.normals, lines.normals.length);
-  const idx = new Uint32Array(lines.indices.length + curbs.indices.length);
-  idx.set(lines.indices);
-  for (let k = 0; k < curbs.indices.length; k++) idx[lines.indices.length + k] = curbs.indices[k] + lines.vertexCount;
+  const fw = new THREE.Color(COLORS.finish), fb = new THREE.Color(COLORS.finishBlack);
+  const parts = [[lines, () => line], [curbs, (k) => (curbs.red[k] ? red : white)], [finish, (k) => (finish.dark[k] ? fb : fw)]];
+  const nv = parts.reduce((a, [g]) => a + g.vertexCount, 0), ni = parts.reduce((a, [g]) => a + g.indices.length, 0);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+  let v0 = 0, i0 = 0;
+  for (const [g, color] of parts) {
+    pos.set(g.positions, v0 * 3); nor.set(g.normals, v0 * 3);
+    for (let k = 0; k < g.vertexCount; k++) { const c = color(k); col.set([c.r, c.g, c.b], (v0 + k) * 3); }
+    for (let k = 0; k < g.indices.length; k++) idx[i0 + k] = g.indices[k] + v0;
+    v0 += g.vertexCount; i0 += g.indices.length;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -53,7 +55,36 @@ function markingsGeometry(lines, curbs) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview' } = {}) {
+// 제동 거리판 숫자 텍스처: 숫자마다 한 칸(위 → 아래 = labels 순서), 캔버스로 한 번만 그린다 (외부 글꼴·파일 없음, 시스템 글꼴).
+// 흰 바탕(boardFace)·얇은 어두운 테두리·굵은 숫자(boardText). 같은 숫자의 판은 같은 칸을 쓴다.
+const BOARD_TEX = Object.freeze({ w: 512, h: 307 }); // 판 2m × 1.2m 비율 (제안)
+function boardTexture(labels, maxAniso) {
+  const c = document.createElement('canvas');
+  c.width = BOARD_TEX.w; c.height = BOARD_TEX.h * labels.length;
+  const g = c.getContext('2d');
+  labels.forEach((label, k) => {
+    const y0 = k * BOARD_TEX.h, b = 12;
+    g.fillStyle = COLORS.boardText; g.fillRect(0, y0, BOARD_TEX.w, BOARD_TEX.h);
+    g.fillStyle = COLORS.boardFace; g.fillRect(b, y0 + b, BOARD_TEX.w - 2 * b, BOARD_TEX.h - 2 * b);
+    g.fillStyle = COLORS.boardText;
+    g.font = `bold ${Math.round(BOARD_TEX.h * 0.72)}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(label), BOARD_TEX.w / 2, y0 + BOARD_TEX.h * 0.54);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = maxAniso; // 비스듬히 볼 때 숫자 번짐을 줄인다
+  return t;
+}
+function mergeGeo(a, b) { // 같은 재질로 그릴 두 형상(위치·법선·번호)을 한 덩어리로 → 그리기 1회
+  const pos = new Float32Array(a.positions.length + b.positions.length), nor = new Float32Array(pos.length);
+  pos.set(a.positions); pos.set(b.positions, a.positions.length); nor.set(a.normals); nor.set(b.normals, a.normals.length);
+  const idx = new Uint32Array(a.indices.length + b.indices.length);
+  idx.set(a.indices); for (let k = 0; k < b.indices.length; k++) idx[a.indices.length + k] = b.indices[k] + a.vertexCount;
+  return { positions: pos, normals: nor, indices: idx, vertexCount: a.vertexCount + b.vertexCount, triangleCount: a.triangleCount + b.triangleCount };
+}
+
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -65,17 +96,26 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const plan = curbPlan(track);
   const geo = buildTrackGeometry(track, plan);
   const totals = geometryTotals(geo);
+  // 제동 거리판 (data/tracks.json brakeBoards, 2D 와 같은 위치 계산). 자료가 없으면 만들지 않는다
+  const bgeo = boards ? brakeBoardGeometry(track, boards) : null;
   const bounds = trackBounds(track);
   // 앞면만 그린다 (FrontSide). 삼각형 방향 오류를 양면 재질로 숨기지 않는다.
   const mat = (color, n) => new THREE.MeshLambertMaterial({ color, side: THREE.FrontSide, ...layer(n) });
   const meshes = {
     asphalt: new THREE.Mesh(toThree(geo.asphalt), mat(COLORS.asphalt, 2)),
     grass: new THREE.Mesh(toThree(geo.grass), mat(COLORS.grass, 2)),
-    wall: new THREE.Mesh(toThree(geo.wall), mat(COLORS.wall, 0)),
-    finish: new THREE.Mesh(toThree(geo.finish), mat(COLORS.finish, 0)),
-    // 경계선 + 적백 연석: 점 색으로 한 덩어리 → 그리기 1회 (연석 칸마다 Mesh 를 만들지 않는다)
-    markings: new THREE.Mesh(markingsGeometry(geo.lines, geo.curbs), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })),
+    // 안전벽 + 제동 거리판 몸통·기둥(같은 벽 색): 한 덩어리 → 그리기 1회
+    wall: new THREE.Mesh(toThree(bgeo ? mergeGeo(geo.wall, bgeo.body) : geo.wall), mat(COLORS.wall, 0)),
+    // 경계선 + 적백 연석 + 결승선 체크무늬: 점 색으로 한 덩어리 → 그리기 1회 (칸마다 Mesh 를 만들지 않는다).
+    // 결승선은 경계선 안쪽에만 있어 같은 덩어리 안에서 겹치는 면이 없고, 아래 아스팔트는 깊이를 뒤로 민다(layer 2) → 깜빡임 없음
+    markings: new THREE.Mesh(markingsGeometry(geo.lines, geo.curbs, geo.finish), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })),
   };
+  if (bgeo) {
+    // 거리판 숫자 면 6개: 한 텍스처(숫자마다 한 칸)·한 Mesh → 그리기 1회. 조명 없이(MeshBasic) 바탕색이 팔레트 그대로 보인다
+    const fg = toThree(bgeo.face);
+    fg.setAttribute('uv', new THREE.BufferAttribute(bgeo.face.uvs, 2));
+    meshes.boardFace = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: boardTexture(bgeo.labels, renderer.capabilities.getMaxAnisotropy()), side: THREE.FrontSide }));
+  }
   for (const [name, m] of Object.entries(meshes)) { m.name = name; scene.add(m); }
   // 바다(바닥) — 코스 밖 넓은 평면 하나 (임시)
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(bounds.w + 2000, bounds.h + 2000), mat(COLORS.sea, 6));
@@ -89,6 +129,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
   let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
+  let probeReq = null;  // 검사용: 다음 한 프레임에서만 카메라 위치·화면 위치·픽셀을 함께 읽는다 (평소에는 null → 추가 비용 없음)
+  let frameNo = 0;
   let dpr = 1;
 
   // 진행 거리 s 지점 뒤쪽 위에서 앞을 보는 카메라 (방향은 구간 경계에서 튀지 않는 그리기용 방향)
@@ -108,6 +150,22 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     camera.up.set(0, 1, 0);
     camera.position.set(bounds.cx, dist * Math.cos(tilt), bounds.cy + dist * Math.sin(tilt));
     camera.lookAt(bounds.cx, 0, bounds.cy);
+  }
+  // 그린 직후 같은 프레임에서 읽는다 (그리기 버퍼가 아직 지워지지 않음). readPixels 는 이 검사 요청이 있을 때만 쓴다.
+  function runProbe(spec) {
+    const gl = renderer.getContext();
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const buf = new Uint8Array(4);
+    const points = (spec.points || []).map(({ ahead, lateral }) => {
+      const i = poseAt(track, tourS + ahead).index, q = offsetPoint(track, i, lateral);
+      const v = new THREE.Vector3(q.x, 0, q.y).project(camera);
+      const u = (v.x + 1) / 2, w = (1 - v.y) / 2, inFront = v.z < 1;
+      const px = Math.floor(u * size.x), py = Math.floor((1 - w) * size.y);
+      let rgb = null;
+      if (inFront && px >= 0 && py >= 0 && px < size.x && py < size.y) { gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); rgb = [buf[0], buf[1], buf[2]]; }
+      return { ahead, lateral, u, v: w, inFront, rgb };
+    });
+    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points };
   }
   function place() {
     if (current === 'overview') overview();
@@ -134,7 +192,12 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       if (current === 'tour' && !tourHold) tourS = advanceTour(track, tourS, dt);
       place();
       renderer.render(scene, camera);
+      frameNo += 1;
+      if (probeReq) { const r = probeReq; probeReq = null; r.resolve(runProbe(r.spec)); }
     },
+    // 검사용 (자동 검사 전용): 다음 프레임을 그린 직후, 그 프레임의 순회 진행 거리 기준 지점들을 투영하고 그 화면 픽셀을 읽는다.
+    // spec.points = [{ ahead, lateral }] (진행 거리 tourS + ahead 의 점, 옆 위치 lateral m). 진단창 갱신 주기와 무관하다.
+    requestProbe(spec) { return new Promise((resolve) => { probeReq = { spec, resolve }; }); },
     // 검사용: 순회 카메라를 진행 거리 s 에 세운다. null 이면 다시 움직인다 (그리기 상태만 바꿈, 경기 계산과 무관)
     holdTour(s) {
       if (s === null || s === undefined) { tourHold = false; return null; }
@@ -156,6 +219,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, // 검사용: 평면 (x, y)와 높이
         geometry: { vertices: totals.vertices, triangles: totals.triangles, layers: Object.fromEntries(Object.entries(geo).map(([k, g]) => [k, { vertices: g.vertexCount, triangles: g.triangleCount }])) },
         track: { name: track.name, length: track.length, count: track.count },
+        boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),
       };

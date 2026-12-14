@@ -11,5 +11,8 @@ export const PALETTE = Object.freeze({
   wall: '#B8C1CF',      // Codex 제안 (안전벽)
   sky: '#55B5FF',       // Codex 제안
   line: '#F2F2F2',      // 도로 경계선 (Claude 제안, Codex 팔레트에 없음)
-  finish: '#F5F5F5',    // 결승선 임시 흰 띠 (체크무늬는 다음 세부 작업)
+  finish: '#F5F5F5',    // 결승선 체크무늬 흰 칸 (Codex 제안)
+  finishBlack: '#171B24', // 결승선 체크무늬 검은 칸 (Codex 제안)
+  boardFace: '#F5F5F5', // 제동 거리판 바탕 (Codex 제안)
+  boardText: '#111820', // 제동 거리판 숫자·테두리 (Codex 제안)
 });

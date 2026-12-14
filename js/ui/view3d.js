@@ -19,11 +19,13 @@ const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : VIEW3D_TRACK_LABEL;
 
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
+let trackDef = null; // 코스 원자료 (제동 거리판 자료 brakeBoards 를 3D 에도 넘긴다)
 async function loadTrack() {
   const res = await fetch('./data/tracks.json', { cache: 'no-store' });
   if (!res.ok) throw new Error(`코스 파일 ${res.status}`);
   const data = await res.json();
-  return buildTrack(data.tracks[TRACK_ID]);
+  trackDef = data.tracks[TRACK_ID];
+  return buildTrack(trackDef);
 }
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -100,6 +102,8 @@ export async function startView3d() {
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
     // 검사용: 순회 카메라를 진행 거리 s 에 세우기 (null = 다시 움직임)
     holdTour: (s) => (scene && scene.holdTour ? scene.holdTour(s) : null),
+    // 검사용: 다음 프레임에서 카메라·투영·픽셀을 한 번에 읽기 (자동 검사 전용, 평소에는 호출되지 않음)
+    probe: (spec) => (scene && scene.requestProbe ? scene.requestProbe(spec) : null),
   });
 
   setInfoOpen(infoOpen);
@@ -185,7 +189,7 @@ export async function startView3d() {
   // 3) 장면 만들기
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, view: PARAMS.get('cam') || 'overview' });
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || 'overview' });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;

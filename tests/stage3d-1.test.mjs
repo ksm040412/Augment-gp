@@ -2,11 +2,12 @@
 // js/render/3d/track-geometry.js 가 기존 코스 자료(data/tracks.json → js/sim/track.js buildTrack)로 만든 형상을 확인한다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { buildTrack, project } from '../js/sim/track.js';
 import { CAR_SIZE } from '../js/sim/params.js';
-import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL, MARKINGS, CURBS, curbPlan, roadProfile, joinCurbPieces } from '../js/render/3d/track-geometry.js';
+import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL, MARKINGS, CURBS, FINISH_DEPTH, curbPlan, roadProfile, joinCurbPieces, brakeBoardGeometry, BOARD } from '../js/render/3d/track-geometry.js';
 import { PALETTE } from '../js/render/3d/harbor-palette.js';
+import { brakeBoardPoints } from '../js/render/track-view.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const read = (f) => readFileSync(ROOT + f, 'utf8');
@@ -43,7 +44,7 @@ test('[3D-1] 기존 코스 자료를 그대로 쓴다: 하버 링 길이·점 �
   const code = (f) => read(f).replace(/\/\/.*$/gm, ''); // 주석 제외
   const src = code('js/render/3d/track-geometry.js') + code('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(src, /tracks\.json|controlPoints/);
-  assert.match(read('js/ui/view3d.js'), /fetch\('\.\/data\/tracks\.json'[\s\S]*buildTrack\(data\.tracks\[TRACK_ID\]\)/);
+  assert.match(read('js/ui/view3d.js'), /fetch\('\.\/data\/tracks\.json'[\s\S]*trackDef = data\.tracks\[TRACK_ID\];\s*return buildTrack\(trackDef\)/);
 });
 
 test('[3D-1] 좌표 대응: 평면 (x, y) → 3D (x, 0, y), 도로 좌우 끝(경계선 바깥)의 가운데 = 중심선, 간격 = 도로 폭', () => {
@@ -139,8 +140,41 @@ test('[3D-1] 폐곡선: 마지막 칸이 첫 점과 이어지고(점 겹침 없�
     const gap = Math.hypot(track.xs[0] - track.xs[N - 1], track.ys[0] - track.ys[N - 1]);
     assert.ok(Math.abs(gap - track.length / N) < 0.05, `${gap}`);
   }
+  // 결승선 체크무늬: 앞 끝 = s = 0 (중심선 첫 점), 진행 방향으로 3m, 옆으로는 좌우 경계선 안쪽 끝 사이
+  const f = geo.finish, fx = track.tx[0], fy = track.ty[0];
+  let aMin = Infinity, aMax = -Infinity, oMin = Infinity, oMax = -Infinity;
+  for (let k = 0; k < f.vertexCount; k++) {
+    const p = vtx(f, k), dx = p[0] - track.xs[0], dy = p[2] - track.ys[0];
+    const along = dx * fx + dy * fy, lat = -dx * fy + dy * fx;
+    aMin = Math.min(aMin, along); aMax = Math.max(aMax, along); oMin = Math.min(oMin, lat); oMax = Math.max(oMax, lat);
+  }
+  assert.ok(Math.abs(aMin) < EPS && Math.abs(aMax - FINISH_DEPTH) < EPS, `결승선 진행 방향 ${aMin}~${aMax}`);
+  const inner = track.hw[0] - MARKINGS.lineWidth;
+  assert.ok(Math.abs(oMin + inner) < EPS && Math.abs(oMax - inner) < EPS, `결승선 옆 ${oMin}~${oMax} (경계선 안쪽 ±${inner})`);
+});
+
+test('[3D-1] 결승선 체크무늬: 흑백 교대, 칸 약 0.6m(제안, 지시 0.5~0.75m), 진행 방향과 직각, 칸마다 한 색, 경계선과 겹치지 않음', () => {
   const f = geo.finish;
-  assert.ok(Math.hypot((f.positions[0] + f.positions[3]) / 2 - track.xs[0], (f.positions[2] + f.positions[5]) / 2 - track.ys[0]) < EPS);
+  assert.equal(f.rows * f.cols, f.cells.length); assert.equal(f.triangleCount, 2 * f.cells.length); assert.equal(f.vertexCount, 4 * f.cells.length);
+  assert.ok(f.cellWidth >= 0.5 && f.cellWidth <= 0.75 && f.cellDepth >= 0.5 && f.cellDepth <= 0.75, `${f.cellWidth} × ${f.cellDepth}`);
+  assert.ok(Math.abs(f.rows * f.cellDepth - FINISH_DEPTH) < 1e-9);
+  const at = (r, c) => f.cells[r * f.cols + c];
+  for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++) {
+    if (c + 1 < f.cols) assert.notEqual(at(r, c).dark, at(r, c + 1).dark, `칸 ${r},${c} 옆`);
+    if (r + 1 < f.rows) assert.notEqual(at(r, c).dark, at(r + 1, c).dark, `칸 ${r},${c} 뒤`);
+  }
+  const darkN = f.cells.filter((c) => c.dark).length;
+  assert.ok(Math.abs(darkN - f.cells.length / 2) <= 1, `검정 ${darkN}/${f.cells.length}`);
+  // 칸마다 점 4개가 같은 색, 칸의 두 변은 진행 방향(tx, ty)과 나란하거나 직각
+  const t0 = [track.tx[0], 0, track.ty[0]];
+  for (let c = 0; c < f.cells.length; c++) {
+    const k = 4 * c, d = f.dark[k];
+    assert.ok(f.dark[k + 1] === d && f.dark[k + 2] === d && f.dark[k + 3] === d, `칸 ${c} 색`);
+    const across = sub(vtx(f, k + 1), vtx(f, k)), along = sub(vtx(f, k + 2), vtx(f, k));
+    assert.ok(Math.abs(dot(across, t0)) < 1e-4 && Math.abs(len(along) - f.cellDepth) < 1e-3 && dot(along, t0) > 0, `칸 ${c} 방향`);
+  }
+  // 결승선 판정(js/sim)은 그대로: 체크포인트 첫 값이 s = 0
+  assert.equal(track.checkpoints[0], 0);
 });
 
 test('[3D-1] 코너에서 경계선 교차·접힘 없음, 층 사이 틈 없음', () => {
@@ -200,19 +234,19 @@ test('[3D-1] 물리와 화면 경계 일치: 도로 끝 = 아스팔트/잔디 �
   }
 });
 
-test('[3D-1] 형상 크기 기록: 층 6개(아스팔트·경계선·연석·잔디·벽·결승선), 그릴 때 경계선+연석은 한 덩어리 → 바다 포함 그리기 6회', () => {
+test('[3D-1] 형상 크기 기록: 층 6개(아스팔트·경계선·연석·잔디·벽·결승선), 그릴 때 경계선+연석+결승선은 한 덩어리', () => {
   const t = geometryTotals(geo);
   assert.equal(geo.asphalt.vertexCount, 2 * N); assert.equal(geo.asphalt.triangleCount, 2 * N);
   assert.equal(geo.lines.vertexCount, 4 * N); assert.equal(geo.lines.triangleCount, 4 * N);
-  assert.equal(geo.grass.triangleCount, 4 * N); assert.equal(geo.wall.triangleCount, 12 * N); assert.equal(geo.finish.triangleCount, 2);
+  assert.equal(geo.grass.triangleCount, 4 * N); assert.equal(geo.wall.triangleCount, 12 * N); assert.equal(geo.finish.triangleCount, 2 * geo.finish.cells.length);
   assert.equal(t.layers, 6);
-  assert.equal(t.vertices, 22 * N + 4 + geo.curbs.vertexCount); assert.equal(t.triangles, 22 * N + 2 + geo.curbs.triangleCount);
+  assert.equal(t.vertices, 22 * N + geo.finish.vertexCount + geo.curbs.vertexCount); assert.equal(t.triangles, 22 * N + geo.finish.triangleCount + geo.curbs.triangleCount);
   console.log(`# 정점 ${t.vertices}, 삼각형 ${t.triangles} (연석 정점 ${geo.curbs.vertexCount}, 삼각형 ${geo.curbs.triangleCount}, 칸 ${geo.curbs.stripes.length})`);
   const b = trackBounds(track);
   assert.ok(b.w > 1000 && b.w < 1100 && b.h > 300 && b.h < 360, JSON.stringify(b));
-  // 장면은 Mesh 를 층 수만큼만 만든다 (연석 칸마다 Mesh 없음)
+  // 장면은 Mesh 를 몇 개만 만든다 (연석·결승선 칸마다 Mesh 없음): 아스팔트·잔디·벽·경계선+연석+결승선·바다 = 5, 제동 거리판 숫자 면 = 6
   const scene = read('js/render/3d/harbor-scene.js');
-  assert.equal((scene.match(/new THREE\.Mesh\(/g) || []).length, 6);
+  assert.equal((scene.match(/new THREE\.Mesh\(/g) || []).length, 6); // + 제동 거리판 숫자 면 1
 });
 
 test('[3D-1] 경계선: 도로 양쪽에 폭 0.18m(제안), 바깥 끝 = 도로 끝(±hw), 한 바퀴 닫힘', () => {
@@ -304,19 +338,35 @@ test('[3D-1 연석] 연속 코너 경계: 같은 쪽 연석은 겹치지 않고,
     for (let k = 0; k < rs.length; k++) {
       const a = rs[k], b = rs[(k + 1) % rs.length];
       if (rs.length < 2) break;
-      const gap = ((b.from - (a.from + a.length - 1) - 1) % N + N) % N;
-      assert.ok(gap * (track.length / N) >= CURBS.joinGap, `${side} ${Math.round(a.s)}m 와 ${Math.round(b.s)}m 사이 틈 ${gap * 2}m`);
+      const endS = a.s + (a.length - 1) * (track.length / N), gapM = ((b.s - endS) % track.length + track.length) % track.length; // 끝점 → 다음 시작점 실제 거리
+      assert.ok(gapM >= CURBS.joinGap, `${side} ${Math.round(a.s)}m 와 ${Math.round(b.s)}m 사이 틈 ${gapM.toFixed(3)}m`);
     }
   }
   // 칸 번호가 같은 쪽에서 두 번 나오지 않는다 (같은 자리 중복 면 없음)
   const seen = new Set();
   for (const st of geo.curbs.stripes) { const k = `${st.side}:${st.index}`; assert.ok(!seen.has(k), `중복 칸 ${k}`); seen.add(k); }
-  // 합치기 동작 자체: 같은 쪽 두 조각이 6m 떨어진 가짜 계획 → 하나로
-  const joined = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 34, to: 60, width: 1.2, corner: 'B', role: 'entry', minRadius: 90 }], N, Math.round(CURBS.joinGap / (track.length / N)));
-  assert.equal(joined.length, 1); assert.equal(joined[0].from, 10); assert.equal(joined[0].to, 60); assert.equal(joined[0].width, 1.2);
-  assert.deepEqual(joined[0].parts.map((p) => p.corner + p.role), ['Aexit', 'Bentry']);
-  const apart = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 50, to: 60, width: 1, corner: 'B', role: 'entry', minRadius: 90 }], N, 5);
-  assert.equal(apart.length, 2);
+  // 합치기 동작 자체: 같은 쪽 두 조각 사이 실제 거리로 판단 (Codex P2: 이전에는 한 칸이 빠져 10.002m 도 이어졌다)
+  const piece = (from, to, extra = {}) => ({ side: 'left', from, to, width: 1, corner: 'A', role: 'exit', minRadius: 50, ...extra });
+  const D = track.length / N; // 2.0002m
+  // 실제 하버 링 점 간격: 4칸 = 8.001m 이음, 5칸 = 10.002m 나눔, 6칸 = 12.002m 나눔
+  for (const [k, expect] of [[4, 1], [5, 2], [6, 2]]) {
+    const r = joinCurbPieces([piece(10, 30), piece(30 + k, 60, { corner: 'B', role: 'entry', width: 1.2 })], track, CURBS.joinGap);
+    assert.equal(r.length, expect, `${(k * D).toFixed(3)}m`);
+    if (expect === 1) { assert.equal(r[0].from, 10); assert.equal(r[0].to, 60); assert.equal(r[0].width, 1.2); assert.deepEqual(r[0].parts.map((p) => p.corner + p.role), ['Aexit', 'Bentry']); }
+  }
+  // 점 간격이 정확히 2m 인 가짜 코스: 9.999m·10m·10.001m 경계 (정확히 10m 는 나눔)
+  const n2 = 200, fake = { count: n2, length: 2 * n2, cum: Float64Array.from({ length: n2 + 1 }, (_, i) => 2 * i) };
+  assert.equal(joinCurbPieces([piece(10, 30), piece(34, 50)], fake, 10).length, 1, '8m 이음');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 10).length, 2, '정확히 10m 나눔');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 10.001).length, 1, '10m < 10.001m 이음');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 9.999).length, 2, '10m ≥ 9.999m 나눔');
+  // 겹치는 조각은 하나로, 끝은 더 긴 쪽
+  const ov = joinCurbPieces([piece(10, 40), piece(20, 35, { role: 'apex' }), piece(38, 70, { role: 'entry' })], fake, 10);
+  assert.equal(ov.length, 1); assert.equal(ov[0].from, 10); assert.equal(ov[0].to, 70); assert.equal(ov[0].parts.length, 3);
+  // 결승선 순환: 끝 조각(…n−2)과 첫 조각(2…)이 한 바퀴를 넘어 8m → 이음, 정확히 10m → 나눔
+  const wrapJ = joinCurbPieces([piece(2, 20), piece(n2 - 40, n2 - 2)], fake, 10);
+  assert.equal(wrapJ.length, 1, '결승선 넘어 8m 이음'); assert.equal(wrapJ[0].from, n2 - 40); assert.equal(wrapJ[0].to, n2 + 20);
+  assert.equal(joinCurbPieces([piece(3, 20), piece(n2 - 40, n2 - 2)], fake, 10).length, 2, '결승선 넘어 정확히 10m 나눔');
 });
 
 test('[3D-1 연석] 시작·끝은 3칸(6m)에 걸쳐 폭이 0 에서 늘고 줄며, 그 사이에 틈 없음', () => {
@@ -366,7 +416,7 @@ test('[3D-1] 연석 적백 무늬와 위치: 칸마다 빨강·흰색이 번갈�
 });
 
 test('[3D-1] 색은 팔레트 한 곳에서 관리 (Codex 시작 제안값)', () => {
-  assert.deepEqual({ ...PALETTE }, { asphalt: '#434B60', grass: '#91A938', sea: '#009FC5', curbRed: '#ED4936', curbWhite: '#FFF5E5', wall: '#B8C1CF', sky: '#55B5FF', line: '#F2F2F2', finish: '#F5F5F5' });
+  assert.deepEqual({ ...PALETTE }, { asphalt: '#434B60', grass: '#91A938', sea: '#009FC5', curbRed: '#ED4936', curbWhite: '#FFF5E5', wall: '#B8C1CF', sky: '#55B5FF', line: '#F2F2F2', finish: '#F5F5F5', finishBlack: '#171B24', boardFace: '#F5F5F5', boardText: '#111820' });
   const scene = read('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(scene.replace(/\/\/.*$/gm, ''), /#[0-9A-Fa-f]{6}/, '장면 파일에 색 값을 따로 적지 않는다');
 });
@@ -374,10 +424,91 @@ test('[3D-1] 색은 팔레트 한 곳에서 관리 (Codex 시작 제안값)', ()
 test('[3D-1] 형상 계산 파일은 화면·WebGL 없이 동작한다 (Three.js·DOM·경기 진행을 불러오지 않음)', () => {
   const src = read('js/render/3d/track-geometry.js');
   const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(imports, ['../../sim/params.js']);
+  // 제동 거리판 위치는 2D 와 같은 계산(track-view.js brakeBoardPoints)을 쓴다. 그 파일도 sim 의 순수 계산만 불러온다
+  assert.deepEqual(imports, ['../../sim/params.js', '../track-view.js']);
+  const tv = read('js/render/track-view.js');
+  assert.deepEqual([...tv.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]), ['../sim/params.js', '../sim/track.js']);
   assert.doesNotMatch(src, /document|window|THREE|Math\.random|Date\.now/);
   // 하버 링 장면은 앞면만 그린다 (양면 재질로 방향 오류를 숨기지 않음)
   const scene = read('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(scene, /DoubleSide|BackSide/);
   assert.match(scene, /side: THREE\.FrontSide/);
+});
+
+// ── 제동 거리판 (3D-1 세부 작업 3) ──
+const BB = brakeBoardGeometry(track, DEF.brakeBoards);
+const uvAt = (g, k) => [g.uvs[2 * k], g.uvs[2 * k + 1]];
+
+test('[3D-1] 제동 거리판: 6개, 2D 와 같은 위치·방향, 300·200·100 순서, 진행 방향 양쪽', () => {
+  assert.equal(DEF.brakeBoards.cornerS, 900);
+  assert.deepEqual(DEF.brakeBoards.distances, [300, 200, 100]);
+  const pts2d = brakeBoardPoints(track, DEF.brakeBoards);
+  assert.equal(BB.boards.length, 6);
+  assert.deepEqual(BB.labels, [300, 200, 100]);
+  assert.deepEqual(BB.boards.map((b) => b.dist), [300, 300, 200, 200, 100, 100]);
+  BB.boards.forEach((b, k) => {
+    assert.equal(b.x, pts2d[k].x); assert.equal(b.y, pts2d[k].y); assert.equal(b.heading, pts2d[k].heading);
+    const pr = project(track, b.x, b.y);
+    assert.ok(Math.abs(pr.s - (900 - b.dist)) < 1.5, `${b.dist}m 판 s=${pr.s}`); // 헤어핀 기준 앞 300·200·100m
+    assert.equal(b.side, pr.lateral > 0 ? 'right' : 'left'); // lateral + = 진행 방향 오른쪽
+  });
+  // 차가 먼저 지나는 판이 300 → 200 → 100 (s 증가 순서)
+  const s = BB.boards.filter((b) => b.side === 'right').map((b) => project(track, b.x, b.y).s);
+  assert.ok(s[0] < s[1] && s[1] < s[2], `${s}`);
+});
+
+test('[3D-1] 제동 거리판: 잔디 안에만 있다 (도로·경계선·연석·벽 침범 없음), 주행 계산 영향 없음', () => {
+  for (const g of [BB.face, BB.body]) {
+    for (let k = 0; k < g.vertexCount; k++) {
+      const p = vtx(g, k);
+      const pr = project(track, p[0], p[2]);
+      const lat = Math.abs(pr.lateral);
+      assert.ok(lat > pr.halfWidth + 1, `${g.name} 점 ${k}: 도로 끝에서 ${lat - pr.halfWidth}m (1m 이상 떨어져야 함)`);
+      assert.ok(lat < pr.halfWidth + track.grass - 1, `${g.name} 점 ${k}: 벽까지 ${pr.halfWidth + track.grass - lat}m`);
+      assert.ok(p[1] >= 0 && p[1] <= BOARD.bottom + BOARD.height + 1e-6, `${g.name} 점 ${k} 높이 ${p[1]}`);
+    }
+  }
+  // 판 앞뒤 20m 안에 연석이 없다 (연석은 도로 안쪽이라 겹칠 수 없지만, 같은 구간에 놓이지 않는지도 확인)
+  for (const b of BB.boards) {
+    const i0 = project(track, b.x, b.y).index;
+    for (let d = -10; d <= 10; d++) {
+      const i = (i0 + d + N) % N;
+      assert.equal(plan.left[i] + plan.right[i], 0, `${b.dist}m 판 근처 점 ${i} 에 연석`);
+    }
+  }
+  // 그림만: 경기 계산 파일은 거리판 형상을 모른다
+  for (const f of readdirSync(ROOT + 'js/sim')) assert.doesNotMatch(read('js/sim/' + f), /brakeBoard|track-geometry|render\//, f);
+});
+
+test('[3D-1] 제동 거리판: 숫자 면은 다가오는 차 쪽, 좌우 어느 판도 숫자가 바로 읽힘 (u 왼→오, v 아래→위)', () => {
+  const g = BB.face;
+  assert.equal(g.vertexCount, 4 * 6);
+  BB.boards.forEach((b, n) => {
+    const fwd = [Math.cos(b.heading), 0, Math.sin(b.heading)];
+    const right = [-Math.sin(b.heading), 0, Math.cos(b.heading)]; // 다가오는 운전자의 오른쪽
+    for (const t of [2 * n, 2 * n + 1]) {
+      const fnv = faceNormal(g, t);
+      assert.ok(dot(fnv, fwd) < -0.99 * len(fnv), `${b.dist}m ${b.side} 판 앞면이 차 쪽을 보지 않음`);
+    }
+    const ks = [0, 1, 2, 3].map((q) => 4 * n + q);
+    for (const k of ks) assert.ok(dot([g.normals[3 * k], g.normals[3 * k + 1], g.normals[3 * k + 2]], fwd) < -0.99);
+    const K = BB.labels.length, slot = BB.labels.indexOf(b.dist);
+    assert.equal(b.slot, slot);
+    for (const a of ks) for (const c of ks) {
+      const [pa, pc] = [vtx(g, a), vtx(g, c)], [ua, uc] = [uvAt(g, a), uvAt(g, c)];
+      if (uc[0] > ua[0]) assert.ok(dot(sub(pc, pa), right) > BOARD.width * 0.99, 'u 가 커지면 운전자 오른쪽');
+      if (uc[1] > ua[1]) assert.ok(pc[1] - pa[1] > BOARD.height * 0.99, 'v 가 커지면 위쪽');
+    }
+    // 같은 숫자는 같은 텍스처 칸: v 범위가 칸 slot 안
+    for (const k of ks) { const v = uvAt(g, k)[1]; assert.ok(v >= 1 - (slot + 1) / K - 1e-6 && v <= 1 - slot / K + 1e-6); }
+  });
+});
+
+test('[3D-1] 제동 거리판 크기: 약 2m × 1.2m, 앞면 12 삼각형, 몸통·기둥 108 삼각형, 코스 형상 크기는 그대로', () => {
+  assert.equal(BOARD.width, 2.0); assert.equal(BOARD.height, 1.2);
+  assert.equal(BB.face.triangleCount, 12); assert.equal(BB.body.triangleCount, 108);
+  assert.equal(BB.face.vertexCount + BB.body.vertexCount, 240);
+  const t = geometryTotals(geo);
+  assert.deepEqual([t.vertices, t.triangles], [27114, 26206]);
+  assert.deepEqual(brakeBoardGeometry(track, null).boards, []);
 });
