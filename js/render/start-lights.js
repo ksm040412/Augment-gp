@@ -5,7 +5,10 @@ import { isCompactScreen, isLowScreen } from './layout.js';
 // 작은 화면(제안): 불 크기를 줄이고 안내를 두 줄로 나눠, 왼쪽 위 기록 상자(x 12~262) 오른쪽·상단 버튼 줄 아래에 둔다
 const HUD_BOX_RIGHT = 262 + 12; // js/render/drive-hud.js 기록 상자 오른쪽 끝 + 여백
 
-export function drawStartLights(ctx, width, height, lights, tick) {
+// paused: 일시정지 중이면 신호등은 그대로 두고 안내 문구만 일시정지 안내로 바꾼다 (Codex 3D-0 검토 P2).
+// 화면 가운데 일시정지 문구(drive-hud.js)는 이때 그리지 않는다 — 두 문구가 겹치지 않게.
+export const PAUSE_TEXT = '일시정지 (▶ 재개 또는 Esc)';
+export function drawStartLights(ctx, width, height, lights, tick, paused = false) {
   if (!lights) return null;
   const showGo = lights.phase === 'go' && lights.goTick > 0 && tick - lights.goTick < GO_SHOW_TICKS;
   if (lights.phase === 'go' && !showGo) return null;
@@ -13,7 +16,7 @@ export function drawStartLights(ctx, width, height, lights, tick) {
   // 세로가 매우 낮은 화면(제안, 예: 667×280): 제동 버튼 위 끝(높이 − 148)보다 위에서 끝나도록 불을 더 작게, 안내를 한 줄로, 상자 위아래 여백을 줄인다
   const low = isLowScreen(width, height);
   const n = 5, r = low ? 10 : compact ? 12 : 17, gap = low ? 6 : compact ? 8 : 12;
-  const lines = showGo ? ['출발!'] : low ? ['신호가 모두 꺼지면 출발 (지금은 정지)'] : compact ? ['신호가 모두 꺼지면 출발', '지금은 차가 움직이지 않음'] : ['신호가 모두 꺼지면 출발 · 지금은 차가 움직이지 않음'];
+  const lines = paused ? (compact && !low ? ['일시정지', '▶ 재개 또는 Esc'] : [PAUSE_TEXT]) : showGo ? ['출발!'] : low ? ['신호가 모두 꺼지면 출발 (지금은 정지)'] : compact ? ['신호가 모두 꺼지면 출발', '지금은 차가 움직이지 않음'] : ['신호가 모두 꺼지면 출발 · 지금은 차가 움직이지 않음'];
   const padTop = low ? 8 : 14, textGap = low ? 16 : 24, padBottom = low ? 24 : 28; // 기본 14·24·28 = 기존 값
   const lineH = compact ? 17 : 0;
   ctx.save();
@@ -39,8 +42,8 @@ export function drawStartLights(ctx, width, height, lights, tick) {
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = showGo ? '#3ad1b0' : '#e8eef4';
+  ctx.fillStyle = paused ? '#ffcf5a' : showGo ? '#3ad1b0' : '#e8eef4';
   lines.forEach((t, i) => ctx.fillText(t, cxMid, y0 + 2 * r + textGap + i * lineH));
   ctx.restore();
-  return { lit: lights.lit, label: showGo ? 'go' : 'wait', box: { x: x0, y: y0, w: boxW, h: boxH } }; // box: 검사용 그린 영역
+  return { lit: lights.lit, label: paused ? 'paused' : showGo ? 'go' : 'wait', box: { x: x0, y: y0, w: boxW, h: boxH } }; // box: 검사용 그린 영역
 }
