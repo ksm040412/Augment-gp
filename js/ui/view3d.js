@@ -3,14 +3,11 @@
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
 import { VERSION, VIEW3D_LABEL } from '../version.js';
+import { isCompactScreen } from '../render/layout.js';
 
 const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
-const COMPACT_SIDE = 600;     // 짧은 변이 이 값(CSS px)보다 작으면 휴대폰 크기로 보고 진단 정보를 접은 채 시작 (제안)
-
-// 화면 짧은 변 기준 휴대폰 크기 판정 (제안). iPad(짧은 변 744px 이상)·PC는 펼친 채 시작한다.
-export const isCompactScreen = (w, h) => Math.min(w, h) < COMPACT_SIDE;
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
@@ -46,7 +43,7 @@ export async function startView3d() {
   const infoBody = el('pre', { id: 'view3d-info-body' });
   const infoToggle = el('button', { type: 'button', id: 'view3d-info-toggle' });
   infoToggle.setAttribute('aria-controls', 'view3d-info-body');
-  let infoOpen = !isCompactScreen(window.innerWidth, window.innerHeight);
+  let infoOpen = !isCompactScreen(window.innerWidth, window.innerHeight); // 휴대폰 크기는 접힌 채 시작 (제안)
   const setInfoOpen = (open) => {
     infoOpen = open;
     infoBody.hidden = !open;

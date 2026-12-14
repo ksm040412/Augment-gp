@@ -21,6 +21,13 @@ button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
 .cluster button { width: 96px; height: 96px; font-size: 28px; }
 .cluster.right button { font-size: 18px; }
 .cluster.right button[data-control="throttle"] { height: 128px; }
+/* 작은 화면(짧은 변 600px 미만, 제안): 상단 버튼을 줄이고, 🎥 버튼은 숨긴다(⚙ 조절 패널의 '카메라'와 C 키로 그대로 바꿀 수 있다).
+   iPad·PC 배치는 바뀌지 않는다. js/render/layout.js 와 같은 기준 */
+@media (max-width: 599px), (max-height: 599px) {
+  #top { gap: 6px; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+  #top button { min-width: 0; min-height: 44px; padding: 0 10px; font-size: 13px; }
+  #top #camera { display: none; }
+}
 #rotate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(15, 27, 42, 0.96); text-align: center; font-size: 20px; line-height: 1.6; }
 #rotate[hidden] { display: none; }
