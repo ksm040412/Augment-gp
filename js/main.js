@@ -346,9 +346,9 @@ function drawDrive(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   boardLabels = drawBrakeBoardLabels(ctx, boardPoints, cameraMatrix(camera, w, h), w, h);
   const lights = race ? lightsAt(race) : null;
-  lightsShown = race ? drawStartLights(ctx, w, h, lights, race.tick) : null;
+  lightsShown = race ? drawStartLights(ctx, w, h, lights, race.tick, paused) : null;
   hudShown = drawDriveHud(ctx, w, h, {
-    ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
+    ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused, pauseInLights: !!lightsShown,
     race: race && { waiting: lights.phase !== 'go', slot: race.byId[PLAYER_CAR].slot, rivals: race.cars.length - 1 },
     camera: CAMERA_LABEL[camera.mode], autoAccel,
     hairpin: hairpinLog && {

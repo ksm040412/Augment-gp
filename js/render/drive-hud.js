@@ -1,6 +1,7 @@
 // 주행 화면 글자 정보 (화면 좌표). 상단: 랩·기록, 하단 가운데: 속도·표면 [PRD 7쪽 화면별 정보].
 // 돌려주는 값은 검사용으로 그린 영역이다. 작은 화면(짧은 변 600px 미만, 제안)에서는 작은 글씨 줄을 출발 신호 상자 아래로 내린다.
 import { isCompactScreen, isLowScreen } from './layout.js';
+import { PAUSE_TEXT } from './start-lights.js';
 const fmtTime = (t) => {
   if (t === null || t === undefined) return '--:--.---';
   const m = Math.floor(t / 60), s = t - m * 60;
@@ -82,10 +83,14 @@ function drawCenter(ctx, width, height, v, shown) {
         : `헤어핀 #${r.n} 무효 (${r.status})`, width / 2, 128);
     }
   }
-  if (v.paused) {
+  // 출발 신호 상자가 보이는 동안에는 신호 상자 안 문구가 일시정지 안내를 대신한다 (v.pauseInLights) — 가운데 문구를 겹쳐 그리지 않는다
+  shown.pauseBox = null;
+  if (v.paused && !v.pauseInLights) {
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillStyle = '#ffcf5a';
-    ctx.fillText('일시정지 (▶ 재개 또는 Esc)', width / 2, 102);
+    ctx.fillText(PAUSE_TEXT, width / 2, 102);
+    const pw = ctx.measureText(PAUSE_TEXT).width;
+    shown.pauseBox = { x: width / 2 - pw / 2, y: 102, w: pw, h: 22 }; // 검사용 그린 영역
   }
   ctx.textAlign = 'left';
   return shown;
