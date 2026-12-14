@@ -5,14 +5,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTrack, project } from '../js/sim/track.js';
 import { CAR_SIZE } from '../js/sim/params.js';
-import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL } from '../js/render/3d/track-geometry.js';
+import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL, MARKINGS, curbPlan, roadProfile } from '../js/render/3d/track-geometry.js';
+import { PALETTE } from '../js/render/3d/harbor-palette.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const read = (f) => readFileSync(ROOT + f, 'utf8');
 const DATA = JSON.parse(read('data/tracks.json'));
 const DEF = DATA.tracks['harbor-ring'];
 const track = buildTrack(DEF);
-const geo = buildTrackGeometry(track);
+const plan = curbPlan(track);
+const geo = buildTrackGeometry(track, plan);
 const N = track.count;
 const EPS = 1e-3; // Float32 저장 오차 허용 (좌표 최대 약 1000m → 약 6e-5m)
 // 물리 판정(project)은 가장 가까운 2m 칸에 수직으로 잰다. 형상 점은 점 i의 칸 방향으로 옮긴 점이라,
@@ -28,6 +30,9 @@ const len = (a) => Math.hypot(...a);
 const faceNormal = (g, t) => { const [i, j, k] = [g.indices[3 * t], g.indices[3 * t + 1], g.indices[3 * t + 2]]; const a = vtx(g, i); return cross(sub(vtx(g, j), a), sub(vtx(g, k), a)); };
 // 띠(strip)의 점 i 위치: 2i = 왼쪽(작은 lateral) 또는 아래, 2i+1 = 반대쪽
 const pair = (g, part, i) => [vtx(g, part * 2 * N + 2 * i), vtx(g, part * 2 * N + 2 * i + 1)];
+// 도로 바깥 끝(= 아스팔트/잔디 판정 경계 ±hw): 왼쪽 경계선의 a, 오른쪽 경계선의 b
+const roadEdges = (i) => [pair(geo.lines, 0, i)[0], pair(geo.lines, 1, i)[1]];
+const STRIPS = ['asphalt', 'lines', 'grass', 'wall']; // 점마다 두 줄인 닫힌 띠 층 (연석·결승선은 따로 검사)
 
 test('[3D-1] 기존 코스 자료를 그대로 쓴다: 하버 링 길이·점 수·반폭·잔디 폭', () => {
   assert.equal(track.name, '하버 링');
@@ -41,11 +46,11 @@ test('[3D-1] 기존 코스 자료를 그대로 쓴다: 하버 링 길이·점 �
   assert.match(read('js/ui/view3d.js'), /fetch\('\.\/data\/tracks\.json'[\s\S]*buildTrack\(data\.tracks\[TRACK_ID\]\)/);
 });
 
-test('[3D-1] 좌표 대응: 평면 (x, y) → 3D (x, 0, y), 도로 좌우 점의 가운데 = 중심선, 간격 = 도로 폭', () => {
+test('[3D-1] 좌표 대응: 평면 (x, y) → 3D (x, 0, y), 도로 좌우 끝(경계선 바깥)의 가운데 = 중심선, 간격 = 도로 폭', () => {
   assert.deepEqual(toWorld(3, 7), [3, 0, 7]);
   let maxC = 0, maxW = 0;
   for (let i = 0; i < N; i++) {
-    const [l, r] = pair(geo.asphalt, 0, i);
+    const [l, r] = roadEdges(i);
     assert.equal(l[1], 0); assert.equal(r[1], 0);
     maxC = Math.max(maxC, Math.hypot((l[0] + r[0]) / 2 - track.xs[i], (l[2] + r[2]) / 2 - track.ys[i]));
     maxW = Math.max(maxW, Math.abs(len(sub(r, l)) - 2 * track.hw[i]));
@@ -58,7 +63,7 @@ test('[3D-1] 좌표 대응: 평면 (x, y) → 3D (x, 0, y), 도로 좌우 점의
 
 test('[3D-1] 옆 방향이 기존 계산과 같다: 오른쪽(+lateral) 경계점을 project()가 +반폭으로 읽음', () => {
   for (let i = 0; i < N; i += 7) {
-    const [l, r] = pair(geo.asphalt, 0, i);
+    const [l, r] = roadEdges(i);
     const pr = project(track, r[0], r[2], i), pl = project(track, l[0], l[2], i);
     assert.ok(Math.abs(pr.lateral - track.hw[i]) < PHYS_TOL && Math.abs(pl.lateral + track.hw[i]) < PHYS_TOL, `점 ${i}: ${pr.lateral}, ${pl.lateral}`);
   }
@@ -70,7 +75,7 @@ test('[3D-1] 좌우 회전 방향: 1번 헤어핀(자료: 오른쪽)은 곡률 +
   const spots = viewSpots(track);
   assert.ok(spots.right.s > hp.startS && spots.right.s < hp.endS, `오른쪽 코너 ${spots.right.s}`);
   assert.ok(spots.right.curvature > 0 && spots.left.curvature < 0);
-  const edgeLen = (side, from, to) => { let L = 0; for (let i = from; i < to; i++) L += len(sub(pair(geo.asphalt, 0, i + 1)[side], pair(geo.asphalt, 0, i)[side])); return L; };
+  const edgeLen = (side, from, to) => { let L = 0; for (let i = from; i < to; i++) L += len(sub(roadEdges(i + 1)[side], roadEdges(i)[side])); return L; };
   const a = Math.round(900 / 2), b = Math.round(1080 / 2);
   assert.ok(edgeLen(1, a, b) < edgeLen(0, a, b), '오른쪽 코너의 안쪽은 오른쪽');
   const c = spots.left.index - 20, d = spots.left.index + 20;
@@ -111,7 +116,7 @@ test('[3D-1] 삼각형 방향: 바닥(도로·잔디·결승선·벽 윗면)은 
       assert.ok(dot(n, stored) > 0, `${g.name} 삼각형 ${t} 뒤집힘`);
     }
   }
-  for (const g of [geo.asphalt, geo.grass, geo.finish]) for (let t = 0; t < g.triangleCount; t++) assert.ok(faceNormal(g, t)[1] > 0, `${g.name} ${t}`);
+  for (const g of [geo.asphalt, geo.lines, geo.curbs, geo.grass, geo.finish]) for (let t = 0; t < g.triangleCount; t++) assert.ok(faceNormal(g, t)[1] > 0, `${g.name} ${t}`);
   // 벽: 6개 띠 = [오른쪽 안쪽, 오른쪽 윗면, 오른쪽 바깥, 왼쪽 안쪽, 왼쪽 윗면, 왼쪽 바깥]. 안쪽 면 법선은 중심선을 향한다
   const per = 2 * N;
   for (let i = 0; i < N; i += 5) {
@@ -125,10 +130,11 @@ test('[3D-1] 삼각형 방향: 바닥(도로·잔디·결승선·벽 윗면)은 
 });
 
 test('[3D-1] 폐곡선: 마지막 칸이 첫 점과 이어지고(점 겹침 없이), 결승선은 s = 0', () => {
-  for (const g of [geo.asphalt]) {
+  for (const g of [geo.asphalt, geo.lines]) {
     const t = N - 1; // 마지막 칸의 두 삼각형
     const last = [...g.indices.slice(6 * t, 6 * t + 6)];
-    assert.deepEqual(last, [2 * (N - 1), 2 * (N - 1) + 1, 0, 2 * (N - 1) + 1, 1, 0]);
+    assert.deepEqual(last, [2 * (N - 1), 2 * (N - 1) + 1, 0, 2 * (N - 1) + 1, 1, 0], g.name);
+    if (g.name === 'lines') assert.deepEqual([...g.indices.slice(6 * (2 * N - 1), 6 * 2 * N)], [2 * (2 * N - 1), 2 * (2 * N - 1) + 1, 2 * N, 2 * (2 * N - 1) + 1, 2 * N + 1, 2 * N], '오른쪽 경계선 마지막 칸');
     // 마지막 점과 첫 점 사이 간격 = 다른 칸과 같은 약 2m (틈 없음)
     const gap = Math.hypot(track.xs[0] - track.xs[N - 1], track.ys[0] - track.ys[N - 1]);
     assert.ok(Math.abs(gap - track.length / N) < 0.05, `${gap}`);
@@ -144,8 +150,7 @@ test('[3D-1] 코너에서 경계선 교차·접힘 없음, 층 사이 틈 없음
     assert.ok(far * Math.abs(track.curvature[i]) < 0.5, `점 ${i}: 반경 ${1 / Math.abs(track.curvature[i])}m, 바깥 ${far}m`);
   }
   // 모든 띠의 각 줄이 진행 방향으로 앞으로만 간다 (접혀서 뒤로 가는 칸 없음)
-  for (const g of Object.values(geo)) {
-    if (g.name === 'finish') continue;
+  for (const g of STRIPS.map((k) => geo[k])) {
     const parts = g.vertexCount / (2 * N);
     for (let part = 0; part < parts; part++) for (let i = 0; i < N; i++) {
       const j = (i + 1) % N, f = [track.tx[i], 0, track.ty[i]];
@@ -154,9 +159,13 @@ test('[3D-1] 코너에서 경계선 교차·접힘 없음, 층 사이 틈 없음
   }
   // 층 사이: 잔디 안쪽 = 도로 경계, 벽 안쪽 면 아래 = 잔디 바깥 경계 (같은 계산 → 같은 좌표)
   for (let i = 0; i < N; i++) {
-    const [al, ar] = pair(geo.asphalt, 0, i);
+    const [al, ar] = roadEdges(i);
     const [lgOut, lgIn] = pair(geo.grass, 0, i), [rgIn, rgOut] = pair(geo.grass, 1, i);
     assert.deepEqual(lgIn, al); assert.deepEqual(rgIn, ar);
+    // 도로 안: 경계선 안쪽 끝 = (연석이 없으면) 아스팔트 끝
+    const [, lIn] = pair(geo.lines, 0, i), [rIn] = pair(geo.lines, 1, i), [aL, aR] = pair(geo.asphalt, 0, i);
+    if (plan.left[i] === 0) assert.deepEqual(aL, lIn);
+    if (plan.right[i] === 0) assert.deepEqual(aR, rIn);
     const [rwLow] = pair(geo.wall, 0, i); // 오른쪽 안쪽 면: a = 아래
     const [, lwLow] = pair(geo.wall, 3, i); // 왼쪽 안쪽 면: b = 아래
     assert.deepEqual(rwLow, rgOut); assert.deepEqual(lwLow, lgOut);
@@ -170,12 +179,12 @@ test('[3D-1] 물리와 화면 경계 일치: 도로 끝 = 아스팔트/잔디 �
   for (let i = 0; i < N; i++) {
     const b = boundaries(track, i);
     assert.equal(b.carLimit, b.wall - CAR_SIZE.width / 2);
-    const [, ar] = pair(geo.asphalt, 0, i), [rwLow] = pair(geo.wall, 0, i);
-    const [al] = pair(geo.asphalt, 0, i), [, lwLow] = pair(geo.wall, 3, i);
+    const [, ar] = roadEdges(i), [rwLow] = pair(geo.wall, 0, i);
+    const [al] = roadEdges(i), [, lwLow] = pair(geo.wall, 3, i);
     maxRoad = Math.max(maxRoad, Math.abs(project(track, ar[0], ar[2], i).lateral - b.road), Math.abs(project(track, al[0], al[2], i).lateral + b.road));
     maxWall = Math.max(maxWall, Math.abs(project(track, rwLow[0], rwLow[2], i).lateral - b.wall), Math.abs(project(track, lwLow[0], lwLow[2], i).lateral + b.wall));
     // 화면 경계선은 점 사이를 직선으로 잇는다 → 칸 가운데에서 물리 경계와의 차이 (곡선 근사 오차)
-    const j = (i + 1) % N, [, br] = pair(geo.asphalt, 0, j);
+    const j = (i + 1) % N, [, br] = roadEdges(j);
     const mid = [(ar[0] + br[0]) / 2, (ar[2] + br[2]) / 2], pm = project(track, mid[0], mid[1], i);
     maxMid = Math.max(maxMid, Math.abs(pm.lateral - pm.halfWidth));
   }
@@ -191,14 +200,103 @@ test('[3D-1] 물리와 화면 경계 일치: 도로 끝 = 아스팔트/잔디 �
   }
 });
 
-test('[3D-1] 형상 크기 기록: 정점·삼각형 수, 층 4개(도로·잔디·벽·결승선) + 바다 = 그리기 5회 이하', () => {
+test('[3D-1] 형상 크기 기록: 층 6개(아스팔트·경계선·연석·잔디·벽·결승선), 그릴 때 경계선+연석은 한 덩어리 → 바다 포함 그리기 6회', () => {
   const t = geometryTotals(geo);
   assert.equal(geo.asphalt.vertexCount, 2 * N); assert.equal(geo.asphalt.triangleCount, 2 * N);
+  assert.equal(geo.lines.vertexCount, 4 * N); assert.equal(geo.lines.triangleCount, 4 * N);
   assert.equal(geo.grass.triangleCount, 4 * N); assert.equal(geo.wall.triangleCount, 12 * N); assert.equal(geo.finish.triangleCount, 2);
-  assert.equal(t.layers, 4);
-  assert.equal(t.vertices, 18 * N + 4); assert.equal(t.triangles, 18 * N + 2);
+  assert.equal(t.layers, 6);
+  assert.equal(t.vertices, 22 * N + 4 + geo.curbs.vertexCount); assert.equal(t.triangles, 22 * N + 2 + geo.curbs.triangleCount);
+  console.log(`# 정점 ${t.vertices}, 삼각형 ${t.triangles} (연석 정점 ${geo.curbs.vertexCount}, 삼각형 ${geo.curbs.triangleCount}, 칸 ${geo.curbs.stripes.length})`);
   const b = trackBounds(track);
   assert.ok(b.w > 1000 && b.w < 1100 && b.h > 300 && b.h < 360, JSON.stringify(b));
+  // 장면은 Mesh 를 층 수만큼만 만든다 (연석 칸마다 Mesh 없음)
+  const scene = read('js/render/3d/harbor-scene.js');
+  assert.equal((scene.match(/new THREE\.Mesh\(/g) || []).length, 6);
+});
+
+test('[3D-1] 경계선: 도로 양쪽에 폭 0.18m(제안), 바깥 끝 = 도로 끝(±hw), 한 바퀴 닫힘', () => {
+  assert.equal(MARKINGS.lineWidth, 0.18);
+  let maxW = 0;
+  for (let i = 0; i < N; i++) for (const part of [0, 1]) {
+    const [a, b] = pair(geo.lines, part, i);
+    maxW = Math.max(maxW, Math.abs(len(sub(b, a)) - MARKINGS.lineWidth));
+    const p = roadProfile(track, plan, i);
+    const outer = part === 0 ? a : b, inner = part === 0 ? b : a;
+    const exp = offsetPoint(track, i, part === 0 ? p.edgeL : p.edgeR), expIn = offsetPoint(track, i, part === 0 ? p.lineL : p.lineR);
+    assert.ok(Math.hypot(outer[0] - exp.x, outer[2] - exp.y) < EPS && Math.hypot(inner[0] - expIn.x, inner[2] - expIn.y) < EPS, `점 ${i} ${part}`);
+  }
+  assert.ok(maxW < EPS, `경계선 폭 차이 ${maxW}`);
+  assert.equal(geo.lines.triangleCount, 4 * N); // 좌우 각 N칸 × 2 → 빠진 칸 없음
+});
+
+test('[3D-1] 연석: 급한 코너(반경 150m 미만, 제안) 안쪽에만, 방향 맞음 — 헤어핀·마지막 코너 = 오른쪽, 왼쪽 코너 = 왼쪽, 긴 직선에는 없음', () => {
+  assert.equal(MARKINGS.curbWidth, 0.9);
+  const runs = plan.runs.map((r) => `${r.side}@${Math.round(r.s)}`);
+  assert.equal(plan.runs.length, 3, runs.join(', '));
+  const hp = DEF.hairpin;
+  const at = (side, s0, s1) => plan.runs.find((r) => r.side === side && r.s >= s0 && r.s <= s1);
+  assert.ok(at('right', hp.startS, hp.endS), `헤어핀 연석 ${runs}`);
+  assert.ok(at('right', 2000, 2300), `마지막 코너 연석 ${runs}`);
+  assert.ok(at('left', 1150, 1300), `왼쪽 코너 연석 ${runs}`);
+  for (const r of plan.runs) {
+    // 연석 구간 안에 그 방향으로 급한 코너가 있다 (곡률 부호 = 연석 쪽)
+    let peak = 0;
+    for (let q = 0; q < r.length; q++) { const k = track.curvature[(r.from + q) % N]; peak = r.side === 'right' ? Math.max(peak, k) : Math.min(peak, k); }
+    assert.ok(Math.abs(peak) > 1 / MARKINGS.curbRadius && Math.sign(peak) === (r.side === 'right' ? 1 : -1), `${r.side}@${r.s}`);
+    // 코너 앞뒤 여유를 포함해 끝난다: 구간 밖(양옆 1칸)은 연석 폭 0
+    const before = (r.from - 1 + N) % N, after = (r.from + r.length) % N, w = r.side === 'right' ? plan.right : plan.left;
+    assert.equal(w[before], 0); assert.equal(w[after], 0);
+    assert.equal(w[r.from], 0); assert.equal(w[(r.from + r.length - 1) % N], 0); // 양 끝은 쐐기(폭 0)
+  }
+  // 긴 직선(결승선 뒤 100~800m)에는 연석이 없다
+  for (let i = 0; i < N; i++) if (track.cum[i] > 100 && track.cum[i] < 800) assert.ok(plan.left[i] === 0 && plan.right[i] === 0, `점 ${i}`);
+  // 반대쪽(코너 바깥)에는 없다
+  for (let i = 0; i < N; i++) {
+    if (plan.right[i] > 0) assert.ok(track.curvature[i] > -1 / MARKINGS.curbRadius);
+    if (plan.left[i] > 0) assert.ok(track.curvature[i] < 1 / MARKINGS.curbRadius);
+  }
+});
+
+test('[3D-1] 연석 적백 무늬와 위치: 칸마다 빨강·흰색이 번갈아, 칸 길이 약 2m(제안), 모든 점이 도로 안(경계선 안쪽), 틈·겹침 없이 아스팔트와 경계선 사이', () => {
+  const c = geo.curbs;
+  // 칸 순서대로 빨강·흰색 교대 (같은 구간 안에서)
+  let prev = null;
+  for (const st of c.stripes) {
+    if (prev && prev.side === st.side && (prev.index + 1) % N === st.index) assert.notEqual(st.red, prev.red, `칸 ${st.index}`);
+    prev = st;
+  }
+  assert.ok(c.stripes.some((x) => x.red) && c.stripes.some((x) => !x.red));
+  const segLen = track.length / N;
+  assert.ok(segLen * MARKINGS.stripeSegments > 1.9 && segLen * MARKINGS.stripeSegments < 3.0, `${segLen}`);
+  // 한 삼각형의 점은 모두 같은 색 (칸마다 점을 나눠 씀 → 색이 번지지 않음)
+  for (let t = 0; t < c.triangleCount; t++) {
+    const [i, j, k] = [c.indices[3 * t], c.indices[3 * t + 1], c.indices[3 * t + 2]];
+    assert.ok(c.red[i] === c.red[j] && c.red[j] === c.red[k], `삼각형 ${t}`);
+  }
+  // 연석 점 = 아스팔트 끝 또는 경계선 안쪽 끝과 같은 좌표 (틈 없음), 그리고 |옆 위치| ≤ hw − 경계선 폭 (도로 판정 안)
+  const key = (p) => p.map((v) => v.toFixed(4)).join(',');
+  const edgeKeys = new Set();
+  for (let i = 0; i < N; i++) { for (const p of pair(geo.asphalt, 0, i)) edgeKeys.add(key(p)); edgeKeys.add(key(pair(geo.lines, 0, i)[1])); edgeKeys.add(key(pair(geo.lines, 1, i)[0])); }
+  let maxLat = -Infinity;
+  for (let k = 0; k < c.vertexCount; k++) {
+    const p = vtx(c, k);
+    assert.ok(edgeKeys.has(key(p)), `연석 점 ${k} 이 아스팔트·경계선과 맞닿지 않음`);
+    const pr = project(track, p[0], p[2]);
+    maxLat = Math.max(maxLat, Math.abs(pr.lateral) - (pr.halfWidth - MARKINGS.lineWidth));
+  }
+  assert.ok(maxLat < PHYS_TOL, `연석이 도로 밖으로 ${maxLat}m`);
+  // 아스팔트 폭 = 도로 폭 − 경계선 2개 − 연석 (연석과 아스팔트가 겹치지 않음)
+  for (let i = 0; i < N; i++) {
+    const [a, b] = pair(geo.asphalt, 0, i);
+    assert.ok(Math.abs(len(sub(b, a)) - (2 * track.hw[i] - 2 * MARKINGS.lineWidth - plan.left[i] - plan.right[i])) < EPS, `점 ${i}`);
+  }
+});
+
+test('[3D-1] 색은 팔레트 한 곳에서 관리 (Codex 시작 제안값)', () => {
+  assert.deepEqual({ ...PALETTE }, { asphalt: '#434B60', grass: '#91A938', sea: '#009FC5', curbRed: '#ED4936', curbWhite: '#FFF5E5', wall: '#B8C1CF', sky: '#55B5FF', line: '#F2F2F2', finish: '#F5F5F5' });
+  const scene = read('js/render/3d/harbor-scene.js');
+  assert.doesNotMatch(scene.replace(/\/\/.*$/gm, ''), /#[0-9A-Fa-f]{6}/, '장면 파일에 색 값을 따로 적지 않는다');
 });
 
 test('[3D-1] 형상 계산 파일은 화면·WebGL 없이 동작한다 (Three.js·DOM·경기 진행을 불러오지 않음)', () => {

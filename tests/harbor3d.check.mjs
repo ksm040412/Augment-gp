@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { startServer, BASE } from '../tools/serve.mjs';
 import { decodePng } from './helpers/png.mjs';
 import { buildTrack, poseAt } from '../js/sim/track.js';
+import { PALETTE } from '../js/render/3d/harbor-palette.js';
+import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL } from '../js/render/3d/track-geometry.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
@@ -46,14 +48,15 @@ async function waitFor(page, fn, ms = 15000) {
 }
 
 // 픽셀 색 분류 (임시 색 + 조명). 도로 #42464D 회색, 잔디 #529B52 초록, 바다 #2B5F7A, 하늘 #87CEEB, 벽 #C6D0D9 밝은 회색
+// 위를 보는 면은 조명 뒤에도 팔레트 색 그대로 그려진다(아래 '조명' 검사). 가장 가까운 팔레트 색으로 분류한다.
+// 벽 옆면만 조명 때문에 어두워진다 → 벽 색 × 옆면 밝기(측정값 110,121,113 근처)도 'wall' 로 본다.
+const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const REF = [['asphalt', PALETTE.asphalt], ['grass', PALETTE.grass], ['sea', PALETTE.sea], ['sky', PALETTE.sky], ['curbRed', PALETTE.curbRed], ['curbWhite', PALETTE.curbWhite],
+  ['line', PALETTE.line], ['wall', PALETTE.wall], ['finish', PALETTE.finish]].map(([k, h]) => [k, hex(h)]).concat([['wall', [110, 121, 113]]]);
 function kind(r, g, b) {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-  if (mx - mn < 18 && mx > 35 && mx < 120) return 'asphalt';
-  if (g > r + 25 && g > b + 25) return 'grass';
-  if (Math.abs(r - 135) < 25 && Math.abs(g - 206) < 25 && Math.abs(b - 235) < 25) return 'sky';
-  if (b > r + 40 && b > 80 && g > r) return 'sea';
-  if (mx - mn < 30 && mn >= 120) return 'wall';
-  return 'other';
+  let best = 'other', bd = 30; // 이 거리(RGB) 안에서만 분류 (제안). 경계의 섞인 색은 'other'
+  for (const [k, c] of REF) { const d = Math.hypot(r - c[0], g - c[1], b - c[2]); if (d < bd) { bd = d; best = k; } }
+  return best === 'finish' ? 'line' : best;
 }
 async function pixels(page) {
   const png = decodePng(await page.screenshot());
@@ -76,13 +79,15 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
 {
   const { ctx, page, log } = await open({ viewport: { width: 1280, height: 720 } }, URL3D);
   const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 20);
-  check('?view=3d 진입: 3D-1 하버 링 형상 시험 실행 중', s?.status === 'running' && s.scene === 'harbor' && s.label.includes('3D-1') && s.version === VERSION, `${s?.status} ${s?.label}`);
+  check('?view=3d 진입: 3D-1 하버 링 시험 실행 중', s?.status === 'running' && s.scene === 'harbor' && s.label.includes('3D-1') && s.version === VERSION, `${s?.status} ${s?.label}`);
   check('Three.js r187 로컬 모듈 + 코스 파일(data/tracks.json) 사용', s?.revision === '187' && log.requests.some((u) => u.endsWith(`${BASE}data/tracks.json`))
     && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/harbor-scene.js`)) && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/track-geometry.js`)));
   check('코스 자료 그대로: 하버 링 2302m, 중심선 점 1151개', s?.track.name === '하버 링' && Math.abs(s.track.length - track.length) < 1e-6 && s.track.count === track.count, `${s?.track.length.toFixed(1)}m`);
   const g = s.geometry;
-  check('형상 크기: 정점 20722 · 삼각형 20720 (도로 2302, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 20722 && g.triangles === 20720 && g.layers.asphalt.triangles === 2302 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
-  check('그리기 호출 5회 이하 (도로·잔디·벽·결승선·바다)', s.calls > 0 && s.calls <= 5, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
+  // 3D-1 첫 작업: 정점 20722 · 삼각형 20720 · 호출 5회 → 두 번째 작업(경계선·연석): 정점 26116 · 삼각형 25716 · 호출 6회
+  check('형상 크기: 정점 26116 · 삼각형 25716 (아스팔트 2302, 경계선 4604, 연석 392, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 26116 && g.triangles === 25716
+    && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 392 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
+  check('그리기 호출 6회 이하 (아스팔트·경계선+연석·잔디·벽·결승선·바다 — 경계선·연석 추가로 +1)', s.calls > 0 && s.calls <= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
   check('카메라 기본 = 전체, 진단 정보에 코스·카메라 표시', s.view === 'overview' && (await page.textContent('#view3d-info-body')).includes('카메라: 전체 (임시)') && (await page.textContent('#view3d-cam')).includes('전체'));
 
   // 전체 화면: 코스 전체가 화면 안 + 2D 지도와 같은 방향(x 오른쪽, y 아래) — 좌우·상하 반전 없음
@@ -124,11 +129,117 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const pk = await pixels(page);
     const sh = shares(pk.png);
     const onRoad = ahead.filter((p) => p.inFront && p.v > 0.1 && p.v < 1 && p.u > 0 && p.u < 1).map((p) => pk.at(p.u, p.v));
-    check(`${v.view} 카메라: 앞쪽 중심선 위가 도로, 하늘·잔디·벽·도로가 보임`, onRoad.length >= 3 && onRoad.every((k2) => k2 === 'asphalt') && sh.sky > 3 && sh.grass > 3 && sh.asphalt > 5 && (sh.wall || 0) > 0.3,
-      `중심선 ${onRoad.join(',')}, 하늘 ${sh.sky}% 잔디 ${sh.grass}% 도로 ${sh.asphalt}% 벽 ${sh.wall || 0}%`);
+    check(`${v.view} 카메라: 앞쪽 중심선 위가 도로, 하늘·잔디·벽·도로가 보임`, onRoad.length >= 3 && onRoad.every((k2) => k2 === 'asphalt') && sh.sky > 3 && sh.grass > 3 && sh.asphalt > 5 && (sh.wall || 0) > 0.3 && (sh.other || 0) < 5,
+      `중심선 ${onRoad.join(',')}, 하늘 ${sh.sky}% 잔디 ${sh.grass}% 도로 ${sh.asphalt}% 벽 ${sh.wall || 0}% 분류 안 됨 ${sh.other || 0}%`);
     if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-${v.view}.png`), await page.screenshot());
   }
   check('임시 카메라 버튼 순서: 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → 전체', order.join(',') === 'straight,left,right,tour,overview', order.join(','));
+  const goView = async (v) => { for (let k = 0; k < 6 && (await snap(page)).view !== v; k++) { await page.click('#view3d-cam'); await wait(200); } await wait(250); };
+  const plan = curbPlan(track);
+  const near = (pk, p, want) => { for (const [du, dv] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (pk.at(p.u + du / pk.png.width, p.v + dv / pk.png.height) === want) return true; return false; };
+  const inView = (p) => p.inFront && p.u > 0.02 && p.u < 0.98 && p.v > 0.12 && p.v < 0.98;
+
+  // 조명: 위를 보는 면이 팔레트 색 그대로(채널마다 ±8 안, 제안) — 지나치게 어둡거나 밝지 않음
+  {
+    await goView('right');
+    const sp = (await snap(page)).spots.right;
+    const pk = await pixels(page);
+    const rgbAt = (p) => { const x = Math.round(p.u * pk.png.width), y = Math.round(p.v * pk.png.height), i = (y * pk.png.width + x) * 4; return [pk.png.data[i], pk.png.data[i + 1], pk.png.data[i + 2]]; };
+    const pose = poseAt(track, sp.s + 8);
+    const [road, grassP] = await proj(page, [[pose.x, pose.y], (() => { const q = offsetPoint(track, pose.index, -(track.hw[pose.index] + 5)); return [q.x, q.y]; })()]);
+    const got = { asphalt: rgbAt(road), grass: rgbAt(grassP), sky: rgbAt({ u: 0.5, v: 0.15 }) };
+    const bad = Object.entries(got).filter(([k, c]) => c.some((v, n) => Math.abs(v - hex(PALETTE[k])[n]) > 8));
+    check('조명: 위를 보는 면(도로·잔디)과 하늘이 팔레트 색 그대로 (±8, 너무 어둡거나 밝지 않음)', bad.length === 0, Object.entries(got).map(([k, c]) => `${k} ${c.join(',')} (팔레트 ${hex(PALETTE[k]).join(',')})`).join(' / '));
+  }
+  // 경계선: 직선 카메라에서 도로 양쪽 끝 안쪽 0.09m(경계선 가운데)가 경계선 색
+  {
+    await goView('straight');
+    const sp = (await snap(page)).spots.straight;
+    const pts = [];
+    for (const d of [6, 10, 14, 18]) { const pose = poseAt(track, sp.s + d), i = pose.index; for (const side of [-1, 1]) { const q = offsetPoint(track, i, side * (track.hw[i] - MARKINGS.lineWidth / 2)); pts.push([q.x, q.y, side]); } }
+    const pp = await proj(page, pts.map(([x, y]) => [x, y]));
+    const pk = await pixels(page);
+    const res = pp.map((p, k) => ({ side: pts[k][2], ok: inView(p) && near(pk, p, 'line') }));
+    check('경계선: 직선에서 도로 왼쪽·오른쪽 끝 모두 경계선 색', res.filter((r) => r.side < 0).every((r) => r.ok) && res.filter((r) => r.side > 0).every((r) => r.ok), res.map((r) => `${r.side < 0 ? '왼' : '오'}${r.ok ? '○' : '×'}`).join(' '));
+  }
+  // 연석: 코너 카메라에서 보이는 연석 칸 가운데 색이 계획(빨강·흰색 교대)과 같고, 연석은 코너 안쪽에만 보인다
+  for (const [cam, side] of [['right', 'right'], ['left', 'left']]) {
+    await goView(cam);
+    const pk = await pixels(page);
+    if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-curb-${cam}.png`), await page.screenshot());
+    const stripes = [];
+    for (const run of plan.runs.filter((r) => r.side === side)) for (let q = 1; q < run.length - 2; q++) {
+      const i = (run.from + q) % track.count, pr = roadProfile(track, plan, i);
+      const o = side === 'right' ? (pr.curbR + pr.lineR) / 2 : (pr.curbL + pr.lineL) / 2;
+      const a = offsetPoint(track, i, o), b2 = offsetPoint(track, (i + 1) % track.count, o);
+      const o1 = side === 'right' ? pr.curbR : pr.curbL, o2 = side === 'right' ? pr.lineR : pr.lineL; // 연석 칸의 안·바깥 끝 (폭 확인용)
+      const w1 = offsetPoint(track, i, o1), w2 = offsetPoint(track, i, o2);
+      const oa = offsetPoint(track, i, -o), ob = offsetPoint(track, (i + 1) % track.count, -o); // 반대쪽(코너 바깥) 같은 거리
+      stripes.push({ red: q % 2 === 0, x: (a.x + b2.x) / 2, y: (a.y + b2.y) / 2, ox: (oa.x + ob.x) / 2, oy: (oa.y + ob.y) / 2, ax: a.x, ay: a.y, bx: b2.x, by: b2.y, w1x: w1.x, w1y: w1.y, w2x: w2.x, w2y: w2.y });
+    }
+    const pp = await proj(page, stripes.map((t) => [t.x, t.y]));
+    // 멀거나 옆으로 비스듬히 보여 몇 px 밖에 안 되는 칸은 경계 색이 섞이므로, 화면에서 길이 8px·두께 4px 이상인 칸만 판정한다 (제안)
+    const ends = await proj(page, stripes.flatMap((t) => [[t.ax, t.ay], [t.bx, t.by], [t.w1x, t.w1y], [t.w2x, t.w2y]]));
+    const px2 = (a, b) => Math.hypot((a.u - b.u) * pk.png.width, (a.v - b.v) * pk.png.height);
+    // 폭은 칸 길이 방향에 수직인 두께로 잰다 (비스듬히 보이면 가로로 길어도 세로 1~2px일 수 있다)
+    const thick = (k) => {
+      const [a1, a2, b1, b2] = ends.slice(4 * k, 4 * k + 4).map((q) => [q.u * pk.png.width, q.v * pk.png.height]);
+      const lx = a2[0] - a1[0], ly = a2[1] - a1[1], wx = b2[0] - b1[0], wy = b2[1] - b1[1];
+      return Math.abs(lx * wy - ly * wx) / Math.max(Math.hypot(lx, ly), 1e-9);
+    };
+    const big = (k) => px2(ends[4 * k], ends[4 * k + 1]) >= 8 && thick(k) >= 4;
+    // 벽에 가린 칸은 판정하지 않는다: 카메라→칸 시선이 평면에서 안전벽 안쪽 면을 지날 때 그 높이가 벽 높이보다 낮으면 가림
+    const cam3 = (await snap(page)).camera;
+    const hidden = (t) => {
+      for (const sd of [-1, 1]) for (let i = 0; i < track.count; i++) {
+        const j = (i + 1) % track.count;
+        const p1 = offsetPoint(track, i, sd * (track.hw[i] + track.grass)), p2 = offsetPoint(track, j, sd * (track.hw[j] + track.grass));
+        const dx = t.x - cam3.x, dy = t.y - cam3.y, ex = p2.x - p1.x, ey = p2.y - p1.y, den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const r = ((p1.x - cam3.x) * ey - (p1.y - cam3.y) * ex) / den, w = ((p1.x - cam3.x) * dy - (p1.y - cam3.y) * dx) / den;
+        if (r > 0 && r < 0.999 && w >= 0 && w <= 1 && cam3.height * (1 - r) < WALL.height) return true;
+      }
+      return false;
+    };
+    const all = pp.map((p, k) => ({ p, t: stripes[k], k })).filter(({ p, k }) => inView(p) && big(k));
+    const seen = all.filter(({ t }) => !hidden(t));
+    const wrong = seen.filter(({ p, t }) => !near(pk, p, t.red ? 'curbRed' : 'curbWhite'));
+    // 반대쪽(코너 바깥) 같은 위치에는 연석 색이 없다
+    const oppP = await proj(page, stripes.map((t) => [t.ox, t.oy]));
+    const opp = oppP.filter((p) => inView(p) && p.v > 0.45 && ['curbRed', 'curbWhite'].includes(pk.at(p.u, p.v)));
+    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너: 안쪽(${side === 'right' ? '오른쪽' : '왼쪽'})에 적백 연석, 칸 색 교대가 계획과 같음`, seen.length >= 6 && wrong.length === 0 && opp.length === 0,
+      `보이는 칸 ${seen.length} (벽에 가려 뺀 칸 ${all.length - seen.length}), 틀린 칸 ${wrong.length}, 반대쪽 연석 색 ${opp.length}곳${wrong.length ? ` — ${wrong.map(({ p, t, k }) => `#${k}${t.red ? "R" : "W"}→${pk.at(p.u, p.v)}@${p.u.toFixed(2)},${p.v.toFixed(2)}`).join(" ")}` : ""}`);
+    const sh = shares(pk.png);
+    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너: 연석 빨강·흰색이 모두 화면에 보임`, (sh.curbRed || 0) >= 0.1 && (sh.curbWhite || 0) >= 0.1, `빨강 ${sh.curbRed || 0}% 흰색 ${sh.curbWhite || 0}%`);
+  }
+  // 직선 카메라 화면에는 연석이 없다 (직선 전체에 반복하지 않음)
+  {
+    await goView('straight');
+    const sh = shares((await pixels(page)).png);
+    check('직선 화면: 연석 색 없음', (sh.curbRed || 0) < 0.05, `빨강 ${sh.curbRed || 0}%`);
+  }
+  // 자동 순회 중 노면 깜빡임: 약 6초 동안 0.4초마다 앞쪽 중심선과 중심 ±3m 가 모두 도로색, 바다·하늘이 끼지 않음
+  {
+    await goView('tour');
+    const bad = [];
+    let n = 0;
+    for (const end = Date.now() + 6000; Date.now() < end; n++) {
+      const t = (await snap(page)).tourS;
+      const pts = [];
+      for (const d of [20, 30, 40, 55]) { const pose = poseAt(track, t + d), i = pose.index; for (const o of [-3, 0, 3]) { const q = offsetPoint(track, i, o); pts.push([q.x, q.y]); } }
+      const pp = await proj(page, pts);
+      const pk = await pixels(page);
+      const t2 = (await snap(page)).tourS;
+      // 화면을 찍는 사이 카메라가 움직이므로, 찍기 전후 위치 차이가 작을 때만(소프트웨어 렌더링 지연 대비) 판정한다
+      if (((t2 - t + track.length) % track.length) > 12) { n--; continue; }
+      const off = pp.filter(inView).filter((p) => !['asphalt'].includes(pk.at(p.u, p.v)) && !near(pk, p, 'asphalt'));
+      if (off.length) bad.push(`s=${t.toFixed(0)}m ${off.length}곳 ${off.map((p) => pk.at(p.u, p.v)).join(',')}`);
+      if (process.env.SHOTDIR && n === 3) writeFileSync(join(process.env.SHOTDIR, '3d-1-tour.png'), await page.screenshot());
+      await wait(400);
+    }
+    check('자동 순회 6초: 앞쪽 노면(중심·좌우 3m)이 매 장면 도로색 — 깜빡임·끊김 없음', bad.length === 0 && n >= 5, bad.length ? bad.slice(0, 4).join(' / ') : `${n}장 확인`);
+  }
+  await goView('overview');
   // 좌우 방향: 오른쪽 코너 카메라에서 코너 끝(앞 60m)이 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다
   const turnSide = async (cam) => {
     for (let k = 0; k < 6 && (await snap(page)).view !== cam; k++) { await page.click('#view3d-cam'); await wait(200); }
