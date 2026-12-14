@@ -191,9 +191,8 @@ export function curbPlan(track) {
   }
   const left = new Float64Array(n), right = new Float64Array(n);
   const runs = [];
-  const gap = Math.round(C.joinGap / ds);
   for (const side of ['right', 'left']) {
-    const merged = joinCurbPieces(pieces.filter((p) => p.side === side && p.to - p.from >= 2), n, gap);
+    const merged = joinCurbPieces(pieces.filter((p) => p.side === side && p.to - p.from >= 2), track, C.joinGap);
     const width = side === 'right' ? right : left;
     for (const r of merged) {
       const len = r.to - r.from + 1;
@@ -210,14 +209,19 @@ export function curbPlan(track) {
   return { left, right, runs, corners };
 }
 
-// 같은 쪽 연석 조각을 잇는다: 겹치거나 틈이 gap 칸 미만이면 하나로 (폭은 큰 쪽, 용도 목록은 합침). 한 바퀴 넘김도 처리.
+// 같은 쪽 연석 조각을 잇는다: 겹치거나, 앞 조각 끝점과 다음 조각 시작점 사이 실제 진행 거리가 gapM 미만이면 하나로
+// (폭은 큰 쪽, 용도 목록은 합침). 정확히 gapM 이면 잇지 않는다. 결승선을 넘는 한 바퀴 순환에도 같은 거리 규칙을 쓴다.
 // 조각: { from, to (점 번호, 음수·n 이상 가능), width, minRadius, corner, role } → [{ from, to, width, minRadius, parts }]
-export function joinCurbPieces(pieces, n, gap) {
+// (Codex P2: 이전에는 '점 번호 차 − 1'을 칸 수와 비교해 한 칸(약 2m)이 빠졌다 → 실제 10.002m 간격도 이어졌다)
+export function joinCurbPieces(pieces, track, gapM) {
+  const n = track.count;
+  const sU = (i) => track.cum[((i % n) + n) % n] + Math.floor(i / n) * track.length; // 감지 않은 점 번호의 진행 거리
+  const gapBetween = (endIdx, startIdx) => sU(startIdx) - sU(endIdx);               // 끝점 → 시작점 실제 거리 (겹치면 0 이하)
   const list = pieces.map((p) => ({ ...p })).sort((p, q) => p.from - q.from);
   const merged = [];
   for (const p of list) {
     const last = merged[merged.length - 1];
-    if (last && p.from - last.to - 1 < gap) {
+    if (last && gapBetween(last.to, p.from) < gapM) {
       last.to = Math.max(last.to, p.to); last.width = Math.max(last.width, p.width);
       last.minRadius = Math.min(last.minRadius, p.minRadius); last.parts.push({ corner: p.corner, role: p.role });
     } else merged.push({ from: p.from, to: p.to, width: p.width, minRadius: p.minRadius, parts: [{ corner: p.corner, role: p.role }] });
@@ -225,7 +229,7 @@ export function joinCurbPieces(pieces, n, gap) {
   // 마지막 구간이 한 바퀴를 넘어 첫 구간과 이어지는지 확인
   if (merged.length > 1) {
     const first = merged[0], last = merged[merged.length - 1];
-    if (first.from + n - last.to - 1 < gap) {
+    if (gapBetween(last.to, first.from + n) < gapM) {
       last.to = Math.max(last.to, first.to + n); last.width = Math.max(last.width, first.width);
       last.minRadius = Math.min(last.minRadius, first.minRadius); last.parts.push(...first.parts); merged.shift();
     }

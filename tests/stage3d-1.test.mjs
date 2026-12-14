@@ -304,19 +304,35 @@ test('[3D-1 연석] 연속 코너 경계: 같은 쪽 연석은 겹치지 않고,
     for (let k = 0; k < rs.length; k++) {
       const a = rs[k], b = rs[(k + 1) % rs.length];
       if (rs.length < 2) break;
-      const gap = ((b.from - (a.from + a.length - 1) - 1) % N + N) % N;
-      assert.ok(gap * (track.length / N) >= CURBS.joinGap, `${side} ${Math.round(a.s)}m 와 ${Math.round(b.s)}m 사이 틈 ${gap * 2}m`);
+      const endS = a.s + (a.length - 1) * (track.length / N), gapM = ((b.s - endS) % track.length + track.length) % track.length; // 끝점 → 다음 시작점 실제 거리
+      assert.ok(gapM >= CURBS.joinGap, `${side} ${Math.round(a.s)}m 와 ${Math.round(b.s)}m 사이 틈 ${gapM.toFixed(3)}m`);
     }
   }
   // 칸 번호가 같은 쪽에서 두 번 나오지 않는다 (같은 자리 중복 면 없음)
   const seen = new Set();
   for (const st of geo.curbs.stripes) { const k = `${st.side}:${st.index}`; assert.ok(!seen.has(k), `중복 칸 ${k}`); seen.add(k); }
-  // 합치기 동작 자체: 같은 쪽 두 조각이 6m 떨어진 가짜 계획 → 하나로
-  const joined = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 34, to: 60, width: 1.2, corner: 'B', role: 'entry', minRadius: 90 }], N, Math.round(CURBS.joinGap / (track.length / N)));
-  assert.equal(joined.length, 1); assert.equal(joined[0].from, 10); assert.equal(joined[0].to, 60); assert.equal(joined[0].width, 1.2);
-  assert.deepEqual(joined[0].parts.map((p) => p.corner + p.role), ['Aexit', 'Bentry']);
-  const apart = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 50, to: 60, width: 1, corner: 'B', role: 'entry', minRadius: 90 }], N, 5);
-  assert.equal(apart.length, 2);
+  // 합치기 동작 자체: 같은 쪽 두 조각 사이 실제 거리로 판단 (Codex P2: 이전에는 한 칸이 빠져 10.002m 도 이어졌다)
+  const piece = (from, to, extra = {}) => ({ side: 'left', from, to, width: 1, corner: 'A', role: 'exit', minRadius: 50, ...extra });
+  const D = track.length / N; // 2.0002m
+  // 실제 하버 링 점 간격: 4칸 = 8.001m 이음, 5칸 = 10.002m 나눔, 6칸 = 12.002m 나눔
+  for (const [k, expect] of [[4, 1], [5, 2], [6, 2]]) {
+    const r = joinCurbPieces([piece(10, 30), piece(30 + k, 60, { corner: 'B', role: 'entry', width: 1.2 })], track, CURBS.joinGap);
+    assert.equal(r.length, expect, `${(k * D).toFixed(3)}m`);
+    if (expect === 1) { assert.equal(r[0].from, 10); assert.equal(r[0].to, 60); assert.equal(r[0].width, 1.2); assert.deepEqual(r[0].parts.map((p) => p.corner + p.role), ['Aexit', 'Bentry']); }
+  }
+  // 점 간격이 정확히 2m 인 가짜 코스: 9.999m·10m·10.001m 경계 (정확히 10m 는 나눔)
+  const n2 = 200, fake = { count: n2, length: 2 * n2, cum: Float64Array.from({ length: n2 + 1 }, (_, i) => 2 * i) };
+  assert.equal(joinCurbPieces([piece(10, 30), piece(34, 50)], fake, 10).length, 1, '8m 이음');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 10).length, 2, '정확히 10m 나눔');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 10.001).length, 1, '10m < 10.001m 이음');
+  assert.equal(joinCurbPieces([piece(10, 30), piece(35, 50)], fake, 9.999).length, 2, '10m ≥ 9.999m 나눔');
+  // 겹치는 조각은 하나로, 끝은 더 긴 쪽
+  const ov = joinCurbPieces([piece(10, 40), piece(20, 35, { role: 'apex' }), piece(38, 70, { role: 'entry' })], fake, 10);
+  assert.equal(ov.length, 1); assert.equal(ov[0].from, 10); assert.equal(ov[0].to, 70); assert.equal(ov[0].parts.length, 3);
+  // 결승선 순환: 끝 조각(…n−2)과 첫 조각(2…)이 한 바퀴를 넘어 8m → 이음, 정확히 10m → 나눔
+  const wrapJ = joinCurbPieces([piece(2, 20), piece(n2 - 40, n2 - 2)], fake, 10);
+  assert.equal(wrapJ.length, 1, '결승선 넘어 8m 이음'); assert.equal(wrapJ[0].from, n2 - 40); assert.equal(wrapJ[0].to, n2 + 20);
+  assert.equal(joinCurbPieces([piece(3, 20), piece(n2 - 40, n2 - 2)], fake, 10).length, 2, '결승선 넘어 정확히 10m 나눔');
 });
 
 test('[3D-1 연석] 시작·끝은 3칸(6m)에 걸쳐 폭이 0 에서 늘고 줄며, 그 사이에 틈 없음', () => {
