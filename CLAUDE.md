@@ -51,6 +51,7 @@
 - 3D 코스 형상은 `js/render/3d/track-geometry.js`가 `buildTrack()` 결과로 계산한다(Three.js 없음, `tests/stage3d-1.test.mjs`가 화면 없이 검사). 코스 좌표를 따로 정의하지 않는다. 3D 재질은 앞면만 그린다(양면 재질로 삼각형 방향 오류를 숨기지 않는다).
 - 3D 색은 `js/render/3d/harbor-palette.js` 한 곳에만 둔다(장면 파일에 색 숫자 금지). 경계선·연석은 도로 폭(hw) 안에 그려 물리 판정(아스팔트)과 같게 둔다. 연석에 물리 효과를 주지 않는다 (`docs/3D-MIGRATION.md` 9절). 연석 배치는 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥)이고, 곡률·누적 회전각으로 `curbPlan`이 계산한다. 좌표를 직접 적지 않는다 (사용자 디자인 결정 2026-12-14, 11절).
 - 결승선 체크무늬(`finishLine`)와 제동 거리판(`brakeBoardGeometry`)도 코스 자료에서 계산한다. 거리판 위치는 2D `brakeBoardPoints`(`data/tracks.json` `brakeBoards`)를 그대로 쓰고, 그림만 있다(충돌·물리 없음). 결승선은 경계선·연석과 한 덩어리로 그린다(칸마다 Mesh 금지) (`docs/3D-MIGRATION.md` 12절).
+- 3D 검사용 `window.__agp3d.probe(spec)`는 요청 줄로 처리한다(동시 요청이 서로 지우지 않음, `frames: N`은 이어지는 N 프레임). 요청이 없으면 게임에서 픽셀을 읽지 않는다 (`docs/3D-MIGRATION.md` 13절).
 - 3D 확인용 카메라(전체 제외)는 `js/render/3d/chase-camera.js`의 그리기용 진행 방향(앞뒤 ±2m 중앙 차분)을 쓴다. 물리 `poseAt().heading`(2m 구간마다 바뀜)을 카메라 위치에 직접 쓰지 않는다 (`tests/stage3d-1-camera.test.mjs`, `docs/3D-MIGRATION.md` 10절).
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
