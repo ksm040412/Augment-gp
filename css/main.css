@@ -21,6 +21,13 @@ button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
 .cluster button { width: 96px; height: 96px; font-size: 28px; }
 .cluster.right button { font-size: 18px; }
 .cluster.right button[data-control="throttle"] { height: 128px; }
+/* 작은 화면(짧은 변 600px 미만, 제안): 상단 버튼을 줄이고, 🎥 버튼은 숨긴다(⚙ 조절 패널의 '카메라'와 C 키로 그대로 바꿀 수 있다).
+   iPad·PC 배치는 바뀌지 않는다. js/render/layout.js 와 같은 기준 */
+@media (max-width: 599px), (max-height: 599px) {
+  #top { gap: 6px; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+  #top button { min-width: 0; min-height: 44px; padding: 0 10px; font-size: 13px; }
+  #top #camera { display: none; }
+}
 #rotate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(15, 27, 42, 0.96); text-align: center; font-size: 20px; line-height: 1.6; }
 #rotate[hidden] { display: none; }
@@ -57,9 +64,16 @@ body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only=
 #records button { min-height: 48px; min-width: 140px; font-size: 16px; }
 
 /* 첫 진입 파일(js/boot.js)이 모듈을 못 불러왔을 때 */
-.boot-error { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; background: #0f1b2a; font-size: 18px; }
-.boot-error .detail { font-size: 13px; color: #8aa0b4; word-break: break-all; }
+.boot-error { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: auto; touch-action: pan-y; text-align: center; background: #0f1b2a; font-size: 17px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.boot-error p { margin: 4px 0; max-width: 520px; }
+.boot-error .title { font-size: 19px; font-weight: bold; }
+.boot-error .detail { font-size: 13px; color: #ffcf5a; overflow-wrap: anywhere; }
+.boot-error .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.boot-error .btn, .boot-error button { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; min-height: 44px;
+  padding: 0 16px; font-size: 16px; color: #e8eef4; text-decoration: none; border: 2px solid #3a5674;
+  background: rgba(36, 56, 79, 0.9); border-radius: 14px; }
 
 /* 3D-0 호환성 시험 화면 (?view=3d). 2D 화면 요소는 숨긴다 */
 body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !important; }
@@ -70,11 +84,27 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
   background: rgba(36, 56, 79, 0.9); border-radius: 14px; }
 #view3d button[hidden] { display: none; }
 #view3d button:disabled { opacity: 0.45; }
-#view3d-top { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
-#view3d-info { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); margin: 0;
-  max-width: calc(100vw - 180px); padding: 8px 12px; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap;
-  color: #e8eef4; background: rgba(15, 27, 42, 0.72); border-radius: 10px; pointer-events: none; }
+/* 위쪽 줄: [진단 요약 버튼 ▸] ……… [← 2D 화면으로]. 노치·홈 인디케이터 안전 영역 안에 둔다 */
+#view3d-bar { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  pointer-events: none; }
+#view3d-bar > * { pointer-events: auto; flex: none; }
+#view3d #view3d-info-toggle { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; justify-content: flex-start;
+  font: 13px/1.2 ui-monospace, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(15, 27, 42, 0.78); }
+#view3d-bar .btn { min-width: 120px; min-height: 44px; }
+/* 펼친 진단 정보: 위쪽 줄 아래. 화면 높이를 넘으면 안에서 스크롤, 긴 GPU 이름은 줄바꿈 */
+#view3d-info-body { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: max(10px, env(safe-area-inset-left));
+  max-width: min(560px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100vh - max(10px, env(safe-area-inset-top)) - 52px - max(10px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(10px, env(safe-area-inset-top)) - 52px - max(10px, env(safe-area-inset-bottom)));
+  margin: 0; padding: 8px 12px; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+  font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: #e8eef4; background: rgba(15, 27, 42, 0.78); border-radius: 10px; }
+#view3d-info-body[hidden] { display: none; }
+@media (max-height: 420px), (max-width: 420px) { #view3d-info-body { font-size: 12px; } }
 #view3d-msg { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, 92vw);
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; touch-action: pan-y;
   padding: 18px 20px; text-align: center; background: rgba(15, 27, 42, 0.97); border: 2px solid #3a5674; border-radius: 16px; }
 #view3d-msg[hidden] { display: none; }
 #view3d-msg .title { margin: 0 0 8px; font-size: 19px; font-weight: bold; }

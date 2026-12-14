@@ -3,24 +3,39 @@
 // - ?view=3d → 3D-0 호환성 시험 화면 (PRD 14쪽). 기존 경기 계산과 연결하지 않는다.
 const VIEW = new URLSearchParams(location.search).get('view');
 
-function showLoadError(what, err) {
-  // 모듈 파일을 못 받았을 때 빈 화면으로 두지 않는다
+// 모듈 파일을 못 받았을 때 빈 화면으로 두지 않는다.
+// 3D 시험 화면이면 '2D 화면으로'(주소에서 ?view=3d 를 뺀 같은 하위 경로)와 '다시 시도'를 함께 보여 준다.
+function showLoadError(what, err, { to2d = false } = {}) {
   const box = document.createElement('div');
   box.className = 'boot-error';
   box.setAttribute('role', 'alert');
-  const h = document.createElement('p');
-  h.textContent = `${what} 파일을 불러오지 못했습니다. 새로고침해 주세요.`;
-  const d = document.createElement('p');
-  d.className = 'detail';
-  d.textContent = String((err && err.message) || err);
-  box.append(h, d);
+  const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; box.append(e); return e; };
+  add('p', 'title', `${what} 파일을 불러오지 못했습니다.`);
+  add('p', '', to2d ? '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.' : '인터넷 연결을 확인하고 다시 시도해 주세요.');
+  add('p', 'detail', `원인: ${String((err && err.message) || err)}`);
+  const row = document.createElement('div');
+  row.className = 'row';
+  if (to2d) {
+    const back = document.createElement('a');
+    back.className = 'btn';
+    back.href = './';
+    back.textContent = '← 2D 화면으로';
+    row.append(back);
+  }
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '다시 시도';
+  retry.addEventListener('click', () => location.reload());
+  row.append(retry);
+  box.append(row);
+  document.body.dataset.bootError = what;
   document.body.append(box);
 }
 
 if (VIEW === '3d') {
   import('./ui/view3d.js')
     .then((m) => m.startView3d())
-    .catch((e) => showLoadError('3D 시험 화면', e));
+    .catch((e) => showLoadError('3D 시험 화면', e, { to2d: true }));
 } else {
   import('./main.js').catch((e) => showLoadError('게임', e));
 }

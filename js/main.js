@@ -71,6 +71,7 @@ let session = null;            // 플레이어 차의 세션 (단독 주행이�
 let race = null;               // 8대 경기 (단독 주행이면 null)
 let human = null;              // 플레이어 운전자 (경기에서만)
 let lightsShown = null;        // 검사용: 지금 화면에 그린 신호 상태
+let hudShown = null;           // 검사용: 지금 화면에 그린 글자 정보 영역
 let trackView = null;
 let loadError = '';
 // 1-3 헤어핀 기록: 경기 쪽 측정(hairpinLog) + 화면 쪽 정보(기기·카메라·자동 가속)를 합친 목록
@@ -346,7 +347,7 @@ function drawDrive(now) {
   boardLabels = drawBrakeBoardLabels(ctx, boardPoints, cameraMatrix(camera, w, h), w, h);
   const lights = race ? lightsAt(race) : null;
   lightsShown = race ? drawStartLights(ctx, w, h, lights, race.tick) : null;
-  drawDriveHud(ctx, w, h, {
+  hudShown = drawDriveHud(ctx, w, h, {
     ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
     race: race && { waiting: lights.phase !== 'go', slot: race.byId[PLAYER_CAR].slot, rivals: race.cars.length - 1 },
     camera: CAMERA_LABEL[camera.mode], autoAccel,
@@ -389,7 +390,7 @@ window.__agp = Object.freeze({
     loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
     solo: SOLO,
     race: race ? {
-      tick: race.tick, lights: lightsAt(race), lightsShown,
+      tick: race.tick, lights: lightsAt(race), lightsShown, hudShown,
       cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked })),
     } : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
