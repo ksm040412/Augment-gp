@@ -2,7 +2,7 @@
 
 ## 기준
 - 최종 기준은 `docs/PRD.md` **v1.6**(= `docs/source/Augment-GP-PRD-v1.6.pdf`, 16쪽)이다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
-  - 2026-12-14 사용자가 v1.6 개정안 Markdown 전체를 전달했다(첨부 PDF 없음). `docs/PRD.md` 본문은 그 글 그대로이고, PDF는 `tools/prd-pdf.mjs`로 그 본문에서 만들었다. v1.6이 v1.5 초안을 대체한다(v1.5 초안은 저장소에 없었다).
+  - 2026-12-14 사용자가 v1.6 개정안 Markdown 전체와 PDF(16쪽)를 전달했다. PDF는 받은 파일 그대로 넣었고, `docs/PRD.md` 본문은 받은 Markdown 그대로다(PDF와 쪽마다 글자가 같다). v1.6이 v1.5 초안을 대체한다(v1.5 초안은 저장소에 없었다).
 - 이전 기준은 보존하고 고치지 않는다: v1.4 = `docs/PRD-v1.4.md` + `docs/source/Augment-GP-PRD-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `docs/source/Augment-GP-PRD-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
 - v1.6 핵심 (기획 변경이다. 구현 완료가 아니다. 10랩·4장·AI 선택·시즌은 해당 단계의 구현 목표다, 9쪽):
   - **사용자 결정(채택 방향, 1쪽):** 10전 챔피언십, 경기마다 10랩, 출발 전 + 2·4·6랩 직후 증강 선택(차량당 4장), 경기가 끝나면 증강 초기화(점수·기록만 이어감), AI 7대도 같은 등급 순서로 선택, 전설 0~4장, 6단계에 타이어 3종·선택 피트 최대 1회·슬립스트림(16쪽). 정지·재개는 3단계, 랩 카드와 2초 카운트다운은 4단계.
@@ -91,7 +91,6 @@
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |
 | `npm run check:prd` | PDF(v1.6)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함. `npm run check:prd:old`는 보존한 v1.4·v1.3 대조 |
-| `node tools/prd-pdf.mjs docs/PRD.md docs/source/Augment-GP-PRD-v1.6.pdf 1.6 2026.12.14` | PRD Markdown 본문으로 기준 PDF를 다시 만든다 (playwright 필요). PRD를 고칠 때만 쓴다 |
 | `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-1 하버 링 시험(도로·경계선·연석·결승선·제동 거리판), `?view=3d&cam=tcam` = 3D-2 차량·T-Cam 시험, `?view=3d&scene=straight` = 3D-0 직선 호환성 시험) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다. Chromium 모바일 에뮬레이션은 iPhone Safari·Android 실기기 결과가 아니다.

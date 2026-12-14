@@ -1,7 +1,9 @@
 <!--
-이 파일은 증강 GP 요구사항의 기준본이다. PDF 기준본은 docs/source/Augment-GP-PRD-v1.6.pdf(16쪽)다.
-- 사용자가 2026.12.14에 v1.6 개정안 Markdown 전체를 전달했다("PRD수정본이야. 확인하고 확실히 인지해."). 첨부 PDF는 없었다.
-  아래 본문(PRD-BODY-START 뒤)은 전달받은 Markdown을 글자 그대로 옮긴 것이다. PDF는 이 본문으로 만들었다(tools/prd-pdf.mjs).
+이 파일은 증강 GP 요구사항의 기준본(docs/source/Augment-GP-PRD-v1.6.pdf, 16쪽)을 Markdown으로 옮긴 것이다.
+- 사용자가 2026.12.14에 v1.6 개정안 Markdown 전체를 전달했고("PRD수정본이야. 확인하고 확실히 인지해."),
+  이어서 같은 날 PDF를 전달했다("Pdf로도 제공해 줄게. 이걸로 확실히 고쳐."). 기준 PDF는 사용자가 준 파일 그대로다
+  (sha256 74a37f90a7aae44ae6dcbbbf77c54e07c461fa73464f1edcb7152fa40647ce52).
+  아래 본문(PRD-BODY-START 뒤)은 전달받은 Markdown을 글자 그대로 옮긴 것이고, 이 PDF와 쪽마다 글자가 같다.
 - 제목 끝의 '(N쪽)'은 PDF 쪽 번호다. 다른 문서에서 'N쪽'이라고 하면 이 표시를 따른다.
 - PDF와의 대조는 tools/prd-check.py 로 한다 (숫자, 범위 기호 ~, 음수 기호 −, 표, 쪽 번호).
 - 이전 기준 v1.4는 docs/PRD-v1.4.md 와 docs/source/Augment-GP-PRD-v1.4.pdf, v1.3은 docs/PRD-v1.3.md 와 docs/source/Augment-GP-PRD-v1.3.pdf 에 보존한다.

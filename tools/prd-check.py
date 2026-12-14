@@ -4,7 +4,7 @@
 사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD.md
       (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md
                       python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
-v1.6 PDF 는 사용자가 전달한 Markdown 본문으로 tools/prd-pdf.mjs 가 만든다 (첨부 PDF 없음).
+v1.6 PDF 는 사용자가 2026-12-14 전달한 파일 그대로다.
 필요: poppler-utils 의 pdftotext
 
 확인 항목
@@ -45,8 +45,6 @@ def nums(text):
     # PDF 줄바꿈 보정 (v1.4): '2-1b'가 '2-'와 '1b'로 갈라지고, 표 첫 칸 '0~1단계'가 '0~1'과 '단계'로 갈라진다
     text = re.sub(r"(\d)-\s*(\d)", r"\1 \2", text)
     text = re.sub(r"^\s*\d+~\d+(?=\s)", "", text, flags=re.M)
-    # PDF 줄바꿈 보정 (v1.6): 줄 끝 숫자와 다음 줄 첫 한글 단위가 갈라진다 ('6' + '단계', '2' + '초')
-    text = re.sub(r"(?<![A-Za-z])(\d+)[ \t]*\n[ \t]*(?=[가-힣])", r"\1", text)  # O0 같은 ID 는 제외
     # 카드 ID(C01 등)와 파일 이름 속 숫자는 비교에서 뺀다
     text = re.sub(r"\b[CRLO]\d+\b|M1|512×1024|256×256|UTF-8|Base64|2D|3D|1대1|\d+(?:~\d+)?단(?:\s*계)?", lambda m: "", text)
     return Counter(t.replace(" ", "") for t in NUM.findall(text))
