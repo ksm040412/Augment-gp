@@ -84,7 +84,7 @@ function mergeGeo(a, b) { // 같은 재질로 그릴 두 형상(위치·법선·
   return { positions: pos, normals: nor, indices: idx, vertexCount: a.vertexCount + b.vertexCount, triangleCount: a.triangleCount + b.triangleCount };
 }
 
-const PROBE_MAX_FRAMES = 240; // 검사용 연속 읽기 한도 (제안: 60FPS 4초)
+const PROBE_MAX_FRAMES = 1200; // 검사용 연속 읽기 한도 (제안: 120FPS 10초). 무한 대기 방지
 
 export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -135,6 +135,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   // 동시에 여러 요청이 와도 앞 요청을 덮어쓰지 않고 모두 같은 프레임에서 처리한다 (Codex 검토 보완, 2026-12-14).
   let probeQueue = [];
   let frameNo = 0;
+  let tourStepForTest = null; // 검사용: 순회가 프레임마다 실제 경과 시간 대신 이 시간(초)만큼 움직인다 (FPS 흉내). 평소 null
   let dpr = 1;
 
   // 진행 거리 s 지점 뒤쪽 위에서 앞을 보는 카메라 (방향은 구간 경계에서 튀지 않는 그리기용 방향)
@@ -198,7 +199,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
     },
     frame(dt) {
-      if (current === 'tour' && !tourHold) tourS = advanceTour(track, tourS, dt);
+      if (current === 'tour' && !tourHold) tourS = advanceTour(track, tourS, tourStepForTest === null ? dt : tourStepForTest);
       place();
       renderer.render(scene, camera);
       frameNo += 1;
@@ -206,15 +207,30 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     },
     // 검사용 (자동 검사 전용): 다음 프레임을 그린 직후, 그 프레임의 순회 진행 거리 기준 지점들을 투영하고 그 화면 픽셀을 읽는다.
     // spec.points = [{ ahead, lateral }] (진행 거리 tourS + ahead 의 점, 옆 위치 lateral m), spec.world = [{ x, y, h, read }] (평면 좌표 점).
-    // spec.frames = N 이면 이어지는 N 프레임을 빠짐없이 읽어 배열로 돌려준다 (최대 PROBE_MAX_FRAMES). 진단창 갱신 주기와 무관하다.
+    // spec.frames = N 이면 이어지는 N 프레임을 빠짐없이 읽어 배열로 돌려준다 (최대 PROBE_MAX_FRAMES).
+    // spec.travel = d(m) 를 함께 주면 순회가 요청 뒤 d m 를 움직인 프레임에서 멈춘다 (FPS 와 무관하게 같은 구간). frames 는 그때 무한 대기 방지 한도.
+    // 배열에는 stop: 'travel' | 'frames' 가 붙는다. 진단창 갱신 주기와 무관하다.
     requestProbe(spec = {}) {
       return new Promise((resolve) => {
         const many = Number.isInteger(spec.frames) && spec.frames > 0;
         const n = many ? Math.min(spec.frames, PROBE_MAX_FRAMES) : 1;
+        const travel = many && spec.travel > 0 ? spec.travel : null;
         const out = [];
-        probeQueue.push({ step: () => { out.push(runProbe(spec)); if (out.length < n) return true; resolve(many ? out : out[0]); return false; } });
+        let lastS = null, moved = 0;
+        probeQueue.push({ step: () => {
+          if (lastS !== null) moved += (((tourS - lastS) % track.length) + track.length) % track.length;
+          lastS = tourS;
+          out.push(runProbe(spec));
+          if (travel !== null && moved >= travel) { out.stop = 'travel'; resolve(out); return false; }
+          if (out.length < n) return true;
+          out.stop = 'frames';
+          resolve(many ? out : out[0]);
+          return false;
+        } });
       });
     },
+    // 검사용: 순회 이동을 프레임마다 고정 시간 dt(초)로 바꾼다 (30·60·120FPS 등 흉내). null 이면 실제 경과 시간으로 돌아간다
+    setTourStep(dt) { tourStepForTest = dt > 0 ? dt : null; return tourStepForTest; },
     // 검사용: 순회 카메라를 진행 거리 s 에 세운다. null 이면 다시 움직인다 (그리기 상태만 바꿈, 경기 계산과 무관)
     holdTour(s) {
       if (s === null || s === undefined) { tourHold = false; return null; }
