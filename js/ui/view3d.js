@@ -7,6 +7,10 @@ import { VERSION, VIEW3D_LABEL } from '../version.js';
 const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
+const COMPACT_SIDE = 600;     // 짧은 변이 이 값(CSS px)보다 작으면 휴대폰 크기로 보고 진단 정보를 접은 채 시작 (제안)
+
+// 화면 짧은 변 기준 휴대폰 크기 판정 (제안). iPad(짧은 변 744px 이상)·PC는 펼친 채 시작한다.
+export const isCompactScreen = (w, h) => Math.min(w, h) < COMPACT_SIDE;
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
@@ -38,7 +42,19 @@ export async function startView3d() {
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', '3D 호환성 시험 장면');
   const back = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
-  const info = el('pre', { id: 'view3d-info' });
+  // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
+  const infoBody = el('pre', { id: 'view3d-info-body' });
+  const infoToggle = el('button', { type: 'button', id: 'view3d-info-toggle' });
+  infoToggle.setAttribute('aria-controls', 'view3d-info-body');
+  let infoOpen = !isCompactScreen(window.innerWidth, window.innerHeight);
+  const setInfoOpen = (open) => {
+    infoOpen = open;
+    infoBody.hidden = !open;
+    infoToggle.setAttribute('aria-expanded', String(open));
+    infoToggle.setAttribute('aria-label', open ? '진단 정보 접기' : '진단 정보 펼치기');
+    renderInfo();
+  };
+  infoToggle.addEventListener('click', () => setInfoOpen(!infoOpen));
   const msgTitle = el('p', { className: 'title' });
   const msgBody = el('p');
   const msgDetail = el('p', { className: 'detail' });
@@ -47,7 +63,7 @@ export async function startView3d() {
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
   msg.setAttribute('role', 'alert');
-  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-top' }, back), info, msg);
+  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, back), infoBody, msg);
   document.body.append(root);
   retry.addEventListener('click', () => location.reload());
 
@@ -59,11 +75,13 @@ export async function startView3d() {
   let stats = null;
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
-      version: VERSION, label: VIEW3D_LABEL, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent,
+      version: VERSION, label: VIEW3D_LABEL, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, infoOpen,
       cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
       canvasW: canvas.width, canvasH: canvas.height, ...(stats || {}),
     }),
   });
+
+  setInfoOpen(infoOpen);
 
   function showMsg(title, body, detail, { canResume = false, canRetry = true } = {}) {
     msgTitle.textContent = title;
@@ -87,13 +105,14 @@ export async function startView3d() {
     const s = stats || {};
     const yes = (v) => (v === null ? '미확인' : v ? '사용 가능' : '사용 불가');
     const stateText = { checking: '확인 중', loading: 'Three.js 불러오는 중', running: '실행 중', hidden: '탭 숨김(그리기 멈춤)', lost: '화면 꺼짐(복구 대기)', failed: '실행 불가' }[st.status];
-    info.textContent = [
+    infoToggle.textContent = `${infoOpen ? '▾' : '▸'} ${stateText}${st.status === 'running' ? (st.fps ? ` · ${st.fps} FPS` : ' · FPS 측정 중') : ''}`;
+    infoBody.textContent = [
       `v${VERSION} · ${VIEW3D_LABEL}`,
       `상태: ${stateText}`,
       `WebGL 2: ${yes(st.webgl2)}${st.webgl2 === false ? ` (WebGL 1: ${yes(st.webgl1)})` : ''}`,
       `Three.js: ${st.revision ? `r${st.revision}` : '미확인'}`,
       `GPU: ${st.gpu || '미확인'}`,
-      `FPS: ${st.status === 'running' ? st.fps : '-'}`,
+      `FPS: ${st.status !== 'running' ? '-' : st.fps || '측정 중'}`,
       `화면: ${window.innerWidth}×${window.innerHeight} (CSS px)`,
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,

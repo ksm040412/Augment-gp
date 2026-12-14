@@ -72,7 +72,7 @@ const fmt = ({ pct, colors }) => `하늘 ${pct.sky}% 잔디 ${pct.grass}% 도로
   const { ctx, page, log } = await open({ viewport: { width: 1280, height: 720 } }, URL3D);
   const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 30);
   check('?view=3d 진입, 실행 중', s?.status === 'running', s?.status);
-  check('버전 표시', s?.version === VERSION && (await page.textContent('#view3d-info')).includes(`v${VERSION}`), VERSION);
+  check('버전 표시', s?.version === VERSION && (await page.textContent('#view3d-info-body')).includes(`v${VERSION}`), VERSION);
   check('실제 WebGL 2 컨텍스트 생성', s?.webgl2 === true && await page.evaluate(() => document.getElementById('view3d-canvas').getContext('webgl2') instanceof WebGL2RenderingContext), s?.gpu);
   check('Three.js 로컬 모듈 로딩 (r187, vendor/three 2개 파일)', s?.revision === '187'
     && log.requests.some((u) => u.endsWith(`${BASE}vendor/three/three.module.js`)) && log.requests.some((u) => u.endsWith(`${BASE}vendor/three/three.core.js`)));
@@ -132,7 +132,7 @@ const fmt = ({ pct, colors }) => `하늘 ${pct.sky}% 잔디 ${pct.grass}% 도로
   const shares2 = await colorShares(page);
   check('다시 그리기 후 장면 정상', l4.status === 'running' && !l4.msgShown && sceneOk(shares2), fmt(shares2));
   // 2D 화면으로 돌아가기
-  await page.click('#view3d-top a');
+  await page.click('#view3d-bar a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
   const back = await page.evaluate(() => ({ url: location.pathname + location.search, s: window.__agp.snapshot() }));
   check('← 2D 화면으로: 기본 8대 경기 화면 열림', back.url === BASE && back.s.mode === 'drive' && !back.s.solo && back.s.race?.cars.length === 8, back.url);
@@ -188,15 +188,32 @@ for (const [name, init] of [
   await ctx.close();
 }
 
-// ===== 5. 모듈 파일 로딩 실패 (three.core.js 404)
-{
-  const route = { match: '**/vendor/three/three.core.js', handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
+// ===== 5. 모듈 파일 로딩 실패: 3D 화면 흐름(view3d.js)이 뜬 뒤 장면·Three.js 파일 404
+for (const file of ['js/render/3d/test-scene.js', 'vendor/three/three.module.js', 'vendor/three/three.core.js']) {
+  const route = { match: `**/${file}`, handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
   const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
   const s = await waitFor(page, (x) => x.status === 'failed', 8000);
-  check('모듈 로딩 실패: 안내와 원인 표시', s?.reason === 'module' && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), s?.detail);
+  const name = file.split('/').pop();
+  check(`${name} 로딩 실패: 안내와 원인 표시`, s?.reason === 'module' && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), s?.detail);
   await page.click('#view3d-msg a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-  check('모듈 로딩 실패: 2D 화면은 정상', (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
+  check(`${name} 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)`, (await page.evaluate(() => location.pathname + location.search)) === BASE
+    && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
+  await ctx.close();
+}
+
+// ===== 5b. 첫 3D 파일(view3d.js) 자체를 못 받음 → boot.js 안내 (Codex 3D-0 검토 P1)
+{
+  const route = { match: '**/js/ui/view3d.js', handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
+  const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
+  await page.waitForSelector('.boot-error', { timeout: 8000 });
+  const text = await page.textContent('.boot-error');
+  check('view3d.js 로딩 실패: 안내·원인·2D 복귀·다시 시도 버튼 표시', text.includes('불러오지 못했습니다') && text.includes('원인')
+    && await page.locator('.boot-error a', { hasText: '2D 화면으로' }).isVisible() && await page.locator('.boot-error button', { hasText: '다시 시도' }).isVisible());
+  await page.click('.boot-error a');
+  await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
+  check('view3d.js 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)', (await page.evaluate(() => location.pathname + location.search)) === BASE
+    && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
   await ctx.close();
 }
 
