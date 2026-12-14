@@ -157,12 +157,36 @@ const e0 = await E.snap();
 await E.page.waitForTimeout(1500);
 const e1 = await E.snap();
 check('신호 중 일시정지: 순번·켜진 불 수 그대로 (1.5초)', e0.paused && e1.race.tick === e0.race.tick && e1.race.lights.lit === e0.race.lights.lit && e1.drive.dist === 0, `순번 ${e0.race.tick}, 불 ${e0.race.lights.lit}개`);
+// Codex 3D-0 검토 P2: 신호 중 일시정지 — 신호등은 그대로, 안내 문구만 일시정지 안내로 바뀌고 가운데 문구는 그리지 않는다
+check('신호 중 일시정지: 신호등 유지, 신호 상자 문구가 일시정지 안내, 가운데 일시정지 문구 없음',
+  e1.race.lightsShown && e1.race.lightsShown.label === 'paused' && e1.race.lightsShown.lit === e1.race.lights.lit && e1.race.hudShown.pauseBox === null,
+  `신호 ${e1.race.lightsShown && e1.race.lightsShown.label}, 불 ${e1.race.lightsShown && e1.race.lightsShown.lit}개, 가운데 문구 ${e1.race.hudShown.pauseBox ? '있음' : '없음'}`);
 await E.page.keyboard.press('Escape');
 await E.waitTick(GO + 30);
 await E.page.keyboard.up('KeyW');
 r = await E.rec();
 ({ firstMove } = judgeLock(r, '일시정지 후 재개'));
 check('재개 뒤 신호가 이어지고 같은 순번(361)부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `${firstMove.t}`);
+// 재개 뒤 켜진 불 수가 줄지 않고 이어짐 (기록 장치가 잡은 모든 프레임)
+{
+  const lits = r.filter((e) => e.ph !== 'go').map((e) => e.lit);
+  check('재개 뒤 신호 순서 유지 (켜진 불 수가 줄지 않음, 0→5)', lits.every((v, i) => i === 0 || v >= lits[i - 1]) && lits[lits.length - 1] === 5, `불 수 변화 ${[...new Set(lits)].join('→')}`);
+}
+// 출발 뒤('출발!' 표시가 끝난 뒤) 일시정지: 가운데 문구가 나오고 경기 계산이 멈춤, 재개하면 다시 달림
+{
+  await E.waitTick(GO + 100);
+  await E.page.keyboard.press('Escape');
+  const a = await E.snap();
+  await E.page.waitForTimeout(800);
+  const b = await E.snap();
+  await E.page.keyboard.press('Escape');
+  await E.page.keyboard.down('KeyW');
+  await E.page.waitForTimeout(600);
+  await E.page.keyboard.up('KeyW');
+  const c = await E.snap();
+  check('출발 뒤 일시정지: 신호 상자 없음, 가운데 일시정지 문구 표시, 계산 정지', a.paused && !b.race.lightsShown && b.race.hudShown.pauseBox && b.race.tick === a.race.tick && b.drive.dist === a.drive.dist, `순번 ${a.race.tick}→${b.race.tick}`);
+  check('출발 뒤 재개: 정상 주행', !c.paused && c.race.tick > b.race.tick && c.drive.dist > b.drive.dist + 1, `거리 ${b.drive.dist.toFixed(1)}→${c.drive.dist.toFixed(1)}m`);
+}
 
 // ---- 6. 신호 중 탭 숨김
 const F = await open(PC, { init: [RECORDER] });

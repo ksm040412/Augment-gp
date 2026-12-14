@@ -86,6 +86,37 @@ for (const [w, h, mobile] of [[1194, 834, true], [1280, 720, false]]) {
   await ctx.close();
 }
 
+// ===== 2b. 출발 신호 중 일시정지 (Codex 3D-0 검토 P2: 신호 안내와 가운데 일시정지 안내가 겹침)
+// 신호등은 그대로 두고 신호 상자 안 문구를 일시정지 안내로 바꾼다. 가운데 문구는 그리지 않는다. 다른 상자·버튼과도 겹치지 않아야 한다.
+for (const [w, h, mobile] of [[568, 320, true], [667, 280, true], [844, 390, true], [915, 412, true], [1194, 834, true], [1280, 720, false]]) {
+  const tag = `${w}×${h} 신호 중 일시정지`;
+  const { ctx, page, log } = await layout(w, h, mobile);
+  await page.waitForFunction(() => window.__agp.snapshot().race.lights.lit >= 2, null, { timeout: 8000 });
+  if (mobile) await page.tap('#pause'); else await page.click('#pause');
+  await wait(300);
+  const d = await page.evaluate(() => {
+    const s = window.__agp.snapshot();
+    const box = (e) => { const q = e.getBoundingClientRect(); return { id: e.id || e.dataset.control, l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+    const vis = (e) => getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
+    return { paused: s.paused, shown: s.race.lightsShown, lit: s.race.lights.lit, hud: s.race.hudShown,
+      top: [...document.querySelectorAll('#top button')].filter(vis).map(box), pads: [...document.querySelectorAll('#pads button')].map(box) };
+  });
+  if (process.env.SHOTDIR && (w === 568 || w === 667)) writeFileSync(join(process.env.SHOTDIR, `2d-pause-${w}x${h}.png`), await page.screenshot());
+  const areas = [['기록 상자', R(d.hud.box)], ['신호 상자', d.shown && R(d.shown.box)], ['가운데 일시정지 문구', d.hud.pauseBox && R(d.hud.pauseBox)],
+    ...d.top.map((b) => [`버튼 ${b.id}`, b]), ...d.pads.map((b) => [`조작 ${b.id}`, b])];
+  if (!d.hud.low) areas.push(['작은 글씨 줄', R(d.hud.info)]);
+  const hits = [];
+  for (let i = 0; i < areas.length; i++) for (let j = i + 1; j < areas.length; j++) {
+    if (areas[i][0].startsWith('조작') && areas[j][0].startsWith('조작')) continue;
+    if (overlap(areas[i][1], areas[j][1])) hits.push(`${areas[i][0]}×${areas[j][0]}`);
+  }
+  check(`${tag}: 신호등 유지, 신호 상자 문구가 일시정지 안내, 가운데 문구 중복 없음`, d.paused && d.shown && d.shown.label === 'paused' && d.shown.lit === d.lit && d.hud.pauseBox === null,
+    `신호 ${d.shown && d.shown.label}, 불 ${d.shown && d.shown.lit}/${d.lit}, 가운데 ${d.hud.pauseBox ? '있음' : '없음'}`);
+  check(`${tag}: 신호 상자·기록 상자·버튼·조작 버튼 겹침 없음`, hits.length === 0, hits.length ? hits.join(', ') : `신호 ${d.shown && fmt(R(d.shown.box))}`);
+  check(`${tag}: 콘솔 오류·외부 요청 0건`, log.errors.length === 0 && log.outside.length === 0, [...log.errors, ...log.outside].join(', '));
+  await ctx.close();
+}
+
 // ===== 3. ⚙ 조절 패널 손가락 스크롤 (Codex 3D-0 재검토: 작은 화면에서 패널 아래쪽 버튼에 닿지 못함)
 // - scrollTop 대입이 아니라 Chromium CDP 터치 이벤트(touchStart·touchMove·touchEnd)로 실제로 밀어서 확인한다.
 // - 패널을 미는 동안 차량 입력이 생기지 않는지, 닫은 뒤 직접 재개 전까지 멈춰 있는지, 재개 뒤 주행·멀티터치가 정상인지 함께 본다.
