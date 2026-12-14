@@ -76,17 +76,72 @@ function wallFace(track, o, h, facing) {
   return facing < 0 ? strip(track.count, low, high, n) : strip(track.count, high, low, n);
 }
 
+// 도로 표시 (제안 값, 사용자 지시서의 시작 범위 안):
+// - 경계선 폭 0.18m (지시 0.15~0.20m), 연석 폭 0.9m (지시 0.7~1.0m), 적백 한 칸 = 중심선 1칸(약 2.0m, 지시 2~3m)
+// - 연석 위치: 반경 150m보다 급한 코너의 안쪽, 코너 앞뒤 12m(6칸)씩 늘림. 끝 칸은 폭 0에서 시작·끝나는 쐐기 모양
+export const MARKINGS = Object.freeze({ lineWidth: 0.18, curbWidth: 0.9, stripeSegments: 1, curbRadius: 150, curbMargin: 6 });
+
+// 도로 단면 (옆 방향, 왼쪽 → 오른쪽). 겹치는 면이 없도록 도로 폭 hw 안을 나눈다:
+//   −hw | 경계선 | (연석) | 아스팔트 | (연석) | 경계선 | +hw
+// 도로 끝(±hw) = 아스팔트/잔디 판정 경계 그대로. 연석·경계선은 모두 도로(아스팔트 판정) 안쪽이다.
+export function roadProfile(track, plan, i) {
+  const hw = track.hw[i], L = MARKINGS.lineWidth;
+  return { edgeL: -hw, lineL: -hw + L, curbL: -hw + L + plan.left[i], curbR: hw - L - plan.right[i], lineR: hw - L, edgeR: hw };
+}
+
+// 연석 계획: 코스 곡률(js/sim/track.js curvature, ±10m 평균)로 급한 코너를 찾고 그 안쪽에 둔다.
+// 곡률 + = 오른쪽 회전(안쪽 = 오른쪽 +lateral), − = 왼쪽 회전(안쪽 = 왼쪽).
+export function curbPlan(track) {
+  const n = track.count, kMin = 1 / MARKINGS.curbRadius, M = MARKINGS.curbMargin, W = MARKINGS.curbWidth;
+  const left = new Float64Array(n), right = new Float64Array(n);
+  const runs = [];
+  for (const side of [1, -1]) {
+    const on = (i) => side * track.curvature[((i % n) + n) % n] > kMin;
+    // 시작점: 코너가 아닌 점 다음부터 한 바퀴 (순환 구간을 한 번에 잡기 위해)
+    let base = 0;
+    while (base < n && on(base)) base++;
+    if (base === n) continue; // 코스 전체가 코너인 경우 없음
+    let i = base + 1;
+    const found = [];
+    while (i <= base + n) {
+      if (on(i)) { const from = i; while (i <= base + n && on(i)) i++; found.push({ from, to: i - 1 }); } else i++;
+    }
+    // 늘린 뒤 겹치거나 맞닿는 구간은 합친다
+    const merged = [];
+    for (const r of found.map((r) => ({ from: r.from - M, to: r.to + M }))) {
+      const last = merged[merged.length - 1];
+      if (last && r.from <= last.to + 1) last.to = Math.max(last.to, r.to); else merged.push({ ...r });
+    }
+    for (const r of merged) {
+      const width = side > 0 ? right : left;
+      let minR = Infinity;
+      for (let q = r.from; q <= r.to; q++) {
+        const k = ((q % n) + n) % n;
+        width[k] = q === r.from || q === r.to ? 0 : W; // 양 끝은 폭 0 → 쐐기 모양으로 자연스럽게 시작·끝
+        if (Math.abs(track.curvature[k])) minR = Math.min(minR, 1 / Math.abs(track.curvature[k]));
+      }
+      runs.push({ side: side > 0 ? 'right' : 'left', from: ((r.from % n) + n) % n, length: r.to - r.from + 1, s: track.cum[((r.from % n) + n) % n], minRadius: minR });
+    }
+  }
+  return { left, right, runs };
+}
+
 // 코스 3D 형상 전체. 층마다 따로 돌려준다 (재질을 나중에 바꾸기 쉽게):
-// asphalt(도로), grass(좌우 잔디), wall(좌우 벽: 안쪽 면·윗면·바깥 면), finish(결승선 띠).
-// 연석·제동 거리판·체크포인트 표시·주변 장식은 이후 작업에서 같은 방식(띠·점 목록)으로 층을 더한다.
-export function buildTrackGeometry(track) {
-  const hw = (i) => track.hw[i];
+// asphalt(아스팔트), lines(좌우 경계선), curbs(적백 연석, 점마다 색), grass(좌우 잔디), wall(좌우 벽: 안쪽 면·윗면·바깥 면), finish(결승선 띠).
+// 그릴 때는 lines + curbs 를 점 색(vertex color) 한 덩어리로 합쳐 그리기 1회로 그린다 (harbor-scene.js).
+// 결승선 무늬·제동 거리판·체크포인트 표시·주변 장식은 이후 작업에서 같은 방식(띠·점 목록)으로 층을 더한다.
+export function buildTrackGeometry(track, plan = curbPlan(track)) {
   const wall = (i) => track.hw[i] + track.grass;
   const H = WALL.height, T = WALL.thickness;
-  const asphalt = merge('asphalt', [flatBand(track, (i) => -hw(i), hw)]);
+  const pr = (i) => roadProfile(track, plan, i);
+  const asphalt = merge('asphalt', [flatBand(track, (i) => pr(i).curbL, (i) => pr(i).curbR)]);
+  const lines = merge('lines', [
+    flatBand(track, (i) => pr(i).edgeL, (i) => pr(i).lineL), // 왼쪽 경계선
+    flatBand(track, (i) => pr(i).lineR, (i) => pr(i).edgeR), // 오른쪽 경계선
+  ]);
   const grass = merge('grass', [
-    flatBand(track, (i) => -wall(i), (i) => -hw(i)), // 왼쪽 잔디
-    flatBand(track, hw, wall),                          // 오른쪽 잔디
+    flatBand(track, (i) => -wall(i), (i) => -track.hw[i]), // 왼쪽 잔디
+    flatBand(track, (i) => track.hw[i], wall),              // 오른쪽 잔디
   ]);
   const walls = merge('wall', [
     wallFace(track, wall, H, -1),                          // 오른쪽 벽 안쪽 면 (코스 쪽 = 왼쪽을 봄). 위치 = 물리 벽
@@ -96,7 +151,37 @@ export function buildTrackGeometry(track) {
     flatBand(track, (i) => -wall(i) - T, (i) => -wall(i), H), // 왼쪽 벽 윗면
     wallFace(track, (i) => -wall(i) - T, H, -1),           // 왼쪽 벽 바깥 면
   ]);
-  return { asphalt, grass, wall: walls, finish: finishLine(track) };
+  return { asphalt, lines, curbs: buildCurbs(track, plan), grass, wall: walls, finish: finishLine(track) };
+}
+
+// 연석: 구간마다 적·백 칸을 따로 만든다 (칸마다 색이 달라 점을 나눠 쓴다). 폭 0인 끝은 삼각형 1개(쐐기).
+// 앞면은 바닥 띠와 같은 규칙(a = 왼쪽, b = 오른쪽 → 위).
+function buildCurbs(track, plan) {
+  const pos = [], nor = [], col = [], idx = [], stripes = [];
+  const n = track.count;
+  const p3 = (i, o) => { const q = offsetPoint(track, i, o); return toWorld(q.x, q.y, 0); };
+  for (const run of plan.runs) {
+    for (let q = 0; q < run.length - 1; q++) {
+      const i = (run.from + q) % n, j = (i + 1) % n;
+      const red = Math.floor(q / MARKINGS.stripeSegments) % 2 === 0;
+      const pi = roadProfile(track, plan, i), pj = roadProfile(track, plan, j);
+      const [ai, bi, aj, bj] = run.side === 'right'
+        ? [[i, pi.curbR], [i, pi.lineR], [j, pj.curbR], [j, pj.lineR]]
+        : [[i, pi.lineL], [i, pi.curbL], [j, pj.lineL], [j, pj.curbL]];
+      const wi = bi[1] - ai[1], wj = bj[1] - aj[1];
+      const base = pos.length / 3;
+      const add = (pt) => { pos.push(...p3(pt[0], pt[1])); nor.push(0, 1, 0); col.push(red ? 1 : 0); };
+      if (wi === 0) { add(ai); add(bj); add(aj); idx.push(base, base + 1, base + 2); }            // 시작 쐐기 (b_i, b_j, a_j) 와 같은 방향
+      else if (wj === 0) { add(ai); add(bi); add(aj); idx.push(base, base + 1, base + 2); }       // 끝 쐐기 (a_i, b_i, a_j)
+      else { add(ai); add(bi); add(aj); add(bj); idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2); }
+      stripes.push({ side: run.side, index: i, red });
+    }
+  }
+  return {
+    name: 'curbs', positions: new Float32Array(pos), normals: new Float32Array(nor), indices: new Uint32Array(idx),
+    red: new Uint8Array(col), // 점마다 1 = 빨강, 0 = 흰색
+    vertexCount: pos.length / 3, triangleCount: idx.length / 3, stripes,
+  };
 }
 
 // 결승선: 중심선 첫 점(s = 0, data/tracks.json 첫 제어점)에서 진행 방향으로 FINISH_DEPTH 만큼, 도로 폭 전체

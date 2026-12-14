@@ -2,19 +2,21 @@
 // - 형상은 track-geometry.js 가 코스 자료(js/sim/track.js buildTrack 결과)로 계산한다. 이 파일은 Three.js 객체로 옮기기만 한다.
 // - 경기 계산·입력과 연결하지 않는다. 차량·T-Cam·콕핏은 다음 작업이다.
 // - 카메라는 확인용 임시 카메라다 (전체 · 직선 · 왼쪽 코너 · 오른쪽 코너 · 자동 순회). 순회는 표시 전용 움직임이며 물리가 아니다.
-// - 색은 임시 단색이다 (제안). 최종 색·텍스처·연석·장식은 Codex 디자인 확정 뒤 반영한다.
+// - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
 import { poseAt } from '../../sim/track.js';
-import { buildTrackGeometry, geometryTotals, trackBounds, viewSpots } from './track-geometry.js';
+import { buildTrackGeometry, curbPlan, geometryTotals, trackBounds, viewSpots } from './track-geometry.js';
+import { PALETTE } from './harbor-palette.js';
 
-// 임시 색 (제안 · 최종 디자인 아님). 3D-0 시험 장면 색과 맞춤
-export const COLORS = Object.freeze({
-  sky: '#87CEEB', sea: '#2B5F7A', asphalt: '#42464D', grass: '#529B52', wall: '#C6D0D9', finish: '#F5F5F5',
-});
+export const COLORS = PALETTE;
+// 조명 (제안): 반구광(하늘색 흰빛) + 해. Lambert 재질의 위를 보는 면 밝기 = (반구광 + 해 × cos θ) / π.
+// 해 방향 (300, 500, 200) → cos θ = 0.811. 1.6 + 1.9 × 0.811 ≈ 3.14 ≈ π → 위를 보는 면이 팔레트 색 그대로 보인다(지나치게 어둡거나 밝지 않게).
+// 세운 면(벽 옆면)은 이보다 어둡게 보여 높이가 드러난다. 실시간 그림자·후처리는 쓰지 않는다.
+export const LIGHT = Object.freeze({ hemi: 1.6, sun: 1.9, sunDir: [300, 500, 200] });
 const FOV = 60;              // 도 (제안, 3D-0과 같음)
 const NEAR = 0.5, FAR = 4000;
 const TOUR_SPEED = 40;       // m/s, 자동 순회 표시 속도 (제안, 약 144km/h). 물리 아님
-const CHASE = Object.freeze({ back: 30, up: 14, ahead: 25 });   // 확인용 지점 카메라 (제안)
+const CHASE = Object.freeze({ back: 24, up: 9, ahead: 25 });    // 확인용 지점 카메라 (제안, 연석이 보이도록 3D-1 첫 작업보다 낮고 가깝게)
 const TOUR_CAM = Object.freeze({ back: 16, up: 7, ahead: 30 }); // 순회 카메라 (제안, T-Cam 아님)
 export const VIEWS = Object.freeze(['overview', 'straight', 'left', 'right', 'tour']);
 export const VIEW_LABELS = Object.freeze({ overview: '전체', straight: '직선', left: '왼쪽 코너', right: '오른쪽 코너', tour: '순회' });
@@ -31,16 +33,39 @@ function toThree(g) {
   return geo;
 }
 
+// 경계선(한 색)과 연석(점마다 빨강·흰색)을 합친 형상. 재질 색은 팔레트에서 읽는다 (Three.js 가 sRGB → 선형으로 바꿔 준다)
+function markingsGeometry(lines, curbs) {
+  const line = new THREE.Color(COLORS.line), red = new THREE.Color(COLORS.curbRed), white = new THREE.Color(COLORS.curbWhite);
+  const nv = lines.vertexCount + curbs.vertexCount;
+  const col = new Float32Array(nv * 3);
+  for (let k = 0; k < lines.vertexCount; k++) col.set([line.r, line.g, line.b], k * 3);
+  for (let k = 0; k < curbs.vertexCount; k++) { const c = curbs.red[k] ? red : white; col.set([c.r, c.g, c.b], (lines.vertexCount + k) * 3); }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+  pos.set(lines.positions); pos.set(curbs.positions, lines.positions.length);
+  nor.set(lines.normals); nor.set(curbs.normals, lines.normals.length);
+  const idx = new Uint32Array(lines.indices.length + curbs.indices.length);
+  idx.set(lines.indices);
+  for (let k = 0; k < curbs.indices.length; k++) idx[lines.indices.length + k] = curbs.indices[k] + lines.vertexCount;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
 export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
-  scene.add(new THREE.HemisphereLight(0xffffff, COLORS.grass, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(300, 500, 200);
+  scene.add(new THREE.HemisphereLight(0xffffff, COLORS.grass, LIGHT.hemi));
+  const sun = new THREE.DirectionalLight(0xffffff, LIGHT.sun);
+  sun.position.set(...LIGHT.sunDir);
   scene.add(sun);
 
-  const geo = buildTrackGeometry(track);
+  const plan = curbPlan(track);
+  const geo = buildTrackGeometry(track, plan);
   const totals = geometryTotals(geo);
   const bounds = trackBounds(track);
   // 앞면만 그린다 (FrontSide). 삼각형 방향 오류를 양면 재질로 숨기지 않는다.
@@ -50,6 +75,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     grass: new THREE.Mesh(toThree(geo.grass), mat(COLORS.grass, 2)),
     wall: new THREE.Mesh(toThree(geo.wall), mat(COLORS.wall, 0)),
     finish: new THREE.Mesh(toThree(geo.finish), mat(COLORS.finish, 0)),
+    // 경계선 + 적백 연석: 점 색으로 한 덩어리 → 그리기 1회 (연석 칸마다 Mesh 를 만들지 않는다)
+    markings: new THREE.Mesh(markingsGeometry(geo.lines, geo.curbs), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })),
   };
   for (const [name, m] of Object.entries(meshes)) { m.name = name; scene.add(m); }
   // 바다(바닥) — 코스 밖 넓은 평면 하나 (임시)
@@ -120,8 +147,10 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       return {
         calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, bufferW: size.x, bufferH: size.y, dpr, aspect: camera.aspect,
         scene: 'harbor', view: current, tourS,
+        camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, // 검사용: 평면 (x, y)와 높이
         geometry: { vertices: totals.vertices, triangles: totals.triangles, layers: Object.fromEntries(Object.entries(geo).map(([k, g]) => [k, { vertices: g.vertexCount, triangles: g.triangleCount }])) },
         track: { name: track.name, length: track.length, count: track.count },
+        curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),
       };
     },

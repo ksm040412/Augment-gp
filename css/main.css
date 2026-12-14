@@ -100,6 +100,11 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 /* 하버 링 임시 카메라 버튼: 진단 요약 오른쪽, '2D 화면으로' 왼쪽 */
 #view3d #view3d-cam { margin-left: auto; min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
 #view3d #view3d-cam[hidden] { display: none; }
+/* 작은 화면: '← 2D'로 줄인 링크는 최소 폭을 풀어 진단 요약·카메라 버튼 글자가 잘리지 않게 한다 (Codex 3D-1 검토 P2) */
+@media (max-width: 599px), (max-height: 599px) {
+  #view3d-bar .btn { min-width: 0; padding: 0 12px; }
+  #view3d #view3d-info-toggle, #view3d #view3d-cam { padding: 0 10px; }
+}
 /* 펼친 진단 정보: 위쪽 줄 아래. 화면 높이를 넘으면 안에서 스크롤, 긴 GPU 이름은 줄바꿈 */
 #view3d-info-body { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: max(10px, env(safe-area-inset-left));
   max-width: min(560px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));

@@ -1,5 +1,5 @@
 // 3D 시험 화면의 흐름 (PRD 14쪽).
-// - ?view=3d                → 3D-1 하버 링 형상 시험 (코스 자료로 만든 3D 도로, 확인용 임시 카메라)
+// - ?view=3d                → 3D-1 하버 링 시험 (코스 자료로 만든 3D 도로·경계선·연석, 확인용 임시 카메라)
 // - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
 // - &cam=overview|straight|left|right|tour → 하버 링 시작 카메라 (검사·스크린샷용)
 // 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
@@ -56,6 +56,7 @@ export async function startView3d() {
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
   const back = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
+  back.setAttribute('aria-label', '2D 화면으로');
   // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
   const infoBody = el('pre', { id: 'view3d-info-body' });
   const infoToggle = el('button', { type: 'button', id: 'view3d-info-toggle' });
@@ -91,7 +92,7 @@ export async function startView3d() {
   let stats = null;
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
-      version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, infoOpen,
+      version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
       cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
       canvasW: canvas.width, canvasH: canvas.height, ...(stats || {}),
     }),
@@ -100,6 +101,7 @@ export async function startView3d() {
   });
 
   setInfoOpen(infoOpen);
+  window.addEventListener('resize', renderInfo); // 화면을 돌리면 위쪽 줄 글자 길이도 다시 정한다
 
   function showMsg(title, body, detail, { canResume = false, canRetry = true } = {}) {
     msgTitle.textContent = title;
@@ -123,7 +125,16 @@ export async function startView3d() {
     const s = stats || {};
     const yes = (v) => (v === null ? '미확인' : v ? '사용 가능' : '사용 불가');
     const stateText = { checking: '확인 중', loading: 'Three.js 불러오는 중', running: '실행 중', hidden: '탭 숨김(그리기 멈춤)', lost: '화면 꺼짐(복구 대기)', failed: '실행 불가' }[st.status];
-    infoToggle.textContent = `${infoOpen ? '▾' : '▸'} ${stateText}${st.status === 'running' ? (st.fps ? ` · ${st.fps} FPS` : ' · FPS 측정 중') : ''}`;
+    // 작은 화면(휴대폰): 위쪽 줄 [60 FPS ▾] [🎥 전체] [← 2D] 처럼 줄여서 글자가 잘리지 않게 한다 (Codex 3D-1 검토 P2). 전체 정보는 펼친 창에 그대로
+    const short = isCompactScreen(window.innerWidth, window.innerHeight);
+    const arrow = infoOpen ? '▾' : '▸';
+    if (short) {
+      const shortState = { checking: '확인 중', loading: '불러오는 중', running: st.fps ? `${st.fps} FPS` : 'FPS 측정', hidden: '멈춤', lost: '꺼짐', failed: '실행 불가' }[st.status];
+      infoToggle.textContent = `${shortState} ${arrow}`;
+    } else {
+      infoToggle.textContent = `${arrow} ${stateText}${st.status === 'running' ? (st.fps ? ` · ${st.fps} FPS` : ' · FPS 측정 중') : ''}`;
+    }
+    back.textContent = short ? '← 2D' : '← 2D 화면으로';
     infoBody.textContent = [
       `v${VERSION} · ${LABEL}`,
       `상태: ${stateText}`,
@@ -164,7 +175,8 @@ export async function startView3d() {
   }
   st.threeLoadMs = performance.now() - t0;
   if (SCENE === 'harbor' && !track) {
-    fail('data', '코스 자료를 불러오지 못했습니다.', '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
+    // 코스 파일(data/tracks.json)은 2D 게임도 같이 쓴다 → 3D 전용 파일 실패와 달리 '2D는 그대로'라고 안내하지 않는다 (Codex 3D-1 검토 P2)
+    fail('data', '코스 자료를 불러오지 못했습니다.', '코스 자료는 2D 게임도 함께 쓰므로, 지금은 2D 게임도 열리지 않거나 주행이 제한될 수 있습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.', `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
     return;
   }
 
