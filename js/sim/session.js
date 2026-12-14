@@ -80,7 +80,9 @@ function surfaceOf(lateral, halfWidth) {
 
 // 최근 정상 체크포인트 뒤에서 정지 상태로 다시 시작. 진행 거리는 얻지 않는다 [PRD 3쪽].
 // 이미 그보다 뒤에 있으면(후진·역주행) 지금 진행 거리 그대로 중심선 위에 놓는다 → 복구로 앞으로 가지 않는다.
+// 출발 잠금 중에는 아무것도 바꾸지 않는다(Codex 2-1b 지적: 직접 호출 시 2.5m 이동·복구 횟수 증가).
 export function recover(session) {
+  if (session.locked) return;
   const { track } = session;
   const offsetNow = session.dist - session.anchorDist; // 기준점 대비 지금 위치(뒤면 −)
   const offset = Math.min(-session.anchorBehind, offsetNow);
