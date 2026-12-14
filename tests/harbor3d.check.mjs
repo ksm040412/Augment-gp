@@ -448,6 +448,75 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     // 기준(제안): 바로 상관 0.5 이상, 거울상보다 0.1 이상 높음
     check('제동 거리판: 좌우 6개 판 모두 숫자가 바로 읽힘 (같은 글꼴 기준 판과 바로 상관이 높고 거울상 상관보다 0.1 이상 높음)', out.every((o) => o.cN >= 0.5 && o.cN - o.cM >= 0.1), txt);
   }
+  // 검사용 probe 동시 요청 회귀 검사 (Codex 검토 보완, 2026-12-14): 예전에는 요청 칸이 하나라 두 번째 요청이 첫 요청을 지워
+  // 첫 Promise 가 영원히 끝나지 않았다. 세 요청(한 프레임 2개 + 연속 3프레임 1개)을 한 번에 보내 모두 끝나는지, 각자 자기 지점을 받는지 본다.
+  {
+    await goView('tour');
+    const r = await page.evaluate(async () => {
+      const a = window.__agp3d.probe({ points: [{ ahead: 20, lateral: 0 }] });
+      const b = window.__agp3d.probe({ points: [{ ahead: 30, lateral: 3 }, { ahead: 40, lateral: -3 }] });
+      const c = window.__agp3d.probe({ frames: 3, points: [{ ahead: 25, lateral: 0 }] });
+      const timeout = new Promise((res) => setTimeout(() => res('timeout'), 5000));
+      const all = await Promise.race([Promise.all([a, b, c]), timeout]);
+      if (all === 'timeout') return { timeout: true };
+      const [ra, rb, rc] = all;
+      return { timeout: false, fa: ra.frame, fb: rb.frame, fc: rc.map((x) => x.frame), na: ra.points.length, nb: rb.points.length, nc: rc.map((x) => x.points.length), la: ra.points[0].ahead, lb: rb.points.map((p) => p.ahead) };
+    });
+    const ok = !r.timeout && r.fa === r.fb && r.na === 1 && r.nb === 2 && r.la === 20 && r.lb.join() === '30,40'
+      && r.fc.length === 3 && r.fc[0] === r.fa && r.fc[1] === r.fa + 1 && r.fc[2] === r.fa + 2 && r.nc.every((n) => n === 1);
+    check('검사용 probe 동시 요청: 앞 요청이 사라지지 않고 3개 모두 끝남 (같은 프레임 2개는 같은 프레임 번호, 연속 3프레임은 +1씩, 각자 자기 지점)', ok, JSON.stringify(r));
+  }
+  // 결승선 연속 프레임 (Codex 검토 보완, 2026-12-14): 순회를 결승선 45m 앞에서 다시 움직이게 하고, 그 순간부터 이어지는 프레임을
+  // 빠짐없이 같은 프레임 읽기로 모은다. 프레임마다 화면에 충분히 크게 보이는 칸(가로·세로 6px 이상, 고정 거리 검사와 같은 기준)의 가운데 색이 계획과 같아야 한다.
+  {
+    await goView('tour');
+    const wasOpen = (await snap(page)).infoOpen;
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const ax = track.tx[0], ay = track.ty[0], nx = -track.ty[0], ny = track.tx[0];
+    const hw2 = FIN.cellWidth / 2, hd = FIN.cellDepth / 2;
+    const world = FIN.cells.flatMap((c) => [{ x: c.x, y: c.y }, { x: c.x - nx * hw2, y: c.y - ny * hw2, read: false }, { x: c.x + nx * hw2, y: c.y + ny * hw2, read: false },
+      { x: c.x - ax * hd, y: c.y - ay * hd, read: false }, { x: c.x + ax * hd, y: c.y + ay * hd, read: false }]);
+    const FRAMES = 120; // 제안: 표시용 순회 40m/s 라 20FPS 에서도 6초·120m → 결승선 접근부터 통과 뒤까지 들어간다
+    // 한 번 지날 때 칸이 크게 보이는 구간은 약 15m 라 느린 환경(프레임당 1.6m)에서는 10장 안팎이다.
+    // 기준을 낮추지 않고, 접근·통과를 3번 반복해 프레임이 서로 다른 위치에 떨어지게 한다 (프레임은 매번 빠짐없이 이어서 읽음).
+    const runs = [];
+    for (const start of [track.length - 45, track.length - 44.4, track.length - 43.8]) {
+      await page.evaluate((s) => window.__agp3d.holdTour(s), start);
+      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - start) < 1e-6, 5000);
+      // 정지 해제와 요청을 같은 순간에 보낸다 → 움직이기 시작한 첫 프레임부터 읽힌다
+      runs.push(await page.evaluate(({ world, n }) => { window.__agp3d.holdTour(null); return window.__agp3d.probe({ frames: n, world }); }, { world, n: FRAMES }));
+    }
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const { width: W, height: H } = page.viewportSize(); // 3D 캔버스는 화면 전체 (고정 거리 검사의 스크린샷 크기와 같은 기준)
+    const px = (a, b) => Math.hypot((a.u - b.u) * W, (a.v - b.v) * H);
+    const sOf = (t) => (t > track.length / 2 ? t - track.length : t); // 결승선 기준 앞(−)·뒤(+)
+    let judgedFrames = 0, judgedCells = 0;
+    const wrong = [], per = [];
+    let runsOk = true;
+    for (const frames of runs) {
+      let gaps = 0, minS = Infinity, maxS = -Infinity, jf = 0, jMin = Infinity, jMax = -Infinity;
+      frames.forEach((f, k) => {
+        if (k > 0 && f.frame !== frames[k - 1].frame + 1) gaps++;
+        const s0 = sOf(f.tourS); minS = Math.min(minS, s0); maxS = Math.max(maxS, s0);
+        let j = 0;
+        FIN.cells.forEach((c, i) => {
+          const [m, l, r, fr, bk] = f.world.slice(5 * i, 5 * i + 5);
+          if (![m, l, r, fr, bk].every((q) => q.inFront) || !inView(m) || !m.rgb || px(l, r) < 6 || px(fr, bk) < 6) return;
+          j++;
+          const got = kind(...m.rgb), want = c.dark ? 'finishBlack' : 'line';
+          if (got !== want) wrong.push(`${f.frame}:${c.row},${c.col}:${got}`);
+        });
+        if (j) { jf++; judgedCells += j; jMin = Math.min(jMin, s0); jMax = Math.max(jMax, s0); }
+      });
+      judgedFrames += jf;
+      if (!(frames.length === FRAMES && gaps === 0 && minS <= -30 && maxS > 0)) runsOk = false;
+      per.push(`${frames.length}장·끊김 ${gaps}·순회 ${minS.toFixed(1)}→${maxS.toFixed(1)}m·칸 보인 ${jf}장(${jMin.toFixed(1)}~${jMax.toFixed(1)}m)`);
+    }
+    const detail = `${per.join(' / ')}; 칸 보인 프레임 합계 ${judgedFrames}장, 판정 칸 ${judgedCells}개, 틀림 ${wrong.length}${wrong.length ? ` (${wrong.slice(0, 4).join(' ')})` : ''}`;
+    // 기준(제안): 3번 모두 120장이 이어진 프레임이고 결승선 30m 앞 전부터 지난 뒤까지 움직임, 칸이 보인 프레임 합계 20장 이상, 틀림 0
+    check('결승선 접근·통과 연속 프레임 (3번): 매번 이어지는 120프레임을 같은 프레임 읽기, 보이는 결승선 칸 색이 매 프레임 계획과 같음 (깜빡임·겹침 없음)',
+      runsOk && judgedFrames >= 20 && wrong.length === 0, detail);
+  }
   // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
   //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).
   //    이전 방식은 진단창 숫자(250ms마다 갱신)와 화면 캡처 시점이 달라 느린 환경에서 표본 대부분이 '지연'으로 빠졌다.

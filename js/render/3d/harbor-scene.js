@@ -84,6 +84,8 @@ function mergeGeo(a, b) { // 같은 재질로 그릴 두 형상(위치·법선·
   return { positions: pos, normals: nor, indices: idx, vertexCount: a.vertexCount + b.vertexCount, triangleCount: a.triangleCount + b.triangleCount };
 }
 
+const PROBE_MAX_FRAMES = 240; // 검사용 연속 읽기 한도 (제안: 60FPS 4초)
+
 export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
@@ -129,7 +131,9 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
   let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
-  let probeReq = null;  // 검사용: 다음 한 프레임에서만 카메라 위치·화면 위치·픽셀을 함께 읽는다 (평소에는 null → 추가 비용 없음)
+  // 검사용 요청 줄: 요청이 온 뒤 그린 프레임에서만 카메라 위치·화면 위치·픽셀을 함께 읽는다 (평소에는 빈 줄 → 추가 비용 없음).
+  // 동시에 여러 요청이 와도 앞 요청을 덮어쓰지 않고 모두 같은 프레임에서 처리한다 (Codex 검토 보완, 2026-12-14).
+  let probeQueue = [];
   let frameNo = 0;
   let dpr = 1;
 
@@ -156,16 +160,21 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     const gl = renderer.getContext();
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const buf = new Uint8Array(4);
-    const points = (spec.points || []).map(({ ahead, lateral }) => {
-      const i = poseAt(track, tourS + ahead).index, q = offsetPoint(track, i, lateral);
-      const v = new THREE.Vector3(q.x, 0, q.y).project(camera);
+    // 평면 점 (x, y, 높이 h) → 화면 비율 위치, read 가 false 가 아니면 그 픽셀 색
+    const sample = (x, y, h, read) => {
+      const v = new THREE.Vector3(x, h, y).project(camera);
       const u = (v.x + 1) / 2, w = (1 - v.y) / 2, inFront = v.z < 1;
       const px = Math.floor(u * size.x), py = Math.floor((1 - w) * size.y);
       let rgb = null;
-      if (inFront && px >= 0 && py >= 0 && px < size.x && py < size.y) { gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); rgb = [buf[0], buf[1], buf[2]]; }
-      return { ahead, lateral, u, v: w, inFront, rgb };
+      if (read !== false && inFront && px >= 0 && py >= 0 && px < size.x && py < size.y) { gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); rgb = [buf[0], buf[1], buf[2]]; }
+      return { u, v: w, inFront, rgb };
+    };
+    const points = (spec.points || []).map(({ ahead, lateral }) => {
+      const i = poseAt(track, tourS + ahead).index, q = offsetPoint(track, i, lateral);
+      return { ahead, lateral, ...sample(q.x, q.y, 0) };
     });
-    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points };
+    const world = (spec.world || []).map(({ x, y, h = 0, read }) => sample(x, y, h, read));
+    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points, world };
   }
   function place() {
     if (current === 'overview') overview();
@@ -193,11 +202,19 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
       renderer.render(scene, camera);
       frameNo += 1;
-      if (probeReq) { const r = probeReq; probeReq = null; r.resolve(runProbe(r.spec)); }
+      if (probeQueue.length) probeQueue = probeQueue.filter((r) => r.step()); // 검사 요청이 있을 때만
     },
     // 검사용 (자동 검사 전용): 다음 프레임을 그린 직후, 그 프레임의 순회 진행 거리 기준 지점들을 투영하고 그 화면 픽셀을 읽는다.
-    // spec.points = [{ ahead, lateral }] (진행 거리 tourS + ahead 의 점, 옆 위치 lateral m). 진단창 갱신 주기와 무관하다.
-    requestProbe(spec) { return new Promise((resolve) => { probeReq = { spec, resolve }; }); },
+    // spec.points = [{ ahead, lateral }] (진행 거리 tourS + ahead 의 점, 옆 위치 lateral m), spec.world = [{ x, y, h, read }] (평면 좌표 점).
+    // spec.frames = N 이면 이어지는 N 프레임을 빠짐없이 읽어 배열로 돌려준다 (최대 PROBE_MAX_FRAMES). 진단창 갱신 주기와 무관하다.
+    requestProbe(spec = {}) {
+      return new Promise((resolve) => {
+        const many = Number.isInteger(spec.frames) && spec.frames > 0;
+        const n = many ? Math.min(spec.frames, PROBE_MAX_FRAMES) : 1;
+        const out = [];
+        probeQueue.push({ step: () => { out.push(runProbe(spec)); if (out.length < n) return true; resolve(many ? out : out[0]); return false; } });
+      });
+    },
     // 검사용: 순회 카메라를 진행 거리 s 에 세운다. null 이면 다시 움직인다 (그리기 상태만 바꿈, 경기 계산과 무관)
     holdTour(s) {
       if (s === null || s === undefined) { tourHold = false; return null; }
