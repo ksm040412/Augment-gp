@@ -66,9 +66,9 @@
 | 명령 | 내용 |
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
-| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 주행 화면). playwright가 있는 환경에서 실행 |
+| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호). playwright가 있는 환경에서 실행 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `npm run check:prd` | PDF와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
-| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (`?check=input` = 0단계 입력 확인 화면) |
+| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다.

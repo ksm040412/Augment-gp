@@ -23,7 +23,7 @@ async function open(contextOptions) {
   page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) bad.push(`외부/경로밖 ${r.url()}`); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(origin + BASE, { waitUntil: 'networkidle' });
+  await page.goto(origin + BASE + '?solo=1', { waitUntil: 'networkidle' }); // 1단계 단독 주행 경로 (2-1b부터 기본 화면은 8대 경기)
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 5000 }).catch(() => {});
   const snap = () => page.evaluate(() => window.__agp.snapshot());
   return { context, page, bad, errors, snap };

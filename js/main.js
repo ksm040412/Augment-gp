@@ -1,6 +1,8 @@
 // 진입점: 입력 장치 연결, 고정 간격 시계, 화면 그리기.
-// 기본 화면 = 하버 링 단독 주행 (1단계 1-1, 1-2 카메라 2종·조절 패널·자동 가속). '?check=input' = 0단계 입력 확인 화면.
-// AI·증강·서버는 아직 없다.
+// 기본 화면 = 하버 링 8대 경기 (2-1b: 플레이어 8번 칸, 빨간 신호등 5개가 모두 꺼지면 출발).
+//   경쟁 차량 7대는 AI가 아니라 테스트용 정지 차량이다 (AI는 2-2a부터).
+// '?solo=1' = 1단계 단독 주행 (결승선 20m 뒤 출발, 신호 없음. 1단계 검사·헤어핀 측정 경로 보존).
+// '?check=input' = 0단계 입력 확인 화면. 순위·충돌·증강·서버는 아직 없다.
 import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
 import { createPointerTracker } from './input/pointer-tracker.js';
 import { createKeyState } from './input/key-state.js';
@@ -10,6 +12,9 @@ import { createFixedClock, createFrameTimer } from './sim/clock.js';
 import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
 import { createSession, stepSession, sessionView, setTuning } from './sim/session.js';
+import { createRace, stepRace, setDriver, lightsAt } from './sim/race.js';
+import { createHumanDriver } from './sim/drivers.js';
+import { drawStartLights } from './render/start-lights.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
 import { createHairpinLog, updateHairpin, clearHairpinRuns } from './sim/hairpin.js';
@@ -23,7 +28,11 @@ import { drawDriveHud } from './render/drive-hud.js';
 const PLAYER_CAR = 'car-0';
 const TRACK_ID = 'harbor-ring';
 const FRAME_LOG_SIZE = 120; // 최근 입력 프레임 tick 기록 (자동 검사용)
-const MODE = new URLSearchParams(location.search).get('check') === 'input' ? 'input' : 'drive';
+const PARAMS = new URLSearchParams(location.search);
+const MODE = PARAMS.get('check') === 'input' ? 'input' : 'drive';
+const SOLO = PARAMS.get('solo') === '1'; // 1단계 단독 주행 경로
+const RACE_SEED = 1;                     // 경기 시드 (제안: 지금은 고정. 시즌·저장은 5단계)
+const RIVAL_COLOR = '#8f9aa6';           // 테스트용 정지 차량 색 (회색: 아직 AI가 아님을 구분)
 document.body.dataset.mode = MODE;
 
 const canvas = document.getElementById('screen');
@@ -58,7 +67,10 @@ let seq = 0;
 let fps = 0;
 let dpr = 1;
 let pendingRecover = false;
-let session = null;
+let session = null;            // 플레이어 차의 세션 (단독 주행이든 경기든 같은 모양)
+let race = null;               // 8대 경기 (단독 주행이면 null)
+let human = null;              // 플레이어 운전자 (경기에서만)
+let lightsShown = null;        // 검사용: 지금 화면에 그린 신호 상태
 let trackView = null;
 let loadError = '';
 // 1-3 헤어핀 기록: 경기 쪽 측정(hairpinLog) + 화면 쪽 정보(기기·카메라·자동 가속)를 합친 목록
@@ -114,7 +126,8 @@ function togglePause() {
 }
 
 function requestRecover() {
-  if (MODE === 'drive' && session && !paused && !portrait && !panelOpen()) pendingRecover = true;
+  // 출발 신호 전에는 복구 요청을 받지 않는다 (경기 계산도 잠금 중 복구를 무시한다 — 이중 차단)
+  if (MODE === 'drive' && session && !paused && !portrait && !panelOpen() && !session.locked) pendingRecover = true;
 }
 
 // ---- 1-2: 카메라·조절 패널·자동 가속 (화면 쪽 설정. 경기 계산에는 조절값과 입력 프레임으로만 전달)
@@ -210,11 +223,19 @@ function resize() {
 
 function onStep(tick) {
   // 계산 한 번마다 고유한 tick 의 입력 프레임을 만들어 경기 계산에 넘긴다.
-  lastFrame = makeInputFrame({ carId: PLAYER_CAR, tick, seq: ++seq, ...input, recover: pendingRecover });
+  if (race) {
+    // 8대 경기: 사람 운전자에 지금 누른 값을 넣고 8대를 한 번에 계산한다 (출발 전 잠금은 경기 계산이 처리)
+    human.setInput({ ...input, recover: pendingRecover });
+    lastFrame = human.peek({ carId: PLAYER_CAR, tick });
+    stepRace(race);
+  } else {
+    lastFrame = makeInputFrame({ carId: PLAYER_CAR, tick, seq: ++seq, ...input, recover: pendingRecover });
+    if (session) stepSession(session, lastFrame);
+  }
   pendingRecover = false;
   frameTicks.push(tick);
   if (frameTicks.length > FRAME_LOG_SIZE) frameTicks.shift();
-  if (session) { stepSession(session, lastFrame); trackHairpin(); }
+  if (session) trackHairpin();
 }
 
 async function loadTrack() {
@@ -224,7 +245,14 @@ async function loadTrack() {
     const data = await res.json();
     const track = buildTrack(data.tracks[TRACK_ID]);
     trackView = prepareTrackView(track);
-    session = createSession(track, { carId: PLAYER_CAR });
+    if (SOLO) {
+      session = createSession(track, { carId: PLAYER_CAR });
+    } else {
+      race = createRace(track, { seed: RACE_SEED });
+      human = createHumanDriver(PLAYER_CAR);
+      setDriver(race, PLAYER_CAR, human);
+      session = race.byId[PLAYER_CAR].session;
+    }
     const hp = data.tracks[TRACK_ID].hairpin;
     boardPoints = brakeBoardPoints(track, data.tracks[TRACK_ID].brakeBoards);
     if (hp) { hairpinLog = createHairpinLog(track, hp); document.getElementById('records-section').textContent = `${hp.name} ${hp.startS}~${hp.endS}m · ${DEVICE}`; }
@@ -312,11 +340,15 @@ function drawDrive(now) {
   drawTrack(ctx, session.track, trackView);
   if (hairpinLog) drawSectionMarks(ctx, session.track, hairpinLog.section);
   drawBrakeBoards(ctx, boardPoints);
+  if (race) for (const c of race.cars) if (!c.isPlayer) drawCar(ctx, c.session.car, RIVAL_COLOR);
   drawCar(ctx, session.car);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   boardLabels = drawBrakeBoardLabels(ctx, boardPoints, cameraMatrix(camera, w, h), w, h);
+  const lights = race ? lightsAt(race) : null;
+  lightsShown = race ? drawStartLights(ctx, w, h, lights, race.tick) : null;
   drawDriveHud(ctx, w, h, {
     ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
+    race: race && { waiting: lights.phase !== 'go', slot: race.byId[PLAYER_CAR].slot, rivals: race.cars.length - 1 },
     camera: CAMERA_LABEL[camera.mode], autoAccel,
     hairpin: hairpinLog && {
       active: hairpinLog.active && { corrections: Math.max(0, hairpinLog.active.steerInputs - 1), offTrack: hairpinLog.active.offTrack },
@@ -354,7 +386,12 @@ window.__agp = Object.freeze({
     mode: MODE, version: VERSION, input: { ...input }, lastFrame, frameTicks: [...frameTicks],
     pointers: touch.count(), tick: clock.tick,
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
-    loaded: !!session, loadError, drive: session ? sessionView(session) : null,
+    loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
+    solo: SOLO,
+    race: race ? {
+      tick: race.tick, lights: lightsAt(race), lightsShown,
+      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked })),
+    } : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,
     recordsOpen: !recordsEl.hidden, device: DEVICE, boardLabels: boardLabels.map((b) => ({ ...b })),
