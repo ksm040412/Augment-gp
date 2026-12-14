@@ -7,9 +7,19 @@ import { normalizeTuning, paramsWithTuning, TUNING_DEFAULT } from './tuning.js';
 
 const START_BEHIND = 20; // 결승선 20m 뒤에서 출발 (제안)
 
-export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0' } = {}) {
-  const startS = track.length - START_BEHIND;
-  const start = poseAt(track, startS);
+export const SINGLE_START_BEHIND = START_BEHIND;
+
+// 중심선 위치 s에서 옆으로 lateral(m)만큼 옮긴 자세. lateral 양수 = 진행 방향 오른쪽 (project와 같은 기준).
+export function gridPose(track, s, lateral = 0) {
+  const p = poseAt(track, s);
+  const h = p.heading;
+  return { x: p.x + Math.cos(h + Math.PI / 2) * lateral, y: p.y + Math.sin(h + Math.PI / 2) * lateral, heading: h };
+}
+
+// start: { s, lateral } — 지정하지 않으면 단독 주행 출발 위치(결승선 20m 뒤 중앙). 2-1a 그리드가 이 값을 쓴다.
+export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0', start: startAt = null } = {}) {
+  const startS = startAt ? startAt.s : track.length - START_BEHIND;
+  const start = startAt ? gridPose(track, startAt.s, startAt.lateral || 0) : poseAt(track, startS);
   const car = createCar(start);
   const p = project(track, car.x, car.y);
   return {

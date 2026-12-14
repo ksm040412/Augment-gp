@@ -1,0 +1,113 @@
+// 여러 대 경기 (2-1a). 차량 8대 + 운전자(제어권) 분리 + 출발 그리드.
+// PRD 2쪽 "플레이어는 8위에서 출발한다. AI는 시즌 시작 순서대로 배치한다."
+// PRD 11쪽 "차량마다 고유 ID를 둔다. 운전자 유형만 교체한다. 제어권을 바꿔도 위치, 속도와 랩이 유지된다."
+// DOM·Math.random·실제 시간을 쓰지 않는다. 같은 시드·같은 입력이면 같은 결과.
+//
+// 아직 없는 것: 신호등·출발 대기(2-1b), 여러 대 순위(2-1c), AI(2-2), 차끼리 충돌(2-3a).
+// 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
+import { DEFAULT_CAR, CAR_SIZE } from './params.js';
+import { createSession, stepSession, sessionView } from './session.js';
+import { createRng, streamSeed } from './rng.js';
+import { createStationaryDriver } from './drivers.js';
+
+export const RACE_CARS = 8;
+export const PLAYER_ID = 'car-0';         // 단독 주행과 같은 ID (기존 입력 경로 유지)
+// 경쟁 차량 7대의 고정 ID. 시즌 시작 순서 = 이 순서 (팀 이름·계수는 2-2b에서 붙인다)
+export const RIVAL_IDS = Object.freeze(['car-1', 'car-2', 'car-3', 'car-4', 'car-5', 'car-6', 'car-7']);
+export const PLAYER_GRID_SLOT = 8;        // PRD 2쪽
+
+// 그리드 배치 (제안): 1번 칸은 결승선 10m 뒤, 한 칸마다 8m씩 뒤로, 좌우 2.5m 엇갈림.
+// 차 길이 5m·폭 2m → 앞뒤 차 사이 3m, 같은 줄 옆차와는 16m 떨어져 겹치지 않는다.
+export const GRID = Object.freeze({ frontBehind: 10, rowGap: 8, lateral: 2.5 });
+
+// slot: 1~8. 홀수 칸은 왼쪽(lateral −), 짝수 칸은 오른쪽(+).
+export function gridSlotStart(track, slot) {
+  const s = track.length - GRID.frontBehind - (slot - 1) * GRID.rowGap;
+  const lateral = slot % 2 === 1 ? -GRID.lateral : GRID.lateral;
+  return { s, lateral };
+}
+
+// 출발 순서: 경쟁 차량은 order(기본 = 시즌 시작 순서) 대로 1~7번 칸, 플레이어는 8번 칸.
+export function gridOrder(order = RIVAL_IDS) {
+  const ids = [...order];
+  if (ids.length !== RACE_CARS - 1 || new Set(ids).size !== ids.length || ids.includes(PLAYER_ID)
+    || ids.some((id) => !RIVAL_IDS.includes(id))) {
+    throw new Error('경쟁 차량 순서가 올바르지 않습니다');
+  }
+  ids.splice(PLAYER_GRID_SLOT - 1, 0, PLAYER_ID);
+  return ids; // ids[k] = (k+1)번 칸의 차
+}
+
+// options.drivers: { [carId]: driver } — 없으면 테스트용 정지 운전자
+export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {} } = {}) {
+  const slots = gridOrder(order);
+  const cars = slots.map((id, k) => ({
+    id,
+    slot: k + 1,
+    isPlayer: id === PLAYER_ID,
+    session: createSession(track, { carParams, carId: id, start: gridSlotStart(track, k + 1) }),
+    driver: null,
+  }));
+  const race = {
+    track,
+    seed: seed >>> 0,
+    // AI 전용 난수 갈래. 카드 추첨(3단계)은 streamSeed(seed, 'card')로 따로 만든다.
+    aiRng: createRng(streamSeed(seed, 'ai')),
+    tick: 0,
+    cars,                                   // 그리드 순서 (계산 순서도 이 순서로 고정)
+    byId: Object.fromEntries(cars.map((c) => [c.id, c])),
+    controlLog: [],                         // 제어권 교체 기록 [{ tick, carId, from, to }]
+  };
+  for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
+  return race;
+}
+
+// 제어권 교체: 차의 상태(위치·속도·랩·체크포인트·진행 거리·기록)는 건드리지 않고 운전자만 바꾼다.
+// 다음 계산부터 새 운전자의 입력을 쓴다. 이전 운전자를 돌려준다.
+export function setDriver(race, carId, driver, { log = true } = {}) {
+  const entry = race.byId[carId];
+  if (!entry) throw new Error(`없는 차량 ID: ${carId}`);
+  if (!driver || typeof driver.next !== 'function') throw new Error('운전자 형식이 아닙니다');
+  if (driver.carId !== carId) throw new Error(`운전자 차량 ID 불일치: ${driver.carId} ≠ ${carId}`);
+  const prev = entry.driver;
+  entry.driver = driver;
+  if (log) race.controlLog.push({ tick: race.tick, carId, from: prev ? prev.type : null, to: driver.type });
+  return prev;
+}
+
+// 한 번(1/60초) 계산. 모든 차가 같은 순번으로 한 칸씩 움직인다.
+export function stepRace(race) {
+  const tick = race.tick + 1;
+  for (const c of race.cars) {
+    const frame = c.driver.next({ carId: c.id, tick, state: sessionView(c.session) });
+    if (frame.carId !== c.id) throw new Error(`입력 프레임 차량 ID 불일치: ${frame.carId} ≠ ${c.id}`);
+    stepSession(c.session, frame);
+  }
+  race.tick = tick;
+  return race;
+}
+
+export function raceView(race) {
+  return {
+    tick: race.tick,
+    cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session) })),
+  };
+}
+
+// 두 차의 차체(5m×2m 직사각형)가 겹치는지 (분리축 검사). 그리드 검사에 쓰고, 2-3a 충돌에서 다시 쓴다.
+export function carsOverlap(a, b, size = CAR_SIZE) {
+  const axes = [a.heading, a.heading + Math.PI / 2, b.heading, b.heading + Math.PI / 2];
+  const corners = (c) => {
+    const ca = Math.cos(c.heading), sa = Math.sin(c.heading);
+    const hl = size.length / 2, hw = size.width / 2;
+    return [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw]].map(([u, v]) => [c.x + ca * u - sa * v, c.y + sa * u + ca * v]);
+  };
+  const pa = corners(a), pb = corners(b);
+  for (const ang of axes) {
+    const ax = Math.cos(ang), ay = Math.sin(ang);
+    const proj = (pts) => pts.map(([x, y]) => x * ax + y * ay);
+    const A = proj(pa), B = proj(pb);
+    if (Math.max(...A) <= Math.min(...B) || Math.max(...B) <= Math.min(...A)) return false;
+  }
+  return true;
+}
