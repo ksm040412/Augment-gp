@@ -97,6 +97,9 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
   font: 13px/1.2 ui-monospace, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: rgba(15, 27, 42, 0.78); }
 #view3d-bar .btn { min-width: 120px; min-height: 44px; }
+/* 하버 링 임시 카메라 버튼: 진단 요약 오른쪽, '2D 화면으로' 왼쪽 */
+#view3d #view3d-cam { margin-left: auto; min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#view3d #view3d-cam[hidden] { display: none; }
 /* 펼친 진단 정보: 위쪽 줄 아래. 화면 높이를 넘으면 안에서 스크롤, 긴 GPU 이름은 줄바꿈 */
 #view3d-info-body { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: max(10px, env(safe-area-inset-left));
   max-width: min(560px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));

@@ -1,13 +1,30 @@
-// 3D-0 호환성 시험 화면의 흐름 (PRD 14쪽). 주소: ?view=3d
-// 순서: WebGL 2 확인 → (되면) Three.js 장면 파일 불러오기 → 장면 만들기 → 그리기 반복.
+// 3D 시험 화면의 흐름 (PRD 14쪽).
+// - ?view=3d                → 3D-1 하버 링 형상 시험 (코스 자료로 만든 3D 도로, 확인용 임시 카메라)
+// - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
+// - &cam=overview|straight|left|right|tour → 하버 링 시작 카메라 (검사·스크린샷용)
+// 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
-import { VERSION, VIEW3D_LABEL } from '../version.js';
+import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL } from '../version.js';
+import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 
 const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
+
+const TRACK_ID = 'harbor-ring'; // js/main.js 와 같은 코스
+const PARAMS = new URLSearchParams(location.search);
+const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
+const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : VIEW3D_TRACK_LABEL;
+
+// 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
+async function loadTrack() {
+  const res = await fetch('./data/tracks.json', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`코스 파일 ${res.status}`);
+  const data = await res.json();
+  return buildTrack(data.tracks[TRACK_ID]);
+}
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
@@ -34,10 +51,10 @@ function probeWebGL() {
 
 export async function startView3d() {
   document.body.dataset.mode = 'view3d';
-  document.title = `증강 GP · ${VIEW3D_LABEL}`;
+  document.title = `증강 GP · ${LABEL}`;
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
-  canvas.setAttribute('aria-label', '3D 호환성 시험 장면');
+  canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
   const back = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
   // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
   const infoBody = el('pre', { id: 'view3d-info-body' });
@@ -60,7 +77,9 @@ export async function startView3d() {
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
   msg.setAttribute('role', 'alert');
-  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, back), infoBody, msg);
+  // 하버 링: 확인용 임시 카메라 바꾸기 (누를 때마다 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회)
+  const camBtn = el('button', { type: 'button', id: 'view3d-cam', hidden: true });
+  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, camBtn, back), infoBody, msg);
   document.body.append(root);
   retry.addEventListener('click', () => location.reload());
 
@@ -72,10 +91,12 @@ export async function startView3d() {
   let stats = null;
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
-      version: VERSION, label: VIEW3D_LABEL, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, infoOpen,
+      version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, infoOpen,
       cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
       canvasW: canvas.width, canvasH: canvas.height, ...(stats || {}),
     }),
+    // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
+    project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
   });
 
   setInfoOpen(infoOpen);
@@ -104,7 +125,7 @@ export async function startView3d() {
     const stateText = { checking: '확인 중', loading: 'Three.js 불러오는 중', running: '실행 중', hidden: '탭 숨김(그리기 멈춤)', lost: '화면 꺼짐(복구 대기)', failed: '실행 불가' }[st.status];
     infoToggle.textContent = `${infoOpen ? '▾' : '▸'} ${stateText}${st.status === 'running' ? (st.fps ? ` · ${st.fps} FPS` : ' · FPS 측정 중') : ''}`;
     infoBody.textContent = [
-      `v${VERSION} · ${VIEW3D_LABEL}`,
+      `v${VERSION} · ${LABEL}`,
       `상태: ${stateText}`,
       `WebGL 2: ${yes(st.webgl2)}${st.webgl2 === false ? ` (WebGL 1: ${yes(st.webgl1)})` : ''}`,
       `Three.js: ${st.revision ? `r${st.revision}` : '미확인'}`,
@@ -113,6 +134,7 @@ export async function startView3d() {
       `화면: ${window.innerWidth}×${window.innerHeight} (CSS px)`,
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
+      ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
       `첫 화면: ${st.firstFrameMs === null ? '미확인' : `${Math.round(st.firstFrameMs)} ms`} (Three.js 불러오기 ${st.threeLoadMs === null ? '미확인' : `${Math.round(st.threeLoadMs)} ms`})`,
     ].join('\n');
   }
@@ -131,24 +153,42 @@ export async function startView3d() {
   // 2) Three.js 장면 파일 불러오기
   st.status = 'loading';
   renderInfo();
-  let mod;
+  let mod, track = null, trackError = null;
   const t0 = performance.now();
   try {
-    mod = await import('../render/3d/test-scene.js');
+    if (SCENE === 'straight') mod = await import('../render/3d/test-scene.js');
+    else [mod, track] = await Promise.all([import('../render/3d/harbor-scene.js'), loadTrack().catch((e) => { trackError = e; return null; })]);
   } catch (e) {
     fail('module', '3D 화면 파일을 불러오지 못했습니다.', '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: ${e && e.message ? e.message : e}`);
     return;
   }
   st.threeLoadMs = performance.now() - t0;
+  if (SCENE === 'harbor' && !track) {
+    fail('data', '코스 자료를 불러오지 못했습니다.', '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
+    return;
+  }
 
   // 3) 장면 만들기
   try {
-    scene = mod.createTestScene(canvas, { maxDpr: MAX_DPR });
+    scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, view: PARAMS.get('cam') || 'overview' });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;
   }
   st.revision = scene.revision;
+  if (scene.views) {
+    const label = () => { camBtn.textContent = `🎥 ${scene.viewLabels[scene.view]}`; camBtn.setAttribute('aria-label', `임시 카메라 바꾸기 (지금: ${scene.viewLabels[scene.view]})`); };
+    camBtn.hidden = false;
+    label();
+    camBtn.addEventListener('click', () => {
+      const v = scene.views;
+      scene.setView(v[(v.indexOf(scene.view) + 1) % v.length]);
+      label();
+      stats = scene.stats();
+      renderInfo();
+    });
+  }
 
   const resize = () => { scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1); stats = scene.stats(); renderInfo(); };
   window.addEventListener('resize', resize);
