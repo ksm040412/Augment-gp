@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PDF 기준본과 docs/PRD.md 대조 도구 (개발용, 게임 실행에는 필요 없음).
 
-사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD.md
+사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD.md
+      (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
 필요: poppler-utils 의 pdftotext
 
 확인 항목
@@ -35,16 +36,20 @@ NUM = re.compile(r"[−-]?\d+(?:[.,]\d+)*(?:~\d+(?:[.,]\d+)*)?(?:\s?(?:%|km/h|cm
 def nums(text):
     text = text.replace(" ", " ")
     # 머리말·꼬리말(날짜, 쪽 번호)과 마크다운 기호 제거
-    text = re.sub(r"2026\.12\.13", "", text)
-    text = re.sub(r"\b\d+\s*/\s*13\b", "", text)
-    text = re.sub(r"V1\.3|v1\.3|v1\.2|\.v1", "", text)
+    text = re.sub(r"2026\.12\.1\d", "", text)                # 머리말·꼬리말 날짜 (v1.3: 12.13, v1.4: 12.14)
+    text = re.sub(rf"\b\d+\s*/\s*{TOTAL}\b", "", text)          # 꼬리말 쪽 번호 'N / 전체 쪽 수'
+    text = re.sub(r"V1\.\d|v1\.\d|\.v1", "", text)
     text = re.sub(r"\(\d+쪽\)", "", text)
+    # PDF 줄바꿈 보정 (v1.4): '2-1b'가 '2-'와 '1b'로 갈라지고, 표 첫 칸 '0~1단계'가 '0~1'과 '단계'로 갈라진다
+    text = re.sub(r"(\d)-\s*(\d)", r"\1 \2", text)
+    text = re.sub(r"^\s*\d+~\d+(?=\s)", "", text, flags=re.M)
     # 카드 ID(C01 등)와 파일 이름 속 숫자는 비교에서 뺀다
     text = re.sub(r"\b[CRLO]\d+\b|M1|512×1024|256×256|UTF-8|Base64|2D|3D|1대1|\d+(?:~\d+)?단(?:\s*계)?", lambda m: "", text)
     return Counter(t.replace(" ", "") for t in NUM.findall(text))
 
 ok = True
 pp = pdf_pages()
+TOTAL = len(pp)  # 전체 쪽 수 (v1.3 = 13, v1.4 = 15)
 mp = md_pages()
 print(f"PDF 쪽 수: {len(pp)}, PRD.md 쪽 구역 수: {len(mp)}")
 if len(pp) != len(mp):
@@ -55,6 +60,7 @@ for n in range(1, len(pp) + 1):
     # 제목 확인
     lines = [l.strip() for l in ptxt.splitlines() if l.strip() and "AUGMENT GP" not in l]
     title = lines[0] if lines else ""
+    title = re.sub(r"\s*\(\d+쪽\)\s*$", "", title)  # v1.4 PDF는 제목 줄에 '(N쪽)'이 붙어 있다
     md_title_ok = title.replace(" ", "") in re.sub(r"[#*]", "", mtxt).replace(" ", "") or n == 1
     a, b = nums(ptxt), nums(mtxt)
     only_pdf, only_md = a - b, b - a
