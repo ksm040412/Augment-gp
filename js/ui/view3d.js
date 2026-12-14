@@ -98,6 +98,8 @@ export async function startView3d() {
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
+    // 검사용: 순회 카메라를 진행 거리 s 에 세우기 (null = 다시 움직임)
+    holdTour: (s) => (scene && scene.holdTour ? scene.holdTour(s) : null),
   });
 
   setInfoOpen(infoOpen);

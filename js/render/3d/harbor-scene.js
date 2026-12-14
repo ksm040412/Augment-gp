@@ -4,7 +4,7 @@
 // - 카메라는 확인용 임시 카메라다 (전체 · 직선 · 왼쪽 코너 · 오른쪽 코너 · 자동 순회). 순회는 표시 전용 움직임이며 물리가 아니다.
 // - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
-import { poseAt } from '../../sim/track.js';
+import { CHASE, TOUR_CAM, advanceTour, chaseCamera } from './chase-camera.js';
 import { buildTrackGeometry, curbPlan, geometryTotals, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
 
@@ -15,9 +15,7 @@ export const COLORS = PALETTE;
 export const LIGHT = Object.freeze({ hemi: 1.6, sun: 1.9, sunDir: [300, 500, 200] });
 const FOV = 60;              // 도 (제안, 3D-0과 같음)
 const NEAR = 0.5, FAR = 4000;
-const TOUR_SPEED = 40;       // m/s, 자동 순회 표시 속도 (제안, 약 144km/h). 물리 아님
-const CHASE = Object.freeze({ back: 24, up: 9, ahead: 25 });    // 확인용 지점 카메라 (제안, 연석이 보이도록 3D-1 첫 작업보다 낮고 가깝게)
-const TOUR_CAM = Object.freeze({ back: 16, up: 7, ahead: 30 }); // 순회 카메라 (제안, T-Cam 아님)
+// 추적 카메라 위치·순회 속도는 chase-camera.js (화면 없이 검사하는 순수 계산)
 export const VIEWS = Object.freeze(['overview', 'straight', 'left', 'right', 'tour']);
 export const VIEW_LABELS = Object.freeze({ overview: '전체', straight: '직선', left: '왼쪽 코너', right: '오른쪽 코너', tour: '순회' });
 
@@ -90,15 +88,15 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const spots = viewSpots(track);
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
+  let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
   let dpr = 1;
 
-  // 진행 거리 s 지점 뒤쪽 위에서 앞을 보는 카메라
+  // 진행 거리 s 지점 뒤쪽 위에서 앞을 보는 카메라 (방향은 구간 경계에서 튀지 않는 그리기용 방향)
   function chase(s, c) {
-    const p = poseAt(track, s), ahead = poseAt(track, s + c.ahead);
-    const fx = Math.cos(p.heading), fy = Math.sin(p.heading);
+    const q = chaseCamera(track, s, c);
     camera.up.set(0, 1, 0);
-    camera.position.set(p.x - fx * c.back, c.up, p.y - fy * c.back);   // (x, y) → (x, 높이, y)
-    camera.lookAt(ahead.x, 0, ahead.y);
+    camera.position.set(q.x, q.height, q.y);   // (x, y) → (x, 높이, y)
+    camera.lookAt(q.lookX, 0, q.lookY);
   }
   // 전체: 코스 가운데 남쪽(화면 아래, +y) 위에서 내려다본다 → 2D 지도와 같은 방향(x 오른쪽, y 아래)
   function overview() {
@@ -133,9 +131,17 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
     },
     frame(dt) {
-      if (current === 'tour') tourS = (tourS + dt * TOUR_SPEED) % track.length;
+      if (current === 'tour' && !tourHold) tourS = advanceTour(track, tourS, dt);
       place();
       renderer.render(scene, camera);
+    },
+    // 검사용: 순회 카메라를 진행 거리 s 에 세운다. null 이면 다시 움직인다 (그리기 상태만 바꿈, 경기 계산과 무관)
+    holdTour(s) {
+      if (s === null || s === undefined) { tourHold = false; return null; }
+      tourHold = true;
+      tourS = ((s % track.length) + track.length) % track.length;
+      place();
+      return tourS;
     },
     // 검사용: 평면 점 (x, y)가 화면 어디에 그려지는지 (CSS px 비율 0~1)
     project(x, y, h = 0) {
@@ -146,7 +152,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       return {
         calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, bufferW: size.x, bufferH: size.y, dpr, aspect: camera.aspect,
-        scene: 'harbor', view: current, tourS,
+        scene: 'harbor', view: current, tourS, tourHold,
         camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, // 검사용: 평면 (x, y)와 높이
         geometry: { vertices: totals.vertices, triangles: totals.triangles, layers: Object.fromEntries(Object.entries(geo).map(([k, g]) => [k, { vertices: g.vertexCount, triangles: g.triangleCount }])) },
         track: { name: track.name, length: track.length, count: track.count },
