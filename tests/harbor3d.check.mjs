@@ -218,26 +218,93 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const sh = shares((await pixels(page)).png);
     check('직선 화면: 연석 색 없음', (sh.curbRed || 0) < 0.05, `빨강 ${sh.curbRed || 0}%`);
   }
-  // 자동 순회 중 노면 깜빡임: 약 6초 동안 0.4초마다 앞쪽 중심선과 중심 ±3m 가 모두 도로색, 바다·하늘이 끼지 않음
+  // ── 순회 카메라 검사는 목적별로 나눈다 (Codex P2, 2026-12-14) ──
+  //  A. 고정 거리 노면 형상: 순회 카메라를 진행 거리 s 에 세워(holdTour) 같은 장면을 반복 재현해 노면 색을 본다 (실시간 속도와 무관)
+  //  B. 카메라 연속성 수치: tests/stage3d-1-camera.test.mjs (Node, 화면 없이 1,151개 구간 경계·화면 투영 2차 차분)
+  //  C. 실제 렌더링: 자동 순회가 실시간으로 움직이는 동안 표본을 충분히 모은다 (화면 캡처 지연은 따로 세고, 표본 부족은 실패)
+  const holdTour = (s) => page.evaluate((s) => window.__agp3d.holdTour(s), s);
+  const nextFrames = async (n = 2) => { const f0 = (await snap(page)).frames; await waitFor(page, (x) => x.frames >= f0 + n, 5000); };
+  // A. 고정 거리: 직선·좌우 코너 지점, 연석 구간의 시작·가운데·끝, 1번 헤어핀 최대 튐 지점(948m), 결승선 앞·위·뒤
+  {
+    await goView('tour');
+    const spots = (await snap(page)).spots;
+    const list = [['직선', spots.straight.s], ['왼쪽 코너', spots.left.s], ['오른쪽 코너', spots.right.s], ['헤어핀 948m', 948.17]];
+    for (const r of plan.runs) {
+      const s0 = track.cum[r.from], len = r.length * (track.length / track.count);
+      list.push([`${r.side === 'right' ? '오른쪽' : '왼쪽'} 연석 시작`, s0 - 8], [`${r.side === 'right' ? '오른쪽' : '왼쪽'} 연석 가운데`, s0 + len / 2 - 8], [`${r.side === 'right' ? '오른쪽' : '왼쪽'} 연석 끝`, s0 + len - 14]);
+    }
+    list.push(['결승선 앞', track.length - 12], ['결승선', 0], ['결승선 뒤', 12]);
+    const wasOpen = (await snap(page)).infoOpen;
+    if (wasOpen) await page.click('#view3d-info-toggle'); // 진단창이 표본을 가리지 않게 잠시 접는다
+    const bad = [];
+    let judged = 0;
+    for (const [name, s0] of list) {
+      const s = ((s0 % track.length) + track.length) % track.length;
+      await holdTour(s);
+      // 진단 숫자(snapshot)는 일정 간격으로만 새로 고쳐지므로, 세운 위치가 반영될 때까지 기다린 뒤 몇 장 더 그린다
+      const st = await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - s) < 1e-6, 5000);
+      await nextFrames();
+      if (!st.tourHold || Math.abs(st.tourS - s) > 1e-6) { bad.push(`${name}: 카메라가 ${s.toFixed(1)}m 에 서지 않음`); continue; }
+      // 카메라 앞 6m·12m 단면: 도로 가운데·도로(연석 안쪽) 좌우·경계선 좌우·잔디 좌우, 연석이 있는 쪽은 연석 칸 색
+      const pts = [];
+      for (const d of [6, 12]) {
+        const i = poseAt(track, s + d).index, pr = roadProfile(track, plan, i), k = (i + 1) % track.count;
+        const mid = (o) => { const a = offsetPoint(track, i, o), b = offsetPoint(track, k, o); return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
+        // 결승선 띠(s = 0 ~ 3m, 흰색, 분류는 'line') 위의 도로 표본은 결승선 색을 기대한다
+        const fin = (() => { const c = (track.cum[i] + track.cum[i + 1]) / 2; return c >= 0 && c <= 3; })();
+        const road = fin ? 'line' : 'asphalt';
+        pts.push([mid(0), road, '도로 가운데'], [mid(pr.curbL + 1.5), road, '도로 왼쪽'], [mid(pr.curbR - 1.5), road, '도로 오른쪽'],
+          [mid(-track.hw[i] + MARKINGS.lineWidth / 2), 'line', '왼쪽 경계선'], [mid(track.hw[i] - MARKINGS.lineWidth / 2), 'line', '오른쪽 경계선'],
+          [mid(-track.hw[i] - track.grass / 2), 'grass', '왼쪽 잔디'], [mid(track.hw[i] + track.grass / 2), 'grass', '오른쪽 잔디']);
+        for (const r of plan.runs) {
+          const q = (i - r.from + track.count) % track.count;
+          if (q < 1 || q >= r.length - 2) continue; // 양 끝 좁아지는 칸은 빼고 폭이 다 찬 칸만
+          const o = r.side === 'right' ? (pr.curbR + pr.lineR) / 2 : (pr.curbL + pr.lineL) / 2;
+          pts.push([mid(o), q % 2 === 0 ? 'curbRed' : 'curbWhite', `${r.side === 'right' ? '오른쪽' : '왼쪽'} 연석`]);
+        }
+      }
+      const pp = await proj(page, pts.map(([p]) => p));
+      const pk = await pixels(page);
+      pp.forEach((p, k) => {
+        const [, want, what] = pts[k];
+        judged++;
+        // 화면 밖 표본은 통과로 세지 않고 실패로 남긴다 (유효 표본 부족을 정상으로 처리하지 않음)
+        if (!inView(p)) bad.push(`${name} ${what}: 화면 밖`);
+        else if (!near(pk, p, want)) bad.push(`${name} ${what}: ${pk.at(p.u, p.v)} (기대 ${want})`);
+      });
+      if (process.env.SHOTDIR && name === '헤어핀 948m') writeFileSync(join(process.env.SHOTDIR, '3d-1-tour-hairpin.png'), await page.screenshot());
+    }
+    await holdTour(null);
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    check(`A. 고정 거리 노면: ${list.length}개 지점(직선·좌우 코너·연석 시작/가운데/끝·헤어핀·결승선)에서 도로·경계선·잔디·연석 색 정상`, bad.length === 0 && judged >= list.length * 14,
+      `표본 ${judged}개, 틀림 ${bad.length}개${bad.length ? ' — ' + bad.slice(0, 6).join(' / ') : ''}`);
+    const back = await waitFor(page, (x) => x.tourHold === false, 5000);
+    check('A. 고정 거리 검사 뒤 순회가 다시 움직임 (검사용 정지 해제)', back.tourHold === false);
+  }
+  // C. 실제 렌더링: 자동 순회 중 0.3초마다 앞쪽 노면(중심·좌우 3m)이 도로색. 유효 표본 8장 이상(최대 30초 동안 모음)
+  //    화면 캡처 사이 카메라가 12m 넘게 움직인 표본은 '캡처 지연'으로 따로 세고 판정에서 뺀다 (렌더링 오류와 구분)
   {
     await goView('tour');
     const bad = [];
-    let n = 0;
-    for (const end = Date.now() + 6000; Date.now() < end; n++) {
+    let n = 0, delayed = 0, frames0 = (await snap(page)).frames;
+    const need = 8; // 제안
+    for (const end = Date.now() + 30000; Date.now() < end && n < need;) {
       const t = (await snap(page)).tourS;
       const pts = [];
       for (const d of [20, 30, 40, 55]) { const pose = poseAt(track, t + d), i = pose.index; for (const o of [-3, 0, 3]) { const q = offsetPoint(track, i, o); pts.push([q.x, q.y]); } }
       const pp = await proj(page, pts);
       const pk = await pixels(page);
       const t2 = (await snap(page)).tourS;
-      // 화면을 찍는 사이 카메라가 움직이므로, 찍기 전후 위치 차이가 작을 때만(소프트웨어 렌더링 지연 대비) 판정한다
-      if (((t2 - t + track.length) % track.length) > 12) { n--; continue; }
+      if (((t2 - t + track.length) % track.length) > 12) { delayed++; continue; }
+      n++;
       const off = pp.filter(inView).filter((p) => !['asphalt'].includes(pk.at(p.u, p.v)) && !near(pk, p, 'asphalt'));
       if (off.length) bad.push(`s=${t.toFixed(0)}m ${off.length}곳 ${off.map((p) => pk.at(p.u, p.v)).join(',')}`);
       if (process.env.SHOTDIR && n === 3) writeFileSync(join(process.env.SHOTDIR, '3d-1-tour.png'), await page.screenshot());
-      await wait(400);
+      await wait(300);
     }
-    check('자동 순회 6초: 앞쪽 노면(중심·좌우 3m)이 매 장면 도로색 — 깜빡임·끊김 없음', bad.length === 0 && n >= 5, bad.length ? bad.slice(0, 4).join(' / ') : `${n}장 확인`);
+    const ran = (await snap(page)).frames - frames0;
+    check(`C. 자동 순회 실제 렌더링: 앞쪽 노면(중심·좌우 3m)이 매 장면 도로색, 유효 표본 ${need}장 이상`, bad.length === 0 && n >= need && ran > 0,
+      `${bad.length ? bad.slice(0, 4).join(' / ') + ' — ' : ''}유효 ${n}장, 캡처 지연으로 뺀 ${delayed}장, 그동안 그린 프레임 ${ran}`);
   }
   await goView('overview');
   // 좌우 방향: 오른쪽 코너 카메라에서 코너 끝(앞 60m)이 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다
