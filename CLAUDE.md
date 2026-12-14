@@ -76,9 +76,13 @@
 | 명령 | 내용 |
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
-| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 시험 `?view=3d`). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
+| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 시험 `?view=3d` + 휴대폰 크기 3D·2D 배치). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `npm run check:prd` | PDF(v1.4)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
 | `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-0 호환성 시험) |
 
-Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다.
+Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다. Chromium 모바일 에뮬레이션은 iPhone Safari·Android 실기기 결과가 아니다.
+
+## 화면 크기 (제안)
+- 짧은 변 600px 미만을 작은 화면(휴대폰)으로 본다: `js/render/layout.js` `isCompactScreen` 과 CSS `@media (max-width: 599px), (max-height: 599px)` 가 같은 기준이다. iPad·PC 배치는 이 기준 밖이라 바뀌지 않는다.
+- 휴대폰은 PRD 공식 대상 기기가 아니다. 배치 보완만 하고 대상 기기 목록은 바꾸지 않는다.
