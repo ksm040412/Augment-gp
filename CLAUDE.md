@@ -1,9 +1,14 @@
 # 증강 GP 작업 규칙
 
 ## 기준
-- 최종 기준은 `docs/PRD.md`(= `docs/source/Augment-GP-PRD-v1.4.pdf`, 2026-12-14 사용자 전달)다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
-- 이전 기준 v1.3은 `docs/PRD-v1.3.md`와 `docs/source/Augment-GP-PRD-v1.3.pdf`에 보존한다. 게임 버전과 문서 버전은 따로 관리한다.
-- v1.4 핵심: 첫 출시부터 로우폴리 3D 온보드 시점(기본 T-Cam, 선택 콕핏). 탑다운 2D는 비교·디버깅용으로 남긴다. 3D 전환 작업은 14쪽, 검증표는 15쪽.
+- 최종 기준은 `docs/PRD.md` **v1.6**(= `docs/source/Augment-GP-PRD-v1.6.pdf`, 16쪽)이다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
+  - 2026-12-14 사용자가 v1.6 개정안 Markdown 전체를 전달했다(첨부 PDF 없음). `docs/PRD.md` 본문은 그 글 그대로이고, PDF는 `tools/prd-pdf.mjs`로 그 본문에서 만들었다. v1.6이 v1.5 초안을 대체한다(v1.5 초안은 저장소에 없었다).
+- 이전 기준은 보존하고 고치지 않는다: v1.4 = `docs/PRD-v1.4.md` + `docs/source/Augment-GP-PRD-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `docs/source/Augment-GP-PRD-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
+- v1.6 핵심 (기획 변경이다. 구현 완료가 아니다. 10랩·4장·AI 선택·시즌은 해당 단계의 구현 목표다, 9쪽):
+  - **사용자 결정(채택 방향, 1쪽):** 10전 챔피언십, 경기마다 10랩, 출발 전 + 2·4·6랩 직후 증강 선택(차량당 4장), 경기가 끝나면 증강 초기화(점수·기록만 이어감), AI 7대도 같은 등급 순서로 선택, 전설 0~4장, 6단계에 타이어 3종·선택 피트 최대 1회·슬립스트림(16쪽). 정지·재개는 3단계, 랩 카드와 2초 카운트다운은 4단계.
+  - **검증 전 제안:** 등급별 세부 확률(5쪽), 카드 추가 5종(6쪽 C07·R06·L05~L07), 타이어 마모·그립 수치와 피트 손실 5초(16쪽), AI 판단, 일정 배치, 성능 판정 수치. 코드에 넣을 때도 **제안**으로 표시한다.
+  - **유지(v1.4와 같음):** 포인트 배점, 첫 출시 3개 코스, 기본 물리와 60Hz, 차량별 제어권, T-Cam 기본·콕핏 선택, 3D 전환 순서(14쪽)와 검증표(15쪽).
+- v1.4부터 이어진 핵심: 첫 출시부터 로우폴리 3D 온보드 시점(기본 T-Cam, 선택 콕핏). 탑다운 2D는 비교·디버깅용으로 남긴다. 3D 전환 작업은 14쪽, 검증표는 15쪽.
 - v1.2의 DRS와 '온라인 병행 일정'은 폐기됐다. DRS는 만들지 않는다.
 - PRD에 없는 값은 코드·문서에 **제안**으로 표시하고 PROGRESS.md에 근거를 남긴다.
 - Racing-Manager 저장소와 그 저장 데이터는 건드리지 않는다.
@@ -46,7 +51,7 @@
 
 ## 단계
 - 한 번에 한 단계만 한다. 단계 목록과 통과 조건은 PRD 10쪽에 있다. 현재 단계는 PROGRESS.md 맨 위에 있다.
-- v1.4 순서 (PRD 10·14쪽): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증.
+- 순서 (PRD v1.6 10·14쪽, v1.4와 같음): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증. 2단계 경쟁의 경기 길이는 v1.6에서 10랩이다(10쪽).
   - 2-1b(출발 신호·8대 화면)는 v1.4를 받기 전에 이미 구현·병합됐다(PR #15). 사용자 결정(2026-12-14)으로 그대로 두고, 3D 전환 뒤 3D 화면에서 다시 확인한다.
 - 3D 코스 형상은 `js/render/3d/track-geometry.js`가 `buildTrack()` 결과로 계산한다(Three.js 없음, `tests/stage3d-1.test.mjs`가 화면 없이 검사). 코스 좌표를 따로 정의하지 않는다. 3D 재질은 앞면만 그린다(양면 재질로 삼각형 방향 오류를 숨기지 않는다).
 - 3D 색은 `js/render/3d/harbor-palette.js` 한 곳에만 둔다(장면 파일에 색 숫자 금지). 경계선·연석은 도로 폭(hw) 안에 그려 물리 판정(아스팔트)과 같게 둔다. 연석에 물리 효과를 주지 않는다 (`docs/3D-MIGRATION.md` 9절). 연석 배치는 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥)이고, 곡률·누적 회전각으로 `curbPlan`이 계산한다. 좌표를 직접 적지 않는다 (사용자 디자인 결정 2026-12-14, 11절).
@@ -85,7 +90,8 @@
 | `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam`). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |
-| `npm run check:prd` | PDF(v1.4)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
+| `npm run check:prd` | PDF(v1.6)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함. `npm run check:prd:old`는 보존한 v1.4·v1.3 대조 |
+| `node tools/prd-pdf.mjs docs/PRD.md docs/source/Augment-GP-PRD-v1.6.pdf 1.6 2026.12.14` | PRD Markdown 본문으로 기준 PDF를 다시 만든다 (playwright 필요). PRD를 고칠 때만 쓴다 |
 | `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-1 하버 링 시험(도로·경계선·연석·결승선·제동 거리판), `?view=3d&cam=tcam` = 3D-2 차량·T-Cam 시험, `?view=3d&scene=straight` = 3D-0 직선 호환성 시험) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다. Chromium 모바일 에뮬레이션은 iPhone Safari·Android 실기기 결과가 아니다.
