@@ -5,7 +5,7 @@
 //   조향 입력: 조향이 0이거나 반대 방향이었다가 새로 꺾인 횟수
 //   조향 보정 횟수: 조향 입력 − 1 (처음 꺾어 들어가는 1번은 보정이 아님, 최소 0)
 //   경계: 시작선·끝선을 넘는 계산에서 생긴 조향·이탈·벽 접촉은 구간 안으로 센다
-//   코스 이탈: 도로 → 잔디로 나간 횟수.  벽 접촉: 벽에 새로 닿은 횟수.  잔디 시간: 잔디 위에 있던 시간(초)
+//   코스 이탈: 도로 → 잔디로 나간 횟수. 나간 위치(m)와 구역(제동·회전·출구 등, 코스 데이터)도 적는다 (1-3c)  벽 접촉: 벽에 새로 닿은 횟수.  잔디 시간: 잔디 위에 있던 시간(초)
 //   무효: 구간 안에서 복구했거나, 조절값을 바꿨거나, 시작선보다 5m 넘게 뒤로 갔을 때
 import { DT } from './params.js';
 import { deltaS } from './track.js';
@@ -16,7 +16,11 @@ const BACK_LIMIT = 5;               // 시작선 뒤로 이만큼(m) 가면 무�
 export function createHairpinLog(track, section) {
   return {
     track,
-    section: { name: section.name, startS: section.startS, endS: section.endS, length: deltaS(track, section.startS, section.endS) },
+    section: {
+      name: section.name, startS: section.startS, endS: section.endS, length: deltaS(track, section.startS, section.endS),
+      turn: section.turn === 'left' ? 'left' : 'right', // 헤어핀이 꺾이는 방향 → 이탈한 쪽을 안쪽·바깥쪽으로 적는다
+      zones: (section.zones && section.zones.length ? section.zones : [{ name: '구간', until: section.endS }]).map((z) => ({ name: z.name, until: z.until })),
+    },
     active: null,
     runs: [],
     count: 0,      // 지금까지 끝난(완료·무효) 시도 수. 지워도 줄지 않는다
@@ -27,6 +31,20 @@ export function createHairpinLog(track, section) {
     lastRecoveries: 0,
     lastTuningLog: 0,
   };
+}
+
+// 구간 시작선에서 얼마나 왔는지로 구역을 정한다 (코스 한 바퀴 경계를 넘어도 맞게)
+export function zoneAt(section, track, s) {
+  const d = deltaS(track, section.startS, s);
+  for (const z of section.zones) if (d < deltaS(track, section.startS, z.until)) return z.name;
+  return section.zones[section.zones.length - 1].name;
+}
+
+function offTrackPoint(log, session) {
+  // lateral 은 진행 방향 오른쪽이 + 다. 오른쪽으로 꺾는 헤어핀이면 오른쪽 = 안쪽
+  const right = session.lateral > 0;
+  const side = right === (log.section.turn === 'right') ? '안쪽' : '바깥쪽';
+  return { s: Math.round(session.s * 10) / 10, zone: zoneAt(log.section, session.track, session.s), side };
 }
 
 function crossTime(session, sPrev, sNow, lineS) {
@@ -47,6 +65,7 @@ function finish(log, session, status, endTime) {
     steerInputs: r.steerInputs,
     corrections: Math.max(0, r.steerInputs - 1),
     offTrack: r.offTrack,
+    offTrackAt: Object.freeze(r.offTrackAt.map((e) => Object.freeze(e))),
     wallHits: r.wallHits,
     grassTime: r.grassTime,
     entryKmh: r.entryKmh,
@@ -78,7 +97,7 @@ export function updateHairpin(log, session) {
     else {
       r.dist += deltaS(session.track, log.lastS, s);
       if (steer !== 0 && (log.lastSteer === 0 || Math.sign(steer) !== Math.sign(log.lastSteer))) r.steerInputs += 1;
-      if (session.surface === 'grass' && log.lastSurface !== 'grass') r.offTrack += 1;
+      if (session.surface === 'grass' && log.lastSurface !== 'grass') { r.offTrack += 1; r.offTrackAt.push(offTrackPoint(log, session)); }
       if (session.wallContact === 0 && log.lastWall !== 0) r.wallHits += 1;
       if (session.surface === 'grass') r.grassTime += DT;
       r.minKmh = Math.min(r.minKmh, kmh);
@@ -97,6 +116,7 @@ export function updateHairpin(log, session) {
         // 시작선을 넘는 계산에서 새로 생긴 이탈·벽 접촉도 구간 안으로 센다 (Codex v0.1.4 검토 1).
         // 시작선 전부터 잔디·벽에 있었으면 새로 생긴 것이 아니므로 세지 않는다. 끝선을 넘는 계산도 같은 규칙(구간 안).
         offTrack: session.surface === 'grass' && log.lastSurface !== 'grass' ? 1 : 0,
+        offTrackAt: session.surface === 'grass' && log.lastSurface !== 'grass' ? [offTrackPoint(log, session)] : [],
         wallHits: session.wallContact === 0 && log.lastWall !== 0 ? 1 : 0,
         grassTime: session.surface === 'grass' ? DT : 0,
         entryKmh: kmh, minKmh: kmh,

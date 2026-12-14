@@ -109,7 +109,7 @@ export function poseAt(track, s) {
 }
 
 // 점 (x, y)를 중심선에 투영한다. hint 주변 ±window 구간만 찾는다 (평행한 다른 구간과 헷갈리지 않게).
-// 결과: index(구간), s(진행 거리), lateral(왼쪽 +), halfWidth
+// 결과: index(구간), s(진행 거리), lateral(화면에서 진행 방향 오른쪽 +, y가 아래로 커지는 좌표라서), halfWidth
 export function project(track, x, y, hint = -1, window = 20) {
   const n = track.count;
   let best = null;
