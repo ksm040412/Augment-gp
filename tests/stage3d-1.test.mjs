@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTrack, project } from '../js/sim/track.js';
 import { CAR_SIZE } from '../js/sim/params.js';
-import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL, MARKINGS, curbPlan, roadProfile } from '../js/render/3d/track-geometry.js';
+import { buildTrackGeometry, boundaries, offsetPoint, toWorld, viewSpots, geometryTotals, trackBounds, WALL, MARKINGS, CURBS, curbPlan, roadProfile, joinCurbPieces } from '../js/render/3d/track-geometry.js';
 import { PALETTE } from '../js/render/3d/harbor-palette.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -230,31 +230,103 @@ test('[3D-1] 경계선: 도로 양쪽에 폭 0.18m(제안), 바깥 끝 = 도로 
   assert.equal(geo.lines.triangleCount, 4 * N); // 좌우 각 N칸 × 2 → 빠진 칸 없음
 });
 
-test('[3D-1] 연석: 급한 코너(반경 150m 미만, 제안) 안쪽에만, 방향 맞음 — 헤어핀·마지막 코너 = 오른쪽, 왼쪽 코너 = 왼쪽, 긴 직선에는 없음', () => {
-  assert.equal(MARKINGS.curbWidth, 0.9);
-  const runs = plan.runs.map((r) => `${r.side}@${Math.round(r.s)}`);
-  assert.equal(plan.runs.length, 3, runs.join(', '));
-  const hp = DEF.hairpin;
-  const at = (side, s0, s1) => plan.runs.find((r) => r.side === side && r.s >= s0 && r.s <= s1);
-  assert.ok(at('right', hp.startS, hp.endS), `헤어핀 연석 ${runs}`);
-  assert.ok(at('right', 2000, 2300), `마지막 코너 연석 ${runs}`);
-  assert.ok(at('left', 1150, 1300), `왼쪽 코너 연석 ${runs}`);
-  for (const r of plan.runs) {
-    // 연석 구간 안에 그 방향으로 급한 코너가 있다 (곡률 부호 = 연석 쪽)
-    let peak = 0;
-    for (let q = 0; q < r.length; q++) { const k = track.curvature[(r.from + q) % N]; peak = r.side === 'right' ? Math.max(peak, k) : Math.min(peak, k); }
-    assert.ok(Math.abs(peak) > 1 / MARKINGS.curbRadius && Math.sign(peak) === (r.side === 'right' ? 1 : -1), `${r.side}@${r.s}`);
-    // 코너 앞뒤 여유를 포함해 끝난다: 구간 밖(양옆 1칸)은 연석 폭 0
-    const before = (r.from - 1 + N) % N, after = (r.from + r.length) % N, w = r.side === 'right' ? plan.right : plan.left;
-    assert.equal(w[before], 0); assert.equal(w[after], 0);
-    assert.equal(w[r.from], 0); assert.equal(w[(r.from + r.length - 1) % N], 0); // 양 끝은 쐐기(폭 0)
+// ── 3D-1 연석 배치 개선 (2026-12-14 사용자 디자인 결정): 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥) ──
+const corners = plan.corners;
+const sAt = (i) => track.cum[((i % N) + N) % N];
+const runOf = (corner, role) => plan.runs.find((r) => r.parts.some((p) => p.corner === corner && p.role === role));
+const curbAt = (side, i) => (side === 'right' ? plan.right : plan.left)[((i % N) + N) % N];
+const cornerAt = (s0, s1, dir) => corners.find((c) => c.dir === dir && sAt(c.turnIn) >= s0 && sAt(c.turnIn) <= s1);
+
+test('[3D-1 연석] 코너 찾기: 누적 회전 20° 이상 4곳 (헤어핀 오른쪽 184°, 왼쪽 26°, 빠른 오른쪽 32°, 마지막 오른쪽 156°) — 반경 하나로 일괄 제외하지 않음', () => {
+  const sum = corners.map((c) => `${c.id} ${c.dir} ${Math.round(c.turnDeg)}° R${Math.round(c.minRadius)} @${Math.round(sAt(c.turnIn))}`).join(', ');
+  console.log(`  코너: ${sum}`);
+  assert.equal(corners.length, 4, sum);
+  assert.deepEqual(corners.map((c) => c.dir), ['right', 'left', 'right', 'right']);
+  assert.ok(corners[0].turnDeg > 170 && corners[0].minRadius < 50, '1번 헤어핀');
+  // 반경 150m 이상인 완만한 코너(빠른 오른쪽, 최소 반경 약 220m)도 누적 회전으로 포함한다
+  assert.ok(corners.some((c) => c.minRadius > 150 && c.turnDeg >= 20), '완만한 코너 포함');
+  for (const c of corners) assert.ok(c.turnDeg >= CURBS.cornerMinTurnDeg && c.apexFrom >= c.turnIn && c.apexTo <= c.turnOut && c.turnIn >= c.from && c.turnOut <= c.to, c.id);
+});
+
+test('[3D-1 연석] 오른쪽 코너: 진입 = 왼쪽 바깥, 정점 = 오른쪽 안쪽, 탈출 = 왼쪽 바깥 / 왼쪽 코너: 진입 = 오른쪽, 정점 = 왼쪽, 탈출 = 오른쪽', () => {
+  for (const c of corners) {
+    const inside = c.dir, outside = c.dir === 'right' ? 'left' : 'right';
+    const e = runOf(c.id, 'entry'), a = runOf(c.id, 'apex'), x = runOf(c.id, 'exit');
+    assert.ok(e && a && x, `${c.id} 진입·정점·탈출 모두 있음`);
+    assert.equal(e.side, outside, `${c.id} 진입 쪽`); assert.equal(a.side, inside, `${c.id} 정점 쪽`); assert.equal(x.side, outside, `${c.id} 탈출 쪽`);
+    // 위치 순서: 진입 연석은 유효 코너 시작점을 걸치고, 정점은 최대 곡률 구간을 덮고, 탈출은 유효 코너 끝점 근처에서 시작해 그 뒤로 이어진다
+    const tin = c.turnIn, tout = c.turnOut;
+    assert.ok(curbAt(outside, tin) > 0 || curbAt(outside, tin - 1) > 0, `${c.id} 진입 연석이 꺾이기 시작하는 곳에 걸침`);
+    let peak = c.apexFrom, kMax = 0;
+    for (let q = c.apexFrom; q <= c.apexTo; q++) { const k = Math.abs(track.curvature[q % N]); if (k > kMax) { kMax = k; peak = q; } }
+    assert.ok(curbAt(inside, peak) > 0, `${c.id} 최대 곡률 지점 안쪽에 연석`);
+    assert.ok(curbAt(outside, tout + 10) > 0 || c.id === 'T4', `${c.id} 탈출 연석이 코너 끝 뒤 20m 까지 이어짐`);
+    console.log(`  ${c.id}(${c.dir}): 진입 ${e.side} ${Math.round(e.s)}~${Math.round(e.sEnd)}m, 정점 ${a.side} ${Math.round(a.s)}~${Math.round(a.sEnd)}m, 탈출 ${x.side} ${Math.round(x.s)}~${Math.round(x.sEnd % track.length)}m`);
   }
-  // 긴 직선(결승선 뒤 100~800m)에는 연석이 없다
-  for (let i = 0; i < N; i++) if (track.cum[i] > 100 && track.cum[i] < 800) assert.ok(plan.left[i] === 0 && plan.right[i] === 0, `점 ${i}`);
-  // 반대쪽(코너 바깥)에는 없다
+});
+
+test('[3D-1 연석] 헤어핀: 진입 바깥(왼쪽)·회전 구간 안쪽(오른쪽) 충분히 긺·탈출 바깥(왼쪽), 길이는 코너마다 다름', () => {
+  const hp = corners[0];
+  const e = runOf(hp.id, 'entry'), a = runOf(hp.id, 'apex'), x = runOf(hp.id, 'exit');
+  const lenM = (r) => (r.length - 1) * (track.length / N);
+  // 안쪽 연석은 반경 70m(최대 곡률 60%) 이하로 도는 구간을 모두 덮는다 → 100m 이상
+  assert.ok(lenM(a) >= 100, `헤어핀 안쪽 ${lenM(a)}m`);
+  for (let q = hp.apexFrom; q <= hp.apexTo; q++) assert.ok(plan.right[q % N] > 0, `헤어핀 회전 구간 점 ${q % N}`);
+  // 진입 30~60m, 탈출 40~80m (제안 범위)
+  assert.ok(lenM(e) >= 29.5 && lenM(e) <= 60.5 && lenM(x) >= 39.5 && lenM(x) <= 80.5, // 칸 간격이 2.0002m 라 0.5m 반올림 여유
+    `진입 ${lenM(e)} 탈출 ${lenM(x)}`);
+  // 느린 코너(반경 60m 미만) 정점 폭 1.2m, 나머지 1.0m (제안, 지시 0.9~1.2m)
+  assert.equal(a.width, CURBS.slowWidth);
+  for (const r of plan.runs) assert.ok(r.width >= 0.9 && r.width <= 1.2, `${r.side}@${r.s} 폭 ${r.width}`);
+  // 모든 코너에 같은 길이를 강제하지 않는다
+  assert.ok(new Set(plan.runs.map((r) => r.length)).size >= 6, '연석 길이가 코너마다 다름');
+});
+
+test('[3D-1 연석] 긴 직선 가운데·결승선 주변에는 연석 없음, 연석 12구간이 곡률 근처에만', () => {
+  // 결승선 뒤 긴 직선(100~800m)과 결승선 앞뒤 6m
   for (let i = 0; i < N; i++) {
-    if (plan.right[i] > 0) assert.ok(track.curvature[i] > -1 / MARKINGS.curbRadius);
-    if (plan.left[i] > 0) assert.ok(track.curvature[i] < 1 / MARKINGS.curbRadius);
+    const s = track.cum[i];
+    if (s > 100 && s < 800) assert.ok(plan.left[i] === 0 && plan.right[i] === 0, `직선 점 ${i}`);
+    if (s < 3 + CURBS.finishClear || s > track.length - CURBS.finishClear) assert.ok(plan.left[i] === 0 && plan.right[i] === 0, `결승선 점 ${i}`);
+  }
+  assert.equal(plan.runs.length, 12, plan.runs.map((r) => `${r.side}@${Math.round(r.s)}`).join(', '));
+  // 모든 연석 칸은 어떤 코너의 [진입 시작 − 0, 탈출 끝] 범위 안에 있다 (코너와 무관한 연석 없음)
+  for (let i = 0; i < N; i++) {
+    if (!plan.left[i] && !plan.right[i]) continue;
+    const s = track.cum[i];
+    assert.ok(corners.some((c) => { const a = sAt(c.turnIn) - CURBS.entry.max, b = sAt(c.turnOut) + CURBS.exit.max; return s >= a && s <= b; }), `코너와 먼 연석 점 ${i} (${s.toFixed(0)}m)`);
+  }
+});
+
+test('[3D-1 연석] 연속 코너 경계: 같은 쪽 연석은 겹치지 않고, 10m 미만 틈은 하나로 이어진다 (중복 생성 없음)', () => {
+  for (const side of ['left', 'right']) {
+    const rs = plan.runs.filter((r) => r.side === side).sort((p, q) => p.from - q.from);
+    for (let k = 0; k < rs.length; k++) {
+      const a = rs[k], b = rs[(k + 1) % rs.length];
+      if (rs.length < 2) break;
+      const gap = ((b.from - (a.from + a.length - 1) - 1) % N + N) % N;
+      assert.ok(gap * (track.length / N) >= CURBS.joinGap, `${side} ${Math.round(a.s)}m 와 ${Math.round(b.s)}m 사이 틈 ${gap * 2}m`);
+    }
+  }
+  // 칸 번호가 같은 쪽에서 두 번 나오지 않는다 (같은 자리 중복 면 없음)
+  const seen = new Set();
+  for (const st of geo.curbs.stripes) { const k = `${st.side}:${st.index}`; assert.ok(!seen.has(k), `중복 칸 ${k}`); seen.add(k); }
+  // 합치기 동작 자체: 같은 쪽 두 조각이 6m 떨어진 가짜 계획 → 하나로
+  const joined = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 34, to: 60, width: 1.2, corner: 'B', role: 'entry', minRadius: 90 }], N, Math.round(CURBS.joinGap / (track.length / N)));
+  assert.equal(joined.length, 1); assert.equal(joined[0].from, 10); assert.equal(joined[0].to, 60); assert.equal(joined[0].width, 1.2);
+  assert.deepEqual(joined[0].parts.map((p) => p.corner + p.role), ['Aexit', 'Bentry']);
+  const apart = joinCurbPieces([{ side: 'left', from: 10, to: 30, width: 1, corner: 'A', role: 'exit', minRadius: 50 }, { side: 'left', from: 50, to: 60, width: 1, corner: 'B', role: 'entry', minRadius: 90 }], N, 5);
+  assert.equal(apart.length, 2);
+});
+
+test('[3D-1 연석] 시작·끝은 3칸(6m)에 걸쳐 폭이 0 에서 늘고 줄며, 그 사이에 틈 없음', () => {
+  for (const r of plan.runs) {
+    const w = r.side === 'right' ? plan.right : plan.left, at = (q) => w[(r.from + q) % N];
+    assert.equal(at(0), 0); assert.equal(at(r.length - 1), 0);
+    assert.equal(w[(r.from - 1 + N) % N], 0); assert.equal(w[(r.from + r.length) % N], 0);
+    for (let q = 1; q < r.length - 1; q++) assert.ok(at(q) > 0, `${r.side}@${Math.round(r.s)} 칸 ${q} 틈`);
+    for (let q = 0; q < CURBS.taper; q++) assert.ok(at(q) < at(q + 1) && at(r.length - 1 - q) < at(r.length - 2 - q), `${r.side}@${Math.round(r.s)} 좁아지는 칸`);
+    assert.ok(Math.abs(at(CURBS.taper) - r.width) < 1e-9);
   }
 });
 
