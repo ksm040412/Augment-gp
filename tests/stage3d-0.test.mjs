@@ -1,0 +1,86 @@
+// 3D-0 호환성 시험: 로컬 Three.js 파일과 불러오기 경계 정적 검사 (화면 없이 실행).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, dirname, normalize } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+const sha256 = (f) => createHash('sha256').update(readFileSync(join(ROOT, f))).digest('hex');
+
+// 공식 npm 배포본 three@0.187.0 (tarball sha512 = npm 저장소 integrity 값과 일치 확인) 에서 그대로 복사한 파일
+const PINNED = {
+  'vendor/three/three.module.js': '104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341',
+  'vendor/three/three.core.js': '613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578',
+  'vendor/three/LICENSE': '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
+};
+
+test('[3D-0] vendor/three: 필요한 3개 파일만, 공식 배포본 그대로(고정 버전 r187)', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'vendor/three')).sort(), ['LICENSE', 'three.core.js', 'three.module.js']);
+  assert.deepEqual(readdirSync(join(ROOT, 'vendor')), ['three']);
+  for (const [f, h] of Object.entries(PINNED)) assert.equal(sha256(f), h, `${f} 내용이 바뀜`);
+  assert.match(read('vendor/three/three.core.js'), /const REVISION = '187';/);
+});
+
+test('[3D-0] Three.js 라이선스·저작권 표시 보존 (MIT)', () => {
+  const lic = read('vendor/three/LICENSE');
+  assert.match(lic, /The MIT License/);
+  assert.match(lic, /Copyright © 2010-2026 three\.js authors/);
+  for (const f of ['vendor/three/three.module.js', 'vendor/three/three.core.js']) assert.match(read(f).slice(0, 200), /SPDX-License-Identifier: MIT/, f);
+});
+
+test('[3D-0] Three.js 모듈은 같은 폴더 상대 경로만 불러온다 (외부 import 없음)', () => {
+  for (const f of ['vendor/three/three.module.js', 'vendor/three/three.core.js']) {
+    const specs = [...read(f).matchAll(/(?:^|\n)\s*(?:import|export)\s[^;]*?from\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    for (const s of specs) assert.equal(s, './three.core.js', `${f}: ${s}`);
+    assert.doesNotMatch(read(f), /\bimport\(\s*['"]https?:/, f);
+  }
+});
+
+// js/ 안의 정적 import 를 따라간다 (동적 import() 는 따라가지 않는다 = 필요할 때만 내려받는 파일)
+function staticClosure(entry) {
+  const seen = new Set();
+  const stack = [entry];
+  while (stack.length) {
+    const f = stack.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const src = read(f);
+    for (const m of src.matchAll(/(?:^|\n)\s*(?:import|export)\s[^;]*?from\s*['"](\.[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g)) {
+      const next = normalize(join(dirname(f), m[1] || m[2]));
+      assert.ok(existsSync(join(ROOT, next)), `${f} → ${next} 없음`);
+      stack.push(next);
+    }
+  }
+  return [...seen];
+}
+
+test('[3D-0] 기본 2D 화면(main.js)의 불러오기 범위에 Three.js·3D 파일이 없다', () => {
+  const files = staticClosure('js/main.js');
+  assert.ok(files.includes('js/sim/race.js'));
+  for (const f of files) assert.doesNotMatch(f, /^vendor\/|^js\/render\/3d\/|^js\/ui\/view3d\.js$/, f);
+});
+
+test('[3D-0] 첫 진입 파일(boot.js)은 정적으로 아무것도 불러오지 않고, ?view=3d 일 때만 3D 화면을 동적으로 불러온다', () => {
+  const src = read('js/boot.js');
+  assert.deepEqual(staticClosure('js/boot.js'), ['js/boot.js']);
+  assert.match(src, /VIEW === '3d'[\s\S]*import\('\.\/ui\/view3d\.js'\)/);
+  assert.match(src, /import\('\.\/main\.js'\)/);
+  assert.match(read('index.html'), /<script type="module" src="\.\/js\/boot\.js"><\/script>/);
+});
+
+test('[3D-0] Three.js 는 3D 장면 파일만 불러오고, 3D 화면 흐름은 WebGL 2 확인 뒤 동적으로 불러온다', () => {
+  for (const f of staticClosure('js/main.js').concat(staticClosure('js/ui/view3d.js'))) {
+    assert.doesNotMatch(read(f), /vendor\/three/, f);
+  }
+  assert.match(read('js/render/3d/test-scene.js'), /from '\.\.\/\.\.\/\.\.\/vendor\/three\/three\.module\.js'/);
+  const flow = read('js/ui/view3d.js');
+  assert.ok(flow.indexOf('probeWebGL()') < flow.indexOf("import('../render/3d/test-scene.js')"), 'WebGL 2 확인이 먼저');
+});
+
+test('[3D-0] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (params 상수만 읽음)', () => {
+  const files = staticClosure('js/ui/view3d.js').concat(staticClosure('js/render/3d/test-scene.js'));
+  const sim = files.filter((f) => f.startsWith('js/sim/'));
+  assert.deepEqual(sim, ['js/sim/params.js']);
+});

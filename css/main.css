@@ -55,3 +55,28 @@ body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only=
 #records .row { display: flex; gap: 10px; margin-top: 8px; }
 #records .foot { justify-content: space-between; }
 #records button { min-height: 48px; min-width: 140px; font-size: 16px; }
+
+/* 첫 진입 파일(js/boot.js)이 모듈을 못 불러왔을 때 */
+.boot-error { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; background: #0f1b2a; font-size: 18px; }
+.boot-error .detail { font-size: 13px; color: #8aa0b4; word-break: break-all; }
+
+/* 3D-0 호환성 시험 화면 (?view=3d). 2D 화면 요소는 숨긴다 */
+body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !important; }
+#view3d-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#view3d-canvas[hidden] { display: none; }
+#view3d .btn, #view3d button { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; min-height: 48px;
+  padding: 0 16px; font-size: 16px; color: #e8eef4; text-decoration: none; border: 2px solid #3a5674;
+  background: rgba(36, 56, 79, 0.9); border-radius: 14px; }
+#view3d button[hidden] { display: none; }
+#view3d button:disabled { opacity: 0.45; }
+#view3d-top { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+#view3d-info { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); margin: 0;
+  max-width: calc(100vw - 180px); padding: 8px 12px; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+  color: #e8eef4; background: rgba(15, 27, 42, 0.72); border-radius: 10px; pointer-events: none; }
+#view3d-msg { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, 92vw);
+  padding: 18px 20px; text-align: center; background: rgba(15, 27, 42, 0.97); border: 2px solid #3a5674; border-radius: 16px; }
+#view3d-msg[hidden] { display: none; }
+#view3d-msg .title { margin: 0 0 8px; font-size: 19px; font-weight: bold; }
+#view3d-msg .detail { font-size: 14px; color: #ffcf5a; }
+#view3d-msg .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
