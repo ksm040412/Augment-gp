@@ -62,27 +62,43 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
   return race;
 }
 
-// 제어권 교체: 차의 상태(위치·속도·랩·체크포인트·진행 거리·기록)는 건드리지 않고 운전자만 바꾼다.
+// 제어권 교체: 차의 상태(위치·속도·방향·랩·체크포인트·진행 거리·기록)는 건드리지 않고 운전자만 바꾼다.
 // 다음 계산부터 새 운전자의 입력을 쓴다. 이전 운전자를 돌려준다.
+// 이전 운전자의 '유지 입력'(hold 때 쓰는 마지막 조향·가속·제동)은 비운다 (Codex v0.2.0 검토 1).
+//   → 새 운전자가 아무것도 보내지 않으면 조향·가속·제동 0. 새 운전자가 보낸 값은 그대로 적용.
+//   같은 운전자를 다시 넣으면 교체가 아니므로 아무것도 바꾸지 않는다 (같은 운전자 안의 hold 유지).
 export function setDriver(race, carId, driver, { log = true } = {}) {
   const entry = race.byId[carId];
   if (!entry) throw new Error(`없는 차량 ID: ${carId}`);
-  if (!driver || typeof driver.next !== 'function') throw new Error('운전자 형식이 아닙니다');
+  if (!driver || typeof driver.peek !== 'function' || typeof driver.commit !== 'function') throw new Error('운전자 형식이 아닙니다');
   if (driver.carId !== carId) throw new Error(`운전자 차량 ID 불일치: ${driver.carId} ≠ ${carId}`);
   const prev = entry.driver;
+  if (prev === driver) return prev;
   entry.driver = driver;
+  entry.session.held = { steer: 0, throttle: 0, brake: 0 };
   if (log) race.controlLog.push({ tick: race.tick, carId, from: prev ? prev.type : null, to: driver.type });
   return prev;
 }
 
-// 한 번(1/60초) 계산. 모든 차가 같은 순번으로 한 칸씩 움직인다.
+function checkFrame(frame, carId, tick) {
+  if (!frame || (frame.kind !== 'set' && frame.kind !== 'hold')) throw new Error(`입력 프레임 형식 오류: ${carId}`);
+  if (frame.carId !== carId) throw new Error(`입력 프레임 차량 ID 불일치: ${frame.carId} ≠ ${carId}`);
+  if (frame.tick !== tick) throw new Error(`입력 프레임 계산 순번 불일치: ${carId} ${frame.tick} ≠ ${tick}`);
+}
+
+// 한 번(1/60초) 계산. 모든 차가 같은 순번으로 그리드 순서대로 한 칸씩 움직인다.
+// 1) 8대 입력을 모두 받아(peek) 검사한다. 하나라도 틀리면 오류를 내고, 경기·차량·운전자 모두 그대로다.
+// 2) 모두 맞으면 그때 운전자 입력을 소비(commit)하고 8대 물리를 계산한다 (Codex v0.2.0 검토 2).
 export function stepRace(race) {
   const tick = race.tick + 1;
-  for (const c of race.cars) {
-    const frame = c.driver.next({ carId: c.id, tick, state: sessionView(c.session) });
-    if (frame.carId !== c.id) throw new Error(`입력 프레임 차량 ID 불일치: ${frame.carId} ≠ ${c.id}`);
-    stepSession(c.session, frame);
-  }
+  const frames = race.cars.map((c) => {
+    if (c.session.tick !== race.tick) throw new Error(`계산 순번 불일치: ${c.id} ${c.session.tick} ≠ ${race.tick}`);
+    const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session) });
+    checkFrame(f, c.id, tick);
+    return f;
+  });
+  race.cars.forEach((c) => c.driver.commit());
+  race.cars.forEach((c, k) => stepSession(c.session, frames[k]));
   race.tick = tick;
   return race;
 }

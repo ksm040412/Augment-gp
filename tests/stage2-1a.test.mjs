@@ -23,7 +23,8 @@ function botDriver(race, carId) {
   let seq = 0;
   return {
     type: 'test-bot', carId,
-    next({ tick }) { seq += 1; return makeInputFrame({ carId, tick, seq, ...decide(race.byId[carId].session) }); },
+    peek({ tick }) { return makeInputFrame({ carId, tick, seq: seq + 1, ...decide(race.byId[carId].session) }); },
+    commit() { seq += 1; },
   };
 }
 // 차 상태 비교용: 세션 전체(코스 참조 제외)
@@ -122,10 +123,14 @@ test('제어권 교체: 위치·속도·방향·랩·체크포인트·진행 거
   assert.ok(Math.hypot(before.car.vx, before.car.vy) > 10, '달리는 중에 교체');
   const prev = setDriver(r, PLAYER_ID, createHumanDriver(PLAYER_ID));
   assert.equal(prev.type, 'test-bot');
-  assert.deepEqual(carState(r, PLAYER_ID), before, '사람으로 바꾼 직후 상태 동일');
+  // 유지 입력(held)은 이전 운전자의 것이므로 교체 때 비운다 (Codex v0.2.0 검토 1). 그 밖의 상태는 모두 같아야 한다.
+  const { held: _h, ...rest } = before;
+  const noHeld = (o) => { const { held: _x, ...r2 } = o; return r2; };
+  assert.deepEqual(noHeld(carState(r, PLAYER_ID)), rest, '사람으로 바꾼 직후 상태 동일');
+  assert.deepEqual(carState(r, PLAYER_ID).held, { steer: 0, throttle: 0, brake: 0 });
   setDriver(r, PLAYER_ID, createRecordedDriver(PLAYER_ID, []));
   setDriver(r, PLAYER_ID, createStationaryDriver(PLAYER_ID));
-  assert.deepEqual(carState(r, PLAYER_ID), before, '여러 번 바꿔도 상태 동일');
+  assert.deepEqual(noHeld(carState(r, PLAYER_ID)), rest, '여러 번 바꿔도 상태 동일');
   assert.deepEqual(r.controlLog.map((e) => [e.tick, e.carId, e.from, e.to]), [
     [0, PLAYER_ID, 'stationary', 'test-bot'],
     [3000, PLAYER_ID, 'test-bot', 'human'], [3000, PLAYER_ID, 'human', 'recorded'], [3000, PLAYER_ID, 'recorded', 'stationary'],
@@ -167,7 +172,7 @@ test('잘못된 교체·입력은 거부한다', () => {
   assert.throws(() => setDriver(r, 'car-9', createHumanDriver('car-9')), /없는 차량/);
   assert.throws(() => setDriver(r, 'car-1', createHumanDriver('car-2')), /불일치/);
   assert.throws(() => setDriver(r, 'car-1', {}), /형식/);
-  const liar = { type: 'human', carId: 'car-1', next: ({ tick }) => makeInputFrame({ carId: 'car-2', tick, seq: 1, steer: 0, throttle: 1, brake: 0 }) };
+  const liar = { type: 'human', carId: 'car-1', commit() {}, peek: ({ tick }) => makeInputFrame({ carId: 'car-2', tick, seq: 1, steer: 0, throttle: 1, brake: 0 }) };
   setDriver(r, 'car-1', liar);
   assert.throws(() => stepRace(r), /입력 프레임 차량 ID/);
 });
