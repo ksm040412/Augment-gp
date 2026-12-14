@@ -5,7 +5,8 @@
 // - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
 import { CHASE, TOUR_CAM, advanceTour, chaseCamera } from './chase-camera.js';
-import { buildTrackGeometry, curbPlan, geometryTotals, trackBounds, viewSpots } from './track-geometry.js';
+import { poseAt } from '../../sim/track.js';
+import { buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
 
 export const COLORS = PALETTE;
@@ -89,6 +90,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
   let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
+  let probeReq = null;  // 검사용: 다음 한 프레임에서만 카메라 위치·화면 위치·픽셀을 함께 읽는다 (평소에는 null → 추가 비용 없음)
+  let frameNo = 0;
   let dpr = 1;
 
   // 진행 거리 s 지점 뒤쪽 위에서 앞을 보는 카메라 (방향은 구간 경계에서 튀지 않는 그리기용 방향)
@@ -108,6 +111,22 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     camera.up.set(0, 1, 0);
     camera.position.set(bounds.cx, dist * Math.cos(tilt), bounds.cy + dist * Math.sin(tilt));
     camera.lookAt(bounds.cx, 0, bounds.cy);
+  }
+  // 그린 직후 같은 프레임에서 읽는다 (그리기 버퍼가 아직 지워지지 않음). readPixels 는 이 검사 요청이 있을 때만 쓴다.
+  function runProbe(spec) {
+    const gl = renderer.getContext();
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const buf = new Uint8Array(4);
+    const points = (spec.points || []).map(({ ahead, lateral }) => {
+      const i = poseAt(track, tourS + ahead).index, q = offsetPoint(track, i, lateral);
+      const v = new THREE.Vector3(q.x, 0, q.y).project(camera);
+      const u = (v.x + 1) / 2, w = (1 - v.y) / 2, inFront = v.z < 1;
+      const px = Math.floor(u * size.x), py = Math.floor((1 - w) * size.y);
+      let rgb = null;
+      if (inFront && px >= 0 && py >= 0 && px < size.x && py < size.y) { gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); rgb = [buf[0], buf[1], buf[2]]; }
+      return { ahead, lateral, u, v: w, inFront, rgb };
+    });
+    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points };
   }
   function place() {
     if (current === 'overview') overview();
@@ -134,7 +153,12 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       if (current === 'tour' && !tourHold) tourS = advanceTour(track, tourS, dt);
       place();
       renderer.render(scene, camera);
+      frameNo += 1;
+      if (probeReq) { const r = probeReq; probeReq = null; r.resolve(runProbe(r.spec)); }
     },
+    // 검사용 (자동 검사 전용): 다음 프레임을 그린 직후, 그 프레임의 순회 진행 거리 기준 지점들을 투영하고 그 화면 픽셀을 읽는다.
+    // spec.points = [{ ahead, lateral }] (진행 거리 tourS + ahead 의 점, 옆 위치 lateral m). 진단창 갱신 주기와 무관하다.
+    requestProbe(spec) { return new Promise((resolve) => { probeReq = { spec, resolve }; }); },
     // 검사용: 순회 카메라를 진행 거리 s 에 세운다. null 이면 다시 움직인다 (그리기 상태만 바꿈, 경기 계산과 무관)
     holdTour(s) {
       if (s === null || s === undefined) { tourHold = false; return null; }

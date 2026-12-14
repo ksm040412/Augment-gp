@@ -100,6 +100,8 @@ export async function startView3d() {
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
     // 검사용: 순회 카메라를 진행 거리 s 에 세우기 (null = 다시 움직임)
     holdTour: (s) => (scene && scene.holdTour ? scene.holdTour(s) : null),
+    // 검사용: 다음 프레임에서 카메라·투영·픽셀을 한 번에 읽기 (자동 검사 전용, 평소에는 호출되지 않음)
+    probe: (spec) => (scene && scene.requestProbe ? scene.requestProbe(spec) : null),
   });
 
   setInfoOpen(infoOpen);

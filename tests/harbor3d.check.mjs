@@ -320,30 +320,44 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const back = await waitFor(page, (x) => x.tourHold === false, 5000);
     check('A. 고정 거리 검사 뒤 순회가 다시 움직임 (검사용 정지 해제)', back.tourHold === false);
   }
-  // C. 실제 렌더링: 자동 순회 중 0.3초마다 앞쪽 노면(중심·좌우 3m)이 도로색. 유효 표본 8장 이상(최대 30초 동안 모음)
-  //    화면 캡처 사이 카메라가 12m 넘게 움직인 표본은 '캡처 지연'으로 따로 세고 판정에서 뺀다 (렌더링 오류와 구분)
+  // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
+  //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).
+  //    이전 방식은 진단창 숫자(250ms마다 갱신)와 화면 캡처 시점이 달라 느린 환경에서 표본 대부분이 '지연'으로 빠졌다.
+  //    표본 부족(측정 지점이 화면 밖·읽기 실패)과 실제 렌더링 오류(도로가 아닌 색)를 따로 센다. 기준은 그대로: 유효 표본 8장 이상(제안).
   {
     await goView('tour');
-    const bad = [];
-    let n = 0, delayed = 0, frames0 = (await snap(page)).frames;
-    const need = 8; // 제안
-    for (const end = Date.now() + 30000; Date.now() < end && n < need;) {
-      const t = (await snap(page)).tourS;
-      const pts = [];
-      for (const d of [20, 30, 40, 55]) { const pose = poseAt(track, t + d), i = pose.index; for (const o of [-3, 0, 3]) { const q = offsetPoint(track, i, o); pts.push([q.x, q.y]); } }
-      const pp = await proj(page, pts);
-      const pk = await pixels(page);
-      const t2 = (await snap(page)).tourS;
-      if (((t2 - t + track.length) % track.length) > 12) { delayed++; continue; }
-      n++;
-      const off = pp.filter(inView).filter((p) => !['asphalt'].includes(pk.at(p.u, p.v)) && !near(pk, p, 'asphalt'));
-      if (off.length) bad.push(`s=${t.toFixed(0)}m ${off.length}곳 ${off.map((p) => pk.at(p.u, p.v)).join(',')}`);
-      if (process.env.SHOTDIR && n === 3) writeFileSync(join(process.env.SHOTDIR, '3d-1-tour.png'), await page.screenshot());
+    const spec = { points: [20, 30, 40, 55].flatMap((ahead) => [-3, 0, 3].map((lateral) => ({ ahead, lateral }))) };
+    const need = 8, minPts = 10; // 표본마다 화면 안 측정 지점 10개 이상(12개 중)을 요구 (제안)
+    const bad = [], thin = [];
+    let n = 0, tries = 0;
+    const seenS = new Set(), frames = [];
+    const frames0 = (await snap(page)).frames;
+    for (const end = Date.now() + 30000; Date.now() < end && n < need; tries++) {
+      const r = await page.evaluate((spec) => window.__agp3d.probe(spec), spec);
+      if (!r || r.view !== 'tour' || r.tourHold) { thin.push('probe 없음'); continue; }
+      frames.push(r.frame);
+      const valid = r.points.filter((p) => p.rgb && inView(p));
+      if (valid.length < minPts) { thin.push(`s=${r.tourS.toFixed(0)} 화면 안 ${valid.length}곳`); await wait(300); continue; }
+      n++; seenS.add(Math.round(r.tourS));
+      const off = valid.filter((p) => kind(...p.rgb) !== 'asphalt');
+      if (off.length) bad.push(`s=${r.tourS.toFixed(0)}m ${off.map((p) => `${p.ahead}m/${p.lateral}m:${kind(...p.rgb)}(${p.rgb.join(',')})`).join(' ')}`);
       await wait(300);
     }
     const ran = (await snap(page)).frames - frames0;
-    check(`C. 자동 순회 실제 렌더링: 앞쪽 노면(중심·좌우 3m)이 매 장면 도로색, 유효 표본 ${need}장 이상`, bad.length === 0 && n >= need && ran > 0,
-      `${bad.length ? bad.slice(0, 4).join(' / ') + ' — ' : ''}유효 ${n}장, 캡처 지연으로 뺀 ${delayed}장, 그동안 그린 프레임 ${ran}`);
+    const increasing = frames.every((f, k) => k === 0 || f > frames[k - 1]);
+    check(`C. 자동 순회 실제 렌더링(같은 프레임 읽기): 앞쪽 노면(중심·좌우 3m) 매 장면 도로색, 유효 표본 ${need}장 이상·장마다 화면 안 ${minPts}곳 이상`,
+      bad.length === 0 && n >= need && seenS.size >= need && increasing && ran > 0,
+      `${bad.length ? '렌더링 오류 ' + bad.slice(0, 3).join(' / ') + ' — ' : ''}유효 ${n}장(서로 다른 위치 ${seenS.size}곳), 표본 부족 ${thin.length}회${thin.length ? ' (' + thin.slice(0, 3).join(', ') + ')' : ''}, 그동안 그린 프레임 ${ran}`);
+    // 같은 프레임 읽기가 정말 그 자리를 읽는지: 같은 장면에서 잔디 한가운데(도로 끝 + 5m)는 잔디색으로 읽혀야 한다
+    {
+      const r = await page.evaluate(() => window.__agp3d.probe({ points: [25, 35].flatMap((ahead) => [-1, 1].map((sd) => ({ ahead, lateral: sd * 12 }))) }));
+      const v = r.points.filter((p) => p.rgb && inView(p));
+      check('C. 같은 프레임 읽기 대조: 잔디 한가운데(옆 12m)는 잔디색으로 읽힘 (읽는 위치가 맞음)', v.length >= 3 && v.every((p) => kind(...p.rgb) === 'grass'), v.map((p) => `${p.ahead}m/${p.lateral}m:${kind(...p.rgb)}`).join(' '));
+    }
+    // 화면 캡처로도 한 번: 실제 화면(캔버스 → 페이지)에 도로가 보이는지 (캡처 지연과 무관한 비율 검사)
+    const sh = shares((await pixels(page)).png);
+    check('C. 자동 순회 화면 캡처: 도로·잔디가 화면에 보임 (캔버스가 페이지에 그려짐)', (sh.asphalt || 0) >= 10 && (sh.grass || 0) >= 5, `도로 ${sh.asphalt || 0}% 잔디 ${sh.grass || 0}%`);
+    if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, '3d-1-tour.png'), await page.screenshot());
   }
   await goView('overview');
   // 좌우 방향: 오른쪽 코너 카메라에서 코너 끝(앞 60m)이 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다
