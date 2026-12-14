@@ -31,6 +31,15 @@ export function tcamPose(car, c = TCAM) {
   };
 }
 
+// 실제 주행 차의 그리기 자세 (3D-2 두 번째 작업): 마지막 두 물리 계산 자세 a(이전)·b(지금) 사이를 t(0~1)만큼 잇는다.
+// 진행 방향은 물리 차의 방향(car.heading) 그대로이고, 짧은 쪽으로 돈다(±π 경계). 두 계산 밖으로 예측하지 않는다 →
+// 조향 반응이 늦어지거나 과장되지 않는다(최대 계산 1회 = 1/60초 뒤의 모습). 복구 계산은 a = b 라 새 위치가 바로 그려진다.
+export function lerpPose(a, b, t) {
+  const k = Math.min(1, Math.max(0, t));
+  const d = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: a.heading + d * k };
+}
+
 // 검사용 투영 (Three.js PerspectiveCamera.lookAt 과 같은 규칙): 평면 점 (x, y, 높이 h) → 화면 비율 (u 왼→오, v 위→아래), 깊이 z(m)
 export function projectTcam(pose, vfovDeg, aspect, p) {
   const eye = [pose.x, pose.height, pose.y], at = [pose.lookX, pose.lookHeight, pose.lookY];

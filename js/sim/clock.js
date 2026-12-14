@@ -18,6 +18,10 @@ export function createFixedClock({ hz = 60, maxSteps = 5 } = {}) {
     get tick() {
       return tick;
     },
+    // 다음 계산까지 지난 비율 0~1 (읽기 전용). 그리기 쪽이 마지막 두 계산 사이를 보간할 때만 쓴다 (3D-2). 계산 결과에는 영향 없음
+    get alpha() {
+      return Math.min(1, Math.max(0, acc));
+    },
     advance(elapsedMs, onStep) {
       if (!(elapsedMs > 0)) return 0;
       acc += (elapsedMs * hz) / 1000;

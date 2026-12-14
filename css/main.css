@@ -122,3 +122,19 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 #view3d-msg .title { margin: 0 0 8px; font-size: 19px; font-weight: bold; }
 #view3d-msg .detail { font-size: 14px; color: #ffcf5a; }
 #view3d-msg .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+/* 3D-2 실제 주행 모드 (?view=3d&drive=1): 정지·복구·자동 가속 줄은 위쪽 줄 아래 오른쪽, 조작 버튼(#pads)은 2D 와 같은 자리·크기 */
+#view3d-drive { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(10px, env(safe-area-inset-right));
+  display: flex; gap: 8px; }
+#view3d #view3d-drive button { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#view3d #view3d-drive button[aria-pressed="true"] { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
+#view3d #pads button { display: block; min-width: 0; min-height: 0; padding: 0; border-radius: 14px; }
+#view3d #pads .cluster button { width: 96px; height: 96px; font-size: 28px; }
+#view3d #pads .cluster.right button { font-size: 18px; }
+#view3d #pads .cluster.right button[data-control="throttle"] { height: 128px; }
+#view3d #pads button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
+@media (max-width: 599px), (max-height: 599px) {
+  #view3d #view3d-drive button { padding: 0 8px; font-size: 13px; }
+}
+#view3d-rotate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(15, 27, 42, 0.96); text-align: center; font-size: 20px; line-height: 1.6; }
+#view3d-rotate[hidden] { display: none; }

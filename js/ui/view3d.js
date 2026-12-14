@@ -1,13 +1,20 @@
 // 3D 시험 화면의 흐름 (PRD 14쪽).
 // - ?view=3d                → 3D-1 하버 링 시험 (코스 자료로 만든 3D 도로·경계선·연석, 확인용 임시 카메라)
 // - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
-// - &cam=overview|straight|left|right|tour|tcam → 하버 링 시작 카메라 (검사·스크린샷용, tcam = 3D-2 기본 T-Cam)
+// - &cam=overview|straight|left|right|tour|tcam → 하버 링 시작 카메라 (검사·스크린샷용, tcam = 3D-2 기본 T-Cam, 차는 표시용 순회)
+// - ?view=3d&drive=1        → 3D-2 두 번째 작업: T-Cam 차를 실제 플레이어 주행(차량 ID car-0, 60Hz 물리, 키보드·터치)과 연결.
+//                             2D 단독 주행(?solo=1)과 같은 세션·입력 부품을 쓴다. 출발 신호·경쟁 차량 없음 (2-1b 신호의 3D 재확인은 뒤 작업)
 // 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
-import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL } from '../version.js';
+import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL } from '../version.js';
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
+import { createDriveLoop } from '../sim/drive-loop.js';
+import { createPointerTracker } from '../input/pointer-tracker.js';
+import { createKeyState } from '../input/key-state.js';
+import { combineInputs, applyAutoAccel } from '../input/combine.js';
+import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
 
 const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
@@ -16,7 +23,9 @@ const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간
 const TRACK_ID = 'harbor-ring'; // js/main.js 와 같은 코스
 const PARAMS = new URLSearchParams(location.search);
 const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
-const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : VIEW3D_TRACK_LABEL;
+const DRIVE = SCENE === 'harbor' && PARAMS.get('drive') === '1'; // 실제 주행 모드
+const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
+const PLAYER_CAR = 'car-0';     // js/main.js 와 같은 플레이어 차량 ID
 
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
 let trackDef = null; // 코스 원자료 (제동 거리판 자료 brakeBoards 를 3D 에도 넘긴다)
@@ -61,6 +70,7 @@ export async function startView3d() {
   back.setAttribute('aria-label', '2D 화면으로');
   // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
   const infoBody = el('pre', { id: 'view3d-info-body' });
+  infoBody.dataset.scroll = ''; // 주행 모드의 전역 터치 차단 예외 (긴 진단 정보 스크롤)
   const infoToggle = el('button', { type: 'button', id: 'view3d-info-toggle' });
   infoToggle.setAttribute('aria-controls', 'view3d-info-body');
   let infoOpen = !isCompactScreen(window.innerWidth, window.innerHeight); // 휴대폰 크기는 접힌 채 시작 (제안)
@@ -83,6 +93,16 @@ export async function startView3d() {
   // 하버 링: 확인용 임시 카메라 바꾸기 (누를 때마다 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회)
   const camBtn = el('button', { type: 'button', id: 'view3d-cam', hidden: true });
   const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, camBtn, back), infoBody, msg);
+  // 실제 주행 모드: 정지·복구·자동 가속 버튼, 세로 화면 안내, 2D 와 같은 터치 조작 버튼(#pads 를 그대로 옮겨 쓴다)
+  const pauseBtn = el('button', { type: 'button', id: 'view3d-pause', textContent: '⏸ 정지' });
+  const recoverBtn = el('button', { type: 'button', id: 'view3d-recover', textContent: '↺ 복구' });
+  const autoBtn = el('button', { type: 'button', id: 'view3d-auto', textContent: '자동 가속 끔' });
+  const rotateNote = el('div', { id: 'view3d-rotate', hidden: true }, el('p', { textContent: '화면을 가로로 돌려 주세요. 돌아오면 ▶ 재개를 눌러 이어 갑니다.' }));
+  const pads = DRIVE ? document.getElementById('pads') : null;
+  if (DRIVE) {
+    root.append(el('div', { id: 'view3d-drive' }, pauseBtn, recoverBtn, autoBtn), rotateNote);
+    if (pads) root.append(pads);
+  }
   document.body.append(root);
   retry.addEventListener('click', () => location.reload());
 
@@ -92,11 +112,34 @@ export async function startView3d() {
   };
   let scene = null;
   let stats = null;
+  // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
+  let drive = null;
+  let frameStepForTest = null;
+  let virtualNow = 0;
+  let paused = false;
+  let portrait = window.innerHeight > window.innerWidth;
+  let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
+  let input = { steer: 0, throttle: 0, brake: 0 };
+  const touch = createPointerTracker();
+  const keys = createKeyState();
+  let stepsTotal = 0;
+  function driveInfo() {
+    const v = drive.view(), q = drive.poses();
+    return {
+      carId: drive.carId, tick: v.tick, x: v.x, y: v.y, heading: v.heading, speed: v.speed, forward: v.forward, steer: v.steer,
+      surface: v.surface, lap: v.lap, started: v.started, nextCp: v.nextCp, lastCp: v.lastCp, dist: v.dist, recoveries: v.recoveries,
+      lapTimes: [...drive.session.lapTimes], reverseHold: drive.session.car.reverseHold,
+      input: { ...input }, frameInput: drive.lastFrame ? { steer: drive.lastFrame.steer, throttle: drive.lastFrame.throttle, brake: drive.lastFrame.brake } : null,
+      autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
+      alpha: q.alpha, steps: stepsTotal,
+    };
+  }
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
       version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
       cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
       canvasW: canvas.width, canvasH: canvas.height, ...(stats || {}),
+      drive: drive ? driveInfo() : null,
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
@@ -105,6 +148,10 @@ export async function startView3d() {
     // 검사용: 다음 프레임에서 카메라·투영·픽셀을 한 번에 읽기 (자동 검사 전용, 평소에는 호출되지 않음)
     probe: (spec) => (scene && scene.requestProbe ? scene.requestProbe(spec) : null),
     setTourStep: (dt) => (scene && scene.setTourStep ? scene.setTourStep(dt) : null),
+    // 검사 전용 (실제 주행 모드): 화면 프레임마다 실제 경과 시간 대신 ms 만큼 지난 것으로 계산 (30·60FPS 흉내). null = 실제 시간
+    setFrameStep: (ms) => { frameStepForTest = ms > 0 ? ms : null; return frameStepForTest; },
+    // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력 재생). 끝나면 계산을 멈춘다
+    playInputs: (list) => (drive ? drive.playInputs(list) : null),
   });
 
   setInfoOpen(infoOpen);
@@ -153,8 +200,62 @@ export async function startView3d() {
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
       ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
+      ...(drive ? (() => { const d = driveInfo(); return [`주행: ${d.carId} · ${Math.round(d.speed * 3.6)} km/h · 랩 ${d.lap} · 복구 ${d.recoveries} · 자동 가속 ${d.autoAccel ? '켬' : '끔'}${d.paused ? ' · 정지' : ''}`]; })() : []),
       `첫 화면: ${st.firstFrameMs === null ? '미확인' : `${Math.round(st.firstFrameMs)} ms`} (Three.js 불러오기 ${st.threeLoadMs === null ? '미확인' : `${Math.round(st.threeLoadMs)} ms`})`,
     ].join('\n');
+  }
+
+  // 실제 주행 모드 입력 (2D js/main.js 와 같은 부품·같은 규칙). 경기 계산에는 입력 프레임으로만 전달된다
+  function refreshInput() {
+    const pressed = [touch.pressed(), keys.pressed()];
+    input = applyAutoAccel(combineInputs(...pressed), autoAccel);
+    drive.setInput(input);
+    if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
+  }
+  // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
+  function clearAll() {
+    drive.clearPending();
+    touch.clearAll();
+    keys.clearAll();
+    refreshInput();
+  }
+  function setPaused(p) {
+    paused = p;
+    drive.clearPending();
+    pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+    renderInfo();
+  }
+  // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
+  function togglePause() { if (!portrait) setPaused(!paused); }
+  function requestRecover() { if (!paused && !portrait) drive.requestRecover(); }
+  function checkOrientation() {
+    const now = window.innerHeight > window.innerWidth;
+    if (now !== portrait) clearAll();
+    if (now && !paused) setPaused(true);
+    portrait = now;
+    rotateNote.hidden = !portrait;
+  }
+  function setupDriveInput() {
+    blockPageGestures();
+    if (pads) bindTouchButtons(pads, touch, refreshInput);
+    bindKeyboard(keys, refreshInput, togglePause);
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
+    bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
+    window.addEventListener('resize', checkOrientation);
+    pauseBtn.addEventListener('click', togglePause);
+    recoverBtn.addEventListener('click', requestRecover);
+    autoBtn.addEventListener('click', () => {
+      autoAccel = !autoAccel;
+      autoBtn.textContent = `자동 가속 ${autoAccel ? '켬' : '끔'}`;
+      autoBtn.setAttribute('aria-pressed', String(autoAccel));
+      refreshInput();
+    });
+    autoBtn.setAttribute('aria-pressed', 'false');
+    pauseBtn.setAttribute('aria-pressed', 'false');
+    checkOrientation();
+    if (portrait) setPaused(true); // 세로로 열면 정지 상태로 시작
+    refreshInput();
   }
 
   // 1) WebGL 2 확인
@@ -187,10 +288,17 @@ export async function startView3d() {
     return;
   }
 
-  // 3) 장면 만들기
+  // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
+  let lerpPose = null;
+  if (DRIVE) {
+    drive = createDriveLoop(track, { carId: PLAYER_CAR });
+    ({ lerpPose } = await import('../render/3d/tcam.js'));
+    setupDriveInput();
+  }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || 'overview' });
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+        player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); }, info: driveInfo } : null });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;
@@ -225,6 +333,10 @@ export async function startView3d() {
     if (st.status !== 'running') return;
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
+    if (drive) {
+      virtualNow = frameStepForTest === null ? now : virtualNow + frameStepForTest;
+      stepsTotal += drive.frame(virtualNow, !paused && !portrait);
+    }
     scene.frame(dt);
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
@@ -235,6 +347,7 @@ export async function startView3d() {
   }
   function run() {
     st.status = 'running';
+    if (drive) drive.show(); // 멈췄던 시간(탭 숨김·화면 꺼짐)은 따라잡지 않는다
     last = 0;
     fpsCount = 0;
     fpsStart = performance.now();
