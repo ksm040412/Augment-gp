@@ -5,7 +5,7 @@ import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
 import { createPointerTracker } from './input/pointer-tracker.js';
 import { createKeyState } from './input/key-state.js';
 import { combineInputs, applyAutoAccel } from './input/combine.js';
-import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures } from './input/dom-bindings.js';
+import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from './input/dom-bindings.js';
 import { createFixedClock, createFrameTimer } from './sim/clock.js';
 import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
@@ -169,6 +169,7 @@ async function copyRecords() {
     // 클립보드를 쓸 수 없으면 글 상자를 선택해 직접 복사하게 한다
     recordsTextEl.focus();
     recordsTextEl.select();
+    recordsTextEl.setSelectionRange(0, recordsTextEl.value.length); // iPad Safari 는 select() 만으로 선택되지 않을 수 있다
     recordsStatus.textContent = '자동 복사가 안 됩니다. 아래 글 상자를 길게 눌러 전체 선택 → 복사해 주세요.';
   }
 }
@@ -233,14 +234,14 @@ async function loadTrack() {
 blockPageGestures();
 bindTouchButtons(pads, touch, refreshInput, (ev) => touchTest.handle(ev));
 bindKeyboard(keys, refreshInput, togglePause);
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyR') requestRecover(); }); // 복구 키 (제안)
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && isGameKey(e)) requestRecover(); }); // 복구 키 (제안)
 bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer.show() });
 pauseBtn.addEventListener('click', togglePause);
 resetBtn.addEventListener('click', () => touchTest.reset());
 recoverBtn.addEventListener('click', requestRecover);
 cameraBtn.addEventListener('click', toggleCamera);
 cameraPanelBtn.addEventListener('click', toggleCamera);
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && MODE === 'drive' && !e.repeat) toggleCamera(); }); // 카메라 키 (제안)
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && MODE === 'drive' && !e.repeat && isGameKey(e)) toggleCamera(); }); // 카메라 키 (제안)
 tuneBtn.addEventListener('click', () => openPanel(!panelOpen()));
 document.getElementById('tune-close').addEventListener('click', () => openPanel(false));
 document.getElementById('records-open').addEventListener('click', () => openRecords(true));
@@ -265,7 +266,13 @@ clearBtn.addEventListener('click', () => {
   renderRecords();
   recordsStatus.textContent = '기록을 지웠습니다.';
 });
-document.getElementById('tune-reset').addEventListener('click', () => { autoAccel = false; applyTuning(TUNING_DEFAULT); refreshInput(); });
+document.getElementById('tune-reset').addEventListener('click', () => {
+  if (autoAccel && hairpinMeta) hairpinMeta.autoAccel = '바뀜'; // 구간 도중 자동 가속이 꺼지면 따로 묶는다 (Codex v0.1.4 검토 2)
+  autoAccel = false;
+  applyTuning(TUNING_DEFAULT); // 조절값이 이미 기본값이면 경기 쪽 기록은 생기지 않는다
+  renderPanel();
+  refreshInput();
+});
 autoBtn.addEventListener('click', () => { autoAccel = !autoAccel; if (hairpinMeta) hairpinMeta.autoAccel = '바뀜'; renderPanel(); refreshInput(); });
 for (const row of panel.querySelectorAll('.row[data-key]')) {
   for (const b of row.querySelectorAll('button[data-dir]')) {

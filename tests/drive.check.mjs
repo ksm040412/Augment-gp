@@ -179,7 +179,8 @@ await A.context.close();
   c = await C.snap();
   const out = await C.page.$$eval('#panel output', (os) => os.map((o) => o.textContent));
   check('[1-2] 감도 +1칸·제동 −1칸·그립 +8칸 → 1.1× / 90% / 150%(상한)', c.tuning.steerSensitivity === 1.1 && c.tuning.brakeScale === 0.9 && c.tuning.gripScale === 1.5 && out.join(',') === '1.1×,90%,150%', out.join(','));
-  check('[1-2] 조절값 변경이 계산 순번과 함께 기록된다 (재현용)', c.tuningLog.length === 10 && c.tuningLog.every((e) => e.tick === c.drive.tick), `${c.tuningLog.length}건`);
+  // v0.1.5: 상한에서 더 누른 3번은 값이 안 바뀌므로 기록하지 않는다 (Codex v0.1.4 검토 2) → 감도 1 + 제동 1 + 그립 5 = 7건
+  check('[1-2] 조절값 변경이 계산 순번과 함께 기록된다 (재현용, 실제로 바뀐 것만)', c.tuningLog.length === 7 && c.tuningLog.every((e) => e.tick === c.drive.tick), `${c.tuningLog.length}건`);
   check('[1-2] HUD 설정 표시값과 경기 값이 같다', JSON.stringify(c.drive.tuning) === JSON.stringify(c.tuning));
   await tap('#tune-reset');
   c = await C.snap();
@@ -366,6 +367,99 @@ async function startBot(page) {
   check('[1-3] ← 조절: 조절 패널로 돌아가고 여전히 정지', h.panelOpen && !h.recordsOpen && h.paused);
   check('[1-3] 콘솔 오류·요청 실패 0건', H.errors.length === 0 && H.bad.length === 0, [...H.errors, ...H.bad].join(' | '));
   await H.context.close();
+}
+
+// ---- [v0.1.4 검토2] 같은 값 조절은 기록하지 않음, 기본값 복원 때 자동 가속 변경은 '바뀜'
+{
+  const G = await open({ ...devices['iPad Pro 11 landscape'] });
+  await G.page.locator('#tune').tap();
+  for (let i = 0; i < 8; i++) await G.page.locator('.row[data-key="gripScale"] [data-dir="1"]').tap();
+  let g = await G.snap();
+  check('[v0.1.4 검토2] 그립 + 8번(상한 150%): 변경 기록은 실제로 바뀐 5건', g.tuning.gripScale === 1.5 && g.tuningLog.length === 5, `${g.tuningLog.length}건`);
+  await G.page.locator('#tune-reset').tap();
+  await G.page.locator('#tune-reset').tap();
+  g = await G.snap();
+  check('[v0.1.4 검토2] 기본값으로 2번: 복원 1건만 기록', g.tuning.gripScale === 1 && g.tuningLog.length === 6, `${g.tuningLog.length}건`);
+  // 자동 가속을 켠 채 구간에 들어간 뒤, 구간 안에서 '기본값으로' → 자동 가속만 바뀜, 측정은 유효
+  await G.page.locator('#auto-accel').tap();
+  await G.page.locator('#tune-close').tap();
+  await G.page.locator('#pause').tap();
+  await startBot(G.page);
+  await G.page.waitForFunction(() => window.__agp.snapshot().hairpin.active, null, { timeout: 40000 });
+  await G.page.evaluate(() => window.__botStop());
+  await G.page.locator('#tune').tap();
+  await G.page.locator('#tune-reset').tap();
+  g = await G.snap();
+  const logLen = g.tuningLog.length;
+  check('[v0.1.4 검토2] 구간 안에서 기본값으로: 조절값이 같으면 변경 기록 없음, 자동 가속은 끔', logLen === 6 && !g.autoAccel, `${logLen}건`);
+  await G.page.locator('#tune-close').tap();
+  await G.page.locator('#pause').tap();
+  await startBot(G.page);
+  await G.page.waitForFunction(() => window.__agp.snapshot().hairpin.records.length >= 1, null, { timeout: 40000 });
+  await G.page.evaluate(() => window.__botStop());
+  const gr = (await G.snap()).hairpin.records[0];
+  check('[v0.1.4 검토2] 그 기록: 무효가 아니고 자동 가속 "바뀜"', gr.status === 'ok' && gr.autoAccel === '바뀜', `${gr.status}, ${gr.autoAccel}`);
+  check('[v0.1.4 검토2] 콘솔 오류 0건', G.errors.length === 0, G.errors.join(' | '));
+  await G.context.close();
+}
+
+// ---- [v0.1.4 검토3] 복사 단축키·글 상자 입력이 게임 조작을 건드리지 않는다
+{
+  const K = await open({ viewport: { width: 1366, height: 768 } });
+  const before = await K.snap();
+  for (const combo of ['Control+KeyC', 'Meta+KeyC', 'Alt+KeyC', 'Control+KeyR']) await K.page.keyboard.press(combo);
+  await K.page.waitForTimeout(150);
+  let k = await K.snap();
+  check('[v0.1.4 검토3] Ctrl·Cmd·Alt + C/R: 카메라·복구가 바뀌지 않는다', k.camera.mode === before.camera.mode && k.drive.recoveries === before.drive.recoveries, `${k.camera.mode}, 복구 ${k.drive.recoveries}`);
+  await K.page.keyboard.down('Control');
+  await K.page.keyboard.down('KeyW');
+  await K.page.waitForTimeout(200);
+  k = await K.snap();
+  await K.page.keyboard.up('KeyW');
+  await K.page.keyboard.up('Control');
+  check('[v0.1.4 검토3] Ctrl + W 는 가속으로 쓰지 않는다', k.input.throttle === 0);
+  await K.page.keyboard.press('KeyC');
+  await K.page.waitForTimeout(80);
+  check('[v0.1.4 검토3] 대조: C 키만 누르면 카메라가 바뀐다', (await K.snap()).camera.mode !== before.camera.mode);
+  await K.page.keyboard.press('KeyC');
+
+  await K.page.click('#tune');
+  await K.page.click('#records-open');
+  const mode0 = (await K.snap()).camera.mode;
+  await K.page.focus('#records-text');
+  const prevented = await K.page.evaluate(() => {
+    const ta = document.getElementById('records-text');
+    const fire = (type, init) => { const e = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }); ta.dispatchEvent(e); return e.defaultPrevented; };
+    const cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    ta.dispatchEvent(cm);
+    const cm2 = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    document.getElementById('screen').dispatchEvent(cm2);
+    return {
+      ctrlA: fire('keydown', { code: 'KeyA', key: 'a', ctrlKey: true }),
+      ctrlC: fire('keydown', { code: 'KeyC', key: 'c', ctrlKey: true }),
+      plainC: fire('keydown', { code: 'KeyC', key: 'c' }),
+      plainA: fire('keydown', { code: 'KeyA', key: 'a' }),
+      menuText: cm.defaultPrevented, menuCanvas: cm2.defaultPrevented,
+    };
+  });
+  await K.page.evaluate(() => { for (const code of ['KeyA', 'KeyC']) document.getElementById('records-text').dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); });
+  k = await K.snap();
+  check('[v0.1.4 검토3] 글 상자 안: Ctrl+A·Ctrl+C·C·A 를 막지 않고 카메라도 그대로', !prevented.ctrlA && !prevented.ctrlC && !prevented.plainC && !prevented.plainA && k.camera.mode === mode0 && k.input.steer === 0, JSON.stringify(prevented));
+  check('[v0.1.4 검토3] 우클릭(길게 누르기) 메뉴: 글 상자는 허용, 경기 화면은 계속 막음', !prevented.menuText && prevented.menuCanvas);
+  // 자동 복사가 막힌 환경: 글 상자를 선택해 둔다 → Ctrl+C 로 직접 복사해도 카메라가 바뀌지 않는다
+  await K.page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }); });
+  await K.page.click('#records-copy');
+  await K.page.waitForTimeout(100);
+  const sel = await K.page.evaluate(() => { const ta = document.getElementById('records-text'); return { focused: document.activeElement === ta, len: ta.selectionEnd - ta.selectionStart, total: ta.value.length }; });
+  await K.page.keyboard.press('Control+KeyC');
+  await K.page.waitForTimeout(100);
+  k = await K.snap();
+  const status = await K.page.locator('#records-status').textContent();
+  check('[v0.1.4 검토3] 자동 복사 차단: 글 상자 전체 선택 + 안내, Ctrl+C 로 카메라가 바뀌지 않음', sel.focused && sel.len === sel.total && sel.total > 0 && /길게 눌러/.test(status) && k.camera.mode === mode0, `${JSON.stringify(sel)}, ${k.camera.mode}`);
+  const css = await K.page.$eval('#records-text', (ta) => { const c = getComputedStyle(ta); return { sel: c.userSelect || c.webkitUserSelect, callout: c.webkitTouchCallout ?? '(미지원)' }; });
+  check('[v0.1.4 검토3] 글 상자는 글자 선택 가능 (iPad 직접 복사용)', css.sel === 'text', JSON.stringify(css));
+  check('[v0.1.4 검토3] 콘솔 오류 0건', K.errors.length === 0, K.errors.join(' | '));
+  await K.context.close();
 }
 
 // ---- 사지방 PC 크기, 키보드로 한 바퀴 일부 주행
