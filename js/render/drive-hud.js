@@ -11,7 +11,7 @@ export function drawDriveHud(ctx, width, height, v) {
   ctx.fillRect(12, 12, 250, 112);
   ctx.fillStyle = '#e8eef4';
   ctx.font = 'bold 18px system-ui, sans-serif';
-  ctx.fillText(v.started ? `랩 ${v.lap + 1}` : '출발 전: 결승선을 넘으면 1랩 시작', 24, 22);
+  ctx.fillText(v.race && v.race.waiting ? `출발 대기 · ${v.race.slot}번 칸` : v.started ? `랩 ${v.lap + 1}` : '출발 전: 결승선을 넘으면 1랩 시작', 24, 22);
   ctx.font = '15px ui-monospace, Menlo, monospace';
   ctx.fillText(`현재 ${fmtTime(v.started ? v.lapTime : null)}`, 24, 50);
   ctx.fillText(`직전 ${fmtTime(v.lastLap)}`, 24, 72);
@@ -20,6 +20,7 @@ export function drawDriveHud(ctx, width, height, v) {
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillStyle = '#8aa0b4';
   ctx.fillText(`v${v.version} · ${v.stage} · ${v.fps} FPS`, 14, 132); // 하단 조작 버튼과 겹치지 않게 위쪽
+  if (v.race) ctx.fillText(`경쟁 차량 ${v.race.rivals}대 = 테스트용 정지 차량 (AI 아님, 충돌 없음)`, 14, 168);
   if (v.tuning) {
     // 1-2: 비교 기록용으로 지금 설정을 함께 표시한다
     const t = v.tuning;

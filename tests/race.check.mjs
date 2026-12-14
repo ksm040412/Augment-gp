@@ -1,0 +1,259 @@
+// 2단계 2-1b 8대 경기 화면 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
+// 경쟁 차량 7대는 테스트용 정지 차량이다. 이 검사는 실제 AI 경기가 아니다.
+// 실행: node tests/race.check.mjs  (SHOT=폴더 를 주면 신호 화면을 저장)
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { startServer, BASE } from '../tools/serve.mjs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
+const GO = 360; // js/sim/race.js goTickOf() (제안값: 6.0초)
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? '통과' : '실패'} - ${name}${detail ? ` (${detail})` : ''}`); };
+
+const server = await startServer(0);
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch();
+const PC = { viewport: { width: 1280, height: 720 } };
+
+// 매 화면 프레임마다 경기 상태를 기록하는 장치 (게임보다 먼저 등록 → 직전 프레임까지 그린 상태를 읽는다)
+const RECORDER = () => {
+  window.__rec = [];
+  const loop = () => {
+    const a = window.__agp;
+    if (a) {
+      const s = a.snapshot();
+      if (s.race) {
+        const others = s.race.cars.filter((c) => !c.isPlayer);
+        window.__rec.push({
+          t: s.race.tick, lit: s.race.lights.lit, ph: s.race.lights.phase, shown: s.race.lightsShown ? s.race.lightsShown.lit : null,
+          d: s.drive.dist, x: s.drive.x, y: s.drive.y, sp: s.drive.speed, fwd: s.drive.forward, rec: s.drive.recoveries,
+          locked: s.drive.locked, paused: s.paused, others: others.map((c) => `${c.x},${c.y},${c.dist}`).join('|'),
+          ticks: s.race.cars.every((c) => c.tick === s.race.tick), fps: s.fps,
+        });
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+};
+// 화면 프레임을 30FPS로 줄이는 장치 (느린 기기 흉내)
+const FPS30 = () => {
+  // 같은 화면 프레임(같은 시각 t)에 불린 콜백들은 같은 결정을 받는다 → 게임과 기록 장치가 함께 30FPS로 돈다
+  const orig = window.requestAnimationFrame.bind(window);
+  let last = -1e9, curT = null, ok = false;
+  const allow = (t) => { if (t !== curT) { curT = t; ok = t - last >= 33; if (ok) last = t; } return ok; };
+  window.requestAnimationFrame = (cb) => orig(function f(t) { if (allow(t)) cb(t); else orig(f); });
+};
+
+const pages = [];
+async function open(ctxOpts, { query = '', init = [] } = {}) {
+  const context = await browser.newContext(ctxOpts);
+  for (const fn of init) await context.addInitScript(fn);
+  const page = await context.newPage();
+  const bad = [], errors = [];
+  page.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+  page.on('requestfailed', (r) => bad.push(`요청 실패 ${r.url()}`));
+  page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) bad.push(`외부/경로밖 ${r.url()}`); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(origin + BASE + query, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 5000 }).catch(() => {});
+  const snap = () => page.evaluate(() => window.__agp.snapshot());
+  const rec = () => page.evaluate(() => window.__rec);
+  const waitTick = (t, timeout = 20000) => page.waitForFunction((n) => window.__agp.snapshot().race.tick >= n, t, { timeout });
+  const waitLit = (n) => page.waitForFunction((k) => window.__agp.snapshot().race.lights.lit >= k, n, { timeout: 15000 });
+  const o = { context, page, bad, errors, snap, rec, waitTick, waitLit };
+  pages.push(o);
+  return o;
+}
+
+// 출발 전 차단 공통 판정: 출발 순번(360)까지 플레이어와 7대가 움직이지 않음
+function judgeLock(r, label) {
+  const pre = r.filter((e) => e.t <= GO);
+  const p0 = pre[0];
+  const still = pre.every((e) => e.d === 0 && e.x === p0.x && e.y === p0.y && e.sp === 0 && e.others === p0.others);
+  check(`${label}: 출발 순번(${GO})까지 플레이어·7대 이동 0, 진행 거리 0`, pre.length > 20 && still, `${pre.length}프레임, 순번 ${p0.t}~${pre[pre.length - 1].t}`);
+  const firstMove = r.find((e) => e.d !== 0 || e.x !== p0.x || e.y !== p0.y);
+  return { p0, firstMove };
+}
+
+// ---- 1. PC 키보드: 가속을 처음부터 누르고 있기
+const A = await open(PC, { init: [RECORDER] });
+await A.page.keyboard.down('KeyW');
+let s = await A.snap();
+check('기본 화면 = 8대 경기, 버전 표시', s.mode === 'drive' && !s.solo && !!s.race && s.version === VERSION, VERSION);
+const ids = s.race.cars.map((c) => c.id);
+check('차량 8대, ID 고유', ids.length === 8 && new Set(ids).size === 8, ids.join(','));
+const me = s.race.cars.find((c) => c.isPlayer);
+check('플레이어 = car-0, 8번 칸, 사람 운전자', me.id === 'car-0' && me.slot === 8 && me.control === 'human');
+check('경쟁 차량 7대 = 테스트용 정지 운전자 (AI 아님)', s.race.cars.filter((c) => !c.isPlayer).every((c) => c.control === 'stationary'));
+check('불러온 직후: 출발 전 잠금, 신호 대기', s.drive.locked && s.race.lights.phase !== 'go', `${s.race.lights.phase} ${s.race.lights.lit}`);
+await A.waitTick(GO + 60);
+await A.page.keyboard.up('KeyW');
+let r = await A.rec();
+let { firstMove } = judgeLock(r, '가속 계속 누름');
+check('불이 모두 꺼진 다음 계산(361)부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `처음 움직인 프레임 순번 ${firstMove.t}`);
+const lits = r.filter((e) => e.t < GO).map((e) => e.lit);
+check('빨간불 1→5개 차례로 켜짐 (줄지 않고 1씩)', [1, 2, 3, 4, 5].every((k) => lits.includes(k)) && lits.every((v, i) => i === 0 || v === lits[i - 1] || v === lits[i - 1] + 1), [...new Set(lits)].join('→'));
+const lit5 = r.filter((e) => e.lit === 5);
+check('5개가 모두 켜진 뒤 꺼지고(0개) 주행 시작', lit5.length > 0 && r.filter((e) => e.t >= GO).every((e) => e.lit === 0 && e.ph === 'go'));
+const lightTicks = [1, 2, 3, 4, 5].map((k) => r.find((e) => e.lit === k).t);
+check('불이 켜진 순번 60·120·180·240·300 (1초 간격, 제안값) 부근', lightTicks.every((t, i) => t >= 60 * (i + 1) && t <= 60 * (i + 1) + 3), lightTicks.join(','));
+const miss = r.filter((e) => e.ph !== 'go' && e.shown !== null && e.shown !== e.lit); // null = 첫 그림 전 프레임
+check('화면에 그린 신호 = 경기 신호 상태', miss.length === 0, miss.slice(0, 3).map((e) => `순번 ${e.t} 그림 ${e.shown} 경기 ${e.lit}`).join(', '));
+check('모든 프레임에서 8대 계산 순번 = 경기 순번', r.every((e) => e.ticks));
+s = await A.snap();
+check('출발 뒤 가속 1초: 플레이어만 달리고 7대는 제자리', s.drive.dist > 3 && s.race.cars.filter((c) => !c.isPlayer).every((c) => c.dist === 0), `${s.drive.dist.toFixed(1)}m`);
+const lastFrameOk = s.lastFrame.carId === 'car-0' && s.lastFrame.tick === s.race.tick && s.frameTicks.every((t, i, a) => i === 0 || t === a[i - 1] + 1);
+check('입력 프레임: car-0, 경기 순번과 같은 순번, 빠짐·중복 없음', lastFrameOk, `마지막 ${s.lastFrame.tick}`);
+
+// ---- 2. 자동 가속 켜고 기다리기
+const B = await open(PC, { init: [RECORDER] });
+await B.page.click('#tune');
+const tPanel = (await B.snap()).race.tick;
+await B.page.click('#auto-accel');
+await B.page.waitForTimeout(500);
+check('조절 패널 열린 동안 신호·계산 정지', (await B.snap()).race.tick === tPanel);
+await B.page.click('#tune-close');
+await B.page.keyboard.press('Escape'); // 패널을 닫은 뒤 직접 재개
+await B.waitTick(GO + 60);
+s = await B.snap();
+r = await B.rec();
+({ firstMove } = judgeLock(r, '자동 가속 켬'));
+check('자동 가속: 출발 전에도 입력은 가속 1이지만 차는 그대로, 꺼진 뒤 출발', s.autoAccel && s.lastFrame.throttle === 1 && firstMove && firstMove.t > GO && s.drive.dist > 3, firstMove && `처음 움직인 순번 ${firstMove.t}`);
+
+// ---- 3. 제동(후진 키)을 처음부터 누르고 있기
+const C = await open(PC, { init: [RECORDER] });
+await C.page.keyboard.down('KeyS');
+await C.waitTick(GO + 20);
+s = await C.snap();
+check('제동 계속: 출발 전·출발 직후 0.33초까지 후진 없음', s.drive.dist === 0 && s.drive.forward === 0, `진행 ${s.drive.dist}`);
+await C.waitTick(GO + 90);
+s = await C.snap();
+await C.page.keyboard.up('KeyS');
+r = await C.rec();
+judgeLock(r, '제동 계속');
+check('제동 계속: 출발 뒤 0.5초를 넘기면 기존 규칙대로 후진 (후진 대기는 출발 뒤부터)', s.drive.dist < 0 && s.drive.forward < 0, `${(s.drive.forward * 3.6).toFixed(1)}km/h`);
+
+// ---- 4. 출발 전 복구 키 반복
+const D = await open(PC, { init: [RECORDER] });
+await D.page.keyboard.down('KeyW');
+for (let i = 0; i < 10; i++) { await D.page.keyboard.press('KeyR'); await D.page.waitForTimeout(400); }
+await D.page.click('#recover');
+await D.waitTick(GO + 30);
+await D.page.keyboard.up('KeyW');
+s = await D.snap();
+r = await D.rec();
+judgeLock(r, '복구 반복');
+check('출발 전 복구(R 10회 + 버튼): 실행 0회, 출발 뒤에도 0회', s.drive.recoveries === 0 && r.every((e) => e.rec === 0) && s.drive.dist > 0, `복구 ${s.drive.recoveries}, 진행 ${s.drive.dist.toFixed(1)}m`);
+
+// ---- 5. 신호 중 일시정지
+const E = await open(PC, { init: [RECORDER] });
+await E.page.keyboard.down('KeyW');
+await E.waitLit(2);
+await E.page.keyboard.press('Escape');
+const e0 = await E.snap();
+await E.page.waitForTimeout(1500);
+const e1 = await E.snap();
+check('신호 중 일시정지: 순번·켜진 불 수 그대로 (1.5초)', e0.paused && e1.race.tick === e0.race.tick && e1.race.lights.lit === e0.race.lights.lit && e1.drive.dist === 0, `순번 ${e0.race.tick}, 불 ${e0.race.lights.lit}개`);
+await E.page.keyboard.press('Escape');
+await E.waitTick(GO + 30);
+await E.page.keyboard.up('KeyW');
+r = await E.rec();
+({ firstMove } = judgeLock(r, '일시정지 후 재개'));
+check('재개 뒤 신호가 이어지고 같은 순번(361)부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `${firstMove.t}`);
+
+// ---- 6. 신호 중 탭 숨김
+const F = await open(PC, { init: [RECORDER] });
+await F.waitLit(3);
+await F.page.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+const f0 = await F.snap();
+await F.page.waitForTimeout(1200);
+const f1 = await F.snap();
+check('신호 중 탭 숨김: 숨긴 1.2초 동안 순번·불 그대로', f1.race.tick === f0.race.tick && f1.race.lights.lit === f0.race.lights.lit, `순번 ${f0.race.tick}`);
+const backAt = Date.now();
+await F.page.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+await F.page.waitForTimeout(300);
+const f2 = await F.snap();
+const maxTicks = Math.ceil(((Date.now() - backAt) / 1000) * 60) + 3;
+check('탭 복귀: 밀린 시간을 따라잡지 않음', f2.race.tick - f1.race.tick <= maxTicks, `${f2.race.tick - f1.race.tick}회 (상한 ${maxTicks})`);
+await F.page.keyboard.down('KeyW');
+await F.waitTick(GO + 30);
+await F.page.keyboard.up('KeyW');
+r = await F.rec();
+({ firstMove } = judgeLock(r, '탭 숨김 후 복귀'));
+check('탭 복귀 뒤에도 361부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `${firstMove.t}`);
+
+// ---- 7. iPad: 신호 중 세로로 돌리기, 터치 가속
+const G = await open({ ...devices['iPad Pro 11 landscape'] }, { init: [RECORDER] });
+const cdp = await G.context.newCDPSession(G.page);
+const tb = await G.page.locator('[data-control="throttle"]').boundingBox();
+const T = { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2, id: 1 };
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [T] });
+await G.waitLit(1);
+await G.page.setViewportSize({ width: 834, height: 1194 });
+await G.page.waitForTimeout(300);
+const g0 = await G.snap();
+await G.page.waitForTimeout(1000);
+const g1 = await G.snap();
+check('신호 중 세로 회전: 정지, 순번·불 그대로, 터치 해제', g0.portrait && g0.paused && g1.race.tick === g0.race.tick && g1.race.lights.lit === g0.race.lights.lit && g1.pointers === 0, `순번 ${g0.race.tick}, 불 ${g0.race.lights.lit}`);
+await G.page.setViewportSize({ width: 1194, height: 834 });
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); // 검사 도구 쪽 손가락도 뗀다
+await G.page.waitForTimeout(300);
+const g2 = await G.snap();
+check('가로로 돌아와도 직접 재개 전까지 정지', g2.paused && g2.race.tick === g0.race.tick);
+await G.page.locator('#pause').tap();
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [T] });
+await G.waitTick(GO + 60);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+r = await G.rec();
+({ firstMove } = judgeLock(r, 'iPad 회전 후 재개'));
+s = await G.snap();
+check('iPad 터치 가속: 361부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3 && s.drive.dist > 5, firstMove && `${firstMove.t}`);
+if (process.env.SHOT) {
+  const H = await open({ ...devices['iPad Pro 11 landscape'], deviceScaleFactor: 1 }, { init: [RECORDER] });
+  await H.waitLit(3);
+  await H.page.screenshot({ path: `${process.env.SHOT}/race-lights.png` });
+}
+
+// ---- 8. 30FPS 화면: 같은 계산 순번에서 출발, 같은 순번의 위치가 60FPS와 같다
+const S30 = await open(PC, { init: [FPS30, RECORDER] });
+await S30.page.keyboard.down('KeyW');
+await S30.waitTick(GO + 90);
+await S30.page.keyboard.up('KeyW');
+const r30 = await S30.rec();
+const r60 = await A.rec();
+const fm30 = judgeLock(r30, '30FPS').firstMove;
+const span = r30.filter((e) => e.t >= 100 && e.t <= 300);
+const perFrame = (span[span.length - 1].t - span[0].t) / (span.length - 1);
+check('30FPS 화면: 361부터 출발 (화면 프레임당 계산 약 2회)', perFrame > 1.7 && perFrame < 2.7 && fm30 && fm30.t > GO && fm30.t <= GO + 3, `프레임당 ${perFrame.toFixed(2)}회, 처음 움직인 순번 ${fm30 && fm30.t}`);
+const common = r30.filter((e) => e.t > GO && e.t <= GO + 55).map((e) => [e, r60.find((q) => q.t === e.t)]).filter(([, q]) => q);
+check('30FPS와 60FPS: 출발 뒤 같은 순번의 위치·진행 거리가 같다 (가속 계속)', common.length >= 5 && common.every(([a, b]) => a.x === b.x && a.y === b.y && a.d === b.d), `비교 ${common.length}개 순번`);
+
+// ---- 9. 단독 주행 경로(?solo=1) 보존
+const P = await open(PC, { query: '?solo=1' });
+s = await P.snap();
+check('?solo=1: 1단계 단독 주행 (경기·신호 없음, 결승선 20m 뒤 출발)', s.solo && s.race === null && !s.drive.locked);
+await P.page.keyboard.down('KeyW');
+await P.page.waitForTimeout(800);
+await P.page.keyboard.up('KeyW');
+s = await P.snap();
+check('?solo=1: 신호 없이 바로 달린다', s.drive.dist > 3, `${s.drive.dist.toFixed(1)}m`);
+
+const allBad = pages.flatMap((p) => p.bad), allErr = pages.flatMap((p) => p.errors);
+check('콘솔 오류·요청 실패·외부 요청 0건', allBad.length === 0 && allErr.length === 0, [...allBad, ...allErr].slice(0, 3).join(' / '));
+
+await browser.close();
+server.close();
+const pass = results.filter(Boolean).length;
+console.log(`\n${results.length}개 중 ${pass}개 통과`);
+process.exit(pass === results.length ? 0 : 1);

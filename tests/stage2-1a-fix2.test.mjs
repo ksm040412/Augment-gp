@@ -6,11 +6,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTrack } from '../js/sim/track.js';
 import { makeInputFrame, makeHoldFrame } from '../js/sim/input-frame.js';
-import { createRace, stepRace, setDriver, PLAYER_ID, RIVAL_IDS } from '../js/sim/race.js';
+import { createRace as createRaceBase, stepRace, setDriver, PLAYER_ID, RIVAL_IDS } from '../js/sim/race.js';
 import { createHumanDriver, createRecordedDriver, createStationaryDriver } from '../js/sim/drivers.js';
 
 const DATA = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8'));
 const track = buildTrack(DATA.tracks['harbor-ring']);
+// 2-1a 구조 검사는 출발 신호 없이 바로 주행하는 경기로 한다 (2-1b 신호는 tests/stage2-1b.test.mjs)
+const createRace = (t, o = {}) => createRaceBase(t, { startLights: false, ...o });
 const run = (race, n) => { for (let i = 0; i < n; i++) stepRace(race); return race; };
 const state = (race, id) => { const { track: _t, ...rest } = race.byId[id].session; return JSON.parse(JSON.stringify(rest)); };
 
