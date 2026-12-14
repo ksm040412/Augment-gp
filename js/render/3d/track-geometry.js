@@ -77,9 +77,29 @@ function wallFace(track, o, h, facing) {
 }
 
 // 도로 표시 (제안 값, 사용자 지시서의 시작 범위 안):
-// - 경계선 폭 0.18m (지시 0.15~0.20m), 연석 폭 0.9m (지시 0.7~1.0m), 적백 한 칸 = 중심선 1칸(약 2.0m, 지시 2~3m)
-// - 연석 위치: 반경 150m보다 급한 코너의 안쪽, 코너 앞뒤 12m(6칸)씩 늘림. 끝 칸은 폭 0에서 시작·끝나는 쐐기 모양
-export const MARKINGS = Object.freeze({ lineWidth: 0.18, curbWidth: 0.9, stripeSegments: 1, curbRadius: 150, curbMargin: 6 });
+// - 경계선 폭 0.18m (지시 0.15~0.20m), 적백 한 칸 = 중심선 1칸(약 2.0m, 지시 약 2m)
+// - 연석 배치는 아래 CURBS 와 curbPlan 참고 (3D-1 연석 배치 개선, 2026-12-14 사용자 디자인 결정)
+export const MARKINGS = Object.freeze({ lineWidth: 0.18, stripeSegments: 1 });
+
+// 연석 배치 기준 (모두 제안 값, 근거는 docs/3D-MIGRATION.md 11절·PROGRESS.md):
+// - 코너 찾기: |곡률| > 1/600m 인 같은 방향 구간, 20m 미만 틈은 하나로 이음, 누적 회전 20° 이상만 코너로 본다
+//   (반경 하나로 자르지 않는다 → 완만하지만 많이 도는 코너도 포함, 1~14° 짧은 흔들림은 직선 취급)
+// - 실제로 꺾이는 구간(유효 코너): 곡률이 그 코너 최대의 25% 이상인 구간. 진입·탈출 위치는 이 구간 기준
+//   (반경이 점점 줄어드는 마지막 코너처럼 앞쪽 완만한 부분이 길면, 그 시작이 아니라 실제로 꺾이기 시작하는 곳에 진입 연석)
+// - 정점(안쪽) 연석: 곡률이 그 코너 최대의 60% 이상인 실제 회전 구간 + 앞뒤 4m.
+//   빠른 코너(반경 60m 이상)는 반경이 거의 일정해 이 구간이 길어지므로, 회전각 절반 지점을 가운데로 최대 60m
+// - 진입(바깥) 연석: 길이 = 20m + 회전각×0.2m/°, 30~60m. 유효 코너 시작점 앞 75% · 뒤 25%
+// - 탈출(바깥) 연석: 길이 = 30m + 회전각×0.3m/°, 40~80m. 유효 코너 끝점 앞 25% · 뒤 75%
+// - 폭: 반경 60m 미만 느린 코너의 정점 1.2m, 나머지 1.0m (지시 0.9~1.2m). 양 끝 3칸(6m)에 걸쳐 폭이 0 에서 늘고 줄어든다
+// - 같은 쪽 연석끼리 겹치거나 틈이 10m 미만이면 하나로 잇는다 (같은 자리 중복 생성 없음)
+// - 결승선(s = 0~3m) 앞뒤 6m 에는 두지 않는다 (결승선 띠와 같은 높이에서 겹치지 않게)
+export const CURBS = Object.freeze({
+  cornerCurv: 1 / 600, cornerJoin: 20, cornerMinTurnDeg: 20,
+  effectiveRatio: 0.25, apexRatio: 0.6, apexMargin: 4, fastApexMax: 60,
+  entry: { base: 20, perDeg: 0.2, min: 30, max: 60, before: 0.75 },
+  exit: { base: 30, perDeg: 0.3, min: 40, max: 80, after: 0.75 },
+  width: 1.0, slowWidth: 1.2, slowRadius: 60, taper: 3, joinGap: 10, finishClear: 6,
+});
 
 // 도로 단면 (옆 방향, 왼쪽 → 오른쪽). 겹치는 면이 없도록 도로 폭 hw 안을 나눈다:
 //   −hw | 경계선 | (연석) | 아스팔트 | (연석) | 경계선 | +hw
@@ -89,41 +109,128 @@ export function roadProfile(track, plan, i) {
   return { edgeL: -hw, lineL: -hw + L, curbL: -hw + L + plan.left[i], curbR: hw - L - plan.right[i], lineR: hw - L, edgeR: hw };
 }
 
-// 연석 계획: 코스 곡률(js/sim/track.js curvature, ±10m 평균)로 급한 코너를 찾고 그 안쪽에 둔다.
-// 곡률 + = 오른쪽 회전(안쪽 = 오른쪽 +lateral), − = 왼쪽 회전(안쪽 = 왼쪽).
+// 코스 곡률(js/sim/track.js curvature, ±10m 평균)로 코너를 찾는다. 곡률 + = 오른쪽 회전.
+// 결과: [{ id, dir: 'right'|'left', from, to (점 번호, to 는 from 보다 클 수 있음 = 한 바퀴 넘김), turnDeg, minRadius,
+//          turnIn, turnOut (유효 코너 시작·끝), apexFrom, apexTo }]
+export function findCorners(track) {
+  const n = track.count, ds = track.length / n, C = CURBS;
+  const sgn = (i) => { const k = track.curvature[((i % n) + n) % n]; return Math.abs(k) > C.cornerCurv ? Math.sign(k) : 0; };
+  let base = 0;
+  while (base < n && sgn(base) !== 0) base++;
+  const raw = [];
+  for (let i = base + 1; i <= base + n;) {
+    const g = sgn(i);
+    if (!g) { i++; continue; }
+    const from = i;
+    while (i <= base + n && sgn(i) === g) i++;
+    raw.push({ g, from, to: i - 1 });
+  }
+  const joinPts = Math.round(C.cornerJoin / ds), regions = [];
+  for (const r of raw) {
+    const last = regions[regions.length - 1];
+    if (last && last.g === r.g && r.from - last.to - 1 < joinPts) last.to = r.to; else regions.push({ ...r });
+  }
+  const corners = [];
+  for (const r of regions) {
+    let turn = 0, kMax = 0, at = r.from;
+    for (let q = r.from; q <= r.to; q++) { const k = track.curvature[q % n] * r.g; turn += k * ds; if (k > kMax) { kMax = k; at = q; } }
+    const turnDeg = (turn * 180) / Math.PI;
+    if (turnDeg < C.cornerMinTurnDeg) continue;
+    // 최대 곡률 지점에서 앞뒤로, 곡률이 최대의 ratio 이상인 동안 넓힌 구간
+    const span = (ratio) => {
+      let a = at, b = at;
+      while (a > r.from && track.curvature[(a - 1) % n] * r.g >= kMax * ratio) a--;
+      while (b < r.to && track.curvature[(b + 1) % n] * r.g >= kMax * ratio) b++;
+      return [a, b];
+    };
+    const [turnIn, turnOut] = span(C.effectiveRatio);
+    let [a, b] = span(C.apexRatio);
+    const minRadius = 1 / kMax;
+    const cap = Math.round(C.fastApexMax / ds);
+    if (minRadius >= C.slowRadius && b - a + 1 > cap) {
+      // 회전각 절반 지점(유효 구간 안)을 가운데로 cap 칸
+      let acc = 0, half = 0, mid = a;
+      for (let q = turnIn; q <= turnOut; q++) half += track.curvature[q % n] * r.g * ds;
+      for (let q = turnIn; q <= turnOut; q++) { acc += track.curvature[q % n] * r.g * ds; if (acc >= half / 2) { mid = q; break; } }
+      a = Math.max(turnIn, mid - Math.floor(cap / 2)); b = Math.min(turnOut, a + cap - 1); a = Math.max(turnIn, b - cap + 1);
+    }
+    corners.push({ dir: r.g > 0 ? 'right' : 'left', from: r.from, to: r.to, turnDeg, minRadius, turnIn, turnOut, apexFrom: a, apexTo: b });
+  }
+  corners.sort((p, q) => (p.from % n) - (q.from % n));
+  return corners.map((c, k) => ({ id: `T${k + 1}`, ...c }));
+}
+
+// 연석 계획: 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥). 같은 쪽에서 겹치거나 가까우면 하나로 잇는다.
+// 결과: { left, right (점마다 연석 폭 m), runs: [{ side, from, length, s, sEnd, width, minRadius, parts: [{ corner, role }] }], corners }
+// role: 'entry' 진입 · 'apex' 정점 · 'exit' 탈출. side: 'right' = 진행 방향 오른쪽(+lateral)
 export function curbPlan(track) {
-  const n = track.count, kMin = 1 / MARKINGS.curbRadius, M = MARKINGS.curbMargin, W = MARKINGS.curbWidth;
-  const left = new Float64Array(n), right = new Float64Array(n);
-  const runs = [];
-  for (const side of [1, -1]) {
-    const on = (i) => side * track.curvature[((i % n) + n) % n] > kMin;
-    // 시작점: 코너가 아닌 점 다음부터 한 바퀴 (순환 구간을 한 번에 잡기 위해)
-    let base = 0;
-    while (base < n && on(base)) base++;
-    if (base === n) continue; // 코스 전체가 코너인 경우 없음
-    let i = base + 1;
-    const found = [];
-    while (i <= base + n) {
-      if (on(i)) { const from = i; while (i <= base + n && on(i)) i++; found.push({ from, to: i - 1 }); } else i++;
-    }
-    // 늘린 뒤 겹치거나 맞닿는 구간은 합친다
-    const merged = [];
-    for (const r of found.map((r) => ({ from: r.from - M, to: r.to + M }))) {
-      const last = merged[merged.length - 1];
-      if (last && r.from <= last.to + 1) last.to = Math.max(last.to, r.to); else merged.push({ ...r });
-    }
-    for (const r of merged) {
-      const width = side > 0 ? right : left;
-      let minR = Infinity;
-      for (let q = r.from; q <= r.to; q++) {
-        const k = ((q % n) + n) % n;
-        width[k] = q === r.from || q === r.to ? 0 : W; // 양 끝은 폭 0 → 쐐기 모양으로 자연스럽게 시작·끝
-        if (Math.abs(track.curvature[k])) minR = Math.min(minR, 1 / Math.abs(track.curvature[k]));
-      }
-      runs.push({ side: side > 0 ? 'right' : 'left', from: ((r.from % n) + n) % n, length: r.to - r.from + 1, s: track.cum[((r.from % n) + n) % n], minRadius: minR });
+  const n = track.count, ds = track.length / n, C = CURBS;
+  const corners = findCorners(track);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const pieces = [];
+  for (const c of corners) {
+    const inside = c.dir, outside = c.dir === 'right' ? 'left' : 'right';
+    const slow = c.minRadius < C.slowRadius;
+    const m = Math.round(C.apexMargin / ds);
+    pieces.push({ side: inside, from: c.apexFrom - m, to: c.apexTo + m, width: slow ? C.slowWidth : C.width, corner: c.id, role: 'apex', minRadius: c.minRadius });
+    const le = Math.round(clamp(C.entry.base + C.entry.perDeg * c.turnDeg, C.entry.min, C.entry.max) / ds);
+    const eFrom = c.turnIn - Math.round(le * C.entry.before);
+    pieces.push({ side: outside, from: eFrom, to: eFrom + le, width: C.width, corner: c.id, role: 'entry', minRadius: c.minRadius });
+    const lx = Math.round(clamp(C.exit.base + C.exit.perDeg * c.turnDeg, C.exit.min, C.exit.max) / ds);
+    const xTo = c.turnOut + Math.round(lx * C.exit.after);
+    pieces.push({ side: outside, from: xTo - lx, to: xTo, width: C.width, corner: c.id, role: 'exit', minRadius: c.minRadius });
+  }
+  // 결승선 앞뒤는 비운다: 점 번호 기준 [n − clear, n + 3m + clear) 와 겹치는 부분을 잘라낸다
+  const clr = Math.round(C.finishClear / ds), finTo = Math.round(3 / ds) + clr;
+  for (const p of pieces) {
+    for (const shift of [-n, 0, n]) {
+      const a = shift - clr, b = shift + finTo; // 금지 구간 [a, b]
+      if (p.to < a || p.from > b) continue;
+      if (p.from >= a) p.from = b + 1; else p.to = a - 1;
     }
   }
-  return { left, right, runs };
+  const left = new Float64Array(n), right = new Float64Array(n);
+  const runs = [];
+  const gap = Math.round(C.joinGap / ds);
+  for (const side of ['right', 'left']) {
+    const merged = joinCurbPieces(pieces.filter((p) => p.side === side && p.to - p.from >= 2), n, gap);
+    const width = side === 'right' ? right : left;
+    for (const r of merged) {
+      const len = r.to - r.from + 1;
+      for (let q = 0; q < len; q++) {
+        const k = (((r.from + q) % n) + n) % n;
+        const t = Math.min(1, q / C.taper, (len - 1 - q) / C.taper); // 양 끝 taper 칸에 걸쳐 0 → 폭
+        width[k] = Math.max(width[k], r.width * t);
+      }
+      const from = ((r.from % n) + n) % n;
+      runs.push({ side, from, length: len, s: track.cum[from], sEnd: track.cum[from] + (len - 1) * ds, width: r.width, minRadius: r.minRadius, parts: r.parts });
+    }
+  }
+  runs.sort((p, q) => p.from - q.from);
+  return { left, right, runs, corners };
+}
+
+// 같은 쪽 연석 조각을 잇는다: 겹치거나 틈이 gap 칸 미만이면 하나로 (폭은 큰 쪽, 용도 목록은 합침). 한 바퀴 넘김도 처리.
+// 조각: { from, to (점 번호, 음수·n 이상 가능), width, minRadius, corner, role } → [{ from, to, width, minRadius, parts }]
+export function joinCurbPieces(pieces, n, gap) {
+  const list = pieces.map((p) => ({ ...p })).sort((p, q) => p.from - q.from);
+  const merged = [];
+  for (const p of list) {
+    const last = merged[merged.length - 1];
+    if (last && p.from - last.to - 1 < gap) {
+      last.to = Math.max(last.to, p.to); last.width = Math.max(last.width, p.width);
+      last.minRadius = Math.min(last.minRadius, p.minRadius); last.parts.push({ corner: p.corner, role: p.role });
+    } else merged.push({ from: p.from, to: p.to, width: p.width, minRadius: p.minRadius, parts: [{ corner: p.corner, role: p.role }] });
+  }
+  // 마지막 구간이 한 바퀴를 넘어 첫 구간과 이어지는지 확인
+  if (merged.length > 1) {
+    const first = merged[0], last = merged[merged.length - 1];
+    if (first.from + n - last.to - 1 < gap) {
+      last.to = Math.max(last.to, first.to + n); last.width = Math.max(last.width, first.width);
+      last.minRadius = Math.min(last.minRadius, first.minRadius); last.parts.push(...first.parts); merged.shift();
+    }
+  }
+  return merged;
 }
 
 // 코스 3D 형상 전체. 층마다 따로 돌려준다 (재질을 나중에 바꾸기 쉽게):
