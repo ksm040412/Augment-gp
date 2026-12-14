@@ -1,0 +1,202 @@
+// 3D-0 호환성 시험 화면의 흐름 (PRD 14쪽). 주소: ?view=3d
+// 순서: WebGL 2 확인 → (되면) Three.js 장면 파일 불러오기 → 장면 만들기 → 그리기 반복.
+// 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
+// 기존 2D 게임과 경기 계산은 건드리지 않는다.
+import { VERSION, VIEW3D_LABEL } from '../version.js';
+
+const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
+const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
+const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// WebGL 2 가능 여부만 먼저 본다 (안 되면 Three.js 2MB를 내려받지 않는다)
+function probeWebGL() {
+  const out = { webgl2: false, webgl1: false, gpu: null };
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2');
+    if (gl) {
+      out.webgl2 = true;
+      try {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        out.gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      } catch { out.gpu = null; }
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext(); // 시험용 캔버스는 바로 돌려준다 (Safari 동시 컨텍스트 수 제한)
+    } else {
+      out.webgl1 = !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
+    }
+  } catch { /* 확인 자체가 실패해도 아래에서 '사용 불가'로 안내 */ }
+  return out;
+}
+
+export async function startView3d() {
+  document.body.dataset.mode = 'view3d';
+  document.title = `증강 GP · ${VIEW3D_LABEL}`;
+
+  const canvas = el('canvas', { id: 'view3d-canvas' });
+  canvas.setAttribute('aria-label', '3D 호환성 시험 장면');
+  const back = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
+  const info = el('pre', { id: 'view3d-info' });
+  const msgTitle = el('p', { className: 'title' });
+  const msgBody = el('p');
+  const msgDetail = el('p', { className: 'detail' });
+  const msgBack = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
+  const retry = el('button', { type: 'button', textContent: '다시 시도' });
+  const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
+  const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
+  msg.setAttribute('role', 'alert');
+  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-top' }, back), info, msg);
+  document.body.append(root);
+  retry.addEventListener('click', () => location.reload());
+
+  const st = {
+    status: 'checking', reason: null, detail: null, webgl2: null, webgl1: null, gpu: null, revision: null,
+    frames: 0, fps: 0, firstFrameMs: null, threeLoadMs: null, lost: 0, restored: 0,
+  };
+  let scene = null;
+  let stats = null;
+  window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
+    snapshot: () => ({
+      version: VERSION, label: VIEW3D_LABEL, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent,
+      cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
+      canvasW: canvas.width, canvasH: canvas.height, ...(stats || {}),
+    }),
+  });
+
+  function showMsg(title, body, detail, { canResume = false, canRetry = true } = {}) {
+    msgTitle.textContent = title;
+    msgBody.textContent = body;
+    msgDetail.textContent = detail || '';
+    resume.hidden = !canResume;
+    resume.disabled = true;
+    retry.hidden = !canRetry;
+    msg.hidden = false;
+    renderInfo();
+  }
+  function fail(reason, title, body, detail) {
+    st.status = 'failed';
+    st.reason = reason;
+    st.detail = detail || null;
+    canvas.hidden = true;
+    showMsg(title, body, detail);
+  }
+
+  function renderInfo() {
+    const s = stats || {};
+    const yes = (v) => (v === null ? '미확인' : v ? '사용 가능' : '사용 불가');
+    const stateText = { checking: '확인 중', loading: 'Three.js 불러오는 중', running: '실행 중', hidden: '탭 숨김(그리기 멈춤)', lost: '화면 꺼짐(복구 대기)', failed: '실행 불가' }[st.status];
+    info.textContent = [
+      `v${VERSION} · ${VIEW3D_LABEL}`,
+      `상태: ${stateText}`,
+      `WebGL 2: ${yes(st.webgl2)}${st.webgl2 === false ? ` (WebGL 1: ${yes(st.webgl1)})` : ''}`,
+      `Three.js: ${st.revision ? `r${st.revision}` : '미확인'}`,
+      `GPU: ${st.gpu || '미확인'}`,
+      `FPS: ${st.status === 'running' ? st.fps : '-'}`,
+      `화면: ${window.innerWidth}×${window.innerHeight} (CSS px)`,
+      `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
+      `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
+      `첫 화면: ${st.firstFrameMs === null ? '미확인' : `${Math.round(st.firstFrameMs)} ms`} (Three.js 불러오기 ${st.threeLoadMs === null ? '미확인' : `${Math.round(st.threeLoadMs)} ms`})`,
+    ].join('\n');
+  }
+
+  // 1) WebGL 2 확인
+  const probe = probeWebGL();
+  Object.assign(st, probe);
+  if (!probe.webgl2) {
+    fail('no-webgl2', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.',
+      probe.webgl1
+        ? '원인: 이 브라우저는 WebGL 2를 지원하지 않습니다(WebGL 1만 가능). 브라우저를 최신 버전으로 바꿔 보세요.'
+        : '원인: WebGL이 꺼져 있거나 지원되지 않습니다. PC라면 브라우저 설정에서 "그래픽 가속 사용"이 켜져 있는지 확인해 주세요.');
+    return;
+  }
+
+  // 2) Three.js 장면 파일 불러오기
+  st.status = 'loading';
+  renderInfo();
+  let mod;
+  const t0 = performance.now();
+  try {
+    mod = await import('../render/3d/test-scene.js');
+  } catch (e) {
+    fail('module', '3D 화면 파일을 불러오지 못했습니다.', '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: ${e && e.message ? e.message : e}`);
+    return;
+  }
+  st.threeLoadMs = performance.now() - t0;
+
+  // 3) 장면 만들기
+  try {
+    scene = mod.createTestScene(canvas, { maxDpr: MAX_DPR });
+  } catch (e) {
+    fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
+    return;
+  }
+  st.revision = scene.revision;
+
+  const resize = () => { scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1); stats = scene.stats(); renderInfo(); };
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  resize();
+
+  // 4) 그리기 반복. 탭이 숨겨지거나 화면이 꺼지면 멈추고, 돌아오면 밀린 시간 없이 이어 간다
+  let raf = 0;
+  let last = 0;
+  let fpsCount = 0;
+  let fpsStart = 0;
+  let infoAt = 0;
+  function loop(now) {
+    raf = 0;
+    if (st.status !== 'running') return;
+    const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
+    last = now;
+    scene.frame(dt);
+    st.frames += 1;
+    if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
+    fpsCount += 1;
+    if (now - fpsStart >= 1000) { st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now; }
+    if (now - infoAt >= STATUS_EVERY_MS) { stats = scene.stats(); renderInfo(); infoAt = now; }
+    raf = requestAnimationFrame(loop);
+  }
+  function run() {
+    st.status = 'running';
+    last = 0;
+    fpsCount = 0;
+    fpsStart = performance.now();
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+  function stop(status) {
+    st.status = status;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    renderInfo();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (st.status === 'running') stop('hidden'); }
+    else if (st.status === 'hidden') run();
+  });
+
+  // WebGL 화면이 꺼지면(그래픽 메모리 부족 등) 멈추고, 복구된 뒤 사용자가 직접 다시 시작한다 (PRD 14쪽)
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    st.lost += 1;
+    stop('lost');
+    showMsg('3D 화면이 잠시 꺼졌습니다.', '그래픽 메모리가 부족하거나 다른 앱이 화면을 썼을 수 있습니다. 복구되면 ▶ 다시 그리기를 누르세요.',
+      '복구되지 않으면 다시 시도(새로고침)하거나 2D 화면으로 돌아가세요.', { canResume: true });
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    st.restored += 1;
+    resume.disabled = false;
+  });
+  resume.addEventListener('click', () => {
+    if (st.status !== 'lost' || resume.disabled) return;
+    msg.hidden = true;
+    resize();
+    if (!document.hidden) run(); else st.status = 'hidden';
+  });
+
+  if (document.hidden) st.status = 'hidden';
+  else run();
+  renderInfo();
+}

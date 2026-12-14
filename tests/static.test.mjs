@@ -11,6 +11,8 @@ function walk(dir) {
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 }
+// vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
+// 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
 const shipped = ['index.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 

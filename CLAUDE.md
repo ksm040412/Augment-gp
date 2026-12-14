@@ -22,6 +22,8 @@
   - 기존 Canvas 2D 화면은 비교·디버깅용으로 남긴다. 대체 화면이 열리는 것만으로 3D 통과로 보지 않는다 (PRD 14쪽).
 - 모든 경로는 상대 경로(`./js/...`)로 쓴다. GitHub Pages 하위 경로(`/Augment-gp/`)에서 열린다.
 - 외부 주소(http, https, CDN)를 배포 파일에 넣지 않는다. `tests/static.test.mjs`가 검사한다.
+  - 예외: `vendor/three/`(Three.js 원본, 주석 속 설명 주소만 있음)는 글자 검사에서 빼고, `tests/stage3d-0.test.mjs`가 sha256 고정값을, `tests/view3d.check.mjs`가 실제 외부 요청 0건을 검사한다. vendor 파일은 고치지 않는다.
+- 첫 진입 파일은 `js/boot.js`다. `?view=3d`일 때만 3D 파일을 동적으로 불러온다. 기본 2D 화면이 Three.js를 내려받지 않게 유지한다.
 - 브라우저 저장 키는 반드시 `augment-gp.`로 시작한다. 같은 github.io 주소의 다른 게임과 저장 공간을 함께 쓰기 때문이다. 다른 키를 읽거나 지우지 않는다. `localStorage.clear()`는 금지다.
 
 ## 공통 구조 (PRD 11쪽, 0단계부터 적용)
@@ -74,9 +76,9 @@
 | 명령 | 내용 |
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
-| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호). playwright가 있는 환경에서 실행 |
+| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 시험 `?view=3d`). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `npm run check:prd` | PDF(v1.4)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
-| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면) |
+| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-0 호환성 시험) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다.
