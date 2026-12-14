@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, BASE } from '../tools/serve.mjs';
 import { decodePng } from './helpers/png.mjs';
-import { buildTrack, poseAt } from '../js/sim/track.js';
+import { buildTrack, poseAt, project } from '../js/sim/track.js';
 import { PALETTE } from '../js/render/3d/harbor-palette.js';
 import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL, finishLine, BOARD } from '../js/render/3d/track-geometry.js';
 import { brakeBoardPoints } from '../js/render/track-view.js';
@@ -466,8 +466,13 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
       && r.fc.length === 3 && r.fc[0] === r.fa && r.fc[1] === r.fa + 1 && r.fc[2] === r.fa + 2 && r.nc.every((n) => n === 1);
     check('검사용 probe 동시 요청: 앞 요청이 사라지지 않고 3개 모두 끝남 (같은 프레임 2개는 같은 프레임 번호, 연속 3프레임은 +1씩, 각자 자기 지점)', ok, JSON.stringify(r));
   }
-  // 결승선 연속 프레임 (Codex 검토 보완, 2026-12-14): 순회를 결승선 45m 앞에서 다시 움직이게 하고, 그 순간부터 이어지는 프레임을
-  // 빠짐없이 같은 프레임 읽기로 모은다. 프레임마다 화면에 충분히 크게 보이는 칸(가로·세로 6px 이상, 고정 거리 검사와 같은 기준)의 가운데 색이 계획과 같아야 한다.
+  // 결승선 접근·통과 연속 프레임 (Codex 검토 보완 2차, 2026-12-14): 실행 환경 FPS 와 무관하게 같은 구간을 본다.
+  //  - 한 번 지나가기(pass): 순회를 결승선 45m 앞(카메라는 61m 앞)에서 다시 움직이게 하고, 순회가 65m 를 움직일 때까지
+  //    (= 카메라가 결승선을 지난 뒤까지) 이어지는 프레임을 빠짐없이 같은 프레임 읽기로 모은다. 프레임 수가 아니라 거리로 멈춘다.
+  //  - 프레임마다 화면에 가로·세로 6px 이상으로 보이는 칸(고정 거리 검사와 같은 기준)의 가운데 색이 계획과 같아야 한다.
+  //  - 칸이 보인 프레임(유효 프레임)이 20장(제안, 낮추지 않음)이 될 때까지 시작 위치를 0.6m씩 바꿔 다시 지나간다 (최대 10번).
+  //  - 결과를 나눠 센다: 렌더링 오류(색 틀림) / 프레임 누락(번호 끊김) / 구간 미달(접근 전부터 통과 뒤까지 못 봄) / 표본 부족(10번 뒤에도 20장 미만) / 시간 초과.
+  //  - 조건: 실제 FPS, 그리고 순회 이동을 프레임마다 고정 시간으로 바꾼 저FPS(15)·30·60·120FPS 흉내 (setTourStep, 검사 전용).
   {
     await goView('tour');
     const wasOpen = (await snap(page)).infoOpen;
@@ -476,46 +481,78 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const hw2 = FIN.cellWidth / 2, hd = FIN.cellDepth / 2;
     const world = FIN.cells.flatMap((c) => [{ x: c.x, y: c.y }, { x: c.x - nx * hw2, y: c.y - ny * hw2, read: false }, { x: c.x + nx * hw2, y: c.y + ny * hw2, read: false },
       { x: c.x - ax * hd, y: c.y - ay * hd, read: false }, { x: c.x + ax * hd, y: c.y + ay * hd, read: false }]);
-    const FRAMES = 120; // 제안: 표시용 순회 40m/s 라 20FPS 에서도 6초·120m → 결승선 접근부터 통과 뒤까지 들어간다
-    // 한 번 지날 때 칸이 크게 보이는 구간은 약 15m 라 느린 환경(프레임당 1.6m)에서는 10장 안팎이다.
-    // 기준을 낮추지 않고, 접근·통과를 3번 반복해 프레임이 서로 다른 위치에 떨어지게 한다 (프레임은 매번 빠짐없이 이어서 읽음).
-    const runs = [];
-    for (const start of [track.length - 45, track.length - 44.4, track.length - 43.8]) {
-      await page.evaluate((s) => window.__agp3d.holdTour(s), start);
-      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - start) < 1e-6, 5000);
-      // 정지 해제와 요청을 같은 순간에 보낸다 → 움직이기 시작한 첫 프레임부터 읽힌다
-      runs.push(await page.evaluate(({ world, n }) => { window.__agp3d.holdTour(null); return window.__agp3d.probe({ frames: n, world }); }, { world, n: FRAMES }));
-    }
-    if (wasOpen) await page.click('#view3d-info-toggle');
-    const { width: W, height: H } = page.viewportSize(); // 3D 캔버스는 화면 전체 (고정 거리 검사의 스크린샷 크기와 같은 기준)
+    // 기준값 (제안): 시작 45m 앞, 이동 65m(카메라 16m 뒤 → 카메라가 결승선을 2m 이상 지남), 유효 20장, 최대 10번,
+    // 한 번 지나가기 최대 1200프레임·30초, 조건 하나 최대 120초 (무한 대기 방지)
+    const START = -45, TRAVEL = 65, NEED = 20, MAX_PASSES = 10, PASS_FRAMES = 1200, PASS_MS = 30000, COND_MS = 120000;
+    const { width: W, height: H } = page.viewportSize(); // 3D 캔버스는 화면 전체
     const px = (a, b) => Math.hypot((a.u - b.u) * W, (a.v - b.v) * H);
-    const sOf = (t) => (t > track.length / 2 ? t - track.length : t); // 결승선 기준 앞(−)·뒤(+)
-    let judgedFrames = 0, judgedCells = 0;
-    const wrong = [], per = [];
-    let runsOk = true;
-    for (const frames of runs) {
-      let gaps = 0, minS = Infinity, maxS = -Infinity, jf = 0, jMin = Infinity, jMax = -Infinity;
-      frames.forEach((f, k) => {
-        if (k > 0 && f.frame !== frames[k - 1].frame + 1) gaps++;
-        const s0 = sOf(f.tourS); minS = Math.min(minS, s0); maxS = Math.max(maxS, s0);
+    const signed = (t) => (t > track.length / 2 ? t - track.length : t); // 결승선 기준 앞(−)·뒤(+)
+    async function onePass(start) {
+      const s0 = ((start % track.length) + track.length) % track.length;
+      await page.evaluate((s) => window.__agp3d.holdTour(s), s0);
+      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - s0) < 1e-6, 5000);
+      // 정지 해제와 요청을 같은 순간에 보낸다 → 움직이기 시작한 첫 프레임부터 읽힌다
+      const r = await page.evaluate(async ({ world, n, travel, ms }) => {
+        window.__agp3d.holdTour(null);
+        const p = window.__agp3d.probe({ frames: n, travel, world });
+        const out = await Promise.race([p, new Promise((res) => setTimeout(() => res(null), ms))]);
+        if (!out) return { timeout: true };
+        return { timeout: false, stop: out.stop, frames: out.map((f) => ({ frame: f.frame, tourS: f.tourS, camera: f.camera, world: f.world })) };
+      }, { world, n: PASS_FRAMES, travel: TRAVEL, ms: PASS_MS });
+      if (r.timeout) return { timeout: true };
+      let gaps = 0, valid = 0, cells = 0;
+      const wrong = [];
+      r.frames.forEach((f, k) => {
+        if (k > 0 && f.frame !== r.frames[k - 1].frame + 1) gaps++;
         let j = 0;
         FIN.cells.forEach((c, i) => {
-          const [m, l, r, fr, bk] = f.world.slice(5 * i, 5 * i + 5);
-          if (![m, l, r, fr, bk].every((q) => q.inFront) || !inView(m) || !m.rgb || px(l, r) < 6 || px(fr, bk) < 6) return;
+          const [m, l, rr, fr, bk] = f.world.slice(5 * i, 5 * i + 5);
+          if (![m, l, rr, fr, bk].every((q) => q.inFront) || !inView(m) || !m.rgb || px(l, rr) < 6 || px(fr, bk) < 6) return;
           j++;
           const got = kind(...m.rgb), want = c.dark ? 'finishBlack' : 'line';
           if (got !== want) wrong.push(`${f.frame}:${c.row},${c.col}:${got}`);
         });
-        if (j) { jf++; judgedCells += j; jMin = Math.min(jMin, s0); jMax = Math.max(jMax, s0); }
+        if (j) { valid++; cells += j; }
       });
-      judgedFrames += jf;
-      if (!(frames.length === FRAMES && gaps === 0 && minS <= -30 && maxS > 0)) runsOk = false;
-      per.push(`${frames.length}장·끊김 ${gaps}·순회 ${minS.toFixed(1)}→${maxS.toFixed(1)}m·칸 보인 ${jf}장(${jMin.toFixed(1)}~${jMax.toFixed(1)}m)`);
+      const first = r.frames[0], last = r.frames[r.frames.length - 1];
+      const camFirst = signed(project(track, first.camera.x, first.camera.y).s), camLast = signed(project(track, last.camera.x, last.camera.y).s);
+      // 구간: 첫 프레임은 접근 전(순회 30m 이상 앞), 마지막 프레임은 카메라가 결승선을 지난 뒤, 거리로 멈춤
+      const covered = r.stop === 'travel' && signed(first.tourS) <= -30 && camLast > 0;
+      return { timeout: false, frames: r.frames.length, gaps, valid, cells, wrong, covered, camFirst, camLast, stop: r.stop, step: r.frames.length > 1 ? TRAVEL / (r.frames.length - 1) : 0 };
     }
-    const detail = `${per.join(' / ')}; 칸 보인 프레임 합계 ${judgedFrames}장, 판정 칸 ${judgedCells}개, 틀림 ${wrong.length}${wrong.length ? ` (${wrong.slice(0, 4).join(' ')})` : ''}`;
-    // 기준(제안): 3번 모두 120장이 이어진 프레임이고 결승선 30m 앞 전부터 지난 뒤까지 움직임, 칸이 보인 프레임 합계 20장 이상, 틀림 0
-    check('결승선 접근·통과 연속 프레임 (3번): 매번 이어지는 120프레임을 같은 프레임 읽기, 보이는 결승선 칸 색이 매 프레임 계획과 같음 (깜빡임·겹침 없음)',
-      runsOk && judgedFrames >= 20 && wrong.length === 0, detail);
+    async function condition(label, dt, maxPasses = MAX_PASSES) {
+      await page.evaluate((dt) => window.__agp3d.setTourStep(dt), dt);
+      const t0 = Date.now(), res = { label, passes: 0, valid: 0, cells: 0, wrong: [], gaps: 0, notCovered: 0, timeouts: 0, frames: 0, step: 0 };
+      while (res.valid < NEED && res.passes < maxPasses && Date.now() - t0 < COND_MS) {
+        const r = await onePass(START + 0.6 * res.passes);
+        res.passes++;
+        if (r.timeout) { res.timeouts++; continue; }
+        res.valid += r.valid; res.cells += r.cells; res.wrong.push(...r.wrong); res.gaps += r.gaps; res.frames += r.frames;
+        if (!r.covered) res.notCovered++;
+        res.step = Math.max(res.step, r.step);
+        res.last = r;
+      }
+      await page.evaluate(() => window.__agp3d.setTourStep(null));
+      res.shortage = res.valid < NEED;
+      return res;
+    }
+    const conds = [['실제 FPS', null], ['저FPS(15) 흉내', 1 / 15], ['30FPS 흉내', 1 / 30], ['60FPS 흉내', 1 / 60], ['120FPS 흉내', 1 / 120]];
+    for (const [label, dt] of conds) {
+      const r = await condition(label, dt);
+      const kinds = [r.wrong.length && `렌더링 오류 ${r.wrong.length}칸 (${r.wrong.slice(0, 3).join(' ')})`, r.gaps && `프레임 누락 ${r.gaps}`, r.notCovered && `구간 미달 ${r.notCovered}번`,
+        r.shortage && `표본 부족 (유효 ${r.valid}장 < ${NEED})`, r.timeouts && `시간 초과 ${r.timeouts}번`].filter(Boolean);
+      const detail = `${r.passes}번 지나감, 프레임 ${r.frames}장(프레임당 약 ${r.step.toFixed(2)}m), 유효 ${r.valid}장, 판정 칸 ${r.cells}개`
+        + (r.last ? `, 카메라 ${r.last.camFirst.toFixed(1)}m → ${r.last.camLast.toFixed(1)}m` : '') + (kinds.length ? ` — ${kinds.join(' / ')}` : ', 문제 없음');
+      check(`결승선 접근·통과 연속 프레임 [${label}]: 접근 전부터 통과 뒤까지 빠짐없이, 유효 프레임 ${NEED}장 이상, 칸 색 틀림 0`,
+        r.wrong.length === 0 && r.gaps === 0 && r.notCovered === 0 && r.timeouts === 0 && !r.shortage, detail);
+    }
+    // 분류 대조: 저FPS 에서 1번만 지나가게 하면 유효 프레임이 모자라야 하고, 그것이 '렌더링 오류'가 아니라 '표본 부족'으로만 나뉘어야 한다
+    {
+      const r = await condition('대조', 1 / 15, 1);
+      check('결승선 연속 프레임 분류 대조: 저FPS 1번만 지나가면 표본 부족으로 분류 (렌더링 오류·프레임 누락·구간 미달 0)',
+        r.passes === 1 && r.shortage && r.valid > 0 && r.wrong.length === 0 && r.gaps === 0 && r.notCovered === 0 && r.timeouts === 0, `유효 ${r.valid}장 (기준 ${NEED}장), 판정 칸 ${r.cells}개, 틀림 ${r.wrong.length}`);
+    }
+    if (wasOpen) await page.click('#view3d-info-toggle');
   }
   // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
   //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).

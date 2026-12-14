@@ -104,6 +104,7 @@ export async function startView3d() {
     holdTour: (s) => (scene && scene.holdTour ? scene.holdTour(s) : null),
     // 검사용: 다음 프레임에서 카메라·투영·픽셀을 한 번에 읽기 (자동 검사 전용, 평소에는 호출되지 않음)
     probe: (spec) => (scene && scene.requestProbe ? scene.requestProbe(spec) : null),
+    setTourStep: (dt) => (scene && scene.setTourStep ? scene.setTourStep(dt) : null),
   });
 
   setInfoOpen(infoOpen);
