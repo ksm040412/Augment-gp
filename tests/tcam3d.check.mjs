@@ -111,6 +111,15 @@ try {
       `왼쪽 ${wp[0].u.toFixed(3)},${wp[0].v.toFixed(3)} ${wl} / 오른쪽 ${wp[1].u.toFixed(3)},${wp[1].v.toFixed(3)} ${wr}`);
     const noseL = pk.at(wp[2].u, wp[2].v), noseR = pk.at(wp[3].u, wp[3].v);
     check(`${tag} 흰 노즈가 헤일로 기둥 좌우로 보임`, inFrame(wp[2]) && inFrame(wp[3]) && noseL.every((c) => c > 190) && noseR.every((c) => c > 190), `왼 rgb ${noseL.join(',')} / 오 rgb ${noseR.join(',')}`);
+    // 노즈 끝 부근 좌우 가시성 (Codex 3D-2 검토 권고). T-Cam 에서 노즈 끝 한가운데는 헤일로 가운데 기둥 뒤에 있다(지금 디자인·카메라 그대로).
+    // 그래서 끝 바로 뒤(2.05m, 끝 2.30m) 노즈 윗면을 기둥 좌우에서 보고(흰색), 끝 앞 1.2m 바닥 좌우가 도로색인지 본다
+    // → 노즈 끝이 좌우 모두 보이고 그 앞 도로와 구분된다. 앞날개(높이 0.06~0.13m)는 이 카메라 높이에서 차체에 가려 대상에서 뺀다
+    const tip = await projW(page, [carToWorld(pose, [2.05, noseTop(2.05) - 0.005, -0.09]), carToWorld(pose, [2.05, noseTop(2.05) - 0.005, 0.09]),
+      carToWorld(pose, [3.5, 0, -0.3]), carToWorld(pose, [3.5, 0, 0.3])]);
+    const tipC = tip.slice(0, 2).map((p) => pk.at(p.u, p.v)), tipK = tip.slice(2).map((p) => pk.kindAt(p.u, p.v));
+    check(`${tag} 노즈 끝 부근 좌우가 보임 (끝 0.25m 뒤 윗면이 기둥 좌우 모두 흰색, 끝 앞 바닥 좌우 도로색, 좌우 순서 맞음)`,
+      tip.every(inFrame) && tipC.every((c) => c.every((v) => v > 190)) && tipK.every((k) => k === 'asphalt') && tip[0].u < 0.5 && tip[1].u > 0.5 && tip[2].u < 0.5 && tip[3].u > 0.5,
+      `끝 왼 rgb ${tipC[0].join(',')} (${Math.round((0.5 - tip[0].u) * W)}px) / 오 rgb ${tipC[1].join(',')} (${Math.round((tip[1].u - 0.5) * W)}px) · 앞 바닥 ${tipK.join(',')}`);
     // 차 색 비율과 앞쪽 도로: 지평선과 차 사이 중심선 위 3곳이 도로색 (노즈와 앞차 자리 사이에 도로가 보인다)
     const roadPts = await projW(page, [12, 20, 35].map((d) => { const p = poseAt(track, 300 + d); return { x: p.x, y: p.y, h: 0 }; }));
     const roadK = roadPts.map((p) => pk.kindAt(p.u, p.v));

@@ -131,7 +131,7 @@ export async function startView3d() {
       lapTimes: [...drive.session.lapTimes], reverseHold: drive.session.car.reverseHold,
       input: { ...input }, frameInput: drive.lastFrame ? { steer: drive.lastFrame.steer, throttle: drive.lastFrame.throttle, brake: drive.lastFrame.brake } : null,
       autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
-      alpha: q.alpha, steps: stepsTotal,
+      alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
