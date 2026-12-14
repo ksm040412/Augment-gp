@@ -62,6 +62,7 @@
   - iPad 1194×834·PC 1280×720 배치는 그대로다(검사로 확인).
   - 조향·가속·제동 버튼, 멀티터치와 물리는 바꾸지 않았다.
   - **남은 한계:** 667×280(매우 낮은 화면)은 공간이 부족해 작은 글씨 줄이 좌우 조작 버튼과 겹친다. 후속 작업으로 남긴다.
+- **PR:** #19 (작업 브랜치 → main). 커밋: `f612cb2`(P1), `c0055ba`(P2), `e2bc6b4`(문서). 병합은 사용자가 한다.
 - **바꾼 파일**
   - 코드: `css/main.css`, `js/ui/view3d.js`, `js/boot.js`, `js/render/layout.js`(새 파일), `js/render/drive-hud.js`, `js/render/start-lights.js`(검사용 그린 영역 반환 포함), `js/main.js`(검사용 `hudShown`), `js/version.js`(0.2.6)
   - 검사: `tests/view3d.check.mjs`(36→42개), `tests/mobile3d.check.mjs`(새 파일 123개), `tests/mobile2d.check.mjs`(새 파일 17개), `package.json`
