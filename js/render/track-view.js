@@ -98,6 +98,55 @@ export function drawSectionMarks(ctx, track, section) {
   ctx.restore();
 }
 
+// 1-3c 제동 거리판 (PRD 7쪽 하버 링). 헤어핀 시작점(cornerS) 앞 300·200·100m, 도로 양쪽 잔디 위.
+// 그림만 있고 주행 계산에는 영향이 없다.
+const BOARD_GAP = 3; // 도로 가장자리에서 떨어진 거리 m (제안)
+export function brakeBoardPoints(track, boards) {
+  if (!boards) return [];
+  const pts = [];
+  for (const dist of boards.distances) {
+    const p = poseAt(track, boards.cornerS - dist);
+    const off = track.hw[p.index] + BOARD_GAP;
+    const nx = -Math.sin(p.heading), ny = Math.cos(p.heading); // 진행 방향 오른쪽
+    for (const side of [1, -1]) pts.push({ dist, x: p.x + nx * off * side, y: p.y + ny * off * side, heading: p.heading });
+  }
+  return pts;
+}
+
+export function drawBrakeBoards(ctx, points) {
+  for (const b of points) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.heading);
+    ctx.fillStyle = '#f4f6f8';
+    ctx.fillRect(-1.2, -1.6, 2.4, 3.2);
+    ctx.fillStyle = '#d23a2e';
+    const n = Math.round(b.dist / 100); // 300m = 줄 3개
+    for (let i = 0; i < n; i++) ctx.fillRect(-1.0 + i * 0.75, -1.4, 0.45, 2.8);
+    ctx.restore();
+  }
+}
+
+// 거리 숫자는 화면 좌표로 똑바로 쓴다 (회전형 카메라에서도 읽히게). m: cameraMatrix 결과
+export function drawBrakeBoardLabels(ctx, points, m, width, height) {
+  const drawn = [];
+  ctx.save();
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const b of points) {
+    const x = m[0] * b.x + m[2] * b.y + m[4], y = m[1] * b.x + m[3] * b.y + m[5];
+    if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    ctx.fillStyle = 'rgba(12,22,34,0.75)';
+    ctx.fillRect(x - 16, y - 24, 32, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(b.dist), x, y - 16);
+    drawn.push({ dist: b.dist, x, y });
+  }
+  ctx.restore();
+  return drawn;
+}
+
 export function drawCar(ctx, car, color = '#e8533f') {
   const L = CAR_SIZE.length, W = CAR_SIZE.width;
   ctx.save();

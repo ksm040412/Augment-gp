@@ -16,8 +16,8 @@ import { createHairpinLog, updateHairpin, clearHairpinRuns } from './sim/hairpin
 import { recordsText, renderRecordsTable } from './ui/hairpin-records.js';
 import { deviceLabel } from './ui/device.js';
 import { drawHud } from './render/hud.js';
-import { createCamera, updateCamera, applyCamera, nextCameraMode, snapCamera, CAMERA_LABEL } from './render/camera.js';
-import { prepareTrackView, drawTrack, drawCar, drawSectionMarks } from './render/track-view.js';
+import { createCamera, updateCamera, applyCamera, cameraMatrix, nextCameraMode, snapCamera, CAMERA_LABEL } from './render/camera.js';
+import { prepareTrackView, drawTrack, drawCar, drawSectionMarks, brakeBoardPoints, drawBrakeBoards, drawBrakeBoardLabels } from './render/track-view.js';
 import { drawDriveHud } from './render/drive-hud.js';
 
 const PLAYER_CAR = 'car-0';
@@ -63,6 +63,8 @@ let trackView = null;
 let loadError = '';
 // 1-3 헤어핀 기록: 경기 쪽 측정(hairpinLog) + 화면 쪽 정보(기기·카메라·자동 가속)를 합친 목록
 let hairpinLog = null;
+let boardPoints = [];
+let boardLabels = [];           // 검사용: 지금 화면에 쓴 거리판 숫자           // 1-3c 제동 거리판 위치 (그림 전용)
 let hairpinMeta = null;         // 지금 달리는 구간의 시작 때 화면 설정
 const hairpinRecords = [];
 let hairpinFlash = null;        // 방금 끝난 기록 (화면에 잠시 표시)
@@ -224,6 +226,7 @@ async function loadTrack() {
     trackView = prepareTrackView(track);
     session = createSession(track, { carId: PLAYER_CAR });
     const hp = data.tracks[TRACK_ID].hairpin;
+    boardPoints = brakeBoardPoints(track, data.tracks[TRACK_ID].brakeBoards);
     if (hp) { hairpinLog = createHairpinLog(track, hp); document.getElementById('records-section').textContent = `${hp.name} ${hp.startS}~${hp.endS}m · ${DEVICE}`; }
     if (tuning !== TUNING_DEFAULT) setTuning(session, tuning); // 불러오기 전에 바꾼 값이 있으면 적용
   } catch (e) {
@@ -308,8 +311,10 @@ function drawDrive(now) {
   applyCamera(ctx, camera, w, h, dpr);
   drawTrack(ctx, session.track, trackView);
   if (hairpinLog) drawSectionMarks(ctx, session.track, hairpinLog.section);
+  drawBrakeBoards(ctx, boardPoints);
   drawCar(ctx, session.car);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  boardLabels = drawBrakeBoardLabels(ctx, boardPoints, cameraMatrix(camera, w, h), w, h);
   drawDriveHud(ctx, w, h, {
     ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused,
     camera: CAMERA_LABEL[camera.mode], autoAccel,
@@ -352,7 +357,7 @@ window.__agp = Object.freeze({
     loaded: !!session, loadError, drive: session ? sessionView(session) : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,
-    recordsOpen: !recordsEl.hidden, device: DEVICE,
+    recordsOpen: !recordsEl.hidden, device: DEVICE, boardLabels: boardLabels.map((b) => ({ ...b })),
     hairpin: hairpinLog ? { active: !!hairpinLog.active, records: hairpinRecords.map((r) => ({ ...r })) } : null,
     tuningLog: session ? session.tuningLog.map((e) => ({ ...e })) : [],
   }),
