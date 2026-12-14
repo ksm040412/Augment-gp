@@ -178,21 +178,54 @@ for (const [name, file, reason] of [['코스 파일 tracks.json', 'data/tracks.j
   const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
   const s = await waitFor(page, (x) => x.status === 'failed', 8000);
   check(`${name} 실패: 이유 표시`, s?.reason === reason && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), `${s?.reason} ${s?.detail}`);
+  // 코스 파일은 2D도 함께 쓰는 공용 자료 → '2D 게임도 제한될 수 있음'. 3D 전용 파일 실패 → '2D 게임은 그대로' (Codex 3D-1 검토 P2)
+  if (reason === 'data') check(`${name} 실패: 2D 게임도 제한될 수 있다고 안내 ('2D는 그대로' 문구 없음)`, s.msgBody.includes('2D 게임도') && !s.msgBody.includes('그대로 쓸 수 있습니다'), s.msgBody);
+  else check(`${name} 실패: 3D 전용 파일이라 '2D 게임은 그대로 쓸 수 있습니다' 안내 유지`, s.msgBody.includes('2D 게임은 그대로 쓸 수 있습니다') && !s.msgBody.includes('2D 게임도'), s.msgBody);
   await page.click('#view3d-msg a');
   // 코스 파일 실패는 2D 화면에서도 같은 파일을 못 받으므로(같은 404 설정) 2D 화면이 열린 것까지만 본다
   await page.waitForFunction(() => !!window.__agp, null, { timeout: 8000 });
   check(`${name} 실패: 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE);
   await ctx.close();
 }
+// WebGL 2 미지원도 3D 전용 실패 → '2D 게임은 그대로' 유지
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : orig.call(this, t, ...a); }; });
+  const page = await ctx.newPage();
+  await page.goto(URL3D);
+  const s = await waitFor(page, (x) => x.status === 'failed', 8000);
+  check(`WebGL 2 미지원: '2D 게임은 그대로 쓸 수 있습니다' 안내 유지`, s?.reason === 'no-webgl2' && s.msgBody.includes('2D 게임은 그대로 쓸 수 있습니다'), s?.msgBody);
+  await ctx.close();
+}
 
 // ===== 4. 휴대폰·iPad 크기: 위쪽 버튼이 화면 안·겹침 없음·누를 수 있는 크기, 코스 전체가 보임, 터치로 카메라 전환
-for (const [w, h, dpr, label] of [[568, 320, 2, '568×320'], [844, 390, 3, '844×390'], [390, 844, 3, '390×844 세로'], [1194, 834, 2, 'iPad 1194×834']]) {
-  const { ctx, page, log } = await open({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true }, URL3D);
+for (const [w, h, dpr, label] of [[320, 568, 2, '320×568 세로'], [390, 844, 3, '390×844 세로'], [568, 320, 2, '568×320'], [844, 390, 3, '844×390'], [1194, 834, 2, 'iPad 1194×834'], [1280, 720, 1, 'PC 1280×720']]) {
+  const { ctx, page, log } = await open({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: !label.startsWith("PC"), hasTouch: true }, URL3D);
   const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 5);
   const r = await page.evaluate(() => ['#view3d-info-toggle', '#view3d-cam', '#view3d-bar a'].map((q) => { const e = document.querySelector(q).getBoundingClientRect(); return { l: e.left, t: e.top, r: e.right, b: e.bottom, h: e.height }; }));
   const inside = r.every((q) => q.l >= 0 && q.r <= w && q.t >= 0 && q.b <= h && q.h >= 44);
   const apart = r[0].r <= r[1].l + 0.5 && r[1].r <= r[2].l + 0.5;
   check(`${label}: 진단·카메라·2D 버튼이 화면 안, 겹침 없음, 높이 44px 이상`, inside && apart, r.map((q) => `${Math.round(q.l)}–${Math.round(q.r)}`).join(' / '));
+  // 버튼 글자가 잘리지 않음: 카메라 이름이 가장 긴 상태(왼쪽 코너·오른쪽 코너 등)까지 모두, FPS가 잡힌 뒤 확인 (Codex 3D-1 검토 P2)
+  await waitFor(page, (x) => x.fps > 0, 4000);
+  const clipped = [];
+  let shown = '';
+  for (let k = 0; k < 5; k++) {
+    const m = await page.evaluate(() => ['#view3d-info-toggle', '#view3d-cam', '#view3d-bar a'].map((q) => { const e = document.querySelector(q); const b = e.getBoundingClientRect(); return { q, text: e.textContent, sw: e.scrollWidth, cw: e.clientWidth, l: b.left, r: b.right }; }));
+    const v = (await snap(page)).view;
+    for (const e of m) if (e.sw > e.cw + 0.5) clipped.push(`${v} ${e.q} "${e.text}" ${e.sw}>${e.cw}`);
+    if (!(m.every((e) => e.l >= 0 && e.r <= w) && m[0].r <= m[1].l + 0.5 && m[1].r <= m[2].l + 0.5)) clipped.push(`${v} 겹침/화면 밖`);
+    if (k === 0) shown = m.map((e) => `[${e.text}]`).join(' ');
+    await page.click('#view3d-cam');
+    await wait(150);
+  }
+  const compact = Math.min(w, h) < 600;
+  const toggleText = await page.textContent('#view3d-info-toggle');
+  check(`${label}: 카메라 5종 모두 위쪽 버튼 글자 잘림 없음 (scrollWidth ≤ clientWidth)`, clipped.length === 0, clipped.length ? clipped.join(', ') : shown);
+  check(`${label}: ${compact ? '작은 화면 요약 ([N FPS ▾] [🎥 …] [← 2D])' : '기존 요약 (▸ 실행 중 · N FPS, ← 2D 화면으로)'}`,
+    compact ? /^\d+ FPS [▸▾]$/.test(toggleText) && (await page.textContent('#view3d-bar a')) === '← 2D'
+      : /^[▸▾] 실행 중 · \d+ FPS$/.test(toggleText) && (await page.textContent('#view3d-bar a')) === '← 2D 화면으로', toggleText);
+  for (let k = 0; k < 5 && (await snap(page)).view !== 'overview'; k++) { await page.click('#view3d-cam'); await wait(100); }
   const all = await proj(page, Array.from({ length: track.count }, (_, i) => [track.xs[i], track.ys[i]]));
   check(`${label}: 전체 카메라에 코스 전체가 보임`, all.every((p) => p.u > 0 && p.u < 1 && p.v > 0 && p.v < 1));
   await page.tap('#view3d-cam');
