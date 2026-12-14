@@ -1,0 +1,218 @@
+// 3D-1 하버 링 첫 작업(?view=3d): 코스 3D 형상 브라우저 검사 (Chromium).
+// - 이 환경의 WebGL은 SwiftShader(소프트웨어)다. FPS는 실기기 성능이 아니다. iPad Safari·사지방 PC 검사를 대신하지 않는다.
+// - 형상 자체(좌표·폭·삼각형 방향·경계)는 tests/stage3d-1.test.mjs 가 화면 없이 검사한다. 여기서는 실제로 그려진 화면을 본다.
+// 실행: node tests/harbor3d.check.mjs   (SHOTDIR=폴더 를 주면 전체·직선·코너 화면을 저장)
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startServer, BASE } from '../tools/serve.mjs';
+import { decodePng } from './helpers/png.mjs';
+import { buildTrack, poseAt } from '../js/sim/track.js';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
+const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? '통과' : '실패'} - ${name}${detail ? ` (${detail})` : ''}`); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const server = await startServer(0);
+const origin = `http://127.0.0.1:${server.address().port}`;
+const URL3D = `${origin}${BASE}?view=3d`;
+const browser = await chromium.launch();
+
+async function open(ctxOpts, url, { route } = {}) {
+  const ctx = await browser.newContext(ctxOpts);
+  const page = await ctx.newPage();
+  if (route) await page.route(route.match, route.handler);
+  const log = { requests: [], outside: [], failed: [], errors: [] };
+  page.on('request', (r) => { log.requests.push(r.url()); if (!r.url().startsWith(origin + BASE)) log.outside.push(r.url()); });
+  page.on('requestfailed', (r) => log.failed.push(`${r.url()} ${r.failure()?.errorText}`));
+  page.on('response', (r) => { if (r.status() >= 400) log.failed.push(`${r.status()} ${r.url()}`); });
+  page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
+  page.on('pageerror', (e) => log.errors.push(`pageerror ${e.message}`));
+  await page.goto(url);
+  return { ctx, page, log };
+}
+const snap = (page) => page.evaluate(() => (window.__agp3d ? window.__agp3d.snapshot() : null));
+async function waitFor(page, fn, ms = 15000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const s = await snap(page);
+    if (s && fn(s)) return s;
+    if (Date.now() > end) return s;
+    await wait(50);
+  }
+}
+
+// 픽셀 색 분류 (임시 색 + 조명). 도로 #42464D 회색, 잔디 #529B52 초록, 바다 #2B5F7A, 하늘 #87CEEB, 벽 #C6D0D9 밝은 회색
+function kind(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx - mn < 18 && mx > 35 && mx < 120) return 'asphalt';
+  if (g > r + 25 && g > b + 25) return 'grass';
+  if (Math.abs(r - 135) < 25 && Math.abs(g - 206) < 25 && Math.abs(b - 235) < 25) return 'sky';
+  if (b > r + 40 && b > 80 && g > r) return 'sea';
+  if (mx - mn < 30 && mn >= 120) return 'wall';
+  return 'other';
+}
+async function pixels(page) {
+  const png = decodePng(await page.screenshot());
+  return { png, at: (u, v) => { const x = Math.min(png.width - 1, Math.max(0, Math.round(u * png.width))), y = Math.min(png.height - 1, Math.max(0, Math.round(v * png.height))), i = (y * png.width + x) * 4; return kind(png.data[i], png.data[i + 1], png.data[i + 2]); } };
+}
+function shares(png) {
+  const c = {};
+  const n = png.width * png.height;
+  for (let i = 0; i < n; i += 7) { const k = kind(png.data[i * 4], png.data[i * 4 + 1], png.data[i * 4 + 2]); c[k] = (c[k] || 0) + 1; }
+  return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, +((700 * v) / n).toFixed(1)]));
+}
+// 평면 점 → 화면 비율 위치 (게임의 지금 카메라)
+const proj = (page, pts) => page.evaluate((pts) => pts.map(([x, y]) => window.__agp3d.project(x, y)), pts);
+// 진단 정보창이 가린 곳은 빼고 본다
+const infoRect = (page) => page.evaluate(() => { const e = document.getElementById('view3d-info-body'); if (e.hidden) return null; const q = e.getBoundingClientRect(); return { l: q.left / innerWidth, t: q.top / innerHeight, r: q.right / innerWidth, b: q.bottom / innerHeight }; });
+const covered = (p, r) => r && p.u >= r.l - 0.01 && p.u <= r.r + 0.01 && p.v >= r.t - 0.01 && p.v <= r.b + 0.01;
+const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
+
+// ===== 1. PC 1280×720: 기본 = 하버 링 전체
+{
+  const { ctx, page, log } = await open({ viewport: { width: 1280, height: 720 } }, URL3D);
+  const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 20);
+  check('?view=3d 진입: 3D-1 하버 링 형상 시험 실행 중', s?.status === 'running' && s.scene === 'harbor' && s.label.includes('3D-1') && s.version === VERSION, `${s?.status} ${s?.label}`);
+  check('Three.js r187 로컬 모듈 + 코스 파일(data/tracks.json) 사용', s?.revision === '187' && log.requests.some((u) => u.endsWith(`${BASE}data/tracks.json`))
+    && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/harbor-scene.js`)) && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/track-geometry.js`)));
+  check('코스 자료 그대로: 하버 링 2302m, 중심선 점 1151개', s?.track.name === '하버 링' && Math.abs(s.track.length - track.length) < 1e-6 && s.track.count === track.count, `${s?.track.length.toFixed(1)}m`);
+  const g = s.geometry;
+  check('형상 크기: 정점 20722 · 삼각형 20720 (도로 2302, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 20722 && g.triangles === 20720 && g.layers.asphalt.triangles === 2302 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
+  check('그리기 호출 5회 이하 (도로·잔디·벽·결승선·바다)', s.calls > 0 && s.calls <= 5, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
+  check('카메라 기본 = 전체, 진단 정보에 코스·카메라 표시', s.view === 'overview' && (await page.textContent('#view3d-info-body')).includes('카메라: 전체 (임시)') && (await page.textContent('#view3d-cam')).includes('전체'));
+
+  // 전체 화면: 코스 전체가 화면 안 + 2D 지도와 같은 방향(x 오른쪽, y 아래) — 좌우·상하 반전 없음
+  const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (let i = 0; i < track.count; i++) { b.minX = Math.min(b.minX, track.xs[i]); b.maxX = Math.max(b.maxX, track.xs[i]); b.minY = Math.min(b.minY, track.ys[i]); b.maxY = Math.max(b.maxY, track.ys[i]); }
+  const edge = await proj(page, [[b.minX, (b.minY + b.maxY) / 2], [b.maxX, (b.minY + b.maxY) / 2], [(b.minX + b.maxX) / 2, b.minY], [(b.minX + b.maxX) / 2, b.maxY]]);
+  check('전체: 2D 지도와 같은 방향 (x가 클수록 오른쪽, y가 클수록 아래)', edge[1].u > edge[0].u && edge[3].v > edge[2].v, edge.map((p) => `${p.u.toFixed(2)},${p.v.toFixed(2)}`).join(' / '));
+  const all = await proj(page, Array.from({ length: track.count }, (_, i) => [track.xs[i], track.ys[i]]));
+  check('전체: 코스 중심선 1151점 모두 화면 안', all.every((p) => p.inFront && p.u > 0 && p.u < 1 && p.v > 0 && p.v < 1));
+  // 진단 정보를 접고 중심선 위 픽셀이 모두 도로색인지 본다 (노면 끊김·빈틈 확인)
+  await page.click('#view3d-info-toggle');
+  await wait(300);
+  const px = await pixels(page);
+  const samples = Array.from({ length: 230 }, (_, k) => Math.floor((k * track.count) / 230)); // 약 10m 간격
+  const pts = await proj(page, samples.map((i) => [track.xs[i], track.ys[i]]));
+  const bad = [];
+  // s = 0~3m 는 흰 결승선이라 뺀다
+  pts.forEach((p, k) => { if (track.cum[samples[k]] >= 4 && !barCovered(p) && px.at(p.u, p.v) !== 'asphalt') bad.push(`s=${track.cum[samples[k]].toFixed(0)}m ${px.at(p.u, p.v)}`); });
+  check('전체: 중심선 위(약 10m 간격 230곳, 결승선 제외)가 모두 도로색 — 노면 끊김 없음', bad.length === 0, bad.length ? bad.slice(0, 6).join(', ') : `${pts.filter((p) => !barCovered(p)).length}곳`);
+  // 벽 바깥 4m 지점은 바다(코스 밖), 도로 끝 바깥 4m(잔디 가운데쯤)는 잔디
+  const offs = (o) => samples.filter((_, k) => k % 3 === 0).map((i) => [track.xs[i] - track.ty[i] * o(i), track.ys[i] + track.tx[i] * o(i)]);
+  const grassPts = [...await proj(page, offs((i) => track.hw[i] + 5)), ...await proj(page, offs((i) => -track.hw[i] - 5))];
+  const seaPts = [...await proj(page, offs((i) => track.hw[i] + track.grass + 6)), ...await proj(page, offs((i) => -track.hw[i] - track.grass - 6))];
+  const gBad = grassPts.filter((p) => !barCovered(p) && px.at(p.u, p.v) !== 'grass').length, sBad = seaPts.filter((p) => !barCovered(p) && px.at(p.u, p.v) !== 'sea').length;
+  check('전체: 도로 양옆 5m는 잔디, 벽 바깥 6m는 바다 (경계 위치가 코스 자료와 맞음)', gBad <= 2 && sBad <= 2, `잔디 아닌 곳 ${gBad}/${grassPts.length}, 바다 아닌 곳 ${sBad}/${seaPts.length} (화면 1px ≈ 1m라 경계 걸침 2곳까지 허용, 제안)`);
+  if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, '3d-1-overview.png'), await page.screenshot());
+
+  // 카메라 버튼: 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → 전체
+  const order = [];
+  for (let k = 0; k < 5; k++) {
+    await page.click('#view3d-cam');
+    await wait(400);
+    const v = await snap(page);
+    order.push(v.view);
+    if (v.view === 'tour' || v.view === 'overview') continue;
+    // 확인 지점 앞쪽 중심선 위가 도로색, 하늘·잔디·벽이 보인다
+    const spot = v.spots[v.view];
+    const ahead = await proj(page, [5, 10, 15, 20, 25].map((d) => { const p = poseAt(track, spot.s + d); return [p.x, p.y]; }));
+    const pk = await pixels(page);
+    const sh = shares(pk.png);
+    const onRoad = ahead.filter((p) => p.inFront && p.v > 0.1 && p.v < 1 && p.u > 0 && p.u < 1).map((p) => pk.at(p.u, p.v));
+    check(`${v.view} 카메라: 앞쪽 중심선 위가 도로, 하늘·잔디·벽·도로가 보임`, onRoad.length >= 3 && onRoad.every((k2) => k2 === 'asphalt') && sh.sky > 3 && sh.grass > 3 && sh.asphalt > 5 && (sh.wall || 0) > 0.3,
+      `중심선 ${onRoad.join(',')}, 하늘 ${sh.sky}% 잔디 ${sh.grass}% 도로 ${sh.asphalt}% 벽 ${sh.wall || 0}%`);
+    if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-${v.view}.png`), await page.screenshot());
+  }
+  check('임시 카메라 버튼 순서: 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → 전체', order.join(',') === 'straight,left,right,tour,overview', order.join(','));
+  // 좌우 방향: 오른쪽 코너 카메라에서 코너 끝(앞 60m)이 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다
+  const turnSide = async (cam) => {
+    for (let k = 0; k < 6 && (await snap(page)).view !== cam; k++) { await page.click('#view3d-cam'); await wait(200); }
+    const sp = (await snap(page)).spots[cam];
+    const [near, far] = await proj(page, [5, 45].map((d) => { const p = poseAt(track, sp.s + d); return [p.x, p.y]; }));
+    return far.u - near.u;
+  };
+  const rs = await turnSide('right'), ls = await turnSide('left');
+  check('좌우 반전 없음: 오른쪽 코너는 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다', rs > 0.02 && ls < -0.005, `오른쪽 ${rs.toFixed(3)}, 왼쪽 ${ls.toFixed(3)}`);
+  // 순회: 표시 전용으로 앞으로 움직이고, 탭을 숨기면 멈추며 돌아와도 밀린 시간을 따라잡지 않는다
+  for (let k = 0; k < 6 && (await snap(page)).view !== 'tour'; k++) { await page.click('#view3d-cam'); await wait(200); }
+  const t1 = await snap(page); await wait(1000); const t2 = await snap(page);
+  const moved = ((t2.tourS - t1.tourS) + track.length) % track.length;
+  check('순회 카메라: 코스를 따라 앞으로 움직임 (표시 전용 40m/s, 물리 아님)', t2.view === 'tour' && moved > 5 && moved < 60, `1초에 ${moved.toFixed(1)}m`);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const h1 = await snap(page); await wait(1500); const h2 = await snap(page);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  await wait(250);
+  const h3 = await snap(page);
+  const after = ((h3.tourS - h2.tourS) + track.length) % track.length;
+  check('탭 숨김: 그리기 멈춤, 복귀 후 밀린 1.5초를 따라잡지 않음', h1.status === 'hidden' && h2.frames === h1.frames && h3.status === 'running' && after < 20, `복귀 뒤 이동 ${after.toFixed(1)}m (따라잡으면 60m 이상)`);
+  // 2D 화면으로
+  await page.click('#view3d-bar a');
+  await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
+  check('← 2D 화면으로: 기본 8대 경기 화면', (await page.evaluate(() => location.pathname + location.search)) === BASE && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
+  check('콘솔 오류 0건, 외부 요청·요청 실패·404 0건', log.errors.length === 0 && log.outside.length === 0 && log.failed.length === 0, [...log.errors, ...log.outside, ...log.failed].join(', '));
+  await ctx.close();
+}
+
+// ===== 2. 시작 카메라를 주소로 고르기 (&cam=), 3D-0 직선 장면 보존 (&scene=straight)
+{
+  const { ctx, page, log } = await open({ viewport: { width: 1280, height: 720 } }, `${URL3D}&cam=right`);
+  const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 5);
+  check('&cam=right: 오른쪽 코너 카메라로 시작', s?.view === 'right', s?.view);
+  await ctx.close();
+  const st = await open({ viewport: { width: 1280, height: 720 } }, `${URL3D}&scene=straight`);
+  const s2 = await waitFor(st.page, (x) => x.status === 'running' && x.frames > 5);
+  check('&scene=straight: 3D-0 직선 시험 장면 그대로 (하버 링 파일·코스 파일 요청 없음, 카메라 버튼 숨김)', s2?.scene === 'straight' && s2.label === '3D-0 호환성 시험' && typeof s2.carX === 'number'
+    && !st.log.requests.some((u) => /harbor-scene|track-geometry|tracks\.json/.test(u)) && await st.page.locator('#view3d-cam').isHidden(), s2?.label);
+  check('두 경로 콘솔 오류·외부 요청 0건', log.errors.length + st.log.errors.length === 0 && log.outside.length + st.log.outside.length === 0);
+  await st.ctx.close();
+}
+
+// ===== 3. 파일 실패: 코스 파일·하버 링 장면 파일 404 → 안내와 2D 복귀
+for (const [name, file, reason] of [['코스 파일 tracks.json', 'data/tracks.json', 'data'], ['harbor-scene.js', 'js/render/3d/harbor-scene.js', 'module'], ['track-geometry.js', 'js/render/3d/track-geometry.js', 'module']]) {
+  const route = { match: `**/${file}`, handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
+  const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
+  const s = await waitFor(page, (x) => x.status === 'failed', 8000);
+  check(`${name} 실패: 이유 표시`, s?.reason === reason && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), `${s?.reason} ${s?.detail}`);
+  await page.click('#view3d-msg a');
+  // 코스 파일 실패는 2D 화면에서도 같은 파일을 못 받으므로(같은 404 설정) 2D 화면이 열린 것까지만 본다
+  await page.waitForFunction(() => !!window.__agp, null, { timeout: 8000 });
+  check(`${name} 실패: 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE);
+  await ctx.close();
+}
+
+// ===== 4. 휴대폰·iPad 크기: 위쪽 버튼이 화면 안·겹침 없음·누를 수 있는 크기, 코스 전체가 보임, 터치로 카메라 전환
+for (const [w, h, dpr, label] of [[568, 320, 2, '568×320'], [844, 390, 3, '844×390'], [390, 844, 3, '390×844 세로'], [1194, 834, 2, 'iPad 1194×834']]) {
+  const { ctx, page, log } = await open({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true }, URL3D);
+  const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 5);
+  const r = await page.evaluate(() => ['#view3d-info-toggle', '#view3d-cam', '#view3d-bar a'].map((q) => { const e = document.querySelector(q).getBoundingClientRect(); return { l: e.left, t: e.top, r: e.right, b: e.bottom, h: e.height }; }));
+  const inside = r.every((q) => q.l >= 0 && q.r <= w && q.t >= 0 && q.b <= h && q.h >= 44);
+  const apart = r[0].r <= r[1].l + 0.5 && r[1].r <= r[2].l + 0.5;
+  check(`${label}: 진단·카메라·2D 버튼이 화면 안, 겹침 없음, 높이 44px 이상`, inside && apart, r.map((q) => `${Math.round(q.l)}–${Math.round(q.r)}`).join(' / '));
+  const all = await proj(page, Array.from({ length: track.count }, (_, i) => [track.xs[i], track.ys[i]]));
+  check(`${label}: 전체 카메라에 코스 전체가 보임`, all.every((p) => p.u > 0 && p.u < 1 && p.v > 0 && p.v < 1));
+  await page.tap('#view3d-cam');
+  await wait(300);
+  check(`${label}: 터치로 카메라 전환`, (await snap(page)).view === 'straight');
+  check(`${label}: 콘솔 오류·외부 요청 0건, 렌더링 해상도 상한 1.5`, log.errors.length === 0 && log.outside.length === 0 && s.dpr === Math.min(dpr, 1.5), `DPR ${s.dpr}`);
+  await ctx.close();
+}
+
+// ===== 5. 기본 2D 화면은 하버 링 3D 파일을 내려받지 않는다
+{
+  const { ctx, page, log } = await open({ ...devices['iPad Pro 11 landscape'] }, `${origin}${BASE}`);
+  await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
+  await wait(500);
+  check('기본 2D 화면: 3D 파일(vendor/three, js/render/3d, view3d.js) 요청 0건', !log.requests.some((u) => /\/vendor\/three\/|\/js\/render\/3d\/|\/js\/ui\/view3d\.js/.test(u)) && log.errors.length === 0);
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+const pass = results.filter(Boolean).length;
+console.log(`${results.length}개 중 ${pass}개 통과`);
+process.exit(pass === results.length ? 0 : 1);

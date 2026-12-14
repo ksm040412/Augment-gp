@@ -18,7 +18,8 @@ const shot = async (page, name) => { if (SHOTDIR) writeFileSync(join(SHOTDIR, na
 
 const server = await startServer(0);
 const origin = `http://127.0.0.1:${server.address().port}`;
-const URL3D = `${origin}${BASE}?view=3d`;
+// 3D-0 직선 시험 장면은 3D-1부터 ?view=3d&scene=straight 로 보존한다 (기본 ?view=3d = 3D-1 하버 링, tests/harbor3d.check.mjs)
+const URL3D = `${origin}${BASE}?view=3d&scene=straight`;
 const browser = await chromium.launch();
 
 // [가로, 세로, 기기 DPR]. 휴대폰 크기 판정(짧은 변 600 미만, 제안)에 따라 1194×834만 펼친 채 시작한다

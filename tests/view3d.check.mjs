@@ -15,7 +15,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = await startServer(0);
 const origin = `http://127.0.0.1:${server.address().port}`;
-const URL3D = `${origin}${BASE}?view=3d`;
+// 3D-0 직선 시험 장면은 3D-1부터 ?view=3d&scene=straight 로 보존한다 (기본 ?view=3d = 3D-1 하버 링, tests/harbor3d.check.mjs)
+const URL3D = `${origin}${BASE}?view=3d&scene=straight`;
 const browser = await chromium.launch();
 
 // 페이지 열기 + 요청·콘솔 기록
