@@ -9,11 +9,13 @@ import { startServer, BASE } from '../tools/serve.mjs';
 import { decodePng } from './helpers/png.mjs';
 import { buildTrack, poseAt } from '../js/sim/track.js';
 import { PALETTE } from '../js/render/3d/harbor-palette.js';
-import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL, finishLine } from '../js/render/3d/track-geometry.js';
+import { curbPlan, roadProfile, offsetPoint, MARKINGS, WALL, finishLine, BOARD } from '../js/render/3d/track-geometry.js';
+import { brakeBoardPoints } from '../js/render/track-view.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
-const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
+const TRACK_DEF = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring'];
+const track = buildTrack(TRACK_DEF);
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? '통과' : '실패'} - ${name}${detail ? ` (${detail})` : ''}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,7 +91,7 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   // → 결승선 체크무늬(24×5칸, 경계선+연석과 한 덩어리): 코스 정점 27114 · 삼각형 26206, 결승선 따로 그리던 1회가 줄어듦
   check('코스 형상 크기: 정점 27114 · 삼각형 26206 (아스팔트 2302, 경계선 4604, 연석 644, 잔디 4604, 벽 13812, 결승선 체크무늬 240)', g.vertices === 27114 && g.triangles === 26206
     && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 644 && g.layers.wall.triangles === 13812 && g.layers.finish.triangles === 240, JSON.stringify(g.layers));
-  check('그리기 호출 6회 이하 (아스팔트·경계선+연석+결승선·잔디·벽·바다, 제동 거리판 추가 시 +1)', s.calls > 0 && s.calls <= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
+  check('그리기 호출 6회 (아스팔트·경계선+연석+결승선·잔디·벽+거리판 몸통·바다·거리판 숫자 면)', s.calls === 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
   check('카메라 기본 = 전체, 진단 정보에 코스·카메라 표시', s.view === 'overview' && (await page.textContent('#view3d-info-body')).includes('카메라: 전체 (임시)') && (await page.textContent('#view3d-cam')).includes('전체'));
 
   // 전체 화면: 코스 전체가 화면 안 + 2D 지도와 같은 방향(x 오른쪽, y 아래) — 좌우·상하 반전 없음
@@ -374,6 +376,77 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     if (wasOpen) await page.click('#view3d-info-toggle');
     check(`결승선 체크무늬: s = 0 위치에서 흑백 칸이 계획대로 교대 (결승선 앞뒤 6개 지점, 판정 칸 ${judgedAll}개)`, (res.wrong || 0) === 0 && judgedAll >= 60, res.join(' / '));
     check('결승선 통과 중 깜빡임 없음: 같은 지점을 다시 그려도 결승선 칸 픽셀이 같음', flick === 0, `바뀐 칸 ${flick}개`);
+  }
+  // 제동 거리판 (3D-1 세부 작업 3): 2D 와 같은 위치 6개, 300·200·100 순서, 좌우 숫자 방향, 흰 판에 짙은 숫자.
+  //  순회 카메라를 각 판 앞(BOARD_LOOK m 뒤)에 세우고, 판 앞면 네 모서리를 투영해 그 사각형 안 픽셀을 센다.
+  {
+    const want = brakeBoardPoints(track, TRACK_DEF.brakeBoards);
+    const st = (await snap(page)).boards;
+    check('제동 거리판 6개: 2D 와 같은 위치·방향, 300·300·200·200·100·100 순서 (진행 방향 오른쪽·왼쪽)', st?.count === 6
+      && st.list.every((b, k) => b.dist === want[k].dist && Math.abs(b.x - want[k].x) < 1e-9 && Math.abs(b.y - want[k].y) < 1e-9 && b.heading === want[k].heading)
+      && st.list.map((b) => `${b.dist}${b.side[0]}`).join(',') === '300r,300l,200r,200l,100r,100l', st ? st.list.map((b) => `${b.dist}${b.side === 'right' ? '오' : '왼'}(${b.x.toFixed(1)},${b.y.toFixed(1)})`).join(' ') : '없음');
+    await goView('tour');
+    const wasOpen = (await snap(page)).infoOpen;
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const BOARD_LOOK = 15; // 판 앞 15m 에서 본다 (제안: 판 폭이 화면에서 40px 이상)
+    const out = [];
+    const isWhite = (r, g, b) => r > 200 && g > 200 && b > 200, isDark = (r, g, b) => r < 90 && g < 90 && b < 100;
+    for (const dist of TRACK_DEF.brakeBoards.distances) {
+      const s = TRACK_DEF.brakeBoards.cornerS - dist - BOARD_LOOK;
+      await page.evaluate((s) => window.__agp3d.holdTour(s), s);
+      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - s) < 1e-6, 5000);
+      const f0 = (await snap(page)).frames; await waitFor(page, (x) => x.frames >= f0 + 2, 5000);
+      const { png } = await pixels(page);
+      for (const b of want.filter((q) => q.dist === dist)) {
+        const fx = Math.cos(b.heading), fy = Math.sin(b.heading), rx = -fy, ry = fx, w = BOARD.width / 2, z0 = BOARD.bottom, z1 = BOARD.bottom + BOARD.height;
+        const c = await page.evaluate((pts) => pts.map(([x, y, h]) => window.__agp3d.project(x, y, h)), [
+          [b.x - rx * w, b.y - ry * w, z0], [b.x + rx * w, b.y + ry * w, z0], [b.x + rx * w, b.y + ry * w, z1], [b.x - rx * w, b.y - ry * w, z1]]);
+        const side = (b.x - poseAt(track, TRACK_DEF.brakeBoards.cornerS - dist).x) * -Math.sin(b.heading) + (b.y - poseAt(track, TRACK_DEF.brakeBoards.cornerS - dist).y) * Math.cos(b.heading) > 0 ? '오' : '왼';
+        const vis = c.every((q) => q.inFront && q.u > 0 && q.u < 1 && q.v > 0.1 && q.v < 1);
+        // 운전자 왼쪽 모서리가 화면 왼쪽(좌우 반전 없음), 위 모서리가 화면 위
+        const upright = c[1].u > c[0].u && c[3].v < c[0].v;
+        // 사각형 안(가장자리 15% 제외) 픽셀: 흰 판 / 짙은 숫자, 왼쪽 1/3 과 오른쪽 1/3 의 숫자 픽셀
+        const W = png.width, H = png.height;
+        const x0 = Math.round(Math.min(c[0].u, c[3].u) * W), x1 = Math.round(Math.max(c[1].u, c[2].u) * W), y0 = Math.round(Math.min(c[2].v, c[3].v) * H), y1 = Math.round(Math.max(c[0].v, c[1].v) * H);
+        const ix0 = x0 + 0.15 * (x1 - x0), ix1 = x1 - 0.15 * (x1 - x0), iy0 = y0 + 0.15 * (y1 - y0), iy1 = y1 - 0.15 * (y1 - y0);
+        let n = 0, white = 0, dark = 0;
+        for (let y = Math.ceil(iy0); y < iy1; y++) for (let x = Math.ceil(ix0); x < ix1; x++) {
+          const i = (y * W + x) * 4, r = png.data[i], g = png.data[i + 1], bb = png.data[i + 2];
+          n++;
+          if (isWhite(r, g, bb)) white++;
+          if (isDark(r, g, bb)) dark++;
+        }
+        // 숫자 방향: 같은 글꼴로 브라우저에서 그린 기준 판(같은 크기)과 화면 판의 밝기 상관을 바로/거울상으로 비교한다.
+        // 바로 읽히면 '바로' 상관이 높고 '거울상' 상관은 낮다 (경계 테두리는 좌우 대칭이라 안쪽만 비교).
+        const bw = x1 - x0, bh = y1 - y0;
+        const ref = await page.evaluate(({ bw, bh, label }) => {
+          const c = document.createElement('canvas'); c.width = bw; c.height = bh;
+          const g = c.getContext('2d'); g.scale(bw / 512, bh / 307);
+          g.fillStyle = '#111820'; g.fillRect(0, 0, 512, 307); g.fillStyle = '#F5F5F5'; g.fillRect(12, 12, 488, 283);
+          g.fillStyle = '#111820'; g.font = `bold ${Math.round(307 * 0.72)}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(label), 256, 307 * 0.54);
+          const d = g.getImageData(0, 0, bw, bh).data, L = [];
+          for (let k = 0; k < bw * bh; k++) L.push((d[4 * k] + d[4 * k + 1] + d[4 * k + 2]) / 3);
+          return L;
+        }, { bw, bh, label: dist });
+        const A = [], R = [], M = [];
+        for (let y = Math.ceil(iy0); y < iy1; y++) for (let x = Math.ceil(ix0); x < ix1; x++) {
+          const i = (y * W + x) * 4, lx = x - x0, ly = y - y0;
+          A.push((png.data[i] + png.data[i + 1] + png.data[i + 2]) / 3); R.push(ref[ly * bw + lx]); M.push(ref[ly * bw + (bw - 1 - lx)]);
+        }
+        const corr = (a, b) => { const ma = a.reduce((p, q) => p + q, 0) / a.length, mb = b.reduce((p, q) => p + q, 0) / b.length; let sab = 0, saa = 0, sbb = 0; a.forEach((v, k) => { sab += (v - ma) * (b[k] - mb); saa += (v - ma) ** 2; sbb += (b[k] - mb) ** 2; }); return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0; };
+        const cN = corr(A, R), cM = corr(A, M);
+        out.push({ dist, side, vis, upright, px: x1 - x0, n, white: n ? white / n : 0, dark: n ? dark / n : 0, cN, cM });
+      }
+      if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-board-${dist}.png`), await page.screenshot());
+    }
+    await page.evaluate(() => window.__agp3d.holdTour(null));
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const txt = out.map((o) => `${o.dist}${o.side}:${o.px}px 흰${(o.white * 100).toFixed(0)}% 숫자${(o.dark * 100).toFixed(0)}% 상관 바로${o.cN.toFixed(2)}/거울${o.cM.toFixed(2)}`).join(' / ');
+    check('제동 거리판: 각 판 앞에서 좌우 판 6개 모두 화면 안, 폭 40px 이상, 위아래·좌우 반전 없음', out.length === 6 && out.every((o) => o.vis && o.upright && o.px >= 40), txt);
+    check('제동 거리판: 흰 판(30% 이상)에 짙은 숫자(5% 이상)가 보임', out.every((o) => o.white >= 0.3 && o.dark >= 0.05), txt);
+    // 기준(제안): 바로 상관 0.5 이상, 거울상보다 0.1 이상 높음
+    check('제동 거리판: 좌우 6개 판 모두 숫자가 바로 읽힘 (같은 글꼴 기준 판과 바로 상관이 높고 거울상 상관보다 0.1 이상 높음)', out.every((o) => o.cN >= 0.5 && o.cN - o.cM >= 0.1), txt);
   }
   // C. 실제 렌더링 (Codex P2 보완, 2026-12-14): 자동 순회가 실시간으로 움직이는 동안, 같은 렌더링 프레임에서
   //    순회 진행 거리·투영 위치·노면 픽셀을 함께 읽는다(__agp3d.probe → 그 프레임을 그린 직후 readPixels).

@@ -7,6 +7,7 @@
 // - 경계: 도로 끝 = 반폭 hw(아스팔트/잔디 판정 경계), 벽 안쪽 면 = hw + grass,
 //   차 중심 충돌 한계 = hw + grass − CAR_SIZE.width / 2 (js/sim/session.js). 물리 좌표는 바꾸지 않는다.
 import { CAR_SIZE } from '../../sim/params.js';
+import { brakeBoardPoints } from '../track-view.js';
 
 // 임시 벽 모양 (제안). 최종 모양·재질은 Codex 디자인 확정 뒤 정한다. 벽 안쪽 면 위치는 물리와 같다.
 export const WALL = Object.freeze({ height: 1.0, thickness: 0.6 });
@@ -320,6 +321,62 @@ export function finishLine(track) {
     dark: new Uint8Array(dark), // 점마다 1 = 검정, 0 = 흰색
     rows, cols, cellWidth: cw, cellDepth: rd, halfWidth: h, cells,
     vertexCount: pos.length / 3, triangleCount: idx.length / 3,
+  };
+}
+
+// 제동 거리판 (3D-1, PRD 7쪽 하버 링 '제동 거리판으로 추월할 지점을 익힌다'). 그림만 있고 주행 계산·충돌에는 영향 없음.
+// - 위치는 2D 화면과 같은 계산(js/render/track-view.js brakeBoardPoints, data/tracks.json brakeBoards)을 그대로 쓴다:
+//   헤어핀 기준 cornerS(900m) 앞 300·200·100m, 도로 끝에서 3m 바깥 잔디 위, 도로 양쪽 → 6개.
+// - 판: 흰 바탕 숫자판(앞면, 다가오는 차 쪽을 봄) + 벽 색 몸통(뒷면·윗면·옆면·아랫면) + 기둥 1개. 크기는 BOARD (Codex 디자인 제안값).
+// - 앞면 텍스처 좌표(u)는 다가오는 운전자 기준 왼쪽 0 → 오른쪽 1, v 는 아래 → 위 → 좌우 어느 쪽 판도 숫자가 바로 읽힌다.
+//   같은 숫자는 같은 텍스처 칸(slot)을 쓴다 (labels 순서).
+export const BOARD = Object.freeze({ width: 2.0, height: 1.2, bottom: 0.6, thickness: 0.08, postWidth: 0.12 });
+export function brakeBoardGeometry(track, boardsDef) {
+  const pts = brakeBoardPoints(track, boardsDef);
+  const labels = [...new Set(pts.map((b) => b.dist))].sort((a, b) => b - a); // 300, 200, 100
+  const face = { pos: [], nor: [], uv: [], idx: [] }, body = { pos: [], nor: [], idx: [] };
+  const boards = [];
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // 사각형 p0 p1 p2 p3 (둘레 순서)을 바깥 법선 n 이 앞면이 되도록 넣는다
+  const quad = (g, p0, p1, p2, p3, n, uvs) => {
+    const c = cross3(sub3(p1, p0), sub3(p3, p0));
+    const flip = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] < 0;
+    const order = flip ? [0, 3, 2, 1] : [0, 1, 2, 3];
+    const P = [p0, p1, p2, p3], base = g.pos.length / 3;
+    for (const k of order) { g.pos.push(...P[k]); g.nor.push(...n); if (uvs) g.uv.push(...uvs[k]); }
+    g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const B = BOARD;
+  for (const b of pts) {
+    const fx = Math.cos(b.heading), fy = Math.sin(b.heading), rx = -fy, ry = fx; // 진행 방향, 오른쪽 (2D 와 같은 heading)
+    const P = (along, lat, h) => toWorld(b.x + fx * along + rx * lat, b.y + fy * along + ry * lat, h);
+    const w = B.width / 2, z0 = B.bottom, z1 = B.bottom + B.height, t = B.thickness;
+    const back = [fx, 0, fy], front = [-fx, 0, -fy], right = [rx, 0, ry], left = [-rx, 0, -ry];
+    const slot = labels.indexOf(b.dist), K = labels.length;
+    const vTop = 1 - slot / K, vBot = 1 - (slot + 1) / K;
+    // 앞면: 왼쪽 아래 → 오른쪽 아래 → 오른쪽 위 → 왼쪽 위
+    quad(face, P(0, -w, z0), P(0, w, z0), P(0, w, z1), P(0, -w, z1), front, [[0, vBot], [1, vBot], [1, vTop], [0, vTop]]);
+    // 몸통 (앞면 바로 뒤로 두께 t)
+    quad(body, P(t, -w, z0), P(t, w, z0), P(t, w, z1), P(t, -w, z1), back);
+    quad(body, P(0, -w, z1), P(0, w, z1), P(t, w, z1), P(t, -w, z1), [0, 1, 0]);
+    quad(body, P(0, -w, z0), P(0, w, z0), P(t, w, z0), P(t, -w, z0), [0, -1, 0]);
+    quad(body, P(0, w, z0), P(t, w, z0), P(t, w, z1), P(0, w, z1), right);
+    quad(body, P(0, -w, z0), P(t, -w, z0), P(t, -w, z1), P(0, -w, z1), left);
+    // 기둥: 판 가운데 아래, 땅에서 판 아래까지
+    const pw = B.postWidth / 2;
+    quad(body, P(0, -pw, 0), P(0, pw, 0), P(0, pw, z0), P(0, -pw, z0), front);
+    quad(body, P(t, -pw, 0), P(t, pw, 0), P(t, pw, z0), P(t, -pw, z0), back);
+    quad(body, P(0, pw, 0), P(t, pw, 0), P(t, pw, z0), P(0, pw, z0), right);
+    quad(body, P(0, -pw, 0), P(t, -pw, 0), P(t, -pw, z0), P(0, -pw, z0), left);
+    // 도로 어느 쪽인지(진행 방향 오른쪽 = right): 2D 점 목록은 거리마다 [오른쪽, 왼쪽] 순서
+    boards.push({ dist: b.dist, x: b.x, y: b.y, heading: b.heading, slot, side: boards.length % 2 === 0 ? 'right' : 'left' });
+  }
+  const f32 = (a) => new Float32Array(a);
+  return {
+    labels, boards,
+    face: { name: 'boardFace', positions: f32(face.pos), normals: f32(face.nor), uvs: f32(face.uv), indices: new Uint32Array(face.idx), vertexCount: face.pos.length / 3, triangleCount: face.idx.length / 3 },
+    body: { name: 'boardBody', positions: f32(body.pos), normals: f32(body.nor), indices: new Uint32Array(body.idx), vertexCount: body.pos.length / 3, triangleCount: body.idx.length / 3 },
   };
 }
 
