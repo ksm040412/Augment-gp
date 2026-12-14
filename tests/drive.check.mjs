@@ -369,6 +369,29 @@ async function startBot(page) {
   await H.context.close();
 }
 
+// ---- 1-3c: 제동 거리판(두 카메라), 기록표 '이탈 위치' 칸
+{
+  const B2 = await open({ ...devices['iPad Pro 11 landscape'] });
+  await startBot(B2.page);
+  await B2.page.waitForFunction(() => { const d = window.__agp.snapshot().drive; return d.started && d.s > 610 && d.s < 700; }, null, { timeout: 30000 });
+  let b = await B2.snap();
+  const fixedDists = [...new Set(b.boardLabels.map((x) => x.dist))];
+  if (process.env.SHOT) await B2.page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-boards-fixed.png') });
+  check('[1-3c] 트랙 고정: 헤어핀 앞 제동 거리판 숫자가 화면에 보인다', b.camera.mode === 'fixed' && b.boardLabels.length >= 2, fixedDists.join(','));
+  await B2.page.evaluate(() => window.__botStop());
+  await B2.page.keyboard.press('KeyC');
+  await B2.page.waitForTimeout(600);
+  b = await B2.snap();
+  if (process.env.SHOT) await B2.page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-boards-rotate.png') });
+  check('[1-3c] 진행 방향 회전: 거리판 숫자가 화면에 보인다', b.camera.mode === 'rotate' && b.boardLabels.length >= 2, [...new Set(b.boardLabels.map((x) => x.dist))].join(','));
+  await B2.page.locator('#tune').tap();
+  await B2.page.locator('#records-open').tap();
+  const head = await B2.page.$$eval('#records-table thead th', (ths) => ths.map((t) => t.textContent));
+  check('[1-3c] 기록 표에 "이탈 위치" 칸', head.includes('이탈 위치') && head.indexOf('이탈 위치') === head.indexOf('코스 이탈') + 1, head.join('|'));
+  check('[1-3c] 콘솔 오류·요청 실패 0건', B2.errors.length === 0 && B2.bad.length === 0, [...B2.errors, ...B2.bad].join(' | '));
+  await B2.context.close();
+}
+
 // ---- [v0.1.4 검토2] 같은 값 조절은 기록하지 않음, 기본값 복원 때 자동 가속 변경은 '바뀜'
 {
   const G = await open({ ...devices['iPad Pro 11 landscape'] });

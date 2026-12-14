@@ -213,7 +213,7 @@ test('[기록표] 복사 글: 제목·머리줄·기록 줄·요약 줄, 무효�
   const lines = text.split('\n');
   assert.equal(lines[0], '증강 GP v9.9.9 · 1번 헤어핀(740~1140m) 기록');
   assert.equal(lines[1], HEADERS.join(' | '));
-  assert.equal(lines[2], '1 | iPad Safari | 트랙 고정 | 1.0× · 100% · 100% | 끔 | 8.50 | 2 | 0 | 0 | 0.0 | 280/110 | 완료');
+  assert.equal(lines[2], '1 | iPad Safari | 트랙 고정 | 1.0× · 100% · 100% | 끔 | 8.50 | 2 | 0 | - | 0 | 0.0 | 280/110 | 완료'); // v0.1.6: '이탈 위치' 칸 추가
   assert.match(lines[3], /^2 \| .* \| - \| .* \| 무효\(복구\)$/);
   assert.match(lines[4], /^\[요약\] iPad Safari · 트랙 고정 .*: 시도 2회 중 완료 1회, 평균 8\.50초/);
   assert.equal(rowCells(rec({})).length, HEADERS.length);
