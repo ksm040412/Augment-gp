@@ -7,6 +7,7 @@
 //   peek  : 이번 계산에 낼 입력을 보여 주기만 한다. 여러 번 불러도 운전자 상태(기록 위치·대기 입력·순번)는 그대로.
 //   commit: 경기가 8대 입력을 모두 검사한 뒤에 부른다. 이때 입력을 '소비'한다 (Codex v0.2.0 검토 2).
 //   next  : peek + commit (경기 밖에서 한 대만 쓸 때 편의용)
+//   release (있으면): 제어권을 잃을 때 경기가 부른다. 대기 입력을 버린다. 기록 재생 위치 같은 진행 상태는 그대로.
 // type: 'human'      사람 (키보드·터치에서 넣은 값)
 //       'recorded'   기록된 입력 재생 (테스트용)
 //       'stationary' 제자리 정지 (테스트용) — AI가 아니다
@@ -33,6 +34,8 @@ export function createHumanDriver(carId) {
       return makeInputFrame({ carId, tick, seq: seq + 1, ...pending });
     },
     commit() { seq += 1; pending = null; },
+    // 제어권을 잃으면 아직 쓰이지 않은 입력(복구 명령 포함)을 버린다 (Codex v0.2.1 검토 2)
+    release() { pending = null; },
   });
 }
 

@@ -74,16 +74,31 @@ export function setDriver(race, carId, driver, { log = true } = {}) {
   if (driver.carId !== carId) throw new Error(`운전자 차량 ID 불일치: ${driver.carId} ≠ ${carId}`);
   const prev = entry.driver;
   if (prev === driver) return prev;
+  // 제어권을 잃는 운전자의 대기 입력(아직 계산에 쓰이지 않은 조작·복구 명령)을 버린다 (Codex v0.2.1 검토 2).
+  // 나중에 같은 운전자를 다시 연결해도 예전 명령이 실행되지 않는다. 새 운전자가 준비한 입력은 건드리지 않는다.
+  if (prev && typeof prev.release === 'function') prev.release();
   entry.driver = driver;
   entry.session.held = { steer: 0, throttle: 0, brake: 0 };
   if (log) race.controlLog.push({ tick: race.tick, carId, from: prev ? prev.type : null, to: driver.type });
   return prev;
 }
 
+const isNum = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+
+// 입력 프레임 검사 (PRD 11쪽 '운전 입력'): 하나라도 틀리면 오류. 이 검사는 운전자 입력을 소비(commit)하기 전에 한다.
+//   공통: kind 'set'|'hold', 차량 ID, 계산 순번 = 이번 순번, 입력 순번 = 1 이상의 정수
+//   set : 조향 −1~1, 가속·제동 0~1 (유한한 숫자), recover 0 또는 1 (숫자) — Codex v0.2.1 검토 1
+//   hold: 조작값 없이 이전 값 유지 (makeHoldFrame 규격)
 function checkFrame(frame, carId, tick) {
-  if (!frame || (frame.kind !== 'set' && frame.kind !== 'hold')) throw new Error(`입력 프레임 형식 오류: ${carId}`);
+  if (!frame || typeof frame !== 'object' || (frame.kind !== 'set' && frame.kind !== 'hold')) throw new Error(`입력 프레임 형식 오류: ${carId}`);
   if (frame.carId !== carId) throw new Error(`입력 프레임 차량 ID 불일치: ${frame.carId} ≠ ${carId}`);
   if (frame.tick !== tick) throw new Error(`입력 프레임 계산 순번 불일치: ${carId} ${frame.tick} ≠ ${tick}`);
+  if (!Number.isSafeInteger(frame.seq) || frame.seq < 1) throw new Error(`입력 순번 오류: ${carId} ${String(frame.seq)}`);
+  if (frame.kind === 'hold') return;
+  if (!isNum(frame.steer, -1, 1)) throw new Error(`조향 값 오류: ${carId} ${String(frame.steer)}`);
+  if (!isNum(frame.throttle, 0, 1)) throw new Error(`가속 값 오류: ${carId} ${String(frame.throttle)}`);
+  if (!isNum(frame.brake, 0, 1)) throw new Error(`제동 값 오류: ${carId} ${String(frame.brake)}`);
+  if (frame.recover !== 0 && frame.recover !== 1) throw new Error(`복구 값 오류: ${carId} ${String(frame.recover)}`);
 }
 
 // 한 번(1/60초) 계산. 모든 차가 같은 순번으로 그리드 순서대로 한 칸씩 움직인다.
