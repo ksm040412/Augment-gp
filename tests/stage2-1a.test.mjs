@@ -7,7 +7,7 @@ import { createSession, stepSession, sessionView } from '../js/sim/session.js';
 import { makeInputFrame } from '../js/sim/input-frame.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
 import {
-  createRace, stepRace, setDriver, raceView, gridOrder, gridSlotStart, carsOverlap,
+  createRace as createRaceBase, stepRace, setDriver, raceView, gridOrder, gridSlotStart, carsOverlap,
   RACE_CARS, PLAYER_ID, RIVAL_IDS, PLAYER_GRID_SLOT, GRID,
 } from '../js/sim/race.js';
 import { createHumanDriver, createRecordedDriver, createStationaryDriver } from '../js/sim/drivers.js';
@@ -16,6 +16,8 @@ import { createTestDriver } from './helpers/driver.mjs';
 
 const DATA = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8'));
 const track = buildTrack(DATA.tracks['harbor-ring']);
+// 2-1a 구조 검사는 출발 신호 없이 바로 주행하는 경기로 한다 (2-1b 신호는 tests/stage2-1b.test.mjs)
+const createRace = (t, o = {}) => createRaceBase(t, { startLights: false, ...o });
 const decide = createTestDriver(track, P);
 
 // 검사 전용 운전자: 자동 운전 검사기를 운전자 모양으로 감싼다 (게임 AI 아님)

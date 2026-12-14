@@ -56,6 +56,10 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0',
     anchorBehind: 0,      // 기준점보다 얼마나 뒤에 놓을지 (출발 위치는 0, 체크포인트는 15m)
     // hold 프레임이 오면 쓸 마지막 운전 입력 (일회성 명령 recover 는 저장하지 않는다)
     held: { steer: 0, throttle: 0, brake: 0 },
+    // 출발 신호 전 잠금 (2-1b): true면 계산 순번·시간만 흐르고 차는 움직이지 않는다.
+    // 조향·가속·제동·후진·복구(수동·자동) 모두 적용하지 않고, 진행 거리·체크포인트도 얻지 않는다.
+    // 단독 주행(1단계)은 잠그지 않는다 (기본 false). 경기(race.js)가 신호에 맞춰 켜고 끈다.
+    locked: false,
   };
 }
 
@@ -138,8 +142,11 @@ export function stepSession(session, frame) {
   } else {
     drive = { steer: frame.steer, throttle: frame.throttle, brake: frame.brake };
     session.held = drive;
-    if (frame.recover) { recover(session); return session; }
+    // 잠금 중 복구 요청은 실행하지 않고 버린다 (일회성 명령이라 출발 뒤에도 실행되지 않는다)
+    if (frame.recover && !session.locked) { recover(session); return session; }
   }
+  // 출발 전 잠금: 누르고 있는 값은 held 에 남겨 두고(신호가 꺼지는 순간부터 적용 — 제안) 차는 그대로 둔다
+  if (session.locked) return session;
 
   stepCar(car, drive, params, session.surface, DT);
 

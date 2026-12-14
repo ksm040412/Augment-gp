@@ -3,7 +3,7 @@
 // PRD 11쪽 "차량마다 고유 ID를 둔다. 운전자 유형만 교체한다. 제어권을 바꿔도 위치, 속도와 랩이 유지된다."
 // DOM·Math.random·실제 시간을 쓰지 않는다. 같은 시드·같은 입력이면 같은 결과.
 //
-// 아직 없는 것: 신호등·출발 대기(2-1b), 여러 대 순위(2-1c), AI(2-2), 차끼리 충돌(2-3a).
+// 출발 신호(2-1b)는 lightsAt·lockedAt. 아직 없는 것: 여러 대 순위(2-1c), AI(2-2), 차끼리 충돌(2-3a).
 // 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
 import { createSession, stepSession, sessionView } from './session.js';
@@ -19,6 +19,28 @@ export const PLAYER_GRID_SLOT = 8;        // PRD 2쪽
 // 그리드 배치 (제안): 1번 칸은 결승선 10m 뒤, 한 칸마다 8m씩 뒤로, 좌우 2.5m 엇갈림.
 // 차 길이 5m·폭 2m → 앞뒤 차 사이 3m, 같은 줄 옆차와는 16m 떨어져 겹치지 않는다.
 export const GRID = Object.freeze({ frontBehind: 10, rowGap: 8, lateral: 2.5 });
+
+// 출발 신호 (2-1b, PRD 2쪽 "빨간 신호등 다섯 개가 차례로 켜지고 모두 꺼지면 주행을 시작한다. 그전에는 조향과 가속으로 차가 움직이지 않는다.")
+// 시각은 모두 '계산 순번(tick, 1/60초)'으로 센다 → 화면 FPS와 관계없이 같은 순번에 출발한다.
+// 값은 제안: 경기 시작 1초 뒤 첫 불, 1초 간격으로 5개, 다섯째 불 1초 뒤 모두 꺼짐 → 360번째 계산(6.0초)에 출발.
+export const START_LIGHTS = Object.freeze({ count: 5, firstTick: 60, gapTicks: 60, holdTicks: 60 });
+export const goTickOf = (L = START_LIGHTS) => L.firstTick + (L.count - 1) * L.gapTicks + L.holdTicks;
+
+// 경기 순번 tick 시점(그 계산까지 끝난 상태)의 신호 상태
+//   phase: 'grid'(첫 불 전) | 'lights'(불이 켜지는 중) | 'go'(모두 꺼짐, 주행 중)
+//   lit  : 켜진 불 수 0~5
+export function lightsAt(race, tick = race.tick) {
+  const L = race.lights;
+  if (!L) return { phase: 'go', lit: 0, goTick: 0 };
+  const goTick = goTickOf(L);
+  if (tick >= goTick) return { phase: 'go', lit: 0, goTick };
+  if (tick < L.firstTick) return { phase: 'grid', lit: 0, goTick };
+  return { phase: 'lights', lit: Math.min(L.count, 1 + Math.floor((tick - L.firstTick) / L.gapTicks)), goTick };
+}
+
+// 이번 계산(순번 tick)에서 차가 잠겨 있는가: 출발 순번까지는 잠금, 그다음 계산부터 움직인다.
+// 예) goTick=360 → 1~360번 계산은 잠금, 360번 계산이 끝난 순간 불이 모두 꺼지고 361번 계산부터 주행.
+export const lockedAt = (race, tick) => !!race.lights && tick <= goTickOf(race.lights);
 
 // slot: 1~8. 홀수 칸은 왼쪽(lateral −), 짝수 칸은 오른쪽(+).
 export function gridSlotStart(track, slot) {
@@ -39,7 +61,8 @@ export function gridOrder(order = RIVAL_IDS) {
 }
 
 // options.drivers: { [carId]: driver } — 없으면 테스트용 정지 운전자
-export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {} } = {}) {
+// startLights: true(기본, PRD 규칙) = 신호등 출발. false = 신호 없이 바로 주행 (2-1a 구조 검사용).
+export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS } = {}) {
   const slots = gridOrder(order);
   const cars = slots.map((id, k) => ({
     id,
@@ -57,7 +80,9 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
     cars,                                   // 그리드 순서 (계산 순서도 이 순서로 고정)
     byId: Object.fromEntries(cars.map((c) => [c.id, c])),
     controlLog: [],                         // 제어권 교체 기록 [{ tick, carId, from, to }]
+    lights: startLights ? { ...lights } : null, // 출발 신호 설정 (없으면 즉시 주행)
   };
+  for (const c of cars) c.session.locked = lockedAt(race, 1);
   for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
   return race;
 }
@@ -113,7 +138,11 @@ export function stepRace(race) {
     return f;
   });
   race.cars.forEach((c) => c.driver.commit());
-  race.cars.forEach((c, k) => stepSession(c.session, frames[k]));
+  const locked = lockedAt(race, tick);
+  race.cars.forEach((c, k) => { c.session.locked = locked; stepSession(c.session, frames[k]); });
+  // 다음 계산의 잠금 상태를 미리 맞춰 둔다 (화면·검사가 '지금 잠겨 있는지'를 바로 읽을 수 있게)
+  const nextLocked = lockedAt(race, tick + 1);
+  for (const c of race.cars) c.session.locked = nextLocked;
   race.tick = tick;
   return race;
 }
@@ -121,6 +150,7 @@ export function stepRace(race) {
 export function raceView(race) {
   return {
     tick: race.tick,
+    lights: lightsAt(race),
     cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session) })),
   };
 }
