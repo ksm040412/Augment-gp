@@ -85,8 +85,9 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   check('코스 자료 그대로: 하버 링 2302m, 중심선 점 1151개', s?.track.name === '하버 링' && Math.abs(s.track.length - track.length) < 1e-6 && s.track.count === track.count, `${s?.track.length.toFixed(1)}m`);
   const g = s.geometry;
   // 3D-1 첫 작업: 정점 20722 · 삼각형 20720 · 호출 5회 → 두 번째 작업(경계선·연석): 정점 26116 · 삼각형 25716 · 호출 6회
-  check('형상 크기: 정점 26116 · 삼각형 25716 (아스팔트 2302, 경계선 4604, 연석 392, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 26116 && g.triangles === 25716
-    && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 392 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
+  // → 연석 배치 개선(코너마다 진입·정점·탈출 12구간): 정점 26638 · 삼각형 25968 · 호출 6회 (연석만 늘어남)
+  check('형상 크기: 정점 26638 · 삼각형 25968 (아스팔트 2302, 경계선 4604, 연석 644, 잔디 4604, 벽 13812, 결승선 2)', g.vertices === 26638 && g.triangles === 25968
+    && g.layers.asphalt.triangles === 2302 && g.layers.lines.triangles === 4604 && g.layers.curbs.triangles === 644 && g.layers.wall.triangles === 13812, JSON.stringify(g.layers));
   check('그리기 호출 6회 이하 (아스팔트·경계선+연석·잔디·벽·결승선·바다 — 경계선·연석 추가로 +1)', s.calls > 0 && s.calls <= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
   check('카메라 기본 = 전체, 진단 정보에 코스·카메라 표시', s.view === 'overview' && (await page.textContent('#view3d-info-body')).includes('카메라: 전체 (임시)') && (await page.textContent('#view3d-cam')).includes('전체'));
 
@@ -162,23 +163,26 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const res = pp.map((p, k) => ({ side: pts[k][2], ok: inView(p) && near(pk, p, 'line') }));
     check('경계선: 직선에서 도로 왼쪽·오른쪽 끝 모두 경계선 색', res.filter((r) => r.side < 0).every((r) => r.ok) && res.filter((r) => r.side > 0).every((r) => r.ok), res.map((r) => `${r.side < 0 ? '왼' : '오'}${r.ok ? '○' : '×'}`).join(' '));
   }
-  // 연석: 코너 카메라에서 보이는 연석 칸 가운데 색이 계획(빨강·흰색 교대)과 같고, 연석은 코너 안쪽에만 보인다
-  for (const [cam, side] of [['right', 'right'], ['left', 'left']]) {
-    await goView(cam);
+  // 연석: 화면에 보이는 연석 칸 가운데 색이 계획(쪽·빨강·흰색 교대)과 같고, 계획에 연석이 없는 쪽에는 연석 색이 없다.
+  // 3D-1 연석 배치 개선(2026-12-14): 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥). 이전의 '반대쪽(바깥)에는 연석 없음'은
+  // '계획상 그 자리에 연석이 없는 쪽에는 연석 색 없음'으로 바꿨다 (바깥 연석이 생겼으므로). 판정 방법은 그대로다.
+  const allStripes = [];
+  for (const run of plan.runs) for (let q = 1; q < run.length - 2; q++) {
+    const side = run.side, i = (run.from + q) % track.count, j = (i + 1) % track.count, pr = roadProfile(track, plan, i);
+    const o = side === 'right' ? (pr.curbR + pr.lineR) / 2 : (pr.curbL + pr.lineL) / 2;
+    const a = offsetPoint(track, i, o), b2 = offsetPoint(track, j, o);
+    const o1 = side === 'right' ? pr.curbR : pr.curbL, o2 = side === 'right' ? pr.lineR : pr.lineL; // 연석 칸의 안·바깥 끝 (폭 확인용)
+    const w1 = offsetPoint(track, i, o1), w2 = offsetPoint(track, i, o2);
+    const opp = side === 'right' ? plan.left : plan.right; // 같은 자리 반대쪽에 계획된 연석이 없을 때만 '없음'을 판정
+    const oa = offsetPoint(track, i, -o), ob = offsetPoint(track, j, -o);
+    allStripes.push({ side, roles: run.parts.map((p) => `${p.corner}-${p.role}`), red: q % 2 === 0, oppFree: opp[i] === 0 && opp[j] === 0,
+      x: (a.x + b2.x) / 2, y: (a.y + b2.y) / 2, ox: (oa.x + ob.x) / 2, oy: (oa.y + ob.y) / 2, ax: a.x, ay: a.y, bx: b2.x, by: b2.y, w1x: w1.x, w1y: w1.y, w2x: w2.x, w2y: w2.y });
+  }
+  async function judgeCurbs() {
     const pk = await pixels(page);
-    if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-curb-${cam}.png`), await page.screenshot());
-    const stripes = [];
-    for (const run of plan.runs.filter((r) => r.side === side)) for (let q = 1; q < run.length - 2; q++) {
-      const i = (run.from + q) % track.count, pr = roadProfile(track, plan, i);
-      const o = side === 'right' ? (pr.curbR + pr.lineR) / 2 : (pr.curbL + pr.lineL) / 2;
-      const a = offsetPoint(track, i, o), b2 = offsetPoint(track, (i + 1) % track.count, o);
-      const o1 = side === 'right' ? pr.curbR : pr.curbL, o2 = side === 'right' ? pr.lineR : pr.lineL; // 연석 칸의 안·바깥 끝 (폭 확인용)
-      const w1 = offsetPoint(track, i, o1), w2 = offsetPoint(track, i, o2);
-      const oa = offsetPoint(track, i, -o), ob = offsetPoint(track, (i + 1) % track.count, -o); // 반대쪽(코너 바깥) 같은 거리
-      stripes.push({ red: q % 2 === 0, x: (a.x + b2.x) / 2, y: (a.y + b2.y) / 2, ox: (oa.x + ob.x) / 2, oy: (oa.y + ob.y) / 2, ax: a.x, ay: a.y, bx: b2.x, by: b2.y, w1x: w1.x, w1y: w1.y, w2x: w2.x, w2y: w2.y });
-    }
+    const stripes = allStripes;
     const pp = await proj(page, stripes.map((t) => [t.x, t.y]));
-    // 멀거나 옆으로 비스듬히 보여 몇 px 밖에 안 되는 칸은 경계 색이 섞이므로, 화면에서 길이 8px·두께 4px 이상인 칸만 판정한다 (제안)
+    // 멀거나 비스듬히 보여 몇 px 밖에 안 되는 칸은 경계 색이 섞이므로, 화면에서 길이 8px·두께 4px 이상인 칸만 판정한다 (제안)
     const ends = await proj(page, stripes.flatMap((t) => [[t.ax, t.ay], [t.bx, t.by], [t.w1x, t.w1y], [t.w2x, t.w2y]]));
     const px2 = (a, b) => Math.hypot((a.u - b.u) * pk.png.width, (a.v - b.v) * pk.png.height);
     // 폭은 칸 길이 방향에 수직인 두께로 잰다 (비스듬히 보이면 가로로 길어도 세로 1~2px일 수 있다)
@@ -187,7 +191,7 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
       const lx = a2[0] - a1[0], ly = a2[1] - a1[1], wx = b2[0] - b1[0], wy = b2[1] - b1[1];
       return Math.abs(lx * wy - ly * wx) / Math.max(Math.hypot(lx, ly), 1e-9);
     };
-    const big = (k) => px2(ends[4 * k], ends[4 * k + 1]) >= 8 && thick(k) >= 4;
+    const big = (k) => ends[4 * k].inFront && ends[4 * k + 1].inFront && px2(ends[4 * k], ends[4 * k + 1]) >= 8 && thick(k) >= 4;
     // 벽에 가린 칸은 판정하지 않는다: 카메라→칸 시선이 평면에서 안전벽 안쪽 면을 지날 때 그 높이가 벽 높이보다 낮으면 가림
     const cam3 = (await snap(page)).camera;
     const hidden = (t) => {
@@ -204,13 +208,48 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
     const all = pp.map((p, k) => ({ p, t: stripes[k], k })).filter(({ p, k }) => inView(p) && big(k));
     const seen = all.filter(({ t }) => !hidden(t));
     const wrong = seen.filter(({ p, t }) => !near(pk, p, t.red ? 'curbRed' : 'curbWhite'));
-    // 반대쪽(코너 바깥) 같은 위치에는 연석 색이 없다
     const oppP = await proj(page, stripes.map((t) => [t.ox, t.oy]));
-    const opp = oppP.filter((p) => inView(p) && p.v > 0.45 && ['curbRed', 'curbWhite'].includes(pk.at(p.u, p.v)));
-    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너: 안쪽(${side === 'right' ? '오른쪽' : '왼쪽'})에 적백 연석, 칸 색 교대가 계획과 같음`, seen.length >= 6 && wrong.length === 0 && opp.length === 0,
-      `보이는 칸 ${seen.length} (벽에 가려 뺀 칸 ${all.length - seen.length}), 틀린 칸 ${wrong.length}, 반대쪽 연석 색 ${opp.length}곳${wrong.length ? ` — ${wrong.map(({ p, t, k }) => `#${k}${t.red ? "R" : "W"}→${pk.at(p.u, p.v)}@${p.u.toFixed(2)},${p.v.toFixed(2)}`).join(" ")}` : ""}`);
-    const sh = shares(pk.png);
-    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너: 연석 빨강·흰색이 모두 화면에 보임`, (sh.curbRed || 0) >= 0.1 && (sh.curbWhite || 0) >= 0.1, `빨강 ${sh.curbRed || 0}% 흰색 ${sh.curbWhite || 0}%`);
+    const opp = oppP.filter((p, k) => stripes[k].oppFree && inView(p) && big(k) && p.v > 0.45 && ['curbRed', 'curbWhite'].includes(pk.at(p.u, p.v)));
+    const roles = {};
+    for (const { t } of seen) for (const r of t.roles) roles[r] = (roles[r] || 0) + 1;
+    const detail = `보이는 칸 ${seen.length} (벽에 가려 뺀 칸 ${all.length - seen.length}), 틀린 칸 ${wrong.length}, 연석 없는 쪽 연석 색 ${opp.length}곳, 용도별 ${JSON.stringify(roles)}`
+      + (wrong.length ? ` — ${wrong.slice(0, 8).map(({ p, t, k }) => `#${k}${t.side[0]}${t.red ? 'R' : 'W'}→${pk.at(p.u, p.v)}@${p.u.toFixed(2)},${p.v.toFixed(2)}`).join(' ')}` : '');
+    return { ok: wrong.length === 0 && opp.length === 0, seen: seen.length, roles, detail, sh: shares(pk.png) };
+  }
+  // (1) 기존 확인용 지점 카메라: 오른쪽 코너·왼쪽 코너
+  for (const [cam, side] of [['right', 'right'], ['left', 'left']]) {
+    await goView(cam);
+    if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-curb-${cam}.png`), await page.screenshot());
+    const r = await judgeCurbs();
+    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너 카메라: 보이는 연석 칸이 계획(쪽·적백 교대)과 같고, 연석 없는 쪽에 연석 색 없음`, r.ok && r.seen >= 6, r.detail);
+    check(`${cam === 'right' ? '오른쪽' : '왼쪽'} 코너 카메라: 연석 빨강·흰색이 모두 화면에 보임`, (r.sh.curbRed || 0) >= 0.1 && (r.sh.curbWhite || 0) >= 0.1, `빨강 ${r.sh.curbRed || 0}% 흰색 ${r.sh.curbWhite || 0}%`);
+  }
+  // (2) 코너별 진입·정점·탈출 장면: 순회 카메라를 진행 거리에 세워(holdTour) 그 장면의 용도 연석이 실제로 보이는지
+  {
+    await goView('tour');
+    const wasOpen = (await snap(page)).infoOpen;
+    if (wasOpen) await page.click('#view3d-info-toggle');
+    const at = (c, role) => { const r = plan.runs.find((x) => x.parts.some((p) => p.corner === c && p.role === role)); return r; };
+    const scenes = [];
+    for (const c of plan.corners) {
+      const e = at(c.id, 'entry'), a = at(c.id, 'apex'), x = at(c.id, 'exit');
+      // 카메라는 진행 거리 s 에서 뒤 16m·앞 30m 를 본다 → 연석 시작 6m 앞에 세우면 연석이 화면 아래쪽부터 보인다
+      scenes.push([c.id, 'entry', e.s - 6, e.side], [c.id, 'apex', a.s - 6, a.side], [c.id, 'exit', x.s - 6, x.side]);
+    }
+    const shot = { 'T1-entry': '3d-1-curb-hairpin-entry.png', 'T1-apex': '3d-1-curb-hairpin-apex.png', 'T1-exit': '3d-1-curb-hairpin-exit.png', 'T2-apex': '3d-1-curb-left-corner.png' };
+    for (const [cid, role, s0, side] of scenes) {
+      const s = ((s0 % track.length) + track.length) % track.length;
+      await page.evaluate((s) => window.__agp3d.holdTour(s), s);
+      await waitFor(page, (x) => x.tourHold && Math.abs(x.tourS - s) < 1e-6, 5000);
+      const f0 = (await snap(page)).frames; await waitFor(page, (x) => x.frames >= f0 + 2, 5000);
+      const r = await judgeCurbs();
+      const c = plan.corners.find((k) => k.id === cid);
+      const name = `${cid}(${c.dir === 'right' ? '오른쪽' : '왼쪽'}${c.turnDeg > 150 ? ' 헤어핀급' : ''}) ${{ entry: '진입', apex: '정점', exit: '탈출' }[role]}`;
+      check(`${name} 장면(${Math.round(s)}m): ${side === 'right' ? '오른쪽' : '왼쪽'} ${role === 'apex' ? '안쪽' : '바깥'} 연석이 3칸 이상 보이고 모든 칸 색이 계획과 같음`, r.ok && (r.roles[`${cid}-${role}`] || 0) >= 3, r.detail);
+      if (process.env.SHOTDIR && shot[`${cid}-${role}`]) writeFileSync(join(process.env.SHOTDIR, shot[`${cid}-${role}`]), await page.screenshot());
+    }
+    await page.evaluate(() => window.__agp3d.holdTour(null));
+    if (wasOpen) await page.click('#view3d-info-toggle');
   }
   // 직선 카메라 화면에는 연석이 없다 (직선 전체에 반복하지 않음)
   {

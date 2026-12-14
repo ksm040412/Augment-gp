@@ -42,22 +42,28 @@ function screenX(q, pt) {
   cam3.position.set(q.x, q.height, q.y); cam3.up.set(0, 1, 0); cam3.lookAt(q.lookX, 0, q.lookY); cam3.updateMatrixWorld();
   return ((new THREE.Vector3(pt.x, 0, pt.y).project(cam3).x + 1) / 2) * W;
 }
+// 연석 안쪽 끝(curbR)은 연석 폭이 다 찬 곳에서만 잰다: 연석 시작·끝의 좁아지는 칸(taper)에서는
+// 연석 모양 자체가 옆으로 움직이므로(카메라 흔들림이 아님) 그 프레임은 빼고, 빼기 전 값(withTaper)도 함께 돌려준다.
+const fullCurb = (s) => { const i = poseAt(track, s).index, k = (i + 1) % N; return plan.right[i] > 0 && plan.right[i] === plan.right[k] && plan.right[i] === Math.max(...plan.runs.filter((r) => r.side === 'right').map((r) => r.width).filter((w) => Math.abs(w - plan.right[i]) < 1e-9)); };
 // from~to 구간을 fps 로 순회할 때 각 경계의 프레임 간 수평 이동 최댓값과 2차 차분 최댓값 (px)
 function screenMotion(f, fps, from, to, edges = ['edgeR', 'curbR']) {
-  const xs = Object.fromEntries(edges.map((e) => [e, []]));
-  for (let s = from; s <= to + 1e-9; s += TOUR_SPEED / fps) { const q = f(s); for (const e of edges) xs[e].push(screenX(q, edgeAt(s + 8, e))); }
+  const xs = Object.fromEntries(edges.map((e) => [e, []])), ok = [];
+  for (let s = from; s <= to + 1e-9; s += TOUR_SPEED / fps) { const q = f(s); ok.push(fullCurb(s + 8)); for (const e of edges) xs[e].push(screenX(q, edgeAt(s + 8, e))); }
+  const stat = (a, use) => {
+    let d1 = 0, d2 = 0;
+    for (let k = 1; k < a.length; k++) if (use(k) && use(k - 1)) d1 = Math.max(d1, Math.abs(a[k] - a[k - 1]));
+    for (let k = 2; k < a.length; k++) if (use(k) && use(k - 1) && use(k - 2)) d2 = Math.max(d2, Math.abs(a[k] - 2 * a[k - 1] + a[k - 2]));
+    return { move: d1, jerk: d2 };
+  };
   const out = {};
   for (const e of edges) {
-    const a = xs[e]; let d1 = 0, d2 = 0;
-    for (let k = 1; k < a.length; k++) d1 = Math.max(d1, Math.abs(a[k] - a[k - 1]));
-    for (let k = 2; k < a.length; k++) d2 = Math.max(d2, Math.abs(a[k] - 2 * a[k - 1] + a[k - 2]));
-    out[e] = { move: d1, jerk: d2 };
+    out[e] = e.startsWith('curb') ? { ...stat(xs[e], (k) => ok[k]), withTaper: stat(xs[e], () => true), frames: ok.filter(Boolean).length } : stat(xs[e], () => true);
   }
   return out;
 }
 const tour = (s) => chaseCamera(track, s, TOUR_CAM);
 const old = (s) => legacyCamera(s, TOUR_CAM);
-const fmt = (m) => Object.entries(m).map(([e, v]) => `${e === 'edgeR' ? '도로' : '연석'} 이동 ${v.move.toFixed(2)}px·2차 ${v.jerk.toFixed(2)}px`).join(', ');
+const fmt = (m) => Object.entries(m).map(([e, v]) => `${e === 'edgeR' ? '도로' : '연석'} 이동 ${v.move.toFixed(2)}px·2차 ${v.jerk.toFixed(2)}px${v.withTaper ? ` (폭 다 찬 프레임 ${v.frames}개, 연석 시작 좁아지는 칸 포함 시 이동 ${v.withTaper.move.toFixed(2)}px·2차 ${v.withTaper.jerk.toFixed(2)}px)` : ''}`).join(', ');
 
 // 기준 (제안): Codex 중앙 차분 측정값(60FPS 이동 2.94px·2차 0.62px, 30FPS 이동 5.77px)에 여유를 둔 값.
 // 이전 방식(60FPS 이동 11.6px·2차 13.3px)은 넘는다. 수치를 코드에 맞추지 않도록 측정값을 함께 출력한다.
@@ -105,6 +111,7 @@ test('카메라 연속성: 1번 헤어핀 920~1040m 화면 투영 — 도로·�
     for (const e of ['edgeR', 'curbR']) {
       assert.ok(a[e].move <= LIMIT[fps].move && a[e].jerk <= LIMIT[fps].jerk, `${fps}FPS ${e} ${JSON.stringify(a[e])}`);
       assert.ok(b[e].jerk > LIMIT[fps].jerk, `이전 방식이 기준에 걸려야 검사가 의미 있음: ${JSON.stringify(b[e])}`);
+      if (a[e].frames !== undefined) assert.ok(a[e].frames >= 0.7 * (120 / (TOUR_SPEED / fps)), `연석 폭이 다 찬 프레임이 구간의 70% 이상이어야 함 (제안): ${a[e].frames}`);
     }
   }
 });
@@ -131,8 +138,9 @@ test('물리·코스·연석 보존: 물리 heading 과 poseAt 은 그대로, �
   // poseAt 은 여전히 구간 heading 을 돌려준다 (물리용, 이번 작업에서 바꾸지 않음)
   for (const i of [0, 474, 1000]) assert.equal(poseAt(track, track.cum[i] + 0.5).heading, track.heading[i]);
   const t = geometryTotals(buildTrackGeometry(track, plan));
-  assert.deepEqual([t.vertices, t.triangles], [26116, 25716]);
-  assert.equal(plan.runs.length, 3);
+  // 형상 크기: 3D-1 연석 배치 개선(v0.2.12) 뒤 값. 정점 26,638·삼각형 25,968, 연석 12구간
+  assert.deepEqual([t.vertices, t.triangles], [26638, 25968]);
+  assert.equal(plan.runs.length, 12);
   assert.equal(HEADING_SPAN, 2);
   // 카메라 계산은 Three.js·DOM 을 쓰지 않는다 (Node 에서 바로 실행)
   const src = read('js/render/3d/chase-camera.js');
