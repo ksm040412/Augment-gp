@@ -46,7 +46,7 @@ export function drawDriveHud(ctx, width, height, v) {
     infoW = Math.max(infoW, Math.min(maxW, ctx.measureText(text).width));
   };
   line(`v${v.version} · ${v.stage} · ${v.fps} FPS`, 0);
-  if (v.race) line(`경쟁 차량 ${v.race.rivals}대 = 기본 AI (팀 계수·충돌 없음, 서로 겹쳐 지나감)`, 2);
+  if (v.race) line(v.race.setup || `경쟁 차량 ${v.race.rivals}대 = 기본 AI (충돌 없음, 서로 겹쳐 지나감)`, 2);
   if (v.tuning) {
     // 1-2: 비교 기록용으로 지금 설정을 함께 표시한다
     const t = v.tuning;
