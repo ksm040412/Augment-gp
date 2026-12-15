@@ -1,7 +1,7 @@
 // 3D-4 보완 (Codex v0.2.25 검토 P1) 집중 브라우저 검사 (Chromium). 실기기 검사를 대신하지 않는다.
 // 성능 측정이 '측정 시작 시각부터 고정 1000ms 구간 · 구간마다 실제 그린 프레임 수 · 프레임 없는 구간 = 0 FPS · 반올림 전 값으로 판정'으로
 // 실제 화면 반복(view3d.js)에 연결됐는지 본다. 구간 계산 자체는 tests/stage3d-4.test.mjs 가 가상 시간으로 검사한다.
-// 한 화면에서 차례로: 출발 전 0개 → 정지 3초(제외) → 탭 숨김 3초(제외, 0 FPS 로 세지 않음) → 주 스레드 5.1초 멈춤(빈 구간 0 FPS) → 60개 완료·판정.
+// 한 화면에서 차례로: 출발 전 0개 → 정지 3초(제외) → 정지 중 5.1초 멈춤(제외, v0.2.26 Codex P2) → 탭 숨김 3초(제외, 0 FPS 로 세지 않음) → 주 스레드 5.1초 멈춤(빈 구간 0 FPS) → 60개 완료·판정.
 // SwiftShader FPS 숫자 자체는 통과 조건이 아니다. 해상도 1(&dpr=1)·1대로 실행한다. 실행: node tests/perf3d-4b.check.mjs (약 1분 30초)
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -62,8 +62,21 @@ try {
   await page.click('#view3d-pause');
   check('정지 중에는 기록이 늘지 않고, 걸친 구간은 제외로 셈', p1.seconds === p0.seconds && p1.skipped >= p0.skipped + 3, `기록 ${p0.seconds}→${p1.seconds}, 제외 ${p0.skipped}→${p1.skipped}`);
 
-  // 4) 탭 숨김 3초 흉내 (document.hidden + visibilitychange): 그리기가 멈춘 구간을 0 FPS 로 세지 않는다
+  // 3b) 정지한 상태에서 주 스레드 5.1초 멈춤 (Codex v0.2.26 검토 P2): 정지가 이어지는 구간은 프레임이 없어도 0 FPS 가 아니라 제외
   await waitRec((x) => x.seconds >= p1.seconds + 2, 20000);
+  const q0 = await rec();
+  await page.click('#view3d-pause');
+  await wait(300);
+  await page.evaluate(() => { const end = performance.now() + 5100; while (performance.now() < end) { /* 멈춤 */ } });
+  await wait(300);
+  await page.click('#view3d-pause');
+  const q1 = await waitRec((x) => x.seconds >= q0.seconds + 2, 20000);
+  const qAdded = q1.samples.slice(q0.seconds);
+  check('정지 중 5.1초 프레임 공백 → 0 FPS 로 기록되지 않고 제외 (6구간 이상)', !qAdded.includes(0) && q1.skipped >= q0.skipped + 6,
+    `제외 ${q0.skipped}→${q1.skipped}, 재개 뒤 ${qAdded.join(',')}`);
+
+  // 4) 탭 숨김 3초 흉내 (document.hidden + visibilitychange): 그리기가 멈춘 구간을 0 FPS 로 세지 않는다
+  await waitRec((x) => x.seconds >= q1.seconds + 2, 20000);
   const h0 = await rec();
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
   await wait(3000);

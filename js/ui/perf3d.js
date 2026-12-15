@@ -40,35 +40,51 @@ export function mockSlots(count, g = MOCK_GRID) {
 // 60초 측정기 (Codex v0.2.25 검토 P1 반영): 측정 시작 시각 t0 부터 고정 1000ms 구간 [t0 + k·1000, t0 + (k+1)·1000) 으로 나눈다.
 // - 구간마다 그 안에 그린 프레임 수를 센다. 구간 FPS = 프레임 수 × 1000 / 구간 길이 (반올림하지 않는다. 표시용 반올림은 perfLine 만).
 // - 프레임이 하나도 없는 구간도 0 FPS 로 기록한다 (프레임 공백을 놓치지 않게). 구간은 다음 프레임이 오거나 suspend/resume 될 때 닫힌다.
-// - 제외: 측정하면 안 되는 상태(정지·세로 화면·안내창 = frame(t, false))가 걸친 구간, 탭 숨김(suspend ~ resume)이 걸친 구간은 기록하지 않는다.
+// - 제외: 측정하면 안 되는 상태(정지·세로 화면·안내창 = setExcluded, 탭 숨김·화면 손실 = suspend~resume)가 걸치거나 이어진 구간은
+//   프레임 도착과 관계없이 기록하지 않는다 (v0.2.26 Codex P2: 정지 중 프레임 공백이 0 FPS 로 들어가던 문제). 주행 중 프레임 공백만 0 FPS.
 // - 유효 구간이 정확히 seconds 개 모이면 끝나고, 그 뒤 값은 받지 않는다. 시간 t 는 ms (requestAnimationFrame 시각과 같은 기준).
 // 화면·시계를 쓰지 않는 순수 객체라 가상 시간으로 검사한다 (tests/stage3d-4.test.mjs).
 export const PERF_WINDOW_MS = 1000;
 export function createPerfMeter({ seconds = PERF_SECONDS, windowMs = PERF_WINDOW_MS } = {}) {
   const samples = [];
-  let started = false, suspended = false;
+  let started = false;
+  // 측정 제외 상태 두 가지 (Codex v0.2.26 검토 P2): 상태가 이어지는 동안의 구간은 프레임이 오든 안 오든 버린다.
+  // excluded = 정지·세로 화면·안내창(그리기는 계속될 수 있음), hidden = 탭 숨김·화면 손실(그리기 멈춤). 둘이 겹쳐도 하나만 풀리면 여전히 제외
+  let excluded = false, hidden = false;
   let winStart = 0, count = 0, valid = true, skipped = 0;
   const done = () => samples.length >= seconds;
-  // t 이전에 끝난 구간을 차례로 닫는다. 숨김 중이면 기록하지 않고 넘긴다
+  const off = () => excluded || hidden;
+  // t 이전에 끝난 구간을 차례로 닫는다. 제외 상태가 이어지는 동안 시작된 구간은 기록하지 않고 넘긴다
   function closeUntil(t) {
     while (t >= winStart + windowMs) {
-      if (!done()) { if (valid && !suspended) samples.push((count * 1000) / windowMs); else skipped += 1; }
-      winStart += windowMs; count = 0; valid = !suspended;
+      if (!done()) { if (valid && !off()) samples.push((count * 1000) / windowMs); else skipped += 1; }
+      winStart += windowMs; count = 0; valid = !off();
     }
   }
+  // 상태가 바뀌는 순간: 그때까지 끝난 구간은 예전 상태로 닫고, 바뀐 순간이 들어 있는 구간은 버린다
+  function setState(t, kind, on) {
+    on = !!on;
+    if ((kind === 'hidden' ? hidden : excluded) === on) return;
+    if (started) closeUntil(t);
+    if (kind === 'hidden') hidden = on; else excluded = on;
+    if (started) valid = false;
+  }
   return {
-    start(t) { if (!started) { started = true; winStart = t; count = 0; valid = true; } return started; },
+    start(t) { if (!started) { started = true; winStart = t; count = 0; valid = !off(); } return started; },
     frame(t, active = true) {
-      if (!started || suspended || done()) return;
+      if (!started || done()) return;
       closeUntil(t);
-      if (done()) return;
+      if (hidden || done()) return;
       count += 1;
-      if (!active) valid = false;
+      if (!active) valid = false; // 상태 알림이 늦어도 제외 상태로 그린 프레임이 든 구간은 버린다
     },
-    // 탭 숨김·화면 꺼짐: 지금 구간과 숨김 동안의 구간은 버린다
-    suspend(t) { if (!started || suspended) return; closeUntil(t); suspended = true; valid = false; },
-    resume(t) { if (!started || !suspended) return; closeUntil(t); suspended = false; valid = false; count = 0; }, // 복귀한 구간(일부만 그림)도 버린다
+    setExcluded(t, on) { setState(t, 'excluded', on); },
+    // 탭 숨김·화면 꺼짐 (suspend) ~ 복귀 (resume)
+    suspend(t) { setState(t, 'hidden', true); },
+    resume(t) { setState(t, 'hidden', false); count = 0; },
     get started() { return started; },
+    get excluded() { return excluded; },
+    get hidden() { return hidden; },
     get done() { return done(); },
     get samples() { return [...samples]; },
     get skipped() { return skipped; },
