@@ -1,4 +1,4 @@
-// 2단계 2-1b 8대 경기 화면 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
+// 2단계 2-1b 8대 경기 화면 + 2-1c 순위·랩 표시 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
 // 경쟁 차량 7대는 테스트용 정지 차량이다. 이 검사는 실제 AI 경기가 아니다.
 // 실행: node tests/race.check.mjs  (SHOT=폴더 를 주면 신호 화면을 저장)
 import { createRequire } from 'node:module';
@@ -30,6 +30,7 @@ const RECORDER = () => {
           d: s.drive.dist, x: s.drive.x, y: s.drive.y, sp: s.drive.speed, fwd: s.drive.forward, rec: s.drive.recoveries,
           locked: s.drive.locked, paused: s.paused, others: others.map((c) => `${c.x},${c.y},${c.dist}`).join('|'),
           ticks: s.race.cars.every((c) => c.tick === s.race.tick), fps: s.fps,
+          title: s.race.hudShown ? s.race.hudShown.title : null, pos: s.race.standings.find((c) => c.id === 'car-0').position,
         });
       }
     }
@@ -105,6 +106,15 @@ check('화면에 그린 신호 = 경기 신호 상태', miss.length === 0, miss.
 check('모든 프레임에서 8대 계산 순번 = 경기 순번', r.every((e) => e.ticks));
 s = await A.snap();
 check('출발 뒤 가속 1초: 플레이어만 달리고 7대는 제자리', s.drive.dist > 3 && s.race.cars.filter((c) => !c.isPlayer).every((c) => c.dist === 0), `${s.drive.dist.toFixed(1)}m`);
+// 2-1c: 위쪽 기록 상자 첫 줄 = 순위·랩 (PRD 7쪽), 경기 순위 = 출발 칸 순서
+{
+  const pre = r.filter((e) => e.title !== null && e.t < GO), post = r.filter((e) => e.title !== null && e.t >= GO); // 순번 360 = 불이 모두 꺼진 순간(phase 'go')
+  check('[2-1c] 신호 중 첫 줄 = \'출발 대기 · 8번 칸 · 8위\' (모든 프레임)', pre.length > 20 && pre.every((e) => e.title === '출발 대기 · 8번 칸 · 8위' && e.pos === 8), pre.length ? pre[pre.length - 1].title : '없음');
+  check('[2-1c] 출발 뒤 첫 줄 = \'8위/8 · 랩 1/10\' (정지 차량 7대가 앞)', post.length > 10 && post.every((e) => e.title === '8위/8 · 랩 1/10' && e.pos === 8), post.length ? post[post.length - 1].title : '없음');
+  const st = s.race.standings;
+  check('[2-1c] 경기 순위 8대 = 출발 칸 순서, 10랩 경기, 완주 0대', s.race.laps === 10 && st.length === 8 && st.every((c, k) => c.position === k + 1 && c.id === s.race.cars[k].id && !c.finished) && s.race.finishOrder.length === 0,
+    st.map((c) => c.id.replace('car-', '')).join(''));
+}
 const lastFrameOk = s.lastFrame.carId === 'car-0' && s.lastFrame.tick === s.race.tick && s.frameTicks.every((t, i, a) => i === 0 || t === a[i - 1] + 1);
 check('입력 프레임: car-0, 경기 순번과 같은 순번, 빠짐·중복 없음', lastFrameOk, `마지막 ${s.lastFrame.tick}`);
 

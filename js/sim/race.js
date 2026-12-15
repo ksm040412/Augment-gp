@@ -3,10 +3,11 @@
 // PRD 11쪽 "차량마다 고유 ID를 둔다. 운전자 유형만 교체한다. 제어권을 바꿔도 위치, 속도와 랩이 유지된다."
 // DOM·Math.random·실제 시간을 쓰지 않는다. 같은 시드·같은 입력이면 같은 결과.
 //
-// 출발 신호(2-1b)는 lightsAt·lockedAt. 아직 없는 것: 여러 대 순위(2-1c), AI(2-2), 차끼리 충돌(2-3a).
-// 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
+// 출발 신호(2-1b)는 lightsAt·lockedAt. 체크포인트·랩·완주·순위(2-1c)는 raceStandings.
+// 아직 없는 것: AI(2-2), 차끼리 충돌(2-3a), 결과·점수(2-4). 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
 import { createSession, stepSession, sessionView } from './session.js';
+import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
 
@@ -15,6 +16,8 @@ export const PLAYER_ID = 'car-0';         // 단독 주행과 같은 ID (기존 
 // 경쟁 차량 7대의 고정 ID. 시즌 시작 순서 = 이 순서 (팀 이름·계수는 2-2b에서 붙인다)
 export const RIVAL_IDS = Object.freeze(['car-1', 'car-2', 'car-3', 'car-4', 'car-5', 'car-6', 'car-7']);
 export const PLAYER_GRID_SLOT = 8;        // PRD 2쪽
+// 경기 길이 (PRD v1.6~v1.8 10쪽 '10랩', 2쪽 '경기마다 10랩')
+export const RACE_LAPS = 10;
 
 // 그리드 배치 (제안): 1번 칸은 결승선 10m 뒤, 한 칸마다 8m씩 뒤로, 좌우 2.5m 엇갈림.
 // 차 길이 5m·폭 2m → 앞뒤 차 사이 3m, 같은 줄 옆차와는 16m 떨어져 겹치지 않는다.
@@ -62,15 +65,26 @@ export function gridOrder(order = RIVAL_IDS) {
 
 // options.drivers: { [carId]: driver } — 없으면 테스트용 정지 운전자
 // startLights: true(기본, PRD 규칙) = 신호등 출발. false = 신호 없이 바로 주행 (2-1a 구조 검사용).
-export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS } = {}) {
+// laps: 완주에 필요한 랩 수 (기본 RACE_LAPS = 10). 검사에서만 줄여 쓴다.
+export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS, laps = RACE_LAPS } = {}) {
+  if (!Number.isSafeInteger(laps) || laps < 1) throw new Error(`경기 랩 수 오류: ${String(laps)}`);
   const slots = gridOrder(order);
-  const cars = slots.map((id, k) => ({
-    id,
-    slot: k + 1,
-    isPlayer: id === PLAYER_ID,
-    session: createSession(track, { carParams, carId: id, start: gridSlotStart(track, k + 1) }),
-    driver: null,
-  }));
+  const cars = slots.map((id, k) => {
+    const start = gridSlotStart(track, k + 1);
+    return {
+      id,
+      slot: k + 1,
+      isPlayer: id === PLAYER_ID,
+      session: createSession(track, { carParams, carId: id, start }),
+      driver: null,
+      // 출발 칸에서 결승선까지 거리(m). 경기 진행 거리 = 세션 진행 거리 − 이 값 (결승선 = 0)
+      startBehind: deltaS(track, start.s, 0),
+      // 완주 (2-1c): 정해진 랩을 마친 순간 기록하고 다시 바꾸지 않는다
+      finished: false,
+      finishTime: null,   // 결승선을 넘은 경기 시각(초, 계산 안에서 보간한 값 = 세션 랩 시작 시각과 같은 방식)
+      finishTick: null,   // 그 계산 순번
+    };
+  });
   const race = {
     track,
     seed: seed >>> 0,
@@ -81,6 +95,8 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
     byId: Object.fromEntries(cars.map((c) => [c.id, c])),
     controlLog: [],                         // 제어권 교체 기록 [{ tick, carId, from, to }]
     lights: startLights ? { ...lights } : null, // 출발 신호 설정 (없으면 즉시 주행)
+    laps,                                   // 완주 랩 수
+    finishOrder: [],                        // 완주한 차 ID (완주 순서, 한 번 들어가면 바뀌지 않음)
   };
   for (const c of cars) c.session.locked = lockedAt(race, 1);
   for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
@@ -144,14 +160,64 @@ export function stepRace(race) {
   const nextLocked = lockedAt(race, tick + 1);
   for (const c of race.cars) c.session.locked = nextLocked;
   race.tick = tick;
+  recordFinishes(race, tick);
   return race;
 }
 
+// 2-1c 완주 기록. 같은 계산에서 여러 대가 넘으면 선을 넘은 보간 시각순으로 정한다 (PRD 2쪽).
+// 보간 시각까지 같으면 출발 칸 번호순 (제안: 순서가 항상 하나로 정해지게).
+// 완주한 차는 그 뒤에도 운전자 입력대로 계속 계산한다 (제안: 결과 처리는 2-4). 순위·완주 시각은 바뀌지 않는다.
+function recordFinishes(race, tick) {
+  const now = race.cars.filter((c) => !c.finished && c.session.lap >= race.laps);
+  if (!now.length) return;
+  for (const c of now) {
+    c.finished = true;
+    // 마지막 랩을 끝낸 계산에서 세션이 lapStart 에 '선을 넘은 보간 시각'을 넣어 둔다 (session.js crossCheckpoints)
+    c.finishTime = c.session.lapStart;
+    c.finishTick = tick;
+  }
+  now.sort((a, b) => a.finishTime - b.finishTime || a.slot - b.slot);
+  for (const c of now) race.finishOrder.push(c.id);
+}
+
+// 유효 코스 진행 거리(m, 결승선 = 0, 출발 칸은 음수). 2-1c 순위에 쓴다.
+// 세션 진행 거리(dist: 앞으로 +, 뒤로 −, 복구하면 되돌아감)를 쓰되,
+// 아직 지나지 않은 다음 체크포인트보다 앞으로는 세지 않는다 → 체크포인트를 건너뛴 거리는 순위에 들어가지 않는다.
+export function validProgress(race, entry) {
+  const { track } = race;
+  const s = entry.session;
+  const cap = s.anchorDist + deltaS(track, s.anchorS, track.checkpoints[s.nextCp]);
+  return Math.min(s.dist, cap) - entry.startBehind;
+}
+
+// 순위 (PRD 2쪽 '랩과 순위 판정'):
+//   1) 완주한 차가 앞, 완주 순서대로 (선을 넘은 보간 시각순)
+//   2) 달리는 차는 완료 랩이 많은 순, 같으면 유효 코스 진행 거리순
+//   3) 그래도 같으면 출발 칸 번호순 (제안)
+// 출발 전에는 진행 거리가 출발 칸 순서와 같아서 순위 = 그리드 순서다 (플레이어 8위).
+// 계산 결과만 읽는다. 경기 상태를 바꾸지 않는다.
+export function raceStandings(race) {
+  const running = race.cars.filter((c) => !c.finished).map((c) => ({ c, lap: c.session.lap, prog: validProgress(race, c) }));
+  running.sort((a, b) => b.lap - a.lap || b.prog - a.prog || a.c.slot - b.c.slot);
+  const finished = race.finishOrder.map((id) => race.byId[id]);
+  return [
+    ...finished.map((c, k) => ({ id: c.id, position: k + 1, finished: true, lap: race.laps, finishTime: c.finishTime, progress: validProgress(race, c) })),
+    ...running.map((r, k) => ({ id: r.c.id, position: finished.length + k + 1, finished: false, lap: r.lap, finishTime: null, progress: r.prog })),
+  ];
+}
+
 export function raceView(race) {
+  const standings = raceStandings(race);
+  const pos = Object.fromEntries(standings.map((r) => [r.id, r]));
   return {
     tick: race.tick,
     lights: lightsAt(race),
-    cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session) })),
+    laps: race.laps,
+    order: standings.map((r) => r.id),
+    cars: race.cars.map((c) => ({
+      id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session),
+      position: pos[c.id].position, finished: c.finished, finishTime: c.finishTime, raceProgress: pos[c.id].progress,
+    })),
   };
 }
 
