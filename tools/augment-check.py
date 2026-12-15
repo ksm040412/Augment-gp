@@ -4,7 +4,7 @@
 실행: python3 tools/augment-check.py   (또는 npm run check:augments)
       python3 tools/augment-check.py --docs <폴더>   (검사용: 다른 폴더의 AUGMENTS.md·SYNERGIES.md·PRD.md, tests/augment-check.test.mjs)
 
-카드 ID 찾기: 앞이 영문·숫자가 아니고 뒤가 숫자가 아닌 C·R·L + 두 자리 (ID_RE). 'L03은'·'R10을'처럼 한글 조사가 붙어도 찾는다.
+카드 ID 찾기: 앞뒤가 영문·숫자가 아닌 C·R·L + 두 자리 (ID_RE). 'L03은'·'R10을'처럼 한글 조사가 붙어도 찾고, 'C99Turbo'·'L03x'처럼 영문이 붙은 낱말은 ID 로 보지 않는다 (Codex 3D-3b 검토 P3).
   (예전 \b 방식은 한글도 단어 글자로 봐서 조사가 붙은 ID 28개를 놓쳤다. PR #34 Codex 검토, 2026-12-15)
 
 docs/AUGMENTS.md, docs/SYNERGIES.md, docs/PRD.md(6쪽)를 읽어 다음을 확인한다.
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
 if '--docs' in sys.argv:
     DOCS = Path(sys.argv[sys.argv.index('--docs') + 1]).resolve()
-ID_RE = re.compile(r'(?<![A-Za-z0-9])[CRL]\d\d(?![0-9])')
+ID_RE = re.compile(r'(?<![A-Za-z0-9])[CRL]\d\d(?![A-Za-z0-9])')
 fails, notes = [], []
 
 
