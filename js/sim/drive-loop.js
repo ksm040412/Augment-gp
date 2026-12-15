@@ -21,6 +21,8 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
   let seq = 0;
   let lastFrame = null;
   let prev = poseOfCar(session.car), cur = prev;
+  // 그리기 전용 (3D-3b 콕핏 핸들): 마지막 두 계산의 실제 조향 상태(car.steer). 계산에는 쓰지 않는다
+  let prevSteer = session.car.steer, curSteer = prevSteer;
   // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력을 30·60FPS 에서 재생). 평소 null
   let script = null, scriptAt = 0, scriptStop = false;
 
@@ -35,10 +37,10 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     pendingRecover = false;
     lastFrame = makeInputFrame({ carId, tick, seq: ++seq, steer: drive.steer, throttle: drive.throttle, brake: drive.brake, recover });
     const before = session.recoveries;
-    prev = poseOfCar(session.car);
+    prev = poseOfCar(session.car); prevSteer = session.car.steer;
     stepSession(session, lastFrame);
-    cur = poseOfCar(session.car);
-    if (session.recoveries !== before) prev = cur; // 복구 직후: 보간하지 않고 새 위치
+    cur = poseOfCar(session.car); curSteer = session.car.steer;
+    if (session.recoveries !== before) { prev = cur; prevSteer = curSteer; } // 복구 직후: 보간하지 않고 새 위치
   }
 
   return {
@@ -53,13 +55,13 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     get pendingRecover() { return pendingRecover; },
     // 화면 프레임마다 부른다. active = 계산해도 되는 상태(정지·세로 화면이면 false). 돌린 계산 횟수를 돌려준다
     frame(now, active) {
-      if (!active) prev = cur; // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
+      if (!active) { prev = cur; prevSteer = curSteer; } // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
       return timer.frame(now, active, onStep);
     },
-    hide() { timer.hide(); prev = cur; },
-    show() { timer.show(); prev = cur; },
+    hide() { timer.hide(); prev = cur; prevSteer = curSteer; },
+    show() { timer.show(); prev = cur; prevSteer = curSteer; },
     // 그리기용: 마지막 두 계산 자세와 보간 비율
-    poses() { return { prev, cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick }; },
+    poses() { return { prev, cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer, curSteer }; },
     view() { return sessionView(session); },
     get lastFrame() { return lastFrame; },
     // 검사 전용
