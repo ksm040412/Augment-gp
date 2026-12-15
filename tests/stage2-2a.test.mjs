@@ -168,3 +168,61 @@ test('[2-2a] 파일 규칙: ai.js 는 sim 안 순수 계산(입력 프레임·�
   assert.match(main, /createAiDriver\(c\.id, track\)/);
   assert.match(main, /if \(!c\.isPlayer\) setDriver\(race, c\.id, createAiDriver/);
 });
+
+// ===== Codex v0.2.31 검토 P2: 직선에서 코스 반대 방향으로 고속 주행하면 sin(방향 차이) ≈ 0 이라 조향하지 않고 역주행 가속을 이어감
+test('[2-2a 보완 P2] Codex 재현: s=500m 중앙선, 정반대 방향, 45m/s → 감속하고 돌아서서 정방향 복귀 (복구 없이)', () => {
+  const r = createRace(track, { startLights: false });
+  const me = r.byId[PLAYER_ID];
+  setDriver(r, PLAYER_ID, createAiDriver(PLAYER_ID, track));
+  placeCar(me.session, 500, 0, Math.PI, 45);
+  const d0 = me.session.dist;
+  let minD = 0;
+  // 허용: 45m/s 제동 거리(AI 제동 계획 85% 기준 58m) + 30m
+  const allow = -((45 * 45) / (2 * AI_BASIC.brakeMargin * DEFAULT_CAR.brakeDecel) + 30);
+  for (let t = 1; t <= 600; t++) { stepRace(r); minD = Math.min(minD, me.session.dist - d0); if (t === 300) assert.ok(me.session.dist - d0 > allow, `5초 ${(me.session.dist - d0).toFixed(0)}m (고치기 전 −293m)`); }
+  assert.ok(me.session.dist - d0 > minD + 20, `10초 ${(me.session.dist - d0).toFixed(0)}m, 돌아선 지점 ${minD.toFixed(0)}m (고치기 전 10초 −576m)`);
+  assert.ok(me.session.dist - d0 > -20, `10초 ${(me.session.dist - d0).toFixed(0)}m: 출발 지점 근처까지 돌아옴`);
+  assert.ok(minD > allow, `가장 뒤로 간 거리 ${minD.toFixed(0)}m (허용 ${allow.toFixed(0)}m)`);
+  assert.equal(me.session.recoveries, 0);
+  assert.ok(sessionView(me.session).forward > 10, '정방향으로 달림');
+});
+
+test('[2-2a 보완 P2] 코스 위치 3곳(직선·곡선) × 각도 7개(115~245°) × 옆 −5·0·+5m × 속도 0·20·45·70m/s: 10초 안에 복구 없이 정방향 복귀, 뒤로 간 거리 ≤ 제동 거리 + 30m', () => {
+  let n = 0;
+  for (const sAt of [500, 1200, 1800]) {
+    for (const dh of [Math.PI, Math.PI - 0.05, Math.PI + 0.05, Math.PI - 0.3, Math.PI + 0.3, 2.0, -2.0]) {
+      for (const lat of [-5, 0, 5]) {
+        for (const sp of [0, 20, 45, 70]) {
+          const r = createRace(track, { startLights: false });
+          const me = r.byId[PLAYER_ID];
+          setDriver(r, PLAYER_ID, createAiDriver(PLAYER_ID, track));
+          placeCar(me.session, sAt, lat, dh, sp);
+          const d0 = me.session.dist;
+          let minD = 0;
+          for (let t = 0; t < 600; t++) { stepRace(r); minD = Math.min(minD, me.session.dist - d0); }
+          const name = `s ${sAt}m 각도 ${(dh * 180 / Math.PI).toFixed(0)}° 옆 ${lat}m ${sp}m/s`;
+          const allow = -((sp * sp) / (2 * AI_BASIC.brakeMargin * DEFAULT_CAR.brakeDecel) + 30);
+          let da = me.session.car.heading - poseAt(track, me.session.s).heading;
+          while (da > Math.PI) da -= 2 * Math.PI;
+          while (da < -Math.PI) da += 2 * Math.PI;
+          assert.equal(me.session.recoveries, 0, `${name}: 복구`);
+          assert.ok(minD >= allow, `${name}: 뒤로 ${minD.toFixed(0)}m (허용 ${allow.toFixed(0)}m)`);
+          assert.ok(Math.abs(da) < Math.PI / 4 && sessionView(me.session).forward > 5, `${name}: 정방향 아님 (방향 차 ${da.toFixed(2)})`);
+          assert.ok(me.session.dist - d0 > minD + 20, `${name}: 돌아선 뒤 20m 이상 전진`);
+          n++;
+        }
+      }
+    }
+  }
+  assert.equal(n, 252);
+});
+
+test('[2-2a 보완 P2] 정상 주행에는 영향 없음: 방향 돌리기를 끈 설정과 8대 2랩 결과가 비트까지 같다', () => {
+  const run = (cfg) => {
+    const r = createRace(track, { laps: 2 });
+    for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { cfg }));
+    while (r.finishOrder.length < 8) stepRace(r);
+    return JSON.stringify(raceView(r));
+  };
+  assert.equal(run(AI_BASIC), run({ ...AI_BASIC, turnAngle: Infinity }));
+});

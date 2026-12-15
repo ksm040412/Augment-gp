@@ -19,6 +19,12 @@ export const AI_BASIC = Object.freeze({
   horizonExtra: 40,     // 앞을 살필 거리 = 지금 속도의 제동 거리 + 40m
   scanStep: 4,          // 앞을 살피는 간격(m)
   brakeBand: 1,         // 목표 속도보다 1m/s 넘게 빠르면 제동
+  // 방향 돌리기 (Codex v0.2.31 검토 P2): 조향 목표점이 차 뒤쪽(방향 차이 90° 넘음)이면
+  // 고속 역주행을 이어가지 않고 이 속도(m/s, 약 29km/h)까지 줄인 뒤 끝까지 꺾어 정방향으로 돌아선다
+  turnAngle: Math.PI / 2,
+  turnSpeed: 8,
+  // 거의 정반대(160° 넘음)일 때는 sin(차이)가 0에 가까워 방향을 정하기 어렵다 → 코스 폭이 더 넓은 쪽으로 돈다
+  reverseAngle: Math.PI - 0.35,
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -28,19 +34,36 @@ const wrapAngle = (a) => {
   return a;
 };
 
+// 진행 거리 sAt 의 중심선 점으로 가는 원호를 따르는 조향량과 방향 차이 (순수)
+function pursuit(track, P, v, u, sAt) {
+  const look = poseAt(track, sAt);
+  const dx = look.x - v.x, dy = look.y - v.y;
+  const d = Math.hypot(dx, dy);
+  const alpha = wrapAngle(Math.atan2(dy, dx) - v.heading);
+  // 목표점으로 가는 원호의 곡률 → 필요한 회전 속도 → 조향량 (물리의 회전 한계로 나눔)
+  const yawLimit = u < 0.05 ? 0 : Math.min(P.maxYaw * P.steerSensitivity, u / P.minRadius, (P.yawGripMargin * P.grip) / u);
+  const steer = yawLimit < 0.2 || d < 1e-6
+    ? clamp(2 * alpha, -1, 1)                                     // 거의 멈춤: 방향 차이만큼
+    : clamp(((2 * Math.sin(alpha)) / d) * u / yawLimit, -1, 1);
+  return { steer, alpha };
+}
+
 // 이번 계산에 낼 조작값 { steer, throttle, brake } (순수 함수).
 //   track: buildTrack 결과, P: 차 수치(경기와 같은 carParams), v: sessionView 결과
 export function aiDecide(track, P, v, cfg = AI_BASIC) {
   const u = Math.max(0, v.forward); // 앞 방향 속도
-  // 1) 조향: 앞쪽 중심선 위 목표점으로 가는 원호의 곡률 → 필요한 회전 속도 → 조향량 (물리의 회전 한계로 나눔)
-  const look = poseAt(track, v.s + cfg.lookBase + cfg.lookPerSpeed * u);
-  const dx = look.x - v.x, dy = look.y - v.y;
-  const d = Math.hypot(dx, dy);
-  const alpha = wrapAngle(Math.atan2(dy, dx) - v.heading);
-  let steer;
-  const yawLimit = u < 0.05 ? 0 : Math.min(P.maxYaw * P.steerSensitivity, u / P.minRadius, (P.yawGripMargin * P.grip) / u);
-  if (yawLimit < 0.2 || d < 1e-6) steer = clamp(2 * alpha, -1, 1);          // 거의 멈춤: 방향 차이만큼
-  else steer = clamp(((2 * Math.sin(alpha)) / d) * u / yawLimit, -1, 1);
+  const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
+  // 1) 조향: 앞쪽 중심선 위 목표점(앞 8m + 속도 × 0.35)
+  const { steer, alpha } = pursuit(track, P, v, u, v.s + ahead);
+  // 0) 목표점이 차 뒤쪽(코스 반대 방향): 방향 돌리기 (Codex v0.2.31 P2, 정상 주행에서는 들어오지 않는다)
+  if (Math.abs(alpha) > cfg.turnAngle) {
+    // 빠르면: 지금 달리는 쪽(코스 뒤쪽) 중심선을 따라가며 제동한다 → 감속하는 동안 코스 밖·벽으로 가지 않는다
+    if (u > cfg.turnSpeed + cfg.brakeBand) return { steer: pursuit(track, P, v, u, v.s - ahead).steer, throttle: 0, brake: 1 };
+    // 느려지면 끝까지 꺾어 돈다. 거의 정반대면 sin(차이) ≈ 0 이라 방향이 흔들리므로 코스 폭이 더 넓은 쪽으로 돈다:
+    // 조향 + 는 방향각을 키운다 → 역방향 차는 옆 거리(lateral)가 줄어드는 쪽으로 간다. 그래서 lateral ≥ 0 이면 +.
+    const dir = Math.abs(alpha) > cfg.reverseAngle ? (v.lateral >= 0 ? 1 : -1) : Math.sign(alpha);
+    return { steer: dir, throttle: u < cfg.turnSpeed ? 1 : 0, brake: 0 };
+  }
   // 2) 속도: 앞으로 만날 굽은 곳에서 낼 수 있는 속도와 제동 거리로 지금 낼 목표 속도를 정한다
   const aLat = P.grip * cfg.cornerMargin;
   const brake = P.brakeDecel * cfg.brakeMargin;
