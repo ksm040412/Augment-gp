@@ -108,3 +108,22 @@ test('[3D-3c] 좁은 가로 화면 버튼 너비 (Codex 3D-3b P2): clamp(56, (10
   assert.equal(ours(480, 47, 47), (480 - 94 - 148) / 4);
   assert.equal(ours(400, 47, 47), 56);
 });
+
+test('[3D-3c 보완] 계기판 가로 위치 = 좌우 조작 버튼 여백(안전 영역 포함) 사이의 가운데 (Codex v0.2.23 P2), 양쪽 같으면 50%', () => {
+  const css = read('css/main.css');
+  assert.match(css, /#view3d-dash \{ position: fixed; left: calc\(50% \+ \(max\(20px, env\(safe-area-inset-left\)\) - max\(20px, env\(safe-area-inset-right\)\)\) \/ 2\); transform: translateX\(-50%\);/);
+  // 버튼 너비 식과 같은 여백을 쓰므로, 비대칭 안전 영역에서도 좌우 여유가 같다 (계산 확인)
+  const pad = (i) => Math.max(20, i);
+  for (const w of [480, 534, 568]) for (const [l, r] of [[44, 0], [0, 44], [0, 0], [47, 47]]) {
+    const bw = Math.min(96, Math.max(56, (w - pad(l) - pad(r) - 148) / 4));
+    const center = w / 2 + (pad(l) - pad(r)) / 2, dashW = 111;
+    const gapL = center - dashW / 2 - (pad(l) + 2 * bw + 14), gapR = (w - pad(r) - 2 * bw - 14) - (center + dashW / 2);
+    assert.ok(Math.abs(gapL - gapR) < 1e-9 && gapL >= 4, `${w} ${l}/${r}: ${gapL}/${gapR}`);
+  }
+});
+
+test('[3D-3c 보완] 진단창 랩 = 완료한 랩 수 \'완료 N랩\' (계기판 \'랩 N\'과 구분, Codex v0.2.23 P3)', () => {
+  const v = read('js/ui/view3d.js');
+  assert.match(v, /· 완료 \$\{d\.lap\}랩 ·/);
+  assert.doesNotMatch(v, /· 랩 \$\{d\.lap\} ·/);
+});
