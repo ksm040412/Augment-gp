@@ -8,6 +8,7 @@
 //   차 중심 충돌 한계 = hw + grass − CAR_SIZE.width / 2 (js/sim/session.js). 물리 좌표는 바꾸지 않는다.
 import { CAR_SIZE } from '../../sim/params.js';
 import { brakeBoardPoints } from '../track-view.js';
+import { poseAt, wrapS } from '../../sim/track.js';
 
 // 임시 벽 모양 (제안). 최종 모양·재질은 Codex 디자인 확정 뒤 정한다. 벽 안쪽 면 위치는 물리와 같다.
 export const WALL = Object.freeze({ height: 1.0, thickness: 0.6 });
@@ -20,6 +21,18 @@ export const toWorld = (x, y, height = 0) => [x, height, y];
 // 중심선 점 i에서 옆으로 lateral(m) 옮긴 평면 점
 export function offsetPoint(track, i, lateral) {
   return { x: track.xs[i] - track.ty[i] * lateral, y: track.ys[i] + track.tx[i] * lateral };
+}
+
+// 진행 거리 s(연속 값)에서 옆으로 lateral(m) 옮긴 평면 점 (3D-4 보완, 사용자 실기기·Codex 분석).
+// offsetPoint 는 코스 점 i(약 2m 간격)에 붙은 위치라, 움직이는 물체에 쓰면 2m 마다 뚝뚝 끊겨 보인다.
+// 인접한 두 코스 점의 옆 점 사이를 s 의 구간 비율로 선형 보간한다 → s 가 조금만 바뀌어도 위치가 이어서 움직인다.
+// s 는 한 바퀴 안으로 감아서 결승선(s = 0) 앞뒤도 이어진다. 움직이는 물체(모형 차, 앞으로 AI 차 표시 등)는 이 함수나 물리 자세 보간을 쓴다
+export function offsetPointAt(track, s, lateral) {
+  const w = wrapS(track, s);
+  const i = poseAt(track, w).index, k = (i + 1) % track.count;
+  const t = (w - track.cum[i]) / (track.cum[i + 1] - track.cum[i]);
+  const a = offsetPoint(track, i, lateral), b = offsetPoint(track, k, lateral);
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
 // 물리 경계 (검사·표시 공용)

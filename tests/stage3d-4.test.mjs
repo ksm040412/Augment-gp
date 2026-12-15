@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PERF_SECONDS, PERF_MIN_FPS, PERF_PASS, PERF_TARGET, DEFAULT_DPR, perfOptions, mockSlots, MOCK_GRID, createPerfMeter, PERF_WINDOW_MS, perfVerdict, perfLine } from '../js/ui/perf3d.js';
-import { buildTrack } from '../js/sim/track.js';
+import { buildTrack, poseAt } from '../js/sim/track.js';
+import { offsetPoint, offsetPointAt } from '../js/render/3d/track-geometry.js';
+import { smoothHeading } from '../js/render/3d/chase-camera.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const P = (q) => new URLSearchParams(q);
@@ -165,6 +167,46 @@ test('측정기 P2: 정지와 탭 숨김이 겹치거나 엇갈려도 제외 상
   m.start(0);
   for (let k = 0; k < 60 * 61; k++) { const t = (k * 1000) / 60 + 0.5; m.setExcluded(t, false); m.frame(t, true); }
   assert.equal(m.skipped, 0); assert.equal(m.samples.length, 60);
+});
+
+test('모형 차 위치 연속성 (사용자 실기기·Codex 분석): 진행 거리 보간으로 매 프레임 이어서 움직이고, 결승선에서도 끊기지 않는다', () => {
+  const track = buildTrack(JSON.parse(read('../data/tracks.json')).tracks['harbor-ring']);
+  for (const kmh of [66, 170]) {
+    const ds = kmh / 3.6 / 60; // 60FPS 한 프레임 진행 거리
+    for (const lateral of [-2.5, 2.5]) {
+      let frozenOld = 0, frozenNew = 0, worst = 0, jumps = 0, prevOld = null, prev = null, prevH = null, maxTurn = 0;
+      const start = track.length - 30; // 결승선(s = 0)을 넘어 한 바퀴 반
+      for (let f = 0; f * ds < track.length * 1.5; f++) {
+        const sAt = start + f * ds;
+        const o = offsetPoint(track, poseAt(track, sAt).index, lateral), n = offsetPointAt(track, sAt, lateral), h = smoothHeading(track, sAt);
+        if (prevOld && o.x === prevOld.x && o.y === prevOld.y) frozenOld += 1;
+        if (prev) {
+          const d = Math.hypot(n.x - prev.x, n.y - prev.y);
+          if (d === 0) frozenNew += 1;
+          worst = Math.max(worst, d / ds);
+          if (d > ds * 1.6) jumps += 1; // 옆 2.5m 에서 가장 급한 코너도 한 프레임 이동은 진행 거리의 1.6배 안 (제안 한도)
+          let dh = Math.abs(h - prevH); if (dh > Math.PI) dh = 2 * Math.PI - dh;
+          maxTurn = Math.max(maxTurn, dh);
+        }
+        prevOld = o; prev = n; prevH = h;
+      }
+      assert.ok(frozenOld > 0, `옛 방식은 위치가 멈춘 프레임이 있다 (${kmh}km/h, ${frozenOld})`);
+      assert.equal(frozenNew, 0, `${kmh}km/h 옆 ${lateral}m: 멈춘 프레임 0`);
+      assert.equal(jumps, 0, `${kmh}km/h 옆 ${lateral}m: 순간 이동 0 (최대 ${worst.toFixed(2)}배)`);
+      assert.ok(maxTurn < 0.05, `방향 변화 한 프레임 ${maxTurn.toFixed(4)} rad < 0.05`);
+    }
+  }
+  // 코스 점 위에서는 기존 offsetPoint 와 같은 자리, 한 바퀴 차이 s 는 같은 자리
+  for (const i of [0, 7, 123, track.count - 1]) {
+    const a = offsetPoint(track, i, 2.5), b = offsetPointAt(track, track.cum[i], 2.5);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-9, `점 ${i}`);
+  }
+  const p = offsetPointAt(track, 12.3, -2.5), q = offsetPointAt(track, 12.3 + track.length, -2.5), r = offsetPointAt(track, 12.3 - track.length, -2.5);
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 1e-9 && Math.hypot(p.x - r.x, p.y - r.y) < 1e-9);
+  // 장면은 모형 차에 연속 함수를 쓴다 (코스 점 index 위치 금지)
+  const scene = read('../js/render/3d/harbor-scene.js');
+  assert.match(scene, /p = offsetPointAt\(track, sAt, m\.lateral\)/);
+  assert.doesNotMatch(scene, /offsetPoint\(track, poseAt\(track, sAt\)\.index/);
 });
 
 test('진단창 문구', () => {

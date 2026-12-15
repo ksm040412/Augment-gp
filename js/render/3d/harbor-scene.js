@@ -14,7 +14,7 @@ import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
 import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
 import { poseAt, project as projectOnTrack } from '../../sim/track.js';
-import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
+import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, offsetPointAt, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
 
 export const COLORS = PALETTE;
@@ -212,7 +212,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     if (Math.hypot(near.x - pose.x, near.y - pose.y) > 40) pr = projectOnTrack(track, pose.x, pose.y); // 복구로 멀리 옮겨졌으면 전체에서 다시 찾는다
     mockHint = pr.index;
     for (const m of mockCars) {
-      const sAt = pr.s + m.ahead, p = offsetPoint(track, poseAt(track, sAt).index, m.lateral), h = smoothHeading(track, sAt);
+      const sAt = pr.s + m.ahead, p = offsetPointAt(track, sAt, m.lateral), h = smoothHeading(track, sAt); // 진행 거리 연속 보간 (코스 점에 붙으면 2m 마다 끊김)
       m.mesh.position.set(p.x, 0, p.y);
       m.mesh.rotation.set(0, -h, 0);
       m.pose = { x: p.x, y: p.y, heading: h };
