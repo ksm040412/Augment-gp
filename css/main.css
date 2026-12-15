@@ -132,10 +132,12 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 /* 좁은 가로 화면(480~568px)에서 계기판과 조작 버튼이 겹치지 않게 버튼 너비만 줄인다 (Codex 3D-3b 검토 P2, 제안).
    너비 = (화면 너비 − 좌우 여백 − 버튼 사이 14px×2 − 계기판 자리 120px) ÷ 4, 56~96px. 여백은 #pads 와 같은 max(20px, 안전 영역)이라
    iPhone 노치 쪽 안전 영역만큼 더 줄어든다. 안전 영역이 0이면 Codex 실험식 clamp(56px, calc(25vw - 47px), 96px) 와 같다.
-   높이·글자는 그대로 (누르는 면적 최소 56×96px). 대부분의 화면(≥ 572px)은 96px 그대로 */
+   높이는 그대로 (누르는 면적 최소 56×96px), 오른쪽 버튼 글자는 아래 규칙. 대부분의 화면(≥ 572px)은 96px 그대로 */
 #view3d #pads .cluster button { width: clamp(56px, calc((100vw - max(20px, env(safe-area-inset-left)) - max(20px, env(safe-area-inset-right)) - 148px) / 4), 96px); }
 #view3d #pads .cluster.right button { font-size: 18px; }
 #view3d #pads .cluster.right button[data-control="throttle"] { height: 128px; }
+/* 좁아진 버튼에서 '브레이크'가 두 줄로 꺾이지 않게 오른쪽 버튼 글자만 같은 비율로 줄인다 (버튼 너비 × 0.19, 14~18px, 제안). 96px 버튼은 18px 그대로 */
+#view3d #pads .cluster.right button { font-size: clamp(14px, calc((100vw - max(20px, env(safe-area-inset-left)) - max(20px, env(safe-area-inset-right)) - 148px) / 4 * 0.19), 18px); white-space: nowrap; }
 #view3d #pads button.on { background: #3ad1b0; color: #0f1b2a; border-color: #3ad1b0; }
 @media (max-width: 599px), (max-height: 599px) {
   #view3d #view3d-drive button { padding: 0 8px; font-size: 13px; }

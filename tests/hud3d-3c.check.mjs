@@ -92,7 +92,9 @@ try {
         const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
         const btns = [...document.querySelectorAll('#pads [data-control]')].map((e) => {
           const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return { c: e.dataset.control, w: r.width, h: r.height, top: top === e || e.contains(top) };
+          const rg = document.createRange(); rg.selectNodeContents(e);
+          const lines = new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size; // 글자 줄 수 ('브레이크'가 두 줄로 꺾이지 않는지)
+          return { c: e.dataset.control, w: r.width, h: r.height, top: top === e || e.contains(top), lines, font: parseFloat(getComputedStyle(e).fontSize) };
         });
         return { dash: box('#view3d-dash'), left: box('#pads .cluster.left'), right: box('#pads .cluster.right'), drive: box('#view3d-drive'), info: box('#view3d-info-toggle'), btns,
           font: ['.speed', '.small', '.flags'].map((q) => parseFloat(getComputedStyle(document.querySelector(`#view3d-dash ${q}`)).fontSize)) };
@@ -102,12 +104,13 @@ try {
       const gaps = [D.l - L.left.r, L.right.l - D.r];
       const overlapX = Math.max(0, L.left.r - D.l) + Math.max(0, D.r - L.right.l);
       const bw = BTN_W(w);
-      const sizeOk = L.btns.every((b) => Math.abs(b.w - bw) < 0.6 && b.w >= 56 && b.h === (b.c === 'throttle' ? 128 : 96) && b.top);
+      const sizeOk = L.btns.every((b) => Math.abs(b.w - bw) < 0.6 && b.w >= 56 && b.h === (b.c === 'throttle' ? 128 : 96) && b.top && b.lines === 1
+        && (b.c === 'brake' || b.c === 'throttle' ? Math.abs(b.font - Math.min(18, Math.max(14, bw * 0.19))) < 0.05 : b.font === 28));
       check(`${tag} ${view} 계기판(정지·자동·후진 모두 켬)과 조작 버튼 겹침 0, 좌우 여유 ≥ 4px, 위쪽 버튼과도 안 겹침, 화면 안`,
         overlapX === 0 && gaps.every((g) => g >= 4) && !hit(D, L.drive) && !hit(D, L.info) && D.l >= 0 && D.r <= w && D.b <= h,
         `계기판 ${Math.round(D.l)}~${Math.round(D.r)} (${Math.round(D.w)}×${Math.round(D.h)}) · 여유 ${gaps.map((g) => g.toFixed(1)).join('/')}px · 겹침 ${overlapX.toFixed(1)}px`);
-      check(`${tag} ${view} 조작 버튼: 너비 ${bw.toFixed(1)}px(= clamp(56, (너비−188)/4, 96), 최소 56) · 높이 96/가속 128 그대로 · 버튼 가운데를 누르면 그 버튼 (계기판이 가로채지 않음)`,
-        sizeOk, L.btns.map((b) => `${b.c} ${b.w.toFixed(1)}×${b.h}${b.top ? '' : ' 가려짐'}`).join(' · '));
+      check(`${tag} ${view} 조작 버튼: 너비 ${bw.toFixed(1)}px(= clamp(56, (너비−188)/4, 96), 최소 56) · 높이 96/가속 128 그대로 · 버튼 가운데를 누르면 그 버튼 (계기판이 가로채지 않음) · 글자 한 줄 (브레이크·가속 글자 = 너비×0.19, 14~18px)`,
+        sizeOk, L.btns.map((b) => `${b.c} ${b.w.toFixed(1)}×${b.h} ${b.font}px ${b.lines}줄${b.top ? '' : ' 가려짐'}`).join(' · '));
       check(`${tag} ${view} 계기판 글자: 속도 ${L.font[0]}px ≥ 24 · 랩 ${L.font[1]}px ≥ 12 · 정지/자동 ${L.font[2]}px ≥ 12`, L.font[0] >= 24 && L.font[1] >= 12 && L.font[2] >= 12);
       // 계기판 자리가 원래 내 차 몸체가 그려진 곳 안인지 (도로·앞차·거리판·신호 영역을 새로 가리지 않음): B 핸들만 숨김 · C 내 차·핸들 숨김
       const style = await page.addStyleTag({ content: HIDE_UI });

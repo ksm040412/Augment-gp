@@ -99,6 +99,9 @@ test('[3D-3c] 좁은 가로 화면 버튼 너비 (Codex 3D-3b P2): clamp(56, (10
   for (const w of [400, 480, 534, 556, 568, 572, 667, 844, 1194, 1280]) assert.ok(Math.abs(ours(w) - codex(w)) < 1e-9, `${w}`);
   // 계기판 자리(가운데 120px) 확보: 좌우 여백 20 + 버튼 2개 + 사이 14 → 가운데 남는 폭 ≥ 120 (버튼이 56 보다 커야 하는 너비부터)
   for (const w of [480, 534, 556, 568]) assert.ok(w - 2 * (20 + 2 * ours(w) + 14) >= 120 - 1e-9, `${w}`);
+  // 오른쪽 버튼 글자: 같은 너비 식 × 0.19, 14~18px (좁아진 버튼에서 '브레이크' 한 줄). 기본 18px 규칙보다 뒤에 있어야 적용된다
+  assert.match(css, /#view3d #pads \.cluster\.right button \{ font-size: clamp\(14px, calc\(\(100vw - max\(20px, env\(safe-area-inset-left\)\) - max\(20px, env\(safe-area-inset-right\)\) - 148px\) \/ 4 \* 0\.19\), 18px\); white-space: nowrap; \}/);
+  assert.ok(css.indexOf('.cluster.right button { font-size: clamp(') > css.indexOf('#view3d #pads .cluster.right button { font-size: 18px; }'));
   // 큰 화면(iPad·PC)은 96px 그대로
   for (const w of [667, 844, 1194, 1280]) assert.equal(ours(w), 96);
   // 안전 영역(노치 47px)이 있으면 그만큼 줄어들고 56px 아래로는 안 감
