@@ -113,9 +113,10 @@ try {
   for (let i = 1; i < f120.length; i++) {
     const moved = f120[i].d.race.drawn.every((dp, k) => Math.hypot(dp.pose.x - f120[i - 1].d.race.drawn[k].pose.x, dp.pose.y - f120[i - 1].d.race.drawn[k].pose.y) > 1e-6);
     if (!moved) frozen += 1;
-    if (Math.abs(f120[i].d.race.alpha - 0.5) < 1e-6) half += 1;
+    // 계산 사이 프레임: 계산 순번은 그대로이고 보간 비율이 0과 1 사이 (값은 앞선 60FPS 구간의 남은 시간에 따라 달라 0.5 로 고정하지 않는다)
+    if (f120[i].d.race.tick === f120[i - 1].d.race.tick && f120[i].d.race.alpha > 1e-6 && f120[i].d.race.alpha < 1 - 1e-6) half += 1;
   }
-  check('120FPS 흉내: 경쟁 차 7대가 모든 프레임에서 움직임 (계산 사이 alpha 0.5 프레임 포함)', frozen === 0 && half > 30, `멈춘 프레임 ${frozen}, 보간 프레임 ${half}`);
+  check('120FPS 흉내: 경쟁 차 7대가 모든 프레임에서 움직임 (계산 사이 보간 프레임 포함)', frozen === 0 && half > 30, `멈춘 프레임 ${frozen}, 보간 프레임 ${half}`);
   await A.evaluate(() => window.__agp3d.setFrameStep(1000 / 60));
 
   // 콕핏: 같은 경기, 계기판 순위 칸, 경쟁 차 보임, 내 차 기둥만 반투명
