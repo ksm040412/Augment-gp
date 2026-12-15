@@ -90,6 +90,7 @@ export async function startView3d() {
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
   msg.setAttribute('role', 'alert');
+  msg.dataset.scroll = ''; // 작은 화면에서 안내가 길면 손가락으로 스크롤 (주행 모드 전역 터치 차단의 예외)
   // 하버 링: 확인용 임시 카메라 바꾸기 (누를 때마다 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회)
   const camBtn = el('button', { type: 'button', id: 'view3d-cam', hidden: true });
   const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, camBtn, back), infoBody, msg);
@@ -164,8 +165,15 @@ export async function startView3d() {
     resume.hidden = !canResume;
     resume.disabled = true;
     retry.hidden = !canRetry;
-    msg.hidden = false;
+    setMsgShown(true);
     renderInfo();
+  }
+  // 안내창이 떠 있는 동안: 주행 조작 버튼·정지/복구/자동 가속 줄을 숨기고(안내 버튼을 가리지 않게, Codex 3D-2 검토 P2)
+  // 주행 입력을 모두 비우고 받지 않는다 (WebGL 초기화 실패·화면 손실, PRD 14쪽 '입력을 비우고 경기를 정지')
+  function setMsgShown(on) {
+    msg.hidden = !on;
+    if (on) root.dataset.msg = ''; else delete root.dataset.msg;
+    if (drive) clearAll();
   }
   function fail(reason, title, body, detail) {
     st.status = 'failed';
@@ -206,9 +214,12 @@ export async function startView3d() {
   }
 
   // 실제 주행 모드 입력 (2D js/main.js 와 같은 부품·같은 규칙). 경기 계산에는 입력 프레임으로만 전달된다
+  // 입력을 받지 않는 상태: 화면 손실·실행 불가·안내창 표시 중 (자동 가속 설정은 그대로 두고, 유효 입력만 0)
+  function inputBlocked() { return st.status === 'lost' || st.status === 'failed' || !msg.hidden; }
   function refreshInput() {
-    const pressed = [touch.pressed(), keys.pressed()];
-    input = applyAutoAccel(combineInputs(...pressed), autoAccel);
+    const blocked = inputBlocked();
+    const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
+    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
     drive.setInput(input);
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
   }
@@ -227,8 +238,9 @@ export async function startView3d() {
     renderInfo();
   }
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
-  function togglePause() { if (!portrait) setPaused(!paused); }
-  function requestRecover() { if (!paused && !portrait) drive.requestRecover(); }
+  // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
+  function togglePause() { if (!portrait && !inputBlocked()) setPaused(!paused); }
+  function requestRecover() { if (!paused && !portrait && !inputBlocked()) drive.requestRecover(); }
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
     if (now !== portrait) clearAll();
@@ -335,7 +347,7 @@ export async function startView3d() {
     last = now;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + frameStepForTest;
-      stepsTotal += drive.frame(virtualNow, !paused && !portrait);
+      stepsTotal += drive.frame(virtualNow, !paused && !portrait && !inputBlocked());
     }
     scene.frame(dt);
     st.frames += 1;
@@ -347,7 +359,7 @@ export async function startView3d() {
   }
   function run() {
     st.status = 'running';
-    if (drive) drive.show(); // 멈췄던 시간(탭 숨김·화면 꺼짐)은 따라잡지 않는다
+    if (drive) { drive.show(); refreshInput(); } // 멈췄던 시간(탭 숨김·화면 꺼짐)은 따라잡지 않는다. 입력 차단이 풀렸으니 자동 가속 설정을 다시 적용
     last = 0;
     fpsCount = 0;
     fpsStart = performance.now();
@@ -370,6 +382,7 @@ export async function startView3d() {
     e.preventDefault();
     st.lost += 1;
     stop('lost');
+    if (drive) setPaused(true); // 경기 정지. 화면이 돌아와도 사용자가 ▶ 재개를 눌러야 다시 달린다 (PRD 14쪽)
     showMsg('3D 화면이 잠시 꺼졌습니다.', '그래픽 메모리가 부족하거나 다른 앱이 화면을 썼을 수 있습니다. 복구되면 ▶ 다시 그리기를 누르세요.',
       '복구되지 않으면 다시 시도(새로고침)하거나 2D 화면으로 돌아가세요.', { canResume: true });
   });
@@ -379,7 +392,7 @@ export async function startView3d() {
   });
   resume.addEventListener('click', () => {
     if (st.status !== 'lost' || resume.disabled) return;
-    msg.hidden = true;
+    setMsgShown(false); // 손실 중 눌린 키·손가락·복구 요청은 여기서 버린다 (다시 실행되지 않음)
     resize();
     if (!document.hidden) run(); else st.status = 'hidden';
   });
