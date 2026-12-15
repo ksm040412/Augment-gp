@@ -4,11 +4,37 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
+import { buildTrack } from '../js/sim/track.js';
+import { createRace, stepRace, setDriver, goTickOf } from '../js/sim/race.js';
+import { createHumanDriver } from '../js/sim/drivers.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
 const GO = 360; // js/sim/race.js goTickOf() (제안값: 6.0초)
+if (goTickOf() !== GO) throw new Error(`출발 순번 ${goTickOf()} ≠ ${GO}`);
 const results = [];
+
+// 출발 순번 판정 기준 (Codex v0.2.29 P3): 화면이 몇 번째 계산을 관측했는지(렌더링 관측 순번)는 화면 프레임 타이밍에 따라 달라진다.
+// 그래서 '처음 움직인 프레임의 순번'이 아니라 물리 계산 결과로 판정한다.
+// 화면 없이 같은 경기(플레이어 8번 칸, 가속 1만 계속)를 Node에서 계산해 순번별 진행 거리를 미리 만든다.
+// 출발 뒤 관측한 모든 프레임의 진행 거리가 이 값과 같으면, 화면 FPS와 관계없이 361번째 계산부터 움직였다는 뜻이다.
+const START_WINDOW = 25; // 출발 뒤 이 순번까지만 비교 (모든 경우 가속을 떼기 전, 제안)
+const EXPECT_D = (() => {
+  const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
+  const r = createRace(track);
+  const h = createHumanDriver('car-0');
+  setDriver(r, 'car-0', h);
+  const m = new Map();
+  for (let t = 1; t <= GO + START_WINDOW; t++) { h.setInput({ steer: 0, throttle: 1, brake: 0 }); stepRace(r); m.set(t, r.byId['car-0'].session.dist); }
+  return m;
+})();
+// 출발 뒤 관측 프레임(순번 361~385)의 진행 거리 = 화면 없는 계산의 같은 순번 값. 361번 계산의 진행 거리는 0보다 크다(361부터 움직임).
+function startExact(r) {
+  const w = r.filter((e) => e.t > GO && e.t <= GO + START_WINDOW);
+  const bad = w.filter((e) => e.d !== EXPECT_D.get(e.t));
+  return { ok: EXPECT_D.get(GO) === 0 && EXPECT_D.get(GO + 1) > 0 && w.length >= 3 && bad.length === 0,
+    detail: `관측 ${w.length}프레임(순번 ${w.length ? w[0].t : '-'}~${w.length ? w[w.length - 1].t : '-'}), 계산 기록과 다름 ${bad.length}${bad.length ? ` (순번 ${bad[0].t})` : ''}` };
+}
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? '통과' : '실패'} - ${name}${detail ? ` (${detail})` : ''}`); };
 
 const server = await startServer(0);
@@ -94,7 +120,7 @@ await A.waitTick(GO + 60);
 await A.page.keyboard.up('KeyW');
 let r = await A.rec();
 let { firstMove } = judgeLock(r, '가속 계속 누름');
-check('불이 모두 꺼진 다음 계산(361)부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `처음 움직인 프레임 순번 ${firstMove.t}`);
+{ const se = startExact(r); check('불이 모두 꺼진 다음 계산(361)부터 출발 (출발 뒤 관측 프레임의 진행 거리 = 화면 없는 계산)', firstMove && firstMove.t > GO && se.ok, se.detail); }
 const lits = r.filter((e) => e.t < GO).map((e) => e.lit);
 check('빨간불 1→5개 차례로 켜짐 (줄지 않고 1씩)', [1, 2, 3, 4, 5].every((k) => lits.includes(k)) && lits.every((v, i) => i === 0 || v === lits[i - 1] || v === lits[i - 1] + 1), [...new Set(lits)].join('→'));
 const lit5 = r.filter((e) => e.lit === 5);
@@ -131,7 +157,7 @@ await B.waitTick(GO + 60);
 s = await B.snap();
 r = await B.rec();
 ({ firstMove } = judgeLock(r, '자동 가속 켬'));
-check('자동 가속: 출발 전에도 입력은 가속 1이지만 차는 그대로, 꺼진 뒤 출발', s.autoAccel && s.lastFrame.throttle === 1 && firstMove && firstMove.t > GO && s.drive.dist > 3, firstMove && `처음 움직인 순번 ${firstMove.t}`);
+{ const se = startExact(r); check('자동 가속: 출발 전에도 입력은 가속 1이지만 차는 그대로, 꺼진 뒤 361부터 출발', s.autoAccel && s.lastFrame.throttle === 1 && firstMove && firstMove.t > GO && se.ok && s.drive.dist > 3, se.detail); }
 
 // ---- 3. 제동(후진 키)을 처음부터 누르고 있기
 const C = await open(PC, { init: [RECORDER] });
@@ -176,7 +202,7 @@ await E.waitTick(GO + 30);
 await E.page.keyboard.up('KeyW');
 r = await E.rec();
 ({ firstMove } = judgeLock(r, '일시정지 후 재개'));
-check('재개 뒤 신호가 이어지고 같은 순번(361)부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `${firstMove.t}`);
+{ const se = startExact(r); check('재개 뒤 신호가 이어지고 같은 순번(361)부터 출발', firstMove && firstMove.t > GO && se.ok, se.detail); }
 // 재개 뒤 켜진 불 수가 줄지 않고 이어짐 (기록 장치가 잡은 모든 프레임)
 {
   const lits = r.filter((e) => e.ph !== 'go').map((e) => e.lit);
@@ -225,7 +251,7 @@ await F.waitTick(GO + 30);
 await F.page.keyboard.up('KeyW');
 r = await F.rec();
 ({ firstMove } = judgeLock(r, '탭 숨김 후 복귀'));
-check('탭 복귀 뒤에도 361부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3, firstMove && `${firstMove.t}`);
+{ const se = startExact(r); check('탭 복귀 뒤에도 361부터 출발', firstMove && firstMove.t > GO && se.ok, se.detail); }
 
 // ---- 7. iPad: 신호 중 세로로 돌리기, 터치 가속
 const G = await open({ ...devices['iPad Pro 11 landscape'] }, { init: [RECORDER] });
@@ -252,7 +278,7 @@ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }
 r = await G.rec();
 ({ firstMove } = judgeLock(r, 'iPad 회전 후 재개'));
 s = await G.snap();
-check('iPad 터치 가속: 361부터 출발', firstMove && firstMove.t > GO && firstMove.t <= GO + 3 && s.drive.dist > 5, firstMove && `${firstMove.t}`);
+{ const se = startExact(r); check('iPad 터치 가속: 361부터 출발', firstMove && firstMove.t > GO && se.ok && s.drive.dist > 5, se.detail); }
 if (process.env.SHOT) {
   const H = await open({ ...devices['iPad Pro 11 landscape'], deviceScaleFactor: 1 }, { init: [RECORDER] });
   await H.waitLit(3);
@@ -269,7 +295,8 @@ const r60 = await A.rec();
 const fm30 = judgeLock(r30, '30FPS').firstMove;
 const span = r30.filter((e) => e.t >= 100 && e.t <= 300);
 const perFrame = (span[span.length - 1].t - span[0].t) / (span.length - 1);
-check('30FPS 화면: 361부터 출발 (화면 프레임당 계산 약 2회)', perFrame > 1.7 && perFrame < 2.7 && fm30 && fm30.t > GO && fm30.t <= GO + 3, `프레임당 ${perFrame.toFixed(2)}회, 처음 움직인 순번 ${fm30 && fm30.t}`);
+check('30FPS 화면 흉내 확인: 화면 프레임당 계산 약 2회', perFrame > 1.7 && perFrame < 2.7, `프레임당 ${perFrame.toFixed(2)}회`);
+{ const se = startExact(r30); check('30FPS 화면: 361부터 출발 (출발 뒤 관측 프레임의 진행 거리 = 화면 없는 계산)', fm30 && fm30.t > GO && se.ok, `${se.detail}, 처음 움직임을 본 순번 ${fm30 && fm30.t}`); }
 const common = r30.filter((e) => e.t > GO && e.t <= GO + 55).map((e) => [e, r60.find((q) => q.t === e.t)]).filter(([, q]) => q);
 check('30FPS와 60FPS: 출발 뒤 같은 순번의 위치·진행 거리가 같다 (가속 계속)', common.length >= 5 && common.every(([a, b]) => a.x === b.x && a.y === b.y && a.d === b.d), `비교 ${common.length}개 순번`);
 
