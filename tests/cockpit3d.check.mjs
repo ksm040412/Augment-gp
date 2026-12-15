@@ -115,6 +115,85 @@ const LAP_SCRIPT = (() => {
 })();
 const OFF_SCRIPT = [...Array.from({ length: 150 }, () => ({ steer: 1, throttle: 1, brake: 0 })), ...Array.from({ length: 400 }, () => ({ steer: 0, throttle: 0, brake: 0 }))];
 
+// ───── Codex 3D-3a 검토 P1: 반투명 기둥 검사 도구 ─────
+const PILLAR_D = [10, 15, 20, 25, 30, 40, 60];
+const pillarRows = [];
+const nextFrames = async (page, n = 2) => { const f0 = (await snap(page)).frames; return waitFor(page, (x) => x.frames >= f0 + n, 5000); };
+// 두 화면의 직사각형 영역(비율) 안에서 색이 바뀐 픽셀 수 (채널 차이 > 12)
+function diffCount(a, b, box) {
+  const W = a.png.width, H = a.png.height;
+  const x0 = Math.max(0, Math.floor(box.u0 * W)), x1 = Math.min(W, Math.ceil(box.u1 * W)), y0 = Math.max(0, Math.floor(box.v0 * H)), y1 = Math.min(H, Math.ceil(box.v1 * H));
+  let n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; if (Math.max(Math.abs(a.png.data[i] - b.png.data[i]), Math.abs(a.png.data[i + 1] - b.png.data[i + 1]), Math.abs(a.png.data[i + 2] - b.png.data[i + 2])) > 12) n++; }
+  return n;
+}
+const hexRGB = (hx) => [1, 3, 5].map((k) => parseInt(hx.slice(k, k + 2), 16));
+const near3 = (c, ref) => Math.hypot(c[0] - ref[0], c[1] - ref[1], c[2] - ref[2]);
+// 불투명 카본(그림자 쪽 면 포함)은 화면에서 거의 검정 (리버리 카본 색 + 조명): 세 채널 모두 45 미만
+const isDark = (c) => Math.max(...c) < 45;
+// 앞차(검사 전용, 그림만)를 코스 s 위치 중심선(+옆 lateral)에 놓는다
+const carAt = (at, lateral = 0) => { const p = poseAt(track, at), rx = -Math.sin(p.heading), ry = Math.cos(p.heading); return { x: p.x + rx * lateral, y: p.y + ry * lateral, heading: p.heading }; };
+// 차 자세 둘레 상자(모델 경계) 8점 → 화면 상자 (여유 4px)
+async function carBox(page, pose, w, h) {
+  const b = MODEL.bounds, pts = [];
+  for (const f of [b.minF, b.maxF]) for (const u of [b.minU, b.maxU]) for (const r of [b.minR, b.maxR]) pts.push(carToWorld(pose, [f, u, r]));
+  const q = await projW(page, pts);
+  return { u0: Math.min(...q.map((p) => p.u)) - 4 / w, u1: Math.max(...q.map((p) => p.u)) + 4 / w, v0: Math.min(...q.map((p) => p.v)) - 4 / h, v1: Math.max(...q.map((p) => p.v)) + 4 / h };
+}
+// 콕핏(순회 차를 s 에 세움)에서: 같은 차선 10~60m 앞차가 생기기 전후 픽셀 차이 (원본 불투명 1 vs 개선 0.25), 출발 신호 영역, 다른 차 기둥 불투명, 깊이·정렬 안정
+async function pillarChecks(page, tag, w, h, s0) {
+  const S = s0.tourS, carbon = hexRGB(LIV.carbon), sky = hexRGB(PALETTE.sky);
+  const row = { tag, d: {} };
+  for (const op of [1, 0.25]) {
+    await page.evaluate((a) => window.__agp3d.setPillarOpacity(a), op);
+    await page.evaluate(() => window.__agp3d.setTestCar(null)); await nextFrames(page);
+    const base = await pixels(page);
+    for (const d of PILLAR_D) {
+      const pose = carAt(S + d);
+      await page.evaluate((p) => window.__agp3d.setTestCar(p), pose); await nextFrames(page);
+      const withCar = await pixels(page);
+      const box = await carBox(page, pose, w, h);
+      (row.d[d] ||= {})[op === 1 ? 'orig' : 'new'] = diffCount(base, withCar, box);
+      if (d === 25 && w === 1280) SHOT(`pillar-${w}x${h}-${op === 1 ? 'orig' : 'new'}-25m.png`, await page.screenshot());
+    }
+    await page.evaluate(() => window.__agp3d.setTestCar(null)); await nextFrames(page);
+  }
+  const txt = PILLAR_D.map((d) => `${d}m ${row.d[d].orig}→${row.d[d].new}px`).join(' · ');
+  check(`${tag} 콕핏 기둥 25%: 같은 차선 10·15·20·25·30·40·60m 앞차가 모두 보임 (생성 전후 실제 픽셀 차이 ≥ 8, 원본 → 개선)`, PILLAR_D.every((d) => row.d[d].new >= 8 && row.d[d].new >= row.d[d].orig), txt);
+  check(`${tag} 원본(불투명) 기둥은 25m 이상 앞차를 다 가림 (Codex 발견 재현: 픽셀 차이 0)`, [25, 30, 40, 60].every((d) => row.d[d].orig === 0), txt);
+  // 출발 신호가 놓일 전방 영역: 화면 가운데, 헤일로 고리 아래 ~ 지평선 위 (신호등은 앞쪽 위 공중). 앞 40·60m 중심선 위 높이 3·5m 점
+  const pts = await projW(page, [40, 60].flatMap((d) => [3, 5].map((hh) => { const p = carAt(S + d); return { x: p.x, y: p.y, h: hh }; })));
+  const seen = [];
+  for (const op of [1, 0.25]) {
+    await page.evaluate((a) => window.__agp3d.setPillarOpacity(a), op); await nextFrames(page);
+    const pk = await pixels(page);
+    seen.push(pts.map((q) => pk.at(q.u, q.v)));
+  }
+  const behind = seen[0].every(isDark); // 원본: 기둥(카본)에 가림
+  const through = seen[1].every((c) => !isDark(c) && near3(c, sky) < near3(c, carbon)); // 개선: 하늘 쪽 색 (기둥 25% 겹침)
+  check(`${tag} 출발 신호 영역(앞 40·60m, 높이 3·5m, 화면 가운데): 원본은 기둥에 가림 → 개선은 뒤 하늘이 비쳐 보임`, pts.every(inFrame) && behind && through,
+    `원본 ${seen[0].map((c) => c.join('/')).join(' ')} → 개선 ${seen[1].map((c) => c.join('/')).join(' ')}`);
+  row.signal = seen[1][0];
+  // 다른 차의 기둥은 불투명: 옆 차선(2.5m) 10m 앞차의 기둥 가운데가 카본 색 그대로
+  const side = carAt(S + 10, 2.5);
+  await page.evaluate((p) => window.__agp3d.setTestCar(p), side); await nextFrames(page);
+  const [op1] = await projW(page, [carToWorld(side, [0.80, 0.725, 0])]);
+  const pk2 = await pixels(page);
+  const oc = pk2.at(op1.u, op1.v);
+  check(`${tag} 다른 차(검사 앞차, 옆 차선 10m)의 헤일로 기둥은 불투명 카본 그대로`, inFrame(op1) && isDark(oc), `${oc}`);
+  // 깊이·정렬: 반투명 기둥 뒤 앞차(15m)가 연속 두 프레임 같은 픽셀 (깜빡임 없음), 기둥 앞쪽 노즈는 기둥에 덮이지 않음(흰색)
+  await page.evaluate((p) => window.__agp3d.setTestCar(p), carAt(S + 15)); await nextFrames(page);
+  const f1 = await pixels(page); await nextFrames(page); const f2 = await pixels(page);
+  const box15 = await carBox(page, carAt(S + 15), w, h);
+  const flick = diffCount(f1, f2, box15);
+  const [nn] = await projW(page, [carToWorld(s0.car.pose, [1.8, noseTop(1.8) - 0.005, 0.12])]);
+  check(`${tag} 반투명 깊이·정렬: 기둥 뒤 15m 앞차가 두 프레임 같은 그림(차이 ${flick}px), 노즈 흰색 유지`, flick === 0 && f2.at(nn.u, nn.v).every((c) => c > 190), `노즈 ${f2.at(nn.u, nn.v)}`);
+  await page.evaluate(() => window.__agp3d.setTestCar(null)); await nextFrames(page);
+  const st = await snap(page);
+  row.memory = st.memory; row.calls = st.calls;
+  return row;
+}
+
 try {
   // ───────── 1. 시야: 같은 위치에서 T-Cam·콕핏 (자동 순회 차, 위치를 세워 둠) ─────────
   const boards = brakeBoardPoints(track, TRACK_DEF.brakeBoards);
@@ -165,8 +244,10 @@ try {
     const r60 = rows[0];
     check(`${tag} 콕핏: 앞 60m 도로가 헤일로 기둥 좌우 양쪽으로 보임 (120·200m 정면 중앙은 기둥 뒤, 기둥 유지 결정)`,
       r60.leftSeen && r60.rightSeen, rows.map((r) => `${r.d}m ${r.kinds.join(',')}`).join(' | '));
-    // 그리기 호출: T-Cam 과 같음 (코스 6 + 차 1)
-    check(`${tag} 콕핏 그리기 호출 7회 이하 (T-Cam 과 같음)`, s.calls >= 6 && s.calls <= 7, `호출 ${s.calls}`);
+    // 그리기 호출: 코스 6 + 차 1 + 반투명 기둥 1 (Codex P1 보완으로 콕핏만 +1, T-Cam 은 7회 그대로)
+    check(`${tag} 콕핏 그리기 호출 8회 이하 (T-Cam 7회 + 반투명 기둥 1회), 내 차 기둥 반투명 켜짐`, s.calls >= 7 && s.calls <= 8 && s.car.pillar.seeThrough && s.car.pillar.opacity === 0.25
+      && s.car.pillar.drawCount === s.car.pillar.opaqueTriangles * 3, `호출 ${s.calls} · 불투명 삼각형 ${s.car.pillar.opaqueTriangles} + 기둥 ${s.car.pillar.seeThroughTriangles}`);
+    pillarRows.push(await pillarChecks(page, tag, w, h, s));
     if (w === 1194 || true) SHOT(`ck-${w}x${h}-straight.png`, await page.screenshot());
 
     // 제동 거리판 300/200/100: 각 판 35m 앞에서 좌우 판이 화면 안, 차·헤일로에 가리지 않음 (tcam3d.check 와 같은 기준)
@@ -207,6 +288,14 @@ try {
     for (const [nm, at] of [['straight', 300], ['board300', TRACK_DEF.brakeBoards.cornerS - 300 - 35], ['hairpin-entry', sAt(T1.turnIn) - 40]]) { await holdAt(page, at); SHOT(`tc-${w}x${h}-${nm}.png`, await page.screenshot()); }
     s = await snap(page);
     check(`${tag} 카메라 버튼으로 T-Cam 으로 돌아오면 T-Cam 값 그대로 (near 0.5m)`, s.view === 'tcam' && s.car.near === 0.5 && camErr(s.camera, tcamPose(s.car.pose)) < 1e-6);
+    // T-Cam: 내 차 기둥도 원래처럼 불투명 (차 전체 1회 그리기, 반투명 덩어리 꺼짐), 그리기 7회 그대로, 기둥 가운데 카본 색
+    {
+      const [pp] = await projW(page, [carToWorld(s.car.pose, [0.80, 0.725, 0])]);
+      const tk = await pixels(page);
+      check(`${tag} T-Cam: 내 차 형상·색 그대로 (기둥 불투명 카본, 반투명 꺼짐, 그리기 7회 이하 — 화면 밖 거리판은 빠짐)`, !s.car.pillar.seeThrough && s.car.pillar.drawCount === Infinity && s.calls <= 7 && isDark(tk.at(pp.u, pp.v)),
+        `호출 ${s.calls} · 기둥 ${tk.at(pp.u, pp.v)} · 메모리 ${JSON.stringify(s.memory)}`);
+      pillarRows.at(-1).tcamMemory = s.memory; pillarRows.at(-1).tcamCalls = s.calls;
+    }
     // 다른 확인용 카메라에서는 차를 숨김 (기존 검사 화면 보존)
     s = await setView(page, 'overview');
     check(`${tag} 전체 카메라: 차 숨김, 기존 화각 60°·near 0.5m, 그리기 호출 6회`, !s.car.visible && s.car.fov === 60 && s.car.near === 0.5 && s.calls === 6, `${s.car.fov} ${s.car.near} ${s.calls}`);
@@ -289,6 +378,30 @@ try {
     s = await snap(page);
     check(`${tag} 두 손가락 누른 채 C 키·세 번째 손가락 시점 버튼: 시점 ${v0}→${v1}→${s.view}, 입력(◀ −1·가속 1)·손가락 2개 그대로`, v1 !== v0 && s.view === v0 && s.drive.input.steer === -1 && s.drive.input.throttle === 1 && s.drive.pointers === 2, JSON.stringify(s.drive.input) + ` 손가락 ${s.drive.pointers}`);
     await touch('touchEnd', [L, T]);
+    // Codex 3D-3a 검토 P2: 시점 버튼 터치 취소 처리 (손가락 하나, 조작 없이)
+    {
+      const r = await page.locator('#view3d-view').boundingBox();
+      const out = { x: Math.max(5, r.x - 160), y: Math.min(h - 5, r.y + r.height + 120) };
+      const vNow = async () => (await snap(page)).view;
+      const res = {};
+      let v = await vNow();
+      await touch('touchStart', [{ ...V, id: 11 }]); await touch('touchEnd', [{ ...V, id: 11 }]); await wait(400);
+      res.tap = (await vNow()) !== v; v = await vNow();
+      await touch('touchStart', [{ ...V, id: 12 }]); await touch('touchMove', [{ ...out, id: 12 }]); await touch('touchEnd', [{ ...out, id: 12 }]); await wait(400);
+      res.outside = (await vNow()) === v; v = await vNow();
+      await touch('touchStart', [{ ...V, id: 13 }]); await touch('touchCancel', []); await wait(400);
+      res.cancel = (await vNow()) === v; v = await vNow();
+      // 버튼 안에서 조금 움직이고 안에서 떼기 = 정상 탭
+      await touch('touchStart', [{ ...V, id: 14 }]); await touch('touchMove', [{ x: V.x + 6, y: V.y + 3, id: 14 }]); await touch('touchEnd', [{ x: V.x + 6, y: V.y + 3, id: 14 }]); await wait(400);
+      res.wiggle = (await vNow()) !== v; v = await vNow();
+      await wait(900); // 터치 뒤 따라오는 click 무시 구간(0.8초)이 지난 뒤 마우스 (PC 에서 마우스만 쓸 때와 같음)
+      await page.mouse.click(V.x, V.y); await wait(200);
+      res.mouse = (await vNow()) !== v;
+      const ds = await snap(page);
+      check(`${tag} 시점 버튼 터치: 정상 탭 1번 전환(click 중복 없음), 버튼 밖으로 밀고 떼면 전환 안 함, 취소면 전환 안 함, 버튼 안 작은 움직임은 전환, 마우스 click 1번 전환, 손가락 0`,
+        Object.values(res).every(Boolean) && ds.drive.pointers === 0 && ds.drive.input.steer === 0, JSON.stringify(res));
+      s = ds;
+    }
     if (s.view !== 'cockpit') await page.keyboard.press('KeyC');
     // 탭 이탈·복귀: 시점 유지, 입력 비움, 밀린 시간 따라잡지 않음
     await page.keyboard.down('KeyW'); await wait(100);
@@ -328,9 +441,27 @@ try {
     const t = await page.evaluate(() => document.getElementById('view3d-view').textContent);
     check('?view=3d&drive=1&cam=cockpit: 실제 주행을 콕핏으로 시작 (차량 ID car-0·사람), 시점 버튼은 T-Cam 으로 돌아가기', s.view === 'cockpit' && s.car.id === 'car-0' && s.car.driver === 'human' && t.includes('T-Cam'), `${s.view} ${t}`);
     SHOT('ck-drive-start-1194x834.png', await page.screenshot());
+    // 그리기 호출·GPU 자료 기록 (검사 앞차 없음): 콕핏 vs T-Cam. 반투명 기둥이 더하는 것 = 기둥 색인 12삼각형(36개 × 4바이트) + 형상 객체 1 + 재질 1, 점 자료는 공유
+    {
+      const ck = await snap(page);
+      await page.keyboard.press('KeyC'); await nextFrames(page, 3);
+      const tc = await snap(page);
+      await page.keyboard.press('KeyC'); await nextFrames(page, 3);
+      console.log(`# 출발 위치 그리기·메모리: 콕핏 호출 ${ck.calls} ${JSON.stringify(ck.memory)} · T-Cam 호출 ${tc.calls} ${JSON.stringify(tc.memory)} · 기둥 색인 ${ck.car.pillar.seeThroughTriangles * 3 * 4}바이트`);
+      check('출발 위치: 콕핏 그리기 호출 = T-Cam + 1 (반투명 기둥), 셰이더 프로그램 수 같음', ck.calls === tc.calls + 1 && ck.memory.programs === tc.memory.programs, `${ck.calls} vs ${tc.calls}, 프로그램 ${ck.memory.programs} vs ${tc.memory.programs}`);
+    }
+    // 실제 출발 위치(정지)에서 출발 신호가 놓일 전방 영역(앞 30·50m 중심선, 높이 3·5m)이 기둥 너머로 비침
+    {
+      const p0 = s.car.pose, c = Math.cos(p0.heading), n = Math.sin(p0.heading);
+      const q = await projW(page, [30, 50].flatMap((d) => [3, 5].map((hh) => ({ x: p0.x + c * d, y: p0.y + n * d, h: hh }))));
+      const pk = await pixels(page);
+      const cs = q.map((p) => pk.at(p.u, p.v));
+      check('출발 위치 콕핏: 출발 신호 전방 영역(앞 30·50m, 높이 3·5m)이 화면 안이고 기둥 너머 하늘 쪽 색으로 보임', q.every(inFrame) && cs.every((x) => !isDark(x) && near3(x, hexRGB(PALETTE.sky)) < near3(x, hexRGB(LIV.carbon))) && s.drive.speed === 0, cs.map((x) => x.join('/')).join(' '));
+    }
     await ctx.close();
   }
   const allLog = logs.flatMap((l) => [...l.errors, ...l.outside, ...l.failed]);
+  for (const r of pillarRows) console.log(`# 기둥 ${r.tag}: ${PILLAR_D.map((d) => `${d}m ${r.d[d].orig}→${r.d[d].new}`).join(' ')} · 콕핏 호출 ${r.calls} 메모리 ${JSON.stringify(r.memory)} · T-Cam 호출 ${r.tcamCalls} 메모리 ${JSON.stringify(r.tcamMemory)}`);
   check('모든 화면에서 콘솔 오류 0건, 외부 요청·요청 실패·404 0건', allLog.length === 0, allLog.slice(0, 5).join(', '));
 } finally {
   await browser.close();

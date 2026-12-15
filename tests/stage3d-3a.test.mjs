@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCarModel, carToWorld, CAR_DIM } from '../js/render/3d/car-model.js';
-import { COCKPIT, cockpitFov, cockpitPose } from '../js/render/3d/cockpit.js';
+import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from '../js/render/3d/cockpit.js';
 import { TCAM, tcamFov, projectTcam } from '../js/render/3d/tcam.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -92,4 +92,56 @@ test('[3D-3a] 시점 목록: 콕핏 추가, T-Cam 기본 유지, 장면은 모�
   assert.ok(!/drive\.|setPaused|clearAll|refreshInput|touch\.|keys\./.test(toggle), toggle);
   for (const f of ['js/render/3d/cockpit.js']) assert.ok(!/three|document|window|Date\.now|Math\.random/.test(read(f).replace(/\/\/.*$/gm, '')), f);
   for (const f of ['js/sim/drive-loop.js', 'js/sim/session.js', 'js/sim/car.js']) assert.ok(!/cockpit/i.test(read(f)), f);
+});
+
+// ───── Codex 3D-3a 검토 P1: 콕핏 내 차 헤일로 가운데 기둥 반투명 ─────
+test('[3D-3a 보완] 반투명 부품 나누기: 기둥 삼각형만 뒤로, 나머지 순서·삼각형 집합 그대로 (형상 불변)', () => {
+  assert.equal(COCKPIT.pillarOpacity, 0.25, '초기 제안값 25%');
+  assert.deepEqual([...COCKPIT.seeThroughParts], ['haloPillar'], '가운데 기둥만 (바깥 고리 haloSide·haloRear 는 불투명 유지)');
+  const sp = splitSeeThrough(M);
+  const pillar = M.parts.find((p) => p.name === 'haloPillar');
+  assert.equal(sp.seeThroughTriangles, pillar.triCount);
+  assert.equal(sp.opaqueTriangles + sp.seeThroughTriangles, M.triangleCount);
+  assert.equal(sp.indices.length, M.indices.length);
+  // 같은 삼각형들의 순서만 바뀜 (정점 자료는 그대로 공유)
+  const key = (a, k) => `${a[3 * k]},${a[3 * k + 1]},${a[3 * k + 2]}`;
+  const before = new Set(Array.from({ length: M.triangleCount }, (_, k) => key(M.indices, k)));
+  const after = Array.from({ length: M.triangleCount }, (_, k) => key(sp.indices, k));
+  assert.equal(new Set(after).size, before.size); for (const t of after) assert.ok(before.has(t));
+  // 뒷부분 = 기둥 삼각형, 그 점은 모두 기둥 막대 안 (카본 칸)
+  const tail = after.slice(sp.opaqueTriangles);
+  const pillarTris = Array.from({ length: pillar.triCount }, (_, k) => key(M.indices, pillar.triStart + k));
+  assert.deepEqual(tail, pillarTris);
+  assert.deepEqual([...sp.seeThroughIndices], [...sp.indices.slice(sp.opaqueTriangles * 3)]);
+  const haloRing = M.parts.filter((p) => /^halo(Side|Rear)/.test(p.name));
+  assert.equal(haloRing.length, 6, '바깥 고리 6조각은 불투명 쪽');
+});
+
+test('[3D-3a 보완] 근거: 불투명 기둥은 콕핏 눈에서 25m 앞 같은 차선 차를 통째로 가린다 (가로 각도 비교)', () => {
+  // 기둥 단면 0.06m 를 눈에서 본 가로 반각 vs 25m 앞 차(폭 bounds.width)의 가로 반각
+  const pillar = M.parts.find((p) => p.name === 'haloPillar');
+  const fNear = 0.62 - EYE[0]; // 기둥 윗끝(헤일로 앞 가운데)까지 앞쪽 거리
+  const pillarHalf = Math.atan(0.03 / fNear), carHalf = Math.atan(M.bounds.width / 2 / (25 - EYE[0]));
+  assert.ok(pillar && pillarHalf > carHalf, `기둥 ±${(pillarHalf * 180 / Math.PI).toFixed(2)}° > 앞차 ±${(carHalf * 180 / Math.PI).toFixed(2)}°`);
+});
+
+test('[3D-3a 보완] 장면: 반투명 기둥은 처음에 한 번 만들고, 깊이 기록 없음·불투명 장면 뒤에 그림, 콕핏·내 차에서만 켬, 검사 앞차는 경기와 무관', () => {
+  const sc = read('js/render/3d/harbor-scene.js');
+  assert.match(sc, /transparent: true, opacity: pillarOpacity, depthWrite: false/);
+  assert.match(sc, /current === 'cockpit' && followId === own\.id && pillarOpacity < 1/);
+  assert.match(sc, /setDrawRange\(0, on \? seeThrough\.opaqueTriangles \* 3 : Infinity\)/);
+  // 프레임마다 부르는 함수(onboard·render)에서 재질·형상을 만들지 않는다
+  const body = (name) => { const i = sc.indexOf(`function ${name}(`); return sc.slice(i, sc.indexOf('\n  }\n', i)); };
+  for (const f of ['onboard', 'applySeeThrough', 'place']) assert.doesNotMatch(body(f), /new THREE\./, f);
+  // 검사 앞차: 경기 계산·AI 를 부르지 않음 (그림만)
+  const tc = sc.slice(sc.indexOf('setTestCar(pose)'), sc.indexOf('// 검사용: 평면 점'));
+  assert.doesNotMatch(tc, /session|drive|race|driver|stepSession|cars\.push/);
+  for (const f of ['js/sim/race.js', 'js/sim/drivers.js', 'js/sim/session.js']) { try { assert.doesNotMatch(read(f), /testCar|setTestCar/); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+});
+
+test('[3D-3a 보완] 시점 버튼: 이 버튼에서 누른 손가락이 버튼 안에서 떨어질 때만 전환, 취소·밖에서 떼기는 무시, 터치 뒤 click 중복 방지', () => {
+  const v = read('js/ui/view3d.js');
+  assert.match(v, /const mine = viewDown\.delete\(e\.pointerId\);\s*if \(mine && insideView\(e\)\) toggleOnboard\(\);/);
+  assert.match(v, /addEventListener\('pointercancel', \(e\) => \{ if \(viewDown\.delete\(e\.pointerId\)\) touchEndedAt = performance\.now\(\); \}\)/);
+  assert.match(v, /addEventListener\('click', \(\) => \{ if \(performance\.now\(\) - touchEndedAt > 800\) toggleOnboard\(\); \}\)/);
 });
