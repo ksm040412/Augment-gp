@@ -16,6 +16,7 @@ export const CAR_DIM = Object.freeze({
   wheelSegments: 12,                 // 타이어 둘레 면 수 (로우폴리)
   noseTip: Object.freeze({ f: 2.30, u: 0.23 }),
   haloTop: 0.90,                     // 헤일로 고리 높이
+  driverEye: Object.freeze({ f: 0.10, u: 0.80 }), // 운전자 눈 위치 (3D-3a 콕핏 카메라, 제안). 처음 시안 f −0.11·u 0.78 에서는 노즈 윗면이 뒤를 보여 노즈가 안 보였다 → 0.21m 앞·0.02m 위로 옮김 (docs/3D-MIGRATION.md 18절)
 });
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -118,6 +119,7 @@ export function buildCarModel() {
       frontWheelOuterL: [FW.f, FW.radius, -(FW.r + FW.width / 2)], frontWheelOuterR: [FW.f, FW.radius, FW.r + FW.width / 2],
       frontWheelTopL: [FW.f, 2 * FW.radius, -FW.r], frontWheelTopR: [FW.f, 2 * FW.radius, FW.r],
       haloTop: [0.62, HT, 0],
+      driverEye: [CAR_DIM.driverEye.f, CAR_DIM.driverEye.u, 0], // 콕핏 카메라 눈 위치 (모델을 바꾸면 그 모델의 눈 위치를 쓴다)
     },
     size: CAR_SIZE,
   };

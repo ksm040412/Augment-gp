@@ -119,14 +119,14 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   check('전체: 도로 양옆 5m는 잔디, 벽 바깥 6m는 바다 (경계 위치가 코스 자료와 맞음)', gBad <= 2 && sBad <= 2, `잔디 아닌 곳 ${gBad}/${grassPts.length}, 바다 아닌 곳 ${sBad}/${seaPts.length} (화면 1px ≈ 1m라 경계 걸침 2곳까지 허용, 제안)`);
   if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, '3d-1-overview.png'), await page.screenshot());
 
-  // 카메라 버튼: 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → T-Cam(3D-2) → 전체
+  // 카메라 버튼: 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → T-Cam(3D-2) → 콕핏(3D-3a) → 전체
   const order = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 7; k++) {
     await page.click('#view3d-cam');
     await wait(400);
     const v = await snap(page);
     order.push(v.view);
-    if (v.view === 'tour' || v.view === 'tcam' || v.view === 'overview') continue; // T-Cam 화면은 tests/tcam3d.check.mjs
+    if (v.view === 'tour' || v.view === 'tcam' || v.view === 'cockpit' || v.view === 'overview') continue; // T-Cam 화면은 tests/tcam3d.check.mjs, 콕핏은 tests/cockpit3d.check.mjs
     // 확인 지점 앞쪽 중심선 위가 도로색, 하늘·잔디·벽이 보인다
     const spot = v.spots[v.view];
     const ahead = await proj(page, [5, 10, 15, 20, 25].map((d) => { const p = poseAt(track, spot.s + d); return [p.x, p.y]; }));
@@ -137,8 +137,8 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
       `중심선 ${onRoad.join(',')}, 하늘 ${sh.sky}% 잔디 ${sh.grass}% 도로 ${sh.asphalt}% 벽 ${sh.wall || 0}% 분류 안 됨 ${sh.other || 0}%`);
     if (process.env.SHOTDIR) writeFileSync(join(process.env.SHOTDIR, `3d-1-${v.view}.png`), await page.screenshot());
   }
-  check('카메라 버튼 순서: 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → T-Cam → 전체', order.join(',') === 'straight,left,right,tour,tcam,overview', order.join(','));
-  const goView = async (v) => { for (let k = 0; k < 7 && (await snap(page)).view !== v; k++) { await page.click('#view3d-cam'); await wait(200); } await wait(250); };
+  check('카메라 버튼 순서: 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회 → T-Cam → 콕핏 → 전체', order.join(',') === 'straight,left,right,tour,tcam,cockpit,overview', order.join(','));
+  const goView = async (v) => { for (let k = 0; k < 8 && (await snap(page)).view !== v; k++) { await page.click('#view3d-cam'); await wait(200); } await wait(250); };
   const plan = curbPlan(track);
   // 결승선 체크무늬: 평면 점 (x, y)가 어느 칸 위인지 (칸 밖이면 null). 형상과 같은 계산(finishLine)을 쓴다
   const FIN = finishLine(track);
@@ -596,7 +596,7 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   await goView('overview');
   // 좌우 방향: 오른쪽 코너 카메라에서 코너 끝(앞 60m)이 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다
   const turnSide = async (cam) => {
-    for (let k = 0; k < 6 && (await snap(page)).view !== cam; k++) { await page.click('#view3d-cam'); await wait(200); }
+    for (let k = 0; k < 7 && (await snap(page)).view !== cam; k++) { await page.click('#view3d-cam'); await wait(200); }
     const sp = (await snap(page)).spots[cam];
     const [near, far] = await proj(page, [5, 45].map((d) => { const p = poseAt(track, sp.s + d); return [p.x, p.y]; }));
     return far.u - near.u;
@@ -604,7 +604,7 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   const rs = await turnSide('right'), ls = await turnSide('left');
   check('좌우 반전 없음: 오른쪽 코너는 화면 오른쪽으로, 왼쪽 코너는 왼쪽으로 휜다', rs > 0.02 && ls < -0.005, `오른쪽 ${rs.toFixed(3)}, 왼쪽 ${ls.toFixed(3)}`);
   // 순회: 표시 전용으로 앞으로 움직이고, 탭을 숨기면 멈추며 돌아와도 밀린 시간을 따라잡지 않는다
-  for (let k = 0; k < 6 && (await snap(page)).view !== 'tour'; k++) { await page.click('#view3d-cam'); await wait(200); }
+  for (let k = 0; k < 7 && (await snap(page)).view !== 'tour'; k++) { await page.click('#view3d-cam'); await wait(200); }
   const t1 = await snap(page); await wait(1000); const t2 = await snap(page);
   const moved = ((t2.tourS - t1.tourS) + track.length) % track.length;
   check('순회 카메라: 코스를 따라 앞으로 움직임 (표시 전용 40m/s, 물리 아님)', t2.view === 'tour' && moved > 5 && moved < 60, `1초에 ${moved.toFixed(1)}m`);
@@ -675,7 +675,7 @@ for (const [w, h, dpr, label] of [[320, 568, 2, '320×568 세로'], [390, 844, 3
   await waitFor(page, (x) => x.fps > 0, 4000);
   const clipped = [];
   let shown = '';
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 7; k++) {
     const m = await page.evaluate(() => ['#view3d-info-toggle', '#view3d-cam', '#view3d-bar a'].map((q) => { const e = document.querySelector(q); const b = e.getBoundingClientRect(); return { q, text: e.textContent, sw: e.scrollWidth, cw: e.clientWidth, l: b.left, r: b.right }; }));
     const v = (await snap(page)).view;
     for (const e of m) if (e.sw > e.cw + 0.5) clipped.push(`${v} ${e.q} "${e.text}" ${e.sw}>${e.cw}`);
@@ -686,11 +686,11 @@ for (const [w, h, dpr, label] of [[320, 568, 2, '320×568 세로'], [390, 844, 3
   }
   const compact = Math.min(w, h) < 600;
   const toggleText = await page.textContent('#view3d-info-toggle');
-  check(`${label}: 카메라 6종(T-Cam 포함) 모두 위쪽 버튼 글자 잘림 없음 (scrollWidth ≤ clientWidth)`, clipped.length === 0, clipped.length ? clipped.join(', ') : shown);
+  check(`${label}: 카메라 7종(T-Cam·콕핏 포함) 모두 위쪽 버튼 글자 잘림 없음 (scrollWidth ≤ clientWidth)`, clipped.length === 0, clipped.length ? clipped.join(', ') : shown);
   check(`${label}: ${compact ? '작은 화면 요약 ([N FPS ▾] [🎥 …] [← 2D])' : '기존 요약 (▸ 실행 중 · N FPS, ← 2D 화면으로)'}`,
     compact ? /^\d+ FPS [▸▾]$/.test(toggleText) && (await page.textContent('#view3d-bar a')) === '← 2D'
       : /^[▸▾] 실행 중 · \d+ FPS$/.test(toggleText) && (await page.textContent('#view3d-bar a')) === '← 2D 화면으로', toggleText);
-  for (let k = 0; k < 5 && (await snap(page)).view !== 'overview'; k++) { await page.click('#view3d-cam'); await wait(100); }
+  for (let k = 0; k < 7 && (await snap(page)).view !== 'overview'; k++) { await page.click('#view3d-cam'); await wait(100); }
   const all = await proj(page, Array.from({ length: track.count }, (_, i) => [track.xs[i], track.ys[i]]));
   check(`${label}: 전체 카메라에 코스 전체가 보임`, all.every((p) => p.u > 0 && p.u < 1 && p.v > 0 && p.v < 1));
   await page.tap('#view3d-cam');

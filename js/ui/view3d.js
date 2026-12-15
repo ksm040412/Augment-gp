@@ -2,6 +2,7 @@
 // - ?view=3d                → 3D-1 하버 링 시험 (코스 자료로 만든 3D 도로·경계선·연석, 확인용 임시 카메라)
 // - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
 // - &cam=overview|straight|left|right|tour|tcam → 하버 링 시작 카메라 (검사·스크린샷용, tcam = 3D-2 기본 T-Cam, 차는 표시용 순회)
+// - ?view=3d&drive=1&cam=cockpit → 3D-3a: 실제 주행을 콕핏 시점으로 바로 시작 (검사·확인용). 주행 중 C 키·시점 버튼으로 T-Cam ↔ 콕핏
 // - ?view=3d&drive=1        → 3D-2 두 번째 작업: T-Cam 차를 실제 플레이어 주행(차량 ID car-0, 60Hz 물리, 키보드·터치)과 연결.
 //                             2D 단독 주행(?solo=1)과 같은 세션·입력 부품을 쓴다. 출발 신호·경쟁 차량 없음 (2-1b 신호의 3D 재확인은 뒤 작업)
 // 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
@@ -98,10 +99,11 @@ export async function startView3d() {
   const pauseBtn = el('button', { type: 'button', id: 'view3d-pause', textContent: '⏸ 정지' });
   const recoverBtn = el('button', { type: 'button', id: 'view3d-recover', textContent: '↺ 복구' });
   const autoBtn = el('button', { type: 'button', id: 'view3d-auto', textContent: '자동 가속 끔' });
+  const viewBtn = el('button', { type: 'button', id: 'view3d-view' }); // 시점 전환 (T-Cam ↔ 콕핏, 임시 버튼 3D-3a)
   const rotateNote = el('div', { id: 'view3d-rotate', hidden: true }, el('p', { textContent: '화면을 가로로 돌려 주세요. 돌아오면 ▶ 재개를 눌러 이어 갑니다.' }));
   const pads = DRIVE ? document.getElementById('pads') : null;
   if (DRIVE) {
-    root.append(el('div', { id: 'view3d-drive' }, pauseBtn, recoverBtn, autoBtn), rotateNote);
+    root.append(el('div', { id: 'view3d-drive' }, viewBtn, pauseBtn, recoverBtn, autoBtn), rotateNote);
     if (pads) root.append(pads);
   }
   document.body.append(root);
@@ -241,6 +243,23 @@ export async function startView3d() {
   // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
   function togglePause() { if (!portrait && !inputBlocked()) setPaused(!paused); }
   function requestRecover() { if (!paused && !portrait && !inputBlocked()) drive.requestRecover(); }
+  // 시점 전환 (3D-3a): T-Cam ↔ 콕핏. 그리기만 바뀐다 — 주행 고리·입력·정지 상태는 건드리지 않는다.
+  // 다른 확인용 카메라(전체 등)에서 누르면 기본 시점 T-Cam 으로 돌아온다. 안내창(화면 손실 등) 중에는 받지 않는다
+  function toggleOnboard() {
+    if (!scene || !scene.setView || inputBlocked()) return;
+    scene.setView(scene.view === 'tcam' ? 'cockpit' : 'tcam');
+    stats = scene.stats();
+    labelViews();
+    renderInfo();
+  }
+  function labelViews() {
+    if (!scene) return;
+    const next = scene.view === 'tcam' ? 'cockpit' : 'tcam';
+    viewBtn.textContent = `👁 ${scene.viewLabels[next]}`;
+    viewBtn.setAttribute('aria-label', `시점 바꾸기 (지금: ${scene.viewLabels[scene.view]}, 누르면 ${scene.viewLabels[next]})`);
+    if (camLabel) camLabel();
+  }
+  let camLabel = null;
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
     if (now !== portrait) clearAll();
@@ -253,6 +272,11 @@ export async function startView3d() {
     if (pads) bindTouchButtons(pads, touch, refreshInput);
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
+    // 터치는 손을 뗄 때 바로 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환)
+    let touchToggleAt = -1e9;
+    viewBtn.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { touchToggleAt = performance.now(); toggleOnboard(); } });
+    viewBtn.addEventListener('click', () => { if (performance.now() - touchToggleAt > 800) toggleOnboard(); }); // 마우스·키보드 (터치 뒤 따라오는 click 은 무시)
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
     pauseBtn.addEventListener('click', togglePause);
@@ -320,10 +344,12 @@ export async function startView3d() {
     const label = () => { camBtn.textContent = `🎥 ${scene.viewLabels[scene.view]}`; camBtn.setAttribute('aria-label', `임시 카메라 바꾸기 (지금: ${scene.viewLabels[scene.view]})`); };
     camBtn.hidden = false;
     label();
+    if (drive) { camLabel = label; labelViews(); }
     camBtn.addEventListener('click', () => {
       const v = scene.views;
       scene.setView(v[(v.indexOf(scene.view) + 1) % v.length]);
       label();
+      if (drive) labelViews();
       stats = scene.stats();
       renderInfo();
     });
