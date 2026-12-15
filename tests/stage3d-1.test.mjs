@@ -425,7 +425,8 @@ test('[3D-1] 형상 계산 파일은 화면·WebGL 없이 동작한다 (Three.js
   const src = read('js/render/3d/track-geometry.js');
   const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
   // 제동 거리판 위치는 2D 와 같은 계산(track-view.js brakeBoardPoints)을 쓴다. 그 파일도 sim 의 순수 계산만 불러온다
-  assert.deepEqual(imports, ['../../sim/params.js', '../track-view.js']);
+  // 3D-4 보완(v0.2.28): 움직이는 물체의 연속 위치(offsetPointAt)에 sim/track.js 의 순수 계산(poseAt·wrapS)을 쓴다 (track-view.js 도 이미 쓰는 파일)
+  assert.deepEqual(imports, ['../../sim/params.js', '../track-view.js', '../../sim/track.js']);
   const tv = read('js/render/track-view.js');
   assert.deepEqual([...tv.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]), ['../sim/params.js', '../sim/track.js']);
   assert.doesNotMatch(src, /document|window|THREE|Math\.random|Date\.now/);
