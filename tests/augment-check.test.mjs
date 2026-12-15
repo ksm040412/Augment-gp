@@ -78,3 +78,17 @@ for (const [file, before, after] of [
     assert.match(result.out, /결과: 실패/);
   });
 }
+
+// Codex 3D-3b 검토 P3 (2026-12-15): 뒤에 영문이 붙은 낱말(C99Turbo)을 카드 ID 'C99'로 잘못 찾아 실패시켰다.
+// 뒤쪽도 영문·숫자가 아닐 때만 ID 로 본다. 한글 조사(L99은)는 그대로 찾는다 (위 검사).
+test('영문이 붙은 낱말 (C99Turbo, L03x, R10ABS) 은 ID 로 세지 않는다', { skip: !hasPython && 'python3 없음' }, () => {
+  const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: C99Turbo L03x R10ABS 는 카드가 아니다.\n'));
+  assert.equal(r.code, 0, r.out);
+  assert.equal(places(r.out, 'PRD.md'), 47);
+});
+
+test('영문 낱말과 조사가 붙은 ID 가 섞여도 조사 쪽은 그대로 잡는다 (C99Turbo 는 무시, C99는 실패)', { skip: !hasPython && 'python3 없음' }, () => {
+  const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: C99Turbo 와 달리 C99는 없는 카드다.\n'));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /PRD\.md: 카드 목록에 없는 ID \['C99'\]/);
+});

@@ -2,6 +2,7 @@
 
 ## 기준
 - 기획 기준은 `docs/PRD.md` **v1.8 개정안**이다. 쪽 번호는 기존 문서와 대조할 절 번호다. v1.8 PDF는 아직 없다.
+  - 사용자 결정(2026-12-15): PR #37 병합(main `d1353c4`) 뒤 **PRD v1.8을 공식 기획 기준으로 사용한다.** v1.7은 `docs/PRD-v1.7.md`로 보존한다.
   - 싱글플레이는 차량당 경기 기본 리롤 4회, 선택한 한 장만 같은 등급으로 교체한다. C18·R17은 일반 잔액 1회당 2%, R20은 추가분과 무료분을 구분한다. R16은 예비, R23은 돌연변이다.
   - 개별 카드·진화·시너지·밸런스 명세는 AUGMENTS.md·SYNERGIES.md·BALANCE.md에 있다. **PRD 본문과 충돌하면 본문을 따른다**(1쪽). 카드 ID·개수는 `npm run check:augments`가 검사한다.
 - 이전 기준은 보존하고 고치지 않는다: v1.7 = `docs/PRD-v1.7.md` + `docs/source/Augment-GP-PRD-v1.7.pdf`, v1.6 = `docs/PRD-v1.6.md` + `docs/source/Augment-GP-PRD-v1.6.pdf`, v1.4 = `docs/PRD-v1.4.md` + `…-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `…-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
@@ -66,6 +67,7 @@
 - 3D-2 실제 주행 모드(`?view=3d&drive=1`)는 `js/sim/drive-loop.js`(차량 ID `car-0` 세션 + 60Hz 시계 + 입력 프레임, 순수)로 2D 단독 주행과 같은 계산·입력 부품을 쓴다. T-Cam은 물리 차 자세를 마지막 두 계산 사이 보간(`lerpPose`, 시계 `alpha`)으로만 따른다. 예측·따로 부드럽게 하기는 하지 않는다. 복구·정지 때는 prev = cur 로 두어 튀지 않게 한다. `?view=3d&cam=tcam`은 표시용 순회 그대로 둔다 (`tests/stage3d-2b.test.mjs`, `tests/drive3d.check.mjs`, `docs/3D-MIGRATION.md` 16절). WebGL 화면 손실·초기화 실패·안내창 표시 중에는 주행 입력(조향·가속·제동·복구·정지 해제)을 받지 않고 비우며 계산을 멈춘다. 자동 가속 설정은 유지한다. 안내창은 조작 버튼보다 위에 두고 안내 중 주행 버튼을 숨긴다 (`tests/drive3d-lost.check.mjs`, 17절).
 - 3D-3a 콕핏(`?view=3d&drive=1&cam=cockpit`, 주행 중 C 키·`👁` 버튼으로 T-Cam ↔ 콕핏)은 `js/render/3d/cockpit.js`의 `COCKPIT`(화각·near·내려다보기, **제안**) 한 곳에서 조절하고, 눈 위치는 차 모델의 `keyPoints.driverEye`에서 읽는다. T-Cam과 콕핏은 같은 그린 차 자세(`poseOf`)를 쓴다. 시점 전환은 장면 시점 이름만 바꾸고 주행 계산·입력·정지 상태를 건드리지 않는다. 헤일로 가운데 기둥은 유지하되, 콕핏에서 **내 차 기둥만** 반투명(`COCKPIT.pillarOpacity` 0.25, **제안**)으로 그린다. 바깥 고리·T-Cam·다른 차는 불투명. 반투명 기둥 형상·재질은 처음 한 번만 만들고 시점을 바꿀 때 drawRange·보이기만 바꾼다(Codex 3D-3a 검토 P1, 19절). 시점 버튼은 그 버튼에서 누른 손가락이 버튼 안에서 떨어질 때만 전환한다(취소·밖에서 떼기 무시, P2). 버튼 click 은 `js/input/click-source.js` `acceptClick`으로 출처를 가려 터치 뒤 따라온 click 만 0.8초 무시하고, 키보드(detail 0)·마우스 click 은 터치 직후라도 받는다(재검토, 20절) (`tests/stage3d-3a.test.mjs`, `tests/cockpit3d.check.mjs`, `docs/3D-MIGRATION.md` 18·19·20절).
 - 3D-3b 콕핏 임시 핸들(`js/render/3d/cockpit-wheel.js` `WHEEL`, **제안**)과 간단한 계기판(`#view3d-dash`). 핸들은 물리의 실제 조향 상태 `car.steer`를 마지막 두 계산 사이 보간(`drive-loop.js` `prevSteer·curSteer`, `lerpSteer`)해서만 돌린다. 계기판은 기존 물리 상태(속력 ×3.6, 완료 랩 + 1, 후진)만 읽는다. 물리에 없는 기어·RPM은 표시하지 않는다. **새로 그리는 핸들·계기판은 원래 내 차 몸체가 가리던 화면 안에만 둔다**(도로·앞차·거리판·신호 시야 손실 0, 화면 세 장 비교 `setTestHide`로 검사). 콕핏에서만 보이고 계기판은 손가락을 가로채지 않으며 안내창 중 숨긴다. 주행 모드는 진단 창을 접고 시작한다 (`tests/stage3d-3b.test.mjs`, `tests/cockpit3d-3b.check.mjs`, `docs/3D-MIGRATION.md` 21절).
+- 3D-3c HUD·입력·전환 통합(v0.2.23). 계기판 글자는 `js/ui/hud3d.js` `dashState`(순수, **제안**)만 계산하고 `view3d.js`는 그 결과만 쓴다. 계기판은 **T-Cam·콕핏 둘 다** 같은 자리(화면 아래 가운데 = 내 차 몸체 자리)에 보인다. 랩 칸: 잠금(`session.locked`) '출발 대기' / 결승선 전 '결승선 전' / 넘은 뒤 '랩 N'. '출발 전'은 쓰지 않는다. 정지·자동 가속 표시 줄. 3D 주행 조작 버튼 너비는 `clamp(56px, (100vw − 좌우 여백 − 148px) / 4, 96px)`(Codex P2, 안전 영역 반영, 높이 그대로)이고 2D 버튼은 그대로다. 브라우저 검사는 실제 시간(`wait(ms)`)으로 물리 결과를 기다리지 않는다. 물리 상태 조건 또는 고정 틱 재생(`playInputs`)으로 기다린다(Codex P3). `tools/augment-check.py` 카드 ID는 앞뒤가 영문·숫자가 아닐 때만 찾는다(한글 조사 O, C99Turbo X) (`tests/stage3d-3c.test.mjs`, `tests/hud3d-3c.check.mjs`, `docs/3D-MIGRATION.md` 22절).
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 온라인 구현은 8단계를 통과한 뒤 O0(무료 서버 조사와 사지방 연결 시험)부터 한다.
@@ -90,11 +92,21 @@
    - 실기기 확인 절차
 7. 사용자가 직접 할 일은 아이패드에서 누르는 순서대로 안내한다.
 
+## 검사 운영 원칙 (사용자 지시 2026-12-15, 3D-3c 이후 작업부터)
+1. 전체 단위 검사(`npm test`)는 작업마다 실행한다.
+2. 브라우저 검사는 바뀐 기능의 검사와 관련 회귀 검사 위주로 실행한다(예: 콕핏 HUD를 고치면 `cockpit3d-3b`·`hud3d-3c`, 휴대폰 배치를 고치면 `mobile3d`).
+3. 전체 브라우저 검사(`npm run test:browser`)는 다음 경우에만 실행한다: 주요 단계 완료, 공통 구조 변경(`js/sim/`·입력·`view3d.js` 흐름·공통 CSS), 넓은 회귀 위험.
+4. 문서만 바꿨으면 관련 문서 검사(`check:prd`·`check:augments`와 문서를 읽는 단위 검사) 위주로 한다.
+5. 검사가 실패해서 고치면, 실패한 항목과 관련 검사부터 다시 실행한다. 필요 없는 전체 반복 검사는 하지 않는다.
+6. 검증 강도를 낮추거나 실패를 숨기지 않는다. 실패와 고친 내용은 PROGRESS.md에 그대로 적는다.
+7. 실행하지 않은 검사는 '미실행'이라고 분명히 쓴다. 어떤 검사를 왜 골랐는지도 PROGRESS.md에 적는다.
+8. 긴 로그는 요약한다(실패 줄·개수·시간). 같은 파일을 되풀이해 분석하는 일은 줄인다.
+
 ## 검사 명령 (개발용, 게임 실행에는 필요 없음)
 | 명령 | 내용 |
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
-| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam` + 3D-2 실제 주행 `?view=3d&drive=1`, 화면 손실·초기화 실패 포함 + 3D-3a 콕핏 `?view=3d&drive=1&cam=cockpit` + 3D-3b 핸들·계기판). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
+| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam` + 3D-2 실제 주행 `?view=3d&drive=1`, 화면 손실·초기화 실패 포함 + 3D-3a 콕핏 `?view=3d&drive=1&cam=cockpit` + 3D-3b 핸들·계기판 + 3D-3c HUD·입력·전환 통합 `hud3d-3c`). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |
 | `npm run check:prd` | 보존한 v1.7 PDF와 PRD-v1.7.md 대조(pdftotext 필요), v1.8 명세 검사. `npm run check:prd:old`는 v1.6·v1.4·v1.3 대조 |

@@ -11,6 +11,7 @@ import { buildTrack, poseAt } from '../js/sim/track.js';
 import { WHEEL, wheelAngle, lerpSteer } from '../js/render/3d/cockpit-wheel.js';
 import { COCKPIT } from '../js/render/3d/cockpit.js';
 import { TCAM, tcamFov } from '../js/render/3d/tcam.js';
+import { lapLabel } from '../js/ui/hud3d.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const TRACK_DEF = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring'];
@@ -158,45 +159,61 @@ try {
     const tc = await snap(page);
     await page.keyboard.press('KeyC'); await nextFrames(page, 3);
     const ck = await snap(page);
-    check(`${tag} T-Cam: 계기판·핸들 숨김, 세로 화각 ${TCAM.vfov}° 규칙(${tcamFov(w / h).toFixed(1)}°) 그대로, 기둥 불투명 · 콕핏으로 돌아오면 다시 보임`,
-      tc.view === 'tcam' && !tc.drive.dash.shown && !tc.car.wheel.visible && Math.abs(tc.car.fov - tcamFov(w / h)) < 1e-9 && TCAM.vfov === 50 && !tc.car.pillar.seeThrough
+    // 3D-3c: 계기판은 T-Cam 에서도 보인다(같은 자리). 핸들은 콕핏에서만
+    check(`${tag} T-Cam: 핸들 숨김·계기판 보임(3D-3c), 세로 화각 ${TCAM.vfov}° 규칙(${tcamFov(w / h).toFixed(1)}°) 그대로, 기둥 불투명 · 콕핏으로 돌아오면 핸들 다시 보임`,
+      tc.view === 'tcam' && tc.drive.dash.shown && !tc.car.wheel.visible && Math.abs(tc.car.fov - tcamFov(w / h)) < 1e-9 && TCAM.vfov === 50 && !tc.car.pillar.seeThrough
       && ck.view === 'cockpit' && ck.drive.dash.shown && ck.car.wheel.visible, `T-Cam 호출 ${tc.calls}·삼각형 ${tc.triangles} / 콕핏 호출 ${ck.calls}·삼각형 ${ck.triangles}`);
-    // 출발 전: 계기판 0 km/h · '출발 전'
-    check(`${tag} 출발 전 계기판: 속도 ${ck.drive.dash.speed} km/h · '${ck.drive.dash.lap}' (물리 상태와 같음)`, ck.drive.dash.speed === String(Math.round(Math.abs(ck.drive.speed) * 3.6))
-      && ck.drive.dash.lap === (ck.drive.started ? `랩 ${ck.drive.lap + 1}` : '출발 전') && !ck.drive.dash.rev);
-    // 가속 + 오른쪽 조향: 매 프레임 핸들 각도 = 마지막 두 계산 조향 상태의 보간 × 40°, 오른쪽이면 위쪽 표시가 화면 오른쪽으로
-    await page.keyboard.down('KeyW'); await wait(1500); await page.keyboard.down('KeyD');
+    // 출발 위치(결승선 20m 뒤, 정지): 계기판 0 km/h · '결승선 전' (3D-3c: 잠금 '출발 대기'와 구분, Codex 3D-3b 검토 P3)
+    check(`${tag} 출발 위치 계기판: 속도 ${ck.drive.dash.speed} km/h · '${ck.drive.dash.lap}' (물리 상태와 같음, 잠금 없음)`, ck.drive.dash.speed === String(Math.round(Math.abs(ck.drive.speed) * 3.6))
+      && !ck.drive.locked && ck.drive.dash.lap === lapLabel(ck.drive) && ck.drive.dash.lap === '결승선 전' && !ck.drive.dash.rev);
+    // 아래는 실제 키보드 경로를 그대로 쓰되, 실제 시간(ms)을 기다리지 않고 '물리 상태 조건'이 될 때까지 기다린다 (Codex 3D-3b 검토 P3:
+    // 느린 환경에서 1.5초 가속으로 20 km/h 에 못 미치거나 0.3초 조향으로 0.5 에 못 미쳐 실패). 조건 값·오차 기준은 그대로다.
+    // 가속: 속력 8 m/s(28.8 km/h) 넘을 때까지 W → 오른쪽 조향 상태 0.3 넘을 때까지 D → 그 뒤 30프레임 핸들 = 물리 조향 상태(보간) × 40°
+    await page.keyboard.down('KeyW');
+    const acc = await waitFor(page, (x) => x.drive.speed > 8, 30000);
+    await page.keyboard.down('KeyD');
+    await waitFor(page, (x) => x.drive.steerCur > 0.3, 10000);
     const fs = await probe(page, { frames: 30 });
     await page.keyboard.up('KeyD');
     const err = Math.max(...fs.map((q) => Math.abs(q.wheel.angle - wheelAngle(lerpSteer(q.drive.steerPrev, q.drive.steerCur, q.drive.alpha)))));
     const last = fs.at(-1);
-    check(`${tag} 오른쪽 조향: 30프레임 모두 핸들 각도 = 물리 조향 상태(보간) × ${WHEEL.maxAngle}°, 오른쪽(+)으로 돔`, err < 1e-9 && last.wheel.steer > 0.3 && last.wheel.angle > 0,
+    check(`${tag} 오른쪽 조향: 30프레임 모두 핸들 각도 = 물리 조향 상태(보간) × ${WHEEL.maxAngle}°, 오른쪽(+)으로 돔`, fs.length === 30 && err < 1e-9 && last.wheel.steer > 0.3 && last.wheel.angle > 0,
       `최대 오차 ${err.toExponential(1)} · 조향 ${last.wheel.steer.toFixed(2)} → ${(last.wheel.angle * 180 / Math.PI).toFixed(1)}°`);
     s = await snap(page);
-    check(`${tag} 주행 중 계기판: 속도 ${s.drive.dash.speed} km/h = 물리 속력 × 3.6 반올림, '${s.drive.dash.lap}' = 완료 랩 + 1, 기어·RPM 칸 없음`,
-      s.drive.dash.speed === String(Math.round(Math.abs(s.drive.speed) * 3.6)) && Number(s.drive.dash.speed) > 20 && s.drive.dash.lap === (s.drive.started ? `랩 ${s.drive.lap + 1}` : '출발 전')
+    // (1) 속도 일치: 같은 순간의 계기판 글자 = 물리 속력 × 3.6 반올림 (계산은 그리기 반복 안에서만 진행되고 계기판은 매 프레임 계산 뒤 고친다)
+    check(`${tag} 주행 중 계기판 속도 일치: ${s.drive.dash.speed} km/h = 물리 속력 ${s.drive.speed.toFixed(2)} m/s × 3.6 반올림, 랩 '${s.drive.dash.lap}' = 물리 상태 글자, 기어·RPM 칸 없음`,
+      s.drive.dash.speed === String(Math.round(Math.abs(s.drive.speed) * 3.6)) && s.drive.dash.lap === lapLabel(s.drive) && s.drive.dash.lap !== '출발 전'
       && !(await page.textContent('#view3d-dash')).match(/rpm|기어|gear/i));
+    // (2) 주행 속도 조건: 속력 8 m/s 에 도달한 '그 순간'의 스냅숏에서 계기판도 같은 값이고 20 km/h 초과.
+    // (조향을 끝까지 꺾은 뒤에는 느린 화면에서 차가 잔디·벽 쪽으로 가며 느려질 수 있어 그 시점으로 재지 않는다)
+    check(`${tag} 주행 속도 조건: W 로 속력 ${acc.drive.speed.toFixed(1)} m/s (> 8) 도달한 순간 계기판 ${acc.drive.dash.speed} km/h (= 속력 × 3.6, > 20)`,
+      acc.drive.speed > 8 && acc.drive.dash.speed === String(Math.round(Math.abs(acc.drive.speed) * 3.6)) && Number(acc.drive.dash.speed) > 20);
     if (w === 1194 || w === 568) SHOT(`dash-${w}x${h}-drive.png`, await page.screenshot());
-    // 왼쪽 조향은 반대로
-    await page.keyboard.down('KeyA'); await wait(500);
+    // 왼쪽 조향은 반대로 (조향 상태 −0.3 아래가 될 때까지 A)
+    await page.keyboard.down('KeyA');
+    await waitFor(page, (x) => x.drive.steerCur < -0.3, 10000);
     const lf = await probe(page, {});
     await page.keyboard.up('KeyA'); await page.keyboard.up('KeyW');
     check(`${tag} 왼쪽 조향: 핸들 왼쪽으로 돔 (각도 < 0)`, lf.wheel.steer < -0.3 && lf.wheel.angle < 0, `${lf.wheel.steer.toFixed(2)} → ${(lf.wheel.angle * 180 / Math.PI).toFixed(1)}°`);
     // 후진: 정지 뒤 브레이크를 더 누르면 뒤로 → 계기판 '후진' 표시, 속도는 속력 그대로
     await page.keyboard.down('KeyS');
-    s = await waitFor(page, (x) => x.drive.forward < -0.5, 15000);
+    s = await waitFor(page, (x) => x.drive.forward < -0.5, 30000);
     await page.keyboard.up('KeyS');
     check(`${tag} 후진: 계기판 '후진' 표시, 속도 ${s.drive.dash.speed} km/h`, s.drive.forward < -0.5 && s.drive.dash.rev && s.drive.dash.speed === String(Math.round(Math.abs(s.drive.speed) * 3.6)),
       `앞 방향 속도 ${s.drive.forward.toFixed(2)} m/s`);
-    // 복구: 복구한 계산 직후 핸들은 새 조향 상태 그대로 (예전 값에서 끌려오지 않음)
-    await page.keyboard.down('KeyD'); await wait(300);
-    const pre = (await snap(page)).drive; const r0 = pre.recoveries;
-    await page.keyboard.press('KeyR');
-    const rf = await probe(page, { frames: 40 });
-    await page.keyboard.up('KeyD');
-    const firstAfter = rf.find((q) => q.drive.recoveries > r0);
+    // 복구: 고정 물리 틱 입력으로 재생한다 (화면 1프레임 = 1계산, 실제 시간과 무관). 오른쪽 조향 40계산 → 복구 → 오른쪽 조향 40계산.
+    // 같은 page.evaluate 안에서 재생과 70프레임 기록을 함께 시작해, 복구 직전·직후 프레임을 반드시 담는다.
+    const rf = await page.evaluate(() => {
+      const a = window.__agp3d, R = { steer: 1, throttle: 0, brake: 0 };
+      a.setFrameStep(1000 / 60);
+      a.playInputs([...Array.from({ length: 40 }, () => R), { ...R, recover: true }, ...Array.from({ length: 40 }, () => R)]);
+      return a.probe({ frames: 70 });
+    });
+    const ai = rf.findIndex((q, i) => i > 0 && q.drive.recoveries > rf[i - 1].drive.recoveries);
+    const firstAfter = ai > 0 ? rf[ai] : null, pre = ai > 0 ? rf[ai - 1].drive : null;
+    await page.evaluate(() => { window.__agp3d.playInputs(null); window.__agp3d.setFrameStep(null); });
     // 복구하면 조향 상태도 0에서 다시 시작한다. 복구 뒤 첫 프레임의 보간 출발값이 복구 전 조향(≈1)이면 핸들이 끌려 돈다.
-    check(`${tag} 복구: 복구 뒤 첫 프레임 핸들이 복구 전 조향(${pre.steerCur.toFixed(2)})에서 끌려오지 않음, 매 프레임 보간 식 일치`,
+    check(`${tag} 복구(고정 틱): 복구 직전 조향 ${pre ? pre.steerCur.toFixed(2) : '-'} → 복구 뒤 첫 프레임 핸들이 끌려오지 않음(보간 출발값 = 새 조향 상태), 70프레임 모두 보간 식 일치`,
       !!firstAfter && pre.steerCur > 0.5 && firstAfter.drive.steerPrev < pre.steerCur - 0.3 && firstAfter.drive.steerPrev <= firstAfter.drive.steerCur
       && rf.every((q) => Math.abs(q.wheel.angle - wheelAngle(lerpSteer(q.drive.steerPrev, q.drive.steerCur, q.drive.alpha))) < 1e-9),
       firstAfter ? `출발값 ${firstAfter.drive.steerPrev.toFixed(2)} 조향 ${firstAfter.drive.steerCur.toFixed(2)} 각도 ${(firstAfter.wheel.angle * 180 / Math.PI).toFixed(1)}°` : '복구 없음');
