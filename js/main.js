@@ -1,6 +1,6 @@
 // 진입점: 입력 장치 연결, 고정 간격 시계, 화면 그리기.
 // 기본 화면 = 하버 링 8대 경기 (2-1b: 플레이어 8번 칸, 빨간 신호등 5개가 모두 꺼지면 출발).
-//   경쟁 차량 7대는 AI가 아니라 테스트용 정지 차량이다 (AI는 2-2a부터).
+//   경쟁 차량 7대는 2-2a 기본 AI가 운전한다 (팀 속도 계수 2-2b, 차끼리 충돌 2-3a 전까지는 서로 겹쳐 지나간다).
 // '?solo=1' = 1단계 단독 주행 (결승선 20m 뒤 출발, 신호 없음. 1단계 검사·헤어핀 측정 경로 보존).
 // '?check=input' = 0단계 입력 확인 화면. 2-1c부터 경기 화면 위쪽에 순위·랩(10랩)을 보인다. 충돌·증강·서버는 아직 없다.
 import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
@@ -14,6 +14,7 @@ import { buildTrack } from './sim/track.js';
 import { createSession, stepSession, sessionView, setTuning } from './sim/session.js';
 import { createRace, stepRace, setDriver, lightsAt, raceStandings } from './sim/race.js';
 import { createHumanDriver } from './sim/drivers.js';
+import { createAiDriver } from './sim/ai.js';
 import { drawStartLights } from './render/start-lights.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
@@ -32,7 +33,7 @@ const PARAMS = new URLSearchParams(location.search);
 const MODE = PARAMS.get('check') === 'input' ? 'input' : 'drive';
 const SOLO = PARAMS.get('solo') === '1'; // 1단계 단독 주행 경로
 const RACE_SEED = 1;                     // 경기 시드 (제안: 지금은 고정. 시즌·저장은 5단계)
-const RIVAL_COLOR = '#8f9aa6';           // 테스트용 정지 차량 색 (회색: 아직 AI가 아님을 구분)
+const RIVAL_COLOR = '#e39a3b';           // AI 차 색 (제안: 플레이어 차와 구분되는 주황)
 document.body.dataset.mode = MODE;
 
 const canvas = document.getElementById('screen');
@@ -252,6 +253,8 @@ async function loadTrack() {
       race = createRace(track, { seed: RACE_SEED });
       human = createHumanDriver(PLAYER_CAR);
       setDriver(race, PLAYER_CAR, human);
+      // 2-2a: 경쟁 차량 7대 = 기본 AI (경기와 같은 차 수치로 판단, 입력 프레임으로만 운전)
+      for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track), { log: false });
       session = race.byId[PLAYER_CAR].session;
     }
     const hp = data.tracks[TRACK_ID].hairpin;
@@ -396,7 +399,7 @@ window.__agp = Object.freeze({
     race: race ? {
       tick: race.tick, lights: lightsAt(race), lightsShown, hudShown, laps: race.laps,
       standings: raceStandings(race), finishOrder: [...race.finishOrder],
-      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished })),
+      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries })),
     } : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,

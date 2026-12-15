@@ -4,7 +4,8 @@
 // DOM·Math.random·실제 시간을 쓰지 않는다. 같은 시드·같은 입력이면 같은 결과.
 //
 // 출발 신호(2-1b)는 lightsAt·lockedAt. 체크포인트·랩·완주·순위(2-1c)는 raceStandings.
-// 아직 없는 것: AI(2-2), 차끼리 충돌(2-3a), 결과·점수(2-4). 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
+// 기본 AI 운전자는 js/sim/ai.js(2-2a). 경기를 만들 때 운전자를 주지 않으면 테스트용 정지 운전자다.
+// 아직 없는 것: 팀 속도 계수(2-2b), 차끼리 충돌(2-3a), 결과·점수(2-4). 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
 import { createSession, stepSession, sessionView } from './session.js';
 import { deltaS } from './track.js';
