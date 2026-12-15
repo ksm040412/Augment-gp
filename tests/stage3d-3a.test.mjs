@@ -143,5 +143,7 @@ test('[3D-3a 보완] 시점 버튼: 이 버튼에서 누른 손가락이 버튼 
   const v = read('js/ui/view3d.js');
   assert.match(v, /const mine = viewDown\.delete\(e\.pointerId\);\s*if \(mine && insideView\(e\)\) toggleOnboard\(\);/);
   assert.match(v, /addEventListener\('pointercancel', \(e\) => \{ if \(viewDown\.delete\(e\.pointerId\)\) touchEndedAt = performance\.now\(\); \}\)/);
-  assert.match(v, /addEventListener\('click', \(\) => \{ if \(performance\.now\(\) - touchEndedAt > 800\) toggleOnboard\(\); \}\)/);
+  // Codex 3D-3a 재검토: click 은 출처를 가려 터치 뒤 중복만 무시한다 (키보드 detail 0·마우스는 받음, js/input/click-source.js)
+  assert.match(v, /addEventListener\('click', \(e\) => \{\s*if \(acceptClick\(\{ detail: e\.detail, pointerType: e\.pointerType, lastDownType, sinceTouchEndMs: performance\.now\(\) - touchEndedAt \}\)\) toggleOnboard\(\);/);
+  assert.match(v, /addEventListener\('pointerdown', \(e\) => \{ lastDownType = e\.pointerType;/);
 });

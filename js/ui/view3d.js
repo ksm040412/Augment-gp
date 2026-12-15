@@ -13,6 +13,7 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
+import { acceptClick } from '../input/click-source.js';
 import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
@@ -278,11 +279,13 @@ export async function startView3d() {
     // 터치·펜은 손을 뗄 때 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환).
     // 단, 이 버튼에서 누른 손가락이 '버튼 안에서' 떨어질 때만 바꾼다 (Codex 3D-3a 검토 P2): 터치는 누른 버튼이 pointerup 을 받으므로
     // 밖으로 밀고 나가 떼도 이 버튼에 오기 때문에 실제 좌표로 확인한다. 취소(pointercancel)는 바꾸지 않는다.
-    // 터치 뒤 브라우저가 click 을 만들어도 무시한다 (중복 전환 방지). 마우스·키보드(Enter·Space)는 click 으로 바꾼다.
+    // 터치 뒤 브라우저가 따라 만든 click 만 0.8초 동안 무시한다 (중복 전환 방지). 마우스·키보드(Enter·Space)는 click 으로 바꾼다.
+    // 터치 직후라도 키보드 click(detail 0)·마우스 click 은 받는다 (Codex 3D-3a 재검토: 터치 뒤 0.8초 안의 Enter 가 무시되던 문제, js/input/click-source.js).
     const viewDown = new Set();
     let touchEndedAt = -1e9;
+    let lastDownType = '';
     const insideView = (e) => { const r = viewBtn.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-    viewBtn.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') viewDown.add(e.pointerId); });
+    viewBtn.addEventListener('pointerdown', (e) => { lastDownType = e.pointerType; if (e.pointerType !== 'mouse') viewDown.add(e.pointerId); });
     viewBtn.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'mouse') return;
       touchEndedAt = performance.now();
@@ -290,7 +293,9 @@ export async function startView3d() {
       if (mine && insideView(e)) toggleOnboard();
     });
     viewBtn.addEventListener('pointercancel', (e) => { if (viewDown.delete(e.pointerId)) touchEndedAt = performance.now(); });
-    viewBtn.addEventListener('click', () => { if (performance.now() - touchEndedAt > 800) toggleOnboard(); });
+    viewBtn.addEventListener('click', (e) => {
+      if (acceptClick({ detail: e.detail, pointerType: e.pointerType, lastDownType, sinceTouchEndMs: performance.now() - touchEndedAt })) toggleOnboard();
+    });
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
     pauseBtn.addEventListener('click', togglePause);
