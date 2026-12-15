@@ -18,7 +18,7 @@ import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
 import { showsHud, dashState } from './hud3d.js';
-import { perfOptions, mockSlots, createPerfRecorder, perfLine } from './perf3d.js';
+import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
@@ -139,8 +139,8 @@ export async function startView3d() {
   let frameStepForTest = null;
   let virtualNow = 0;
   let paused = false;
-  const perfRec = DRIVE && PERF.perf ? createPerfRecorder() : null; // 60초 FPS 기록 (주행 시작 뒤, 정지·세로·안내창 중인 1초는 빼고)
-  let perfStarted = false, perfWindowOk = true;
+  // 60초 FPS 측정 (주행 시작 시각부터 고정 1000ms 구간, 구간마다 실제 그린 프레임 수. 정지·세로·안내창·탭 숨김이 걸친 구간은 뺀다, perf3d.js)
+  const perfRec = DRIVE && PERF.perf ? createPerfMeter() : null;
   let portrait = window.innerHeight > window.innerWidth;
   let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
   let input = { steer: 0, throttle: 0, brake: 0 };
@@ -167,7 +167,7 @@ export async function startView3d() {
       // 그리기 호출·메모리는 마지막으로 그린 프레임 값을 바로 읽는다 (진단 글자용 stats 는 0.25초마다라, 시점 전환 직후 검사에서 이전 시점 값이 남을 수 있었다)
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
-      perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfStarted } : null },
+      perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfRec.started, skipped: perfRec.skipped } : null },
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
@@ -446,8 +446,8 @@ export async function startView3d() {
       const active = !paused && !portrait && !inputBlocked();
       stepsTotal += drive.frame(virtualNow, active);
       if (perfRec) {
-        if (!perfStarted && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) { perfStarted = true; fpsCount = 0; fpsStart = now; perfWindowOk = true; } // 차가 움직이기 시작한 순간부터
-        if (!active) perfWindowOk = false;
+        if (!perfRec.started && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) perfRec.start(now); // 차가 움직이기 시작한 프레임 시각부터
+        perfRec.frame(now, active); // 이 프레임을 그 시각의 구간에 센다 (그리기·물리와 무관한 집계만)
       }
     }
     scene.frame(dt);
@@ -456,8 +456,7 @@ export async function startView3d() {
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
     if (now - fpsStart >= 1000) {
-      st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now;
-      if (perfRec && perfStarted && !perfRec.done) { if (perfWindowOk) perfRec.add(st.fps); perfWindowOk = true; }
+      st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now; // 화면 표시용 FPS (성능 판정에는 쓰지 않는다)
     }
     if (now - infoAt >= STATUS_EVERY_MS) { stats = scene.stats(); renderInfo(); infoAt = now; }
     raf = requestAnimationFrame(loop);
@@ -468,11 +467,12 @@ export async function startView3d() {
     last = 0;
     fpsCount = 0;
     fpsStart = performance.now();
-    perfWindowOk = false; // 탭 복귀 직후 첫 1초는 기록하지 않는다
+    if (perfRec) perfRec.resume(performance.now()); // 탭 복귀·화면 복구: 숨김 동안과 복귀한 구간은 기록하지 않는다
     if (!raf) raf = requestAnimationFrame(loop);
   }
   function stop(status) {
     st.status = status;
+    if (perfRec) perfRec.suspend(performance.now()); // 탭 숨김·화면 손실: 그리기가 멈춘 구간을 0 FPS 로 세지 않는다
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     renderInfo();
