@@ -110,6 +110,63 @@ test('측정기: 정지·세로·안내창 구간, 탭 숨김 구간은 빼고 �
   assert.equal(m.started, false); assert.equal(m.samples.length, 0);
 });
 
+// 사건이 있는 가상 시간 재생 (Codex v0.2.26 검토 P2): events = [[ms, '정지'|'재개'|'숨김'|'복귀']], gaps = 프레임이 없는 [시작, 끝)
+// 화면 쪽(view3d.js)처럼 상태가 바뀌는 순간 setExcluded·suspend·resume 을 부르고, 프레임마다 frame(t, 주행 중?) 을 부른다
+function replay({ fps = 60, ms = 80000, events = [], gaps = [], t0 = 1000.3, startAt = 0 }) {
+  const m = createPerfMeter();
+  let paused = false, hidden = false, ei = 0;
+  const ev = [...events].sort((x, y) => x[0] - y[0]);
+  for (let k = 0; ; k++) {
+    const t = t0 + (k * 1000) / fps;
+    if (t > t0 + ms) break;
+    while (ei < ev.length && t0 + ev[ei][0] <= t) {
+      const [at, what] = ev[ei++], te = t0 + at;
+      if (what === '정지' || what === '재개') { paused = what === '정지'; m.setExcluded(te, paused); }
+      else if (what === '숨김') { hidden = true; m.suspend(te); }
+      else { hidden = false; m.resume(te); }
+    }
+    if (t >= t0 + startAt) m.start(t0 + startAt);
+    if (hidden || gaps.some(([a, b]) => t >= t0 + a && t < t0 + b)) continue;
+    m.frame(t, !paused);
+  }
+  return m;
+}
+
+test('측정기 P2: 정지 중 프레임 공백은 0 FPS 로 세지 않고 제외, 주행 중 공백은 그대로 0 FPS', () => {
+  // 20.0초 정지 → 21.0~26.1초 프레임 공백(정지 중) → 28.3초 재개: 걸친 구간 [20,21)…[28,29) 9개 제외, 0 FPS 없음 (이전 v0.2.26 은 0 FPS 4개)
+  // (상태가 바뀐 순간이 든 구간은 버린다: 재개가 정확히 구간 시작 시각이어도 그 구간은 제외된다)
+  const p = replay({ events: [[20000, '정지'], [28300, '재개']], gaps: [[21000, 26100]] });
+  assert.equal(p.samples.filter((f) => f < 30).length, 0, '정지 중 공백이 0 FPS 로 들어가지 않음');
+  assert.equal(p.skipped, 9); assert.equal(p.samples.length, 60); assert.equal(p.result().pass, true);
+  // 정지 상태로 프레임이 하나도 오지 않은 채 공백이 시작돼도(정지 직후 멈춤) 같다
+  const q = replay({ events: [[20000, '정지'], [27500, '재개']], gaps: [[20000.5, 25100]] });
+  assert.equal(q.samples.filter((f) => f < 30).length, 0); assert.equal(q.skipped, 8);
+  // 재개 뒤(주행 중) 공백은 0 FPS 로 기록: 재개 28.0초, 공백 30.0~35.1초 → 0 FPS 5개, 미달
+  const r = replay({ events: [[20000, '정지'], [28000, '재개']], gaps: [[30000, 35100]] });
+  assert.equal(r.samples.filter((f) => f === 0).length, 5); assert.equal(r.result().pass, false);
+  // 공백이 재개를 걸쳐 끝나면(정지 25~ 공백 26~31.1, 재개 29.5): 재개 구간까지 제외, 재개 뒤 주행 중 빈 구간 [30,31) 하나만 0 FPS
+  const s = replay({ events: [[25000, '정지'], [29500, '재개']], gaps: [[26000, 31100]] });
+  assert.equal(s.samples.filter((f) => f === 0).length, 1); assert.equal(s.skipped, 5);
+});
+
+test('측정기 P2: 정지와 탭 숨김이 겹치거나 엇갈려도 제외 상태가 이어진다', () => {
+  // 정지 20.2 → 숨김 21.5 → (숨김 중) 재개 23.0 → 복귀 25.4: [20,21)…[25,26) 6개 제외, 0 FPS 없음
+  const a = replay({ events: [[20200, '정지'], [21500, '숨김'], [23000, '재개'], [25400, '복귀']] });
+  assert.equal(a.samples.filter((f) => f < 30).length, 0); assert.equal(a.skipped, 6); assert.equal(a.result().pass, true);
+  // 숨김 20.2 → 복귀 22.6 (아직 정지) → 정지 중 공백 23.0~27.1 → 재개 28.3: [20,21)…[28,29) 9개 제외
+  const b = replay({ events: [[19000, '정지'], [20200, '숨김'], [22600, '복귀'], [28300, '재개']], gaps: [[23000, 27100]] });
+  assert.equal(b.samples.filter((f) => f < 30).length, 0); assert.equal(b.skipped, 10, '[19,20) 정지 시작 구간 포함 10개'); assert.equal(b.result().pass, true);
+  assert.equal(b.excluded, false); assert.equal(b.hidden, false);
+  // 측정 시작 전부터 정지: 시작 구간부터 제외, 재개 구간까지 제외
+  const c = replay({ events: [[0, '정지'], [2500, '재개']], startAt: 100 });
+  assert.equal(c.skipped, 3); assert.equal(c.samples.filter((f) => f < 30).length, 0);
+  // 같은 상태를 거듭 알려도(프레임마다 동기화) 구간을 더 버리지 않는다
+  const m = createPerfMeter();
+  m.start(0);
+  for (let k = 0; k < 60 * 61; k++) { const t = (k * 1000) / 60 + 0.5; m.setExcluded(t, false); m.frame(t, true); }
+  assert.equal(m.skipped, 0); assert.equal(m.samples.length, 60);
+});
+
 test('진단창 문구', () => {
   assert.match(perfLine(perfVerdict([])), /성능 측정: 대기/);
   assert.equal(perfLine(perfVerdict([60, 20])), '성능 측정 2/60초 · 30FPS 이상 1초 · 평균 40 · 최저 20');
@@ -123,7 +180,9 @@ test('그리기·물리 분리: 모형 차는 장면에서만, js/sim 은 성능
   assert.match(scene, /mock = null/);
   assert.match(view, /mock: DRIVE && PERF\.mock > 1 \? mockSlots\(PERF\.mock\) : null/);
   assert.match(view, /const MAX_DPR = PERF\.dpr;/);
-  assert.match(view, /perfRec\.frame\(now, active\)/); // 프레임 시각을 그대로 구간에 센다
+  assert.match(view, /perfRec\.frame\(now, active\)/);
+  assert.match(view, /function syncPerf\(\) \{ if \(perfRec\) perfRec\.setExcluded\(performance\.now\(\), paused \|\| portrait \|\| inputBlocked\(\)\); \}/);
+  assert.ok((view.match(/syncPerf\(\);/g) || []).length >= 3, '정지·세로 화면·안내창에서 상태를 알린다'); // 프레임 시각을 그대로 구간에 센다
   assert.match(view, /perfRec\.suspend\(performance\.now\(\)\)/); assert.match(view, /perfRec\.resume\(performance\.now\(\)\)/);
   assert.doesNotMatch(view, /perfRec\.add\(st\.fps\)/, '표시용 반올림 FPS 로 판정하지 않는다');
   for (const f of ['drive-loop.js', 'session.js', 'car.js', 'race.js']) assert.doesNotMatch(read(`../js/sim/${f}`), /perf3d|mock/i, f);

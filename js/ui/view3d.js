@@ -204,7 +204,7 @@ export async function startView3d() {
   function setMsgShown(on) {
     msg.hidden = !on;
     if (on) root.dataset.msg = ''; else delete root.dataset.msg;
-    if (drive) clearAll();
+    if (drive) { clearAll(); syncPerf(); }
   }
   function fail(reason, title, body, detail) {
     st.status = 'failed';
@@ -264,8 +264,11 @@ export async function startView3d() {
     keys.clearAll();
     refreshInput();
   }
+  // 성능 측정 제외 상태(정지·세로 화면·안내창·화면 손실)를 바뀌는 순간 측정기에 알린다 (Codex v0.2.26 검토 P2: 정지 중 프레임 공백을 0 FPS 로 세지 않게)
+  function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked()); }
   function setPaused(p) {
     paused = p;
+    syncPerf();
     drive.clearPending();
     pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
     pauseBtn.setAttribute('aria-pressed', String(paused));
@@ -316,6 +319,7 @@ export async function startView3d() {
     if (now !== portrait) clearAll();
     if (now && !paused) setPaused(true);
     portrait = now;
+    syncPerf();
     rotateNote.hidden = !portrait;
   }
   function setupDriveInput() {
@@ -447,6 +451,7 @@ export async function startView3d() {
       stepsTotal += drive.frame(virtualNow, active);
       if (perfRec) {
         if (!perfRec.started && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) perfRec.start(now); // 차가 움직이기 시작한 프레임 시각부터
+        perfRec.setExcluded(now, !active); // 상태 알림을 놓친 경로가 있어도 프레임마다 맞춘다 (바뀐 경우만 처리)
         perfRec.frame(now, active); // 이 프레임을 그 시각의 구간에 센다 (그리기·물리와 무관한 집계만)
       }
     }
