@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """PDF 기준본과 docs/PRD.md 대조 도구 (개발용, 게임 실행에는 필요 없음).
 
-사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD.md
-      (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md
+사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.7.pdf docs/PRD.md
+      (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD-v1.6.md
+                      python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md
                       python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
-v1.6 PDF 는 사용자가 2026-12-14 전달한 파일 그대로다.
+v1.7 PDF 는 사용자가 2026-12-15 전달한 파일 그대로다 (v1.6 PDF 는 2026-12-14).
 필요: poppler-utils 의 pdftotext
 
 확인 항목
@@ -38,7 +39,7 @@ NUM = re.compile(r"[−-]?\d+(?:[.,]\d+)*(?:~\d+(?:[.,]\d+)*)?(?:\s?(?:%|km/h|cm
 def nums(text):
     text = text.replace(" ", " ")
     # 머리말·꼬리말(날짜, 쪽 번호)과 마크다운 기호 제거
-    text = re.sub(r"2026\.12\.1\d", "", text)                # 머리말·꼬리말 날짜 (v1.3: 12.13, v1.4: 12.14)
+    text = re.sub(r"2026\.12\.1\d", "", text)                # 머리말·꼬리말 날짜 (v1.3: 12.13, v1.4·v1.6: 12.14, v1.7: 12.15)
     text = re.sub(rf"\b\d+\s*/\s*{TOTAL}\b", "", text)          # 꼬리말 쪽 번호 'N / 전체 쪽 수'
     text = re.sub(r"V1\.\d|v1\.\d|\.v1", "", text)
     text = re.sub(r"\(\d+쪽\)", "", text)
@@ -51,7 +52,7 @@ def nums(text):
 
 ok = True
 pp = pdf_pages()
-TOTAL = len(pp)  # 전체 쪽 수 (v1.3 = 13, v1.4 = 15, v1.6 = 16)
+TOTAL = len(pp)  # 전체 쪽 수 (v1.3 = 13, v1.4 = 15, v1.6 = 16, v1.7 = 16)
 mp = md_pages()
 print(f"PDF 쪽 수: {len(pp)}, PRD.md 쪽 구역 수: {len(mp)}")
 if len(pp) != len(mp):
