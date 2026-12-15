@@ -402,6 +402,33 @@ try {
         Object.values(res).every(Boolean) && ds.drive.pointers === 0 && ds.drive.input.steer === 0, JSON.stringify(res));
       s = ds;
     }
+    // Codex 3D-3a 재검토: 터치 직후 0.8초 안의 Enter·Space·별도 마우스 click 은 받고, 터치 뒤 따라온 click 만 무시한다
+    {
+      const vNow = async () => (await snap(page)).view;
+      const res = {};
+      await wait(1000);
+      let v = await vNow();
+      await touch('touchStart', [{ ...V, id: 21 }]); await touch('touchEnd', [{ ...V, id: 21 }]); await wait(1000);
+      res.touchOnly = (await vNow()) !== v; // 1초 동안 딱 1번 (따라온 click 으로 되돌아가지 않음)
+      const after = [['enter', () => page.keyboard.press('Enter')], ['space', () => page.keyboard.press('Space')], ['mouse', () => page.mouse.click(V.x, V.y)]];
+      let k = 22;
+      for (const [name, act] of after) {
+        await wait(1000);
+        v = await vNow();
+        await touch('touchStart', [{ ...V, id: k }]); await touch('touchEnd', [{ ...V, id: k }]); k++;
+        const t0 = Date.now(); await wait(100);
+        const v1 = await vNow();
+        const focused = await page.evaluate(() => document.activeElement?.id);
+        await act(); const dt = Date.now() - t0; await wait(150);
+        const v2 = await vNow(); await wait(900); const v3 = await vNow();
+        res[name] = v1 !== v && v2 !== v1 && v3 === v2 && dt < 800 && (name === 'mouse' || focused === 'view3d-view');
+        if (!res[name]) console.log(`  ${name}: 탭 ${v}→${v1}, ${dt}ms 뒤 ${name}→${v2}, 0.9초 뒤 ${v3}, 포커스 ${focused}`);
+      }
+      const ds = await snap(page);
+      check(`${tag} 시점 버튼 터치 직후(0.8초 안) Enter·Space·마우스 click 은 각각 1번 전환, 터치 단독은 1번(따라온 click 무시), 입력 0·손가락 0`,
+        Object.values(res).every(Boolean) && ds.drive.pointers === 0 && ds.drive.input.steer === 0 && ds.drive.input.throttle === 0 && ds.drive.input.brake === 0, JSON.stringify(res));
+      s = ds;
+    }
     if (s.view !== 'cockpit') await page.keyboard.press('KeyC');
     // 탭 이탈·복귀: 시점 유지, 입력 비움, 밀린 시간 따라잡지 않음
     await page.keyboard.down('KeyW'); await wait(100);
