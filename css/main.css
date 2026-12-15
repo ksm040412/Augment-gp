@@ -138,3 +138,16 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 #view3d-rotate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: rgba(15, 27, 42, 0.96); text-align: center; font-size: 20px; line-height: 1.6; }
 #view3d-rotate[hidden] { display: none; }
+/* 안내창(WebGL 초기화 실패·화면 손실)은 주행 조작 버튼·회전 안내보다 위에 둔다. 안내 중에는 주행 버튼을 숨긴다 (Codex 3D-2 검토 P2).
+   작은 화면에서 안내가 화면보다 길면 안에서 스크롤하고, 안내 버튼에서 시작한 위아래 밀기도 스크롤이 되게 한다 */
+#view3d-msg { z-index: 30; }
+#view3d-rotate { z-index: 20; }
+#view3d[data-msg] #pads, #view3d[data-msg] #view3d-drive { display: none; }
+#view3d #view3d-msg button, #view3d #view3d-msg .btn { touch-action: pan-y; }
+@media (max-width: 599px), (max-height: 599px) {
+  #view3d-msg { padding: 12px 14px; }
+  #view3d-msg .title { font-size: 17px; margin-bottom: 4px; }
+  #view3d-msg p { margin: 6px 0; font-size: 14px; }
+  #view3d-msg .row { margin-top: 8px; }
+  #view3d #view3d-msg .row button, #view3d #view3d-msg .row .btn { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 15px; }
+}
