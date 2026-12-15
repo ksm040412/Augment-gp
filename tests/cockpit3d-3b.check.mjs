@@ -184,8 +184,10 @@ try {
     check(`${tag} 주행 중 계기판 속도 일치: ${s.drive.dash.speed} km/h = 물리 속력 ${s.drive.speed.toFixed(2)} m/s × 3.6 반올림, 랩 '${s.drive.dash.lap}' = 물리 상태 글자, 기어·RPM 칸 없음`,
       s.drive.dash.speed === String(Math.round(Math.abs(s.drive.speed) * 3.6)) && s.drive.dash.lap === lapLabel(s.drive) && s.drive.dash.lap !== '출발 전'
       && !(await page.textContent('#view3d-dash')).match(/rpm|기어|gear/i));
-    // (2) 주행 속도 조건: 가속 상태 조건이 실제로 이루어졌고(속력 > 8 m/s), 그 뒤 계기판도 20 km/h 초과
-    check(`${tag} 주행 속도 조건: W 로 속력 ${acc.drive.speed.toFixed(1)} m/s (> 8) 도달, 계기판 ${s.drive.dash.speed} km/h > 20`, acc.drive.speed > 8 && Number(s.drive.dash.speed) > 20);
+    // (2) 주행 속도 조건: 속력 8 m/s 에 도달한 '그 순간'의 스냅숏에서 계기판도 같은 값이고 20 km/h 초과.
+    // (조향을 끝까지 꺾은 뒤에는 느린 화면에서 차가 잔디·벽 쪽으로 가며 느려질 수 있어 그 시점으로 재지 않는다)
+    check(`${tag} 주행 속도 조건: W 로 속력 ${acc.drive.speed.toFixed(1)} m/s (> 8) 도달한 순간 계기판 ${acc.drive.dash.speed} km/h (= 속력 × 3.6, > 20)`,
+      acc.drive.speed > 8 && acc.drive.dash.speed === String(Math.round(Math.abs(acc.drive.speed) * 3.6)) && Number(acc.drive.dash.speed) > 20);
     if (w === 1194 || w === 568) SHOT(`dash-${w}x${h}-drive.png`, await page.screenshot());
     // 왼쪽 조향은 반대로 (조향 상태 −0.3 아래가 될 때까지 A)
     await page.keyboard.down('KeyA');
