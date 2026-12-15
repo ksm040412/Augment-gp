@@ -13,7 +13,7 @@ import { LIVERIES, DEFAULT_LIVERY } from './car-livery.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
 import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
-import { poseAt } from '../../sim/track.js';
+import { poseAt, project as projectOnTrack } from '../../sim/track.js';
 import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
 
@@ -108,7 +108,7 @@ function carGeometry(model, livery, indices = null) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -190,6 +190,34 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   wheel.tilt.visible = false;
   wheel.tilt.add(wheel.mesh);
   cars[0].mesh.add(wheel.tilt);
+  // 3D-4 모형 차 (PRD 14쪽 '8대 부하는 동일 모델을 반복 배치해 예비 측정'): 실제 주행일 때만, mock = [{ ahead, lateral }] 자리마다
+  // 내 차와 같은 모형·같은 재질을 하나 더 세운다(형상 하나를 함께 쓰고 차마다 그리기 1번). 그림만 있다:
+  // 경기 계산·충돌·AI·차량 목록과 연결하지 않고, 내 차 진행 거리 앞 ahead m · 옆 lateral m 자리에 매 프레임 놓는다(통과해도 부딪히지 않음)
+  const mockCars = [];
+  if (player && Array.isArray(mock) && mock.length) {
+    const g = carGeometry(carModel, LIVERIES[DEFAULT_LIVERY]);
+    for (const slot of mock) {
+      const m = new THREE.Mesh(g, carMaterial);
+      m.name = `mock-car-${mockCars.length + 1}`;
+      m.visible = false;
+      scene.add(m);
+      mockCars.push({ mesh: m, ahead: slot.ahead, lateral: slot.lateral, pose: null });
+    }
+  }
+  let mockHint = -1;
+  function placeMocks(pose) {
+    if (!mockCars.length) return;
+    let pr = projectOnTrack(track, pose.x, pose.y, mockHint);
+    const near = poseAt(track, pr.s);
+    if (Math.hypot(near.x - pose.x, near.y - pose.y) > 40) pr = projectOnTrack(track, pose.x, pose.y); // 복구로 멀리 옮겨졌으면 전체에서 다시 찾는다
+    mockHint = pr.index;
+    for (const m of mockCars) {
+      const sAt = pr.s + m.ahead, p = offsetPoint(track, poseAt(track, sAt).index, m.lateral), h = smoothHeading(track, sAt);
+      m.mesh.position.set(p.x, 0, p.y);
+      m.mesh.rotation.set(0, -h, 0);
+      m.pose = { x: p.x, y: p.y, heading: h };
+    }
+  }
   const testHide = { car: false, wheel: false }; // 검사 전용: 내 차·핸들을 숨겨 그 부분이 화면 어디를 가리는지 비교 (평소 false)
   // 콕핏이면 내 차 기둥만 반투명으로, 아니면 전체 불투명 (불투명도 1 이면 콕핏도 원래 그대로)
   function applySeeThrough() {
@@ -275,6 +303,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     drawnPose = pose;
     c.mesh.position.set(pose.x, 0, pose.y);  // (x, y) → (x, 0, y)
     c.mesh.rotation.set(0, -pose.heading, 0); // 차 기준 앞(+f) → 진행 방향, 오른쪽(+r) → 오른쪽
+    placeMocks(pose);
     let q;
     if (kind === 'cockpit') {
       lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye);
@@ -289,6 +318,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   function place() {
     applySeeThrough();
     const on = ONBOARD.includes(current);
+    for (const m of mockCars) m.mesh.visible = on;
     for (const c of cars) c.mesh.visible = on && !(testHide.car && c === cars[0]); // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
     if (on) return onboard(current);
     lens(FOV, NEAR);
@@ -396,6 +426,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
+        mock: { count: mockCars.length, visible: mockCars.filter((m) => m.mesh.visible).length, poses: mockCars.map((m) => m.pose) },
         memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),
       };
