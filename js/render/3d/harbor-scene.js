@@ -11,7 +11,7 @@ import { CHASE, TOUR_CAM, advanceTour, chaseCamera, smoothHeading } from './chas
 import { buildCarModel, CAR_SLOTS } from './car-model.js';
 import { LIVERIES, DEFAULT_LIVERY } from './car-livery.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
-import { COCKPIT, cockpitFov, cockpitPose } from './cockpit.js';
+import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
 import { poseAt } from '../../sim/track.js';
 import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
@@ -98,11 +98,11 @@ function mergeGeo(a, b) { // 같은 재질로 그릴 두 형상(위치·법선·
 const PROBE_MAX_FRAMES = 1200; // 검사용 연속 읽기 한도 (제안: 120FPS 10초). 무한 대기 방지
 
 // 차 형상(car-model.js)에 리버리(car-livery.js) 색을 점 색으로 입힌다 → 차 한 대 = 한 덩어리 = 그리기 1회
-function carGeometry(model, livery) {
+function carGeometry(model, livery, indices = null) {
   const cols = CAR_SLOTS.map((k) => new THREE.Color(livery.slots[k]));
   const col = new Float32Array(model.vertexCount * 3);
   for (let k = 0; k < model.vertexCount; k++) { const c = cols[model.slots[k]]; col.set([c.r, c.g, c.b], k * 3); }
-  const g = toThree(model);
+  const g = toThree(indices ? { ...model, indices } : model);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
@@ -151,13 +151,42 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   // player 가 없으면 p1 = 순회 위치를 따라가는 표시용 차, 있으면 player.id = 실제 주행 차(운전 주체 'human', 자세는 player.pose()).
   const carModel = buildCarModel();
   const cars = player ? [{ id: player.id, driver: 'human', livery: player.livery || DEFAULT_LIVERY }] : [{ id: 'p1', driver: 'tour', livery: DEFAULT_LIVERY }];
+  const carMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
   for (const c of cars) {
-    c.mesh = new THREE.Mesh(carGeometry(carModel, LIVERIES[c.livery]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }));
+    c.mesh = new THREE.Mesh(carGeometry(carModel, LIVERIES[c.livery]), carMaterial);
     c.mesh.name = `car-${c.id}`;
     c.mesh.visible = false;
     scene.add(c.mesh);
   }
   let followId = cars[0].id; // T-Cam 이 따라갈 차량 ID
+  // 콕핏 반투명 기둥 (Codex 3D-3a 검토 P1): 시점 차(내 차)에만 붙인다. 형상·재질은 처음에 한 번만 만든다.
+  // 내 차 색인을 [나머지 | 기둥] 순서로 바꿔 두고, 콕핏에서는 앞부분만(drawRange) 불투명으로, 기둥은 같은 점 자료를 쓰는 반투명 덩어리로 그린다.
+  // T-Cam·다른 시점에서는 전체를 그려 모양·색·그리기 횟수(1회)가 그대로다. 다른 차는 원래 형상 그대로라 기둥이 불투명하다.
+  const seeThrough = splitSeeThrough(carModel);
+  let pillarOpacity = COCKPIT.pillarOpacity;
+  const pillarMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: true, opacity: pillarOpacity, depthWrite: false });
+  {
+    const own = cars[0];
+    own.mesh.geometry.dispose();
+    own.mesh.geometry = carGeometry(carModel, LIVERIES[own.livery], seeThrough.indices);
+    const pg = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) pg.setAttribute(k, own.mesh.geometry.getAttribute(k)); // 점 자료 공유 (복사 없음)
+    pg.setIndex(new THREE.BufferAttribute(seeThrough.seeThroughIndices, 1));
+    pg.computeBoundingSphere();
+    own.pillar = new THREE.Mesh(pg, pillarMaterial);
+    own.pillar.name = `car-${own.id}-cockpit-pillar`;
+    own.pillar.renderOrder = 10; // 불투명 장면을 다 그린 뒤 (투명 재질은 원래도 나중에 그린다)
+    own.pillar.visible = false;
+    own.mesh.add(own.pillar); // 차와 함께 움직인다
+  }
+  // 콕핏이면 내 차 기둥만 반투명으로, 아니면 전체 불투명 (불투명도 1 이면 콕핏도 원래 그대로)
+  function applySeeThrough() {
+    const own = cars[0], on = current === 'cockpit' && followId === own.id && pillarOpacity < 1;
+    own.mesh.geometry.setDrawRange(0, on ? seeThrough.opaqueTriangles * 3 : Infinity);
+    own.pillar.visible = on;
+  }
+  // 검사 전용 앞차 (Codex 3D-3a 검토 P1 검증용): 화면에만 놓는 정지 차. 경기 계산·AI·차량 목록과 연결하지 않는다. 처음 쓸 때 한 번만 만든다
+  let testCar = null;
   const carById = (id) => cars.find((c) => c.id === id) || null;
   // 차 자세: 평면 (x, y)·그리기용 진행 방향. 순회 차는 중심선 위치 + 매끄러운 방향(10절 안정화 방식),
   // 실제 주행 차는 물리 차의 위치·방향(마지막 두 계산 사이 보간, tcam.js lerpPose). 물리 poseAt().heading 은 쓰지 않는다
@@ -240,6 +269,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     camera.lookAt(q.lookX, q.lookHeight, q.lookY);
   }
   function place() {
+    applySeeThrough();
     const on = ONBOARD.includes(current);
     for (const c of cars) c.mesh.visible = on; // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
     if (on) return onboard(current);
@@ -305,6 +335,26 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
       return tourS;
     },
+    // 콕핏 기둥 불투명도 (0~1, 1 = 원래 불투명). 재질 값만 바꾼다 (새 형상·재질 없음). 검사의 원본·개선 비교와 추후 설정용
+    setPillarOpacity(a) {
+      pillarOpacity = Math.min(1, Math.max(0, Number(a)));
+      pillarMaterial.opacity = pillarOpacity;
+      applySeeThrough();
+      return pillarOpacity;
+    },
+    // 검사 전용: 정지한 앞차 하나를 평면 자세 { x, y, heading }에 놓는다 (null 이면 치움). 그림만 있고 경기 계산과 무관
+    setTestCar(pose) {
+      if (!pose) { if (testCar) testCar.visible = false; return null; }
+      if (!testCar) {
+        testCar = new THREE.Mesh(carGeometry(carModel, LIVERIES[DEFAULT_LIVERY]), carMaterial);
+        testCar.name = 'test-car';
+        scene.add(testCar);
+      }
+      testCar.position.set(pose.x, 0, pose.y);
+      testCar.rotation.set(0, -pose.heading, 0);
+      testCar.visible = true;
+      return { x: pose.x, y: pose.y, heading: pose.heading };
+    },
     // 검사용: 평면 점 (x, y)가 화면 어디에 그려지는지 (CSS px 비율 0~1)
     project(x, y, h = 0) {
       const v = new THREE.Vector3(x, h, y).project(camera);
@@ -321,7 +371,9 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
         car: { id: followId, driver: carById(followId).driver, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
-          length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)) },
+          length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
+          pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
+        memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),
       };
     },

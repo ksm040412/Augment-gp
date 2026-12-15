@@ -246,7 +246,7 @@ test('[3D-1] 형상 크기 기록: 층 6개(아스팔트·경계선·연석·잔
   assert.ok(b.w > 1000 && b.w < 1100 && b.h > 300 && b.h < 360, JSON.stringify(b));
   // 장면은 Mesh 를 몇 개만 만든다 (연석·결승선 칸마다 Mesh 없음): 아스팔트·잔디·벽·경계선+연석+결승선·바다 = 5, 제동 거리판 숫자 면 = 6
   const scene = read('js/render/3d/harbor-scene.js');
-  assert.equal((scene.match(/new THREE\.Mesh\(/g) || []).length, 7); // + 제동 거리판 숫자 면 1 + 차량(3D-2, 차 목록마다 1개, 지금 1대)
+  assert.equal((scene.match(/new THREE\.Mesh\(/g) || []).length, 9); // + 제동 거리판 숫자 면 1 + 차량(3D-2, 차 목록마다 1개, 지금 1대) + 콕핏 반투명 기둥 1(3D-3a 보완, 처음 한 번) + 검사 전용 앞차 1(검사 요청 때 한 번)
 });
 
 test('[3D-1] 경계선: 도로 양쪽에 폭 0.18m(제안), 바깥 끝 = 도로 끝(±hw), 한 바퀴 닫힘', () => {

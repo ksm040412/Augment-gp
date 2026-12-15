@@ -151,6 +151,8 @@ export async function startView3d() {
     // 검사용: 다음 프레임에서 카메라·투영·픽셀을 한 번에 읽기 (자동 검사 전용, 평소에는 호출되지 않음)
     probe: (spec) => (scene && scene.requestProbe ? scene.requestProbe(spec) : null),
     setTourStep: (dt) => (scene && scene.setTourStep ? scene.setTourStep(dt) : null),
+    setPillarOpacity: (a) => (scene && scene.setPillarOpacity ? scene.setPillarOpacity(a) : null), // 검사용: 콕핏 기둥 불투명도 (원본 1·개선 0.25 비교)
+    setTestCar: (pose) => (scene && scene.setTestCar ? scene.setTestCar(pose) : null), // 검사 전용 정지 앞차 (그림만, 경기 계산·AI 와 무관)
     // 검사 전용 (실제 주행 모드): 화면 프레임마다 실제 경과 시간 대신 ms 만큼 지난 것으로 계산 (30·60FPS 흉내). null = 실제 시간
     setFrameStep: (ms) => { frameStepForTest = ms > 0 ? ms : null; return frameStepForTest; },
     // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력 재생). 끝나면 계산을 멈춘다
@@ -273,10 +275,22 @@ export async function startView3d() {
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
-    // 터치는 손을 뗄 때 바로 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환)
-    let touchToggleAt = -1e9;
-    viewBtn.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { touchToggleAt = performance.now(); toggleOnboard(); } });
-    viewBtn.addEventListener('click', () => { if (performance.now() - touchToggleAt > 800) toggleOnboard(); }); // 마우스·키보드 (터치 뒤 따라오는 click 은 무시)
+    // 터치·펜은 손을 뗄 때 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환).
+    // 단, 이 버튼에서 누른 손가락이 '버튼 안에서' 떨어질 때만 바꾼다 (Codex 3D-3a 검토 P2): 터치는 누른 버튼이 pointerup 을 받으므로
+    // 밖으로 밀고 나가 떼도 이 버튼에 오기 때문에 실제 좌표로 확인한다. 취소(pointercancel)는 바꾸지 않는다.
+    // 터치 뒤 브라우저가 click 을 만들어도 무시한다 (중복 전환 방지). 마우스·키보드(Enter·Space)는 click 으로 바꾼다.
+    const viewDown = new Set();
+    let touchEndedAt = -1e9;
+    const insideView = (e) => { const r = viewBtn.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    viewBtn.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') viewDown.add(e.pointerId); });
+    viewBtn.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse') return;
+      touchEndedAt = performance.now();
+      const mine = viewDown.delete(e.pointerId);
+      if (mine && insideView(e)) toggleOnboard();
+    });
+    viewBtn.addEventListener('pointercancel', (e) => { if (viewDown.delete(e.pointerId)) touchEndedAt = performance.now(); });
+    viewBtn.addEventListener('click', () => { if (performance.now() - touchEndedAt > 800) toggleOnboard(); });
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
     pauseBtn.addEventListener('click', togglePause);
