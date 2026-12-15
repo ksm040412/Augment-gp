@@ -12,6 +12,7 @@ import { buildCarModel, CAR_SLOTS } from './car-model.js';
 import { LIVERIES, DEFAULT_LIVERY } from './car-livery.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
+import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
 import { poseAt } from '../../sim/track.js';
 import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
@@ -179,11 +180,23 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     own.pillar.visible = false;
     own.mesh.add(own.pillar); // 차와 함께 움직인다
   }
+  // 3D-3b 콕핏 임시 핸들 (cockpit-wheel.js): 내 차에만 붙이고 콕핏에서만 보인다. 형상은 처음에 한 번만 만들고 차와 같은 재질(그리기 +1회).
+  // 기울기 묶음(위치·rotation.z) 안에서 핸들만 rotation.x = 조향각으로 돌린다. 실제 주행이면 물리 조향 상태(보간), 순회 차는 0
+  const wheelModel = buildWheelModel();
+  const wheel = { tilt: new THREE.Group(), mesh: new THREE.Mesh(carGeometry(wheelModel, LIVERIES[cars[0].livery]), carMaterial), steer: 0, testSteer: null };
+  wheel.tilt.name = `car-${cars[0].id}-cockpit-wheel`;
+  wheel.tilt.position.set(WHEEL.center.f, WHEEL.center.u, 0);
+  wheel.tilt.rotation.z = (WHEEL.tilt * Math.PI) / 180;
+  wheel.tilt.visible = false;
+  wheel.tilt.add(wheel.mesh);
+  cars[0].mesh.add(wheel.tilt);
+  const testHide = { car: false, wheel: false }; // 검사 전용: 내 차·핸들을 숨겨 그 부분이 화면 어디를 가리는지 비교 (평소 false)
   // 콕핏이면 내 차 기둥만 반투명으로, 아니면 전체 불투명 (불투명도 1 이면 콕핏도 원래 그대로)
   function applySeeThrough() {
-    const own = cars[0], on = current === 'cockpit' && followId === own.id && pillarOpacity < 1;
+    const own = cars[0], cockpitOwn = current === 'cockpit' && followId === own.id, on = cockpitOwn && pillarOpacity < 1;
     own.mesh.geometry.setDrawRange(0, on ? seeThrough.opaqueTriangles * 3 : Infinity);
     own.pillar.visible = on;
+    wheel.tilt.visible = cockpitOwn && !testHide.wheel;
   }
   // 검사 전용 앞차 (Codex 3D-3a 검토 P1 검증용): 화면에만 놓는 정지 차. 경기 계산·AI·차량 목록과 연결하지 않는다. 처음 쓸 때 한 번만 만든다
   let testCar = null;
@@ -247,7 +260,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     const world = (spec.world || []).map(({ x, y, h = 0, read }) => sample(x, y, h, read));
     const fc = carById(followId);
     return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points, world,
-      car: { id: fc.id, driver: fc.driver, pose: drawnPose }, drive: player && player.info ? player.info() : null };
+      car: { id: fc.id, driver: fc.driver, pose: drawnPose }, wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x },
+      drive: player && player.info ? player.info() : null };
   }
   // 카메라 화각·자르기 면: T-Cam 만 화면 비율에 맞춘 값(tcam.js), 나머지는 기존 값 그대로
   function lens(fov, near) {
@@ -262,7 +276,11 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     c.mesh.position.set(pose.x, 0, pose.y);  // (x, y) → (x, 0, y)
     c.mesh.rotation.set(0, -pose.heading, 0); // 차 기준 앞(+f) → 진행 방향, 오른쪽(+r) → 오른쪽
     let q;
-    if (kind === 'cockpit') { lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye); }
+    if (kind === 'cockpit') {
+      lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye);
+      wheel.steer = wheel.testSteer !== null ? wheel.testSteer : (c.driver === 'human' && player.steer ? player.steer() : 0);
+      wheel.mesh.rotation.x = wheelAngle(wheel.steer);
+    }
     else { lens(tcamFov(camera.aspect), TCAM.near); q = tcamPose(pose); }
     camera.up.set(0, 1, 0);
     camera.position.set(q.x, q.height, q.y);
@@ -271,7 +289,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   function place() {
     applySeeThrough();
     const on = ONBOARD.includes(current);
-    for (const c of cars) c.mesh.visible = on; // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
+    for (const c of cars) c.mesh.visible = on && !(testHide.car && c === cars[0]); // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
     if (on) return onboard(current);
     lens(FOV, NEAR);
     if (current === 'overview') overview();
@@ -342,6 +360,10 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       applySeeThrough();
       return pillarOpacity;
     },
+    // 검사 전용: 핸들 조향각을 고정 (−1~1, null = 실제 조향 상태). 그림만 바뀐다
+    setWheelSteer(v) { wheel.testSteer = v === null || v === undefined ? null : Math.max(-1, Math.min(1, Number(v))); place(); return wheel.testSteer; },
+    // 검사 전용: 내 차(car)·핸들(wheel)을 숨긴다 → 같은 자세 화면 비교로 '핸들이 원래 내 차가 가리던 곳만 가리는지' 확인
+    setTestHide({ car = false, wheel: w = false } = {}) { testHide.car = !!car; testHide.wheel = !!w; place(); return { ...testHide }; },
     // 검사 전용: 정지한 앞차 하나를 평면 자세 { x, y, heading }에 놓는다 (null 이면 치움). 그림만 있고 경기 계산과 무관
     setTestCar(pose) {
       if (!pose) { if (testCar) testCar.visible = false; return null; }
@@ -372,6 +394,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
         car: { id: followId, driver: carById(followId).driver, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
+          wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
         memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),

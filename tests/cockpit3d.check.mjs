@@ -245,7 +245,7 @@ try {
     check(`${tag} 콕핏: 앞 60m 도로가 헤일로 기둥 좌우 양쪽으로 보임 (120·200m 정면 중앙은 기둥 뒤, 기둥 유지 결정)`,
       r60.leftSeen && r60.rightSeen, rows.map((r) => `${r.d}m ${r.kinds.join(',')}`).join(' | '));
     // 그리기 호출: 코스 6 + 차 1 + 반투명 기둥 1 (Codex P1 보완으로 콕핏만 +1, T-Cam 은 7회 그대로)
-    check(`${tag} 콕핏 그리기 호출 8회 이하 (T-Cam 7회 + 반투명 기둥 1회), 내 차 기둥 반투명 켜짐`, s.calls >= 7 && s.calls <= 8 && s.car.pillar.seeThrough && s.car.pillar.opacity === 0.25
+    check(`${tag} 콕핏 그리기 호출 9회 이하 (T-Cam 7회 + 반투명 기둥 1회 + 임시 핸들 1회, 3D-3b), 내 차 기둥 반투명 켜짐`, s.calls >= 7 && s.calls <= 9 && s.car.pillar.seeThrough && s.car.pillar.opacity === 0.25 && s.car.wheel.visible
       && s.car.pillar.drawCount === s.car.pillar.opaqueTriangles * 3, `호출 ${s.calls} · 불투명 삼각형 ${s.car.pillar.opaqueTriangles} + 기둥 ${s.car.pillar.seeThroughTriangles}`);
     pillarRows.push(await pillarChecks(page, tag, w, h, s));
     if (w === 1194 || true) SHOT(`ck-${w}x${h}-straight.png`, await page.screenshot());
@@ -475,7 +475,7 @@ try {
       const tc = await snap(page);
       await page.keyboard.press('KeyC'); await nextFrames(page, 3);
       console.log(`# 출발 위치 그리기·메모리: 콕핏 호출 ${ck.calls} ${JSON.stringify(ck.memory)} · T-Cam 호출 ${tc.calls} ${JSON.stringify(tc.memory)} · 기둥 색인 ${ck.car.pillar.seeThroughTriangles * 3 * 4}바이트`);
-      check('출발 위치: 콕핏 그리기 호출 = T-Cam + 1 (반투명 기둥), 셰이더 프로그램 수 같음', ck.calls === tc.calls + 1 && ck.memory.programs === tc.memory.programs, `${ck.calls} vs ${tc.calls}, 프로그램 ${ck.memory.programs} vs ${tc.memory.programs}`);
+      check('출발 위치: 콕핏 그리기 호출 = T-Cam + 2 (반투명 기둥 + 임시 핸들, 3D-3b), 셰이더 프로그램 수 같음', ck.calls === tc.calls + 2 && ck.memory.programs === tc.memory.programs, `${ck.calls} vs ${tc.calls}, 프로그램 ${ck.memory.programs} vs ${tc.memory.programs}`);
     }
     // 실제 출발 위치(정지)에서 출발 신호가 놓일 전방 영역(앞 30·50m 중심선, 높이 3·5m)이 기둥 너머로 비침
     {

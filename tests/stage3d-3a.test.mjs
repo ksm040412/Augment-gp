@@ -128,7 +128,7 @@ test('[3D-3a 보완] 근거: 불투명 기둥은 콕핏 눈에서 25m 앞 같은
 test('[3D-3a 보완] 장면: 반투명 기둥은 처음에 한 번 만들고, 깊이 기록 없음·불투명 장면 뒤에 그림, 콕핏·내 차에서만 켬, 검사 앞차는 경기와 무관', () => {
   const sc = read('js/render/3d/harbor-scene.js');
   assert.match(sc, /transparent: true, opacity: pillarOpacity, depthWrite: false/);
-  assert.match(sc, /current === 'cockpit' && followId === own\.id && pillarOpacity < 1/);
+  assert.match(sc, /cockpitOwn = current === 'cockpit' && followId === own\.id, on = cockpitOwn && pillarOpacity < 1/); // 3D-3b: 같은 조건으로 핸들도 켬
   assert.match(sc, /setDrawRange\(0, on \? seeThrough\.opaqueTriangles \* 3 : Infinity\)/);
   // 프레임마다 부르는 함수(onboard·render)에서 재질·형상을 만들지 않는다
   const body = (name) => { const i = sc.indexOf(`function ${name}(`); return sc.slice(i, sc.indexOf('\n  }\n', i)); };

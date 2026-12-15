@@ -2,6 +2,10 @@
 """증강·진화·시너지 문서 검사 (개발용, 게임 실행에는 필요 없음)
 
 실행: python3 tools/augment-check.py   (또는 npm run check:augments)
+      python3 tools/augment-check.py --docs <폴더>   (검사용: 다른 폴더의 AUGMENTS.md·SYNERGIES.md·PRD.md, tests/augment-check.test.mjs)
+
+카드 ID 찾기: 앞이 영문·숫자가 아니고 뒤가 숫자가 아닌 C·R·L + 두 자리 (ID_RE). 'L03은'·'R10을'처럼 한글 조사가 붙어도 찾는다.
+  (예전 \b 방식은 한글도 단어 글자로 봐서 조사가 붙은 ID 28개를 놓쳤다. PR #34 Codex 검토, 2026-12-15)
 
 docs/AUGMENTS.md, docs/SYNERGIES.md, docs/PRD.md(6쪽)를 읽어 다음을 확인한다.
 [실패] 하나라도 있으면 종료 코드 1.
@@ -22,6 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
+if '--docs' in sys.argv:
+    DOCS = Path(sys.argv[sys.argv.index('--docs') + 1]).resolve()
+ID_RE = re.compile(r'(?<![A-Za-z0-9])[CRL]\d\d(?![0-9])')
 fails, notes = [], []
 
 
@@ -96,7 +103,7 @@ member = defaultdict(list)
 for label, rows, want_n, size in (('계열', fam, 10, None), ('특수', spe, 15, 2), ('궁극', ult, 8, 3)):
     problems = []
     for name, cardcell, _effect in rows:
-        ids = re.findall(r'\b[CRL]\d\d\b', cardcell)
+        ids = ID_RE.findall(cardcell)
         missing = [i for i in ids if i not in cards]
         if missing:
             problems.append(f'{name}: 없는 ID {missing}')
@@ -110,7 +117,7 @@ for label, rows, want_n, size in (('계열', fam, 10, None), ('특수', spe, 15,
             for i in ids:
                 member[i].append(name)
         else:  # 'ID 이름' 짝이 AUGMENTS 이름과 같은지
-            for cid, nm in re.findall(r'\b([CRL]\d\d) ([^+]+?)\s*(?:\+|$)', cardcell):
+            for cid, nm in re.findall(r'(?<![A-Za-z0-9])([CRL]\d\d) ([^+]+?)\s*(?:\+|$)', cardcell):
                 if cid in cards and cards[cid][0] != nm.strip():
                     problems.append(f"{name}: {cid} 이름 '{nm.strip()}' ≠ '{cards[cid][0]}'")
     names = [r[0] for r in rows]
@@ -141,9 +148,10 @@ if not ok:
 
 # ── 본문에 나온 ID가 모두 있는지 ──
 for label, text in (('AUGMENTS.md', aug_md), ('SYNERGIES.md', syn_md), ('PRD.md', prd_md)):
-    refs = set(re.findall(r'\b[CRL]\d\d\b', text))
+    found = ID_RE.findall(text)
+    refs = set(found)
     missing = sorted(refs - set(cards))
-    print(f'{label} 본문 참조 ID {len(refs)}개 {"[통과]" if not missing else "[실패]"}')
+    print(f'{label} 본문 참조 ID {len(refs)}개 · {len(found)}곳 {"[통과]" if not missing else "[실패]"}')
     if missing:
         fail(f'{label}: 카드 목록에 없는 ID {missing}')
 
