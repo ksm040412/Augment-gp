@@ -185,7 +185,8 @@ export async function startView3d() {
     return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface })),
-      drawn: drawn ? drawn.list : null };
+      drawn: drawn ? drawn.list : null, alpha: drive.poses().alpha,
+      others: drive.others().map((o) => ({ id: o.id, prev: { ...o.prev }, cur: { ...o.cur } })) };
   }
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
@@ -499,8 +500,8 @@ export async function startView3d() {
         perfRec.frame(now, active); // 이 프레임을 그 시각의 구간에 센다 (그리기·물리와 무관한 집계만)
       }
     }
+    if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
     scene.frame(dt);
-    if (drive) updateDash();
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
