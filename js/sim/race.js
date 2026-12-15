@@ -183,7 +183,7 @@ function recordFinishes(race, tick) {
 }
 
 // 유효 코스 진행 거리(m, 결승선 = 0, 출발 칸은 음수). 2-1c 순위에 쓴다.
-//   아직 결승선을 넘지 않은 차(체크포인트를 하나도 안 지남): 실제 투영 위치 기준 결승선까지 남은 거리의 음수. 결승선(0)을 넘는 만큼은 세지 않는다.
+//   아직 결승선을 넘지 않은 차(체크포인트를 하나도 안 지남): 실제 투영 위치 기준 결승선까지 남은 거리의 음수(복구 뒤에는 복구 기준점 기준). 결승선(0)을 넘는 만큼은 세지 않는다.
 //   결승선을 넘은 뒤: 완료 랩 × 코스 길이 + 마지막으로 지난 체크포인트 위치 + 그 체크포인트를 지난 뒤 진행 거리.
 //     기준점(anchorDist)은 세션이 체크포인트를 지난 순간(보간)의 진행 거리라서 차마다 출발 위치 차이가 남지 않는다 (Codex v0.2.29 P2).
 //     아직 지나지 않은 다음 체크포인트보다 앞으로는 세지 않는다 → 체크포인트를 건너뛴 거리는 순위에 들어가지 않는다.
@@ -191,7 +191,13 @@ function recordFinishes(race, tick) {
 export function validProgress(race, entry) {
   const { track } = race;
   const s = entry.session;
-  if (s.lastCp < 0) return Math.min(s.dist - entry.startBehind, 0);
+  if (s.lastCp < 0) {
+    // 복구 전: 출발 위치의 실제 투영 거리 기준.
+    // 복구 뒤: 복구는 차를 기준점(anchorS = 출발 칸 이름 거리)에서 진행 거리 차이만큼 떨어진 '중심선 위'에 놓고 dist 도 같은 기준으로 맞춘다
+    //   (session.js recover). 그래서 기준을 anchorS 로 바꾼다 (Codex v0.2.30 검토: 복구 뒤 약 12cm 오차).
+    const behind = s.recoveries ? deltaS(track, s.anchorS, 0) : entry.startBehind;
+    return Math.min(s.dist - behind, 0);
+  }
   const cps = track.checkpoints;
   const gap = deltaS(track, cps[s.lastCp], cps[s.nextCp]);
   return s.lap * track.length + cps[s.lastCp] + Math.min(s.dist - s.anchorDist, gap);
