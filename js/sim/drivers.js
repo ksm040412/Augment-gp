@@ -11,7 +11,8 @@
 // type: 'human'      사람 (키보드·터치에서 넣은 값)
 //       'recorded'   기록된 입력 재생 (테스트용)
 //       'stationary' 제자리 정지 (테스트용) — AI가 아니다
-//       'ai'·'autopilot'은 2-2a 이후에 만든다. 지금 있는 테스트 운전자를 AI 완성으로 부르지 않는다.
+//       'ai'          기본 AI (2-2a, js/sim/ai.js createAiDriver)
+//       'autopilot'은 아직 없다. 테스트 운전자(stationary·recorded)를 AI로 부르지 않는다.
 import { makeInputFrame, makeHoldFrame } from './input-frame.js';
 
 function withNext(driver) {
@@ -58,7 +59,7 @@ export function createRecordedDriver(carId, inputs) {
 }
 
 // 제자리 정지: 조향·가속·제동 모두 0. (정지 상태에서 제동을 0.5초 넘게 누르면 후진하므로 제동도 0)
-// 2-2a AI 전까지 다른 7대 자리를 채우는 테스트 운전자다.
+// 경기를 만들 때 운전자를 주지 않은 차의 기본값이고, 검사에서 다른 차 자리를 채운다 (게임 화면의 경쟁 차량은 2-2a부터 기본 AI).
 export function createStationaryDriver(carId) {
   let seq = 0;
   return withNext({

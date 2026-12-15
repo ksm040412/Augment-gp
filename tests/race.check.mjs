@@ -1,5 +1,5 @@
-// 2단계 2-1b 8대 경기 화면 + 2-1c 순위·랩 표시 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
-// 경쟁 차량 7대는 테스트용 정지 차량이다. 이 검사는 실제 AI 경기가 아니다.
+// 2단계 2-1b 8대 경기 화면 + 2-1c 순위·랩 표시 + 2-2a 기본 AI 7대 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
+// 경쟁 차량 7대는 2-2a 기본 AI다(팀 계수·충돌 없음).
 // 실행: node tests/race.check.mjs  (SHOT=폴더 를 주면 신호 화면을 저장)
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { startServer, BASE } from '../tools/serve.mjs';
 import { buildTrack } from '../js/sim/track.js';
 import { createRace, stepRace, setDriver, goTickOf } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
+import { createAiDriver } from '../js/sim/ai.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
@@ -26,6 +27,24 @@ const EXPECT_D = (() => {
   setDriver(r, 'car-0', h);
   const m = new Map();
   for (let t = 1; t <= GO + START_WINDOW; t++) { h.setInput({ steer: 0, throttle: 1, brake: 0 }); stepRace(r); m.set(t, r.byId['car-0'].session.dist); }
+  return m;
+})();
+// 2-2a: AI 7대의 순번별 위치·진행 거리 (화면 없는 같은 경기). AI는 자기 차와 코스만 보고 충돌이 없어 플레이어 조작과 무관하다.
+// 화면 기록의 others(x,y,진행 거리)가 같은 순번에서 이 값과 같으면, 브라우저의 AI가 Node 계산과 같은 운전을 한 것이다.
+// 비교 허용 오차 1µm: Node(V8 12.4)와 Chromium(V8)의 Math.atan2·Math.sin 결과가 마지막 자리(1ulp)에서 다를 때가 있어
+// 비트 단위로는 같지 않다. 실측 차이는 7분(약 10랩) 동안 최대 3×10⁻¹¹m이고 랩 판정 차이는 없었다 (PROGRESS 2-2a).
+const AI_TOL = 1e-6;
+const sameAi = (got, want) => {
+  const a = got.split('|').map((c) => c.split(',').map(Number)), b = want.split('|').map((c) => c.split(',').map(Number));
+  return a.length === b.length && a.every((c, k) => c.every((v, j) => Math.abs(v - b[k][j]) <= AI_TOL));
+};
+const AI_TICKS = GO + 600;
+const EXPECT_AI = (() => {
+  const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
+  const r = createRace(track);
+  for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track), { log: false });
+  const m = new Map();
+  for (let t = 1; t <= AI_TICKS; t++) { stepRace(r); m.set(t, r.cars.filter((c) => !c.isPlayer).map((c) => `${c.session.car.x},${c.session.car.y},${c.session.dist}`).join('|')); }
   return m;
 })();
 // 출발 뒤 관측 프레임(순번 361~385)의 진행 거리 = 화면 없는 계산의 같은 순번 값. 361번 계산의 진행 거리는 0보다 크다(361부터 움직임).
@@ -114,7 +133,7 @@ const ids = s.race.cars.map((c) => c.id);
 check('차량 8대, ID 고유', ids.length === 8 && new Set(ids).size === 8, ids.join(','));
 const me = s.race.cars.find((c) => c.isPlayer);
 check('플레이어 = car-0, 8번 칸, 사람 운전자', me.id === 'car-0' && me.slot === 8 && me.control === 'human');
-check('경쟁 차량 7대 = 테스트용 정지 운전자 (AI 아님)', s.race.cars.filter((c) => !c.isPlayer).every((c) => c.control === 'stationary'));
+check('[2-2a] 경쟁 차량 7대 = 기본 AI 운전자', s.race.cars.filter((c) => !c.isPlayer).every((c) => c.control === 'ai'));
 check('불러온 직후: 출발 전 잠금, 신호 대기', s.drive.locked && s.race.lights.phase !== 'go', `${s.race.lights.phase} ${s.race.lights.lit}`);
 await A.waitTick(GO + 60);
 await A.page.keyboard.up('KeyW');
@@ -131,15 +150,29 @@ const miss = r.filter((e) => e.ph !== 'go' && e.shown !== null && e.shown !== e.
 check('화면에 그린 신호 = 경기 신호 상태', miss.length === 0, miss.slice(0, 3).map((e) => `순번 ${e.t} 그림 ${e.shown} 경기 ${e.lit}`).join(', '));
 check('모든 프레임에서 8대 계산 순번 = 경기 순번', r.every((e) => e.ticks));
 s = await A.snap();
-check('출발 뒤 가속 1초: 플레이어만 달리고 7대는 제자리', s.drive.dist > 3 && s.race.cars.filter((c) => !c.isPlayer).every((c) => c.dist === 0), `${s.drive.dist.toFixed(1)}m`);
+check('[2-2a] 출발 뒤 1초: 플레이어와 AI 7대 모두 달린다', s.drive.dist > 3 && s.race.cars.filter((c) => !c.isPlayer).every((c) => c.dist > 3), `플레이어 ${s.drive.dist.toFixed(1)}m, AI ${s.race.cars.filter((c) => !c.isPlayer).map((c) => c.dist.toFixed(0)).join('/')}m`);
 // 2-1c: 위쪽 기록 상자 첫 줄 = 순위·랩 (PRD 7쪽), 경기 순위 = 출발 칸 순서
 {
   const pre = r.filter((e) => e.title !== null && e.t < GO), post = r.filter((e) => e.title !== null && e.t >= GO); // 순번 360 = 불이 모두 꺼진 순간(phase 'go')
   check('[2-1c] 신호 중 첫 줄 = \'출발 대기 · 8번 칸 · 8위\' (모든 프레임)', pre.length > 20 && pre.every((e) => e.title === '출발 대기 · 8번 칸 · 8위' && e.pos === 8), pre.length ? pre[pre.length - 1].title : '없음');
-  check('[2-1c] 출발 뒤 첫 줄 = \'8위/8 · 랩 1/10\' (정지 차량 7대가 앞)', post.length > 10 && post.every((e) => e.title === '8위/8 · 랩 1/10' && e.pos === 8), post.length ? post[post.length - 1].title : '없음');
+  check('[2-1c] 출발 뒤 첫 줄 = \'8위/8 · 랩 1/10\' (AI 7대가 앞)', post.length > 10 && post.every((e) => e.title === '8위/8 · 랩 1/10' && e.pos === 8), post.length ? post[post.length - 1].title : '없음');
   const st = s.race.standings;
   check('[2-1c] 경기 순위 8대 = 출발 칸 순서, 10랩 경기, 완주 0대', s.race.laps === 10 && st.length === 8 && st.every((c, k) => c.position === k + 1 && c.id === s.race.cars[k].id && !c.finished) && s.race.finishOrder.length === 0,
     st.map((c) => c.id.replace('car-', '')).join(''));
+}
+// 2-2a: AI 7대가 출발 뒤 10초 동안 매 관측 프레임에서 화면 없는 계산과 똑같이 달림 (FPS·관측 순번과 무관한 물리 판정)
+{
+  await A.waitTick(AI_TICKS);
+  const all = (await A.rec()).filter((e) => e.t >= 1 && e.t <= AI_TICKS);
+  const moving = all.filter((e) => e.t > GO);
+  const bad = all.filter((e) => !sameAi(e.others, EXPECT_AI.get(e.t)));
+  const exact = all.filter((e) => e.others === EXPECT_AI.get(e.t)).length;
+  check('[2-2a] AI 7대 위치·진행 거리 = 화면 없는 같은 경기 계산, 1µm 안 (순번 1~960 관측 프레임 전부)', moving.length > 300 && bad.length === 0,
+    `관측 ${all.length}프레임(출발 뒤 ${moving.length}), 1µm 넘게 다름 ${bad.length}${bad.length ? ` (순번 ${bad[0].t})` : ''}, 비트까지 같음 ${exact}`);
+  const s2 = await A.snap();
+  const ai = s2.race.cars.filter((c) => !c.isPlayer);
+  check('[2-2a] AI 7대: 10초 주행 뒤 모두 결승선을 넘어 1랩 진행 중, 복구 0', ai.every((c) => c.nextCp >= 2 && c.lap === 0 && c.recoveries === 0) && s2.race.standings.slice(0, 7).every((c) => c.id !== 'car-0'),
+    ai.map((c) => c.nextCp).join(','));
 }
 const lastFrameOk = s.lastFrame.carId === 'car-0' && s.lastFrame.tick === s.race.tick && s.frameTicks.every((t, i, a) => i === 0 || t === a[i - 1] + 1);
 check('입력 프레임: car-0, 경기 순번과 같은 순번, 빠짐·중복 없음', lastFrameOk, `마지막 ${s.lastFrame.tick}`);

@@ -320,3 +320,41 @@ test('[2-1c 보완 P2] 복구하면 마지막 체크포인트 15m 뒤로 진행 
   for (let k = 0; k < 600; k++) { h.setInput(decide(ses)); stepRace(r); }
   assert.ok(validProgress(r, me) > before, '다시 달려 앞서 있던 곳을 지남');
 });
+
+// ===== Codex v0.2.30 검토 (경미): 첫 결승선 통과 전에 복구하면 출발 위치 투영 거리와 복구 기준 위치가 달라 약 12cm 순위 오차
+test('[2-1c 보완 v0.2.30] Codex 재현: 첫 결승선 전 복구(401틱) 뒤 540틱, 1.4cm 앞선 플레이어가 7번 칸 차보다 앞으로 판정', () => {
+  const r = createRace(track);
+  const id7 = r.cars[6].id;
+  const mk = (id, fn) => { let q = 0; return { type: 'test', carId: id, peek: ({ tick }) => makeInputFrame({ carId: id, tick, seq: q + 1, ...fn(tick) }), commit() { q += 1; } }; };
+  setDriver(r, PLAYER_ID, mk(PLAYER_ID, (t) => (t < 361 ? IN() : t === 401 ? { ...IN(), recover: 1 } : IN({ throttle: 1 }))));
+  setDriver(r, id7, mk(id7, (t) => (t < 429 ? IN() : IN({ throttle: 1 }))));
+  for (let t = 1; t <= 540; t++) stepRace(r);
+  const a = r.byId[PLAYER_ID], b = r.byId[id7];
+  assert.equal(a.session.recoveries, 1);
+  assert.equal(b.session.recoveries, 0);
+  assert.ok(!a.session.started && !b.session.started, '둘 다 아직 결승선 전');
+  const gap = deltaS(track, b.session.s, a.session.s);
+  assert.ok(gap > 0.013 && gap < 0.015, `플레이어가 약 1.4cm 앞: ${gap}`);
+  assert.ok(validProgress(r, a) > validProgress(r, b), `${validProgress(r, a)} > ${validProgress(r, b)}`);
+  // 결승선 전 순위 진행 거리 = 실제 중심선 위치 − 코스 길이 (복구한 차, 안 한 차 모두)
+  for (const c of [a, b]) assert.ok(Math.abs(validProgress(r, c) - (c.session.s - track.length)) < 1e-9, c.id);
+  const st = raceStandings(r);
+  assert.ok(st.findIndex((x) => x.id === PLAYER_ID) < st.findIndex((x) => x.id === id7));
+});
+
+test('[2-1c 보완 v0.2.30] 결승선 전 복구는 세션 위치·복구 기준을 바꾸지 않고(기존 복구 그대로), 진행 거리를 얻지 않는다', () => {
+  const r = createRace(track);
+  const h = createHumanDriver(PLAYER_ID);
+  setDriver(r, PLAYER_ID, h);
+  const me = r.byId[PLAYER_ID];
+  for (let t = 1; t <= 400; t++) { h.setInput(t <= GO ? IN() : IN({ throttle: 1 })); stepRace(r); }
+  const before = validProgress(r, me);
+  const anchorS = me.session.anchorS;
+  h.setInput({ ...IN(), recover: 1 });
+  stepRace(r);
+  assert.equal(me.session.recoveries, 1);
+  assert.equal(me.session.anchorS, anchorS, '복구 기준점 그대로');
+  assert.equal(me.session.anchorS, gridSlotStart(track, 8).s, '복구 기준점 = 출발 칸 이름 거리 (session.js 기존 동작)');
+  assert.ok(validProgress(r, me) <= before + 1e-9, '복구로 앞으로 가지 않음');
+  assert.ok(Math.abs(validProgress(r, me) - (me.session.s - track.length)) < 1e-9, '복구 뒤 = 실제 중심선 위치 기준');
+});
