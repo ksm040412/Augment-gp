@@ -39,9 +39,14 @@
   - B·C: 새 브라우저 검사 `hud3d-3c`(화면 5종 × T-Cam·콕핏 입력 통합, 30·60FPS 재생 중 전환 반복).
 - **검사 쪽 의도한 변경:** `tests/cockpit3d-3b.check.mjs` T-Cam 항목은 이제 '계기판 보임'을 기대한다(3D-3c 설계 변경). `tests/stage3d-3b.test.mjs` 파일 규칙의 `speed) * 3.6` 위치를 `js/ui/hud3d.js`로 옮겼다.
 - **실행 명령과 결과 (이 환경, 순차 실행):** 
-  - `npm test` → 287개 중 287개 통과 (새 `stage3d-3c` 7개, `augment-check` 7개(+2) 포함)
+  - `npm test` → main 합치기 전 287개 중 287개 통과 (새 `stage3d-3c` 7개, `augment-check` +2개 포함), 합친 뒤 291/291
   - `npm run check:prd` → 모두 통과 · `npm run check:augments` → 모두 통과
   - `node tools/measure.mjs` → 자동 운전 3랩 40.21 / 38.54 / 38.53초, 복구 0회 (전과 같음 → 물리 그대로)
+  - **main 합치기 (PR 생성 뒤 발견):** 작업 중 main이 `d1353c4`(PR #37, PRD v1.8 개정안·카드 검사 통합, Codex 작업, 사용자 병합)로 바뀌어 PR이 충돌 상태가 됐다. main을 작업 브랜치에 합쳤다(`7d81af9`, main 자체는 건드리지 않음).
+    - 충돌 3곳: `package.json`(브라우저 목록 = 이 작업, `check:prd` = main), `tools/augment-check.py`(정규식은 main도 같은 방식으로 이미 고쳐 둠, 설명만 합침), `tests/augment-check.test.mjs`(main의 v1.8 검사 + 이 작업의 C99Turbo 검사 둘 다 유지, PRD 참조 수 33 → v1.8 기준 47)
+    - 합친 뒤: `npm test` 291/291 통과, `npm run check:prd`(main의 새 정의: 보존 v1.7 대조 + v1.8 명세 검사) 통과, `npm run check:augments` 통과
+    - 게임 코드·브라우저 검사 파일은 `627232e`와 차이 없음(`git diff 627232e HEAD -- js css index.html data vendor tests/*.check.mjs` 빈 결과) → 아래 브라우저 결과가 그대로 적용된다. 합친 뒤 브라우저 검사는 다시 돌리지 않았다.
+    - main의 CLAUDE.md는 기획 기준을 **PRD v1.8 개정안**으로 바꿨다(이번 사용자 지시는 v1.7). 3D 단계 표·콕핏·HUD 문장은 v1.7과 v1.8이 같아(대조함) 이번 작업 범위는 그대로다.
   - **최종** `npm run test:browser`와 같은 13개 파일 순차 (커밋 `627232e`, 22분 4초. 그 뒤 커밋은 문서·그림뿐): browser 38/38, drive 79/79, race 43/43, view3d 42/42, mobile3d 123/123, mobile2d 94/94, harbor3d 106/106, tcam3d 55/55, drive3d 33/33, drive3d-lost 71/71, cockpit3d 138/138, cockpit3d-3b 77/77, **hud3d-3c 171/171** → 합계 1,070개 통과
   - `cockpit3d-3b` 안정성: 위 전체 실행 + 바로 이어 2번 더 → 3번 연속 77/77
   - 성능 (출발 위치, cockpit3d): 콕핏 그리기 호출 9 · T-Cam 7, 형상 9·텍스처 1·셰이더 4 (3D-3b와 같음. 계기판은 HTML이라 그리기 호출 없음. SwiftShader라 FPS는 실기기 값 아님)
