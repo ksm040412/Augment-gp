@@ -30,9 +30,11 @@ export function roundPace(round) {
 }
 
 // 팀 등급 × 진행 × 난이도. 소수 계산 흔들림을 없애려고 소수 넷째 자리로 맞춘다.
+// 등급·난이도 이름은 표의 자체 속성만 받는다 (Codex v0.2.32 검토 P3: 'in' 은 constructor·toString 같은 상속 이름도 통과시켜 NaN 이 나왔다)
+const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key);
 export function aiPace(tier, round, difficulty) {
-  if (!(tier in TIER_PACE)) throw new Error(`팀 등급 오류: ${tier}`);
-  if (!(difficulty in DIFFICULTY_PACE)) throw new Error(`난이도 오류: ${difficulty}`);
+  if (!own(TIER_PACE, tier)) throw new Error(`팀 등급 오류: ${tier}`);
+  if (!own(DIFFICULTY_PACE, difficulty)) throw new Error(`난이도 오류: ${difficulty}`);
   return Math.round(TIER_PACE[tier] * roundPace(round) * DIFFICULTY_PACE[difficulty] * 1e4) / 1e4;
 }
 

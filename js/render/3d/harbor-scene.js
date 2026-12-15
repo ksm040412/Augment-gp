@@ -9,7 +9,7 @@
 import * as THREE from '../../../vendor/three/three.module.js';
 import { CHASE, TOUR_CAM, advanceTour, chaseCamera, smoothHeading } from './chase-camera.js';
 import { buildCarModel, CAR_SLOTS } from './car-model.js';
-import { LIVERIES, DEFAULT_LIVERY } from './car-livery.js';
+import { LIVERIES, DEFAULT_LIVERY, RIVAL_LIVERIES } from './car-livery.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
 import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
@@ -108,7 +108,7 @@ function carGeometry(model, livery, indices = null) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -202,6 +202,33 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       m.visible = false;
       scene.add(m);
       mockCars.push({ mesh: m, ahead: slot.ahead, lateral: slot.lateral, pose: null });
+    }
+  }
+  // 2-2c 실제 경쟁 차 (8대 경기 ?view=3d&race=1): rivals = { ids: [차량 ID], poses() → [{ id, x, y, heading }] (같은 순서) }.
+  // 자세는 화면 쪽이 경기 고리의 마지막 두 계산 사이 보간(lerpPose)으로 넘긴다. 이 파일은 받은 자세에 그리기만 한다.
+  // 같은 모형·같은 재질, 색만 차량 ID 별 임시 리버리(car-livery.js RIVAL_LIVERIES). 차마다 그리기 1번.
+  // 모형 차(mock)와 함께 쓰지 않는다 (화면 쪽이 경기 모드에서는 mock 을 넘기지 않는다 → 같은 자리 중복 표시 없음)
+  if (rivals && Array.isArray(mock) && mock.length) throw new Error('실제 경쟁 차와 모형 차를 함께 그리지 않습니다');
+  const rivalCars = [];
+  if (player && rivals && Array.isArray(rivals.ids)) {
+    for (const id of rivals.ids) {
+      const livery = RIVAL_LIVERIES[id] || LIVERIES[DEFAULT_LIVERY];
+      const m = new THREE.Mesh(carGeometry(carModel, livery), carMaterial);
+      m.name = `rival-${id}`;
+      m.visible = false;
+      scene.add(m);
+      rivalCars.push({ id, mesh: m, livery: livery.name, pose: null });
+    }
+  }
+  function placeRivals() {
+    if (!rivalCars.length) return;
+    const list = rivals.poses();
+    for (let k = 0; k < rivalCars.length; k++) {
+      const r = rivalCars[k], drawn = list[k]; // 화면 쪽이 보간한 물리 차 자세 (poseAt 방향 아님)
+      if (!drawn || drawn.id !== r.id) throw new Error(`경쟁 차 자세 순서 오류: ${r.id}`);
+      r.mesh.position.set(drawn.x, 0, drawn.y);
+      r.mesh.rotation.set(0, -drawn.heading, 0);
+      r.pose = { x: drawn.x, y: drawn.y, heading: drawn.heading };
     }
   }
   let mockHint = -1;
@@ -319,6 +346,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     applySeeThrough();
     const on = ONBOARD.includes(current);
     for (const m of mockCars) m.mesh.visible = on;
+    for (const r of rivalCars) r.mesh.visible = true; // 실제 경쟁 차는 모든 시점에서 보인다 (경기 모드에만 있음)
+    placeRivals();
     for (const c of cars) c.mesh.visible = on && !(testHide.car && c === cars[0]); // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
     if (on) return onboard(current);
     lens(FOV, NEAR);
@@ -426,6 +455,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
+        rivals: { count: rivalCars.length, visible: rivalCars.filter((r) => r.mesh.visible).length, list: rivalCars.map((r) => ({ id: r.id, livery: r.livery, pose: r.pose })) },
         mock: { count: mockCars.length, visible: mockCars.filter((m) => m.mesh.visible).length, poses: mockCars.map((m) => m.pose) },
         memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),

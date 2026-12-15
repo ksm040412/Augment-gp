@@ -1,0 +1,90 @@
+// 3D 화면용 8대 경기 고리 (2-2c 3D 실제 경기 연결). 화면·DOM·시계 없이 동작한다 → Node 에서 그대로 검사한다.
+// - 2D 8대 경기(js/main.js)와 같은 순서: 60Hz 고정 시계 → 계산 한 번마다 사람 운전자에 지금 입력을 넣고 stepRace(8대 동시).
+//   경기 계산(race.js: 출발 신호·잠금·체크포인트·랩·순위·완주)과 AI(ai.js, 팀 계수 pace)는 그대로 쓴다. 이 파일은 순서만 묶는다.
+// - 단독 주행 고리(drive-loop.js)와 같은 모양(setInput·requestRecover·frame·poses·view·playInputs …)을 돌려준다
+//   → 3D 화면은 어느 고리든 같은 방법으로 내 차를 그린다. 경기 고리는 race·others() 를 더 준다.
+// - 그리기용 자세: 8대 모두 마지막 두 계산 자세(prev, cur)를 둔다. 그리기 쪽은 시계 alpha 로 그 사이만 보간한다(예측 없음).
+//   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
+import { createFixedClock, createFrameTimer } from './clock.js';
+import { sessionView } from './session.js';
+import { createRace, stepRace, setDriver, lightsAt, raceStandings, PLAYER_ID } from './race.js';
+import { createHumanDriver } from './drivers.js';
+import { createAiDriver } from './ai.js';
+
+const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
+const poseOfCar = (c) => ({ x: c.x, y: c.y, heading: c.heading });
+
+// paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, seed = 1 } = {}) {
+  const race = createRace(track, { seed });
+  if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
+  const human = createHumanDriver(carId);
+  setDriver(race, carId, human, { log: false });
+  for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1 }), { log: false });
+  const entry = race.byId[carId];
+  const session = entry.session;
+  const clock = createFixedClock({ hz });
+  const timer = createFrameTimer(clock);
+  let input = ZERO;
+  let pendingRecover = false;
+  let lastFrame = null;
+  // 차마다 마지막 두 계산 자세와 조향 상태 (그리기 전용)
+  const poses = new Map(race.cars.map((c) => { const p = poseOfCar(c.session.car); return [c.id, { prev: p, cur: p, prevSteer: c.session.car.steer, curSteer: c.session.car.steer }]; }));
+  let script = null, scriptAt = 0, scriptStop = false; // 검사 전용 입력 재생 (drive-loop.js 와 같음)
+
+  function onStep(tick) {
+    let drive = input, recover = pendingRecover;
+    if (script) {
+      if (scriptAt >= script.length) {
+        if (scriptStop) return;
+        drive = ZERO; recover = false;
+      } else { drive = script[scriptAt++]; recover = !!drive.recover; }
+    }
+    pendingRecover = false;
+    human.setInput({ steer: drive.steer, throttle: drive.throttle, brake: drive.brake, recover: recover ? 1 : 0 });
+    lastFrame = human.peek({ carId, tick });
+    const before = new Map(race.cars.map((c) => [c.id, c.session.recoveries]));
+    for (const c of race.cars) { const q = poses.get(c.id); q.prev = poseOfCar(c.session.car); q.prevSteer = c.session.car.steer; }
+    stepRace(race);
+    for (const c of race.cars) {
+      const q = poses.get(c.id);
+      q.cur = poseOfCar(c.session.car); q.curSteer = c.session.car.steer;
+      if (c.session.recoveries !== before.get(c.id)) { q.prev = q.cur; q.prevSteer = q.curSteer; }
+    }
+  }
+  const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; } };
+
+  return {
+    carId,
+    race,
+    session,
+    clock,
+    setInput({ steer = 0, throttle = 0, brake = 0 } = {}) { input = { steer, throttle, brake }; },
+    get input() { return { ...input }; },
+    // 복구 요청 (일회성). 출발 잠금 중이면 받지 않는다 (2D 와 같음)
+    requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },
+    clearPending() { pendingRecover = false; },
+    get pendingRecover() { return pendingRecover; },
+    frame(now, active) {
+      if (!active) freeze(); // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
+      return timer.frame(now, active, onStep);
+    },
+    hide() { timer.hide(); freeze(); },
+    show() { timer.show(); freeze(); },
+    // 내 차 그리기용 (drive-loop.js 와 같은 모양)
+    poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer }; },
+    // 다른 차 7대 그리기용: [{ id, slot, prev, cur }] (출발 칸 순서). alpha 는 poses().alpha 와 같다
+    others() { return race.cars.filter((c) => c.id !== carId).map((c) => { const q = poses.get(c.id); return { id: c.id, slot: c.slot, prev: q.prev, cur: q.cur }; }); },
+    view() { return sessionView(session); },
+    // 경기 상태 (읽기만): 신호·순위·랩·완주
+    raceInfo() {
+      const standings = raceStandings(race);
+      const me = standings.find((r) => r.id === carId);
+      return { tick: race.tick, lights: lightsAt(race), laps: race.laps, cars: race.cars.length, slot: entry.slot,
+        position: me.position, finished: entry.finished, finishTime: entry.finishTime, finishOrder: [...race.finishOrder], standings };
+    },
+    get lastFrame() { return lastFrame; },
+    playInputs(list, { stopAtEnd = true } = {}) { script = list ? list.map((f) => ({ ...f })) : null; scriptAt = 0; scriptStop = stopAtEnd; return script ? script.length : 0; },
+    get scriptLeft() { return script ? script.length - scriptAt : 0; },
+  };
+}

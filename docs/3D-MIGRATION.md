@@ -998,3 +998,12 @@
   - 실제 AI 차(2-2 이후)는 내 차와 같이 **마지막 두 60Hz 물리 계산 자세 사이 보간**(`lerpPose`, 시계 `alpha`)으로 그린다. 복구·순간 이동 때만 prev = cur. 예측·별도 부드럽게 하기는 하지 않는다(16절).
   - 진행 거리만 있는 표시용 물체(모형 차·순회 등)는 `offsetPointAt`·`poseAt`(둘 다 연속)과 `smoothHeading`을 쓴다.
   - 검사: 고정 틱으로 매 프레임 위치가 움직이는지(멈춘 프레임 0)와 한 프레임 이동이 진행 거리와 비슷한지(순간 이동 없음)를 본다 (`tests/stage3d-4.test.mjs`, `tests/mock3d-motion.check.mjs`).
+
+## 28. 2-2c 3D 실제 경기 연결 (2026-12-15, v0.2.33)
+- 사용자 승인 순서: 2-2b → **2-2c** → 사용자 실기기 승인 → 2-3a 충돌. 충돌·추월·고급 차 디자인은 뒤 단계.
+- 주소(제안): `?view=3d&race=1`. `&cam=cockpit`, `&round=1~10&diff=easy|normal|hard`(2D 와 같은 계수, 기본 1전·보통), `&perf=1`, `&dpr=1|1.5|2`를 함께 쓴다. `&mock`은 경기 모드에서 무시한다(실제 AI 와 같은 자리에 모형 차가 겹치지 않게, 장면도 둘을 함께 받으면 오류).
+- 계산: `js/sim/race-loop.js` `createRaceLoop`(순수) = 60Hz 고정 시계 + 사람 운전자(car-0, 8번 칸) + AI 7대(`createAiDriver`, `racePaces`) + `stepRace`. 2D 경기(main.js)와 같은 순서·같은 부품이라 같은 입력이면 비트까지 같은 결과(30·60·120FPS 검사). 단독 주행 고리(`drive-loop.js`)와 같은 모양이라 화면은 어느 고리든 같은 방법으로 내 차를 그린다. `?view=3d&drive=1`은 그대로 단독 세션.
+- 그리기: 8대 모두 마지막 두 계산 자세(prev·cur)를 두고, 경쟁 차 7대는 `harbor-scene.js` `rivals`(받은 자세만 그림)로 내 차와 같은 alpha 의 `lerpPose` 보간(27절 규칙). 복구한 차·정지 중에는 prev = cur. 색은 `car-livery.js` `RIVAL_LIVERIES`(임시, 몸체·미러만 다름, 제안). 차마다 그리기 1번.
+- HUD(제안): 계기판 둘째 줄에 순위 칸 — 신호 중 'N번 칸 · 출발 대기', 주행 'N위/8 · 랩 L/10', 완주 '완주 N위 · 10랩'(`hud3d.js` `raceLabels`, 2D 첫 줄과 같은 숫자). 출발 신호는 불 5개 상자(`#view3d-lights`, 신호 중에만, `lightsState`)를 화면 위 가운데(작은 화면은 위쪽 줄 진단 버튼 오른쪽)에 둔다. 계기판·신호 글자는 그리기 전에 맞춘다.
+- 성능: `&perf=1`이 실제 AI 7대 포함 8대 경기에서 60초를 잰다(판정은 실기기, SwiftShader 는 참고값). 진단창에 '차 8대 (실제 AI 7대)'.
+- 검사: `tests/stage2-2c.test.mjs`, `tests/race3d.check.mjs`. 결과는 PROGRESS.md.

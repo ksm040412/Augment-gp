@@ -154,6 +154,22 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 #view3d-dash .row { display: flex; justify-content: center; align-items: baseline; gap: 4px; white-space: nowrap; }
 #view3d-dash .speed { font-size: 30px; font-weight: 700; min-width: 2.2em; text-align: right; }
 #view3d-dash .unit { font-size: 12px; color: #b9c6d3; }
+/* 2-2c 경기 순위 칸 (경기 모드만, 랩 칸 앞) */
+#view3d-dash .pos { font-weight: 700; color: #f4f7fa; }
+#view3d-dash .pos[hidden] { display: none; }
+/* 2-2c 출발 신호 (제안): 화면 위 가운데(하늘 자리), 신호 중에만. 불 5개 = 2D 신호와 같은 개수. 손가락을 가로채지 않는다 */
+#view3d-lights { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+  display: flex; gap: 10px; padding: 8px 12px; border-radius: 12px; pointer-events: none; z-index: 5;
+  background: rgba(8, 12, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.18); }
+#view3d-lights[hidden] { display: none; }
+#view3d-lights .dot { width: 26px; height: 26px; border-radius: 50%; background: #2a3442; border: 2px solid #11161d; }
+#view3d-lights .dot.on { background: #e5383b; box-shadow: 0 0 10px rgba(229, 56, 59, 0.8); }
+#view3d[data-msg] #view3d-lights { display: none; }
+@media (max-width: 599px), (max-height: 599px) {
+  /* 작은 화면: 가운데는 오른쪽 버튼 두 줄과 겹친다 (667×375 에서 콕핏 버튼과 겹침 확인) → 위쪽 줄의 진단 버튼(최대 약 100px) 오른쪽 빈자리 */
+  #view3d-lights { gap: 6px; padding: 5px 8px; left: calc(max(10px, env(safe-area-inset-left)) + 112px); transform: none; top: calc(max(10px, env(safe-area-inset-top)) + 7px); }
+  #view3d-lights .dot { width: 18px; height: 18px; }
+}
 #view3d-dash .small { gap: 8px; font-size: 13px; color: #d6e0ea; }
 #view3d-dash .rev { color: #0f1b2a; background: #ffcf5a; border-radius: 6px; padding: 0 5px; font-weight: 700; }
 #view3d-dash .rev[hidden] { display: none; }
