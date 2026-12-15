@@ -841,3 +841,16 @@
 - 원인: 터치는 처음 누른 요소가 `pointerup`을 받는다(암묵적 붙잡기). v0.2.19는 터치 `pointerup`이면 위치와 상관없이 전환했다.
 - 수정 (`js/ui/view3d.js`): 이 버튼에서 누른 손가락(pointerId)만 기억하고, `pointerup`의 실제 좌표가 버튼 사각형 안일 때만 전환. `pointercancel`은 전환하지 않음. 터치가 끝난 뒤 0.8초 안의 click은 무시(중복 전환 방지). 마우스·키보드는 click으로 전환.
 - 검사 (화면 5종): 정상 탭 1번 전환(click 중복 없음), 버튼 밖으로 밀고 떼기 무전환, 취소 무전환, 버튼 안 작은 움직임은 전환, 두 손가락 조작 중 세 번째 손가락 전환, 마우스 click 1번 전환.
+
+## 20. Codex 3D-3a 재검토 반영: 터치 직후 키보드·마우스 시점 전환 (2026-12-15, v0.2.21)
+
+- **재검토 결과 (Codex):** P1(568×320·1194×834에서 25m 앞차가 더 잘 보임)·P2 개선 확인. 추가 발견: 844×390 터치 지원 Chromium에서 시점 버튼을 탭한 직후 포커스된 버튼에 Enter를 누르면 click(detail 0)도 0.8초 무시 구간에 걸려 무시됨. 1.1초 뒤에는 됨.
+- **이 환경에서 재현:** 탭 뒤 약 0.1초에 Enter·Space·마우스 click → 세 가지 모두 무시(수정 전 코드로 `cockpit3d.check.mjs` 새 검사를 돌리면 화면 5종 모두 실패).
+- **원인:** click 의 출처를 보지 않고 '터치가 끝난 뒤 0.8초'면 모두 버렸다.
+- **수정:** click 출처를 가리는 순수 함수 `js/input/click-source.js` `acceptClick`.
+  - 키보드 click(`detail === 0`, Enter·Space) → 언제나 받음.
+  - 마우스 click(`pointerType === 'mouse'`, 또는 click 에 pointerType 이 없고 이 버튼의 마지막 pointerdown 이 마우스) → 받음.
+  - 그 밖(터치 탭 뒤 따라온 click, detail ≥ 1) → 터치가 끝난 뒤 0.8초(제안, 기존 값) 안이면 무시. 터치·펜 전환은 그대로 pointerup 에서 함.
+- **바꾸지 않은 것:** pointerup 안쪽 판정, pointercancel 무시, 세 손가락, C 키, T-Cam·화각·눈 위치·기둥 25%·물리.
+- **검사:** `tests/click-source.test.mjs`(6개, 화면 없이), `tests/cockpit3d.check.mjs` 새 항목(화면 5종, 터치 지원): 터치 단독 1번, 탭 뒤 0.8초 안 Enter·Space·마우스 각각 1번 전환, 0.9초 뒤 되돌아가지 않음, 입력·손가락 0. 기존 밖에서 떼기·취소·세 손가락·C 키 검사 유지.
+- **미검증:** iPad Safari는 버튼 탭이 포커스를 주지 않을 수 있어 '탭 뒤 Enter' 상황이 생기지 않을 수 있다. 외부 키보드·트랙패드를 붙인 iPad, 화면 읽기(VoiceOver) 활성화 동작은 실기기에서 확인하지 않았다(VoiceOver 활성화가 detail 0 click 과 포인터 이벤트를 함께 만들면 두 번 바뀔 수 있음, 확인 필요).
