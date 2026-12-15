@@ -6,7 +6,7 @@
   "scripts": {
     "serve": "node tools/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:browser": "node tests/browser.check.mjs && node tests/drive.check.mjs && node tests/race.check.mjs && node tests/view3d.check.mjs && node tests/mobile3d.check.mjs && node tests/mobile2d.check.mjs && node tests/harbor3d.check.mjs && node tests/tcam3d.check.mjs && node tests/drive3d.check.mjs && node tests/drive3d-lost.check.mjs",
+    "test:browser": "node tests/browser.check.mjs && node tests/drive.check.mjs && node tests/race.check.mjs && node tests/view3d.check.mjs && node tests/mobile3d.check.mjs && node tests/mobile2d.check.mjs && node tests/harbor3d.check.mjs && node tests/tcam3d.check.mjs && node tests/drive3d.check.mjs && node tests/drive3d-lost.check.mjs && node tests/cockpit3d.check.mjs",
     "check:prd": "python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD.md",
     "check:prd:old": "python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md && python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md"
   }

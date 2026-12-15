@@ -273,7 +273,10 @@ export async function startView3d() {
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
-    viewBtn.addEventListener('click', toggleOnboard);
+    // 터치는 손을 뗄 때 바로 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환)
+    let touchToggleAt = -1e9;
+    viewBtn.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { touchToggleAt = performance.now(); toggleOnboard(); } });
+    viewBtn.addEventListener('click', () => { if (performance.now() - touchToggleAt > 800) toggleOnboard(); }); // 마우스·키보드 (터치 뒤 따라오는 click 은 무시)
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
     pauseBtn.addEventListener('click', togglePause);
