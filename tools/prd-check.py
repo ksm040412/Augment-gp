@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PDF 기준본과 docs/PRD.md 대조 도구 (개발용, 게임 실행에는 필요 없음).
 
-사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.7.pdf docs/PRD.md
+사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.7.pdf docs/PRD-v1.7.md
       (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD-v1.6.md
                       python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md
                       python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
