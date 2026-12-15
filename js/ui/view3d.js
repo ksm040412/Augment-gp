@@ -75,7 +75,9 @@ export async function startView3d() {
   infoBody.dataset.scroll = ''; // 주행 모드의 전역 터치 차단 예외 (긴 진단 정보 스크롤)
   const infoToggle = el('button', { type: 'button', id: 'view3d-info-toggle' });
   infoToggle.setAttribute('aria-controls', 'view3d-info-body');
-  let infoOpen = !isCompactScreen(window.innerWidth, window.innerHeight); // 휴대폰 크기는 접힌 채 시작 (제안)
+  // 휴대폰 크기는 접힌 채 시작 (제안). 실제 주행 모드도 접힌 채 시작한다 (3D-3b 시야 개선: iPad·PC 에서 펼친 진단 창이 왼쪽 위 도로·하늘을 가렸다.
+  // 요약 버튼에 상태·FPS 가 그대로 보이고, 누르면 펼친다). 확인용 장면(?view=3d)은 그대로 펼친 채 시작
+  let infoOpen = !DRIVE && !isCompactScreen(window.innerWidth, window.innerHeight);
   const setInfoOpen = (open) => {
     infoOpen = open;
     infoBody.hidden = !open;
@@ -102,9 +104,17 @@ export async function startView3d() {
   const autoBtn = el('button', { type: 'button', id: 'view3d-auto', textContent: '자동 가속 끔' });
   const viewBtn = el('button', { type: 'button', id: 'view3d-view' }); // 시점 전환 (T-Cam ↔ 콕핏, 임시 버튼 3D-3a)
   const rotateNote = el('div', { id: 'view3d-rotate', hidden: true }, el('p', { textContent: '화면을 가로로 돌려 주세요. 돌아오면 ▶ 재개를 눌러 이어 갑니다.' }));
+  // 3D-3b 콕핏 간단한 계기판 (임시): 기존 물리 상태(속도·완료 랩·뒤로 움직임)를 읽어 보여 주기만 한다. 기어·RPM 처럼 물리에 없는 값은 없다.
+  // 콕핏에서만 보이고, 화면 아래 가운데(원래 내 차 운전석 테두리가 가리던 자리)에 둔다. 글자만 바뀔 때 고친다
+  const dashSpeed = el('span', { className: 'speed', textContent: '0' });
+  const dashLap = el('span', { className: 'lap', textContent: '' });
+  const dashRev = el('span', { className: 'rev', textContent: '후진', hidden: true });
+  const dash = el('div', { id: 'view3d-dash', hidden: true },
+    el('div', { className: 'row' }, dashSpeed, el('span', { className: 'unit', textContent: 'km/h' })), el('div', { className: 'row small' }, dashLap, dashRev));
+  dash.setAttribute('aria-hidden', 'true'); // 매 프레임 바뀌는 숫자라 화면 읽기가 계속 읽지 않게 한다 (진단 요약에 같은 정보가 있다)
   const pads = DRIVE ? document.getElementById('pads') : null;
   if (DRIVE) {
-    root.append(el('div', { id: 'view3d-drive' }, viewBtn, pauseBtn, recoverBtn, autoBtn), rotateNote);
+    root.append(el('div', { id: 'view3d-drive' }, viewBtn, pauseBtn, recoverBtn, autoBtn), dash, rotateNote);
     if (pads) root.append(pads);
   }
   document.body.append(root);
@@ -134,8 +144,9 @@ export async function startView3d() {
       surface: v.surface, lap: v.lap, started: v.started, nextCp: v.nextCp, lastCp: v.lastCp, dist: v.dist, recoveries: v.recoveries,
       lapTimes: [...drive.session.lapTimes], reverseHold: drive.session.car.reverseHold,
       input: { ...input }, frameInput: drive.lastFrame ? { steer: drive.lastFrame.steer, throttle: drive.lastFrame.throttle, brake: drive.lastFrame.brake } : null,
+      dash: { shown: !dash.hidden, speed: dashSpeed.textContent, lap: dashLap.textContent, rev: !dashRev.hidden },
       autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
-      alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
+      alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
@@ -154,6 +165,8 @@ export async function startView3d() {
     setTourStep: (dt) => (scene && scene.setTourStep ? scene.setTourStep(dt) : null),
     setPillarOpacity: (a) => (scene && scene.setPillarOpacity ? scene.setPillarOpacity(a) : null), // 검사용: 콕핏 기둥 불투명도 (원본 1·개선 0.25 비교)
     setTestCar: (pose) => (scene && scene.setTestCar ? scene.setTestCar(pose) : null), // 검사 전용 정지 앞차 (그림만, 경기 계산·AI 와 무관)
+    setWheelSteer: (v) => (scene && scene.setWheelSteer ? scene.setWheelSteer(v) : null), // 검사 전용: 콕핏 핸들 각도 고정 (그림만)
+    setTestHide: (o) => (scene && scene.setTestHide ? scene.setTestHide(o) : null), // 검사 전용: 내 차·핸들 숨기기 (화면 차이 비교)
     // 검사 전용 (실제 주행 모드): 화면 프레임마다 실제 경과 시간 대신 ms 만큼 지난 것으로 계산 (30·60FPS 흉내). null = 실제 시간
     setFrameStep: (ms) => { frameStepForTest = ms > 0 ? ms : null; return frameStepForTest; },
     // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력 재생). 끝나면 계산을 멈춘다
@@ -251,6 +264,7 @@ export async function startView3d() {
   function toggleOnboard() {
     if (!scene || !scene.setView || inputBlocked()) return;
     scene.setView(scene.view === 'tcam' ? 'cockpit' : 'tcam');
+    updateDash();
     stats = scene.stats();
     labelViews();
     renderInfo();
@@ -263,6 +277,20 @@ export async function startView3d() {
     if (camLabel) camLabel();
   }
   let camLabel = null;
+  // 계기판 글자 (물리 상태 그대로: 속도 = 차 속력 m/s × 3.6 반올림, 랩 = 완료 랩 + 1, 후진 = 차 앞 방향 속도가 뒤쪽). 바뀐 칸만 고친다
+  const dashText = { speed: '', lap: '', rev: null, shown: null };
+  function updateDash() {
+    const shown = !!scene && scene.view === 'cockpit';
+    if (shown !== dashText.shown) { dash.hidden = !shown; dashText.shown = shown; }
+    if (!shown) return;
+    const v = drive.view();
+    const speed = String(Math.round(Math.abs(v.speed) * 3.6));
+    const lap = v.started ? `랩 ${v.lap + 1}` : '출발 전';
+    const rev = v.forward < -0.05;
+    if (speed !== dashText.speed) { dashSpeed.textContent = speed; dashText.speed = speed; }
+    if (lap !== dashText.lap) { dashLap.textContent = lap; dashText.lap = lap; }
+    if (rev !== dashText.rev) { dashRev.hidden = !rev; dashText.rev = rev; }
+  }
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
     if (now !== portrait) clearAll();
@@ -344,16 +372,18 @@ export async function startView3d() {
   }
 
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
-  let lerpPose = null;
+  let lerpPose = null, lerpSteer = null;
   if (DRIVE) {
     drive = createDriveLoop(track, { carId: PLAYER_CAR });
     ({ lerpPose } = await import('../render/3d/tcam.js'));
+    ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     setupDriveInput();
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
-        player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); }, info: driveInfo } : null });
+        player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
+          steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); }, info: driveInfo } : null });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;
@@ -395,6 +425,7 @@ export async function startView3d() {
       stepsTotal += drive.frame(virtualNow, !paused && !portrait && !inputBlocked());
     }
     scene.frame(dt);
+    if (drive) updateDash();
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
