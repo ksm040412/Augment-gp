@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """PDF 기준본과 docs/PRD.md 대조 도구 (개발용, 게임 실행에는 필요 없음).
 
-사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD.md
-      (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
+사용법: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.6.pdf docs/PRD.md
+      (이전 기준 확인: python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.4.pdf docs/PRD-v1.4.md
+                      python3 tools/prd-check.py docs/source/Augment-GP-PRD-v1.3.pdf docs/PRD-v1.3.md)
+v1.6 PDF 는 사용자가 2026-12-14 전달한 파일 그대로다.
 필요: poppler-utils 의 pdftotext
 
 확인 항목
@@ -49,7 +51,7 @@ def nums(text):
 
 ok = True
 pp = pdf_pages()
-TOTAL = len(pp)  # 전체 쪽 수 (v1.3 = 13, v1.4 = 15)
+TOTAL = len(pp)  # 전체 쪽 수 (v1.3 = 13, v1.4 = 15, v1.6 = 16)
 mp = md_pages()
 print(f"PDF 쪽 수: {len(pp)}, PRD.md 쪽 구역 수: {len(mp)}")
 if len(pp) != len(mp):

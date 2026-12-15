@@ -149,5 +149,6 @@ test('물리·코스·연석 보존: 물리 heading 과 poseAt 은 그대로, �
   // 3D-2: 차 자세의 heading 은 그리기용 매끄러운 방향(smoothHeading)에서만 온다
   const scene = read('js/render/3d/harbor-scene.js').replace(/\/\/.*$/gm, '');
   assert.ok(!/poseAt\([^)]*\)\.heading|track\.heading|\bp\.heading/.test(scene));
-  assert.match(scene, /const poseOf = [^\n]*heading: smoothHeading\(track, tourS\)/);
+  // 3D-2 두 번째 작업: 순회 차는 smoothHeading, 실제 주행 차(driver 'human')는 물리 차 자세(player.pose, 두 계산 사이 보간)
+  assert.match(scene, /const poseOf = \(c\) => \{\s*if \(c\.driver === 'human'\) return player\.pose\(\);\s*const p = poseAt\(track, tourS\);\s*return \{ x: p\.x, y: p\.y, heading: smoothHeading\(track, tourS\) \};/);
 });

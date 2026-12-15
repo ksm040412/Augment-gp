@@ -81,11 +81,16 @@ test('[3D-0] Three.js 는 3D 장면 파일만 불러오고, 3D 화면 흐름은 
   assert.match(read('js/render/3d/harbor-scene.js'), /from '\.\.\/\.\.\/\.\.\/vendor\/three\/three\.module\.js'/);
 });
 
-test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (params 상수와 코스 계산 track.js 만 읽음)', () => {
+test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (장면은 params·track.js 만, 화면 흐름은 단독 주행 세션만 읽음)', () => {
   // 3D-0 직선 장면은 params 상수만, 3D-1 하버 링은 코스 자료 계산(buildTrack·poseAt, 순수 함수)도 읽는다.
   // 경기 진행(session·race·car·clock·drivers)은 불러오지 않는다.
   assert.deepEqual(staticClosure('js/render/3d/test-scene.js').filter((f) => f.startsWith('js/sim/')), ['js/sim/params.js']);
-  const files = [...new Set(staticClosure('js/ui/view3d.js').concat(staticClosure('js/render/3d/test-scene.js'), staticClosure('js/render/3d/harbor-scene.js')))];
-  const sim = files.filter((f) => f.startsWith('js/sim/')).sort();
-  assert.deepEqual(sim, ['js/sim/params.js', 'js/sim/track.js']);
+  // 장면 파일(그리기)은 여전히 코스 계산만 읽는다
+  const scenes = [...new Set(staticClosure('js/render/3d/test-scene.js').concat(staticClosure('js/render/3d/harbor-scene.js')))];
+  assert.deepEqual(scenes.filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/params.js', 'js/sim/track.js']);
+  // 3D-2 두 번째 작업: 화면 흐름(view3d)은 주행 모드용으로 2D 단독 주행과 같은 세션 계산(drive-loop → session)을 읽는다.
+  // 경쟁 경기(race)·운전자(drivers)·난수(rng)는 불러오지 않는다
+  const sim = staticClosure('js/ui/view3d.js').filter((f) => f.startsWith('js/sim/')).sort();
+  assert.deepEqual(sim, ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/track.js', 'js/sim/tuning.js']);
+  assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), sim.filter((f) => f !== 'js/sim/drive-loop.js').concat('js/sim/drive-loop.js').sort());
 });

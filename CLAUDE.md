@@ -1,9 +1,14 @@
 # 증강 GP 작업 규칙
 
 ## 기준
-- 최종 기준은 `docs/PRD.md`(= `docs/source/Augment-GP-PRD-v1.4.pdf`, 2026-12-14 사용자 전달)다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
-- 이전 기준 v1.3은 `docs/PRD-v1.3.md`와 `docs/source/Augment-GP-PRD-v1.3.pdf`에 보존한다. 게임 버전과 문서 버전은 따로 관리한다.
-- v1.4 핵심: 첫 출시부터 로우폴리 3D 온보드 시점(기본 T-Cam, 선택 콕핏). 탑다운 2D는 비교·디버깅용으로 남긴다. 3D 전환 작업은 14쪽, 검증표는 15쪽.
+- 최종 기준은 `docs/PRD.md` **v1.6**(= `docs/source/Augment-GP-PRD-v1.6.pdf`, 16쪽)이다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
+  - 2026-12-14 사용자가 v1.6 개정안 Markdown 전체와 PDF(16쪽)를 전달했다. PDF는 받은 파일 그대로 넣었고, `docs/PRD.md` 본문은 받은 Markdown 그대로다(PDF와 쪽마다 글자가 같다). v1.6이 v1.5 초안을 대체한다(v1.5 초안은 저장소에 없었다).
+- 이전 기준은 보존하고 고치지 않는다: v1.4 = `docs/PRD-v1.4.md` + `docs/source/Augment-GP-PRD-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `docs/source/Augment-GP-PRD-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
+- v1.6 핵심 (기획 변경이다. 구현 완료가 아니다. 10랩·4장·AI 선택·시즌은 해당 단계의 구현 목표다, 9쪽):
+  - **사용자 결정(채택 방향, 1쪽):** 10전 챔피언십, 경기마다 10랩, 출발 전 + 2·4·6랩 직후 증강 선택(차량당 4장), 경기가 끝나면 증강 초기화(점수·기록만 이어감), AI 7대도 같은 등급 순서로 선택, 전설 0~4장, 6단계에 타이어 3종·선택 피트 최대 1회·슬립스트림(16쪽). 정지·재개는 3단계, 랩 카드와 2초 카운트다운은 4단계.
+  - **검증 전 제안:** 등급별 세부 확률(5쪽), 카드 추가 5종(6쪽 C07·R06·L05~L07), 타이어 마모·그립 수치와 피트 손실 5초(16쪽), AI 판단, 일정 배치, 성능 판정 수치. 코드에 넣을 때도 **제안**으로 표시한다.
+  - **유지(v1.4와 같음):** 포인트 배점, 첫 출시 3개 코스, 기본 물리와 60Hz, 차량별 제어권, T-Cam 기본·콕핏 선택, 3D 전환 순서(14쪽)와 검증표(15쪽).
+- v1.4부터 이어진 핵심: 첫 출시부터 로우폴리 3D 온보드 시점(기본 T-Cam, 선택 콕핏). 탑다운 2D는 비교·디버깅용으로 남긴다. 3D 전환 작업은 14쪽, 검증표는 15쪽.
 - v1.2의 DRS와 '온라인 병행 일정'은 폐기됐다. DRS는 만들지 않는다.
 - PRD에 없는 값은 코드·문서에 **제안**으로 표시하고 PROGRESS.md에 근거를 남긴다.
 - Racing-Manager 저장소와 그 저장 데이터는 건드리지 않는다.
@@ -46,14 +51,15 @@
 
 ## 단계
 - 한 번에 한 단계만 한다. 단계 목록과 통과 조건은 PRD 10쪽에 있다. 현재 단계는 PROGRESS.md 맨 위에 있다.
-- v1.4 순서 (PRD 10·14쪽): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증.
+- 순서 (PRD v1.6 10·14쪽, v1.4와 같음): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증. 2단계 경쟁의 경기 길이는 v1.6에서 10랩이다(10쪽).
   - 2-1b(출발 신호·8대 화면)는 v1.4를 받기 전에 이미 구현·병합됐다(PR #15). 사용자 결정(2026-12-14)으로 그대로 두고, 3D 전환 뒤 3D 화면에서 다시 확인한다.
 - 3D 코스 형상은 `js/render/3d/track-geometry.js`가 `buildTrack()` 결과로 계산한다(Three.js 없음, `tests/stage3d-1.test.mjs`가 화면 없이 검사). 코스 좌표를 따로 정의하지 않는다. 3D 재질은 앞면만 그린다(양면 재질로 삼각형 방향 오류를 숨기지 않는다).
 - 3D 색은 `js/render/3d/harbor-palette.js` 한 곳에만 둔다(장면 파일에 색 숫자 금지). 경계선·연석은 도로 폭(hw) 안에 그려 물리 판정(아스팔트)과 같게 둔다. 연석에 물리 효과를 주지 않는다 (`docs/3D-MIGRATION.md` 9절). 연석 배치는 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥)이고, 곡률·누적 회전각으로 `curbPlan`이 계산한다. 좌표를 직접 적지 않는다 (사용자 디자인 결정 2026-12-14, 11절).
 - 결승선 체크무늬(`finishLine`)와 제동 거리판(`brakeBoardGeometry`)도 코스 자료에서 계산한다. 거리판 위치는 2D `brakeBoardPoints`(`data/tracks.json` `brakeBoards`)를 그대로 쓰고, 그림만 있다(충돌·물리 없음). 결승선은 경계선·연석과 한 덩어리로 그린다(칸마다 Mesh 금지) (`docs/3D-MIGRATION.md` 12절).
 - 3D 검사용 `window.__agp3d.probe(spec)`는 요청 줄로 처리한다(동시 요청이 서로 지우지 않음, `frames: N`은 이어지는 N 프레임, `travel: m`은 순회가 그만큼 움직이면 멈춤). 요청이 없으면 게임에서 픽셀을 읽지 않는다. 연속 프레임 검사는 프레임 수가 아니라 거리로 멈추고, FPS 흉내(`setTourStep`, 검사 전용)로 저FPS·30·60·120FPS를 함께 검사한다 (`docs/3D-MIGRATION.md` 13·14절).
 - 3D 확인용 카메라(전체 제외)는 `js/render/3d/chase-camera.js`의 그리기용 진행 방향(앞뒤 ±2m 중앙 차분)을 쓴다. 물리 `poseAt().heading`(2m 구간마다 바뀜)을 카메라 위치에 직접 쓰지 않는다 (`tests/stage3d-1-camera.test.mjs`, `docs/3D-MIGRATION.md` 10절).
-- 3D-2 차량 형상은 `js/render/3d/car-model.js`(모양과 색 칸 이름만), 색은 `js/render/3d/car-livery.js`(리버리 자료)에 둔다. 모델·장면 파일에 색 숫자를 쓰지 않는다. 차 1대는 점 색으로 칠해 그리기 1번으로 유지한다. T-Cam 위치·화각(**제안**)은 `js/render/3d/tcam.js`의 `TCAM` 한 곳에서만 조절한다. T-Cam도 차 자세에 그리기용 매끄러운 방향을 쓴다 (`tests/stage3d-2.test.mjs`, `tests/tcam3d.check.mjs`, `docs/3D-MIGRATION.md` 15절).
+- 3D-2 차량 형상은 `js/render/3d/car-model.js`(모양과 색 칸 이름만), 색은 `js/render/3d/car-livery.js`(리버리 자료)에 둔다. 모델·장면 파일에 색 숫자를 쓰지 않는다. 차 1대는 점 색으로 칠해 그리기 1번으로 유지한다. T-Cam 위치·화각(**제안**)은 `js/render/3d/tcam.js`의 `TCAM` 한 곳에서만 조절한다. 순회 차(`?view=3d&cam=tcam`)의 T-Cam은 그리기용 매끄러운 방향을 쓴다 (`tests/stage3d-2.test.mjs`, `tests/tcam3d.check.mjs`, `docs/3D-MIGRATION.md` 15절).
+- 3D-2 실제 주행 모드(`?view=3d&drive=1`)는 `js/sim/drive-loop.js`(차량 ID `car-0` 세션 + 60Hz 시계 + 입력 프레임, 순수)로 2D 단독 주행과 같은 계산·입력 부품을 쓴다. T-Cam은 물리 차 자세를 마지막 두 계산 사이 보간(`lerpPose`, 시계 `alpha`)으로만 따른다. 예측·따로 부드럽게 하기는 하지 않는다. 복구·정지 때는 prev = cur 로 두어 튀지 않게 한다. `?view=3d&cam=tcam`은 표시용 순회 그대로 둔다 (`tests/stage3d-2b.test.mjs`, `tests/drive3d.check.mjs`, `docs/3D-MIGRATION.md` 16절).
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 온라인 구현은 8단계를 통과한 뒤 O0(무료 서버 조사와 사지방 연결 시험)부터 한다.
@@ -82,11 +88,11 @@
 | 명령 | 내용 |
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
-| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam`). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
+| `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam` + 3D-2 실제 주행 `?view=3d&drive=1`). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |
-| `npm run check:prd` | PDF(v1.4)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함 |
-| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-1 하버 링 시험(도로·경계선·연석·결승선·제동 거리판), `?view=3d&cam=tcam` = 3D-2 차량·T-Cam 시험, `?view=3d&scene=straight` = 3D-0 직선 호환성 시험) |
+| `npm run check:prd` | PDF(v1.6)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함. `npm run check:prd:old`는 보존한 v1.4·v1.3 대조 |
+| `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-1 하버 링 시험(도로·경계선·연석·결승선·제동 거리판), `?view=3d&cam=tcam` = 3D-2 차량·T-Cam 시험(순회), `?view=3d&drive=1` = 3D-2 실제 주행·T-Cam 시험, `?view=3d&scene=straight` = 3D-0 직선 호환성 시험) |
 
 Chromium 검사는 iPad Safari 실기기 검사를 대신하지 않는다. Chromium 모바일 에뮬레이션은 iPhone Safari·Android 실기기 결과가 아니다.
 

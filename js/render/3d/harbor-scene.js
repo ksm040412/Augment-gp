@@ -1,7 +1,9 @@
 // 3D-1 하버 링 확인 장면 (PRD 14쪽, 첫 작업: 도로 형상). 그리기 전용이다.
 // - 형상은 track-geometry.js 가 코스 자료(js/sim/track.js buildTrack 결과)로 계산한다. 이 파일은 Three.js 객체로 옮기기만 한다.
-// - 경기 계산·입력과 연결하지 않는다. 3D-2 첫 작업: 플레이어 차량(차량 ID p1)과 기본 T-Cam 을 더했다.
-//   지금 차는 표시용 순회 위치(코스 중심선, 물리 아님)를 따라간다. 실제 주행(입력·물리) 연결은 다음 세부 작업이다. 콕핏은 3D-3.
+// - 경기 계산·입력을 직접 하지 않는다. 3D-2 첫 작업: 플레이어 차량(차량 ID p1)과 기본 T-Cam 을 더했다.
+//   기본(player 없음): 차는 표시용 순회 위치(코스 중심선, 물리 아님)를 따라간다 (?view=3d&cam=tcam, 기존 검사 보존).
+//   3D-2 두 번째 작업: player = { id, pose(), info() } 를 넘기면 그 차량 ID 의 실제 주행 자세(화면 쪽 주행 고리가 계산)를 그린다 (?view=3d&drive=1).
+//   장면은 자세를 읽어 그리기만 한다. 콕핏은 3D-3.
 // - 카메라는 확인용 임시 카메라다 (전체 · 직선 · 왼쪽 코너 · 오른쪽 코너 · 자동 순회). 순회는 표시 전용 움직임이며 물리가 아니다.
 // - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
@@ -102,7 +104,7 @@ function carGeometry(model, livery) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -142,19 +144,25 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   sea.name = 'sea';
   scene.add(sea);
 
-  // 플레이어 차량 (3D-2). 차량 ID 로 찾고, 운전 주체만 바꿔 끼울 수 있게 목록으로 둔다. 지금 p1 은 순회 위치를 따라가는 표시용 차다.
+  // 플레이어 차량 (3D-2). 차량 ID 로 찾고, 운전 주체만 바꿔 끼울 수 있게 목록으로 둔다.
+  // player 가 없으면 p1 = 순회 위치를 따라가는 표시용 차, 있으면 player.id = 실제 주행 차(운전 주체 'human', 자세는 player.pose()).
   const carModel = buildCarModel();
-  const cars = [{ id: 'p1', driver: 'tour', livery: DEFAULT_LIVERY }];
+  const cars = player ? [{ id: player.id, driver: 'human', livery: player.livery || DEFAULT_LIVERY }] : [{ id: 'p1', driver: 'tour', livery: DEFAULT_LIVERY }];
   for (const c of cars) {
     c.mesh = new THREE.Mesh(carGeometry(carModel, LIVERIES[c.livery]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }));
     c.mesh.name = `car-${c.id}`;
     c.mesh.visible = false;
     scene.add(c.mesh);
   }
-  let followId = 'p1'; // T-Cam 이 따라갈 차량 ID
+  let followId = cars[0].id; // T-Cam 이 따라갈 차량 ID
   const carById = (id) => cars.find((c) => c.id === id) || null;
-  // 차 자세: 평면 (x, y)·그리기용 진행 방향. 순회 차는 중심선 위치 + 매끄러운 방향(10절 안정화 방식)
-  const poseOf = (c) => { const p = poseAt(track, tourS); return { x: p.x, y: p.y, heading: smoothHeading(track, tourS) }; };
+  // 차 자세: 평면 (x, y)·그리기용 진행 방향. 순회 차는 중심선 위치 + 매끄러운 방향(10절 안정화 방식),
+  // 실제 주행 차는 물리 차의 위치·방향(마지막 두 계산 사이 보간, tcam.js lerpPose). 물리 poseAt().heading 은 쓰지 않는다
+  const poseOf = (c) => {
+    if (c.driver === 'human') return player.pose();
+    const p = poseAt(track, tourS);
+    return { x: p.x, y: p.y, heading: smoothHeading(track, tourS) };
+  };
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, NEAR, FAR);
   const spots = viewSpots(track);
@@ -205,15 +213,19 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       return { ahead, lateral, ...sample(q.x, q.y, 0) };
     });
     const world = (spec.world || []).map(({ x, y, h = 0, read }) => sample(x, y, h, read));
-    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points, world };
+    const fc = carById(followId);
+    return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points, world,
+      car: { id: fc.id, driver: fc.driver, pose: drawnPose }, drive: player && player.info ? player.info() : null };
   }
   // 카메라 화각·자르기 면: T-Cam 만 화면 비율에 맞춘 값(tcam.js), 나머지는 기존 값 그대로
   function lens(fov, near) {
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
   }
+  let drawnPose = null; // 이번 프레임에 그린 차 자세 (검사 요청이 같은 프레임 값을 읽는다)
   function tcam() {
     const c = carById(followId);
     const pose = poseOf(c);
+    drawnPose = pose;
     c.mesh.position.set(pose.x, 0, pose.y);  // (x, y) → (x, 0, y)
     c.mesh.rotation.set(0, -pose.heading, 0); // 차 기준 앞(+f) → 진행 방향, 오른쪽(+r) → 오른쪽
     lens(tcamFov(camera.aspect), TCAM.near);
@@ -302,7 +314,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         track: { name: track.name, length: track.length, count: track.count },
         boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
-        car: { id: followId, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
+        car: { id: followId, driver: carById(followId).driver, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)) },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),
       };
