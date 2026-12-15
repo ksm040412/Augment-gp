@@ -24,16 +24,16 @@ function run(edit) {
 }
 const places = (out, label) => Number((out.match(new RegExp(`${label} 본문 참조 ID \\d+개 · (\\d+)곳`)) || [])[1]);
 
-test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 107 · SYNERGIES 145 · PRD 33곳)', { skip: !hasPython && 'python3 없음' }, () => {
+test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 167 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run();
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'AUGMENTS.md'), 107);
-  assert.equal(places(r.out, 'SYNERGIES.md'), 145);
-  assert.equal(places(r.out, 'PRD.md'), 33);
+  assert.equal(places(r.out, 'AUGMENTS.md'), 140);
+  assert.equal(places(r.out, 'SYNERGIES.md'), 167);
+  assert.equal(places(r.out, 'PRD.md'), 47);
 });
 
-test('조사가 붙은 없는 ID (L99은·R23을·C21과) 를 넣으면 실패로 잡는다', { skip: !hasPython && 'python3 없음' }, () => {
-  for (const [file, word, id] of [['AUGMENTS.md', 'L99은', 'L99'], ['PRD.md', 'R23을', 'R23'], ['SYNERGIES.md', 'C21과', 'C21']]) {
+test('조사가 붙은 없는 ID (L99은·R16을·C21과) 를 넣으면 실패로 잡는다', { skip: !hasPython && 'python3 없음' }, () => {
+  for (const [file, word, id] of [['AUGMENTS.md', 'L99은', 'L99'], ['PRD.md', 'R16을', 'R16'], ['SYNERGIES.md', 'C21과', 'C21']]) {
     const r = run((dir) => appendFileSync(join(dir, file), `\n검사용 문장: ${word} 없는 카드다.\n`));
     assert.equal(r.code, 1, `${word}: ${r.out}`);
     assert.match(r.out, new RegExp(`${file}: 카드 목록에 없는 ID \\['${id}'\\]`));
@@ -43,16 +43,16 @@ test('조사가 붙은 없는 ID (L99은·R23을·C21과) 를 넣으면 실패�
 test('조사가 붙은 있는 ID 는 통과하고 참조 수에 더해진다', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: L03은 출발 전용이고 R10을 고른다.\n'));
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'PRD.md'), 35);
+  assert.equal(places(r.out, 'PRD.md'), 49);
 });
 
 test('ID 처럼 보이는 다른 글자는 ID 로 세지 않는다 (AC10, C100, C1, R2)', { skip: !hasPython && 'python3 없음' }, () => {
-  const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: AC10 C100 C1 R2 는 카드가 아니다.\n'));
+  const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: AC10 C100 C1 R2 C99Turbo 는 카드가 아니다.\n'));
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'PRD.md'), 33);
+  assert.equal(places(r.out, 'PRD.md'), 47);
 });
 
-test('특수·궁극 표의 카드 이름도 조사·띄어쓰기와 상관없이 ID 로 짝을 맞춘다 (이름이 틀리면 실패)', { skip: !hasPython && 'python3 없음' }, () => {
+test('특수·궁극의 카드 ID와 이름을 대조한다 (이름이 틀리면 실패)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run((dir) => {
     const p = join(dir, 'SYNERGIES.md');
     writeFileSync(p, readFileSync(p, 'utf8').replace('C04 카본 브레이크 + L05 파워 뱅크', 'C04 카본 브레이크 + L05 파워뱅크'));
@@ -60,3 +60,21 @@ test('특수·궁극 표의 카드 이름도 조사·띄어쓰기와 상관없�
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /과충전: L05 이름 '파워뱅크' ≠ '파워 뱅크'/);
 });
+
+for (const [file, before, after] of [
+  ['SYNERGIES.md', ' 또는 C08 롱 기어', ''],
+  ['SYNERGIES.md', ' 또는 C08 롱 기어', ' 또는 C01 고회전 엔진'],
+  ['PRD.md', '차량마다 기본 리롤 4회', '차량마다 기본 리롤 2회'],
+  ['PRD.md', '누른 슬롯 하나만', '세 장 모두'],
+]) {
+  test('v1.8 문서 오류 검출 · ' + before + ' → ' + after, { skip: !hasPython && 'python3 없음' }, () => {
+    const result = run((dir) => {
+      const path = join(dir, file);
+      const source = readFileSync(path, 'utf8');
+      assert.ok(source.includes(before));
+      writeFileSync(path, source.replace(before, after));
+    });
+    assert.equal(result.code, 1, result.out);
+    assert.match(result.out, /결과: 실패/);
+  });
+}

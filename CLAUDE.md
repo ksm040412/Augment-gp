@@ -1,13 +1,13 @@
 # 증강 GP 작업 규칙
 
 ## 기준
-- 최종 기준은 `docs/PRD.md` **v1.7**(= `docs/source/Augment-GP-PRD-v1.7.pdf`, 16쪽)이다. 'N쪽'은 PRD의 `(N쪽)` 제목을 뜻한다.
-  - 2026-12-15 사용자가 v1.7 개정안 Markdown 4개(`docs/PRD.md`, `docs/AUGMENTS.md`, `docs/SYNERGIES.md`, `docs/BALANCE.md`)와 PDF(16쪽)를 전달했다. 모두 받은 파일 그대로 넣었다. PDF와 PRD.md는 16쪽 모두 숫자·기호가 같다(`npm run check:prd`). 한글 낱말도 쪽별로 비교했고 표 칸 줄바꿈으로 붙거나 갈라진 3곳(10·12·13쪽) 말고는 같다(2026-12-15 일회성 비교, PROGRESS.md).
+- 기획 기준은 `docs/PRD.md` **v1.8 개정안**이다. 쪽 번호는 기존 문서와 대조할 절 번호다. v1.8 PDF는 아직 없다.
+  - 싱글플레이는 차량당 경기 기본 리롤 4회, 선택한 한 장만 같은 등급으로 교체한다. C18·R17은 일반 잔액 1회당 2%, R20은 추가분과 무료분을 구분한다. R16은 예비, R23은 돌연변이다.
   - 개별 카드·진화·시너지·밸런스 명세는 AUGMENTS.md·SYNERGIES.md·BALANCE.md에 있다. **PRD 본문과 충돌하면 본문을 따른다**(1쪽). 카드 ID·개수는 `npm run check:augments`가 검사한다.
-- 이전 기준은 보존하고 고치지 않는다: v1.6 = `docs/PRD-v1.6.md` + `docs/source/Augment-GP-PRD-v1.6.pdf`, v1.4 = `docs/PRD-v1.4.md` + `…-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `…-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
-- v1.7 핵심 (기획 변경이다. 구현 완료가 아니다. 문서는 목표를 정한다, 9쪽):
+- 이전 기준은 보존하고 고치지 않는다: v1.7 = `docs/PRD-v1.7.md` + `docs/source/Augment-GP-PRD-v1.7.pdf`, v1.6 = `docs/PRD-v1.6.md` + `docs/source/Augment-GP-PRD-v1.6.pdf`, v1.4 = `docs/PRD-v1.4.md` + `…-v1.4.pdf`, v1.3 = `docs/PRD-v1.3.md` + `…-v1.3.pdf`. 게임 버전과 문서 버전은 따로 관리한다.
+- v1.8 핵심 (기획 변경이다. 구현 완료가 아니다. 문서는 목표를 정한다, 9쪽):
   - **[확정] (1·5쪽):** 정식 출시 카드 60종(일반 20·희귀 22·전설 18), 장기 100종 이상. 진화 대상 10종(장착 뒤 조건을 채우면 자동 진화, 카드마다 한 번, AI도 같음, 경기마다 초기화). 시너지 계열 10·특수 15·궁극 8종을 설계한다. 단계 목표: 3단계 17종 → 4단계 20종(진화 기초) → 6단계 35종 → 7단계 45종·진화·세 시너지 유형 → 8단계 60종·진화 10·시너지 33 (10쪽).
-  - **[제안]:** 시너지 자동 발동 방식(5쪽), 신규 카드 40종과 수치·아이콘·AI 선호(AUGMENTS.md), 시너지 효과 수치, 진화 조건 수치, 추첨 확률. 코드에 넣을 때도 **제안**으로 표시한다.
+  - **[제안]:** 궁극 대체 카드 7종, 시너지 효과, 개별 카드와 진화 수치, 등급 확률은 밸런스 검증 전이다.
   - **[검증 필요]:** 콕핏 중앙 기둥만 불투명도 25% 시험(14쪽, 3D-3a 보완에서 구현했고 실기기 판단은 아직이다). AUGMENTS.md·SYNERGIES.md·BALANCE.md의 [검증 필요] 항목.
   - **v1.6에서 그대로:** 10전 챔피언십, 경기마다 10랩, 출발 전 + 2·4·6랩 직후 증강 선택(차량당 4장), 경기마다 증강 초기화, AI 7대도 같은 등급 순서, 전설 0~4장, 6단계 타이어 3종·선택 피트 최대 1회·슬립스트림(16쪽). 정지·재개는 3단계, 랩 카드와 2초 카운트다운은 4단계. 포인트 배점, 첫 출시 3개 코스, 기본 물리와 60Hz, 차량별 제어권, T-Cam 기본·콕핏 선택, 3D 전환 순서(14쪽)와 검증표(15쪽).
   - **협업(9쪽):** ChatGPT/Codex는 아트·콘텐츠 제안과 독립 검토를 맡고 공식 파일 편집·커밋·푸시·PR 댓글은 하지 않는다. 공식 통합은 Claude 한 명이다.
@@ -55,7 +55,7 @@
 
 ## 단계
 - 한 번에 한 단계만 한다. 단계 목록과 통과 조건은 PRD 10쪽에 있다. 현재 단계는 PROGRESS.md 맨 위에 있다.
-- 순서 (PRD v1.7 10·14쪽, v1.4와 같음): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증. 2단계 경쟁의 경기 길이는 v1.6부터 10랩이다(10쪽).
+- 순서 (PRD v1.8 10·14쪽, v1.4와 같음): 2-1a → **3D-0 호환성 → 3D-1 하버 링 → 3D-2 T-Cam → 3D-3 콕핏 → 3D-4 검증** → 2-1c 순위 → AI → 충돌·추월 → 결과 → 통합 검증. 2단계 경쟁의 경기 길이는 v1.6부터 10랩이다(10쪽).
   - 2-1b(출발 신호·8대 화면)는 v1.4를 받기 전에 이미 구현·병합됐다(PR #15). 사용자 결정(2026-12-14)으로 그대로 두고, 3D 전환 뒤 3D 화면에서 다시 확인한다.
 - 3D 코스 형상은 `js/render/3d/track-geometry.js`가 `buildTrack()` 결과로 계산한다(Three.js 없음, `tests/stage3d-1.test.mjs`가 화면 없이 검사). 코스 좌표를 따로 정의하지 않는다. 3D 재질은 앞면만 그린다(양면 재질로 삼각형 방향 오류를 숨기지 않는다).
 - 3D 색은 `js/render/3d/harbor-palette.js` 한 곳에만 둔다(장면 파일에 색 숫자 금지). 경계선·연석은 도로 폭(hw) 안에 그려 물리 판정(아스팔트)과 같게 둔다. 연석에 물리 효과를 주지 않는다 (`docs/3D-MIGRATION.md` 9절). 연석 배치는 코너마다 진입(바깥)·정점(안쪽)·탈출(바깥)이고, 곡률·누적 회전각으로 `curbPlan`이 계산한다. 좌표를 직접 적지 않는다 (사용자 디자인 결정 2026-12-14, 11절).
@@ -97,7 +97,7 @@
 | `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam` + 3D-2 실제 주행 `?view=3d&drive=1`, 화면 손실·초기화 실패 포함 + 3D-3a 콕핏 `?view=3d&drive=1&cam=cockpit` + 3D-3b 핸들·계기판). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |
-| `npm run check:prd` | PDF(v1.7)와 docs/PRD.md 대조. poppler-utils의 pdftotext가 필요함. `npm run check:prd:old`는 보존한 v1.6·v1.4·v1.3 대조 |
+| `npm run check:prd` | 보존한 v1.7 PDF와 PRD-v1.7.md 대조(pdftotext 필요), v1.8 명세 검사. `npm run check:prd:old`는 v1.6·v1.4·v1.3 대조 |
 | `npm run check:augments` | AUGMENTS.md·SYNERGIES.md·PRD 6쪽의 카드 60종(20·22·18), 진화 10종, 시너지 10·15·8과 참조 ID 검사 (`tools/augment-check.py`) |
 | `npm run serve` | http://localhost:8123/Augment-gp/ 로 하위 경로 실행 (기본 = 8대 경기, `?solo=1` = 1단계 단독 주행, `?check=input` = 0단계 입력 확인 화면, `?view=3d` = 3D-1 하버 링 시험(도로·경계선·연석·결승선·제동 거리판), `?view=3d&cam=tcam` = 3D-2 차량·T-Cam 시험(순회), `?view=3d&drive=1` = 3D-2 실제 주행·T-Cam 시험(C 키로 콕핏), `?view=3d&drive=1&cam=cockpit` = 콕핏(3D-3b 핸들·계기판 포함)으로 주행 시작, `?view=3d&scene=straight` = 3D-0 직선 호환성 시험) |
 
