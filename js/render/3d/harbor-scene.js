@@ -3,7 +3,7 @@
 // - 경기 계산·입력을 직접 하지 않는다. 3D-2 첫 작업: 플레이어 차량(차량 ID p1)과 기본 T-Cam 을 더했다.
 //   기본(player 없음): 차는 표시용 순회 위치(코스 중심선, 물리 아님)를 따라간다 (?view=3d&cam=tcam, 기존 검사 보존).
 //   3D-2 두 번째 작업: player = { id, pose(), info() } 를 넘기면 그 차량 ID 의 실제 주행 자세(화면 쪽 주행 고리가 계산)를 그린다 (?view=3d&drive=1).
-//   장면은 자세를 읽어 그리기만 한다. 콕핏은 3D-3.
+//   장면은 자세를 읽어 그리기만 한다. 3D-3a: 콕핏(운전자 눈높이, 차에 고정) 시점을 더했다. T-Cam 과 같은 차 자세를 쓴다.
 // - 카메라는 확인용 임시 카메라다 (전체 · 직선 · 왼쪽 코너 · 오른쪽 코너 · 자동 순회). 순회는 표시 전용 움직임이며 물리가 아니다.
 // - 색은 harbor-palette.js 한 곳에서 관리한다 (Codex 시작 제안값). 텍스처·장식은 Codex 디자인 확정 뒤 반영한다.
 import * as THREE from '../../../vendor/three/three.module.js';
@@ -11,6 +11,7 @@ import { CHASE, TOUR_CAM, advanceTour, chaseCamera, smoothHeading } from './chas
 import { buildCarModel, CAR_SLOTS } from './car-model.js';
 import { LIVERIES, DEFAULT_LIVERY } from './car-livery.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
+import { COCKPIT, cockpitFov, cockpitPose } from './cockpit.js';
 import { poseAt } from '../../sim/track.js';
 import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
@@ -23,10 +24,12 @@ export const LIGHT = Object.freeze({ hemi: 1.6, sun: 1.9, sunDir: [300, 500, 200
 const FOV = 60;              // 도 (제안, 3D-0과 같음)
 const NEAR = 0.5, FAR = 4000;
 // 추적 카메라 위치·순회 속도는 chase-camera.js (화면 없이 검사하는 순수 계산)
-export const VIEWS = Object.freeze(['overview', 'straight', 'left', 'right', 'tour', 'tcam']);
-export const VIEW_LABELS = Object.freeze({ overview: '전체', straight: '직선', left: '왼쪽 코너', right: '오른쪽 코너', tour: '순회', tcam: 'T-Cam' });
+export const VIEWS = Object.freeze(['overview', 'straight', 'left', 'right', 'tour', 'tcam', 'cockpit']);
+export const VIEW_LABELS = Object.freeze({ overview: '전체', straight: '직선', left: '왼쪽 코너', right: '오른쪽 코너', tour: '순회', tcam: 'T-Cam', cockpit: '콕핏' });
+// 차에 붙은 온보드 시점 (차를 보이고, 차 자세를 따라간다). T-Cam 이 기본, 콕핏은 선택 (PRD 1·3쪽)
+export const ONBOARD = Object.freeze(['tcam', 'cockpit']);
 // 순회 위치가 움직이는 카메라 (T-Cam 은 순회 위치의 차를 따라간다)
-const MOVING = new Set(['tour', 'tcam']);
+const MOVING = new Set(['tour', 'tcam', 'cockpit']);
 
 // 겹친 평면이 깜빡이지 않도록 아래층일수록 깊이를 뒤로 민다 (3D-0에서 검증한 방식)
 const layer = (n) => (n ? { polygonOffset: true, polygonOffsetFactor: n, polygonOffsetUnits: n } : {});
@@ -222,21 +225,24 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
   }
   let drawnPose = null; // 이번 프레임에 그린 차 자세 (검사 요청이 같은 프레임 값을 읽는다)
-  function tcam() {
+  // 온보드 시점 (T-Cam·콕핏): 같은 차 자세 하나로 차와 카메라를 함께 놓는다 → 두 시점이 같은 위치·방향을 따라가고, 바꿔도 차 자세는 그대로
+  function onboard(kind) {
     const c = carById(followId);
     const pose = poseOf(c);
     drawnPose = pose;
     c.mesh.position.set(pose.x, 0, pose.y);  // (x, y) → (x, 0, y)
     c.mesh.rotation.set(0, -pose.heading, 0); // 차 기준 앞(+f) → 진행 방향, 오른쪽(+r) → 오른쪽
-    lens(tcamFov(camera.aspect), TCAM.near);
-    const q = tcamPose(pose);
+    let q;
+    if (kind === 'cockpit') { lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye); }
+    else { lens(tcamFov(camera.aspect), TCAM.near); q = tcamPose(pose); }
     camera.up.set(0, 1, 0);
     camera.position.set(q.x, q.height, q.y);
     camera.lookAt(q.lookX, q.lookHeight, q.lookY);
   }
   function place() {
-    for (const c of cars) c.mesh.visible = current === 'tcam'; // 지금은 T-Cam 에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
-    if (current === 'tcam') return tcam();
+    const on = ONBOARD.includes(current);
+    for (const c of cars) c.mesh.visible = on; // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
+    if (on) return onboard(current);
     lens(FOV, NEAR);
     if (current === 'overview') overview();
     else if (current === 'tour') chase(tourS, TOUR_CAM);
