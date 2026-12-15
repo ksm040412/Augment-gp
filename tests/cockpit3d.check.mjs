@@ -155,11 +155,13 @@ try {
     const rows = [];
     for (const d of [60, 120, 200]) rows.push({ d, ...(await roadRow(page, pk, 300 + d)) });
     // 헤일로 고리는 작은 화면에서 몇 px 두께라 투영점 위아래 ±2px 안에서 카본 색을 찾는다
-    const ringAt = (q) => [-2, -1, 0, 1, 2].some((k) => pk.kindAt(q.u, q.v + k / h) === 'carDark');
+    // 위쪽 버튼(진단·카메라·2D)에 덮인 점은 3D 그림이 아니므로 'ui'로 따로 적는다 (568×320 오른쪽 고리 = 카메라 버튼 아래)
+    const onCanvas = await page.evaluate((qs) => qs.map((q) => document.elementFromPoint(q.u * innerWidth, q.v * innerHeight)?.id === 'view3d-canvas'), [hl, hr]);
+    const ringAt = (q, k0) => (!onCanvas[k0] ? 'ui' : [-2, -1, 0, 1, 2].some((k) => pk.kindAt(q.u, q.v + k / h) === 'carDark'));
     const skyV = Math.min(...rows.map((r) => r.minV)) - 0.08, skyL = pk.kindAt(0.3, skyV), skyR = pk.kindAt(0.7, skyV);
     check(`${tag} 콕핏: 헤일로 윗고리 보임, 고리 아래로 하늘이 열려 있고 앞 60·120·200m 도로가 모두 고리보다 아래`,
-      ringAt(hl) && ringAt(hr) && skyL === 'sky' && skyR === 'sky' && rows.every((r) => r.minV > hl.v + 0.05),
-      `헤일로 ${ringAt(hl)},${ringAt(hr)} v ${hl.v.toFixed(3)} · 고리 아래 ${skyL},${skyR} · 도로 v ${rows.map((r) => r.minV.toFixed(3)).join('/')}`);
+      [ringAt(hl, 0), ringAt(hr, 1)].every((r) => r !== false) && [ringAt(hl, 0), ringAt(hr, 1)].includes(true) && skyL === 'sky' && skyR === 'sky' && rows.every((r) => r.minV > hl.v + 0.05),
+      `헤일로 ${ringAt(hl, 0)},${ringAt(hr, 1)} v ${hl.v.toFixed(3)} · 고리 아래 ${skyL},${skyR} · 도로 v ${rows.map((r) => r.minV.toFixed(3)).join('/')}`);
     const r60 = rows[0];
     check(`${tag} 콕핏: 앞 60m 도로가 헤일로 기둥 좌우 양쪽으로 보임 (120·200m 정면 중앙은 기둥 뒤, 기둥 유지 결정)`,
       r60.leftSeen && r60.rightSeen, rows.map((r) => `${r.d}m ${r.kinds.join(',')}`).join(' | '));
