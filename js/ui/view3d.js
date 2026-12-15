@@ -18,8 +18,8 @@ import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
 import { showsHud, dashState } from './hud3d.js';
+import { perfOptions, mockSlots, createPerfRecorder, perfLine } from './perf3d.js';
 
-const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
@@ -29,6 +29,10 @@ const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const DRIVE = SCENE === 'harbor' && PARAMS.get('drive') === '1'; // 실제 주행 모드
 const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
 const PLAYER_CAR = 'car-0';     // js/main.js 와 같은 플레이어 차량 ID
+// 3D-4 성능 검증 (PRD 14·15쪽, 주소로만 켠다. 기본 화면은 그대로):
+// &mock=8 = 모형 차를 더해 8대 예비 측정(실제 주행에서만, 그림만) · &perf=1 = 주행 시작 뒤 60초 FPS 기록·판정 · &dpr=1|1.5|2 = 해상도 상한(저사양 시험)
+const PERF = perfOptions(PARAMS);
+const MAX_DPR = PERF.dpr;       // 렌더링 해상도 상한 (제안: 기본 1.5, 저사양 시험은 &dpr=1)
 
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
 let trackDef = null; // 코스 원자료 (제동 거리판 자료 brakeBoards 를 3D 에도 넘긴다)
@@ -135,6 +139,8 @@ export async function startView3d() {
   let frameStepForTest = null;
   let virtualNow = 0;
   let paused = false;
+  const perfRec = DRIVE && PERF.perf ? createPerfRecorder() : null; // 60초 FPS 기록 (주행 시작 뒤, 정지·세로·안내창 중인 1초는 빼고)
+  let perfStarted = false, perfWindowOk = true;
   let portrait = window.innerHeight > window.innerWidth;
   let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
   let input = { steer: 0, throttle: 0, brake: 0 };
@@ -161,6 +167,7 @@ export async function startView3d() {
       // 그리기 호출·메모리는 마지막으로 그린 프레임 값을 바로 읽는다 (진단 글자용 stats 는 0.25초마다라, 시점 전환 직후 검사에서 이전 시점 값이 남을 수 있었다)
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
+      perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfStarted } : null },
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
     project: (x, y, h = 0) => (scene && scene.project ? scene.project(x, y, h) : null),
@@ -231,6 +238,8 @@ export async function startView3d() {
       `화면: ${window.innerWidth}×${window.innerHeight} (CSS px)`,
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
+      ...(DRIVE && (PERF.mock > 1 || perfRec) ? [`성능 시험: 차 ${s.mock ? s.mock.count + 1 : 1}대${PERF.mock > 1 ? ' (모형 포함, 그림만)' : ''} · 해상도 상한 ${MAX_DPR}`] : []),
+      ...(perfRec ? [perfLine(perfRec.result())] : []),
       ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
       // 진단창 랩 = 완료한 랩 수('완료 0랩'). 계기판의 '랩 N'은 지금 달리는 랩이라 글자를 달리한다 (Codex v0.2.23 검토 P3)
       ...(drive ? (() => { const d = driveInfo(); return [`주행: ${d.carId} · ${Math.round(d.speed * 3.6)} km/h · 완료 ${d.lap}랩 · 복구 ${d.recoveries} · 자동 가속 ${d.autoAccel ? '켬' : '끔'}${d.paused ? ' · 정지' : ''}`]; })() : []),
@@ -393,7 +402,7 @@ export async function startView3d() {
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && PERF.mock > 1 ? mockSlots(PERF.mock) : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
         player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
           steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); }, info: driveInfo } : null });
   } catch (e) {
@@ -434,14 +443,22 @@ export async function startView3d() {
     last = now;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + frameStepForTest;
-      stepsTotal += drive.frame(virtualNow, !paused && !portrait && !inputBlocked());
+      const active = !paused && !portrait && !inputBlocked();
+      stepsTotal += drive.frame(virtualNow, active);
+      if (perfRec) {
+        if (!perfStarted && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) { perfStarted = true; fpsCount = 0; fpsStart = now; perfWindowOk = true; } // 차가 움직이기 시작한 순간부터
+        if (!active) perfWindowOk = false;
+      }
     }
     scene.frame(dt);
     if (drive) updateDash();
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
-    if (now - fpsStart >= 1000) { st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now; }
+    if (now - fpsStart >= 1000) {
+      st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now;
+      if (perfRec && perfStarted && !perfRec.done) { if (perfWindowOk) perfRec.add(st.fps); perfWindowOk = true; }
+    }
     if (now - infoAt >= STATUS_EVERY_MS) { stats = scene.stats(); renderInfo(); infoAt = now; }
     raf = requestAnimationFrame(loop);
   }
@@ -451,6 +468,7 @@ export async function startView3d() {
     last = 0;
     fpsCount = 0;
     fpsStart = performance.now();
+    perfWindowOk = false; // 탭 복귀 직후 첫 1초는 기록하지 않는다
     if (!raf) raf = requestAnimationFrame(loop);
   }
   function stop(status) {
