@@ -40,14 +40,17 @@ test('[2-1c] 경기 길이 = 10랩 (PRD 10쪽), 잘못된 랩 수는 거절', ()
   for (const bad of [0, -1, 1.5, '3', NaN]) assert.throws(() => createRace(track, { laps: bad }), /랩 수/);
 });
 
-test('[2-1c] 출발 전·신호 중 순위 = 출발 칸 순서 (플레이어 8위), 결승선까지 거리 = 음수 진행 거리', () => {
+test('[2-1c] 출발 전·신호 중 순위 = 출발 칸 순서 (플레이어 8위), 결승선까지 거리(실제 투영 위치) = 음수 진행 거리', () => {
   const r = createRace(track);
   const grid = gridOrder();
   assert.deepEqual(ids(raceStandings(r)), grid);
   for (const c of r.cars) {
-    const want = -(GRID.frontBehind + (c.slot - 1) * GRID.rowGap);
-    assert.ok(Math.abs(validProgress(r, c) - want) < 1e-6, `${c.id} ${validProgress(r, c)} ≈ ${want}`);
-    assert.ok(Math.abs(c.startBehind - deltaS(track, gridSlotStart(track, c.slot).s, 0)) < 1e-9);
+    // 진행 거리 = 실제 차 위치를 중심선에 투영한 곳에서 결승선까지 거리의 음수 (Codex v0.2.29 P2).
+    // 출발 칸 이름 거리(결승선 10m + 8m × (칸−1) 뒤)와는 곡선 투영 때문에 다르다 (하버 링 실측 0~12.1cm, 오른쪽 칸 4·6·8번)
+    assert.equal(validProgress(r, c), -deltaS(track, c.session.s, 0));
+    const nominal = -(GRID.frontBehind + (c.slot - 1) * GRID.rowGap);
+    assert.ok(Math.abs(validProgress(r, c) - nominal) < 0.15, `${c.id} ${validProgress(r, c)} ≈ ${nominal}`);
+    assert.equal(gridSlotStart(track, c.slot).s, track.length + nominal);
   }
   const h = createHumanDriver(PLAYER_ID);
   setDriver(r, PLAYER_ID, h);
@@ -212,4 +215,108 @@ test('[2-1c] 위쪽 첫 줄: 출발 대기·주행 중·마지막 랩·완주, �
   assert.equal(headline({ lap: 12, started: true, ...R({ position: 1 }) }), '1위/8 · 랩 10/10', '랩 표시는 10을 넘지 않음');
   assert.equal(headline({ lap: 0, started: false }), '출발 전: 결승선을 넘으면 1랩 시작');
   assert.equal(headline({ lap: 2, started: true }), '랩 3');
+});
+
+// ===== Codex v0.2.29 검토 P2: 출발 칸 이름 거리(start.s)와 실제 차 위치를 중심선에 투영한 거리의 차이가 순위에 남던 문제
+// 재현: 7번 칸 차와 플레이어를 검사용 자동 운전, 7번 칸 차만 가속을 6틱 늦춤 → 1232틱에서 두 차가 약 12cm 차이로 나란히
+function nearRace() {
+  const r = createRace(track);
+  setDriver(r, PLAYER_ID, autoDriver(r, PLAYER_ID));
+  const id7 = r.cars[6].id;
+  let seq = 0;
+  setDriver(r, id7, {
+    type: 'test-auto', carId: id7,
+    peek: ({ tick }) => {
+      const ses = r.byId[id7].session;
+      const v = ses.locked ? IN() : decide(ses);
+      // 가속만 늦춤(조향은 그대로). 불이 꺼진 순번 360부터 세어 6틱(360~365) 동안 가속 0 = Codex 재현 수치와 같음
+      return makeInputFrame({ carId: id7, tick, seq: seq + 1, ...(tick <= GO + 5 ? { ...v, throttle: 0 } : v) });
+    },
+    commit() { seq += 1; },
+  });
+  return { r, a: r.byId[PLAYER_ID], b: r.byId[id7] };
+}
+// 실제 위치 순서: 같은 랩이면 지금 중심선 위치(s)가 앞인 차가 앞
+const realAhead = (track, x, y) => x.session.lap !== y.session.lap ? x.session.lap > y.session.lap : deltaS(track, y.session.s, x.session.s) > 0;
+
+test('[2-1c 보완 P2] Codex 재현: 1232틱 근접 순위 = 실제 위치 순서 (출발 칸 투영 차이가 남지 않음)', () => {
+  const { r, a, b } = nearRace();
+  for (let t = 1; t <= 1232; t++) stepRace(r);
+  assert.equal(a.session.recoveries + b.session.recoveries, 0);
+  assert.ok(b.session.started && a.session.started && a.session.lap === b.session.lap);
+  // Codex 재현 수치: car-7 s 670.597950m, car-0 670.479577m (약 11.8cm 차이)
+  assert.equal(b.session.s.toFixed(6), '670.597950');
+  assert.equal(a.session.s.toFixed(6), '670.479577');
+  const gap = deltaS(track, a.session.s, b.session.s);
+  assert.ok(gap > 0.11 && gap < 0.12, `7번 칸 차가 근소하게 앞: ${gap.toFixed(4)}m`);
+  assert.ok(validProgress(r, b) > validProgress(r, a), `순위 진행 거리 ${validProgress(r, b).toFixed(6)} > ${validProgress(r, a).toFixed(6)}`);
+  const st = raceStandings(r);
+  assert.ok(st.findIndex((x) => x.id === b.id) < st.findIndex((x) => x.id === PLAYER_ID));
+});
+
+test('[2-1c 보완 P2] 결승선을 넘은 뒤 순위 진행 거리 = 완료 랩 × 코스 길이 + 실제 중심선 위치 (체크포인트 사이, 복구 없을 때)', () => {
+  const { r, a, b } = nearRace();
+  let checked = 0, swaps = 0;
+  for (let t = 1; t <= GO + 60 * 200; t++) {
+    stepRace(r);
+    for (const c of [a, b]) {
+      const s = c.session;
+      if (!s.started || s.recoveries) continue;
+      const want = s.lap * track.length + ((s.s % track.length) + track.length) % track.length;
+      const got = validProgress(r, c);
+      // 결승선 바로 앞(다음 체크포인트 = 결승선)에서는 s가 0 근처로 감기므로 한 바퀴 기준을 맞춘다
+      const diff = Math.abs(((got - want) % track.length + track.length * 1.5) % track.length - track.length / 2);
+      assert.ok(diff < 1e-6, `${c.id} 순번 ${r.tick} 진행 ${got} 기대 ${want}`);
+      checked++;
+    }
+    if (a.session.started && b.session.started && !a.session.recoveries && !b.session.recoveries) {
+      const ra = realAhead(track, a, b), pa = validProgress(r, a) > validProgress(r, b);
+      if (ra !== pa) swaps++;
+    }
+  }
+  assert.ok(checked > 10000, `비교 ${checked}건`);
+  assert.equal(swaps, 0, '실제 위치 순서와 순위 판정이 어긋난 순번 0');
+});
+
+test('[2-1c 보완 P2] 8대 10랩 (검사용 자동 운전): 매 순번 순위 진행 거리 = 완료 랩 × 길이 + 실제 위치, 순위 = 실제 위치 순서', () => {
+  const r = createRace(track);
+  for (const c of r.cars) setDriver(r, c.id, autoDriver(r, c.id));
+  let compared = 0, orderChecked = 0;
+  const L = track.length;
+  const real = (c) => c.session.lap * L + (((c.session.s % L) + L) % L);
+  while (r.finishOrder.length < 8 && r.tick < GO + 60 * 60 * 20) {
+    stepRace(r);
+    const live = r.cars.filter((c) => !c.finished && c.session.started && c.session.recoveries === 0);
+    for (const c of live) {
+      assert.ok(Math.abs(validProgress(r, c) - real(c)) < 1e-6, `${c.id} 순번 ${r.tick}`);
+      compared++;
+    }
+    // 출발 뒤 결승선을 넘은 차끼리 순위 순서 = 실제 위치 순서
+    const st = raceStandings(r).filter((x) => live.some((c) => c.id === x.id));
+    for (let k = 1; k < st.length; k++) {
+      assert.ok(real(r.byId[st[k - 1].id]) >= real(r.byId[st[k].id]) - 1e-9, `순번 ${r.tick} ${st[k - 1].id} ≥ ${st[k].id}`);
+      orderChecked++;
+    }
+  }
+  assert.equal(r.finishOrder.length, 8, '8대 10랩 완주');
+  assert.ok(r.cars.every((c) => c.session.recoveries === 0));
+  assert.ok(compared > 100000 && orderChecked > 100000, `위치 비교 ${compared}건, 순서 비교 ${orderChecked}건`);
+});
+
+test('[2-1c 보완 P2] 복구하면 마지막 체크포인트 15m 뒤로 진행 거리가 줄고, 다시 달리면 이어진다 (진행 거리를 얻지 않음)', () => {
+  const r = createRace(track, { startLights: false });
+  const h = createHumanDriver(PLAYER_ID);
+  setDriver(r, PLAYER_ID, h);
+  const me = r.byId[PLAYER_ID];
+  const ses = me.session;
+  while (!(ses.lastCp >= 3 && ses.dist - ses.anchorDist > 30)) { h.setInput(decide(ses)); stepRace(r); }
+  const cpS = track.checkpoints[ses.lastCp];
+  const before = validProgress(r, me);
+  h.setInput({ ...IN(), recover: 1 });
+  stepRace(r);
+  assert.equal(ses.recoveries, 1);
+  assert.ok(Math.abs(validProgress(r, me) - (cpS - 15)) < 1e-9, `복구 뒤 ${validProgress(r, me)} = 체크포인트 ${cpS} − 15`);
+  assert.ok(validProgress(r, me) < before);
+  for (let k = 0; k < 600; k++) { h.setInput(decide(ses)); stepRace(r); }
+  assert.ok(validProgress(r, me) > before, '다시 달려 앞서 있던 곳을 지남');
 });
