@@ -1,5 +1,5 @@
 // 2단계 2-1b 8대 경기 화면 + 2-1c 순위·랩 표시 + 2-2a 기본 AI 7대 브라우저 검사 (Chromium). 실제 iPad Safari 검사를 대신하지 않는다.
-// 경쟁 차량 7대는 2-2a 기본 AI다(팀 계수·충돌 없음).
+// 경쟁 차량 7대는 2-2a 기본 AI이고 2-2b 팀 속도 계수(기본 1전·보통)로 달린다(충돌 없음).
 // 실행: node tests/race.check.mjs  (SHOT=폴더 를 주면 신호 화면을 저장)
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { buildTrack } from '../js/sim/track.js';
 import { createRace, stepRace, setDriver, goTickOf } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
+import { parseRaceSetup, racePaces } from '../js/ui/race-setup.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
@@ -29,7 +30,7 @@ const EXPECT_D = (() => {
   for (let t = 1; t <= GO + START_WINDOW; t++) { h.setInput({ steer: 0, throttle: 1, brake: 0 }); stepRace(r); m.set(t, r.byId['car-0'].session.dist); }
   return m;
 })();
-// 2-2a: AI 7대의 순번별 위치·진행 거리 (화면 없는 같은 경기). AI는 자기 차와 코스만 보고 충돌이 없어 플레이어 조작과 무관하다.
+// 2-2a: AI 7대의 순번별 위치·진행 거리 (화면 없는 같은 경기, 2-2b: 기본 주소의 계수 = 1전·보통). AI는 자기 차와 코스만 보고 충돌이 없어 플레이어 조작과 무관하다.
 // 화면 기록의 others(x,y,진행 거리)가 같은 순번에서 이 값과 같으면, 브라우저의 AI가 Node 계산과 같은 운전을 한 것이다.
 // 비교 허용 오차 1µm: Node(V8 12.4)와 Chromium(V8)의 Math.atan2·Math.sin 결과가 마지막 자리(1ulp)에서 다를 때가 있어
 // 비트 단위로는 같지 않다. 실측 차이는 7분(약 10랩) 동안 최대 3×10⁻¹¹m이고 랩 판정 차이는 없었다 (PROGRESS 2-2a).
@@ -42,7 +43,8 @@ const AI_TICKS = GO + 600;
 const EXPECT_AI = (() => {
   const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
   const r = createRace(track);
-  for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track), { log: false });
+  const paces = racePaces(parseRaceSetup(new URLSearchParams('')));
+  for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id] }), { log: false });
   const m = new Map();
   for (let t = 1; t <= AI_TICKS; t++) { stepRace(r); m.set(t, r.cars.filter((c) => !c.isPlayer).map((c) => `${c.session.car.x},${c.session.car.y},${c.session.dist}`).join('|')); }
   return m;
@@ -332,6 +334,25 @@ check('30FPS 화면 흉내 확인: 화면 프레임당 계산 약 2회', perFram
 { const se = startExact(r30); check('30FPS 화면: 361부터 출발 (출발 뒤 관측 프레임의 진행 거리 = 화면 없는 계산)', fm30 && fm30.t > GO && se.ok, `${se.detail}, 처음 움직임을 본 순번 ${fm30 && fm30.t}`); }
 const common = r30.filter((e) => e.t > GO && e.t <= GO + 55).map((e) => [e, r60.find((q) => q.t === e.t)]).filter(([, q]) => q);
 check('30FPS와 60FPS: 출발 뒤 같은 순번의 위치·진행 거리가 같다 (가속 계속)', common.length >= 5 && common.every(([a, b]) => a.x === b.x && a.y === b.y && a.d === b.d), `비교 ${common.length}개 순번`);
+
+// ---- 8b. 2-2b 경기 설정: 기본 1전·보통, 주소 &round=3&diff=hard 로 계수만 바뀐다
+{
+  const a = await A.snap();
+  const want1 = racePaces({ round: 1, difficulty: 'normal' });
+  check('[2-2b] 기본 주소: 1전·보통, AI 7대 계수 = 팀 등급 × 0.92 (플레이어는 계수 없음)',
+    a.race.setup.round === 1 && a.race.setup.difficulty === 'normal' && JSON.stringify(a.race.paces) === JSON.stringify(want1)
+    && a.race.cars.every((c) => (c.isPlayer ? c.pace === null && c.control === 'human' : c.control === 'ai' && c.pace === want1[c.id])),
+    a.race.cars.map((c) => c.pace).join('/'));
+  const Q = await open(PC, { query: '?round=3&diff=hard' });
+  const q = await Q.snap();
+  const want3 = racePaces({ round: 3, difficulty: 'hard' });
+  check('[2-2b] ?round=3&diff=hard: 3전·어려움, 상위 1.03 · 중위 0.9991 · 하위 0.9682', q.race.setup.round === 3 && q.race.setup.difficulty === 'hard'
+    && q.race.cars.filter((c) => !c.isPlayer).every((c) => c.pace === want3[c.id]) && q.race.cars[0].pace === 1.03 && q.race.cars[6].pace === 0.9682,
+    q.race.cars.map((c) => c.pace).join('/'));
+  const R = await open(PC, { query: '?round=99&diff=bad' });
+  const rr = await R.snap();
+  check('[2-2b] 잘못된 주소 값은 기본 1전·보통', rr.race.setup.round === 1 && rr.race.setup.difficulty === 'normal');
+}
 
 // ---- 9. 단독 주행 경로(?solo=1) 보존
 const P = await open(PC, { query: '?solo=1' });

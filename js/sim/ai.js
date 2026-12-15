@@ -4,7 +4,8 @@
 //
 // 판단에 쓰는 것: 코스 자료(중심선·곡률)와 자기 차 상태(sessionView)뿐이다.
 //   다른 차, 플레이어 입력, 미래 정보, 난수는 쓰지 않는다 → 같은 상태면 같은 입력 (재현·저장에 유리).
-// 지금 없는 것(뒤 단계): 팀별 속도 계수(2-2b), 다른 차를 보고 비키기·추월·막히면 감속(2-3b), 증강 선택(3단계).
+// 팀별 속도 계수(2-2b, teams.js)는 목표 속도에만 곱한다(pace). 차 물리 수치는 바꾸지 않는다.
+// 지금 없는 것(뒤 단계): 다른 차를 보고 비키기·추월·막히면 감속(2-3b), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
@@ -49,8 +50,9 @@ function pursuit(track, P, v, u, sAt) {
 }
 
 // 이번 계산에 낼 조작값 { steer, throttle, brake } (순수 함수).
-//   track: buildTrack 결과, P: 차 수치(경기와 같은 carParams), v: sessionView 결과
-export function aiDecide(track, P, v, cfg = AI_BASIC) {
+//   track: buildTrack 결과, P: 차 수치(경기와 같은 carParams), v: sessionView 결과,
+//   pace: 속도 계수(2-2b, 기본 1 = 기본 차 성능). 경기 내내 같은 값이다(순위를 보지 않는다).
+export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1) {
   const u = Math.max(0, v.forward); // 앞 방향 속도
   const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
   // 1) 조향: 앞쪽 중심선 위 목표점(앞 8m + 속도 × 0.35)
@@ -68,11 +70,12 @@ export function aiDecide(track, P, v, cfg = AI_BASIC) {
   const aLat = P.grip * cfg.cornerMargin;
   const brake = P.brakeDecel * cfg.brakeMargin;
   const horizon = (u * u) / (2 * brake) + cfg.horizonExtra;
-  let target = P.vmax;
+  // 속도 계수(2-2b): 목표 속도(직선 최고·코너 속도)에 곱한다. 제동력·그립·엔진은 차 물리 그대로라 실제 속도는 물리 한계를 넘지 않는다
+  let target = P.vmax * pace;
   for (let dist = 0; dist <= horizon; dist += cfg.scanStep) {
     const k = Math.abs(track.curvature[poseAt(track, v.s + dist).index]);
     if (k < 1e-4) continue;
-    const vCorner = Math.sqrt(aLat / k);
+    const vCorner = Math.sqrt(aLat / k) * pace;
     target = Math.min(target, Math.sqrt(vCorner * vCorner + 2 * brake * dist));
   }
   if (u > target + cfg.brakeBand) return { steer, throttle: 0, brake: 1 };
@@ -82,13 +85,15 @@ export function aiDecide(track, P, v, cfg = AI_BASIC) {
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
 //   peek: 경기가 넘겨 준 자기 차 상태(view.state)로 이번 조작을 정한다. 운전자 안에 쌓는 판단 기억은 없다(입력 순번만).
-export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC } = {}) {
+export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1 } = {}) {
+  if (!(Number.isFinite(pace) && pace > 0.5 && pace < 1.5)) throw new Error(`AI 속도 계수 오류: ${pace}`);
   let seq = 0;
   const driver = {
     type: 'ai',
     carId,
+    pace,
     peek({ tick, state }) {
-      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg) });
+      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace) });
     },
     commit() { seq += 1; },
     release() {},

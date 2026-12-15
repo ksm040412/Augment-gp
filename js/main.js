@@ -1,6 +1,6 @@
 // 진입점: 입력 장치 연결, 고정 간격 시계, 화면 그리기.
 // 기본 화면 = 하버 링 8대 경기 (2-1b: 플레이어 8번 칸, 빨간 신호등 5개가 모두 꺼지면 출발).
-//   경쟁 차량 7대는 2-2a 기본 AI가 운전한다 (팀 속도 계수 2-2b, 차끼리 충돌 2-3a 전까지는 서로 겹쳐 지나간다).
+//   경쟁 차량 7대는 기본 AI(2-2a)가 팀별 속도 계수(2-2b)로 운전한다 (차끼리 충돌 2-3a 전까지는 서로 겹쳐 지나간다).
 // '?solo=1' = 1단계 단독 주행 (결승선 20m 뒤 출발, 신호 없음. 1단계 검사·헤어핀 측정 경로 보존).
 // '?check=input' = 0단계 입력 확인 화면. 2-1c부터 경기 화면 위쪽에 순위·랩(10랩)을 보인다. 충돌·증강·서버는 아직 없다.
 import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
@@ -15,6 +15,7 @@ import { createSession, stepSession, sessionView, setTuning } from './sim/sessio
 import { createRace, stepRace, setDriver, lightsAt, raceStandings } from './sim/race.js';
 import { createHumanDriver } from './sim/drivers.js';
 import { createAiDriver } from './sim/ai.js';
+import { parseRaceSetup, racePaces, setupLine } from './ui/race-setup.js';
 import { drawStartLights } from './render/start-lights.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
@@ -32,6 +33,8 @@ const FRAME_LOG_SIZE = 120; // 최근 입력 프레임 tick 기록 (자동 검�
 const PARAMS = new URLSearchParams(location.search);
 const MODE = PARAMS.get('check') === 'input' ? 'input' : 'drive';
 const SOLO = PARAMS.get('solo') === '1'; // 1단계 단독 주행 경로
+const RACE_SETUP = parseRaceSetup(PARAMS); // 2-2b 경기 번호·난이도 (기본 1전·보통, 주소 &round= &diff=)
+const RACE_PACES = racePaces(RACE_SETUP);  // 차량 ID → AI 속도 계수 (경기 내내 고정)
 const RACE_SEED = 1;                     // 경기 시드 (제안: 지금은 고정. 시즌·저장은 5단계)
 const RIVAL_COLOR = '#e39a3b';           // AI 차 색 (제안: 플레이어 차와 구분되는 주황)
 document.body.dataset.mode = MODE;
@@ -254,7 +257,8 @@ async function loadTrack() {
       human = createHumanDriver(PLAYER_CAR);
       setDriver(race, PLAYER_CAR, human);
       // 2-2a: 경쟁 차량 7대 = 기본 AI (경기와 같은 차 수치로 판단, 입력 프레임으로만 운전)
-      for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track), { log: false });
+      // 2-2b: 팀별 속도 계수(등급 × 경기 번호 × 난이도)를 경기 시작 전에 정해 넘긴다
+      for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: RACE_PACES[c.id] }), { log: false });
       session = race.byId[PLAYER_CAR].session;
     }
     const hp = data.tracks[TRACK_ID].hairpin;
@@ -354,7 +358,7 @@ function drawDrive(now) {
   hudShown = drawDriveHud(ctx, w, h, {
     ...sessionView(session), version: VERSION, stage: STAGE_LABEL, fps, paused, pauseInLights: !!lightsShown,
     race: race && {
-      waiting: lights.phase !== 'go', slot: race.byId[PLAYER_CAR].slot, rivals: race.cars.length - 1, cars: race.cars.length,
+      waiting: lights.phase !== 'go', slot: race.byId[PLAYER_CAR].slot, rivals: race.cars.length - 1, cars: race.cars.length, setup: setupLine(RACE_SETUP, RACE_PACES),
       position: standings.find((r) => r.id === PLAYER_CAR).position, laps: race.laps, finished: race.byId[PLAYER_CAR].finished,
     },
     camera: CAMERA_LABEL[camera.mode], autoAccel,
@@ -398,8 +402,9 @@ window.__agp = Object.freeze({
     solo: SOLO,
     race: race ? {
       tick: race.tick, lights: lightsAt(race), lightsShown, hudShown, laps: race.laps,
+      setup: { ...RACE_SETUP }, paces: { ...RACE_PACES },
       standings: raceStandings(race), finishOrder: [...race.finishOrder],
-      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries })),
+      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries })),
     } : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,

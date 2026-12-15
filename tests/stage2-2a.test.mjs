@@ -1,5 +1,5 @@
 // 2단계 2-2a 기본 AI (화면 없이 실행). AI는 사람과 같은 입력 프레임만 내고, 차는 플레이어와 같은 물리로 움직인다.
-// 아직 없는 것: 팀 속도 계수(2-2b), 차끼리 충돌·추월(2-3). 그래서 AI 차끼리 겹쳐 지나갈 수 있다.
+// 팀 속도 계수(2-2b)는 stage2-2b 에서 검사한다(이 파일은 계수 1 = 기본값). 아직 없는 것: 차끼리 충돌·추월(2-3). 그래서 AI 차끼리 겹쳐 지나갈 수 있다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -165,7 +165,7 @@ test('[2-2a] 파일 규칙: ai.js 는 sim 안 순수 계산(입력 프레임·�
   const imports = [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(imports, ['./input-frame.js', './params.js', './track.js']);
   const main = read('js/main.js');
-  assert.match(main, /createAiDriver\(c\.id, track\)/);
+  assert.match(main, /createAiDriver\(c\.id, track[,)]/); // 2-2b부터 { pace } 를 함께 넘긴다
   assert.match(main, /if \(!c\.isPlayer\) setDriver\(race, c\.id, createAiDriver/);
 });
 

@@ -1,0 +1,41 @@
+// 2-2b 팀별 AI 속도 계수 (PRD v1.8 263·265·271행).
+//   7개 가상 팀을 상위 2대, 중위 3대, 하위 2대로 나눈다. 초기 목표 속도 계수는 1.00 / 0.97 / 0.94.
+//   진행 계수(제안, PRD) 1전 0.92 · 2전 0.96 · 3~10전 1.00 과 난이도 계수 쉬움 0.95 · 보통 1.00 · 어려움 1.03 을 곱한다.
+//   계수 1.00 = 증강이 하나도 없는 플레이어 차가 낼 수 있는 성능. 실제 속도에는 차 물리 한계를 그대로 적용한다.
+// 계수는 경기 시작 전에 정해져 경기 내내 바뀌지 않는다. 순위·간격으로 속도를 바꾸지 않는다(러버밴딩 없음).
+// 계수는 AI가 정하는 목표 속도에만 곱한다. 차 물리(엔진·그립·제동) 수치는 바꾸지 않는다
+//   → 나중에 증강 보너스가 차 물리에 붙어도 계수와 두 번 곱해지지 않는다(PRD 271행 공정성).
+// 화면 코드·난수·시계를 쓰지 않는다.
+
+export const TIER_PACE = Object.freeze({ top: 1.00, mid: 0.97, low: 0.94 });
+export const DIFFICULTY_PACE = Object.freeze({ easy: 0.95, normal: 1.00, hard: 1.03 });
+export const DIFFICULTY_NAMES = Object.freeze({ easy: '쉬움', normal: '보통', hard: '어려움' });
+export const SEASON_ROUNDS = 10;
+
+// 7개 가상 팀 (이름·배정은 제안: 실제 팀 이름 대신 자리표시 이름. 차량 ID 순서 = 출발 그리드 1~7번 칸)
+export const TEAMS = Object.freeze([
+  { id: 'team-a', name: '팀 A', tier: 'top', carId: 'car-1' },
+  { id: 'team-b', name: '팀 B', tier: 'top', carId: 'car-2' },
+  { id: 'team-c', name: '팀 C', tier: 'mid', carId: 'car-3' },
+  { id: 'team-d', name: '팀 D', tier: 'mid', carId: 'car-4' },
+  { id: 'team-e', name: '팀 E', tier: 'mid', carId: 'car-5' },
+  { id: 'team-f', name: '팀 F', tier: 'low', carId: 'car-6' },
+  { id: 'team-g', name: '팀 G', tier: 'low', carId: 'car-7' },
+].map((t) => Object.freeze(t)));
+
+// 진행 계수 (PRD 제안값): 1전 0.92, 2전 0.96, 3~10전 1.00
+export function roundPace(round) {
+  if (!Number.isInteger(round) || round < 1 || round > SEASON_ROUNDS) throw new Error(`경기 번호 오류: ${round}`);
+  return round === 1 ? 0.92 : round === 2 ? 0.96 : 1.00;
+}
+
+// 팀 등급 × 진행 × 난이도. 소수 계산 흔들림을 없애려고 소수 넷째 자리로 맞춘다.
+export function aiPace(tier, round, difficulty) {
+  if (!(tier in TIER_PACE)) throw new Error(`팀 등급 오류: ${tier}`);
+  if (!(difficulty in DIFFICULTY_PACE)) throw new Error(`난이도 오류: ${difficulty}`);
+  return Math.round(TIER_PACE[tier] * roundPace(round) * DIFFICULTY_PACE[difficulty] * 1e4) / 1e4;
+}
+
+export function teamOf(carId) {
+  return TEAMS.find((t) => t.carId === carId) || null;
+}
