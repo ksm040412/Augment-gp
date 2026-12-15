@@ -117,7 +117,9 @@ test('[3D-3b] 파일 규칙: 계산(js/sim)은 핸들 파일을 모름, 핸들 �
   const v = read('js/ui/view3d.js');
   const dash = v.slice(v.indexOf('view3d-dash'), v.indexOf('view3d-dash') + 3000);
   assert.doesNotMatch(dash, /rpm|gear|기어/i);
-  assert.match(v, /speed\) \* 3\.6/);
+  // 3D-3c: 계기판 글자 계산은 js/ui/hud3d.js dashState 로 옮김 (view3d 는 dashState 만 부른다)
+  assert.match(read('js/ui/hud3d.js'), /speed\) \* 3\.6/);
+  assert.match(v, /dashState\(drive\.view\(\)/);
   // 주행 모드는 진단 창을 접고 시작 (시야 개선)
   assert.match(v, /let infoOpen = !DRIVE && !isCompactScreen\(/);
   // 계기판은 손가락을 가로채지 않음, 안내창 중 숨김

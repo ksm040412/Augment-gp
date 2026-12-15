@@ -17,6 +17,7 @@ import { acceptClick } from '../input/click-source.js';
 import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
+import { showsHud, dashState } from './hud3d.js';
 
 const MAX_DPR = 1.5;          // 렌더링 해상도 상한 (제안: 저사양 부하를 줄이기 위해 1.5에서 시작)
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
@@ -104,13 +105,16 @@ export async function startView3d() {
   const autoBtn = el('button', { type: 'button', id: 'view3d-auto', textContent: '자동 가속 끔' });
   const viewBtn = el('button', { type: 'button', id: 'view3d-view' }); // 시점 전환 (T-Cam ↔ 콕핏, 임시 버튼 3D-3a)
   const rotateNote = el('div', { id: 'view3d-rotate', hidden: true }, el('p', { textContent: '화면을 가로로 돌려 주세요. 돌아오면 ▶ 재개를 눌러 이어 갑니다.' }));
-  // 3D-3b 콕핏 간단한 계기판 (임시): 기존 물리 상태(속도·완료 랩·뒤로 움직임)를 읽어 보여 주기만 한다. 기어·RPM 처럼 물리에 없는 값은 없다.
-  // 콕핏에서만 보이고, 화면 아래 가운데(원래 내 차 운전석 테두리가 가리던 자리)에 둔다. 글자만 바뀔 때 고친다
+  // 간단한 계기판 (임시, 3D-3b 콕핏 → 3D-3c T-Cam 에도): 기존 물리 상태(속도·랩·뒤로 움직임)와 화면 상태(정지·자동 가속)를 읽어 보여 주기만 한다.
+  // 기어·RPM 처럼 물리에 없는 값은 없다. 글자 계산은 js/ui/hud3d.js. 화면 아래 가운데(원래 내 차 몸체가 가리던 자리)에 둔다. 글자만 바뀔 때 고친다
   const dashSpeed = el('span', { className: 'speed', textContent: '0' });
   const dashLap = el('span', { className: 'lap', textContent: '' });
   const dashRev = el('span', { className: 'rev', textContent: '후진', hidden: true });
+  const dashPause = el('span', { className: 'flag pause', textContent: '정지', hidden: true });
+  const dashAuto = el('span', { className: 'flag auto', textContent: '자동', hidden: true });
   const dash = el('div', { id: 'view3d-dash', hidden: true },
-    el('div', { className: 'row' }, dashSpeed, el('span', { className: 'unit', textContent: 'km/h' })), el('div', { className: 'row small' }, dashLap, dashRev));
+    el('div', { className: 'row' }, dashSpeed, el('span', { className: 'unit', textContent: 'km/h' })), el('div', { className: 'row small' }, dashLap, dashRev),
+    el('div', { className: 'row flags' }, dashPause, dashAuto));
   dash.setAttribute('aria-hidden', 'true'); // 매 프레임 바뀌는 숫자라 화면 읽기가 계속 읽지 않게 한다 (진단 요약에 같은 정보가 있다)
   const pads = DRIVE ? document.getElementById('pads') : null;
   if (DRIVE) {
@@ -144,7 +148,8 @@ export async function startView3d() {
       surface: v.surface, lap: v.lap, started: v.started, nextCp: v.nextCp, lastCp: v.lastCp, dist: v.dist, recoveries: v.recoveries,
       lapTimes: [...drive.session.lapTimes], reverseHold: drive.session.car.reverseHold,
       input: { ...input }, frameInput: drive.lastFrame ? { steer: drive.lastFrame.steer, throttle: drive.lastFrame.throttle, brake: drive.lastFrame.brake } : null,
-      dash: { shown: !dash.hidden, speed: dashSpeed.textContent, lap: dashLap.textContent, rev: !dashRev.hidden },
+      locked: !!drive.session.locked,
+      dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
       autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
@@ -253,6 +258,7 @@ export async function startView3d() {
     drive.clearPending();
     pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
     pauseBtn.setAttribute('aria-pressed', String(paused));
+    if (scene) updateDash();
     renderInfo();
   }
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
@@ -277,19 +283,22 @@ export async function startView3d() {
     if (camLabel) camLabel();
   }
   let camLabel = null;
-  // 계기판 글자 (물리 상태 그대로: 속도 = 차 속력 m/s × 3.6 반올림, 랩 = 완료 랩 + 1, 후진 = 차 앞 방향 속도가 뒤쪽). 바뀐 칸만 고친다
-  const dashText = { speed: '', lap: '', rev: null, shown: null };
+  // 계기판 글자 (js/ui/hud3d.js dashState: 속도 = 차 속력 m/s × 3.6 반올림, 랩 = 잠금 '출발 대기' / 결승선 전 / 완료 랩 + 1,
+  // 후진 = 차 앞 방향 속도가 뒤쪽, 정지·자동 가속 = 화면 상태). T-Cam·콕핏에서 보인다 (확인용 카메라에서는 숨김). 바뀐 칸만 고친다
+  const dashText = { speed: '', lap: '', rev: null, paused: null, auto: null, flags: null, shown: null, view: null };
   function updateDash() {
-    const shown = !!scene && scene.view === 'cockpit';
+    const shown = !!scene && showsHud(scene.view);
     if (shown !== dashText.shown) { dash.hidden = !shown; dashText.shown = shown; }
     if (!shown) return;
-    const v = drive.view();
-    const speed = String(Math.round(Math.abs(v.speed) * 3.6));
-    const lap = v.started ? `랩 ${v.lap + 1}` : '출발 전';
-    const rev = v.forward < -0.05;
-    if (speed !== dashText.speed) { dashSpeed.textContent = speed; dashText.speed = speed; }
-    if (lap !== dashText.lap) { dashLap.textContent = lap; dashText.lap = lap; }
-    if (rev !== dashText.rev) { dashRev.hidden = !rev; dashText.rev = rev; }
+    if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
+    const d = dashState(drive.view(), { locked: drive.session.locked, paused, autoAccel });
+    if (d.speed !== dashText.speed) { dashSpeed.textContent = d.speed; dashText.speed = d.speed; }
+    if (d.lap !== dashText.lap) { dashLap.textContent = d.lap; dashText.lap = d.lap; }
+    if (d.rev !== dashText.rev) { dashRev.hidden = !d.rev; dashText.rev = d.rev; }
+    if (d.paused !== dashText.paused) { dashPause.hidden = !d.paused; dashText.paused = d.paused; }
+    if (d.auto !== dashText.auto) { dashAuto.hidden = !d.auto; dashText.auto = d.auto; }
+    const flags = d.paused || d.auto; // 정지·자동 줄은 켜진 것이 있을 때만 자리를 차지한다
+    if (flags !== dashText.flags) { dash.toggleAttribute('data-flags', flags); dashText.flags = flags; }
   }
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
@@ -333,6 +342,7 @@ export async function startView3d() {
       autoBtn.textContent = `자동 가속 ${autoAccel ? '켬' : '끔'}`;
       autoBtn.setAttribute('aria-pressed', String(autoAccel));
       refreshInput();
+      if (scene) updateDash();
     });
     autoBtn.setAttribute('aria-pressed', 'false');
     pauseBtn.setAttribute('aria-pressed', 'false');
@@ -398,7 +408,7 @@ export async function startView3d() {
       const v = scene.views;
       scene.setView(v[(v.indexOf(scene.view) + 1) % v.length]);
       label();
-      if (drive) labelViews();
+      if (drive) { labelViews(); updateDash(); }
       stats = scene.stats();
       renderInfo();
     });
