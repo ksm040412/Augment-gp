@@ -220,7 +220,8 @@ test('진단창 문구', () => {
 test('그리기·물리 분리: 모형 차는 장면에서만, js/sim 은 성능 도구를 모른다', () => {
   const scene = read('../js/render/3d/harbor-scene.js'), view = read('../js/ui/view3d.js');
   assert.match(scene, /mock = null/);
-  assert.match(view, /mock: DRIVE && PERF\.mock > 1 \? mockSlots\(PERF\.mock\) : null/);
+  assert.match(view, /mock: DRIVE && MOCK_COUNT > 1 \? mockSlots\(MOCK_COUNT\) : null/);
+  assert.match(view, /const MOCK_COUNT = RACE \? 1 : PERF\.mock;/); // 2-2c: 8대 경기에서는 모형 차를 그리지 않는다 (실제 AI 와 중복 표시 방지)
   assert.match(view, /const MAX_DPR = PERF\.dpr;/);
   assert.match(view, /perfRec\.frame\(now, active\)/);
   assert.match(view, /function syncPerf\(\) \{ if \(perfRec\) perfRec\.setExcluded\(performance\.now\(\), paused \|\| portrait \|\| inputBlocked\(\)\); \}/);

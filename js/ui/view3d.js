@@ -3,21 +3,25 @@
 // - ?view=3d&scene=straight → 3D-0 호환성 시험 (직선 240m, 차 1대) — 기존 시험 장면을 그대로 보존
 // - &cam=overview|straight|left|right|tour|tcam → 하버 링 시작 카메라 (검사·스크린샷용, tcam = 3D-2 기본 T-Cam, 차는 표시용 순회)
 // - ?view=3d&drive=1&cam=cockpit → 3D-3a: 실제 주행을 콕핏 시점으로 바로 시작 (검사·확인용). 주행 중 C 키·시점 버튼으로 T-Cam ↔ 콕핏
+// - ?view=3d&race=1         → 2-2c: 3D 8대 경기. 플레이어(car-0, 8번 칸)와 실제 AI 7대가 2D 경기와 같은 경기 계산(race.js)·출발 신호·팀 계수
+//                             (&round=1~10&diff=easy|normal|hard, 기본 1전·보통)로 달린다. &cam=cockpit·&perf=1·&dpr 함께 쓸 수 있다. 모형 차(&mock)는 쓰지 않는다
 // - ?view=3d&drive=1        → 3D-2 두 번째 작업: T-Cam 차를 실제 플레이어 주행(차량 ID car-0, 60Hz 물리, 키보드·터치)과 연결.
 //                             2D 단독 주행(?solo=1)과 같은 세션·입력 부품을 쓴다. 출발 신호·경쟁 차량 없음 (2-1b 신호의 3D 재확인은 뒤 작업)
 // 순서: WebGL 2 확인 → (되면) Three.js 장면 파일(+ 코스 자료) 불러오기 → 장면 만들기 → 그리기 반복.
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
-import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL } from '../version.js';
+import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_RACE_LABEL } from '../version.js';
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
+import { createRaceLoop } from '../sim/race-loop.js';
+import { parseRaceSetup, racePaces, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
 import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
-import { showsHud, dashState } from './hud3d.js';
+import { showsHud, dashState, lightsState } from './hud3d.js';
 import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
@@ -26,12 +30,19 @@ const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간
 const TRACK_ID = 'harbor-ring'; // js/main.js 와 같은 코스
 const PARAMS = new URLSearchParams(location.search);
 const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
-const DRIVE = SCENE === 'harbor' && PARAMS.get('drive') === '1'; // 실제 주행 모드
-const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
+const RACE = SCENE === 'harbor' && PARAMS.get('race') === '1'; // 2-2c 8대 경기 (실제 주행 모드의 한 갈래)
+const DRIVE = SCENE === 'harbor' && (PARAMS.get('drive') === '1' || RACE); // 실제 주행 모드
+const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : RACE ? VIEW3D_RACE_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
+// 2-2c 경기 설정: 2D 경기(js/main.js)와 같은 읽기·같은 계수 (팀 계수 변경 없음)
+const RACE_SETUP = RACE ? parseRaceSetup(PARAMS) : null;
+const RACE_PACES = RACE ? racePaces(RACE_SETUP) : null;
 const PLAYER_CAR = 'car-0';     // js/main.js 와 같은 플레이어 차량 ID
 // 3D-4 성능 검증 (PRD 14·15쪽, 주소로만 켠다. 기본 화면은 그대로):
 // &mock=8 = 모형 차를 더해 8대 예비 측정(실제 주행에서만, 그림만) · &perf=1 = 주행 시작 뒤 60초 FPS 기록·판정 · &dpr=1|1.5|2 = 해상도 상한(저사양 시험)
 const PERF = perfOptions(PARAMS);
+// 경기 모드에서는 모형 차를 쓰지 않는다 (실제 AI 7대와 같은 자리에 겹쳐 그리지 않게). 주소에 &mock 이 있어도 무시하고 진단창에 적는다
+const MOCK_IGNORED = RACE && PERF.mock > 1;
+const MOCK_COUNT = RACE ? 1 : PERF.mock;
 const MAX_DPR = PERF.dpr;       // 렌더링 해상도 상한 (제안: 기본 1.5, 저사양 시험은 &dpr=1)
 
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
@@ -112,17 +123,23 @@ export async function startView3d() {
   // 간단한 계기판 (임시, 3D-3b 콕핏 → 3D-3c T-Cam 에도): 기존 물리 상태(속도·랩·뒤로 움직임)와 화면 상태(정지·자동 가속)를 읽어 보여 주기만 한다.
   // 기어·RPM 처럼 물리에 없는 값은 없다. 글자 계산은 js/ui/hud3d.js. 화면 아래 가운데(원래 내 차 몸체가 가리던 자리)에 둔다. 글자만 바뀔 때 고친다
   const dashSpeed = el('span', { className: 'speed', textContent: '0' });
+  const dashPos = el('span', { className: 'pos', textContent: '', hidden: true }); // 2-2c 경기 순위 칸 (경기 모드만)
   const dashLap = el('span', { className: 'lap', textContent: '' });
   const dashRev = el('span', { className: 'rev', textContent: '후진', hidden: true });
   const dashPause = el('span', { className: 'flag pause', textContent: '정지', hidden: true });
   const dashAuto = el('span', { className: 'flag auto', textContent: '자동', hidden: true });
   const dash = el('div', { id: 'view3d-dash', hidden: true },
-    el('div', { className: 'row' }, dashSpeed, el('span', { className: 'unit', textContent: 'km/h' })), el('div', { className: 'row small' }, dashLap, dashRev),
+    el('div', { className: 'row' }, dashSpeed, el('span', { className: 'unit', textContent: 'km/h' })), el('div', { className: 'row small' }, dashPos, dashLap, dashRev),
     el('div', { className: 'row flags' }, dashPause, dashAuto));
   dash.setAttribute('aria-hidden', 'true'); // 매 프레임 바뀌는 숫자라 화면 읽기가 계속 읽지 않게 한다 (진단 요약에 같은 정보가 있다)
+  // 2-2c 출발 신호 (경기 모드만): 불 5개, 신호 중에만 보이고 출발하면 숨긴다. 화면 위 가운데(하늘 자리). 손가락을 가로채지 않는다
+  const lightDots = Array.from({ length: 5 }, () => el('span', { className: 'dot' }));
+  const lightsBox = el('div', { id: 'view3d-lights', hidden: true }, ...lightDots);
+  lightsBox.setAttribute('aria-hidden', 'true');
   const pads = DRIVE ? document.getElementById('pads') : null;
   if (DRIVE) {
     root.append(el('div', { id: 'view3d-drive' }, viewBtn, pauseBtn, recoverBtn, autoBtn), dash, rotateNote);
+    if (RACE) root.append(lightsBox);
     if (pads) root.append(pads);
   }
   document.body.append(root);
@@ -155,10 +172,20 @@ export async function startView3d() {
       lapTimes: [...drive.session.lapTimes], reverseHold: drive.session.car.reverseHold,
       input: { ...input }, frameInput: drive.lastFrame ? { steer: drive.lastFrame.steer, throttle: drive.lastFrame.throttle, brake: drive.lastFrame.brake } : null,
       locked: !!drive.session.locked,
-      dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
+      race: RACE ? raceSnapshot() : null,
+      dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, pos: dashPos.hidden ? null : dashPos.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
       autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
+  }
+  // 2-2c 경기 상태 (검사·진단용, 읽기만): 신호·순위·완주, 경기 설정·계수, 다른 차 7대의 계산 자세와 그린 자세
+  function raceSnapshot() {
+    const r = drive.raceInfo();
+    const drawn = scene && scene.stats ? scene.stats().rivals : null;
+    return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
+      cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
+        dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface })),
+      drawn: drawn ? drawn.list : null };
   }
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
@@ -238,7 +265,8 @@ export async function startView3d() {
       `화면: ${window.innerWidth}×${window.innerHeight} (CSS px)`,
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
-      ...(DRIVE && (PERF.mock > 1 || perfRec) ? [`성능 시험: 차 ${s.mock ? s.mock.count + 1 : 1}대${PERF.mock > 1 ? ' (모형 포함, 그림만)' : ''} · 해상도 상한 ${MAX_DPR}`] : []),
+      ...(DRIVE && (MOCK_COUNT > 1 || perfRec || RACE) ? [`성능 시험: 차 ${RACE ? `${1 + (s.rivals ? s.rivals.count : 0)}대 (실제 AI ${s.rivals ? s.rivals.count : 0}대)` : `${s.mock ? s.mock.count + 1 : 1}대${MOCK_COUNT > 1 ? ' (모형 포함, 그림만)' : ''}`} · 해상도 상한 ${MAX_DPR}${MOCK_IGNORED ? ' · 경기 모드라 모형 차(&mock) 무시' : ''}`] : []),
+      ...(RACE && drive ? (() => { const r = drive.raceInfo(); return [`경기: ${setupLine(RACE_SETUP, RACE_PACES)}`, `순위: ${r.finished ? `완주 ${r.position}위` : `${r.position}위/${r.cars}`} · 완주 ${r.finishOrder.length}대 · 순번 ${r.tick}`]; })() : []),
       ...(perfRec ? [perfLine(perfRec.result())] : []),
       ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
       // 진단창 랩 = 완료한 랩 수('완료 0랩'). 계기판의 '랩 N'은 지금 달리는 랩이라 글자를 달리한다 (Codex v0.2.23 검토 P3)
@@ -299,13 +327,17 @@ export async function startView3d() {
   let camLabel = null;
   // 계기판 글자 (js/ui/hud3d.js dashState: 속도 = 차 속력 m/s × 3.6 반올림, 랩 = 잠금 '출발 대기' / 결승선 전 / 완료 랩 + 1,
   // 후진 = 차 앞 방향 속도가 뒤쪽, 정지·자동 가속 = 화면 상태). T-Cam·콕핏에서 보인다 (확인용 카메라에서는 숨김). 바뀐 칸만 고친다
-  const dashText = { speed: '', lap: '', rev: null, paused: null, auto: null, flags: null, shown: null, view: null };
+  const dashText = { speed: '', pos: undefined, lap: '', rev: null, paused: null, auto: null, flags: null, shown: null, view: null };
   function updateDash() {
     const shown = !!scene && showsHud(scene.view);
     if (shown !== dashText.shown) { dash.hidden = !shown; dashText.shown = shown; }
+    const raceNow = RACE ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
+    if (RACE) updateLights(raceNow);
     if (!shown) return;
     if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
-    const d = dashState(drive.view(), { locked: drive.session.locked, paused, autoAccel });
+    const d = dashState(drive.view(), { locked: drive.session.locked, paused, autoAccel, race: raceNow });
+    const pos = d.pos ?? null;
+    if (pos !== dashText.pos) { dashPos.hidden = pos === null; dashPos.textContent = pos || ''; dashText.pos = pos; }
     if (d.speed !== dashText.speed) { dashSpeed.textContent = d.speed; dashText.speed = d.speed; }
     if (d.lap !== dashText.lap) { dashLap.textContent = d.lap; dashText.lap = d.lap; }
     if (d.rev !== dashText.rev) { dashRev.hidden = !d.rev; dashText.rev = d.rev; }
@@ -313,6 +345,16 @@ export async function startView3d() {
     if (d.auto !== dashText.auto) { dashAuto.hidden = !d.auto; dashText.auto = d.auto; }
     const flags = d.paused || d.auto; // 정지·자동 줄은 켜진 것이 있을 때만 자리를 차지한다
     if (flags !== dashText.flags) { dash.toggleAttribute('data-flags', flags); dashText.flags = flags; }
+  }
+  // 2-2c 출발 신호: 경기 계산의 신호 상태(lightsAt)만 읽어 불 개수를 맞춘다. 바뀔 때만 고친다
+  let litShown = -1;
+  function updateLights(r) {
+    const L = lightsState(r);
+    const lit = L.shown ? L.lit : -1;
+    if (lit === litShown) return;
+    litShown = lit;
+    lightsBox.hidden = !L.shown;
+    lightDots.forEach((d, k) => d.classList.toggle('on', k < L.lit));
   }
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
@@ -399,14 +441,16 @@ export async function startView3d() {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null;
   if (DRIVE) {
-    drive = createDriveLoop(track, { carId: PLAYER_CAR });
+    drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES }) : createDriveLoop(track, { carId: PLAYER_CAR });
     ({ lerpPose } = await import('../render/3d/tcam.js'));
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     setupDriveInput();
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && PERF.mock > 1 ? mockSlots(PERF.mock) : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
+        // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
+        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a) })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
         player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
           steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); }, info: driveInfo } : null });
   } catch (e) {

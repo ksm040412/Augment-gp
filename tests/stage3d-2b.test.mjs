@@ -138,7 +138,9 @@ test('[3D-2b] 경기 계산 규칙: drive-loop 는 DOM·실제 시각·난수를
 
 test('[3D-2b] 주행 모드 화면 흐름: ?view=3d&drive=1 만 실제 주행, 기본 T-Cam·차량 ID car-0, 입력 부품은 2D 와 같음', () => {
   const v = read('js/ui/view3d.js');
-  assert.match(v, /const DRIVE = SCENE === 'harbor' && PARAMS\.get\('drive'\) === '1'/);
+  assert.match(v, /const DRIVE = SCENE === 'harbor' && \(PARAMS\.get\('drive'\) === '1' \|\| RACE\)/); // 2-2c: &race=1 도 실제 주행(8대 경기)
+  assert.match(v, /const RACE = SCENE === 'harbor' && PARAMS\.get\('race'\) === '1'/);
+  assert.match(v, /drive = RACE \? createRaceLoop\(track, \{ carId: PLAYER_CAR, paces: RACE_PACES \}\) : createDriveLoop\(track, \{ carId: PLAYER_CAR \}\)/); // ?view=3d&drive=1 은 그대로 단독 세션
   assert.match(v, /const PLAYER_CAR = 'car-0'/);
   assert.match(read('js/main.js'), /'car-0'/);
   for (const name of ['createPointerTracker', 'createKeyState', 'combineInputs', 'applyAutoAccel', 'bindTouchButtons', 'bindKeyboard', 'bindSafetyClear', 'blockPageGestures']) assert.ok(v.includes(`${name}(`), name);
