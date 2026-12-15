@@ -77,8 +77,9 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
       isPlayer: id === PLAYER_ID,
       session: createSession(track, { carParams, carId: id, start }),
       driver: null,
-      // 출발 칸에서 결승선까지 거리(m). 경기 진행 거리 = 세션 진행 거리 − 이 값 (결승선 = 0)
-      startBehind: deltaS(track, start.s, 0),
+      // 출발 위치에서 결승선까지 거리(m). 출발 칸 이름 거리(start.s)가 아니라 실제 차 위치를 중심선에 투영한 거리(세션 s)로 잰다.
+      // 옆으로 2.5m 비켜 선 곳은 곡선에서 투영 위치가 조금 달라진다 (Codex v0.2.29 검토 P2). 결승선을 넘기 전 순위에만 쓴다.
+      startBehind: 0,
       // 완주 (2-1c): 정해진 랩을 마친 순간 기록하고 다시 바꾸지 않는다
       finished: false,
       finishTime: null,   // 결승선을 넘은 경기 시각(초, 계산 안에서 보간한 값 = 세션 랩 시작 시각과 같은 방식)
@@ -98,6 +99,7 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
     laps,                                   // 완주 랩 수
     finishOrder: [],                        // 완주한 차 ID (완주 순서, 한 번 들어가면 바뀌지 않음)
   };
+  for (const c of cars) c.startBehind = deltaS(track, c.session.s, 0);
   for (const c of cars) c.session.locked = lockedAt(race, 1);
   for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
   return race;
@@ -181,13 +183,18 @@ function recordFinishes(race, tick) {
 }
 
 // 유효 코스 진행 거리(m, 결승선 = 0, 출발 칸은 음수). 2-1c 순위에 쓴다.
-// 세션 진행 거리(dist: 앞으로 +, 뒤로 −, 복구하면 되돌아감)를 쓰되,
-// 아직 지나지 않은 다음 체크포인트보다 앞으로는 세지 않는다 → 체크포인트를 건너뛴 거리는 순위에 들어가지 않는다.
+//   아직 결승선을 넘지 않은 차(체크포인트를 하나도 안 지남): 실제 투영 위치 기준 결승선까지 남은 거리의 음수. 결승선(0)을 넘는 만큼은 세지 않는다.
+//   결승선을 넘은 뒤: 완료 랩 × 코스 길이 + 마지막으로 지난 체크포인트 위치 + 그 체크포인트를 지난 뒤 진행 거리.
+//     기준점(anchorDist)은 세션이 체크포인트를 지난 순간(보간)의 진행 거리라서 차마다 출발 위치 차이가 남지 않는다 (Codex v0.2.29 P2).
+//     아직 지나지 않은 다음 체크포인트보다 앞으로는 세지 않는다 → 체크포인트를 건너뛴 거리는 순위에 들어가지 않는다.
+//     후진·역주행·복구로 기준점보다 뒤로 가면 그만큼 줄어든다.
 export function validProgress(race, entry) {
   const { track } = race;
   const s = entry.session;
-  const cap = s.anchorDist + deltaS(track, s.anchorS, track.checkpoints[s.nextCp]);
-  return Math.min(s.dist, cap) - entry.startBehind;
+  if (s.lastCp < 0) return Math.min(s.dist - entry.startBehind, 0);
+  const cps = track.checkpoints;
+  const gap = deltaS(track, cps[s.lastCp], cps[s.nextCp]);
+  return s.lap * track.length + cps[s.lastCp] + Math.min(s.dist - s.anchorDist, gap);
 }
 
 // 순위 (PRD 2쪽 '랩과 순위 판정'):
