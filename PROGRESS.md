@@ -42,7 +42,7 @@
   - `npm test` → 251개 중 251개 통과
   - `npm run check:prd` → 모두 통과
   - `node tools/measure.mjs` → 40.21 / 38.54 / 38.53초 (전과 같음)
-  - 브라우저 10개 파일 순차 → SUITE_RESULT
+  - 브라우저 10개 파일 순차 (`npm run test:browser`와 같은 파일) → 684개 중 684개 통과 (browser 38 / drive 79 / race 43 / view3d 42 / mobile3d 123 / mobile2d 94 / harbor3d 106 / tcam3d 55 / drive3d 33 / drive3d-lost 71). 코드 커밋 `56c23b1`에서 실행, 그 뒤 변경은 문서뿐
 - **미검증 (통과로 쓰지 않음):** iPad Safari에서의 실제 화면 손실(메모리 부족·다른 앱 전환)과 복구 동작, 실기기 작은 화면 배치. 화면 손실은 `WEBGL_lose_context` 흉내이고, 이 환경 WebGL은 SwiftShader다.
 - **다음 작업:** Codex 재검토 → 사용자 승인 뒤 3D-2 다음 세부 작업.
 
