@@ -232,7 +232,8 @@ export async function startView3d() {
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
       ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
-      ...(drive ? (() => { const d = driveInfo(); return [`주행: ${d.carId} · ${Math.round(d.speed * 3.6)} km/h · 랩 ${d.lap} · 복구 ${d.recoveries} · 자동 가속 ${d.autoAccel ? '켬' : '끔'}${d.paused ? ' · 정지' : ''}`]; })() : []),
+      // 진단창 랩 = 완료한 랩 수('완료 0랩'). 계기판의 '랩 N'은 지금 달리는 랩이라 글자를 달리한다 (Codex v0.2.23 검토 P3)
+      ...(drive ? (() => { const d = driveInfo(); return [`주행: ${d.carId} · ${Math.round(d.speed * 3.6)} km/h · 완료 ${d.lap}랩 · 복구 ${d.recoveries} · 자동 가속 ${d.autoAccel ? '켬' : '끔'}${d.paused ? ' · 정지' : ''}`]; })() : []),
       `첫 화면: ${st.firstFrameMs === null ? '미확인' : `${Math.round(st.firstFrameMs)} ms`} (Three.js 불러오기 ${st.threeLoadMs === null ? '미확인' : `${Math.round(st.threeLoadMs)} ms`})`,
     ].join('\n');
   }

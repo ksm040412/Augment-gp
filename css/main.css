@@ -144,7 +144,9 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 }
 /* 3D-3b 콕핏 간단한 계기판 (임시, 제안): 화면 아래 가운데 = 원래 내 차 운전석 테두리·핸들이 있는 자리(도로를 가리지 않음).
    좌우 조작 버튼 사이에 들어가는 폭, 손가락 입력을 막지 않는다(pointer-events: none). 콕핏에서만 보인다 */
-#view3d-dash { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom));
+/* 3D-3c 보완 (Codex v0.2.23 검토 P2): 가운데 = 화면 가운데가 아니라 좌우 조작 버튼 여백(#pads, max(20px, 안전 영역)) 사이의 가운데.
+   왼쪽·오른쪽 안전 영역이 다른 가로 화면(노치 한쪽 44px 등)에서도 양쪽 버튼과의 여유가 같다. 양쪽이 같으면 50% 그대로 */
+#view3d-dash { position: fixed; left: calc(50% + (max(20px, env(safe-area-inset-left)) - max(20px, env(safe-area-inset-right))) / 2); transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom));
   min-width: 96px; padding: 3px 12px 5px; border-radius: 10px; text-align: center; pointer-events: none;
   color: #f4f7fa; background: rgba(8, 12, 18, 0.78); border: 1px solid rgba(255, 255, 255, 0.18);
   font-variant-numeric: tabular-nums; line-height: 1.1; }

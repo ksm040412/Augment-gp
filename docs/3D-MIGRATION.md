@@ -961,3 +961,8 @@
 | 전환 전후 물리 상태가 같음 | 통과 (30·60FPS 재생 중 전환, Node 기준과 같음) | — |
 
 - 한계: 이 환경 WebGL은 SwiftShader, 터치는 CDP 흉내다. 안전 영역이 있는 실제 아이폰 가로 화면, iPad·사지방 PC의 FPS는 **미검증**이다.
+
+## 23. 3D-3c 보완: 비대칭 안전 영역 계기판 위치·진단창 랩 표시 (2026-12-15, v0.2.24)
+- Codex v0.2.23 검토 P2: 계기판은 화면 정가운데가 아니라 **좌우 안전 여백 사이 가운데**에 둔다: `left: calc(50% + (max(20px, env(safe-area-inset-left)) - max(20px, env(safe-area-inset-right))) / 2)` + `translateX(-50%)`. 좌우 여백이 같으면 기존과 같은 자리다. 버튼 크기 식(22절)·높이·물리는 그대로다.
+- P3: 진단창은 완료 랩 수를 '완료 N랩'으로 쓴다(계기판 '랩 N'은 지금 도는 랩).
+- 검사: `tests/stage3d-3c.test.mjs`(식 계산), `tests/hud3d-3c-safearea.check.mjs`(480·534·568px × 안전 영역 3종 × 두 시점, 일반 화면 위치, 결승선 전후 표시). 결과는 PROGRESS.md.
