@@ -12,6 +12,7 @@ import {
 } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createTestDriver } from './helpers/driver.mjs';
+import { headline } from '../js/render/drive-hud.js';
 
 const DATA = JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8'));
 const track = buildTrack(DATA.tracks['harbor-ring']);
@@ -198,4 +199,17 @@ test('[2-1c] 순위 계산은 경기 상태를 바꾸지 않는다 (읽기 전�
   const snap = JSON.stringify(r.cars.map((c) => ({ ...c, driver: null, session: { ...c.session, track: null } })));
   for (let k = 0; k < 5; k++) { raceStandings(r); raceView(r); validProgress(r, r.cars[k]); }
   assert.equal(JSON.stringify(r.cars.map((c) => ({ ...c, driver: null, session: { ...c.session, track: null } }))), snap);
+});
+
+// ===== 화면 문구 (js/render/drive-hud.js headline, 그리기 없이 문구만)
+test('[2-1c] 위쪽 첫 줄: 출발 대기·주행 중·마지막 랩·완주, 단독 주행은 기존 문구', () => {
+  const R = (o) => ({ race: { waiting: false, slot: 8, cars: 8, position: 8, laps: 10, finished: false, ...o } });
+  assert.equal(headline({ lap: 0, started: false, ...R({ waiting: true }) }), '출발 대기 · 8번 칸 · 8위');
+  assert.equal(headline({ lap: 0, started: false, ...R({}) }), '8위/8 · 랩 1/10', '결승선 전에도 랩 1/10');
+  assert.equal(headline({ lap: 3, started: true, ...R({ position: 2 }) }), '2위/8 · 랩 4/10');
+  assert.equal(headline({ lap: 9, started: true, ...R({ position: 1 }) }), '1위/8 · 랩 10/10');
+  assert.equal(headline({ lap: 10, started: true, ...R({ position: 3, finished: true }) }), '완주 3위 · 10랩');
+  assert.equal(headline({ lap: 12, started: true, ...R({ position: 1 }) }), '1위/8 · 랩 10/10', '랩 표시는 10을 넘지 않음');
+  assert.equal(headline({ lap: 0, started: false }), '출발 전: 결승선을 넘으면 1랩 시작');
+  assert.equal(headline({ lap: 2, started: true }), '랩 3');
 });

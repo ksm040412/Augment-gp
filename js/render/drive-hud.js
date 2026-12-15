@@ -19,7 +19,8 @@ export function drawDriveHud(ctx, width, height, v) {
   ctx.fillRect(12, 12, 250, boxH);
   ctx.fillStyle = '#e8eef4';
   ctx.font = 'bold 18px system-ui, sans-serif';
-  ctx.fillText(v.race && v.race.waiting ? `출발 대기 · ${v.race.slot}번 칸` : v.started ? `랩 ${v.lap + 1}` : '출발 전: 결승선을 넘으면 1랩 시작', 24, 22);
+  const title = headline(v);
+  ctx.fillText(title, 24, 22, 226);
   ctx.font = '15px ui-monospace, Menlo, monospace';
   ctx.fillText(`현재 ${fmtTime(v.started ? v.lapTime : null)}`, 24, 50);
   ctx.fillText(`직전 ${fmtTime(v.lastLap)}`, 24, 72);
@@ -34,7 +35,7 @@ export function drawDriveHud(ctx, width, height, v) {
     ctx.fillText(text, 24, 120, 230);
     const w = Math.min(230, ctx.measureText(text).width);
     ctx.textAlign = 'left';
-    return drawCenter(ctx, width, height, v, { box: { x: 12, y: 12, w: 250, h: boxH }, info: { x: 24, y: 120, w, h: 13 }, compact, low });
+    return drawCenter(ctx, width, height, v, { box: { x: 12, y: 12, w: 250, h: boxH }, info: { x: 24, y: 120, w, h: 13 }, compact, low, title });
   }
   const y0 = compact ? 164 : 132, dy = compact ? 13 : 18;
   // 작은 화면: 오른쪽 조작 버튼 묶음(css #pads: 여백 20 + 96×2 + 간격 14 = 226px) 왼쪽 8px 앞에서 글자를 끝낸다 (넘치면 글자 폭을 줄임)
@@ -51,7 +52,20 @@ export function drawDriveHud(ctx, width, height, v) {
     const t = v.tuning;
     line(`카메라 ${v.camera} · 감도 ${t.steerSensitivity.toFixed(1)}× · 제동 ${Math.round(t.brakeScale * 100)}% · 그립 ${Math.round(t.gripScale * 100)}% · 자동 가속 ${v.autoAccel ? '켬' : '끔'}`, 1);
   }
-  return drawCenter(ctx, width, height, v, { box: { x: 12, y: 12, w: 250, h: boxH }, info: { x: 14, y: y0, w: infoW, h: 2 * dy + (compact ? 13 : 14) }, compact, low });
+  return drawCenter(ctx, width, height, v, { box: { x: 12, y: 12, w: 250, h: boxH }, info: { x: 14, y: y0, w: infoW, h: 2 * dy + (compact ? 13 : 14) }, compact, low, title });
+}
+
+// 기록 상자 첫 줄 (PRD 7쪽 '주행: 상단에 순위·랩').
+//   경기(2-1c): 출발 대기 = 칸 번호와 지금 순위, 주행 중 = 'N위/8 · 랩 L/10', 완주 = '완주 N위 · 10랩'
+//   단독 주행(1단계): 기존 문구 그대로
+export function headline(v) {
+  const r = v.race;
+  if (r) {
+    if (r.finished) return `완주 ${r.position}위 · ${r.laps}랩`;
+    if (r.waiting) return `출발 대기 · ${r.slot}번 칸 · ${r.position}위`;
+    return `${r.position}위/${r.cars} · 랩 ${Math.min(v.lap + 1, r.laps)}/${r.laps}`;
+  }
+  return v.started ? `랩 ${v.lap + 1}` : '출발 전: 결승선을 넘으면 1랩 시작';
 }
 
 // 속도·잔디·헤어핀·일시정지 안내 (화면 크기와 상관없이 같은 자리)
