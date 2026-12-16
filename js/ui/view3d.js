@@ -18,6 +18,7 @@ import { createRaceLoop } from '../sim/race-loop.js';
 import { parseRaceSetup, racePaces, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
+import { bindTapButton } from '../input/tap-button.js';
 import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
@@ -401,7 +402,7 @@ export async function startView3d() {
     });
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
-    pauseBtn.addEventListener('click', togglePause);
+    bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
     recoverBtn.addEventListener('click', requestRecover);
     autoBtn.addEventListener('click', () => {
       autoAccel = !autoAccel;

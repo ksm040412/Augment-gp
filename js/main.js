@@ -8,6 +8,7 @@ import { createPointerTracker } from './input/pointer-tracker.js';
 import { createKeyState } from './input/key-state.js';
 import { combineInputs, applyAutoAccel } from './input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from './input/dom-bindings.js';
+import { bindTapButton } from './input/tap-button.js';
 import { createFixedClock, createFrameTimer } from './sim/clock.js';
 import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
@@ -279,7 +280,7 @@ touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => touchTest.handle
 bindKeyboard(keys, refreshInput, togglePause);
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && isGameKey(e)) requestRecover(); }); // 복구 키 (제안)
 bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer.show() });
-pauseBtn.addEventListener('click', togglePause);
+bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
 resetBtn.addEventListener('click', () => touchTest.reset());
 recoverBtn.addEventListener('click', requestRecover);
 cameraBtn.addEventListener('click', toggleCamera);
