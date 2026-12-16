@@ -13,6 +13,8 @@ import { createAiDriver } from './ai.js';
 
 const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
 const poseOfCar = (c) => ({ x: c.x, y: c.y, heading: c.heading });
+// 2-3a: 충돌 대상이 아닌 차 (복구 고스트·완주) — 그리기용 표시
+const noContact = (c) => !!(c.ghost || c.finished);
 // 그리기 전용 (2-2d 바퀴 굴림): 한 계산 동안 차 앞 방향으로 움직인 거리 (m, 후진이면 음수). drive-loop.js 와 같다
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
@@ -75,9 +77,10 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
     hide() { timer.hide(); freeze(); },
     show() { timer.show(); freeze(); },
     // 내 차 그리기용 (drive-loop.js 와 같은 모양)
-    poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll }; },
-    // 다른 차 7대 그리기용: [{ id, slot, prev, cur, prevSteer, curSteer, prevRoll, curRoll }] (출발 칸 순서). alpha 는 poses().alpha 와 같다
-    others() { return race.cars.filter((c) => c.id !== carId).map((c) => { const q = poses.get(c.id); return { id: c.id, slot: c.slot, prev: q.prev, cur: q.cur, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll }; }); },
+    // ghost (2-3a): 지금 다른 차와 충돌하지 않는 차인가 (복구 고스트 또는 완주). 그리기 쪽은 반투명으로만 보여 준다
+    poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll, ghost: noContact(entry) }; },
+    // 다른 차 7대 그리기용: [{ id, slot, prev, cur, prevSteer, curSteer, prevRoll, curRoll, ghost }] (출발 칸 순서). alpha 는 poses().alpha 와 같다
+    others() { return race.cars.filter((c) => c.id !== carId).map((c) => { const q = poses.get(c.id); return { id: c.id, slot: c.slot, prev: q.prev, cur: q.cur, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll, ghost: noContact(c) }; }); },
     view() { return sessionView(session); },
     // 경기 상태 (읽기만): 신호·순위·랩·완주
     raceInfo() {

@@ -64,7 +64,7 @@ test('[2-1c] 출발 전·신호 중 순위 = 출발 칸 순서 (플레이어 8�
 });
 
 test('[2-1c] 플레이어가 정지 차량을 지날 때마다 순위가 하나씩 오른다 (8→1), 순위는 항상 1~8 하나씩', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, autoDriver(r, PLAYER_ID));
   const seen = [];
   for (let t = 1; t <= GO + 900; t++) {
@@ -80,7 +80,7 @@ test('[2-1c] 플레이어가 정지 차량을 지날 때마다 순위가 하나�
 });
 
 test('[2-1c] 10랩 완주: 랩 10개, 완주 시각 = 마지막 선을 넘은 보간 시각, 그 뒤로는 순위·완주 기록이 바뀌지 않는다', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, autoDriver(r, PLAYER_ID));
   const me = r.byId[PLAYER_ID];
   let firstLapStart = null;
@@ -141,7 +141,7 @@ test('[2-1c] 같은 계산에서 두 대가 넘으면 선을 넘은 보간 시�
 });
 
 test('[2-1c] 출발 직후·선 위 왕복은 랩이 아니다: 결승선을 넘고 후진으로 되돌아갔다가 다시 넘어도 랩 0, 진행 거리는 줄었다 늘어남', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   const h = createHumanDriver(PLAYER_ID);
   setDriver(r, PLAYER_ID, h);
   const me = r.byId[PLAYER_ID];
@@ -171,7 +171,7 @@ test('[2-1c] 출발 직후·선 위 왕복은 랩이 아니다: 결승선을 넘
 });
 
 test('[2-1c] 유효 진행 거리는 아직 지나지 않은 다음 체크포인트를 넘지 않는다 (건너뛴 거리는 순위에 안 들어감)', () => {
-  const r = createRace(track, { startLights: false });
+  const r = createRace(track, { contacts: false, startLights: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, autoDriver(r, PLAYER_ID));
   const me = r.byId[PLAYER_ID];
   for (let t = 1; t <= 600; t++) stepRace(r);
@@ -185,7 +185,7 @@ test('[2-1c] 유효 진행 거리는 아직 지나지 않은 다음 체크포인
 
 test('[2-1c] 같은 입력이면 같은 순위·완주 기록 (재현)', () => {
   const run = () => {
-    const r = createRace(track, { laps: 1 });
+    const r = createRace(track, { contacts: false, laps: 1 }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
     for (const id of [PLAYER_ID, RIVAL_IDS[2], RIVAL_IDS[5]]) setDriver(r, id, autoDriver(r, id));
     for (let t = 1; t <= GO + 60 * 70; t++) stepRace(r);
     return JSON.stringify({ v: raceView(r), st: raceStandings(r), f: r.finishOrder });
@@ -220,7 +220,7 @@ test('[2-1c] 위쪽 첫 줄: 출발 대기·주행 중·마지막 랩·완주, �
 // ===== Codex v0.2.29 검토 P2: 출발 칸 이름 거리(start.s)와 실제 차 위치를 중심선에 투영한 거리의 차이가 순위에 남던 문제
 // 재현: 7번 칸 차와 플레이어를 검사용 자동 운전, 7번 칸 차만 가속을 6틱 늦춤 → 1232틱에서 두 차가 약 12cm 차이로 나란히
 function nearRace() {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, autoDriver(r, PLAYER_ID));
   const id7 = r.cars[6].id;
   let seq = 0;
@@ -323,7 +323,7 @@ test('[2-1c 보완 P2] 복구하면 마지막 체크포인트 15m 뒤로 진행 
 
 // ===== Codex v0.2.30 검토 (경미): 첫 결승선 통과 전에 복구하면 출발 위치 투영 거리와 복구 기준 위치가 달라 약 12cm 순위 오차
 test('[2-1c 보완 v0.2.30] Codex 재현: 첫 결승선 전 복구(401틱) 뒤 540틱, 1.4cm 앞선 플레이어가 7번 칸 차보다 앞으로 판정', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   const id7 = r.cars[6].id;
   const mk = (id, fn) => { let q = 0; return { type: 'test', carId: id, peek: ({ tick }) => makeInputFrame({ carId: id, tick, seq: q + 1, ...fn(tick) }), commit() { q += 1; } }; };
   setDriver(r, PLAYER_ID, mk(PLAYER_ID, (t) => (t < 361 ? IN() : t === 401 ? { ...IN(), recover: 1 } : IN({ throttle: 1 }))));

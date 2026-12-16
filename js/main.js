@@ -1,8 +1,8 @@
 // 진입점: 입력 장치 연결, 고정 간격 시계, 화면 그리기.
 // 기본 화면 = 하버 링 8대 경기 (2-1b: 플레이어 8번 칸, 빨간 신호등 5개가 모두 꺼지면 출발).
-//   경쟁 차량 7대는 기본 AI(2-2a)가 팀별 속도 계수(2-2b)로 운전한다 (차끼리 충돌 2-3a 전까지는 서로 겹쳐 지나간다).
+//   경쟁 차량 7대는 기본 AI(2-2a)가 팀별 속도 계수(2-2b)로 운전한다 차끼리 충돌(2-3a)한다. 복구 직후·완주한 차는 충돌하지 않고 반투명으로 그린다.
 // '?solo=1' = 1단계 단독 주행 (결승선 20m 뒤 출발, 신호 없음. 1단계 검사·헤어핀 측정 경로 보존).
-// '?check=input' = 0단계 입력 확인 화면. 2-1c부터 경기 화면 위쪽에 순위·랩(10랩)을 보인다. 충돌·증강·서버는 아직 없다.
+// '?check=input' = 0단계 입력 확인 화면. 2-1c부터 경기 화면 위쪽에 순위·랩(10랩)을 보인다. 증강·서버는 아직 없다.
 import { VERSION, STAGE_LABEL, INPUT_CHECK_LABEL } from './version.js';
 import { createPointerTracker } from './input/pointer-tracker.js';
 import { createKeyState } from './input/key-state.js';
@@ -348,8 +348,10 @@ function drawDrive(now) {
   drawTrack(ctx, session.track, trackView);
   if (hairpinLog) drawSectionMarks(ctx, session.track, hairpinLog.section);
   drawBrakeBoards(ctx, boardPoints);
-  if (race) for (const c of race.cars) if (!c.isPlayer) drawCar(ctx, c.session.car, RIVAL_COLOR);
-  drawCar(ctx, session.car);
+  // 2-3a: 충돌하지 않는 차(복구 고스트·완주)는 반투명으로 그린다
+  const ghostly = (c) => !!(c && (c.ghost || c.finished));
+  if (race) for (const c of race.cars) if (!c.isPlayer) drawCar(ctx, c.session.car, RIVAL_COLOR, ghostly(c));
+  drawCar(ctx, session.car, undefined, ghostly(race && race.byId[PLAYER_CAR]));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   boardLabels = drawBrakeBoardLabels(ctx, boardPoints, cameraMatrix(camera, w, h), w, h);
   const lights = race ? lightsAt(race) : null;
@@ -404,7 +406,7 @@ window.__agp = Object.freeze({
       tick: race.tick, lights: lightsAt(race), lightsShown, hudShown, laps: race.laps,
       setup: { ...RACE_SETUP }, paces: { ...RACE_PACES },
       standings: raceStandings(race), finishOrder: [...race.finishOrder],
-      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries })),
+      cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, ghost: !!c.ghost, contacts: c.contact ? c.contact.count : 0 })),
     } : null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,

@@ -101,7 +101,7 @@ test('겹침 검사기 자체 확인 (그리드 검사가 헛돌지 않는지)',
 });
 
 test('기본 운전자는 테스트용 정지 운전자 (AI 아님): 7대는 제자리, 플레이어만 움직인다', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   for (const c of r.cars) assert.equal(c.driver.type, 'stationary');
   setDriver(r, PLAYER_ID, createRecordedDriver(PLAYER_ID, Array(300).fill({ steer: 0, throttle: 1, brake: 0 })));
   const before = r.cars.map((c) => ({ x: c.session.car.x, y: c.session.car.y }));
@@ -117,7 +117,7 @@ test('기본 운전자는 테스트용 정지 운전자 (AI 아님): 7대는 제
 });
 
 test('제어권 교체: 위치·속도·방향·랩·체크포인트·진행 거리·기록이 그대로 유지된다', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, botDriver(r, PLAYER_ID));
   run(r, 3000); // 약 50초 → 1랩 이상 완료
   const before = carState(r, PLAYER_ID);
@@ -140,11 +140,11 @@ test('제어권 교체: 위치·속도·방향·랩·체크포인트·진행 거
 });
 
 test('제어권 교체 후에도 같은 입력이면 교체 안 한 경기와 결과가 같다 (사람↔자동 이어받기)', () => {
-  const a = createRace(track, { seed: 7 });
+  const a = createRace(track, { seed: 7, contacts: false });
   setDriver(a, PLAYER_ID, botDriver(a, PLAYER_ID));
   run(a, 3600);
 
-  const b = createRace(track, { seed: 7 });
+  const b = createRace(track, { seed: 7, contacts: false });
   setDriver(b, PLAYER_ID, botDriver(b, PLAYER_ID));
   run(b, 1500);
   const human = createHumanDriver(PLAYER_ID);
@@ -193,7 +193,7 @@ test('재현: 같은 시드·같은 입력이면 8대 결과가 완전히 같다
 });
 
 test('기존 물리 재사용: 경기 안의 차 = 같은 출발점의 단독 세션 (다른 차가 영향을 주지 않음)', () => {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   setDriver(r, PLAYER_ID, botDriver(r, PLAYER_ID));
   const solo = createSession(track, { carId: PLAYER_ID, start: gridSlotStart(track, 8) });
   for (let i = 1; i <= 2700; i++) {
