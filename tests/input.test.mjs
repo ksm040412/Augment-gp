@@ -222,3 +222,55 @@ test('프레임 타이머: 정지 중 시간은 쌓이지 않는다', () => {
   assert.equal(t.frame(5000 + 8, true), 0, '정지 전 10ms 가 남아 있으면 18ms 로 1회 계산됨');
   assert.equal(c.tick, 0);
 });
+
+// P1 터치 입력 고착 (2026-12-16): pointerup·lostpointercapture 가 오지 않아 남은 손가락을 실제 활성 터치 수로 맞춘다
+test('[P1 고착] 활성 터치가 0개면 남은 터치 기록을 모두 지운다 (ID 비교 없음)', () => {
+  const t = createPointerTracker();
+  t.down(11, 'left', { group: 'L' });
+  t.down(12, 'throttle', { group: 'T' });
+  const dropped = t.reconcile(new Map());
+  assert.deepEqual(dropped.map((d) => d.control).sort(), ['left', 'throttle']);
+  assert.deepEqual(combineInputs(t.pressed()), { steer: 0, throttle: 0, brake: 0 });
+});
+
+test('[P1 고착] 가속을 누르고 있는 동안 조향 기록만 남았으면 조향만 지운다 (정상 입력 유지)', () => {
+  const t = createPointerTracker();
+  t.down(1, 'left', { group: 'L' });
+  t.down(2, 'throttle', { group: 'T' });
+  t.reconcile(new Map([['T', 1]])); // 가속 버튼에만 손가락이 남음
+  assert.deepEqual(combineInputs(t.pressed()), { steer: 0, throttle: 1, brake: 0 });
+  t.reconcile(new Map([['T', 1]]));
+  assert.equal(t.count(), 1, '맞는 개수면 아무것도 지우지 않음');
+});
+
+test('[P1 고착] 같은 버튼 두 손가락 중 하나만 남으면 하나만 지우고 입력은 유지, 오래된 기록부터 지운다', () => {
+  const t = createPointerTracker();
+  t.down(5, 'throttle', { group: 'T' }); // 해제가 누락된 옛 손가락
+  t.down(9, 'throttle', { group: 'T' }); // 다시 누른 손가락
+  const d = t.reconcile(new Map([['T', 1]]));
+  assert.deepEqual(d, [{ pointerId: 5, control: 'throttle' }], '옛 기록(5)만 지움');
+  assert.equal(combineInputs(t.pressed()).throttle, 1);
+  t.up(9); // 다시 누른 손가락을 정상적으로 떼면 입력 0 (옛 입력이 남지 않음)
+  assert.equal(combineInputs(t.pressed()).throttle, 0);
+});
+
+test('[P1 고착] 마우스·펜 기록은 터치 수로 지우지 않는다, controlOf', () => {
+  const t = createPointerTracker();
+  t.down(1, 'brake', { group: 'B', kind: 'mouse' });
+  t.down(2, 'right', { group: 'R', kind: 'pen' });
+  t.down(3, 'left', { group: 'L' });
+  assert.equal(t.controlOf(2), 'right');
+  assert.equal(t.controlOf(99), undefined);
+  t.reconcile(new Map());
+  assert.deepEqual([...t.pressed()].sort(), ['brake', 'right'], '터치만 지우고 마우스·펜은 남김 (Codex: 키보드·마우스·펜은 건드리지 않는다)');
+});
+
+test('[P1 고착] 터치 목록을 읽은 뒤 생긴 기록은 지우지 않는다 (mark)', () => {
+  const t = createPointerTracker();
+  t.down(1, 'left', { group: 'L' });
+  const m = t.mark(); // 여기서 터치 목록을 읽었다 (L 손가락 없음)
+  t.down(2, 'left', { group: 'L' }); // 그 뒤 새로 누름
+  const d = t.reconcile(new Map(), { before: m });
+  assert.deepEqual(d, [{ pointerId: 1, control: 'left' }]);
+  assert.equal(combineInputs(t.pressed()).steer, -1, '새 손가락 입력 유지');
+});

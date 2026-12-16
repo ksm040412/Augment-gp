@@ -163,6 +163,7 @@ export async function startView3d() {
   let input = { steer: 0, throttle: 0, brake: 0 };
   const touch = createPointerTracker();
   const keys = createKeyState();
+  let touchBind = null; // 터치 버튼 연결 (진단: 활성 포인터·터치 수·최근 해제)
   let stepsTotal = 0;
   function driveInfo() {
     const v = drive.view(), q = drive.poses();
@@ -174,7 +175,7 @@ export async function startView3d() {
       locked: !!drive.session.locked,
       race: RACE ? raceSnapshot() : null,
       dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, pos: dashPos.hidden ? null : dashPos.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
-      autoAccel, paused, portrait, pointers: touch.count(), pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
+      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
@@ -295,7 +296,7 @@ export async function startView3d() {
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
   function clearAll() {
     drive.clearPending();
-    touch.clearAll();
+    if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
     keys.clearAll();
     refreshInput();
   }
@@ -304,7 +305,8 @@ export async function startView3d() {
   function setPaused(p) {
     paused = p;
     syncPerf();
-    drive.clearPending();
+    // 정지·재개 때 모든 눌림(터치·키보드)과 남은 복구 요청을 비운다 (P1 입력 고착). 자동 가속 설정은 그대로
+    clearAll();
     pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
     pauseBtn.setAttribute('aria-pressed', String(paused));
     if (scene) updateDash();
@@ -373,7 +375,7 @@ export async function startView3d() {
   }
   function setupDriveInput() {
     blockPageGestures();
-    if (pads) bindTouchButtons(pads, touch, refreshInput);
+    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput);
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
