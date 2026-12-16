@@ -170,12 +170,12 @@ export function stepRace(race) {
   const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k]); });
   if (race.contacts) resolveContacts(race, tick, moved);
   for (const c of race.cars) settleSession(c.session);
-  if (race.contacts) updateGhosts(race, tick);
   // 다음 계산의 잠금 상태를 미리 맞춰 둔다 (화면·검사가 '지금 잠겨 있는지'를 바로 읽을 수 있게)
   const nextLocked = lockedAt(race, tick + 1);
   for (const c of race.cars) c.session.locked = nextLocked;
   race.tick = tick;
   recordFinishes(race, tick);
+  if (race.contacts) updateGhosts(race, tick); // 복구 고스트 시작·종료, 완주 차 접촉 정리 (2-3a)
   return race;
 }
 

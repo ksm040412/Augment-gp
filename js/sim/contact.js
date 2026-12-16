@@ -20,7 +20,9 @@ export const CONTACT = Object.freeze({
   length: 4.9,          // 판정 길이 m (승인)
   width: 1.95,          // 판정 폭 m (승인)
   restitution: 0.10,    // 반발계수 (승인 초기값)
-  iterations: 4,        // 겹침 보정 반복 (승인: 3~4회)
+  iterations: 4,        // 겹침 보정 반복 (승인: 3~4회부터)
+  extraIterations: 8,   // 4회 뒤에도 1mm 넘게 겹쳐 있으면 더 반복하는 최대 횟수 (제안: 벽-차-차 끼임처럼 사슬로 밀리는 경우)
+  tolerance: 0.001,     // 남은 겹침 허용 m (제안)
   ghostTime: 1.5,       // 복구 뒤 충돌 제외 최소 시간 s (승인)
   ghostMax: 5.0,        // 고스트 최대 시간 s (제안): 그때도 겹쳐 있으면 튕기지 않고 천천히 풀며 정상 충돌로 돌아간다
   softPush: 0.10,       // 고스트 강제 종료 뒤 겹침을 푸는 한 계산 최대 이동 m (제안, 충격 없음)
@@ -31,10 +33,11 @@ export const CONTACT = Object.freeze({
   endTicks: 6,          // 접촉 종료: 6계산(0.1초) 연속 떨어졌을 때 (제안)
   entryWindow: 2 * DT,  // 충돌 방향 고르기: 이번 계산 안팎에 겹치기 시작한 축만 '충돌 방향' 후보 (제안)
   crossBack: 0.001,     // 보정으로 체크포인트를 넘으면 선 바로 앞(1mm)까지 되돌림
+  slop: 0.0001,         // 겹침 보정은 0.1mm 더 떼어 놓는다(소수점 오차로 '딱 닿음'이 겹침으로 남지 않게)
 });
 
-// AI 최소 앞차 감속용 '바로 앞차' 찾기 범위 (제안)
-export const AHEAD = Object.freeze({ look: 60, lane: 2.4 });
+// AI 최소 앞차 감속용 '바로 앞차' 찾기 범위 (제안): 진행 거리 앞 look + 지금 속도로 decel(m/s²) 감속해 서는 거리, 옆 거리 차 lane 안
+export const AHEAD = Object.freeze({ look: 40, decel: 12, lane: 2.4 });
 
 const SIZE = { hl: CONTACT.length / 2, hw: CONTACT.width / 2 };
 const QUICK2 = (CONTACT.length + CONTACT.width + CONTACT.near) ** 2; // 중심 거리 빠른 제외
@@ -144,16 +147,18 @@ export function resolveContacts(race, tick, moved) {
       hits.push({ a, b, key, nx: n.nx, ny: n.ny, rear: rearOf(a, b, A, B, n.nx, n.ny), j: 0 });
     }
   }
-  // 2) 접촉 시작·유지·종료 (지속 접촉은 한 번의 접촉으로 센다)
+  // 2) 접촉 시작·유지·종료: 실제로 겹쳐야 시작하고, 여유(near) 안에 있는 동안 유지, endTicks 동안 떨어져 있으면 끝.
+  //    지속 접촉은 한 번의 접촉으로 센다(매 계산 새 충돌로 세지 않는다)
   const started = [];
+  for (const h of hits) {
+    if (st.pairs.has(h.key)) continue;
+    const rec = { a: h.a, b: h.b, start: tick, last: tick, ticks: 0, peak: 0, total: 0 };
+    st.pairs.set(h.key, rec);
+    started.push(rec);
+  }
   for (const key of near) {
-    let rec = st.pairs.get(key);
-    if (!rec) {
-      const [a, b] = key.split(':').map(Number);
-      rec = { a, b, start: tick, last: tick, ticks: 0, peak: 0, total: 0 };
-      st.pairs.set(key, rec);
-      started.push(rec);
-    }
+    const rec = st.pairs.get(key);
+    if (!rec) continue;
     rec.last = tick;
     rec.ticks += 1;
   }
@@ -172,17 +177,17 @@ export function resolveContacts(race, tick, moved) {
     const da = dv.get(h.a), db = dv.get(h.b);
     da.x -= h.nx * jn; da.y -= h.ny * jn;
     db.x += h.nx * jn; db.y += h.ny * jn;
-    da.scrub += C.scrub * -vn; db.scrub += C.scrub * -vn;          // 상대 속도에 비례한 속도 손실
+    const rec = st.pairs.get(h.key);
+    // 상대 속도에 비례한 속도 손실: 접촉이 시작된 계산에만 (지속 접촉에서 매 계산 감속을 쌓지 않는다 → 밀리는 앞차가 손해 보지 않음)
+    if (rec.start === tick) { da.scrub += C.scrub * -vn; db.scrub += C.scrub * -vn; }
     if (h.rear >= 0) {
       // 후방 추돌: 앞차의 앞 방향 속도 이득을 제한한다. 첫 충격은 pushGain 까지, 지속 밀기(이미 닿아 있던 쌍)는 0.
       // 그리고 뒤차의 충돌 전 앞 방향 속도를 넘지 못한다 → 밀어서 더 빨라지는 이득이 없다
       const front = h.rear === h.a ? h.b : h.a;
-      const rec = st.pairs.get(h.key);
       const cap = Math.min(rec.start < tick ? 0 : C.pushGain, Math.max(0, before.get(h.rear).fwd - before.get(front).fwd));
       const df = dv.get(front);
       df.gainCap = Math.min(df.gainCap, cap);
     }
-    const rec = st.pairs.get(h.key);
     rec.peak = Math.max(rec.peak, jn);
     rec.total += jn;
   }
@@ -207,9 +212,8 @@ export function resolveContacts(race, tick, moved) {
   for (const rec of started) {
     const h = hits.find((x) => x.a === rec.a && x.b === rec.b);
     const A = cars[rec.a], B = cars[rec.b];
-    let nx, ny;
-    if (h) { nx = h.nx; ny = h.ny; } else { const ca = car(rec.a), cb = car(rec.b); const d = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1; nx = (cb.x - ca.x) / d; ny = (cb.y - ca.y) / d; }
-    const jn = h ? h.j : 0;
+    const { nx, ny } = h;
+    const jn = h.j;
     const soft = st.soft.has(pairKey(rec.a, rec.b));
     A.contact.count += 1; B.contact.count += 1;
     A.contact.active.push(B.id); B.contact.active.push(A.id);
@@ -220,11 +224,13 @@ export function resolveContacts(race, tick, moved) {
 
   // 4) 겹침 보정 (위치만, 4회 반복). 쌍마다 밀 거리를 모아 한꺼번에 옮긴다(처리 순서 치우침 없음)
   const fixed = new Map(hits.map((h) => [h.key, h]));
-  const pinned = new Map(); // 벽에 붙어 더 밀 수 없는 차 → 바깥 법선
+  const pinned = new Map(); // 벽에 붙어 더 밀 수 없는 차 → 바깥 법선. 벽에 붙은 차에 기대 있는 차도 같은 방향으로 막힌 것으로 본다
+  const softUsed = new Map(); // 천천히 푸는 쌍이 이번 계산에 쓴 이동 거리
   const track = race.track;
   const sMove = new Map(bodies.map((k) => [k, cars[k].session.pending.p.s]));
-  for (let it = 0; it < C.iterations; it++) {
+  for (let it = 0; it < C.iterations + C.extraIterations; it++) {
     const corr = new Map();
+    let worst = 0;
     for (const k of bodies) boxes.set(k, box(car(k)));
     for (let i = 0; i < bodies.length; i++) {
       for (let j = i + 1; j < bodies.length; j++) {
@@ -238,7 +244,14 @@ export function resolveContacts(race, tick, moved) {
         const n = f || chooseNormal(axes, car(a), car(b));
         let depth = depthAlong(A, B, n.nx, n.ny);
         if (!(depth > 0)) continue;
-        if (st.soft.has(key)) depth = Math.min(depth, C.softPush / C.iterations);
+        worst = Math.max(worst, depth);
+        depth += C.slop;
+        if (st.soft.has(key)) {
+          const used = softUsed.get(key) || 0;
+          depth = Math.min(depth, C.softPush - used);
+          if (!(depth > 0)) continue;
+          softUsed.set(key, used + depth);
+        }
         // 나누기: 기본 반반. 같은 방향 후방 접촉은 뒤차만 물러난다(밀어서 앞차를 앞으로 보내는 이득 없음).
         // 벽에 붙은 차를 벽 쪽으로 미는 몫은 상대 차가 모두 가진다(벽과 차 사이 끼임)
         const rear = f ? f.rear : rearOf(a, b, A, B, n.nx, n.ny);
@@ -247,8 +260,8 @@ export function resolveContacts(race, tick, moved) {
         const wallA = !!pa && -(n.nx * pa.nx + n.ny * pa.ny) > 0; // a 를 미는 방향(−n)이 a 의 벽 쪽
         const wallB = !!pb && n.nx * pb.nx + n.ny * pb.ny > 0;    // b 를 미는 방향(+n)이 b 의 벽 쪽
         if (wallA && wallB) wa = 0.5;
-        else if (wallA) wa = 0;
-        else if (wallB) wa = 1;
+        else if (wallA) { wa = 0; if (!pinned.has(b)) pinned.set(b, { nx: pa.nx, ny: pa.ny }); } // b 도 a 너머 벽에 막힘
+        else if (wallB) { wa = 1; if (!pinned.has(a)) pinned.set(a, { nx: pb.nx, ny: pb.ny }); }
         const wb = 1 - wa;
         const ca = corr.get(a) || { x: 0, y: 0 }, cb = corr.get(b) || { x: 0, y: 0 };
         ca.x -= n.nx * depth * wa; ca.y -= n.ny * depth * wa;
@@ -256,7 +269,7 @@ export function resolveContacts(race, tick, moved) {
         corr.set(a, ca); corr.set(b, cb);
       }
     }
-    if (!corr.size) break;
+    if (!corr.size || (it >= C.iterations && worst <= C.tolerance)) break;
     for (const [k, d] of corr) {
       if (!d.x && !d.y) continue;
       const ses = cars[k].session, c = ses.car;
@@ -279,12 +292,14 @@ export function resolveContacts(race, tick, moved) {
   }
 }
 
-// 복구 고스트 (settleSession 뒤에 부른다): 복구한 차는 최소 1.5초 동안 다른 차와 부딪히지 않는다.
+// 복구 고스트 (settleSession·완주 기록 뒤에 부른다): 복구한 차는 최소 1.5초 동안 다른 차와 부딪히지 않는다.
 // 1.5초가 지나도 겹쳐 있으면 겹침이 풀릴 때 끝낸다(끝나는 순간 튕김 없음). 최대 5초가 지나도 겹쳐 있으면 끝내되
 // 그 쌍은 충격 없이 천천히 푼다(soft). 고스트 중 다시 복구하면 1.5초를 새로 세지만 최대 시간은 처음 고스트에서 늘리지 않는다
 // (단, 마지막 복구 뒤 1.5초는 보장) → 반복 복구로 끝없이 고스트를 유지할 수 없다.
 export function updateGhosts(race, tick) {
   const C = CONTACT;
+  // 완주한 차는 그 계산부터 충돌 대상이 아니다: 남은 접촉을 바로 끝낸다
+  for (const [key, rec] of race.contact.pairs) if (race.cars[rec.a].finished || race.cars[rec.b].finished) endPair(race, key, rec, tick, 'finished');
   const ticksOf = (s) => Math.round(s / DT);
   for (const c of race.cars) {
     if (c.session.recoveries !== c.seenRecoveries) {
@@ -313,19 +328,21 @@ export function updateGhosts(race, tick) {
   }
 }
 
-// AI 최소 앞차 감속용: 같은 진행 방향으로 바로 앞(진행 거리 60m 안, 옆 거리 차 2.4m 안)에 있는 차.
+// AI 최소 앞차 감속용: 같은 진행 방향으로 바로 앞(진행 거리 40m + 지금 속도의 감속 거리 안, 옆 거리 차 2.4m 안)에 있는 차.
 // { id, space: 앞뒤 차 사이 빈 거리(m), speed: 그 차의 코스 방향 속도(m/s) } 또는 null. 읽기만 한다.
 // 완주한 차·고스트 차는 부딪히지 않으므로 보지 않는다. 자기가 고스트면 보지 않는다.
 export function carAhead(race, entry) {
   if (entry.finished || entry.ghost) return null;
   const { track } = race;
   const me = entry.session;
+  const v = Math.max(0, forwardOf(me.car));
+  const look = AHEAD.look + (v * v) / (2 * AHEAD.decel);
   let best = null;
   for (const c of race.cars) {
     if (c === entry || c.finished || c.ghost) continue;
     const o = c.session;
     const ds = deltaS(track, me.s, o.s);
-    if (!(ds > 0 && ds <= AHEAD.look)) continue;
+    if (!(ds > 0 && ds <= look)) continue;
     if (Math.abs(o.lateral - me.lateral) >= AHEAD.lane) continue;
     const tx = track.tx[o.index], ty = track.ty[o.index];
     if (Math.cos(o.car.heading) * tx + Math.sin(o.car.heading) * ty <= 0) continue; // 반대 방향 차는 '앞차'가 아니다
