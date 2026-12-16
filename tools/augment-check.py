@@ -47,6 +47,21 @@ prd_md = (DOCS / 'PRD.md').read_text(encoding='utf8')
 if '차량마다 기본 리롤 4회' not in prd_md or '누른 슬롯 하나만' not in prd_md:
     fail('PRD 5쪽: 개별 리롤 4회 규칙 누락')
 
+# ── v1.9 7쪽 고정 일정: 10개 고유 코스, 1전 하버 링 ~ 10전 메리디언 GP, 10전·100랩 ──
+SEASON = ['harbor-ring', 'aero-field', 'ridge-park', 'copper-works', 'salt-run',
+          'crescent-bay', 'red-quarry', 'lumen-city', 'glass-gate', 'meridian-gp']
+sched = re.findall(r'^\| (\d+)전 \| (.+?) · `([a-z-]+)` \|', prd_md, flags=re.M)
+order = [cid for _n, _nm, cid in sched]
+rounds = [int(n) for n, _nm, _cid in sched]
+ok = order == SEASON and rounds == list(range(1, 11)) and len(set(order)) == 10
+print(f'PRD 7쪽 시즌 일정 {len(order)}코스 순서 {"[통과]" if ok else "[실패]"}')
+if not ok:
+    fail(f'PRD 7쪽: 코스 순서 {order} (기대 {SEASON}), 경기 번호 {rounds}')
+if '10코스 · 10전 · 100랩' not in prd_md:
+    fail('PRD 1쪽: 10코스 · 10전 · 100랩 요약 누락')
+if '진행 중인 시즌을 10코스 일정으로 치환하지 않는다' not in prd_md:
+    fail('PRD 11쪽: 기존 저장본 보호(10코스 일정으로 치환 금지) 누락')
+
 # ── 카드 60종 ──
 cards = {}  # id -> (이름, 단계, 효과)
 for title, tier, n in (('일반 20종', 'C', 20), ('희귀 22종', 'R', 22), ('전설 18종', 'L', 18)):
