@@ -813,3 +813,95 @@ test('[2-3a] 파일 규칙: contact.js 는 sim 안 순수 계산, race-loop 불�
   assert.equal(L1.race.contacts, true);
   assert.match(read('js/sim/race.js'), /contacts = true/);
 });
+
+// ── Codex v0.2.39 P1: 연속 충돌로 뒤로 밀려 최종 위치가 선 앞인데 완주 처리 ──
+// A = car-0(9랩, 다음 체크포인트 = 결승선), B = car-2(결승선 4.8m 너머 정지), C = car-3(옆 뒤에서 비스듬히). 모두 조작 없음.
+function finishScene(sA, vA, a0, withC) {
+  const cps = track.checkpoints, last = cps.length - 1;
+  return scene((r) => {
+    const a = S(r, P0);
+    place(a, sA, 0, 0, vA);
+    Object.assign(a, { started: true, lap: 9, lastCp: last, nextCp: 0, anchorS: cps[last], anchorDist: 9 * L + cps[last], dist: 10 * L - (L - sA) - a0, lapStart: 0, pushAhead: a0 });
+    place(S(r, 'car-2'), 4.8, 0, 0, 0);
+    if (withC) place(S(r, 'car-3'), L - 3.75, -3.55, 0.96, 50);
+  });
+}
+const beforeLine = (a) => -deltaS(track, 0, a.s); // 결승선까지 남은 거리(m, 선 앞이면 +)
+
+test('[2-3a 보완 v0.2.39 P1] Codex 재현 1: 연속 충돌로 앞뒤로 밀려 2틱 뒤 결승선 0.145m 앞이면 완주가 아니다. 그 뒤 실제로 넘으면 랩 1회', () => {
+  assert.equal(track.checkpoints.length - 1, 15, 'lastCp 15 (Codex 조건)');
+  const r = finishScene(L - 0.65, 30, 0, true), a = S(r, P0);
+  stepRace(r);
+  assert.ok(Math.abs(beforeLine(a) - 0.10548) < 1e-4, `1틱: 선 ${beforeLine(a)}m 앞 (Codex 0.10548)`);
+  assert.ok(Math.abs(a.pushAhead - 0.04483) < 1e-4, `1틱: 보정 앞섬 ${a.pushAhead} (Codex 약 0.04483)`);
+  assert.equal(a.lap, 9);
+  stepRace(r);
+  assert.ok(Math.abs(beforeLine(a) - 0.14538) < 1e-4, `2틱: 선 ${beforeLine(a)}m 앞 (Codex 0.14538)`);
+  assert.equal(a.lap, 9, '최종 위치가 선 앞이면 랩 없음');
+  assert.equal(a.lastCp, 15);
+  assert.ok(!r.finishOrder.includes(P0), '완주 등록 없음');
+  assert.ok(a.dist <= 10 * L - beforeLine(a) + 1e-9, '진행 거리가 결승선을 넘지 않음');
+  // 실제로 다시 선을 넘으면 중복·누락 없이 한 번
+  setDriver(r, P0, scripted(P0, () => ({ steer: 0, throttle: 0.5, brake: 0 })));
+  let t = 0, laps = 0;
+  while (t < 600 && !r.byId[P0].finished) { const l = a.lap; stepRace(r); if (a.lap !== l) laps += 1; t += 1; }
+  assert.ok(r.byId[P0].finished, `실제 주행으로 넘으면 완주 (선 ${beforeLine(a)}m, 랩 ${a.lap})`);
+  assert.equal(laps, 1);
+  assert.equal(a.lap, 10);
+  assert.deepEqual(r.finishOrder.filter((id) => id === P0), [P0], '완주 등록 1회');
+  assert.equal(a.lapTimes.length, 1);
+  assert.ok(deltaS(track, 0, a.s) >= -1e-9, '완주 시점 실제 위치는 선 너머');
+});
+
+test('[2-3a 보완 v0.2.39 P1] Codex 재현 2: 결승선 0.2m 앞 30m/s 로 정지 차에 추돌, 최종 위치 0.105935m 앞 — 기존 보정 앞섬 0·0.001·0.25m 모두 같은 판정(미완주)', () => {
+  const out = [];
+  for (const a0 of [0, 0.001, 0.01, 0.1, 0.25]) {
+    const r = finishScene(L - 0.2, 30, a0, false), a = S(r, P0);
+    stepRace(r);
+    assert.ok(starts(r).length >= 1, '실제로 충돌');
+    assert.ok(Math.abs(beforeLine(a) - 0.105935) < 1e-5, `a0=${a0}: 선 ${beforeLine(a)}m 앞 (Codex 0.105935)`);
+    out.push({ a0, lap: a.lap, cp: a.lastCp, fin: r.finishOrder.includes(P0), s: a.s });
+  }
+  for (const o of out) {
+    assert.equal(o.lap, 9, `a0=${o.a0}: 랩 없음`);
+    assert.equal(o.cp, 15, `a0=${o.a0}: 체크포인트 없음`);
+    assert.equal(o.fin, false, `a0=${o.a0}: 완주 없음`);
+    assert.equal(o.s, out[0].s, '보정 앞섬은 위치에 영향 없음');
+  }
+});
+
+test('[2-3a 보완 v0.2.39 P1] 보정 앞섬 유무 일관성: 결승선·체크포인트 앞 여러 거리·속도에서 정지 차 추돌 — 기존 보정 앞섬(0~0.3m)과 관계없이 통과 판정 = 최종 위치가 선 너머인가', () => {
+  const cps = track.checkpoints, n = cps.length;
+  let cases = 0, crossed = 0, held = 0;
+  for (const k of [0, 3]) {
+    const cpS = cps[k], prev = (k - 1 + n) % n;
+    for (const gap of [0.05, 0.2, 0.4, 0.8]) {
+      for (const v of [10, 30, 60]) {
+        const res = [];
+        for (const a0 of [0, 0.001, 0.05, 0.3]) {
+          const sA = wrapS(cpS - gap);
+          const r = scene((r) => {
+            const a = S(r, P0);
+            place(a, sA, 0, 0, v);
+            Object.assign(a, { started: true, lap: 2, lastCp: prev, nextCp: k, anchorS: cps[prev], anchorDist: 2 * L + cps[prev] - (k === 0 ? L : 0), dist: 2 * L + sA - (k === 0 ? L : 0) - a0, lapStart: 0, pushAhead: a0 });
+            place(S(r, 'car-2'), wrapS(sA + 4.95), 0, 0, 0); // A 바로 앞 0.05m 간격에 정지 (Codex 재현 2 와 같은 배치)
+          });
+          const a = S(r, P0);
+          stepRace(r);
+          res.push({ a0, hit: starts(r).length > 0, cp: a.lastCp, over: deltaS(track, cpS, a.s) >= 0, s: a.s });
+        }
+        for (const o of res) {
+          assert.equal(o.s, res[0].s, '같은 위치');
+          assert.equal(o.cp, res[0].cp, `k${k} gap ${gap} v${v}: 보정 앞섬 ${o.a0} 판정이 0 일 때와 다름`);
+          if (!o.over) assert.equal(o.cp, prev, `k${k} gap ${gap} v${v} a0 ${o.a0}: 최종 위치가 선 앞인데 체크포인트`);
+        }
+        cases += 1;
+        if (res[0].hit && res[0].cp === k) crossed += 1;
+        if (res[0].hit && res[0].cp === prev) held += 1;
+      }
+    }
+  }
+  assert.equal(cases, 24);
+  assert.ok(held >= 1, `추돌로 선 앞에 남은 장면 ${held}개 (검사가 헛돌지 않음)`);
+  assert.ok(crossed + held >= 1);
+});
