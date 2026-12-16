@@ -104,7 +104,7 @@ test('[2-2a] 출발 신호 전에는 AI 차도 움직이지 않고, 361번 계�
 });
 
 test('[2-2a] AI 차의 계산 = 같은 출발 칸 단독 세션에 같은 AI 입력을 넣은 결과 (경기 안에서 다른 물리를 쓰지 않음)', () => {
-  const r = aiRace({ startLights: false });
+  const r = aiRace({ startLights: false, contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   for (let t = 1; t <= 1800; t++) stepRace(r);
   const c = r.byId[RIVAL_IDS[3]];
   const solo = createSession(track, { carId: c.id, start: gridSlotStart(track, c.slot) });
@@ -114,7 +114,7 @@ test('[2-2a] AI 차의 계산 = 같은 출발 칸 단독 세션에 같은 AI 입
 });
 
 test('[2-2a] 제어권 교체: 사람 → AI → 사람으로 바꿔도 위치·속도·랩이 그대로 이어지고, AI가 운전을 이어받는다', () => {
-  const r = createRace(track, { startLights: false });
+  const r = createRace(track, { startLights: false, contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   const h = createHumanDriver(PLAYER_ID);
   setDriver(r, PLAYER_ID, h);
   const me = r.byId[PLAYER_ID];
@@ -147,7 +147,7 @@ test('[2-2a] 코스 밖·반대 방향·벽으로 달리는 상태에서도 코�
     ['216km/h로 벽 쪽', 300, 0, 0.6, 60],
   ];
   for (const [name, sAt, lat, dh, sp] of cases) {
-    const r = createRace(track, { startLights: false });
+    const r = createRace(track, { startLights: false, contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
     const me = r.byId[PLAYER_ID];
     setDriver(r, PLAYER_ID, createAiDriver(PLAYER_ID, track));
     placeCar(me.session, sAt, lat, dh, sp);

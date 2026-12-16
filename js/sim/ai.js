@@ -2,10 +2,12 @@
 // AI는 차를 직접 움직이지 않는다. 사람과 같은 입력 프레임(조향 −1~1, 가속·제동 0~1)만 내고,
 // 차는 플레이어와 같은 물리(car.js·session.js)로 움직인다. 물리·차 수치를 따로 갖지 않는다.
 //
-// 판단에 쓰는 것: 코스 자료(중심선·곡률)와 자기 차 상태(sessionView)뿐이다.
-//   다른 차, 플레이어 입력, 미래 정보, 난수는 쓰지 않는다 → 같은 상태면 같은 입력 (재현·저장에 유리).
+// 판단에 쓰는 것: 코스 자료(중심선·곡률)와 자기 차 상태(sessionView), 그리고 2-3a부터 경기 계산이 넘겨 주는
+//   '같은 방향 바로 앞차' 요약(lead: 빈 거리·속도, contact.js carAhead) 하나뿐이다.
+//   그 밖의 다른 차 정보, 플레이어 입력, 미래 정보, 난수는 쓰지 않는다 → 같은 상태면 같은 입력 (재현·저장에 유리).
 // 팀별 속도 계수(2-2b, teams.js)는 목표 속도에만 곱한다(pace). 차 물리 수치는 바꾸지 않는다.
-// 지금 없는 것(뒤 단계): 다른 차를 보고 비키기·추월·막히면 감속(2-3b), 증강 선택(3단계).
+// 2-3a 최소 앞차 감속: 바로 앞차와 부딪히지 않도록 목표 속도만 낮춘다(조향·라인은 그대로).
+// 지금 없는 것(뒤 단계): 비키기·추월·방어·라인 바꾸기·빈 공간 찾기(2-3b), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
@@ -26,6 +28,8 @@ export const AI_BASIC = Object.freeze({
   turnSpeed: 8,
   // 거의 정반대(160° 넘음)일 때는 sin(차이)가 0에 가까워 방향을 정하기 어렵다 → 코스 폭이 더 넓은 쪽으로 돈다
   reverseAngle: Math.PI - 0.35,
+  // 2-3a 최소 앞차 감속 (제안): 앞차와 빈 거리 3m 를 남기고 서도록, 앞차 속도 + 제동 계획(brakeMargin)으로 목표 속도 상한을 둔다
+  followSpace: 3,
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -52,7 +56,8 @@ function pursuit(track, P, v, u, sAt) {
 // 이번 계산에 낼 조작값 { steer, throttle, brake } (순수 함수).
 //   track: buildTrack 결과, P: 차 수치(경기와 같은 carParams), v: sessionView 결과,
 //   pace: 속도 계수(2-2b, 기본 1 = 기본 차 성능). 경기 내내 같은 값이다(순위를 보지 않는다).
-export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1) {
+//   lead: 같은 방향 바로 앞차 { space, speed } 또는 null (2-3a, 경기 계산이 넘긴다. 없으면 2-2b 와 같은 결과)
+export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null) {
   const u = Math.max(0, v.forward); // 앞 방향 속도
   const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
   // 1) 조향: 앞쪽 중심선 위 목표점(앞 8m + 속도 × 0.35)
@@ -78,6 +83,11 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1) {
     const vCorner = Math.sqrt(aLat / k) * pace;
     target = Math.min(target, Math.sqrt(vCorner * vCorner + 2 * brake * dist));
   }
+  // 3) 2-3a 최소 앞차 감속: 앞차 뒤 followSpace 에서 앞차 속도로 맞출 수 있는 속도를 넘지 않는다 (팀 계수와 상관없이 같은 규칙)
+  if (lead) {
+    const room = lead.space - cfg.followSpace;
+    target = Math.min(target, room > 0 ? Math.sqrt(lead.speed * lead.speed + 2 * brake * room) : Math.max(0, lead.speed - cfg.brakeBand));
+  }
   if (u > target + cfg.brakeBand) return { steer, throttle: 0, brake: 1 };
   if (u < target) return { steer, throttle: 1, brake: 0 };
   return { steer, throttle: 0, brake: 0 };
@@ -92,8 +102,8 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
     type: 'ai',
     carId,
     pace,
-    peek({ tick, state }) {
-      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace) });
+    peek({ tick, state, lead = null }) {
+      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, lead) });
     },
     commit() { seq += 1; },
     release() {},

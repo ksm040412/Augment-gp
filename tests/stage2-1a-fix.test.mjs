@@ -41,7 +41,7 @@ for (const [name, pre] of [
   ['조향만 하며 타력 주행 중', [...Array(150).fill({ steer: 0, throttle: 1, brake: 0 }), ...Array(30).fill({ steer: -1, throttle: 0, brake: 0 })]],
 ]) {
   test(`[검토1] ${name} 제어권 교체: 상태 보존, 무입력이면 조향·가속·제동 0으로 계산`, () => {
-    const r = createRace(track);
+    const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
     setDriver(r, PLAYER_ID, createRecordedDriver(PLAYER_ID, pre));
     run(r, pre.length);
     const before = state(r, PLAYER_ID);

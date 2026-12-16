@@ -9,6 +9,7 @@ import { createDriveLoop } from '../js/sim/drive-loop.js';
 import { createRace, stepRace, setDriver, lightsAt, raceStandings, goTickOf, PLAYER_ID, RIVAL_IDS } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
+import { carAhead } from '../js/sim/contact.js';
 import { aiPace, TIER_PACE, DIFFICULTY_PACE } from '../js/sim/teams.js';
 import { parseRaceSetup, racePaces } from '../js/ui/race-setup.js';
 import { dashState, raceLabels, lightsState } from '../js/ui/hud3d.js';
@@ -135,22 +136,23 @@ test('[2-2c] 경기 정보(raceInfo)는 경기 계산의 순위·신호·완주�
   assert.throws(() => createRaceLoop(track, { carId: 'car-3' }), /플레이어/);
 });
 
+// 2-3a: 경기 고리는 차량 충돌을 쓴다. 추월 AI(2-3b) 전이라 계수 1 플레이어 자리도 앞차 뒤를 따라 출발 칸 순서(8위)로 완주한다
 test('[2-2c] 8대 경기 고리로 10랩: 플레이어 자리를 AI 입력으로 몰면 8대 모두 완주, 완주 순서·HUD 완주 글자', () => {
   const L = createRaceLoop(track, { paces: PACES });
-  const pilot = createAiDriver(PLAYER_ID, track); // 검사용: 사람 입력 자리에 AI 판단값을 넣는다 (계수 1)
+  const pilot = createAiDriver(PLAYER_ID, track); // 검사용: 사람 입력 자리에 AI 판단값을 넣는다 (계수 1, 앞차 감속 포함)
   let now = 0;
   while (L.race.finishOrder.length < 8 && L.race.tick < GO + 60 * 60 * 8) {
-    const f = pilot.next({ tick: L.race.tick + 1, state: L.view() });
+    const f = pilot.next({ tick: L.race.tick + 1, state: L.view(), lead: carAhead(L.race, L.race.byId[PLAYER_ID]) });
     L.setInput({ steer: f.steer, throttle: f.throttle, brake: f.brake });
     now += STEP; L.frame(now, true);
   }
   const info = L.raceInfo();
   assert.equal(info.finishOrder.length, 8);
-  assert.equal(info.finishOrder[0], PLAYER_ID, '계수 1 이 1전 AI(최대 0.92)보다 빠르다');
-  assert.ok(info.finished && info.position === 1);
+  assert.equal(info.finishOrder[7], PLAYER_ID, '추월 AI 전: 앞차를 따라 8위');
+  assert.ok(info.finished && info.position === 8);
   assert.ok(L.race.cars.every((c) => c.session.recoveries === 0));
   const d = dashState(L.view(), { race: info });
-  assert.equal(d.pos, '완주 1위');
+  assert.equal(d.pos, '완주 8위');
   assert.equal(d.lap, '10랩');
 });
 

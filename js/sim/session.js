@@ -60,6 +60,8 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0',
     // 조향·가속·제동·후진·복구(수동·자동) 모두 적용하지 않고, 진행 거리·체크포인트도 얻지 않는다.
     // 단독 주행(1단계)은 잠그지 않는다 (기본 false). 경기(race.js)가 신호에 맞춰 켜고 끈다.
     locked: false,
+    // 계산 중간 상태 (2-3a): moveSession 과 settleSession 사이에만 있다. 평소에는 null
+    pending: null,
   };
 }
 
@@ -130,10 +132,34 @@ function crossCheckpoints(session, sPrev, sNow) {
   session.anchorBehind = RECOVERY.behindCheckpoint;
 }
 
-// frame: makeInputFrame 결과 (kind 'set': steer, throttle, brake, recover)
-//        또는 makeHoldFrame 결과 (kind 'hold': 이전 운전 입력 유지, 일회성 명령은 없음)
-export function stepSession(session, frame) {
+// 벽 한계: 잔디 바깥 경계에서 차 폭 절반만큼 안쪽 (단독 주행·경기 모두 같은 값)
+const wallLimitOf = (track, p) => p.halfWidth + track.grass - CAR_SIZE.width / 2;
+
+// 2-3a 차량 충돌용: 위치만 벽 안으로 되돌린다(속도는 그대로). 차끼리 밀어낸 위치 보정이 벽을 넘지 않게 contact.js 가 부른다.
+// 밀었으면 바깥쪽 법선 { nx, ny }, 아니면 null. 벽 접촉 시각(wallContact)은 0 으로 둔다(막힘 자동 복구 판정에 쓴다).
+export function clampInsideWall(session) {
+  const { track, car } = session;
+  const pend = session.pending;
+  const p = project(track, car.x, car.y, pend ? pend.p.index : session.index);
+  if (pend) pend.p = p;
+  const limit = wallLimitOf(track, p);
+  if (Math.abs(p.lateral) < limit) return null;
+  const side = Math.sign(p.lateral) || 1;
+  const push = Math.abs(p.lateral) - limit;
+  const nx = -track.ty[p.index] * side, ny = track.tx[p.index] * side;
+  car.x -= nx * push;
+  car.y -= ny * push;
+  session.wallContact = 0;
+  if (pend) pend.p = project(track, car.x, car.y, p.index);
+  return { nx, ny };
+}
+
+// 한 번 계산의 앞부분: 입력·복구·잠금 → 차 물리 → 벽. 진행 거리·체크포인트는 아직 반영하지 않는다(settleSession).
+// 경기(race.js)는 8대 모두 moveSession → 차끼리 충돌(contact.js) → 8대 모두 settleSession 순서로 부른다.
+// 차가 움직였으면 true (잠금·복구 명령으로 끝났으면 false).
+export function moveSession(session, frame) {
   const { track, car, params } = session;
+  session.pending = null;
   session.tick += 1;
   session.time = session.tick * DT;
   session.lastSeq = frame.seq ?? session.lastSeq;
@@ -145,10 +171,10 @@ export function stepSession(session, frame) {
     drive = { steer: frame.steer, throttle: frame.throttle, brake: frame.brake };
     session.held = drive;
     // 잠금 중 복구 요청은 실행하지 않고 버린다 (일회성 명령이라 출발 뒤에도 실행되지 않는다)
-    if (frame.recover && !session.locked) { recover(session); return session; }
+    if (frame.recover && !session.locked) { recover(session); return false; }
   }
   // 출발 전 잠금: 누르고 있는 값은 held 에 남겨 두고(신호가 꺼지는 순간부터 적용 — 제안) 차는 그대로 둔다
-  if (session.locked) return session;
+  if (session.locked) return false;
 
   stepCar(car, drive, params, session.surface, DT);
 
@@ -157,7 +183,7 @@ export function stepSession(session, frame) {
   let p = project(track, car.x, car.y, session.index);
 
   // 벽: 잔디 바깥 경계. 차 폭 절반만큼 안쪽에서 막는다.
-  const limit = p.halfWidth + track.grass - CAR_SIZE.width / 2;
+  const limit = wallLimitOf(track, p);
   if (Math.abs(p.lateral) > limit) {
     const side = Math.sign(p.lateral);
     const push = Math.abs(p.lateral) - limit;
@@ -178,7 +204,33 @@ export function stepSession(session, frame) {
   } else {
     session.wallContact += DT;
   }
+  // touched: 이번 계산에서 차끼리 충돌로 위치가 바뀌었는가 (contact.js 가 켠다)
+  session.pending = { sPrev, p, touched: false };
+  return true;
+}
 
+// 한 번 계산의 뒷부분: 최종 위치로 진행 거리·체크포인트·랩·막힘 복구를 정한다.
+// 진행은 '이번 계산 시작 위치(sPrev) → 최종 위치' 한 구간으로 한 번만 판정한다 → 한 계산 안에서 같은 체크포인트를 두 번 얻지 않는다.
+export function settleSession(session) {
+  const pend = session.pending;
+  if (!pend) return session;
+  session.pending = null;
+  const { track, car } = session;
+  let p = pend.p;
+  if (pend.touched) {
+    // 충돌 보정으로 옮겨졌으면 최종 위치로 다시 투영하고 벽 안인지 한 번 더 확인 (위치만)
+    p = project(track, car.x, car.y, p.index);
+    const limit = wallLimitOf(track, p);
+    if (Math.abs(p.lateral) > limit) {
+      const side = Math.sign(p.lateral);
+      const push = Math.abs(p.lateral) - limit;
+      car.x += track.ty[p.index] * side * push;
+      car.y -= track.tx[p.index] * side * push;
+      session.wallContact = 0;
+      p = project(track, car.x, car.y, p.index);
+    }
+  }
+  const sPrev = pend.sPrev;
   session.index = p.index;
   session.s = p.s;
   session.lateral = p.lateral;
@@ -192,6 +244,14 @@ export function stepSession(session, frame) {
   if (blocked && speedOf(car) < RECOVERY.stuckSpeed) session.stuck += DT;
   else session.stuck = 0;
   if (session.stuck >= RECOVERY.stuckTime) recover(session);
+  return session;
+}
+
+// frame: makeInputFrame 결과 (kind 'set': steer, throttle, brake, recover)
+//        또는 makeHoldFrame 결과 (kind 'hold': 이전 운전 입력 유지, 일회성 명령은 없음)
+// 단독 주행: 앞부분과 뒷부분을 바로 이어 부른다 (차끼리 충돌 없음, 2-3a 이전과 같은 계산 순서)
+export function stepSession(session, frame) {
+  if (moveSession(session, frame)) settleSession(session);
   return session;
 }
 

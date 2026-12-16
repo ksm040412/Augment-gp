@@ -100,7 +100,7 @@ test('[2-2b] 계수 1 = 2-2a 기본 AI 와 비트까지 같다 (기본값 유지
 
 test('[2-2b] 러버밴딩 없음: 다른 차가 빠르든 느리든(앞서든 뒤처지든) 한 차의 주행은 비트까지 같다', () => {
   const run = (others) => {
-    const r = createRace(track, { laps: 3 });
+    const r = createRace(track, { laps: 3, contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용) — 앞차 감속도 꺼서 계수만 비교
     for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { pace: c.id === 'car-4' ? 0.97 : others }));
     const trace = [];
     while (!r.byId['car-4'].finished) { stepRace(r); const s = r.byId['car-4'].session; trace.push(`${s.car.x},${s.car.y},${s.car.vx},${s.car.vy}`); }
@@ -113,9 +113,9 @@ test('[2-2b] 러버밴딩 없음: 다른 차가 빠르든 느리든(앞서든 �
   assert.doesNotMatch(src, /position|standings|finishOrder|gap/, '순위·간격을 보지 않음');
 });
 
-test('[2-2b] 1전·보통 8대 10랩(플레이어 자리도 계수 1 AI): 모두 완주, 복구 0·잔디 0, 상위 → 중위 → 하위 순 완주', () => {
+test('[2-2b] 1전·보통 8대 10랩(플레이어 자리도 계수 1 AI, 충돌 끔): 모두 완주, 복구 0·잔디 0, 상위 → 중위 → 하위 순 완주', () => {
   const paces = racePaces({ round: 1, difficulty: 'normal' });
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 추월 AI(2-3b) 전에는 충돌을 켜면 출발 칸 순서로 달린다 → stage2-3a 검사
   for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1 }));
   const grass = new Map(r.cars.map((c) => [c.id, 0]));
   while (r.finishOrder.length < 8 && r.tick < GO + 60 * 60 * 10) {
@@ -133,7 +133,7 @@ test('[2-2b] 1전·보통 8대 10랩(플레이어 자리도 계수 1 AI): 모두
 
 test('[2-2b] 계수가 순위를 정한다: 하위 팀을 앞 칸, 상위 팀을 뒤 칸에 둬도 상위 → 하위 순으로 완주 (충돌 없음, 겹쳐 지나감)', () => {
   const tierOf = { 'car-1': 'low', 'car-2': 'low', 'car-3': 'mid', 'car-4': 'mid', 'car-5': 'mid', 'car-6': 'top', 'car-7': 'top' };
-  const r = createRace(track, { laps: 4 });
+  const r = createRace(track, { laps: 4, contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { pace: c.isPlayer ? 0.8 : aiPace(tierOf[c.id], 3, 'normal') }));
   while (r.finishOrder.length < 8) stepRace(r);
   assert.deepEqual(r.finishOrder, ['car-6', 'car-7', 'car-3', 'car-4', 'car-5', 'car-1', 'car-2', PLAYER_ID]);

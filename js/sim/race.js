@@ -5,9 +5,10 @@
 //
 // 출발 신호(2-1b)는 lightsAt·lockedAt. 체크포인트·랩·완주·순위(2-1c)는 raceStandings.
 // 기본 AI 운전자는 js/sim/ai.js(2-2a). 경기를 만들 때 운전자를 주지 않으면 테스트용 정지 운전자다.
-// 아직 없는 것: 팀 속도 계수(2-2b), 차끼리 충돌(2-3a), 결과·점수(2-4). 그래서 지금은 차끼리 겹쳐 지나갈 수 있다.
+// 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
-import { createSession, stepSession, sessionView } from './session.js';
+import { createSession, moveSession, settleSession, sessionView } from './session.js';
+import { createContactState, resolveContacts, updateGhosts, carAhead } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
@@ -67,7 +68,9 @@ export function gridOrder(order = RIVAL_IDS) {
 // options.drivers: { [carId]: driver } — 없으면 테스트용 정지 운전자
 // startLights: true(기본, PRD 규칙) = 신호등 출발. false = 신호 없이 바로 주행 (2-1a 구조 검사용).
 // laps: 완주에 필요한 랩 수 (기본 RACE_LAPS = 10). 검사에서만 줄여 쓴다.
-export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS, laps = RACE_LAPS } = {}) {
+// contacts: 차량 간 충돌(2-3a, 기본 true = PRD 규칙). false 는 검사 전용으로 2-2 이전처럼 겹쳐 지나가고 AI 앞차 감속도 없다
+//   (겹쳐 지나가는 순위·랩·제어권 계산만 따로 검사할 때). 게임 화면(main.js·race-loop.js)은 쓰지 않는다.
+export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS, laps = RACE_LAPS, contacts = true } = {}) {
   if (!Number.isSafeInteger(laps) || laps < 1) throw new Error(`경기 랩 수 오류: ${String(laps)}`);
   const slots = gridOrder(order);
   const cars = slots.map((id, k) => {
@@ -99,7 +102,10 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
     lights: startLights ? { ...lights } : null, // 출발 신호 설정 (없으면 즉시 주행)
     laps,                                   // 완주 랩 수
     finishOrder: [],                        // 완주한 차 ID (완주 순서, 한 번 들어가면 바뀌지 않음)
+    contacts: contacts !== false,           // 차량 간 충돌 사용 (2-3a)
   };
+  // 2-3a 차량 충돌 상태 (접촉 기록·복구 고스트). 차마다 ghost·contact 칸도 여기서 만든다
+  race.contact = createContactState(race);
   for (const c of cars) c.startBehind = deltaS(track, c.session.s, 0);
   for (const c of cars) c.session.locked = lockedAt(race, 1);
   for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
@@ -152,13 +158,19 @@ export function stepRace(race) {
   const tick = race.tick + 1;
   const frames = race.cars.map((c) => {
     if (c.session.tick !== race.tick) throw new Error(`계산 순번 불일치: ${c.id} ${c.session.tick} ≠ ${race.tick}`);
-    const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session) });
+    // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). 사람·정지 운전자는 쓰지 않는다
+    const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null });
     checkFrame(f, c.id, tick);
     return f;
   });
   race.cars.forEach((c) => c.driver.commit());
   const locked = lockedAt(race, tick);
-  race.cars.forEach((c, k) => { c.session.locked = locked; stepSession(c.session, frames[k]); });
+  // 2-3a: 8대 모두 움직인 뒤(입력 → 차 물리 → 벽) 차끼리 충돌을 한 번에 풀고, 그 최종 위치로 진행 거리·체크포인트·랩을 정한다.
+  // 잠금 중이면 차가 움직이지 않으므로 충돌 계산도 없다. 접촉이 없는 차는 2-3a 이전과 같은 계산이다.
+  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k]); });
+  if (race.contacts) resolveContacts(race, tick, moved);
+  for (const c of race.cars) settleSession(c.session);
+  if (race.contacts) updateGhosts(race, tick);
   // 다음 계산의 잠금 상태를 미리 맞춰 둔다 (화면·검사가 '지금 잠겨 있는지'를 바로 읽을 수 있게)
   const nextLocked = lockedAt(race, tick + 1);
   for (const c of race.cars) c.session.locked = nextLocked;
@@ -231,11 +243,12 @@ export function raceView(race) {
     cars: race.cars.map((c) => ({
       id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session),
       position: pos[c.id].position, finished: c.finished, finishTime: c.finishTime, raceProgress: pos[c.id].progress,
+      ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active],
     })),
   };
 }
 
-// 두 차의 차체(5m×2m 직사각형)가 겹치는지 (분리축 검사). 그리드 검사에 쓰고, 2-3a 충돌에서 다시 쓴다.
+// 두 차의 차체(5m×2m 직사각형)가 겹치는지 (분리축 검사). 그리드 검사에 쓴다. 2-3a 충돌 판정은 contact.js(4.9×1.95m)가 따로 한다.
 export function carsOverlap(a, b, size = CAR_SIZE) {
   const axes = [a.heading, a.heading + Math.PI / 2, b.heading, b.heading + Math.PI / 2];
   const corners = (c) => {

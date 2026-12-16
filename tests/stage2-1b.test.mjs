@@ -154,7 +154,7 @@ test('출발 전 막힘 자동 복구 시간도 쌓이지 않는다', () => {
 test('출발 순간부터는 기존 물리 그대로: 잠금 뒤 N번 = 같은 그리드 칸 단독 세션의 N번', () => {
   // 출발 뒤에는 검사용 자동 운전(게임 AI 아님)이 사람 입력 자리에 값을 넣는다
   let ses = null;
-  const { step, p } = humanRace((t) => (t <= GO ? IN({ throttle: 1 }) : decide(ses)));
+  const { step, p } = humanRace((t) => (t <= GO ? IN({ throttle: 1 }) : decide(ses)), { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   ses = p();
   for (let t = 1; t <= GO + 900; t++) step();
   const solo = createSession(track, { carId: PLAYER_ID, start: gridSlotStart(track, 8) });
@@ -188,7 +188,7 @@ test('신호 중 제어권 교체: 여전히 잠금, 출발 시각 그대로', (
 
 // ===== 30·60FPS: 같은 물리 순번에서 출발
 function runAtFps(frameMs, totalMs, { hideAt = null, hideMs = 0 } = {}) {
-  const r = createRace(track);
+  const r = createRace(track, { contacts: false }); // 2-3a: 이 검사는 겹쳐 지나가는 계산만 본다 (충돌 끔, 검사 전용)
   const h = createHumanDriver(PLAYER_ID);
   setDriver(r, PLAYER_ID, h);
   const clock = createFixedClock({ hz: 60 });

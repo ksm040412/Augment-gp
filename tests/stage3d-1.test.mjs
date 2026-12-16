@@ -207,7 +207,8 @@ test('[3D-1] 코너에서 경계선 교차·접힘 없음, 층 사이 틈 없음
 });
 
 test('[3D-1] 물리와 화면 경계 일치: 도로 끝 = 아스팔트/잔디 판정 경계, 벽 안쪽 면 = hw + grass, 차 중심 한계 = 그보다 차 폭 절반 안', () => {
-  assert.match(read('js/sim/session.js'), /const limit = p\.halfWidth \+ track\.grass - CAR_SIZE\.width \/ 2;/);
+  // 2-3a: 벽 한계 식은 session.js 한 곳(wallLimitOf)에 두고 단독 주행·충돌 보정이 함께 쓴다
+  assert.match(read('js/sim/session.js'), /const wallLimitOf = \(track, p\) => p\.halfWidth \+ track\.grass - CAR_SIZE\.width \/ 2;/);
   assert.match(read('js/sim/session.js'), /Math\.abs\(lateral\) <= halfWidth \? 'asphalt' : 'grass'/);
   let maxRoad = 0, maxWall = 0, maxMid = 0;
   for (let i = 0; i < N; i++) {
