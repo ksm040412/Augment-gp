@@ -8,7 +8,7 @@
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
-import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead } from './contact.js';
+import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
@@ -158,8 +158,9 @@ export function stepRace(race) {
   const tick = race.tick + 1;
   const frames = race.cars.map((c) => {
     if (c.session.tick !== race.tick) throw new Error(`계산 순번 불일치: ${c.id} ${c.session.tick} ≠ ${race.tick}`);
-    // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). 사람·정지 운전자는 쓰지 않는다
-    const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null });
+    // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). traffic (2-3b-1): 주변 차 요약 (AI 추월·라인 변경용).
+    // 사람·정지 운전자는 쓰지 않는다. 충돌을 끈 검사용 경기(contacts: false)는 둘 다 없다(겹쳐 지나감)
+    const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null, traffic: race.contacts ? nearbyTraffic(race, c) : null });
     checkFrame(f, c.id, tick);
     // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).
     // 운전 입력(조향·가속·제동)은 그대로 쓴다. 막힘 자동 복구는 그대로 일어난다(session.js)

@@ -76,7 +76,7 @@ function rammer(r, id) {
     peek(v) {
       const me = r.byId[id];
       const ahead = carAhead(r, me);
-      const base = pilot.peek({ ...v, lead: null });
+      const base = pilot.peek({ ...v, lead: null, traffic: null }); // 검사용: 앞차·주변 차를 보지 않음
       if (!ahead || ahead.space > 25) return base;
       const o = r.byId[ahead.id].session.car, c = me.session.car;
       const side = (q >> 7) & 1 ? 1 : -1;
@@ -443,9 +443,9 @@ test('[2-3a] 재현성: 같은 입력이면 충돌이 많은 경기도 비트까
     const r = createRace(track, { laps: 2 });
     const paces = racePaces({ round: 5, difficulty: 'hard' });
     for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1 }));
-    // 플레이어 자리는 앞차를 보지 않는 검사용 운전(일부러 들이받음)
+    // 플레이어 자리는 앞차·주변 차를 보지 않는 검사용 운전(일부러 들이받음, 2-3b-1 부터 주변 차 요약 traffic 도 뺀다)
     const pilot = createAiDriver(PLAYER_ID, track);
-    setDriver(r, PLAYER_ID, { type: 'test', carId: PLAYER_ID, peek: (v) => pilot.peek({ ...v, lead: null }), commit: () => pilot.commit(), release() {} });
+    setDriver(r, PLAYER_ID, { type: 'test', carId: PLAYER_ID, peek: (v) => pilot.peek({ ...v, lead: null, traffic: null }), commit: () => pilot.commit(), release() {} });
     while (r.finishOrder.length < 8 && r.tick < GO + 60 * 60 * 3) stepRace(r);
     return JSON.stringify({ cars: r.cars.map((c) => [c.session.car, c.session.dist, c.session.lap, c.contact]), log: r.contact.log, order: r.finishOrder, st: raceStandings(r) });
   };

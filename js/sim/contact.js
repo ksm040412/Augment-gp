@@ -442,3 +442,26 @@ export function carAhead(race, entry) {
   }
   return best && { id: best.id, space: best.space, speed: best.speed };
 }
+
+// 2-3b-1 AI 추월·라인 변경용 주변 차 요약: 진행 거리로 30m 뒤 ~ (80m + 지금 속도의 감속 거리) 앞에 있는 차.
+// 차마다 { id, ds: 코스 방향 중심 거리(앞 +), space: 앞뒤 빈 거리(앞 +, 뒤 −, 나란하면 0), lateral, speed: 코스 방향 속도, aligned: 같은 방향 }.
+// 가까운 순(ds 절댓값) → 출발 칸 순으로 정렬. 완주한 차·고스트 차는 부딪히지 않으므로 넣지 않고, 자기가 고스트·완주면 빈 목록. 읽기만 한다.
+export function nearbyTraffic(race, entry) {
+  if (entry.finished || entry.ghost) return Object.freeze([]);
+  const { track } = race;
+  const me = entry.session;
+  const v = Math.max(0, forwardOf(me.car));
+  const front = 80 + (v * v) / (2 * AHEAD.decel), back = 30;
+  const out = [];
+  race.cars.forEach((c, k) => {
+    if (c === entry || c.finished || c.ghost) return;
+    const o = c.session;
+    const ds = deltaS(track, me.s, o.s);
+    if (ds > front || ds < -back) return;
+    const tx = track.tx[o.index], ty = track.ty[o.index];
+    const space = ds > CONTACT.length ? ds - CONTACT.length : ds < -CONTACT.length ? ds + CONTACT.length : 0;
+    out.push({ k, item: Object.freeze({ id: c.id, ds, space, lateral: o.lateral, speed: o.car.vx * tx + o.car.vy * ty, aligned: Math.cos(o.car.heading) * tx + Math.sin(o.car.heading) * ty > 0 }) });
+  });
+  out.sort((a, b) => Math.abs(a.item.ds) - Math.abs(b.item.ds) || a.k - b.k);
+  return Object.freeze(out.map((x) => x.item));
+}
