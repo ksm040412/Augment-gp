@@ -444,7 +444,8 @@ export function carAhead(race, entry) {
 }
 
 // 2-3b-1 AI 추월·라인 변경용 주변 차 요약: 진행 거리로 30m 뒤 ~ (80m + 지금 속도의 감속 거리) 앞에 있는 차.
-// 차마다 { id, ds: 코스 방향 중심 거리(앞 +), space: 앞뒤 빈 거리(앞 +, 뒤 −, 나란하면 0), lateral, speed: 코스 방향 속도, aligned: 같은 방향 }.
+// 차마다 { id, ds: 코스 방향 중심 거리(앞 +), space: 앞뒤 빈 거리(앞 +, 뒤 −, 나란하면 0), lateral, speed: 코스 방향 속도, aligned: 같은 방향,
+//   rel: 코스 방향과 차 방향 차이(rad, −π~π, 옆 거리 + 쪽으로 돌면 +), rate: 실제 속력(m/s, 방향 무관) }. rel·rate 는 v0.2.43(Codex v0.2.42 P2) 정지 장애물 판단용.
 // 가까운 순(ds 절댓값) → 출발 칸 순으로 정렬. 완주한 차·고스트 차는 부딪히지 않으므로 넣지 않고, 자기가 고스트·완주면 빈 목록. 읽기만 한다.
 export function nearbyTraffic(race, entry) {
   if (entry.finished || entry.ghost) return Object.freeze([]);
@@ -460,7 +461,8 @@ export function nearbyTraffic(race, entry) {
     if (ds > front || ds < -back) return;
     const tx = track.tx[o.index], ty = track.ty[o.index];
     const space = ds > CONTACT.length ? ds - CONTACT.length : ds < -CONTACT.length ? ds + CONTACT.length : 0;
-    out.push({ k, item: Object.freeze({ id: c.id, ds, space, lateral: o.lateral, speed: o.car.vx * tx + o.car.vy * ty, aligned: Math.cos(o.car.heading) * tx + Math.sin(o.car.heading) * ty > 0 }) });
+    const fw = Math.cos(o.car.heading) * tx + Math.sin(o.car.heading) * ty, sw = Math.sin(o.car.heading) * tx - Math.cos(o.car.heading) * ty;
+    out.push({ k, item: Object.freeze({ id: c.id, ds, space, lateral: o.lateral, speed: o.car.vx * tx + o.car.vy * ty, aligned: fw > 0, rel: Math.atan2(sw, fw), rate: Math.hypot(o.car.vx, o.car.vy) }) });
   });
   out.sort((a, b) => Math.abs(a.item.ds) - Math.abs(b.item.ds) || a.k - b.k);
   return Object.freeze(out.map((x) => x.item));
