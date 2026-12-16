@@ -1,6 +1,6 @@
 // 단독 주행 세션: 차 1대 + 코스. 표면 판정, 벽, 체크포인트·랩, 막힘 복구.
 // 화면·DOM·시계 없이 입력 프레임만으로 진행한다 → 같은 입력이면 같은 결과 (PRD 11쪽).
-import { DT, DEFAULT_CAR, CAR_SIZE, RECOVERY } from './params.js';
+import { DT, DEFAULT_CAR, CAR_SIZE, RECOVERY, PUSH } from './params.js';
 import { createCar, stepCar, speedOf, forwardSpeed } from './car.js';
 import { project, poseAt, deltaS, wrapS } from './track.js';
 import { normalizeTuning, paramsWithTuning, TUNING_DEFAULT } from './tuning.js';
@@ -106,18 +106,23 @@ export function recover(session) {
   session.pushAhead = 0;
 }
 
-// sPrev: 이번 계산 시작의 진행 기준 위치, ds: 이번 계산의 진행 거리(부호 있음)
+// sPrev: 이번 계산 시작 위치, ds: 이번 계산의 진행 거리(부호 있음). 보정 앞섬이 없을 때의 한 구간 판정 (2-3a 이전과 같은 계산)
 function crossCheckpoints(session, sPrev, ds) {
   const { track } = session;
   if (ds <= 0) return; // 정지·역주행으로는 체크포인트를 통과하지 않는다
   const cpS = track.checkpoints[session.nextCp];
   const before = deltaS(track, sPrev, cpS);
   if (!(before > 0 && before <= ds)) return;
+  markCross(session, before / ds, session.dist - ds + before);
+}
+
+// 다음 체크포인트 통과 처리. frac: 이번 계산 안에서 선을 넘은 시각 비율(0~1), anchorDist: 선을 지난 순간의 진행 거리
+function markCross(session, frac, anchorDist) {
+  const { track } = session;
   if (session.nextCp === 0) {
+    const crossTime = session.time - DT + DT * frac; // 이번 계산 안에서 선을 넘은 시각을 보간 [PRD 2쪽]
     if (session.started) {
       // 모든 체크포인트를 순서대로 지난 뒤 정방향으로 결승선 통과 → 랩 완료
-      const frac = before / ds; // 이번 계산 안에서 선을 넘은 시각을 보간 [PRD 2쪽]
-      const crossTime = session.time - DT + DT * frac;
       const lapTime = crossTime - session.lapStart;
       session.lap += 1;
       session.lastLap = lapTime;
@@ -126,13 +131,13 @@ function crossCheckpoints(session, sPrev, ds) {
       session.lapStart = crossTime;
     } else {
       session.started = true;
-      session.lapStart = session.time - DT + DT * (before / ds);
+      session.lapStart = crossTime;
     }
   }
   session.lastCp = session.nextCp;
   session.nextCp = (session.nextCp + 1) % track.checkpoints.length;
   session.anchorS = track.checkpoints[session.lastCp];
-  session.anchorDist = session.dist - ds + before; // 체크포인트를 지난 순간의 진행 거리
+  session.anchorDist = anchorDist;
   session.anchorBehind = RECOVERY.behindCheckpoint;
 }
 
@@ -214,11 +219,35 @@ export function moveSession(session, frame) {
   return true;
 }
 
+// 보정 앞섬(pushAhead)이 있거나 이번 계산에 앞으로 밀린 차의 진행 판정 (Codex v0.2.37 P1·v0.2.38 P2).
+//   진행 기준 위치 = 실제 위치 − pushAhead. 진행 거리는 진행 기준 위치의 이동이다(순위 validProgress 가 이 값을 쓴다).
+//   체크포인트·랩·완주는 둘 중 하나일 때만 얻는다:
+//     (가) 이번 계산의 실제 주행 구간(시작 위치 → sMove)이 선을 넘음 → 실제 위치로 판정·보간(과거 충돌이 정상 통과 순서를 바꾸지 않음)
+//     (나) 보정으로 선 너머에 놓여 있던 차의 진행 기준 위치가 실제 주행만큼 나아가 선을 넘음 → 보정 거리만큼 더 달려야 통과(누락 없음)
+//   보정만으로는 어느 쪽도 일어나지 않는다. 선을 넘으면 남은 pushAhead 를 해제(그 뒤 진행 = 실제 위치),
+//   평소에는 실제 앞 방향 주행의 PUSH.release 비율만큼 갚는다(선 너머에 놓여 있는 동안은 갚지 않음 → 갚기로 선을 넘지 않는다).
+function settleWithPush(session, sPrev, sMove, sNow, a0, corr) {
+  const { track } = session;
+  const cpS = track.checkpoints[session.nextCp];
+  const phys = deltaS(track, sPrev, sMove);       // 실제 주행 이동
+  const ref0 = a0 ? wrapS(track, sPrev - a0) : sPrev;
+  const byMove = deltaS(track, sPrev, cpS);
+  const byRef = deltaS(track, ref0, cpS);
+  const carried = a0 > 0 && byMove <= 0 && byRef > 0;
+  let frac = -1;
+  if (phys > 0 && byMove > 0 && byMove <= phys) frac = byMove / phys;
+  else if (carried && phys > 0 && byRef <= phys) frac = byRef / phys;
+  let a = frac >= 0 ? 0 : carried ? a0 : Math.max(0, a0 - PUSH.release * Math.max(0, phys));
+  a = Math.max(0, a + corr);
+  const ref1 = a ? wrapS(track, sNow - a) : sNow;
+  session.pushAhead = a;
+  session.dist += deltaS(track, ref0, ref1);
+  if (frac >= 0) markCross(session, frac, session.dist - deltaS(track, cpS, ref1));
+}
+
 // 한 번 계산의 뒷부분: 최종 위치로 진행 거리·체크포인트·랩·막힘 복구를 정한다.
 // 진행은 계산마다 한 구간으로 한 번만 판정한다 → 한 계산 안에서 같은 체크포인트를 두 번 얻지 않는다.
-// 진행 거리·체크포인트·완주는 실제 주행(차 물리·벽)으로 움직인 만큼만 얻는다. 충돌 위치 보정으로 앞으로 밀린 만큼은
-// pushAhead 에 쌓아 진행에서 빼고, 뒤로 밀린 만큼은 pushAhead 부터 갚은 뒤 진행 거리에서 뺀다 (Codex v0.2.37 P1).
-// 그래서 진행 기준 위치 = 실제 위치 s − pushAhead 이고, 보정으로 선 너머에 놓인 차도 그만큼 더 달린 다음 계산에 정상으로 선을 넘는다(통과 누락 없음).
+// 충돌 위치 보정으로 앞으로 밀린 거리는 진행·체크포인트·완주에 넣지 않는다(settleWithPush).
 export function settleSession(session) {
   const pend = session.pending;
   if (!pend) return session;
@@ -239,23 +268,21 @@ export function settleSession(session) {
     }
   }
   const sPrev = pend.sPrev;
-  const ahead0 = session.pushAhead;
-  let ds = deltaS(track, sPrev, p.s);
-  if (pend.touched) {
-    const corr = deltaS(track, pend.sMove, p.s);  // 보정량(코스 방향, 앞 +)
-    const ahead = Math.max(0, ahead0 + corr);
-    ds -= ahead - ahead0;                        // = 실제 주행 이동 + min(0, ahead0 + corr)
-    session.pushAhead = ahead;
-  }
-  // 진행 기준 시작 위치 (밀린 적 없으면 sPrev 그대로 → 접촉 없는 차는 2-3a 이전과 같은 계산)
-  const from = ahead0 ? wrapS(track, sPrev - ahead0) : sPrev;
+  const a0 = session.pushAhead;
+  const corr = pend.touched ? deltaS(track, pend.sMove, p.s) : 0; // 충돌 보정량(코스 방향, 앞 +)
   session.index = p.index;
   session.s = p.s;
   session.lateral = p.lateral;
   session.halfWidth = p.halfWidth;
   session.surface = surfaceOf(p.lateral, p.halfWidth);
-  session.dist += ds;
-  crossCheckpoints(session, from, ds);
+  if (!a0 && !(corr > 0)) {
+    // 보정 앞섬 없음: '시작 위치 → 최종 위치' 한 구간 (접촉 없는 차는 2-3a 이전과 같은 계산, 뒤로 밀린 보정은 그대로 진행에서 빠진다)
+    const ds = deltaS(track, sPrev, p.s);
+    session.dist += ds;
+    crossCheckpoints(session, sPrev, ds);
+  } else {
+    settleWithPush(session, sPrev, pend.sMove, p.s, a0, corr);
+  }
 
   // 막힘 자동 복구 (제안): 잔디 위이거나 0.5초 안에 벽에 닿았고, 거의 멈춘 채 3초
   const blocked = session.surface === 'grass' || session.wallContact < 0.5;

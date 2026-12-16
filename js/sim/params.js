@@ -33,6 +33,10 @@ export const DEFAULT_CAR = Object.freeze({
   wallBounce: 0.2,        // 벽 반대 방향 튕김 (제안)
 });
 
+// 2-3a 충돌 위치 보정으로 앞으로 밀린 거리(session.pushAhead) 갚기 (제안, v0.2.39 Codex v0.2.38 P2):
+// 실제 앞 방향 주행 거리의 release 비율만큼 조금씩 진행에 되돌린다(순간 순위 변화 없이 실제 위치로 수렴). 선을 실제 주행으로 넘으면 남은 값을 모두 해제.
+export const PUSH = Object.freeze({ release: 0.1 });
+
 export const RECOVERY = Object.freeze({
   behindCheckpoint: 15,   // 최근 체크포인트보다 15m 뒤 (제안)
   stuckSpeed: 1.0,        // m/s 미만이면 멈춘 것으로 봄 (제안)

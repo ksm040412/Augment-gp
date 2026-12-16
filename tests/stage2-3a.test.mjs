@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTrack, poseAt, project, deltaS, wrapS as wrapAt } from '../js/sim/track.js';
-import { DEFAULT_CAR, CAR_SIZE, DT } from '../js/sim/params.js';
+import { DEFAULT_CAR, CAR_SIZE, DT, PUSH } from '../js/sim/params.js';
 import { createSession, stepSession, moveSession, settleSession, sessionView } from '../js/sim/session.js';
 import { makeInputFrame } from '../js/sim/input-frame.js';
 import { forwardSpeed } from '../js/sim/car.js';
@@ -656,6 +656,114 @@ test('[2-3a 보완 P3] 잔여 겹침 검사: 하이픈이 든 차량 ID(car-1·c
   assert.ok(d < 0.001, '1mm 허용 오차 안');
   place(S(r, 'car-2'), 400 + 4.9 - 0.01, 0, 0, 0);
   assert.ok(overlapDepth(r, anyOverlap(r)) > 0.001, '1cm 겹침은 허용 오차 밖으로 판정');
+});
+
+// ===== Codex v0.2.38 검토 수정 (P2: 보정 앞섬이 정상 통과 뒤에도 남아 완주 순서를 바꿈)
+test('[2-3a 보완 P2-2] Codex 접전 재현: 보정 앞섬 0.257828m 인 A(선 0.45m 전)와 B(선 0.55m 전), 60m/s 나란히 → 실제로 먼저 넘은 A 가 먼저 완주', () => {
+  const cps = track.checkpoints, last = cps.length - 1;
+  const r = scene((r) => {
+    for (const [id, gap, lat, ahead] of [[P0, 0.45, -1.5, 0.257828], ['car-2', 0.55, 1.5, 0]]) {
+      place(S(r, id), L - gap, lat, 0, 60);
+      Object.assign(S(r, id), { started: true, lap: 9, nextCp: 0, lastCp: last, anchorS: cps[last], anchorDist: 9 * L + cps[last], dist: 10 * L - gap - ahead, pushAhead: ahead, lapStart: 0 });
+    }
+  });
+  run(r, 3);
+  assert.equal(starts(r).length, 0, '접촉 없음');
+  assert.deepEqual(r.finishOrder.slice(0, 2), [P0, 'car-2']);
+  assert.ok(r.byId[P0].finishTime < r.byId['car-2'].finishTime);
+  assert.equal(S(r, P0).pushAhead, 0, '정상 통과로 해제');
+});
+
+test('[2-3a 보완 P2-2] Codex 재현: 충돌로 생긴 보정 앞섬(+0.2578m)은 실제 주행으로 조금씩 갚고, 다음 체크포인트를 실제로 넘으면 0 — 랩·완주까지 남지 않음', () => {
+  const C3 = 'car-3';
+  let go = false;
+  const r = scene((r) => {
+    place(S(r, P0), 500, 0, 0, 0); setProgress(S(r, P0), 500, 1);
+    place(S(r, 'car-2'), 496.7, -3.5, deg(50), 50); setProgress(S(r, 'car-2'), 496.7, 1);
+    place(S(r, C3), 500.1, 4, 0, 0); setProgress(S(r, C3), 500.1, 1);
+    setDriver(r, P0, scripted(P0, () => (go ? { steer: 0, throttle: 0.4, brake: 0 } : coast())));
+  }, { laps: 2 });
+  stepRace(r);
+  const a = S(r, P0);
+  const a0 = a.pushAhead;
+  assert.ok(Math.abs(a0 - 0.257828) < 1e-3, `Codex 보정량 ${a0}`);
+  // 그 뒤 A 는 기본 AI 로 끝까지 달린다. 다른 차는 경기에서 뺀다(완주 처리 = 충돌·앞차 대상 아님)
+  for (const c of r.cars) if (c.id !== P0) c.finished = true;
+  setDriver(r, P0, createAiDriver(P0, track));
+  void go;
+  let prev = { a: a.pushAhead, s: a.s, prog: validProgress(r, r.byId[P0]), cp: a.lastCp }, clearedAt = null, released = 0;
+  for (let t = 0; t < 60 * 60 && !r.byId[P0].finished; t++) {
+    stepRace(r);
+    const prog = validProgress(r, r.byId[P0]), move = deltaS(track, prev.s, a.s);
+    const contact = r.byId[P0].contact.active.length > 0;
+    if (!contact) {
+      assert.ok(a.pushAhead <= prev.a + 1e-12, '접촉 없이 보정 앞섬이 늘지 않음');
+      // 진행 증가 = 실제 이동 + 갚은 만큼 (갚은 양은 남은 값 이하, 평소에는 이동의 10%)
+      const gain = prog - prev.prog - move;
+      if (a.lastCp === prev.cp) assert.ok(gain >= -1e-9 && gain <= PUSH.release * Math.max(0, move) + 1e-9, `t${t} 갚기 ${gain}`);
+      else assert.ok(gain >= -1e-9 && gain <= prev.a + 1e-9, `t${t} 통과 해제 ${gain} ≤ ${prev.a}`);
+      released += Math.max(0, gain);
+    }
+    if (a.pushAhead === 0 && clearedAt === null) clearedAt = t;
+    prev = { a: a.pushAhead, s: a.s, prog, cp: a.lastCp };
+  }
+  assert.ok(clearedAt !== null && clearedAt < 120, `실제 주행 ${clearedAt}계산 안에 해제`);
+  assert.ok(released > 0 && released <= a0 + 1e-9, `해제된 진행 ${released} ≤ 보정 앞섬 ${a0} (접촉 중 계산은 뒤로 밀린 보정과 섞여 따로 세지 않음)`);
+  assert.ok(r.byId[P0].finished, '완주');
+  assert.equal(a.pushAhead, 0);
+});
+
+test('[2-3a 보완 P2-2] 보정 앞섬 해제가 실제 위치보다 앞선 진행을 만들지 않는다: 진행 기준 위치 ≤ 실제 위치, 체크포인트 직전 해제 시 순위 = 실제 위치 순서', () => {
+  const cps = track.checkpoints, k = 4, cpS = cps[k];
+  const r = scene((r) => {
+    // A: 실제 위치는 B 보다 0.1m 앞이지만 보정 앞섬 0.258m 때문에 진행은 B 뒤. 체크포인트 0.3m 전, 30m/s
+    for (const [id, sAt, lat, ahead] of [[P0, cpS - 0.3, -1.5, 0.258], ['car-2', cpS - 0.4, 1.5, 0]]) {
+      place(S(r, id), sAt, lat, 0, 30); setProgress(S(r, id), sAt - ahead, 2);
+      S(r, id).pushAhead = ahead;
+    }
+  });
+  const rank = () => raceStandings(r).map((x) => x.id);
+  assert.ok(rank().indexOf('car-2') < rank().indexOf(P0), '해제 전: 진행은 B 가 앞');
+  stepRace(r);
+  const a = S(r, P0), b = S(r, 'car-2');
+  assert.equal(a.lastCp, k); assert.equal(b.lastCp, k);
+  assert.equal(a.pushAhead, 0);
+  // 해제 뒤 진행 차이 = 실제 위치 차이 (부당한 추가 거리 없음)
+  const dProg = validProgress(r, r.byId[P0]) - validProgress(r, r.byId['car-2']);
+  assert.ok(Math.abs(dProg - deltaS(track, b.s, a.s)) < 1e-9, `진행 차 ${dProg} = 실제 차 ${deltaS(track, b.s, a.s)}`);
+  assert.ok(rank().indexOf(P0) < rank().indexOf('car-2'), '해제 뒤 순위 = 실제 위치 순서');
+});
+
+test('[2-3a 보완 P2-2] 결승선 너머로 밀린 뒤 후진·복구: 후진으로 랩 없음, 다시 전진해 실제로 넘을 때 랩 1회, 복구하면 보정 앞섬 0', () => {
+  const cps = track.checkpoints, last = cps.length - 1;
+  let mode = 'coast';
+  const r = scene((r) => {
+    place(S(r, P0), L - 0.05, -3, 0, 0);
+    Object.assign(S(r, P0), { started: true, lap: 3, nextCp: 0, lastCp: last, anchorS: cps[last], dist: 4 * L - 0.05, anchorDist: 3 * L + cps[last], lapStart: 0 });
+    place(S(r, 'car-2'), L - 3.35, -6.5, deg(55), 50);
+    setDriver(r, P0, scripted(P0, () => (mode === 'back' ? { steer: 0, throttle: 0, brake: 1 } : mode === 'go' ? { steer: 0, throttle: 0.5, brake: 0 } : coast())));
+  });
+  stepRace(r);
+  const a = S(r, P0);
+  assert.ok(a.pushAhead > 0 && deltaS(track, 0, a.s) > 0, '보정으로 선 너머');
+  // 충격으로 얻은 속도는 검사에서 지운다(그 속도로 달려 넘는 것은 정상 통과라서): 제자리에서 후진만 본다
+  // B 도 경기에서 뺀다(계속 밀면 그 충격 속도로 넘는 것도 정상 통과)
+  a.car.vx = 0; a.car.vy = 0;
+  r.byId['car-2'].finished = true;
+  mode = 'back';
+  for (let t = 0; t < 240; t++) stepRace(r);
+  assert.equal(a.lap, 3, '후진·정지로 랩 없음');
+  assert.ok(deltaS(track, a.s, 0) > 0, '선 뒤로 후진');
+  mode = 'go';
+  let t = 0;
+  while (a.lap === 3 && t < 600) { stepRace(r); t += 1; }
+  assert.equal(a.lap, 4, '실제로 넘을 때 랩');
+  run(r, 120);
+  assert.equal(a.lap, 4, '한 번만');
+  a.pushAhead = 0.5; // 복구는 보정 앞섬을 지운다
+  setDriver(r, P0, scripted(P0, (tick) => ({ steer: 0, throttle: 0, brake: 0, recover: 1 })));
+  stepRace(r);
+  assert.equal(a.pushAhead, 0);
 });
 
 // ===== 10. 파일 규칙
