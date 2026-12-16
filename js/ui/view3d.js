@@ -185,9 +185,11 @@ export async function startView3d() {
     return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
-        ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active] })),
+        ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], yaw: c.session.car.yaw || 0, spinning: c.spin.active, spins: c.spin.count })),
       // 2-3a 접촉 기록 요약 (읽기만): 시작 횟수·최근 기록 10개
       contact: { starts: drive.race.contact.log.filter((e) => e.type === 'start').length, recent: drive.race.contact.log.slice(-10).map((e) => ({ ...e })) },
+      // 2-3a-2 스핀 기록 요약 (읽기만)
+      spin: { starts: drive.race.contact.log.filter((e) => e.type === 'spin').length, ends: drive.race.contact.log.filter((e) => e.type === 'spin-end').length },
       drawn: drawn ? drawn.list : null, alpha: drive.poses().alpha,
       others: drive.others().map((o) => ({ id: o.id, prev: { ...o.prev }, cur: { ...o.cur } })) };
   }
