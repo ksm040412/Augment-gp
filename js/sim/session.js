@@ -222,23 +222,32 @@ export function moveSession(session, frame) {
 // 보정 앞섬(pushAhead)이 있거나 이번 계산에 앞으로 밀린 차의 진행 판정 (Codex v0.2.37 P1·v0.2.38 P2).
 //   진행 기준 위치 = 실제 위치 − pushAhead. 진행 거리는 진행 기준 위치의 이동이다(순위 validProgress 가 이 값을 쓴다).
 //   체크포인트·랩·완주는 둘 중 하나일 때만 얻는다:
-//     (가) 이번 계산의 실제 주행 구간(시작 위치 → sMove)이 선을 넘음 → 실제 위치로 판정·보간(과거 충돌이 정상 통과 순서를 바꾸지 않음)
-//     (나) 보정으로 선 너머에 놓여 있던 차의 진행 기준 위치가 실제 주행만큼 나아가 선을 넘음 → 보정 거리만큼 더 달려야 통과(누락 없음)
+//     (가) 이번 계산의 실제 이동 구간이 선을 넘음 → 실제 위치로 판정·보간(과거 충돌이 정상 통과 순서를 바꾸지 않음).
+//         실제 이동 = min(차 물리 이동(시작 → sMove), 시작 → 최종 위치). 앞으로 밀린 보정은 빼고(보정만으로 통과 금지),
+//         뒤로 밀려 최종 위치가 선 앞이면 통과가 아니다(Codex v0.2.39 P1). 그래서 pushAhead 가 있든 없든
+//         보정 앞섬 없는 차의 '시작 → 최종 위치' 판정(settleSession)과 같은 결과다.
+//     (나) 보정으로 선 너머에 놓여 있던 차의 진행 기준 위치가 이번 계산에 선을 넘음 → 보정 거리만큼 더 달려야 통과(누락 없음).
+//         진행 기준 위치는 실제 위치 이하라서, 뒤로 밀려 실제 위치가 선 앞이면 넘지 않는다.
 //   보정만으로는 어느 쪽도 일어나지 않는다. 선을 넘으면 남은 pushAhead 를 해제(그 뒤 진행 = 실제 위치),
 //   평소에는 실제 앞 방향 주행의 PUSH.release 비율만큼 갚는다(선 너머에 놓여 있는 동안은 갚지 않음 → 갚기로 선을 넘지 않는다).
 function settleWithPush(session, sPrev, sMove, sNow, a0, corr) {
   const { track } = session;
   const cpS = track.checkpoints[session.nextCp];
-  const phys = deltaS(track, sPrev, sMove);       // 실제 주행 이동
+  const phys = deltaS(track, sPrev, sMove);       // 차 물리 이동
+  const real = Math.min(phys, phys + corr);       // 실제 이동 (앞 보정 제외, 뒤로 밀리면 최종 위치까지)
   const ref0 = a0 ? wrapS(track, sPrev - a0) : sPrev;
   const byMove = deltaS(track, sPrev, cpS);
   const byRef = deltaS(track, ref0, cpS);
   const carried = a0 > 0 && byMove <= 0 && byRef > 0;
+  // 선을 넘지 않을 때의 보정 앞섬 (선 너머에 놓여 있는 동안은 갚지 않는다)
+  const keep = Math.max(0, (carried ? a0 : Math.max(0, a0 - PUSH.release * Math.max(0, phys))) + corr);
   let frac = -1;
-  if (phys > 0 && byMove > 0 && byMove <= phys) frac = byMove / phys;
-  else if (carried && phys > 0 && byRef <= phys) frac = byRef / phys;
-  let a = frac >= 0 ? 0 : carried ? a0 : Math.max(0, a0 - PUSH.release * Math.max(0, phys));
-  a = Math.max(0, a + corr);
+  if (real > 0 && byMove > 0 && byMove <= real) frac = byMove / real;
+  else if (carried) {
+    const refMove = deltaS(track, ref0, keep ? wrapS(track, sNow - keep) : sNow); // 진행 기준 위치의 이동
+    if (refMove > 0 && byRef <= refMove) frac = byRef / refMove;
+  }
+  const a = frac >= 0 ? Math.max(0, corr) : keep;
   const ref1 = a ? wrapS(track, sNow - a) : sNow;
   session.pushAhead = a;
   session.dist += deltaS(track, ref0, ref1);
