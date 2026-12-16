@@ -726,6 +726,7 @@
 - 창 포커스 잃음(blur), 화면 회전, 탭 숨김: 키·손가락 눌림과 아직 계산되지 않은 복구 요청을 모두 비운다.
 - 손가락 하나만 떼면 그 손가락 입력만 사라진다. 터치 취소(pointercancel)·버튼 밖에서 뗌도 해제한다.
 - **터치 해제 누락 안전망 (v0.2.44, P1 iPhone·iPad 입력 고착, 2D·3D 공통 `js/input/dom-bindings.js`):** pointerup·pointercancel·lostpointercapture 해제는 그대로다. 그 이벤트가 오지 않아도 window `touchstart`·`touchend`·`touchcancel`(capture, passive) 때 그 이벤트의 실제 활성 터치 목록(`e.touches`)을 터치가 시작된 버튼(`Touch.target`)별로 세고, 기록이 더 많은 버튼만 오래된 기록부터 지운다(`pointer-tracker.js` `reconcile`). 활성 터치가 0개면 남은 터치 기록이 모두 지워진다. PointerEvent·Touch ID 를 같다고 보지 않는다. 터치만 대상이고 마우스·펜·키보드는 건드리지 않는다. 터치 목록을 읽은 뒤 생긴 기록은 지우지 않는다. 시간 제한으로 지우지 않는다(길게 누르기 유지). 정지·재개·페이지 이탈(pagehide)·복귀(pageshow)·`screen.orientation` 변경도 전체 초기화(`clearAll` → `bindTouchButtons().clear()`)한다. 자동 가속 설정은 그대로. 실기기 원인은 아직 확정되지 않았다 (`tests/touch-stuck.check.mjs`, PROGRESS.md).
+  - **v0.2.45 (독립 검수 P3):** 가속을 누른 채 정지·재개하면 그 손가락의 기록은 지워지지만 손가락은 화면에 남는다. 그 뒤 둘째 손가락으로 같은 버튼을 눌렀다 떼며 해제 포인터 이벤트가 누락되면, 남은 첫 손가락이 그 버튼의 손가락으로 세져 둘째 손가락 기록이 남았다(첫 손가락까지 떼야 풀림). `clear()` 때 닿아 있던 손가락의 `Touch.identifier`(TouchEvent 끼리만 비교, pointerId 와 비교하지 않음)를 기억해 떨어질 때까지 세지 않는다. 새로 닿은 손가락(touchstart 의 changedTouches)은 목록에서 빼서 번호 재사용에도 안전하다.
 - 탭 숨김 동안 계산하지 않고, 돌아와도 밀린 시간을 따라잡지 않는다(한 번에 최대 5회, 복귀 첫 프레임은 기준 시각만).
 - 세로 화면: 정지하고 입력을 비우고 '가로로 돌려 주세요' 안내를 보인다. 가로로 돌아와도 정지 상태를 유지하고 사용자가 ▶ 재개를 누른다(2D와 같음).
 
