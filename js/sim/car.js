@@ -1,7 +1,8 @@
 // 차 한 대의 주행 계산 (PRD 3쪽 주행 모델). DOM·난수·시계 없이 dt 고정으로 실행한다.
 // 좌표: x 오른쪽, y 아래, heading 은 라디안(0 = +x).
 export function createCar({ x, y, heading }) {
-  return { x, y, heading, vx: 0, vy: 0, steer: 0, reverseHold: 0 };
+  // yaw: 2-3a-2 충돌로 생긴 회전 각속도(rad/s, + = heading 이 커지는 쪽). 충돌이 없으면 늘 0
+  return { x, y, heading, vx: 0, vy: 0, steer: 0, reverseHold: 0, yaw: 0 };
 }
 
 export function forwardSpeed(car) {
@@ -76,6 +77,17 @@ export function stepCar(car, input, P, surface, dt) {
   const absU = Math.abs(u);
   const yawLimit = absU < 0.05 ? 0 : Math.min(P.maxYaw * P.steerSensitivity, absU / P.minRadius, (P.yawGripMargin * grip) / absU);
   car.heading += car.steer * yawLimit * Math.sign(u) * dt;
+  // 3-2) 2-3a-2 충돌 회전: 충돌로 받은 각속도만큼 더 돌고, 타이어 그립으로 점점 줄어든다(정해진 각도로 바꾸지 않는다).
+  //   반대 조향(카운터 스티어)은 조향 자체의 반대 회전에 더해 줄어드는 정도를 키우고, 같은 방향 조향은 줄인다. 가속·제동 입력은 그대로.
+  //   충돌 회전이 없으면(yaw 0) 이 부분을 건너뛴다 → 충돌 없는 주행은 이전과 같은 계산.
+  if (car.yaw) {
+    const along = Math.sign(car.yaw) * car.steer * Math.sign(u); // + 같은 방향 조향, − 반대 조향
+    const counter = along < 0 ? 1 + P.spinCounter * -along : 1 - P.spinSame * along;
+    const damp = P.spinDamp * (P.spinRecover ?? 1) * (grip / P.grip) * counter;
+    car.heading += car.yaw * dt;
+    car.yaw = approach(car.yaw, 0, damp * dt);
+    if (Math.abs(car.yaw) < P.spinStop) car.yaw = 0;
+  }
   if (car.heading > Math.PI) car.heading -= 2 * Math.PI;
   if (car.heading < -Math.PI) car.heading += 2 * Math.PI;
 

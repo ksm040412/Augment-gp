@@ -30,6 +30,9 @@ export const AI_BASIC = Object.freeze({
   reverseAngle: Math.PI - 0.35,
   // 2-3a 최소 앞차 감속 (제안): 앞차와 빈 거리 3m 를 남기고 서도록, 앞차 속도 + 제동 계획(brakeMargin)으로 목표 속도 상한을 둔다
   followSpace: 3,
+  // 2-3a-2 충돌 스핀 (제안): 충돌 회전 각속도(v.yaw)가 이보다 크면 가속을 떼고 조향 목표점을 따라 방향을 되찾는다.
+  //   조향 목표점 추종은 차가 돌아간 반대쪽으로 꺾게 되므로 그대로 카운터 스티어가 된다(사람과 같은 물리, 전용 보정·면역 없음)
+  spinYaw: 0.5,
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -62,6 +65,8 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null) {
   const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
   // 1) 조향: 앞쪽 중심선 위 목표점(앞 8m + 속도 × 0.35)
   const { steer, alpha } = pursuit(track, P, v, u, v.s + ahead);
+  // 0-1) 2-3a-2 스핀 중: 가속을 떼고 목표점 쪽으로 꺾어 자세를 되찾는다 (크게 돌아 목표점이 뒤쪽이면 아래 방향 돌리기와 같다)
+  if (Math.abs(v.yaw || 0) > cfg.spinYaw && Math.abs(alpha) <= cfg.turnAngle) return { steer, throttle: 0, brake: 0 };
   // 0) 목표점이 차 뒤쪽(코스 반대 방향): 방향 돌리기 (Codex v0.2.31 P2, 정상 주행에서는 들어오지 않는다)
   if (Math.abs(alpha) > cfg.turnAngle) {
     // 빠르면: 지금 달리는 쪽(코스 뒤쪽) 중심선을 따라가며 제동한다 → 감속하는 동안 코스 밖·벽으로 가지 않는다

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTrack, poseAt, project, deltaS, wrapS as wrapAt } from '../js/sim/track.js';
-import { DEFAULT_CAR, CAR_SIZE, DT } from '../js/sim/params.js';
+import { DEFAULT_CAR, CAR_SIZE, DT, PUSH } from '../js/sim/params.js';
 import { createSession, stepSession, moveSession, settleSession, sessionView } from '../js/sim/session.js';
 import { makeInputFrame } from '../js/sim/input-frame.js';
 import { forwardSpeed } from '../js/sim/car.js';
@@ -49,6 +49,8 @@ const anyOverlap = (r) => { for (let i = 0; i < 8; i++) for (let j = i + 1; j < 
 // 두 차의 남은 겹침 깊이(m, 분리축 중 최소)
 const frame = (c) => ({ x: c.x, y: c.y, fx: Math.cos(c.heading), fy: Math.sin(c.heading), rx: -Math.sin(c.heading), ry: Math.cos(c.heading) });
 const overlapDepth = (r, [ia, ib]) => Math.min(...overlapAxes(frame(r.byId[ia].session.car), frame(r.byId[ib].session.car)).map((q) => q.depth));
+// 충돌 대상 차들 사이 가장 깊은 잔여 겹침(m, 없으면 0)
+const maxResidual = (r) => { let m = 0; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const a = r.cars[i], b = r.cars[j]; if (a.finished || b.finished || a.ghost || b.ghost) continue; if (boxesOverlap(a.session.car, b.session.car)) m = Math.max(m, overlapDepth(r, [a.id, b.id])); } return m; };
 // 진행 상태를 '랩 lap, 진행 거리 sAt' 로 맞춘다 (결승선을 넘은 뒤, 검사 전용)
 function setProgress(s, sAt, lap) {
   const cps = track.checkpoints;
@@ -62,6 +64,30 @@ function solo(sAt, lateral, dh, speed, fn, n) {
   place(s, sAt, lateral, dh, speed);
   for (let t = 1; t <= n; t++) stepSession(s, makeInputFrame({ carId: A, tick: t, seq: t, ...fn(t) }));
   return s;
+}
+
+// 충돌 유도 운전 (검사 전용): 평소에는 기본 AI(앞차 감속 없이), 같은 방향 바로 앞차가 25m 안이면
+// 그 차 뒷모서리(약 2초마다 왼쪽·오른쪽 번갈아)를 노리고 끝까지 가속한다 → 뒷부분 측면 충돌·스핀을 일부러 만든다
+function rammer(r, id) {
+  const pilot = createAiDriver(id, track);
+  let q = 0;
+  return {
+    type: 'test', carId: id,
+    peek(v) {
+      const me = r.byId[id];
+      const ahead = carAhead(r, me);
+      const base = pilot.peek({ ...v, lead: null });
+      if (!ahead || ahead.space > 25) return base;
+      const o = r.byId[ahead.id].session.car, c = me.session.car;
+      const side = (q >> 7) & 1 ? 1 : -1;
+      const tx = o.x - Math.cos(o.heading) * 1.8 - Math.sin(o.heading) * side * 1.1, ty = o.y - Math.sin(o.heading) * 1.8 + Math.cos(o.heading) * side * 1.1;
+      const want = Math.atan2(ty - c.y, tx - c.x) - c.heading;
+      const al = Math.atan2(Math.sin(want), Math.cos(want));
+      return makeInputFrame({ carId: id, tick: v.tick, seq: base.seq, steer: Math.max(-1, Math.min(1, 3 * al)), throttle: 1, brake: 0 });
+    },
+    commit() { q += 1; pilot.commit(); },
+    release() {},
+  };
 }
 
 // ===== 1. 판정 (OBB·분리축)
@@ -95,7 +121,7 @@ test('[2-3a] OBB 분리축 판정: 옆 1.94m 겹침·1.96m 떨어짐, 앞뒤 4.8
 });
 
 // ===== 2. 충돌 반응
-test('[2-3a] 가벼운 측면 접촉: 접촉 1회로 기록, 두 차 모두 계속 주행(속도 손실 1m/s 미만), 방향각은 충돌로 바꾸지 않음', () => {
+test('[2-3a] 가벼운 측면 접촉: 접촉 1회로 기록, 두 차 모두 계속 주행(속도 손실 1m/s 미만), 방향 변화는 거의 없음(2-3a-2: 1° 미만, 스핀 기록 없음)', () => {
   const r = scene((r) => {
     place(S(r, A), 400, -1.2, 0.02, 40); place(S(r, B), 400, 1.2, 0, 40);
     setDriver(r, A, scripted(A, () => ({ steer: 0, throttle: 0.5, brake: 0 }))); setDriver(r, B, scripted(B, () => ({ steer: 0, throttle: 0.5, brake: 0 })));
@@ -107,8 +133,10 @@ test('[2-3a] 가벼운 측면 접촉: 접촉 1회로 기록, 두 차 모두 계�
   const ref = solo(400, 1.2, 0, 40, () => ({ steer: 0, throttle: 0.5, brake: 0 }), 90);
   assert.ok(forwardSpeed(S(r, B).car) > forwardSpeed(ref.car) - 1, '측면 접촉 뒤에도 주행 유지');
   assert.ok(forwardSpeed(S(r, A).car) > forwardSpeed(ref.car) - 1);
-  // 조향 0·방향각 변화 없음: 충돌이 방향각을 직접 돌리지 않는다 (스핀 없음)
-  for (const [before, after] of heads) { assert.equal(after[1], before[1]); }
+  // 조향 0: 가벼운 접촉의 충돌 회전은 아주 작다 (2-3a-2 이전에는 0)
+  const turn = Math.abs(heads[heads.length - 1][1][1] - heads[0][0][1]);
+  assert.ok(turn < Math.PI / 180, `B 방향 변화 ${(turn * 180 / Math.PI).toFixed(3)}°`);
+  assert.equal(r.byId[A].spin.count + r.byId[B].spin.count, 0, '스핀 기록 없음');
   assert.doesNotMatch(read('js/sim/contact.js').replace(/\/\/.*$/gm, ''), /heading\s*[+\-*]?=(?!=)/, 'contact.js 는 heading 을 쓰지 않는다');
   assert.equal(anyOverlap(r), null);
 });
@@ -222,7 +250,8 @@ test('[2-3a] 벽 압박: 벽에 붙은 차를 옆에서 밀어도 벽 밖으로 
 test('[2-3a] 8대 뭉침(최대 28쌍): 서로 겹친 채 출발해도 2초 안에 모든 겹침이 풀리고 모두 벽 안, 차 위치 숫자 정상', () => {
   const r = scene((r) => r.cars.forEach((c, k) => { place(c.session, 400 + (k % 4) * 1.0, k < 4 ? -0.5 : 0.5, 0.1 * (k - 3.5), 20); setDriver(r, c.id, scripted(c.id, full)); }));
   run(r, 120);
-  assert.equal(anyOverlap(r), null);
+  // 2-3a-2: 회전이 생기면 승인 허용 오차(1mm) 안의 잔여 겹침이 남을 수 있다 → 남은 깊이로 판정
+  assert.ok(maxResidual(r) < CONTACT.tolerance, `잔여 겹침 ${maxResidual(r)}`);
   for (const c of r.cars) { assert.ok(Math.abs(c.session.lateral) <= LIMIT + 1e-6); assert.ok(Number.isFinite(c.session.car.x + c.session.car.y + c.session.car.vx + c.session.car.vy)); }
   assert.ok(starts(r).length <= 28 * 3, '접촉 기록이 매 계산 쌓이지 않는다');
 });
@@ -457,7 +486,7 @@ test('[2-3a] 단독 주행 경로 유지: stepSession = moveSession + settleSess
 });
 
 // ===== 9. 봇 20경기
-test('[2-3a] 봇 20경기(10랩): 전 차량 완주, 끼임(자동 복구) 0, 중복 랩 0, 완주 뒤 접촉 0 — 10경기는 플레이어 자리가 앞차를 무시하고 들이받는 검사용 운전', { timeout: 120000 }, () => {
+test('[2-3a] 봇 20경기(10랩): 전 차량 완주, AI 끼임(자동 복구) 0, 중복 랩 0, 완주 뒤 접촉 0 — 10경기는 플레이어 자리와 6·7번 칸 차가 앞차 뒷모서리를 노려 들이받는 충돌 유도 운전(2-3a-2 스핀 포함)', { timeout: 180000 }, () => {
   const rows = [];
   for (let g = 0; g < 20; g++) {
     const round = (g % 10) + 1, difficulty = ['easy', 'normal', 'hard'][g % 3];
@@ -465,10 +494,9 @@ test('[2-3a] 봇 20경기(10랩): 전 차량 완주, 끼임(자동 복구) 0, �
     const paces = racePaces({ round, difficulty });
     const r = createRace(track, { seed: 1000 + g });
     for (const c of r.cars) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1 }));
-    if (ram) {
-      const pilot = createAiDriver(PLAYER_ID, track);
-      setDriver(r, PLAYER_ID, { type: 'test', carId: PLAYER_ID, peek: (v) => pilot.peek({ ...v, lead: null }), commit: () => pilot.commit(), release() {} });
-    }
+    // 충돌 유도 운전: 플레이어 자리(car-0, 맨 뒤 8번 칸)와 6·7번 칸 차 세 대 → 앞차가 많아 접촉이 자주 난다
+    const rams = ram ? [PLAYER_ID, r.cars[5].id, r.cars[6].id] : [];
+    for (const id of rams) setDriver(r, id, rammer(r, id));
     const finishedContacts = new Map();
     let residualChecks = 0;
     while (r.finishOrder.length < 8 && r.tick < GO + 60 * 60 * 12) {
@@ -483,17 +511,23 @@ test('[2-3a] 봇 20경기(10랩): 전 차량 완주, 끼임(자동 복구) 0, �
     }
     assert.equal(r.finishOrder.length, 8, `경기 ${g} 전 차량 완주`);
     for (const c of r.cars) {
-      assert.equal(c.session.recoveries, 0, `경기 ${g} ${c.id} 끼임(자동 복구)`);
+      // AI 는 스핀해도 스스로 회복해야 한다(끼임 0). 들이받는 검사용 운전(플레이어 자리)의 자동 복구는 세어 기록만 한다
+      if (!rams.includes(c.id)) assert.equal(c.session.recoveries, 0, `경기 ${g} ${c.id} 끼임(자동 복구)`);
       assert.equal(c.session.lapTimes.length, c.session.lap, `경기 ${g} ${c.id} 랩 기록`);
       assert.ok(c.session.lap >= 10 && c.session.lapTimes.slice(1).every((t) => t > 30), `경기 ${g} ${c.id} 중복 랩 없음`);
       assert.ok(Math.abs(c.session.lateral) <= c.session.halfWidth + track.grass, `경기 ${g} ${c.id} 벽 안`);
     }
     assert.equal(finishedContacts.size, 0, `경기 ${g} 완주 차 접촉`);
-    rows.push(`${g}:${round}${difficulty[0]}${ram ? 'R' : ''}:${starts(r).length}:${residualChecks}`);
+    const spins = r.contact.log.filter((e) => e.type === 'spin').length, ends = r.contact.log.filter((e) => e.type === 'spin-end').length;
+    assert.equal(ends + r.cars.filter((c) => c.spin.active).length, spins, `경기 ${g} 스핀 시작·끝 짝`);
+    if (!ram) assert.equal(spins, 0, `경기 ${g} 일반 경기 스핀 없음`);
+    const recs = r.cars.reduce((m, c) => m + c.session.recoveries, 0);
+    rows.push(`${g}:${round}${difficulty[0]}${ram ? 'R' : ''}:${starts(r).length}:${spins}:${recs}:${residualChecks}`);
   }
   // 들이받는 경기에서는 실제로 충돌이 일어난다 (검사가 헛돌지 않음)
-  assert.ok(rows.slice(10).some((x) => +x.split(':')[2] > 0), rows.join(' '));
-  console.log(`  봇 20경기 (경기:전·난이도·R=들이받음:접촉 시작 수:1mm 미만 잔여 겹침 검사 수) ${rows.join(' ')}`);
+  assert.ok(rows.slice(10).every((x) => +x.split(':')[2] > 0), rows.join(' '));
+  assert.ok(rows.slice(10).some((x) => +x.split(':')[3] > 0), `충돌 유도 경기에서 스핀 발생 ${rows.join(' ')}`);
+  console.log(`  봇 20경기 (경기:전·난이도·R=충돌 유도:접촉 시작 수:스핀 수:자동 복구 수(유도 운전만 허용):1mm 미만 잔여 겹침 검사 수) ${rows.join(' ')}`);
 });
 
 // ===== Codex v0.2.37 검토 수정 (P1 보정으로 진행·완주 획득, P2 반복 복구 고스트, P3 잔여 겹침 검사)
@@ -656,6 +690,114 @@ test('[2-3a 보완 P3] 잔여 겹침 검사: 하이픈이 든 차량 ID(car-1·c
   assert.ok(d < 0.001, '1mm 허용 오차 안');
   place(S(r, 'car-2'), 400 + 4.9 - 0.01, 0, 0, 0);
   assert.ok(overlapDepth(r, anyOverlap(r)) > 0.001, '1cm 겹침은 허용 오차 밖으로 판정');
+});
+
+// ===== Codex v0.2.38 검토 수정 (P2: 보정 앞섬이 정상 통과 뒤에도 남아 완주 순서를 바꿈)
+test('[2-3a 보완 P2-2] Codex 접전 재현: 보정 앞섬 0.257828m 인 A(선 0.45m 전)와 B(선 0.55m 전), 60m/s 나란히 → 실제로 먼저 넘은 A 가 먼저 완주', () => {
+  const cps = track.checkpoints, last = cps.length - 1;
+  const r = scene((r) => {
+    for (const [id, gap, lat, ahead] of [[P0, 0.45, -1.5, 0.257828], ['car-2', 0.55, 1.5, 0]]) {
+      place(S(r, id), L - gap, lat, 0, 60);
+      Object.assign(S(r, id), { started: true, lap: 9, nextCp: 0, lastCp: last, anchorS: cps[last], anchorDist: 9 * L + cps[last], dist: 10 * L - gap - ahead, pushAhead: ahead, lapStart: 0 });
+    }
+  });
+  run(r, 3);
+  assert.equal(starts(r).length, 0, '접촉 없음');
+  assert.deepEqual(r.finishOrder.slice(0, 2), [P0, 'car-2']);
+  assert.ok(r.byId[P0].finishTime < r.byId['car-2'].finishTime);
+  assert.equal(S(r, P0).pushAhead, 0, '정상 통과로 해제');
+});
+
+test('[2-3a 보완 P2-2] Codex 재현: 충돌로 생긴 보정 앞섬(+0.2578m)은 실제 주행으로 조금씩 갚고, 다음 체크포인트를 실제로 넘으면 0 — 랩·완주까지 남지 않음', () => {
+  const C3 = 'car-3';
+  let go = false;
+  const r = scene((r) => {
+    place(S(r, P0), 500, 0, 0, 0); setProgress(S(r, P0), 500, 1);
+    place(S(r, 'car-2'), 496.7, -3.5, deg(50), 50); setProgress(S(r, 'car-2'), 496.7, 1);
+    place(S(r, C3), 500.1, 4, 0, 0); setProgress(S(r, C3), 500.1, 1);
+    setDriver(r, P0, scripted(P0, () => (go ? { steer: 0, throttle: 0.4, brake: 0 } : coast())));
+  }, { laps: 2 });
+  stepRace(r);
+  const a = S(r, P0);
+  const a0 = a.pushAhead;
+  assert.ok(Math.abs(a0 - 0.257828) < 1e-3, `Codex 보정량 ${a0}`);
+  // 그 뒤 A 는 기본 AI 로 끝까지 달린다. 다른 차는 경기에서 뺀다(완주 처리 = 충돌·앞차 대상 아님)
+  for (const c of r.cars) if (c.id !== P0) c.finished = true;
+  setDriver(r, P0, createAiDriver(P0, track));
+  void go;
+  let prev = { a: a.pushAhead, s: a.s, prog: validProgress(r, r.byId[P0]), cp: a.lastCp }, clearedAt = null, released = 0;
+  for (let t = 0; t < 60 * 60 && !r.byId[P0].finished; t++) {
+    stepRace(r);
+    const prog = validProgress(r, r.byId[P0]), move = deltaS(track, prev.s, a.s);
+    const contact = r.byId[P0].contact.active.length > 0;
+    if (!contact) {
+      assert.ok(a.pushAhead <= prev.a + 1e-12, '접촉 없이 보정 앞섬이 늘지 않음');
+      // 진행 증가 = 실제 이동 + 갚은 만큼 (갚은 양은 남은 값 이하, 평소에는 이동의 10%)
+      const gain = prog - prev.prog - move;
+      if (a.lastCp === prev.cp) assert.ok(gain >= -1e-9 && gain <= PUSH.release * Math.max(0, move) + 1e-9, `t${t} 갚기 ${gain}`);
+      else assert.ok(gain >= -1e-9 && gain <= prev.a + 1e-9, `t${t} 통과 해제 ${gain} ≤ ${prev.a}`);
+      released += Math.max(0, gain);
+    }
+    if (a.pushAhead === 0 && clearedAt === null) clearedAt = t;
+    prev = { a: a.pushAhead, s: a.s, prog, cp: a.lastCp };
+  }
+  assert.ok(clearedAt !== null && clearedAt < 120, `실제 주행 ${clearedAt}계산 안에 해제`);
+  assert.ok(released > 0 && released <= a0 + 1e-9, `해제된 진행 ${released} ≤ 보정 앞섬 ${a0} (접촉 중 계산은 뒤로 밀린 보정과 섞여 따로 세지 않음)`);
+  assert.ok(r.byId[P0].finished, '완주');
+  assert.equal(a.pushAhead, 0);
+});
+
+test('[2-3a 보완 P2-2] 보정 앞섬 해제가 실제 위치보다 앞선 진행을 만들지 않는다: 진행 기준 위치 ≤ 실제 위치, 체크포인트 직전 해제 시 순위 = 실제 위치 순서', () => {
+  const cps = track.checkpoints, k = 4, cpS = cps[k];
+  const r = scene((r) => {
+    // A: 실제 위치는 B 보다 0.1m 앞이지만 보정 앞섬 0.258m 때문에 진행은 B 뒤. 체크포인트 0.3m 전, 30m/s
+    for (const [id, sAt, lat, ahead] of [[P0, cpS - 0.3, -1.5, 0.258], ['car-2', cpS - 0.4, 1.5, 0]]) {
+      place(S(r, id), sAt, lat, 0, 30); setProgress(S(r, id), sAt - ahead, 2);
+      S(r, id).pushAhead = ahead;
+    }
+  });
+  const rank = () => raceStandings(r).map((x) => x.id);
+  assert.ok(rank().indexOf('car-2') < rank().indexOf(P0), '해제 전: 진행은 B 가 앞');
+  stepRace(r);
+  const a = S(r, P0), b = S(r, 'car-2');
+  assert.equal(a.lastCp, k); assert.equal(b.lastCp, k);
+  assert.equal(a.pushAhead, 0);
+  // 해제 뒤 진행 차이 = 실제 위치 차이 (부당한 추가 거리 없음)
+  const dProg = validProgress(r, r.byId[P0]) - validProgress(r, r.byId['car-2']);
+  assert.ok(Math.abs(dProg - deltaS(track, b.s, a.s)) < 1e-9, `진행 차 ${dProg} = 실제 차 ${deltaS(track, b.s, a.s)}`);
+  assert.ok(rank().indexOf(P0) < rank().indexOf('car-2'), '해제 뒤 순위 = 실제 위치 순서');
+});
+
+test('[2-3a 보완 P2-2] 결승선 너머로 밀린 뒤 후진·복구: 후진으로 랩 없음, 다시 전진해 실제로 넘을 때 랩 1회, 복구하면 보정 앞섬 0', () => {
+  const cps = track.checkpoints, last = cps.length - 1;
+  let mode = 'coast';
+  const r = scene((r) => {
+    place(S(r, P0), L - 0.05, -3, 0, 0);
+    Object.assign(S(r, P0), { started: true, lap: 3, nextCp: 0, lastCp: last, anchorS: cps[last], dist: 4 * L - 0.05, anchorDist: 3 * L + cps[last], lapStart: 0 });
+    place(S(r, 'car-2'), L - 3.35, -6.5, deg(55), 50);
+    setDriver(r, P0, scripted(P0, () => (mode === 'back' ? { steer: 0, throttle: 0, brake: 1 } : mode === 'go' ? { steer: 0, throttle: 0.5, brake: 0 } : coast())));
+  });
+  stepRace(r);
+  const a = S(r, P0);
+  assert.ok(a.pushAhead > 0 && deltaS(track, 0, a.s) > 0, '보정으로 선 너머');
+  // 충격으로 얻은 속도는 검사에서 지운다(그 속도로 달려 넘는 것은 정상 통과라서): 제자리에서 후진만 본다
+  // B 도 경기에서 뺀다(계속 밀면 그 충격 속도로 넘는 것도 정상 통과)
+  a.car.vx = 0; a.car.vy = 0; a.car.yaw = 0; // 2-3a-2 충돌 회전도 지운다(이 검사는 진행 판정만 본다)
+  r.byId['car-2'].finished = true;
+  mode = 'back';
+  for (let t = 0; t < 240; t++) stepRace(r);
+  assert.equal(a.lap, 3, '후진·정지로 랩 없음');
+  assert.ok(deltaS(track, a.s, 0) > 0, '선 뒤로 후진');
+  mode = 'go';
+  let t = 0;
+  while (a.lap === 3 && t < 600) { stepRace(r); t += 1; }
+  assert.equal(a.lap, 4, '실제로 넘을 때 랩');
+  run(r, 120);
+  assert.equal(a.lap, 4, '한 번만');
+  a.pushAhead = 0.5; // 복구는 보정 앞섬을 지운다
+  setDriver(r, P0, scripted(P0, (tick) => ({ steer: 0, throttle: 0, brake: 0, recover: 1 })));
+  stepRace(r);
+  assert.equal(a.pushAhead, 0);
 });
 
 // ===== 10. 파일 규칙

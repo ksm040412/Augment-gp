@@ -31,7 +31,18 @@ export const DEFAULT_CAR = Object.freeze({
   offTrackDragScale: 1.0, // 코스 이탈 추가 감속 배율. 카드 C05(−50%)가 이 값을 0.5로 만든다
   wallSpeedKeep: 0.6,     // 벽에 닿으면 속도 60% 유지 (제안)
   wallBounce: 0.2,        // 벽 반대 방향 튕김 (제안)
+  // 2-3a-2 충돌 스핀 회복 (모두 제안, 사용자 승인 체감 목표에 맞춘 초기값. 충돌이 없으면 쓰지 않는다)
+  spinDamp: 4.0,          // 충돌 회전 각속도가 타이어 그립으로 줄어드는 정도 rad/s² (아스팔트·조향 없음). ω0²/(2×4) 만큼 돈다
+  spinCounter: 1.0,       // 반대 조향(카운터 스티어) 끝까지: 줄어드는 정도 ×(1 + 1.0) — 조향 자체의 반대 회전과 함께 작용
+  spinSame: 0.5,          // 회전 방향과 같은 조향 끝까지: 줄어드는 정도 ×(1 − 0.5) → 회복에 불리
+  spinStop: 0.05,         // 이보다 느린 충돌 회전(rad/s)은 0 으로 끝낸다
+  spinRecover: 1.0,       // 회복 배율 (증강 연결 지점, 지금은 1 = 효과 없음)
+  spinResist: 1.0,        // 충돌로 받는 회전 배율 (증강 연결 지점, 지금은 1 = 효과 없음)
 });
+
+// 2-3a 충돌 위치 보정으로 앞으로 밀린 거리(session.pushAhead) 갚기 (제안, v0.2.39 Codex v0.2.38 P2):
+// 실제 앞 방향 주행 거리의 release 비율만큼 조금씩 진행에 되돌린다(순간 순위 변화 없이 실제 위치로 수렴). 선을 실제 주행으로 넘으면 남은 값을 모두 해제.
+export const PUSH = Object.freeze({ release: 0.1 });
 
 export const RECOVERY = Object.freeze({
   behindCheckpoint: 15,   // 최근 체크포인트보다 15m 뒤 (제안)

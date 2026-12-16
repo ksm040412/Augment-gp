@@ -6,7 +6,8 @@
 // - 판정: 방향이 있는 사각형(OBB) 분리축 검사. 판정 크기 4.9 × 1.95m(승인값, 실제 그림 크기와 별개). 8대면 최대 28쌍.
 // - 충격: 전 차량 같은 질량. 충돌 방향(법선)으로 가까워지는 속도에만 반발계수 0.10 으로 한 번 준다(멀어지는 쌍은 충격 없음).
 //   쌍마다 같은 '충돌 전 속도'로 계산해 한꺼번에 더한다 → 처리 순서에 따른 치우침이 없다.
-//   방향각(heading)은 바꾸지 않는다(스핀 없음). 파손·리타이어·시간 페널티 없음.
+//   2-3a-2 충돌 스핀: 접촉점이 차 중심에서 벗어난 충격은 그 충격으로 회전 각속도(car.yaw)를 준다(접촉 시작·새 충격에만).
+//   방향각은 여기서 직접 바꾸지 않고, 회전은 car.js 가 여러 계산에 걸쳐 그립으로 줄인다(카운터 스티어로 회복). 파손·리타이어·시간 페널티 없음.
 // - 겹침 보정: 위치만 3~4회 반복해 밀어낸다(승인: 4회). 반복 중에는 충격·감속을 다시 주지 않는다. 벽 밖으로 밀지 않는다.
 // - 진행 정합성: 보정은 위치만 바꾸고, 진행 거리·체크포인트는 settleSession 이 '계산 시작 위치 → 최종 위치' 한 구간으로 한 번 판정한다.
 //   보정만으로 다음 체크포인트(결승선 포함)를 넘지 못하게 막는다.
@@ -33,7 +34,20 @@ export const CONTACT = Object.freeze({
   endTicks: 6,          // 접촉 종료: 6계산(0.1초) 연속 떨어졌을 때 (제안)
   entryWindow: 2 * DT,  // 충돌 방향 고르기: 이번 계산 안팎에 겹치기 시작한 축만 '충돌 방향' 후보 (제안)
   slop: 0.0001,         // 겹침 보정은 0.1mm 더 떼어 놓는다(소수점 오차로 '딱 닿음'이 겹침으로 남지 않게)
+  // 2-3a-2 충돌 스핀 (모두 제안, 사용자 승인 체감 목표: 약 5~15° / 중 15~45° / 강 45~90° / 심각 90~180°, 40km/h 이하 억제)
+  //   회전 각속도 변화 = spinGain × (접촉점 팔 × 충격 방향) × 충격 크기 ÷ 관성(판정 상자 기준) × 앞뒤 배율 × 속도 배율 × 조향 배율 × 차의 spinResist
+  spinGain: 0.85,       // 같은 질량 사각형 강체 회전 반응(1)의 85% (체감 목표 각도에 맞춤). 반발계수·선속도 충격은 기존 값 그대로
+  spinFront: 0.35,      // 접촉점이 차 중심보다 앞이면 회전 배율 (앞바퀴 쪽은 제한적인 방향 변화)
+  spinRear: 1.0,        // 접촉점이 차 중심보다 뒤면 (뒷바퀴 쪽은 상대적으로 큰 회전 위험)
+  spinLow: 40 / 3.6,    // 두 차 중 빠른 차의 속력이 이 아래(40km/h)면 회전 없음 (저속 접촉 억제)
+  spinFull: 80 / 3.6,   // 이 위(80km/h)면 속도 배율 1, 사이는 부드럽게(smoothstep)
+  spinCorner: 0.5,      // 조향 중(코너에서 그립을 쓰는 중)인 차는 최대 ×(1 + 0.5)
+  spinNewHit: 2.0,      // 이미 닿아 있던 쌍은 충격이 이 값(m/s) 이상인 새 충격일 때만 회전을 더 준다(지속 접촉·회전하며 다시 닿음 반복 방지)
+  spinMax: 5.0,         // 회전 각속도 상한 rad/s (spinDamp 4 에서 약 180°). 충격 크기는 부드럽게 눌러(tanh) 이 값에 다가가고, 한 계산 여러 충돌도 합쳐 이 안
+  spinMark: 1.5,        // 이 이상 각속도면 '스핀'으로 기록 (약 16° 이상 도는 충돌)
+  supportTol: 0.05,     // 접촉점 찾기: 가장 깊은 꼭짓점에서 5cm 안은 같은 면으로 본다
 });
+const INERTIA = (CONTACT.length ** 2 + CONTACT.width ** 2) / 12; // 판정 상자 같은 질량 회전 관성 ÷ 질량 (m²)
 
 // AI 최소 앞차 감속용 '바로 앞차' 찾기 범위 (제안): 진행 거리 앞 look + 지금 속도로 decel(m/s²) 감속해 서는 거리, 옆 거리 차 lane 안
 export const AHEAD = Object.freeze({ look: 40, decel: 12, lane: 2.4 });
@@ -77,6 +91,41 @@ function chooseNormal(axes, ca, cb) {
 // 정해진 방향 n 으로 잰 겹침 깊이 (부호 있음: 음수면 그 방향으로는 떨어져 있음)
 const depthAlong = (A, B, nx, ny) => radius(A, nx, ny) + radius(B, nx, ny) - ((B.x - A.x) * nx + (B.y - A.y) * ny);
 
+// 2-3a-2 접촉점 (충돌 방향 n = A → B): A 에서 n 쪽으로 가장 나온 꼭짓점(들)과 B 에서 −n 쪽으로 가장 나온 꼭짓점(들).
+// 한쪽이 모서리 하나면 그 모서리, 둘 다 면이면 두 면이 겹치는 구간의 가운데.
+function corners(b) {
+  const { hl, hw } = SIZE;
+  return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({ x: b.x + b.fx * hl * i + b.rx * hw * j, y: b.y + b.fy * hl * i + b.ry * hw * j }));
+}
+function support(b, nx, ny, sign) {
+  const pts = corners(b).map((p) => ({ ...p, d: sign * (p.x * nx + p.y * ny) }));
+  const top = Math.max(...pts.map((p) => p.d));
+  return pts.filter((p) => p.d >= top - CONTACT.supportTol);
+}
+export function contactPoint(A, B, nx, ny) {
+  const sa = support(A, nx, ny, 1), sb = support(B, nx, ny, -1);
+  const mid = (ps) => ({ x: ps.reduce((m, p) => m + p.x, 0) / ps.length, y: ps.reduce((m, p) => m + p.y, 0) / ps.length });
+  if (sa.length === 1 && sb.length !== 1) return { x: sa[0].x, y: sa[0].y };
+  if (sb.length === 1 && sa.length !== 1) return { x: sb[0].x, y: sb[0].y };
+  if (sa.length === 1 && sb.length === 1) return mid([sa[0], sb[0]]);
+  // 면과 면: 접선 방향으로 겹치는 구간 가운데, 법선 방향은 두 면의 가운데
+  const tx = -ny, ty = nx;
+  const ta = sa.map((p) => p.x * tx + p.y * ty), tb = sb.map((p) => p.x * tx + p.y * ty);
+  const lo = Math.max(Math.min(...ta), Math.min(...tb)), hi = Math.min(Math.max(...ta), Math.max(...tb));
+  const t = lo <= hi ? (lo + hi) / 2 : (Math.min(...ta, ...tb) + Math.max(...ta, ...tb)) / 2;
+  const n = (mid(sa).x * nx + mid(sa).y * ny + mid(sb).x * nx + mid(sb).y * ny) / 2;
+  return { x: tx * t + nx * n, y: ty * t + ny * n };
+}
+const smooth = (lo, hi, v) => { const k = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); return k * k * (3 - 2 * k); };
+
+// 2-3a-2: 한 차가 충격(방향 dx,dy · 크기 jn m/s)을 점 p 에 받았을 때의 회전 각속도 변화(rad/s, 배율 적용 전 speed·조향 제외)
+function spinKick(b, p, dx, dy, jn) {
+  const rx = p.x - b.x, ry = p.y - b.y;
+  const arm = rx * dy - ry * dx;                 // 접촉점 팔 × 충격 방향 (중심을 지나는 충격이면 0)
+  const along = rx * b.fx + ry * b.fy;            // 접촉점이 차 중심보다 앞(+)·뒤(−)
+  return CONTACT.spinGain * (arm * jn) / INERTIA * (along >= 0 ? CONTACT.spinFront : CONTACT.spinRear);
+}
+
 // 같은 방향으로 달리다 뒤차가 앞차를 민 접촉인가: 뒤차 번호 또는 -1. n 은 a → b
 function rearOf(a, b, A, B, nx, ny) {
   const c = CONTACT.rearCos;
@@ -95,6 +144,8 @@ export function createContactState(race) {
     c.ghost = null;                                     // 복구 고스트 { since, until, max } (계산 순번)
     c.seenRecoveries = c.session.recoveries;
     c.contact = { count: 0, active: [], last: null };   // 접촉 시작 횟수, 지금 닿아 있는 상대 ID, 마지막 접촉 시작 기록
+    // 2-3a-2 스핀 상태 (증강 연결 준비, 효과 없음): 지금 스핀 중인가, 횟수, 시작 순번·시각, 가장 큰 각속도, 회복했는가, 마지막 스핀 기록
+    c.spin = { active: false, count: 0, since: null, time: null, peak: 0, recovered: true, startHeading: 0, last: null };
   }
   return { pairs: new Map(), soft: new Set(), log: [] };
 }
@@ -165,7 +216,7 @@ export function resolveContacts(race, tick, moved) {
 
   // 3) 충격 (쌍마다 한 번, 충돌 전 속도로 계산해 한꺼번에 더한다)
   const before = new Map(bodies.map((k) => [k, { vx: car(k).vx, vy: car(k).vy, fwd: forwardOf(car(k)) }]));
-  const dv = new Map(bodies.map((k) => [k, { x: 0, y: 0, scrub: 0, gainCap: Infinity }]));
+  const dv = new Map(bodies.map((k) => [k, { x: 0, y: 0, scrub: 0, gainCap: Infinity, yaw: 0, by: null, byYaw: 0 }]));
   for (const h of hits) {
     if (st.soft.has(h.key)) continue; // 고스트 강제 종료 뒤 겹침: 충격 없이 천천히 푼다
     const va = before.get(h.a), vb = before.get(h.b);
@@ -189,9 +240,37 @@ export function resolveContacts(race, tick, moved) {
     }
     rec.peak = Math.max(rec.peak, jn);
     rec.total += jn;
+    // 2-3a-2 충돌 회전: 접촉 시작 또는 이미 닿아 있던 쌍의 새 충격(spinNewHit 이상)에만. 같은 지속 접촉에서 매 계산 쌓지 않는다.
+    // 충격은 쌍마다 한 번(충돌 전 속도로)이고 위치 보정은 회전을 주지 않는다 → 보정과 충격이 회전을 겹쳐 주지 않는다
+    if (rec.start === tick || jn >= C.spinNewHit) {
+      const A = boxes.get(h.a), B = boxes.get(h.b);
+      const p = contactPoint(A, B, h.nx, h.ny);
+      const fast = Math.max(Math.hypot(va.vx, va.vy), Math.hypot(vb.vx, vb.vy));
+      const speedK = smooth(C.spinLow, C.spinFull, fast);
+      if (speedK > 0) {
+        for (const [k, bx, sg] of [[h.a, A, -1], [h.b, B, 1]]) {
+          const c = car(k);
+          const P = cars[k].session.params;
+          const w = spinKick(bx, p, sg * h.nx, sg * h.ny, jn) * speedK * (1 + C.spinCorner * Math.abs(c.steer)) * (P.spinResist ?? 1);
+          const d = dv.get(k);
+          d.yaw += w;
+          if (Math.abs(w) > Math.abs(d.byYaw)) { d.by = cars[k === h.a ? h.b : h.a].id; d.byYaw = w; }
+        }
+      }
+    }
   }
+  const spun = [];
   for (const k of bodies) {
     const d = dv.get(k);
+    if (d.yaw) {
+      // 여러 충돌의 회전도 합쳐서 상한(spinMax) 안: 한 계산에 비정상 회전이 쌓이지 않는다
+      const c = car(k);
+      const before = c.yaw || 0;
+      // 큰 충격일수록 덜 늘게 눌러 준다(tanh): 약한 충격은 그대로, 강한 충격도 상한(약 180°)을 넘지 않는다
+      const kick = C.spinMax * Math.tanh(d.yaw / C.spinMax);
+      c.yaw = Math.max(-C.spinMax, Math.min(C.spinMax, before + kick));
+      if (Math.abs(c.yaw) >= C.spinMark) spun.push({ k, by: d.by, kick: c.yaw - before });
+    }
     if (!d.x && !d.y && !d.scrub) continue;
     const c = car(k);
     c.vx += d.x; c.vy += d.y;
@@ -219,6 +298,16 @@ export function resolveContacts(race, tick, moved) {
     A.contact.last = hitRecord(car(rec.a), B.id, tick, -nx, -ny, jn);
     B.contact.last = hitRecord(car(rec.b), A.id, tick, nx, ny, jn);
     st.log.push({ type: 'start', tick, time: tick * DT, a: A.id, b: B.id, nx, ny, impulse: jn, soft });
+  }
+  // 2-3a-2 스핀 시작 기록 (스핀 중 새 충격이면 횟수는 그대로, 가장 큰 각속도만 갱신)
+  for (const { k, by, kick } of spun) {
+    const e = cars[k], c = car(k), sp = e.spin;
+    if (!sp.active) {
+      Object.assign(sp, { active: true, count: sp.count + 1, since: tick, time: tick * DT, peak: 0, recovered: false, startHeading: c.heading });
+      st.log.push({ type: 'spin', tick, time: tick * DT, a: e.id, by, yaw: c.yaw, kick });
+    }
+    sp.peak = Math.max(sp.peak, Math.abs(c.yaw));
+    sp.last = { by, tick, time: tick * DT, yaw: c.yaw, kick };
   }
 
   // 4) 겹침 보정 (위치만, 4회 반복). 쌍마다 밀 거리를 모아 한꺼번에 옮긴다(처리 순서 치우침 없음)
@@ -314,6 +403,20 @@ export function updateGhosts(race, tick) {
     const [a, b] = key.split(':').map(Number);
     const A = race.cars[a], B = race.cars[b];
     if (A.finished || B.finished || A.ghost || B.ghost || !boxesOverlap(A.session.car, B.session.car)) race.contact.soft.delete(key);
+  }
+}
+
+// 2-3a-2 스핀 끝 기록 (settleSession·완주 기록 뒤에 부른다): 충돌 회전이 0 으로 돌아오면(그립 회복·복구) 회복으로 기록한다.
+// turn = 스핀 시작부터 끝까지 방향 변화(조향 포함, rad). 기록만 하고 효과는 없다(증강 연결 준비).
+export function updateSpins(race, tick) {
+  for (const e of race.cars) {
+    const sp = e.spin;
+    if (!sp.active || e.session.car.yaw) continue;
+    const h = e.session.car.heading;
+    const turn = Math.atan2(Math.sin(h - sp.startHeading), Math.cos(h - sp.startHeading));
+    sp.active = false;
+    sp.recovered = true;
+    race.contact.log.push({ type: 'spin-end', tick, time: tick * DT, a: e.id, ticks: tick - sp.since, peak: sp.peak, turn });
   }
 }
 
