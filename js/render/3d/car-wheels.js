@@ -15,6 +15,8 @@ export const WHEEL_SPIN = Object.freeze({
   period: Math.PI / 3, // 무늬가 같은 모양으로 돌아오는 각도 (윗면 띠 2칸·휠 살 6개 = 60°). 옆면 표시 3칸(120°)은 그 두 배
   blurOn: 0.40,        // 한 프레임 회전이 period 의 이 비율보다 크면 무늬 대신 평균색(흐린 바퀴)으로 (역회전 착시가 생기기 전, 제안)
   blurOff: 0.28,       // 흐린 바퀴는 이 비율보다 느려져야 다시 무늬 바퀴로 (켜고 끄기 사이 간격 → 깜빡임 방지, 제안)
+  sharpHold: 6,        // 흐린 → 무늬 복귀는 blurOff 아래가 이 프레임 수만큼 이어질 때만 (v0.2.35 Codex P3: 60·30FPS 간격이 번갈아 오면
+                       // 약 20km/h 에서 60프레임 중 59번 바뀌었다 → 1번). 흐림 진입은 그대로 즉시 (역회전 착시 방지 우선, 제안)
   sharpCap: 0.45,      // 무늬 바퀴의 한 프레임 회전 상한 (period 비율). 이보다 크면 거꾸로 도는 것처럼 보일 수 있다
   blurCap: 0.25,       // 흐린 바퀴의 한 프레임 회전 상한 (흐린 바퀴도 너트·안쪽 면이 앞으로 도는 느낌만 남긴다)
   jump: 20,            // 한 프레임에 이보다 많이 굴렀다고 나오면(m) 순간이동으로 보고 돌리지 않는다 (보조 안전장치)
@@ -54,7 +56,7 @@ export function lerpRoll(prev, cur, alpha) {
 }
 
 // 바퀴 회전 상태 (차 한 대의 앞뒤 축마다 하나). 그린 프레임마다 spinStep 으로 이번 프레임 굴린 거리만큼 돌린다
-export function createSpin() { return { roll: null, angle: 0, blur: false, rate: 0 }; }
+export function createSpin() { return { roll: null, angle: 0, blur: false, rate: 0, calm: 0 }; }
 const TAU = 2 * Math.PI;
 export function spinStep(state, roll, radius, cfg = WHEEL_SPIN) {
   if (state.roll === null || !Number.isFinite(state.roll)) { state.roll = Number.isFinite(roll) ? roll : null; state.rate = 0; return state; }
@@ -62,7 +64,9 @@ export function spinStep(state, roll, radius, cfg = WHEEL_SPIN) {
   if (Number.isFinite(roll)) state.roll = roll;
   if (Math.abs(d) > cfg.jump) d = 0; // 순간이동·자료 오류: 돌리지 않는다
   const da = d / radius, ratio = Math.abs(da) / cfg.period;
-  if (state.blur ? ratio < cfg.blurOff : ratio > cfg.blurOn) state.blur = !state.blur;
+  if (!state.blur) { if (ratio > cfg.blurOn) { state.blur = true; state.calm = 0; } } // 빠르면 바로 흐린 바퀴
+  else if (ratio < cfg.blurOff) { if (++state.calm >= cfg.sharpHold) { state.blur = false; state.calm = 0; } } // 느린 프레임이 이어져야 무늬로
+  else state.calm = 0;
   const cap = (state.blur ? cfg.blurCap : cfg.sharpCap) * cfg.period;
   const step = Math.max(-cap, Math.min(cap, da));
   state.angle = (((state.angle + step) % TAU) + TAU) % TAU;
@@ -70,7 +74,7 @@ export function spinStep(state, roll, radius, cfg = WHEEL_SPIN) {
   return state;
 }
 // 같은 차를 처음부터 다시 그릴 때 (복구 여부와 무관하게 다음 프레임부터 새로 잰다)
-export function resetSpin(state) { state.roll = null; state.rate = 0; state.blur = false; return state; }
+export function resetSpin(state) { state.roll = null; state.rate = 0; state.blur = false; state.calm = 0; return state; }
 
 // 바퀴 형상: 반지름 1·폭 1, 축 = r(세 번째 좌표), 바깥 옆면 = +r. 좌표 [f, u, r], 원점 = 바퀴 가운데.
 // blurred = true 이면 같은 모양을 무늬 대신 평균색 칸으로 칠한다 (빠를 때 쓰는 흐린 바퀴)

@@ -55,7 +55,8 @@ test('[2-2d] 고속 착시 방지: 한 프레임 회전이 무늬 주기 40% 넘
   const fast = go(1.7); assert.ok(s.blur, '빠름 = 흐린 바퀴');
   assert.ok(fast > 0 && fast <= WHEEL_SPIN.blurCap * P + 1e-12, `흐린 바퀴 회전 상한 ${fast}`);
   go(0.35); assert.ok(s.blur, '28~40% 사이는 그대로 (켜고 끄기 간격)');
-  go(0.27); assert.ok(!s.blur, '28% 밑 = 무늬');
+  for (let k = 1; k < WHEEL_SPIN.sharpHold; k++) { go(0.27); assert.ok(s.blur, `28% 밑 ${k}프레임째는 아직 흐림 (v0.2.35 P3 안정화)`); }
+  go(0.27); assert.ok(!s.blur, `28% 밑이 ${WHEEL_SPIN.sharpHold}프레임 이어지면 무늬`);
   const back = go(-1.7); assert.ok(s.blur && back < 0, '빠른 후진도 흐린 바퀴, 회전 방향은 뒤');
   // 무늬 바퀴는 한 프레임 주기의 45% 를 넘게 돌지 않는다 (반 주기 넘으면 거꾸로 도는 것처럼 보임)
   assert.ok(WHEEL_SPIN.sharpCap < 0.5 && WHEEL_SPIN.blurOn < WHEEL_SPIN.sharpCap && WHEEL_SPIN.blurOff < WHEEL_SPIN.blurOn);
@@ -211,4 +212,47 @@ test('[2-2d] 파일 규칙: 바퀴는 그리기 전용 (물리 수치·경기 �
   }
   const v = read('js/ui/view3d.js');
   assert.match(v, /roll: \(\) => \{ const q = drive\.poses\(\); return lerpRoll\(q\.prevRoll, q\.curRoll, q\.alpha\); \}/);
+});
+
+test('[2-2d P3] 흐림 → 무늬 복귀 안정화: 느린 프레임 6개 연속일 때만 복귀, 중간에 빠른 프레임이 끼면 처음부터, 흐림 진입은 즉시, 정지·초기화 유지', () => {
+  const P = WHEEL_SPIN.period, d = (ratio) => ratio * P * R;
+  assert.equal(WHEEL_SPIN.sharpHold, 6);
+  const s = createSpin(); let roll = 0; spinStep(s, roll, R);
+  const go = (ratio) => { roll += d(ratio); spinStep(s, roll, R); };
+  go(0.5); assert.ok(s.blur && s.calm === 0, '진입은 한 프레임에 바로');
+  for (let k = 0; k < 5; k++) go(0.2);
+  assert.ok(s.blur && s.calm === 5);
+  go(0.33); assert.ok(s.blur && s.calm === 0, '28~40% 프레임이 끼면 세기를 처음부터');
+  for (let k = 0; k < 5; k++) go(0.2);
+  go(0.45); assert.ok(s.blur && s.calm === 0, '빠른 프레임이 끼어도 처음부터');
+  // 정지: 흐린 바퀴로 멈추면 회전 0 인 채로 6프레임 뒤 무늬
+  const a = s.angle;
+  for (let k = 0; k < 6; k++) go(0);
+  assert.ok(!s.blur && s.angle === a, '정지 6프레임 뒤 무늬, 회전 0');
+  // 초기화: 흐림·세던 값 모두 지움
+  go(0.6); go(0.1); assert.ok(s.blur && s.calm === 1);
+  resetSpin(s); assert.ok(!s.blur && s.calm === 0 && s.roll === null);
+  const before = s.angle; spinStep(s, roll + 99, R); assert.equal(s.angle, before, '초기화 뒤 첫 프레임은 돌리지 않음');
+});
+
+test('[2-2d P3] 불규칙 프레임 회귀: 약 20km/h 에서 60·30FPS 간격이 번갈아 오면 60프레임 동안 무늬·흐림 전환 1번 이하 (안정화 없으면 59번)', () => {
+  const v = 20 / 3.6; // m/s
+  const flips = (cfg) => {
+    const s = createSpin(); let roll = 0, n = 0, last = null;
+    spinStep(s, roll, R, cfg);
+    for (let k = 0; k < 60; k++) {
+      roll += v * (k % 2 ? 1 / 30 : 1 / 60); // 16.7ms · 33.3ms 번갈아
+      spinStep(s, roll, R, cfg);
+      if (last !== null && s.blur !== last) n++;
+      last = s.blur;
+    }
+    return n;
+  };
+  const old = flips({ ...WHEEL_SPIN, sharpHold: 1 }); // v0.2.35 규칙 (바로 복귀)
+  const now = flips(WHEEL_SPIN);
+  assert.ok(old >= 50, `안정화 전 재현 ${old}번`);
+  assert.ok(now <= 1, `안정화 뒤 ${now}번`);
+  // 같은 거리면 회전도 그대로 이어진다 (흐림 상한 안이라 굴림 방향 유지): 전진 중 뒤로 도는 프레임 없음
+  const s = createSpin(); let roll = 0; spinStep(s, roll, R);
+  for (let k = 0; k < 60; k++) { const b = s.angle; roll += v * (k % 2 ? 1 / 30 : 1 / 60); spinStep(s, roll, R); let da = s.angle - b; if (da < -Math.PI) da += 2 * Math.PI; assert.ok(da > 0, `프레임 ${k}`); }
 });

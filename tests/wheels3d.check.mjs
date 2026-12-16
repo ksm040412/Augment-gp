@@ -1,6 +1,6 @@
 // 2-2d 바퀴 조향·회전 브라우저 검사 (Chromium). 실기기 검사를 대신하지 않는다. 이 환경의 FPS(SwiftShader)는 참고값이다.
 // 바뀐 부분만 본다: 8대 경기(T-Cam·콕핏)에서 정지·전진·저/중/고속·AI 7대 굴림과 보간(60·120FPS), 단독 주행에서 후진·좌우 조향·복구·정지,
-// 그리기 횟수·삼각형·형상 수(매 프레임 새로 만들지 않음), 물리 결과 동일성(화면 없는 계산과 1µm), 콘솔 오류.
+// 불규칙 프레임(60·30FPS 번갈아)에서 무늬·흐림 전환 안정화(v0.2.35 P3), 그리기 횟수·삼각형·형상 수(매 프레임 새로 만들지 않음), 물리 결과 동일성(화면 없는 계산과 1µm), 콘솔 오류.
 // 실제 시간에 기대지 않도록 화면 프레임마다 정해진 시간이 지난 것으로 계산하고(setFrameStep), 입력은 계산 순번별로 재생한다(playInputs).
 // 실행: node tests/wheels3d.check.mjs (약 1분 30초)
 import { createRequire } from 'node:module';
@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
 import { buildTrack } from '../js/sim/track.js';
 import { createRaceLoop } from '../js/sim/race-loop.js';
+import { createDriveLoop } from '../js/sim/drive-loop.js';
 import { goTickOf } from '../js/sim/race.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
 import { racePaces } from '../js/ui/race-setup.js';
@@ -187,6 +188,30 @@ try {
   s = await snap(D);
   check('단독 주행: 내 차 바퀴 4개, 그리기 호출 7 → 8회 (바퀴 1)', s.wheels.instances === 4 && s.calls === 7 + s.wheels.calls && s.wheels.calls === 1, `호출 ${s.calls}`);
   await D.context().close();
+
+  // ---- 3b. 불규칙 프레임 (Codex v0.2.35 P3): 약 20km/h 로 달리며 60·30FPS 프레임 간격이 번갈아 오면 무늬 ↔ 흐림이 거의 매 프레임 바뀌었다
+  {
+    const E = await open('?view=3d&drive=1&dpr=1');
+    // 약 20km/h 유지 입력 (화면 없는 같은 세션으로 미리 만든다: 느리면 살짝 가속, 빠르면 뗌)
+    const hold = (() => {
+      const Lq = createDriveLoop(track), out = [];
+      Lq.frame(0, true);
+      for (let t = 1; t <= 600; t++) { const f = { steer: 0, throttle: Lq.session.car.vx * Math.cos(Lq.session.car.heading) + Lq.session.car.vy * Math.sin(Lq.session.car.heading) < 20 / 3.6 ? 0.3 : 0, brake: 0 }; out.push(f); Lq.playInputs([f]); Lq.frame(t * (1000 / 60) + 0.001, true); }
+      return out;
+    })();
+    await E.evaluate((l) => { window.__agp3d.setFrameStep([1000 / 60, 1000 / 30]); window.__agp3d.playInputs(l); }, hold);
+    await E.waitForFunction(() => window.__agp3d.snapshot().drive.tick >= 300, null, { timeout: 60000 });
+    const ir = await frames(E, 60);
+    let flips = 0, back = 0;
+    for (let i = 1; i < ir.length; i++) {
+      if (st(ir[i]).front.blur !== st(ir[i - 1]).front.blur) flips++;
+      if (turned(st(ir[i - 1]), st(ir[i])) <= 0) back++;
+    }
+    const kmh = ir.map((f) => f.drive.speed * 3.6);
+    check('불규칙 프레임(60·30FPS 번갈아, 약 20km/h): 무늬 ↔ 흐림 전환 60프레임 중 1번 이하, 바퀴는 매 프레임 앞으로', flips <= 1 && back === 0 && Math.min(...kmh) > 15 && Math.max(...kmh) < 25,
+      `전환 ${flips}, 뒤로 ${back}, 속도 ${Math.min(...kmh).toFixed(1)}~${Math.max(...kmh).toFixed(1)}km/h`);
+    await E.context().close();
+  }
 
   // ---- 4. 모형 차 8대 시험 경로(&mock=8): 모형 차도 바퀴가 있다 (바퀴 덩어리는 그대로 1~2회)
   const M = await open('?view=3d&drive=1&dpr=1&mock=8');

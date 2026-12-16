@@ -153,7 +153,7 @@ export async function startView3d() {
   let stats = null;
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
   let drive = null;
-  let frameStepForTest = null;
+  let frameStepForTest = null, frameStepAt = 0; // 숫자 하나 또는 차례로 돌려 쓰는 목록 (검사 전용, 2-2d P3 불규칙 프레임)
   let virtualNow = 0;
   let paused = false;
   // 60초 FPS 측정 (주행 시작 시각부터 고정 1000ms 구간, 구간마다 실제 그린 프레임 수. 정지·세로·안내창·탭 숨김이 걸친 구간은 뺀다, perf3d.js)
@@ -209,7 +209,8 @@ export async function startView3d() {
     setWheelSteer: (v) => (scene && scene.setWheelSteer ? scene.setWheelSteer(v) : null), // 검사 전용: 콕핏 핸들 각도 고정 (그림만)
     setTestHide: (o) => (scene && scene.setTestHide ? scene.setTestHide(o) : null), // 검사 전용: 내 차·핸들 숨기기 (화면 차이 비교)
     // 검사 전용 (실제 주행 모드): 화면 프레임마다 실제 경과 시간 대신 ms 만큼 지난 것으로 계산 (30·60FPS 흉내). null = 실제 시간
-    setFrameStep: (ms) => { frameStepForTest = ms > 0 ? ms : null; return frameStepForTest; },
+    // 목록을 주면 프레임마다 차례로 돌려 쓴다 (예: [1000 / 60, 1000 / 30] = 60·30FPS 간격이 번갈아 오는 기기 흉내)
+    setFrameStep: (ms) => { frameStepAt = 0; frameStepForTest = Array.isArray(ms) ? (ms.length && ms.every((v) => v > 0) ? [...ms] : null) : (ms > 0 ? ms : null); return frameStepForTest; },
     // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력 재생). 끝나면 계산을 멈춘다
     playInputs: (list) => (drive ? drive.playInputs(list) : null),
   });
@@ -493,7 +494,7 @@ export async function startView3d() {
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
     if (drive) {
-      virtualNow = frameStepForTest === null ? now : virtualNow + frameStepForTest;
+      virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
       const active = !paused && !portrait && !inputBlocked();
       stepsTotal += drive.frame(virtualNow, active);
       if (perfRec) {
