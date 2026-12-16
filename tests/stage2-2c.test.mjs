@@ -208,7 +208,7 @@ test('[2-2c] 파일 규칙: race-loop 는 sim 안 순수 계산, 장면은 경�
   assert.match(v, /const RACE = SCENE === 'harbor' && PARAMS\.get\('race'\) === '1'/);
   assert.match(v, /const MOCK_COUNT = RACE \? 1 : PERF\.mock;/);
   assert.match(v, /const RACE_PACES = RACE \? racePaces\(RACE_SETUP\) : null;/); // 2D 와 같은 계수 함수 (계수 변경 없음)
-  assert.match(v, /rivals: RACE \? \{ ids: drive\.others\(\)\.map\(\(o\) => o\.id\), poses: \(\) => \{ const a = drive\.poses\(\)\.alpha; return drive\.others\(\)\.map\(\(o\) => \(\{ id: o\.id, \.\.\.lerpPose\(o\.prev, o\.cur, a\) \}\)\); \} \} : null/);
+  assert.match(v, /rivals: RACE \? \{ ids: drive\.others\(\)\.map\(\(o\) => o\.id\), poses: \(\) => \{ const a = drive\.poses\(\)\.alpha; return drive\.others\(\)\.map\(\(o\) => \(\{ id: o\.id, \.\.\.lerpPose\(o\.prev, o\.cur, a\)(, steer: lerpSteer\(o\.prevSteer, o\.curSteer, a\), roll: lerpRoll\(o\.prevRoll, o\.curRoll, a\))? \}\)\); \} \} : null/); // 2-2d: 같은 alpha 로 조향·굴림도 보간
   // 단독 주행 고리는 그대로 (경기 계산을 읽지 않음)
   assert.doesNotMatch(read('js/sim/drive-loop.js'), /race|ai\.js/);
   const D = createDriveLoop(track);

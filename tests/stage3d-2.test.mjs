@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildTrack, poseAt } from '../js/sim/track.js';
 import { CAR_SIZE } from '../js/sim/params.js';
+import { wheelMounts, WHEEL_SPIN } from '../js/render/3d/car-wheels.js';
 import { buildCarModel, carToWorld, CAR_SLOTS, CAR_DIM } from '../js/render/3d/car-model.js';
-import { LIVERIES, DEFAULT_LIVERY } from '../js/render/3d/car-livery.js';
+import { LIVERIES, DEFAULT_LIVERY, WHEEL_LOOK } from '../js/render/3d/car-livery.js';
 import { TCAM, tcamFov, tcamPose, projectTcam } from '../js/render/3d/tcam.js';
 import { smoothHeading } from '../js/render/3d/chase-camera.js';
 import * as THREE from '../vendor/three/three.module.js';
@@ -21,10 +22,19 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // 확인할 화면 크기 (지시서 4종 + iPad 4:3)
 const SCREENS = [[568, 320], [844, 390], [1194, 834], [1280, 720], [1024, 768]];
 
-test('[3D-2] 차 형상: 경기 계산 차 크기(길이 5m·폭 2m) 안, 높이 약 1m, NaN·잘못된 번호·크기 0 삼각형 없음', () => {
-  assert.ok(M.bounds.length <= CAR_SIZE.length && M.bounds.length > CAR_SIZE.length * 0.95, `길이 ${M.bounds.length}`);
-  assert.ok(M.bounds.width <= CAR_SIZE.width && M.bounds.width > CAR_SIZE.width * 0.95, `폭 ${M.bounds.width}`);
-  assert.ok(Math.abs(M.bounds.minU) < 1e-9 && M.bounds.maxU <= 1.05, `높이 ${M.bounds.minU}~${M.bounds.maxU}`);
+// 2-2d: 바퀴 4개는 몸체와 따로 그린다(car-wheels.js) → 차 전체 크기 = 몸체 ∪ 바퀴 (바퀴 바깥 = 옆면 + 너트)
+const MW = wheelMounts();
+const BB = (() => {
+  const minF = Math.min(M.bounds.minF, ...MW.map((w) => w.f - w.radius)), maxF = Math.max(M.bounds.maxF, ...MW.map((w) => w.f + w.radius));
+  const outR = Math.max(M.bounds.maxR, ...MW.map((w) => Math.abs(w.r) + w.width * (0.5 + WHEEL_SPIN.nutOut)));
+  return { length: maxF - minF, width: 2 * outR, minU: Math.min(M.bounds.minU, ...MW.map((w) => w.u - w.radius)), maxU: Math.max(M.bounds.maxU, ...MW.map((w) => w.u + w.radius)) };
+})();
+
+test('[3D-2] 차 형상: 경기 계산 차 크기(길이 5m·폭 2m) 안, 높이 약 1m, NaN·잘못된 번호·크기 0 삼각형 없음 (2-2d: 몸체 + 따로 그리는 바퀴)', () => {
+  assert.ok(BB.length <= CAR_SIZE.length && BB.length > CAR_SIZE.length * 0.95, `길이 ${BB.length}`);
+  assert.ok(BB.width <= CAR_SIZE.width && BB.width > CAR_SIZE.width * 0.95, `폭 ${BB.width}`);
+  assert.ok(Math.abs(BB.minU) < 1e-9 && BB.maxU <= 1.05, `높이 ${BB.minU}~${BB.maxU}`);
+  assert.ok(M.bounds.minU > 0, '몸체는 바닥에서 떠 있고 땅에 닿는 것은 바퀴');
   assert.ok(M.positions.every(Number.isFinite) && M.normals.every(Number.isFinite));
   for (const i of M.indices) assert.ok(i < M.vertexCount);
   for (let t = 0; t < M.triangleCount; t++) {
@@ -54,7 +64,10 @@ test('[3D-2] 협의 디자인 요소: 흰 노즈·카본 헤일로·서스펜션
   assert.deepEqual(slotOf(/^nose$/), ['nose']);
   assert.ok(by(/^halo/).length >= 7); assert.deepEqual(slotOf(/^halo/), ['carbon']);
   assert.equal(by(/^susp/).length, 8); assert.deepEqual(slotOf(/^susp/), ['carbon']);
-  assert.equal(by(/^wheel/).length, 4); assert.deepEqual(slotOf(/^wheel/), ['tire']);
+  // 2-2d: 검은 타이어 4개는 몸체 밖 car-wheels.js (자리 4개, 같은 형상, 안쪽·윗면 고무는 리버리 타이어 색)
+  assert.equal(by(/^wheel/).length, 0);
+  assert.deepEqual(MW.map((w) => w.name), ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']);
+  assert.equal(WHEEL_LOOK.tire, LIVERIES[DEFAULT_LIVERY].slots.tire);
   assert.ok(by(/^frontWing$/).length === 1 && by(/^rearWing$/).length === 1);
   assert.deepEqual(by(/^sidepod/).map((p) => p.name).sort(), ['sidepodL', 'sidepodR']);
   assert.deepEqual(by(/^mirror[LR]$/).map((p) => p.name).sort(), ['mirrorL', 'mirrorR']); assert.deepEqual(slotOf(/^mirror[LR]$/), ['mirror']);

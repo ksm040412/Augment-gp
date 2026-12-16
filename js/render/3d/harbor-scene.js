@@ -9,7 +9,8 @@
 import * as THREE from '../../../vendor/three/three.module.js';
 import { CHASE, TOUR_CAM, advanceTour, chaseCamera, smoothHeading } from './chase-camera.js';
 import { buildCarModel, CAR_SLOTS } from './car-model.js';
-import { LIVERIES, DEFAULT_LIVERY, RIVAL_LIVERIES } from './car-livery.js';
+import { LIVERIES, DEFAULT_LIVERY, RIVAL_LIVERIES, WHEEL_LOOK } from './car-livery.js';
+import { WHEEL_SLOTS, buildTireModel, wheelMounts, wheelEuler, steerAngle, createSpin, spinStep, resetSpin } from './car-wheels.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
 import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
@@ -104,6 +105,15 @@ function carGeometry(model, livery, indices = null) {
   const col = new Float32Array(model.vertexCount * 3);
   for (let k = 0; k < model.vertexCount; k++) { const c = cols[model.slots[k]]; col.set([c.r, c.g, c.b], k * 3); }
   const g = toThree(indices ? { ...model, indices } : model);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// 2-2d 바퀴 형상(car-wheels.js)에 바퀴 색(car-livery.js WHEEL_LOOK)을 점 색으로 입힌다. 8대 모두 같은 바퀴 → 형상 하나를 함께 쓴다
+function tireGeometry(model) {
+  const cols = WHEEL_SLOTS.map((k) => new THREE.Color(WHEEL_LOOK[k]));
+  const col = new Float32Array(model.vertexCount * 3);
+  for (let k = 0; k < model.vertexCount; k++) { const c = cols[model.slots[k]]; col.set([c.r, c.g, c.b], k * 3); }
+  const g = toThree(model);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
@@ -217,9 +227,60 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       m.name = `rival-${id}`;
       m.visible = false;
       scene.add(m);
-      rivalCars.push({ id, mesh: m, livery: livery.name, pose: null });
+      rivalCars.push({ id, mesh: m, livery: livery.name, pose: null, steer: 0, roll: 0 });
     }
   }
+  // 2-2d 바퀴 (car-wheels.js): 차 몸체와 따로, 모든 차의 바퀴를 인스턴싱 두 덩어리로 그린다 → 바퀴 32개라도 그리기 1~2번.
+  // 무늬 바퀴(sharp)와 빠를 때 쓰는 흐린 바퀴(blur, 무늬 평균색). 형상은 처음 한 번만 만들고 매 프레임 자리(행렬)만 바꾼다.
+  // 앞바퀴 각도 = 보간한 물리 조향 상태, 굴림 = 경기 고리가 쌓은 앞 방향 이동 거리(보간). 물리 값을 바꾸지 않는다.
+  const MOUNTS = wheelMounts();
+  const tireModel = buildTireModel(), tireBlurModel = buildTireModel({ blurred: true });
+  const wheelOwners = [];
+  const ownCar = cars[0];
+  const ownSteer = () => (ownCar.driver === 'human' && player.steer ? player.steer() : 0);
+  const ownRoll = () => (ownCar.driver === 'human' ? (player.roll ? player.roll() : 0) : tourRoll);
+  const addOwner = (id, mesh, steer, roll) => wheelOwners.push({ id, mesh, steer, roll, spinF: createSpin(), spinR: createSpin(), lastSteer: 0 });
+  addOwner(ownCar.id, ownCar.mesh, ownSteer, ownRoll);
+  for (const r of rivalCars) addOwner(r.id, r.mesh, () => r.steer, () => r.roll);
+  for (const m of mockCars) addOwner(m.mesh.name, m.mesh, () => 0, ownRoll); // 모형 차는 내 차 진행을 따라 놓이므로 같은 굴림
+  const wheelCap = (wheelOwners.length + 1) * MOUNTS.length; // +1 = 검사 전용 앞차 자리
+  const makeWheels = (model, name) => {
+    const m = new THREE.InstancedMesh(tireGeometry(model), carMaterial, wheelCap);
+    m.name = name; m.count = 0; m.visible = false;
+    m.frustumCulled = false; // 바퀴가 차마다 흩어져 있어 한 덩어리 경계구가 맞지 않는다 (그리기 1번이라 자르기 이득도 작음)
+    scene.add(m);
+    return m;
+  };
+  const wheelsSharp = makeWheels(tireModel, 'wheels'), wheelsBlur = makeWheels(tireBlurModel, 'wheels-blur');
+  const wm = { local: new THREE.Matrix4(), out: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() };
+  // spin = true 는 새 프레임을 그릴 때만 (시점 전환·크기 바꾸기에서 다시 놓을 때는 돌리지 않는다)
+  function placeWheels(spin) {
+    let ns = 0, nb = 0;
+    for (const o of wheelOwners) {
+      if (!o.mesh.visible) { if (spin) { resetSpin(o.spinF); resetSpin(o.spinR); } continue; }
+      const roll = o.roll(), st = steerAngle(o.steer());
+      o.lastSteer = st;
+      if (spin) { spinStep(o.spinF, roll, MOUNTS[0].radius); spinStep(o.spinR, roll, MOUNTS[2].radius); }
+      o.mesh.updateMatrix();
+      for (const w of MOUNTS) {
+        const sp = w.front ? o.spinF : o.spinR;
+        // 차 기준: 자리 (f, u, r) → 왼쪽 바퀴 반 바퀴·앞바퀴 조향·굴림 (car-wheels.js wheelEuler) → 크기 (반지름, 반지름, 폭)
+        const [ex, ey, ez] = wheelEuler(w, st, sp.angle);
+        wm.e.set(ex, ey, ez, 'YXZ');
+        wm.q.setFromEuler(wm.e);
+        wm.local.compose(wm.p.set(w.f, w.u, w.r), wm.q, wm.s.set(w.radius, w.radius, w.width));
+        wm.out.multiplyMatrices(o.mesh.matrix, wm.local);
+        if (sp.blur) wheelsBlur.setMatrixAt(nb++, wm.out); else wheelsSharp.setMatrixAt(ns++, wm.out);
+      }
+    }
+    for (const [m, n] of [[wheelsSharp, ns], [wheelsBlur, nb]]) { m.count = n; m.visible = n > 0; if (n) m.instanceMatrix.needsUpdate = true; }
+  }
+  const wheelInfo = () => ({
+    sharp: wheelsSharp.count, blur: wheelsBlur.count, instances: wheelsSharp.count + wheelsBlur.count, calls: (wheelsSharp.count > 0) + (wheelsBlur.count > 0), capacity: wheelCap,
+    triangles: tireModel.triangleCount, blurTriangles: tireBlurModel.triangleCount, vertices: tireModel.vertexCount,
+    owners: wheelOwners.map((o) => ({ id: o.id, visible: o.mesh.visible, steerAngle: o.lastSteer, roll: o.spinF.roll,
+      front: { angle: o.spinF.angle, rate: o.spinF.rate, blur: o.spinF.blur }, rear: { angle: o.spinR.angle, rate: o.spinR.rate, blur: o.spinR.blur } })),
+  });
   function placeRivals() {
     if (!rivalCars.length) return;
     const list = rivals.poses();
@@ -229,6 +290,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       r.mesh.position.set(drawn.x, 0, drawn.y);
       r.mesh.rotation.set(0, -drawn.heading, 0);
       r.pose = { x: drawn.x, y: drawn.y, heading: drawn.heading };
+      r.steer = Number.isFinite(drawn.steer) ? drawn.steer : 0; r.roll = Number.isFinite(drawn.roll) ? drawn.roll : 0; // 2-2d 바퀴용 (보간 값)
     }
   }
   let mockHint = -1;
@@ -268,6 +330,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const spots = viewSpots(track);
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
+  let tourRoll = 0; // 2-2d: 순회 차가 굴러간 누적 거리 (바퀴 굴림용, 그리기 전용)
   let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
   // 검사용 요청 줄: 요청이 온 뒤 그린 프레임에서만 카메라 위치·화면 위치·픽셀을 함께 읽는다 (평소에는 빈 줄 → 추가 비용 없음).
   // 동시에 여러 요청이 와도 앞 요청을 덮어쓰지 않고 모두 같은 프레임에서 처리한다 (Codex 검토 보완, 2026-12-14).
@@ -315,7 +378,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     const world = (spec.world || []).map(({ x, y, h = 0, read }) => sample(x, y, h, read));
     const fc = carById(followId);
     return { frame: frameNo, view: current, tourS, tourHold, camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, points, world,
-      car: { id: fc.id, driver: fc.driver, pose: drawnPose }, wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x },
+      car: { id: fc.id, driver: fc.driver, pose: drawnPose }, wheels: wheelInfo(), wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x },
       drive: player && player.info ? player.info() : null };
   }
   // 카메라 화각·자르기 면: T-Cam 만 화면 비율에 맞춘 값(tcam.js), 나머지는 기존 값 그대로
@@ -342,7 +405,11 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     camera.position.set(q.x, q.height, q.y);
     camera.lookAt(q.lookX, q.lookHeight, q.lookY);
   }
-  function place() {
+  function place(spin = false) {
+    placeBodies();
+    placeWheels(spin);
+  }
+  function placeBodies() {
     applySeeThrough();
     const on = ONBOARD.includes(current);
     for (const m of mockCars) m.mesh.visible = on;
@@ -372,8 +439,12 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
     },
     frame(dt) {
-      if (MOVING.has(current) && !tourHold) tourS = advanceTour(track, tourS, tourStepForTest === null ? dt : tourStepForTest);
-      place();
+      if (MOVING.has(current) && !tourHold) {
+        const before = tourS;
+        tourS = advanceTour(track, tourS, tourStepForTest === null ? dt : tourStepForTest);
+        tourRoll += (((tourS - before) % track.length) + track.length) % track.length;
+      }
+      place(true);
       renderer.render(scene, camera);
       frameNo += 1;
       if (probeQueue.length) probeQueue = probeQueue.filter((r) => r.step()); // 검사 요청이 있을 때만
@@ -425,15 +496,17 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     setTestHide({ car = false, wheel: w = false } = {}) { testHide.car = !!car; testHide.wheel = !!w; place(); return { ...testHide }; },
     // 검사 전용: 정지한 앞차 하나를 평면 자세 { x, y, heading }에 놓는다 (null 이면 치움). 그림만 있고 경기 계산과 무관
     setTestCar(pose) {
-      if (!pose) { if (testCar) testCar.visible = false; return null; }
+      if (!pose) { if (testCar) { testCar.visible = false; placeWheels(false); } return null; }
       if (!testCar) {
         testCar = new THREE.Mesh(carGeometry(carModel, LIVERIES[DEFAULT_LIVERY]), carMaterial);
         testCar.name = 'test-car';
         scene.add(testCar);
+        addOwner('test-car', testCar, () => 0, () => 0); // 바퀴도 함께 (자리는 처음부터 남겨 둠, 멈춘 차라 돌지 않음)
       }
       testCar.position.set(pose.x, 0, pose.y);
       testCar.rotation.set(0, -pose.heading, 0);
       testCar.visible = true;
+      placeWheels(false);
       return { x: pose.x, y: pose.y, heading: pose.heading };
     },
     // 검사용: 평면 점 (x, y)가 화면 어디에 그려지는지 (CSS px 비율 0~1)
@@ -455,6 +528,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
+        wheels: wheelInfo(),
         rivals: { count: rivalCars.length, visible: rivalCars.filter((r) => r.mesh.visible).length, list: rivalCars.map((r) => ({ id: r.id, livery: r.livery, pose: r.pose })) },
         mock: { count: mockCars.length, visible: mockCars.filter((m) => m.mesh.visible).length, poses: mockCars.map((m) => m.pose) },
         memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },

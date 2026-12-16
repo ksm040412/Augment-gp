@@ -13,6 +13,8 @@ import { createAiDriver } from './ai.js';
 
 const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
 const poseOfCar = (c) => ({ x: c.x, y: c.y, heading: c.heading });
+// 그리기 전용 (2-2d 바퀴 굴림): 한 계산 동안 차 앞 방향으로 움직인 거리 (m, 후진이면 음수). drive-loop.js 와 같다
+const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
 export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, seed = 1 } = {}) {
@@ -28,8 +30,8 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
   let input = ZERO;
   let pendingRecover = false;
   let lastFrame = null;
-  // 차마다 마지막 두 계산 자세와 조향 상태 (그리기 전용)
-  const poses = new Map(race.cars.map((c) => { const p = poseOfCar(c.session.car); return [c.id, { prev: p, cur: p, prevSteer: c.session.car.steer, curSteer: c.session.car.steer }]; }));
+  // 차마다 마지막 두 계산 자세·조향 상태·굴린 누적 거리 (그리기 전용)
+  const poses = new Map(race.cars.map((c) => { const p = poseOfCar(c.session.car); return [c.id, { prev: p, cur: p, prevSteer: c.session.car.steer, curSteer: c.session.car.steer, prevRoll: 0, curRoll: 0 }]; }));
   let script = null, scriptAt = 0, scriptStop = false; // 검사 전용 입력 재생 (drive-loop.js 와 같음)
 
   function onStep(tick) {
@@ -48,11 +50,12 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
     stepRace(race);
     for (const c of race.cars) {
       const q = poses.get(c.id);
-      q.cur = poseOfCar(c.session.car); q.curSteer = c.session.car.steer;
-      if (c.session.recoveries !== before.get(c.id)) { q.prev = q.cur; q.prevSteer = q.curSteer; }
+      q.cur = poseOfCar(c.session.car); q.curSteer = c.session.car.steer; q.prevRoll = q.curRoll;
+      if (c.session.recoveries !== before.get(c.id)) { q.prev = q.cur; q.prevSteer = q.curSteer; } // 복구: 굴린 거리도 쌓지 않는다
+      else q.curRoll += rolled(q.prev, q.cur);
     }
   }
-  const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; } };
+  const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; q.prevRoll = q.curRoll; } };
 
   return {
     carId,
@@ -72,9 +75,9 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
     hide() { timer.hide(); freeze(); },
     show() { timer.show(); freeze(); },
     // 내 차 그리기용 (drive-loop.js 와 같은 모양)
-    poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer }; },
-    // 다른 차 7대 그리기용: [{ id, slot, prev, cur }] (출발 칸 순서). alpha 는 poses().alpha 와 같다
-    others() { return race.cars.filter((c) => c.id !== carId).map((c) => { const q = poses.get(c.id); return { id: c.id, slot: c.slot, prev: q.prev, cur: q.cur }; }); },
+    poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll }; },
+    // 다른 차 7대 그리기용: [{ id, slot, prev, cur, prevSteer, curSteer, prevRoll, curRoll }] (출발 칸 순서). alpha 는 poses().alpha 와 같다
+    others() { return race.cars.filter((c) => c.id !== carId).map((c) => { const q = poses.get(c.id); return { id: c.id, slot: c.slot, prev: q.prev, cur: q.cur, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll }; }); },
     view() { return sessionView(session); },
     // 경기 상태 (읽기만): 신호·순위·랩·완주
     raceInfo() {
