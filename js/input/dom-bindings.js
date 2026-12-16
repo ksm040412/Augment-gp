@@ -9,7 +9,7 @@ import { KEYMAP } from './key-state.js';
 //      기록이 더 많은 버튼만 오래된 기록부터 지운다 (tracker.reconcile). 활성 터치가 0개면 남은 터치 기록이 모두 지워진다.
 //      PointerEvent 와 TouchEvent 의 ID 가 같다고 가정하지 않는다: 터치가 시작된 버튼(Touch.target)으로만 센다.
 //      같은 동작의 포인터 이벤트가 먼저 처리되도록 이번 이벤트 처리가 끝난 뒤(setTimeout 0) 한 번 맞춘다.
-//      터치 목록을 읽은 뒤에 생긴 기록은 지우지 않는다(mark). 시간이 지났다고 지우지 않는다. 손가락이 실제로 닿아 있는 버튼은 지우지 않는다.
+//      터치 목록을 읽은 뒤에 생긴 기록은 지우지 않는다(mark). 초기화 때 이미 닿아 있던 손가락(stale)은 떨어질 때까지 세지 않는다(v0.2.45). 시간이 지났다고 지우지 않는다. 손가락이 실제로 닿아 있는 버튼은 지우지 않는다.
 // 돌려주는 값: { diag(), sync(), clear() } — diag 는 검사·진단용 읽기(활성 포인터 수·마지막 터치 수·최근 해제), sync 는 즉시 맞추기(검사용),
 //   clear 는 전체 초기화(tracker + 보조 기록, clearAll 에서 부른다)
 export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) {
@@ -45,13 +45,19 @@ export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) 
   window.addEventListener('pointercancel', release('cancel'));
 
   // 보조 안전망: 실제 활성 터치와 기록 맞추기
-  let lastTouches = [];
+  let lastTouches = []; // [{ id: Touch.identifier, target }] — TouchEvent 끼리만 비교한다 (pointerId 와 비교하지 않음)
   let lastMark = 0;
+  // 초기화(clear) 때 화면에 닿아 있던 손가락의 Touch.identifier. 그 손가락이 떨어질 때까지 손가락 수에서 뺀다.
+  // 이유 (v0.2.45, 독립 검수 P3): 가속을 누른 채 정지·재개하면 그 손가락의 입력 기록은 지워지지만 손가락은 남는다.
+  // 그 뒤 둘째 손가락으로 같은 버튼을 눌렀다 뗄 때 해제 포인터 이벤트가 누락되면, 남은 첫 손가락이 '이 버튼에 손가락이 있다'로
+  // 세져 둘째 손가락 기록이 지워지지 않았다(첫 손가락까지 떼야 풀림). 초기화로 입력이 끊긴 손가락은 입력을 다시 만들지 않으므로 세지 않는다.
+  const stale = new Set();
   let pending = false;
   const sync = () => {
     pending = false;
     const live = new Map();
-    for (const t of lastTouches) {
+    for (const { id, target: t } of lastTouches) {
+      if (stale.has(id)) continue; // 초기화 전부터 닿아 있던 손가락은 새 입력의 손가락 수로 세지 않는다 (v0.2.45)
       const el = els.find((b) => t instanceof Node && b.contains(t)); // 버튼 4개뿐이라 가볍다 (터치 이벤트 때만, 매 프레임 아님)
       if (el) live.set(el, (live.get(el) || 0) + 1);
     }
@@ -67,16 +73,18 @@ export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) 
   const onTouch = (e) => {
     info.touchEvents += 1;
     info.touches = e.touches.length;
-    lastTouches = Array.from(e.touches, (t) => t.target);
+    lastTouches = Array.from(e.touches, (t) => ({ id: t.identifier, target: t.target }));
+    if (stale.size) { const now = new Set(lastTouches.map((t) => t.id)); for (const id of stale) if (!now.has(id)) stale.delete(id); } // 떨어진 손가락은 목록에서 뺀다
+    if (stale.size && e.type === 'touchstart') for (const t of e.changedTouches || []) stale.delete(t.identifier); // 방금 닿은 손가락은 새 손가락이다 (번호 재사용 대비)
     lastMark = tracker.mark();
     if (!pending) { pending = true; setTimeout(sync, 0); }
   };
   for (const type of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(type, onTouch, { capture: true, passive: true });
 
   return {
-    diag: () => ({ pointers: tracker.count(), touches: info.touches, touchEvents: info.touchEvents, synced: info.synced, lastRelease: info.lastRelease && { ...info.lastRelease } }),
+    diag: () => ({ pointers: tracker.count(), touches: info.touches, staleTouches: stale.size, touchEvents: info.touchEvents, synced: info.synced, lastRelease: info.lastRelease && { ...info.lastRelease } }),
     sync,
-    clear: () => { tracker.clearAll(); lastTouches = []; lastMark = tracker.mark(); },
+    clear: () => { tracker.clearAll(); for (const t of lastTouches) stale.add(t.id); lastMark = tracker.mark(); },
   };
 }
 

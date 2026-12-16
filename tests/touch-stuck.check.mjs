@@ -21,6 +21,11 @@ async function open(query, snapName) {
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
+  // 해제 이벤트 누락 흉내 장치: 페이지 코드보다 먼저 window 붙잡기 단계에 단다(게임의 window touchend 안전망보다 먼저 막을 수 있게)
+  await ctx.addInitScript(() => {
+    window.__blk = new Set();
+    for (const t of ['pointerup', 'lostpointercapture', 'pointercancel', 'touchend']) window.addEventListener(t, (e) => { if (window.__blk.has(t)) e.stopImmediatePropagation(); }, true);
+  });
   await page.goto(`${origin}${BASE}${query}`);
   const cdp = await ctx.newCDPSession(page);
   const snap = () => page.evaluate((n) => (window[n] ? window[n].snapshot() : null), snapName);
@@ -37,7 +42,8 @@ async function open(query, snapName) {
   const P = {
     left: { ...(await center('left')), id: 1 }, right: { ...(await center('right')), id: 2 },
     brake: { ...(await center('brake')), id: 3 }, throttle: { ...(await center('throttle')), id: 4 },
-    throttle2: { ...(await center('throttle', 12)), id: 5 },
+    throttle2: { ...(await center('throttle', 12)), id: 5 }, left2: { ...(await center('left', 8)), id: 6 },
+    throttle3: { ...(await center('throttle', -12)), id: 7 },
   };
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   // CDP: touchStart·touchMove 는 닿아 있는 손가락 전체를, touchEnd 는 떼는 손가락만 받는다 (확인: 남은 손가락을 넘기면 그 손가락이 떨어진다)
@@ -47,11 +53,8 @@ async function open(query, snapName) {
   const move = async (name, dx, dy) => { const p = held.get(name); held.set(name, { ...p, x: p.x + dx, y: p.y + dy }); await touch('touchMove', [...held.values()]); };
   const cancelAll = async () => { held.clear(); await touch('touchCancel', []); };
   // pointerup·lostpointercapture(·pointercancel) 누락 흉내: window 붙잡기 단계에서 막는다
+  // 누락 흉내: 고른 이벤트를 window 붙잡기 단계에서 막는다 (기본 pointerup·lostpointercapture, touchend 는 따로 고를 때만)
   const block = (on, types = ['pointerup', 'lostpointercapture']) => page.evaluate(({ on, types }) => {
-    if (!window.__blk) {
-      window.__blk = new Set();
-      for (const t of ['pointerup', 'lostpointercapture', 'pointercancel']) window.addEventListener(t, (e) => { if (window.__blk.has(t)) e.stopImmediatePropagation(); }, true);
-    }
     window.__blk.clear();
     if (on) for (const t of types) window.__blk.add(t);
   }, { on, types });
@@ -144,11 +147,44 @@ try {
   await T.down('brake', 'right'); await T.cancelAll(); await T.settle(); s = await T.nextFrame();
   check('누락 흉내: pointercancel 까지 안 와도 touchcancel(활성 터치 0)로 모두 해제', is(s, 0, 0, 0) && s.pointers === 0 && s.on === '', IN(s));
   await T.block(false);
-  // 같은 버튼 다시 누르기: 옛 기록이 남지 않음 (Codex: 다시 눌렀다 떼도 기존 입력이 남던 문제)
-  await T.block(true); await T.down('left'); await T.block(false);
-  await T.down('left'); s = await T.nextFrame(); // 같은 손가락 번호로 다시 누름(CDP id 1 재사용), 누락된 옛 기록은 안전망이 이미 지움
-  await T.up('left'); await T.settle(); s = await T.nextFrame();
-  check('누락 뒤 같은 버튼을 다시 눌렀다 떼면 입력 0 (옛 입력 남지 않음)', is(s, 0, 0, 0) && s.pointers === 0, IN(s));
+  // 같은 버튼 다시 누르기 (v0.2.45 수정): 첫 손가락의 해제 이벤트(pointerup·lostpointercapture·touchend)를 실제로 모두 누락시켜
+  // 옛 기록이 남은 상태를 만든 뒤, 새 손가락 번호로 같은 버튼을 다시 눌렀다 뗀다
+  await T.block(true, ['pointerup', 'lostpointercapture', 'touchend']); await T.down('left'); await T.up('left'); await T.settle(); await T.block(false);
+  s = await T.nextFrame();
+  const leftStuck = is(s, -1, 0, 0) && s.pointers === 1; // 누락이 실제로 일어났다 (손가락 없이 조향 −1 이 남음)
+  await T.down('left2'); await T.settle(); s = await T.nextFrame();
+  const rePress = is(s, -1, 0, 0) && frameIs(s, -1, 0, 0) && s.pointers === 1; // 새 손가락만 남고 옛 기록은 지워짐
+  await T.up('left2'); await T.settle(); s = await T.nextFrame();
+  check('해제 이벤트가 모두 누락된 뒤 새 손가락 번호로 같은 버튼을 다시 눌렀다 떼면 입력·색·물리 입력 0 (옛 입력 남지 않음)',
+    leftStuck && rePress && is(s, 0, 0, 0) && frameIs(s, 0, 0, 0) && s.pointers === 0 && s.on === '', `누락 재현 ${leftStuck}, 다시 누름 기록 1개 ${rePress}, 뗀 뒤 ${IN(s)} 프레임 ${FR(s)}`);
+
+  // 6b) 독립 검수 P3 (v0.2.45): 자동 가속 끔, 첫 손가락으로 가속을 누른 채 정지·재개 → 첫 손가락은 그대로 두고
+  //     둘째 손가락으로 같은 버튼을 눌렀다 뗀다. 둘째 손가락의 pointerup·lostpointercapture 만 누락, touchend 는 전달
+  {
+    const s0 = await T.state();
+    await T.down('throttle'); await T.page.keyboard.press('Escape'); await T.waitFor((x) => x.paused, 2000);
+    await T.page.keyboard.press('Escape'); await T.waitFor((x) => !x.paused, 2000);
+    await T.down('throttle2'); await T.settle(); s = await T.nextFrame();
+    const pressed2 = is(s, 0, 1, 0) && frameIs(s, 0, 1, 0) && s.on === 'throttle';
+    await T.block(true); await T.up('throttle2'); await T.settle(); await T.block(false); s = await T.nextFrame();
+    const released2 = is(s, 0, 0, 0) && frameIs(s, 0, 0, 0) && s.on === '' && s.pointers === 0;
+    await T.up('throttle'); await T.settle(); s = await T.nextFrame();
+    check('[P3] 가속 누른 채 정지·재개 → 첫 손가락 유지, 둘째 손가락(해제 포인터 이벤트 누락, touchend 전달)을 떼면 가속 색·입력·다음 물리 프레임 0',
+      !s0.raw.drive.autoAccel && pressed2 && released2 && is(s, 0, 0, 0), `자동 가속 ${s0.raw.drive.autoAccel}, 누름 ${pressed2}, 둘째 뗀 뒤 ${released2}`);
+    // 같은 순서에서 정상 해제(누락 없음)도 0
+    await T.down('throttle'); await T.page.keyboard.press('Escape'); await T.waitFor((x) => x.paused, 2000);
+    await T.page.keyboard.press('Escape'); await T.waitFor((x) => !x.paused, 2000);
+    await T.down('throttle2'); await T.up('throttle2'); await T.settle(); s = await T.nextFrame();
+    const normal = is(s, 0, 0, 0) && frameIs(s, 0, 0, 0) && s.on === '';
+    // 재개 뒤 새 손가락 둘이 같은 버튼: 하나를 (누락으로) 떼도 마지막 손가락이 남아 있으면 유지
+    await T.down('throttle2', 'throttle3'); await T.block(true); await T.up('throttle2'); await T.settle(); await T.block(false); s = await T.nextFrame();
+    const keepLast = is(s, 0, 1, 0) && frameIs(s, 0, 1, 0) && s.pointers === 1;
+    await T.up('throttle3'); await T.settle(); s = await T.nextFrame();
+    const after = is(s, 0, 0, 0) && s.pointers === 0;
+    await T.up('throttle'); await T.settle(); s = await T.nextFrame();
+    check('[P3] 같은 순서 정상 해제도 0, 재개 뒤 새 두 손가락은 마지막 손가락이 남아 있으면 가속 유지, 첫 손가락을 떼도 0',
+      normal && keepLast && after && is(s, 0, 0, 0) && s.pointers === 0, `${normal}/${keepLast}/${after}`);
+  }
 
   // 7) touchcancel 과 pointercancel 중복 처리
   syncedBefore = (await T.state()).diag.synced;
@@ -225,6 +261,16 @@ try {
   const d2keep = is(s, 0, 1, 0) && s.pointers === 1 && s.on === 'throttle';
   await D.up('throttle'); await D.settle(); await D.block(false); s = await D.nextFrame();
   check('2D: 해제 누락 흉내에서도 조향만 해제·가속 유지, 모두 떼면 0 (색·물리 입력 포함)', d2keep && is(s, 0, 0, 0) && s.pointers === 0 && s.on === '' && frameIs(s, 0, 0, 0), `${d2keep} ${IN(s)} 프레임 ${FR(s)}`);
+  {
+    await D.down('throttle'); await D.page.keyboard.press('Escape'); await D.waitFor((x) => x.paused, 2000);
+    await D.page.keyboard.press('Escape'); await D.waitFor((x) => !x.paused, 2000);
+    await D.down('throttle2'); await D.settle(); s = await D.nextFrame();
+    const p2 = is(s, 0, 1, 0) && s.on === 'throttle';
+    await D.block(true); await D.up('throttle2'); await D.settle(); await D.block(false); s = await D.nextFrame();
+    const r2 = is(s, 0, 0, 0) && frameIs(s, 0, 0, 0) && s.on === '' && s.pointers === 0;
+    await D.up('throttle'); await D.settle();
+    check('2D [P3]: 가속 누른 채 정지·재개 → 둘째 손가락(해제 포인터 이벤트 누락) 떼면 가속 색·입력·물리 입력 0', p2 && r2, `${p2}/${r2} ${IN(s)} 프레임 ${FR(s)}`);
+  }
   await D.down('right'); await D.page.keyboard.press('Escape'); s = await D.waitFor((x) => x.paused, 2000);
   check('2D: 입력 중 정지하면 터치 입력 0', s.paused && is(s, 0, 0, 0) && s.pointers === 0, IN(s));
   await D.up('right'); await D.page.keyboard.press('Escape');
