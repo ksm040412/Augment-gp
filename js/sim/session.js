@@ -62,6 +62,9 @@ export function createSession(track, { carParams = DEFAULT_CAR, carId = 'car-0',
     locked: false,
     // 계산 중간 상태 (2-3a): moveSession 과 settleSession 사이에만 있다. 평소에는 null
     pending: null,
+    // 충돌 위치 보정으로 앞으로 밀려 '진행에 넣지 않은' 거리(m, 0 이상, 2-3a Codex v0.2.37 P1). 실제 위치 s 는 진행 기준점보다 이만큼 앞이다.
+    // 뒤로 밀리는 보정은 이 값부터 갚고 남는 만큼 진행 거리를 줄인다. 복구하면 0.
+    pushAhead: 0,
   };
 }
 
@@ -100,11 +103,12 @@ export function recover(session) {
   session.stuck = 0;
   session.wallContact = Infinity;
   session.recoveries += 1;
+  session.pushAhead = 0;
 }
 
-function crossCheckpoints(session, sPrev, sNow) {
+// sPrev: 이번 계산 시작의 진행 기준 위치, ds: 이번 계산의 진행 거리(부호 있음)
+function crossCheckpoints(session, sPrev, ds) {
   const { track } = session;
-  const ds = deltaS(track, sPrev, sNow);
   if (ds <= 0) return; // 정지·역주행으로는 체크포인트를 통과하지 않는다
   const cpS = track.checkpoints[session.nextCp];
   const before = deltaS(track, sPrev, cpS);
@@ -205,12 +209,16 @@ export function moveSession(session, frame) {
     session.wallContact += DT;
   }
   // touched: 이번 계산에서 차끼리 충돌로 위치가 바뀌었는가 (contact.js 가 켠다)
-  session.pending = { sPrev, p, touched: false };
+  // sMove: 차 물리·벽까지 끝낸 '실제 주행' 위치. 이 뒤 충돌 보정으로 옮겨진 양과 구분한다
+  session.pending = { sPrev, sMove: p.s, p, touched: false };
   return true;
 }
 
 // 한 번 계산의 뒷부분: 최종 위치로 진행 거리·체크포인트·랩·막힘 복구를 정한다.
-// 진행은 '이번 계산 시작 위치(sPrev) → 최종 위치' 한 구간으로 한 번만 판정한다 → 한 계산 안에서 같은 체크포인트를 두 번 얻지 않는다.
+// 진행은 계산마다 한 구간으로 한 번만 판정한다 → 한 계산 안에서 같은 체크포인트를 두 번 얻지 않는다.
+// 진행 거리·체크포인트·완주는 실제 주행(차 물리·벽)으로 움직인 만큼만 얻는다. 충돌 위치 보정으로 앞으로 밀린 만큼은
+// pushAhead 에 쌓아 진행에서 빼고, 뒤로 밀린 만큼은 pushAhead 부터 갚은 뒤 진행 거리에서 뺀다 (Codex v0.2.37 P1).
+// 그래서 진행 기준 위치 = 실제 위치 s − pushAhead 이고, 보정으로 선 너머에 놓인 차도 그만큼 더 달린 다음 계산에 정상으로 선을 넘는다(통과 누락 없음).
 export function settleSession(session) {
   const pend = session.pending;
   if (!pend) return session;
@@ -231,13 +239,23 @@ export function settleSession(session) {
     }
   }
   const sPrev = pend.sPrev;
+  const ahead0 = session.pushAhead;
+  let ds = deltaS(track, sPrev, p.s);
+  if (pend.touched) {
+    const corr = deltaS(track, pend.sMove, p.s);  // 보정량(코스 방향, 앞 +)
+    const ahead = Math.max(0, ahead0 + corr);
+    ds -= ahead - ahead0;                        // = 실제 주행 이동 + min(0, ahead0 + corr)
+    session.pushAhead = ahead;
+  }
+  // 진행 기준 시작 위치 (밀린 적 없으면 sPrev 그대로 → 접촉 없는 차는 2-3a 이전과 같은 계산)
+  const from = ahead0 ? wrapS(track, sPrev - ahead0) : sPrev;
   session.index = p.index;
   session.s = p.s;
   session.lateral = p.lateral;
   session.halfWidth = p.halfWidth;
   session.surface = surfaceOf(p.lateral, p.halfWidth);
-  session.dist += deltaS(track, sPrev, session.s);
-  crossCheckpoints(session, sPrev, session.s);
+  session.dist += ds;
+  crossCheckpoints(session, from, ds);
 
   // 막힘 자동 복구 (제안): 잔디 위이거나 0.5초 안에 벽에 닿았고, 거의 멈춘 채 3초
   const blocked = session.surface === 'grass' || session.wallContact < 0.5;

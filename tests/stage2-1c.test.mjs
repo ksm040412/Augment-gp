@@ -278,12 +278,13 @@ test('[2-1c 보완 P2] 결승선을 넘은 뒤 순위 진행 거리 = 완료 랩
   assert.equal(swaps, 0, '실제 위치 순서와 순위 판정이 어긋난 순번 0');
 });
 
-test('[2-1c 보완 P2] 8대 10랩 (검사용 자동 운전): 매 순번 순위 진행 거리 = 완료 랩 × 길이 + 실제 위치, 순위 = 실제 위치 순서', () => {
+test('[2-1c 보완 P2] 8대 10랩 (검사용 자동 운전): 매 순번 순위 진행 거리 = 완료 랩 × 길이 + 실제 위치(충돌 보정 앞섬 제외), 순위 = 실제 위치 순서', () => {
   const r = createRace(track);
   for (const c of r.cars) setDriver(r, c.id, autoDriver(r, c.id));
   let compared = 0, orderChecked = 0;
   const L = track.length;
-  const real = (c) => c.session.lap * L + (((c.session.s % L) + L) % L);
+  // 실제 위치 = 진행 기준 위치(s − pushAhead). 2-3a 충돌 위치 보정으로 앞으로 밀린 거리(pushAhead)는 진행에 넣지 않는다 (Codex v0.2.37 P1)
+  const real = (c) => c.session.lap * L + ((((c.session.s - c.session.pushAhead) % L) + L) % L);
   while (r.finishOrder.length < 8 && r.tick < GO + 60 * 60 * 20) {
     stepRace(r);
     const live = r.cars.filter((c) => !c.finished && c.session.started && c.session.recoveries === 0);
