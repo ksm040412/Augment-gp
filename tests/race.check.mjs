@@ -233,6 +233,9 @@ check('신호 중 일시정지: 신호등 유지, 신호 상자 문구가 일시
   e1.race.lightsShown && e1.race.lightsShown.label === 'paused' && e1.race.lightsShown.lit === e1.race.lights.lit && e1.race.hudShown.pauseBox === null,
   `신호 ${e1.race.lightsShown && e1.race.lightsShown.label}, 불 ${e1.race.lightsShown && e1.race.lightsShown.lit}개, 가운데 문구 ${e1.race.hudShown.pauseBox ? '있음' : '없음'}`);
 await E.page.keyboard.press('Escape');
+// v0.2.44(P1 입력 고착): 정지·재개는 모든 눌림을 비운다. 실제 키보드는 누르고 있으면 keydown 을 반복해 다시 잡히지만
+// playwright 는 반복하지 않으므로 재개 뒤(아직 신호 중) W 를 다시 누른다
+await E.page.keyboard.up('KeyW'); await E.page.keyboard.down('KeyW');
 await E.waitTick(GO + 30);
 await E.page.keyboard.up('KeyW');
 r = await E.rec();
