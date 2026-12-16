@@ -66,8 +66,12 @@ for (const [file, before, after] of [
   ['SYNERGIES.md', ' 또는 C08 롱 기어', ' 또는 C01 고회전 엔진'],
   ['PRD.md', '차량마다 기본 리롤 4회', '차량마다 기본 리롤 2회'],
   ['PRD.md', '누른 슬롯 하나만', '세 장 모두'],
+  ['PRD.md', '| 1전 | 하버 링 · `harbor-ring` |', '| 1전 | 에어로 필드 · `aero-field` |'],
+  ['PRD.md', '| 10전 | 메리디언 GP · `meridian-gp` |', '| 10전 | 하버 링 · `harbor-ring` |'],
+  ['PRD.md', '10코스 · 10전 · 100랩', '3코스 · 9전 · 90랩'],
+  ['PRD.md', '진행 중인 시즌을 10코스 일정으로 치환하지 않는다', '진행 중인 시즌을 10코스 일정으로 바꾼다'],
 ]) {
-  test('v1.8 문서 오류 검출 · ' + before + ' → ' + after, { skip: !hasPython && 'python3 없음' }, () => {
+  test('v1.8·v1.9 문서 오류 검출 · ' + before + ' → ' + after, { skip: !hasPython && 'python3 없음' }, () => {
     const result = run((dir) => {
       const path = join(dir, file);
       const source = readFileSync(path, 'utf8');
