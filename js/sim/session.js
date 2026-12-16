@@ -92,7 +92,7 @@ export function recover(session) {
   const offsetNow = session.dist - session.anchorDist; // 기준점 대비 지금 위치(뒤면 −)
   const offset = Math.min(-session.anchorBehind, offsetNow);
   const pose = poseAt(track, session.anchorS + offset);
-  Object.assign(session.car, { x: pose.x, y: pose.y, heading: pose.heading, vx: 0, vy: 0, steer: 0, reverseHold: 0 });
+  Object.assign(session.car, { x: pose.x, y: pose.y, heading: pose.heading, vx: 0, vy: 0, steer: 0, reverseHold: 0, yaw: 0 });
   const p = project(track, pose.x, pose.y, pose.index);
   session.index = p.index;
   session.s = p.s;
@@ -304,7 +304,7 @@ export function sessionView(session) {
   const { car } = session;
   return {
     x: car.x, y: car.y, heading: car.heading,
-    speed: speedOf(car), forward: forwardSpeed(car), steer: car.steer,
+    speed: speedOf(car), forward: forwardSpeed(car), steer: car.steer, yaw: car.yaw || 0,
     surface: session.surface, lap: session.lap, started: session.started,
     lapTime: session.started ? session.time - session.lapStart : 0,
     lastLap: session.lastLap, bestLap: session.bestLap,

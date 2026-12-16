@@ -8,7 +8,7 @@
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
 import { DEFAULT_CAR, CAR_SIZE } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
-import { createContactState, resolveContacts, updateGhosts, carAhead } from './contact.js';
+import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
@@ -178,7 +178,7 @@ export function stepRace(race) {
   for (const c of race.cars) c.session.locked = nextLocked;
   race.tick = tick;
   recordFinishes(race, tick);
-  if (race.contacts) updateGhosts(race, tick); // 복구 고스트 시작·종료, 완주 차 접촉 정리 (2-3a)
+  if (race.contacts) { updateGhosts(race, tick); updateSpins(race, tick); } // 복구 고스트 시작·종료, 완주 차 접촉 정리 (2-3a), 스핀 회복 기록 (2-3a-2)
   return race;
 }
 
@@ -246,7 +246,7 @@ export function raceView(race) {
     cars: race.cars.map((c) => ({
       id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, ...sessionView(c.session),
       position: pos[c.id].position, finished: c.finished, finishTime: c.finishTime, raceProgress: pos[c.id].progress,
-      ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active],
+      ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], spinning: c.spin.active, spins: c.spin.count,
     })),
   };
 }
