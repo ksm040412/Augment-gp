@@ -45,15 +45,16 @@ const ahead = (r, a, b) => deltaS(track, S(r, b).s, S(r, a).s); // a 가 b 보�
 // 멈춘 차 하나를 AI 가 지나가는 장면을 끝까지 돌린다: 처음 5m/s 밑으로 느려졌을 때의 중심 거리, 지나간 시각, 접촉·잔디
 function passScene(s0, stop, ai, limit = 40) {
   const { r, drv } = scene(s0, { 'car-1': stop }, ai);
-  let slowAt = null, passed = null, grass = 0, crawled = false;
+  let slowAt = null, passed = null, grass = 0, crawled = false, minV = Infinity;
   for (let t = 0; t < limit * STEPS && passed === null; t++) {
     stepRace(r);
     if (S(r, 'car-2').surface !== 'asphalt') grass += 1;
     crawled ||= drv.plan.crawl;
+    minV = Math.min(minV, speed(r, 'car-2'));
     if (slowAt === null && speed(r, 'car-2') < 5) slowAt = ahead(r, 'car-1', 'car-2');
     if (ahead(r, 'car-2', 'car-1') > 10) passed = r.tick;
   }
-  return { r, drv, slowAt, passed, grass, crawled, contacts: starts(r).length };
+  return { r, drv, slowAt, passed, grass, crawled, minV, contacts: starts(r).length };
 }
 
 test('[2-3b-1 보완 2] 설정·판정 부품: 차지 폭·길이, 실제로 멈춘 차, 주변 차 요약의 방향(rel)·실제 속력(rate)', () => {
@@ -90,7 +91,10 @@ for (const deg of [0, 45, 89, 91, 120, 180, -45, -91, -135]) {
   test(`[2-3b-1 보완 2] 정지 차 방향 ${deg}°(s=500m, 옆 거리 0): 60m/s 로 달려온 AI 가 충분히 앞에서 감속하고 접촉 없이 돌아 지나간다`, () => {
     const st = passScene(500, { lat: 0, deg }, { s: 300, v: 60 });
     assert.equal(st.contacts, 0, `${deg}°: 접촉 없음`);
-    assert.ok(st.slowAt !== null && st.slowAt > 8, `${deg}°: 5m/s 밑으로 느려졌을 때 중심 거리 ${st.slowAt?.toFixed(1)}m`);
+    // v0.2.46 선제 우회: 옆이 비어 있으므로 완전히 서지 않는다(최저 속력 0.5m/s 넘음). 5m/s 밑으로 느려지면 충분히 앞(중심 8m 넘게)이어야 한다
+    assert.ok(st.slowAt === null || st.slowAt > 8, `${deg}°: 5m/s 밑으로 느려졌을 때 중심 거리 ${st.slowAt?.toFixed(1)}m`);
+    assert.ok(st.minV > 0.5, `${deg}°: 완전 정지 없음 (최저 ${(st.minV * 3.6).toFixed(1)}km/h)`);
+    console.log(`  ${deg}°: 최저 ${(st.minV * 3.6).toFixed(1)}km/h, 지나간 시각 ${(st.passed / STEPS).toFixed(2)}초`);
     assert.ok(st.passed !== null, `${deg}°: 40초 안에 지나감`);
     assert.equal(st.grass, 0, '도로 안');
   });
@@ -147,7 +151,7 @@ test('[2-3b-1 보완 2] 틀어진 차는 꼬리 쪽으로 돌아가고(다시 �
   for (const deg of [91, -91, 135, -60]) {
     const { r, drv } = scene(500, { 'car-1': { lat: 0, deg } }, { s: 300, v: 60 });
     let side = 0;
-    for (let t = 0; t < 12 * STEPS && !side; t++) { stepRace(r); if (drv.plan.crawl) side = drv.plan.side; }
+    for (let t = 0; t < 12 * STEPS && !side; t++) { stepRace(r); if (drv.plan.crawl || drv.plan.dodge) side = drv.plan.side; } // 선제 우회(v0.2.46)도 같은 쪽 규칙
     assert.equal(side, -Math.sign(Math.sin(deg * DEG)), `${deg}°: 꼬리 쪽(${-Math.sign(Math.sin(deg * DEG))})으로 돈다`);
     for (const after of [0.5, 2.5, 4.5]) {
       const goAt = Math.round(after * STEPS) + 420; // 다가가 멈추는 데 약 7초

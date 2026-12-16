@@ -46,8 +46,8 @@ function stoppedPlayerRace(difficulty, ticks = 10800) {
   const r = createRace(track, {});
   const drv = {};
   for (const c of r.cars) if (!c.isPlayer) { drv[c.id] = createAiDriver(c.id, track, { pace: paces[c.id] }); setDriver(r, c.id, drv[c.id]); }
-  let grass = 0, lightsWait = 0, crawls = 0;
-  const wasCrawl = {};
+  let grass = 0, lightsWait = 0, crawls = 0, dodges = 0;
+  const wasCrawl = {}, wasDodge = {};
   while (r.tick < ticks) {
     const locked = r.cars[0].session.locked;
     stepRace(r);
@@ -57,11 +57,13 @@ function stoppedPlayerRace(difficulty, ticks = 10800) {
       if (locked && (p.wait || p.stall || p.crawl)) lightsWait += 1;
       if (p.crawl && !wasCrawl[c.id]) crawls += 1;
       wasCrawl[c.id] = p.crawl;
+      if (p.dodge && !wasDodge[c.id]) dodges += 1;
+      wasDodge[c.id] = p.dodge;
       if (c.session.surface === 'grass') grass += 1;
     }
   }
   const log = r.contact.log;
-  return { r, drv, grass, lightsWait, crawls, contacts: log.filter((e) => e.type === 'start').length, spins: log.filter((e) => e.type === 'spin').length, recov: r.cars.reduce((a, c) => a + c.session.recoveries, 0) };
+  return { r, drv, grass, lightsWait, crawls, dodges, contacts: log.filter((e) => e.type === 'start').length, spins: log.filter((e) => e.type === 'spin').length, recov: r.cars.reduce((a, c) => a + c.session.recoveries, 0) };
 }
 
 test('[2-3b-1 보완] 설정: 정지 차 우회 값은 숫자·고정이고 일반 추월 조건(minSpeed 30m/s 등)은 그대로다', () => {
@@ -85,17 +87,20 @@ for (const diff of ['easy', 'normal', 'hard']) {
     assert.equal(st.recov, 0, '자동 복구 없음');
     assert.equal(st.grass, 0, '잔디로 돌아가지 않음');
     assert.equal(st.lightsWait, 0, '출발 신호 중(서 있는 출발 칸)에는 멈춘 차로 보지 않음');
-    assert.ok(st.crawls >= 1, `우회 ${st.crawls}번 (옆 거리가 이미 떨어진 차는 우회 없이 지나간다)`);
-    console.log(`  플레이어 정지 ${diff}: 완료 랩 ${st.r.cars.filter((c) => !c.isPlayer).map((c) => c.session.lap).join('·')} · 우회 ${st.crawls} · 접촉 ${st.contacts}`);
+    assert.ok(st.crawls + st.dodges >= 1, `우회 ${st.crawls}·선제 우회 ${st.dodges}번 (옆 거리가 이미 떨어진 차는 우회 없이 지나간다)`);
+    console.log(`  플레이어 정지 ${diff}: 완료 랩 ${st.r.cars.filter((c) => !c.isPlayer).map((c) => c.session.lap).join('·')} · 저속 우회 ${st.crawls} · 선제 우회 ${st.dodges} · 접촉 ${st.contacts}`);
   });
 }
 
+// v0.2.46: 옆이 비면 서지 않고 미리 돌아가므로(stage2-3b-1-dodge), 이 검사는 '양쪽이 막혀 섰다가 한쪽이 열리면' 복구용 기다림·저속 우회를 본다.
+//   왼쪽(−3m) 차는 처음부터, 오른쪽(+3m) 차는 9초 뒤 출발해 비켜 준다
 test('[2-3b-1 보완] 기다림·우회 시작: 달려와서 멈춘 차 뒤 약 7m 에 서고, 1.5초 넘게 막힌(5m/s 미만) 뒤에만 옆으로 돌아간다(그 전에는 그대로)', () => {
-  const { r, drv } = scene({ 'car-1': { s: 400, lat: 0 }, 'car-2': { s: 300, v: 40, ai: true } });
+  const { r, drv } = scene({ 'car-1': { s: 400, lat: 0 }, 'car-3': { s: 400, lat: 3, go: (tick) => tick >= 540 }, 'car-4': { s: 400, lat: -3 }, 'car-2': { s: 300, v: 40, ai: true } });
   let stopTick = null, crawlTick = null;
-  for (let t = 0; t < 60 * 15; t++) {
+  for (let t = 0; t < 60 * 20; t++) {
     stepRace(r);
     if (stopTick === null && t > 30 && speed(r, 'car-2') < AI_PASS.crawlSpeed + 1) stopTick = r.tick; // 막힘 시작(5m/s 미만)
+    assert.equal(drv['car-2'].plan.dodge, false, '양쪽이 막혀 서 있던 차는 선제 우회가 아니라 복구용 저속 우회');
     if (crawlTick === null && drv['car-2'].plan.crawl) crawlTick = r.tick;
     if (stopTick !== null && crawlTick === null && speed(r, 'car-2') < 0.3) {
       const gap = ahead(r, 'car-1', 'car-2') - 4.9;
@@ -122,13 +127,19 @@ test('[2-3b-1 보완] 벽 쪽: 멈춘 차가 도로 가장자리에 있으면 �
   const v = { x: p.x, y: p.y, heading: p.heading, forward: 0, s: 300, lateral: edge, yaw: 0 };
   const lead = { id: 'car-9', space: 7.1, speed: 0 };
   const stopped = Object.freeze({ id: 'car-9', ds: 12, space: 7.1, lateral: edge, speed: 0, aligned: true });
-  const run = (traffic) => { let plan = BASE_PLAN; for (let t = 1; t <= 150; t++) plan = planPass(track, DEFAULT_CAR, t === 1 ? { ...v, forward: 5 } : v, traffic, lead, plan, t, 1); return plan; };
-  const a = run([stopped]);
-  assert.equal(a.crawl, true);
+  const run = (traffic, n = 150) => { let plan = BASE_PLAN; for (let t = 1; t <= n; t++) plan = planPass(track, DEFAULT_CAR, t === 1 ? { ...v, forward: 5 } : v, traffic, lead, plan, t, 1); return plan; };
+  // v0.2.46: 40m 앞 멈춘 차에 20m/s 로 달려오면 그 순간 선제 우회가 정해진다 (멈춘 상태로 1.5초 넘게 묶어 두면 끼임으로 보고 접는다 — 실제 경기에서는 계속 움직임)
+  const far = Object.freeze({ ...stopped, ds: 40, space: 35.1 });
+  const a = (() => { let plan = BASE_PLAN; for (let t = 1; t <= 2; t++) plan = planPass(track, DEFAULT_CAR, { ...v, forward: 20 }, [far], { ...lead, space: 35.1 }, plan, t, 1); return plan; })();
+  assert.ok(a.mode === 'pass' && a.dodge, '돌아감 (v0.2.46: 달려오는 차는 선제 우회)');
   assert.equal(a.side, -1, '안쪽(−)으로 (바깥 ' + (edge + AI_PASS.offset).toFixed(1) + 'm 는 도로 한계 밖)');
   const b = run([stopped, Object.freeze({ id: 'car-8', ds: 12, space: 7.1, lateral: edge - AI_PASS.offset, speed: 0, aligned: true })]);
   assert.equal(b.crawl, false, '안쪽도 막히면 기다림');
+  assert.equal(b.dodge, false);
   assert.equal(b.mode, 'line');
+  const b2 = planPass(track, DEFAULT_CAR, { ...v, forward: 20 }, [far, Object.freeze({ ...far, id: 'car-8', lateral: edge - AI_PASS.offset })], { ...lead, space: 35.1 }, BASE_PLAN, 1, 1);
+  assert.equal(b2.dodge, false, '40m 앞에서도 안쪽이 막히면 선제 우회 없음');
+  assert.equal(b2.mode, 'line');
 });
 
 test('[2-3b-1 보완] 멈춘 차가 다시 출발해도 충돌 없음: 우회 전·우회 시작 직후·옆에 있을 때 다시 출발하는 경우 모두', () => {
@@ -149,11 +160,24 @@ test('[2-3b-1 보완] 스핀 중·달리는 중에는 우회를 시작하지 않
   const lead = { id: 'car-9', space: 7.1, speed: 0 };
   const run = (v0, n) => { let plan = BASE_PLAN; for (let t = 1; t <= n; t++) plan = planPass(track, DEFAULT_CAR, t === 1 ? { ...v0, forward: 5 } : v0, stoppedAhead, lead, plan, t, 1); return plan; };
   const still = { x: p.x, y: p.y, heading: p.heading, forward: 0, s: 300, lateral: 0, yaw: 0 };
-  // 달려와서 멈춤 → 1.5초 뒤 우회
-  assert.equal(run(still, 80).crawl, false, '1.5초 전');
-  assert.equal(run(still, 100).crawl, true, '1.5초 뒤');
+  // v0.2.46: 40m 앞 멈춘 차에 20m/s 로 달려오는 중 옆이 비어 있으면 바로 선제 우회 (기다리지 않음). 스핀 중에는 시작하지 않음
+  const farAhead = [Object.freeze({ ...stoppedAhead[0], ds: 40, space: 35.1 })];
+  const dodgeRun = (v0) => planPass(track, DEFAULT_CAR, { ...v0, forward: 20 }, farAhead, { ...lead, space: 35.1 }, BASE_PLAN, 1, 1);
+  const d1 = dodgeRun(still);
+  assert.ok(d1.mode === 'pass' && d1.dodge && !d1.crawl, '달려오는 중 옆이 비면 선제 우회');
+  assert.equal(dodgeRun({ ...still, yaw: 2 }).dodge, false, '스핀 중 선제 우회 없음');
+  // 12m 앞(빈 거리 7.1m)은 5m/s 로도 옆으로 비켜 끝낼 거리가 모자람(조향 목표점 거리 8m 이상) → 선제 우회 없이 기존 기다림 규칙
+  const d0 = run(still, 1);
+  assert.equal(d0.dodge, false, '가까우면 선제 우회 안 함');
+  assert.equal(d0.wait, 'car-9', '멈춘 차 뒤에서 기다림');
+  // 서서히 다가와 이미 선 차(출발 뒤 달린 거리로 기다림 대상, 5m/s 넘지 않음) → 1.5초 뒤 저속 우회 (복구 경로)
+  const run2 = (v0, n) => { let plan = BASE_PLAN; for (let t = 1; t <= n; t++) plan = planPass(track, DEFAULT_CAR, v0, stoppedAhead, lead, plan, t, 1); return plan; };
+  const moved = { ...still, dist: 5 };
+  assert.equal(run2(moved, 80).crawl, false, '1.5초 전');
+  assert.equal(run2(moved, 100).crawl, true, '1.5초 뒤');
+  assert.equal(run2(moved, 100).dodge, false, '선 뒤에는 선제 우회가 아니라 복구용 저속 우회');
   // 스핀 중이면 세지 않음
-  assert.equal(run({ ...still, yaw: 2 }, 200).crawl, false, '스핀 중');
+  assert.equal(run2({ ...moved, yaw: 2 }, 200).crawl, false, '스핀 중');
   // 처음부터 서 있던 차(달려오지 않음): 출발 칸처럼 기다림 대상 아님
   let plan = BASE_PLAN;
   for (let t = 1; t <= 200; t++) plan = planPass(track, DEFAULT_CAR, still, stoppedAhead, lead, plan, t, 1);
