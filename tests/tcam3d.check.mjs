@@ -126,7 +126,7 @@ try {
     let teal = 0; for (let i = 0; i < W * H; i += 5) if (kind(pk.png.data[i * 4], pk.png.data[i * 4 + 1], pk.png.data[i * 4 + 2]) === 'teal') teal++;
     check(`${tag} 노즈 앞 도로가 보임 (앞 12·20·35m 중심선이 도로색이고 차 윗줄보다 위), 청록 차체가 화면에 보임`, roadK.every((k) => k === 'asphalt') && roadPts.every((p) => p.v < topRow / H) && teal * 5 / (W * H) > 0.05,
       `${roadK.join(',')} / 청록 ${(100 * teal * 5 / (W * H)).toFixed(1)}%`);
-    check(`${tag} 그리기 호출 7회 이하 (코스 6 + 차 1)`, s.calls <= 7 && s.calls >= 6, `호출 ${s.calls}, 화면 삼각형 ${s.triangles}`);
+    check(`${tag} 그리기 호출: 코스·차 7회 이하 (코스 6 + 차 1) + 바퀴 덩어리 1~2회 (2-2d, 무늬·흐린 바퀴)`, s.calls - s.wheels.calls <= 7 && s.calls - s.wheels.calls >= 6 && s.wheels.calls >= 1 && s.wheels.calls <= 2 && s.wheels.instances === 4, `호출 ${s.calls} (바퀴 ${s.wheels.calls}), 화면 삼각형 ${s.triangles}`);
     SHOT(`3d-2-tcam-${w}x${h}.png`, await page.screenshot());
 
     // 제동 거리판: 각 판 35m 앞(카메라는 차 1.8m 뒤)에서 양쪽 판이 화면 안이고 차에 가리지 않음. 판 크기(px)를 기록
