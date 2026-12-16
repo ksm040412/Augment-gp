@@ -94,6 +94,6 @@ test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (장
   const sim = staticClosure('js/ui/view3d.js').filter((f) => f.startsWith('js/sim/')).sort();
   const loops = [...new Set(staticClosure('js/sim/drive-loop.js').concat(staticClosure('js/sim/race-loop.js'), staticClosure('js/sim/teams.js')))].filter((f) => f.startsWith('js/sim/')).sort();
   assert.deepEqual(sim, loops);
-  assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/track.js', 'js/sim/tuning.js']);
+  assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/tap-latch.js', 'js/sim/track.js', 'js/sim/tuning.js']); // v0.2.47: 짧은 조향 탭 보존(tap-latch, 순수)
   assert.ok(sim.includes('js/sim/race-loop.js') && sim.includes('js/sim/race.js') && sim.includes('js/sim/ai.js'));
 });
