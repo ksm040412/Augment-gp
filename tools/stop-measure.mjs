@@ -6,7 +6,7 @@
 //     blocked = 양쪽 다 막힘(다른 차·도로 끝) → 막혀서 정지
 //     other  = 앞에 멈춘 차 없음(출발 직후 등)
 //   우회 성공 = 멈춘 플레이어 차를 뒤에서 앞으로 지나감(코스 방향). 감지 → 통과 시간 = 그 차가 앞 80m 안에 처음 들어온 때부터.
-// 실행: node tools/stop-measure.mjs [초=180] [--json]
+// 실행: node tools/stop-measure.mjs [초=180] [--json] [--no-dodge]
 import { readFileSync } from 'node:fs';
 import { buildTrack, poseAt, deltaS } from '../js/sim/track.js';
 import { createRace, stepRace, setDriver } from '../js/sim/race.js';
@@ -43,11 +43,11 @@ export function classify(race, entry, pc = AI_PASS) {
   return { kind: sides.some(Boolean) ? 'free' : 'blocked', by: ob.id, sides };
 }
 
-export function measure(difficulty, seconds = 180, { round = 1 } = {}) {
+export function measure(difficulty, seconds = 180, { round = 1, pass = AI_PASS } = {}) {
   const paces = racePaces({ round, difficulty });
   const r = createRace(track, {});
   const drv = {};
-  for (const c of r.cars) if (!c.isPlayer) { drv[c.id] = createAiDriver(c.id, track, { pace: paces[c.id] }); setDriver(r, c.id, drv[c.id]); }
+  for (const c of r.cars) if (!c.isPlayer) { drv[c.id] = createAiDriver(c.id, track, { pace: paces[c.id], pass }); setDriver(r, c.id, drv[c.id]); }
   const P = r.byId['car-0']; // r.cars 는 순위로 다시 정렬되므로 ID 로 찾는다
   const st = {};
   for (const c of r.cars) if (!c.isPlayer) st[c.id] = { run: 0, stops: [], maxStop: 0, behind: null, seen: null, passes: [], minSpeed: Infinity, crawls: 0, wasCrawl: false };
@@ -108,7 +108,8 @@ export function measure(difficulty, seconds = 180, { round = 1 } = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const secs = Number(process.argv[2]) || 180;
   const json = process.argv.includes('--json');
-  const out = ['easy', 'normal', 'hard'].map((d) => measure(d, secs));
+  const pass = process.argv.includes('--no-dodge') ? { ...AI_PASS, dodge: 0 } : AI_PASS; // 선제 우회 끔 = v0.2.45 규칙 (수정 전 비교)
+  const out = ['easy', 'normal', 'hard'].map((d) => measure(d, secs, { pass }));
   if (json) console.log(JSON.stringify(out, null, 1));
   else for (const o of out) {
     console.log(`\n== ${o.difficulty} ${o.seconds}초 (신호 뒤) — 최장 정지 ${o.maxStop}s, 정지 ${o.stops}회(빈 옆 ${o.freeStops} / 막힘 ${o.blockedStops} / 기타 ${o.otherStops}), 우회 통과 ${o.passes}, 접촉 ${o.contacts}, 스핀 ${o.spins}, 복구 ${o.recoveries}, 랩 ${o.laps.join(',')}`);

@@ -111,10 +111,21 @@ export const AI_PASS = Object.freeze({
   obstacleAngle: 10 * Math.PI / 180,
   crawlTurn: 2,      // 틀어진 멈춘 차는 옆으로 넓어 더 많이 비켜야 한다: 넓어진 반폭 1m 마다 기다리는 거리·돌아 나갈 빈 거리를 2m 더 둔다
   jamSpeed: 0.2,     // 돌아가는 중 0.2m/s 밑으로 stallTime(1.5초) 넘게 서 있으면(앞이 너무 가까워 끼임) 접고 물러났다가 다시 돈다
+  // 선제 우회 (2-3b-1 후속, 제안): 달리는 중 내 길의 멈춘 차(위 '멈춘 차' 기준, 빈 거리 stallScan + 제동 거리 안)를 보면,
+  //   그 옆 우회 라인(위 기다림 뒤 우회와 같은 줄 바깥 ± offset)이 안전할 때 서지 않고 미리 옆으로 옮긴다.
+  //   안전 = 도로 안, 옮겨 가는 길 옆에 나란한 차 없음, 그 줄에 멈춘 차·내 뒤 clearBack 안 차 없음, 그 줄 뒤에서 빠르게 다가오는 차 없음(dodgeRear 초 안에 닿음).
+  //   그 줄 앞에서 같은 방향으로 달리는 차는 막힘이 아니라 따라간다(laneLead). 안전하지 않거나 도중에 막히면 접고 기존 규칙(따라가기·기다림 뒤 우회)으로 돌아간다.
+  //   감속은 필요한 만큼만: '멈춘 차 뒤 crawlGap 전에 옆으로 비켜 끝낼 수 있는 속도'(dodgeCap, 필요하면 crawlSpeed 까지 제동)를 넘지 않는다.
+  //   지금 속도로 끝낼 수 없으면 시작하지 않고, 우회 중 끝낼 수 없게 되면 접는다 → 따라가기·기다림 뒤 저속 우회(1.5초·14km/h)가 복구로 맡는다
+  dodge: 1,          // 선제 우회 켬 1 / 끔 0 (끄면 v0.2.45 와 같은 규칙: 멈춘 차 뒤에서 기다렸다가 저속 우회. 검사의 비교용)
+  dodgeRate: 6,      // 선제 우회 때 목표 라인을 옮기는 빠르기(m/s, 저속 우회 crawlRate 와 같음)
+  dodgeMargin: 1.3,  //   비켜 끝낼 거리 예상에 30% 여유 (실제 차는 방향을 틀기까지 늦다)
+  dodgeSlack: 1.25,  //   우회 중에는 남은 거리를 1.25배로 봐도 끝낼 수 없을 때만 접는다(시작 조건과 차이를 두어 켜고 끄기 반복 방지)
+  dodgeRear: 2,      //   우회 줄 뒤(30m 안)에서 나보다 빠른 차가 2초 안에 내 자리에 닿으면 막힘
 });
 
 // 처음 추월 상태: 기본 라인(중심선, 옆 거리 0)
-export const BASE_PLAN = Object.freeze({ mode: 'line', lane: 0, target: null, side: 0, dir: 0, dirTick: -1e9, modeTick: 0, held: null, press: 0, tuck: null, wait: null, stall: 0, crawl: false, backup: 0, crawlX: 0, jam: 0 });
+export const BASE_PLAN = Object.freeze({ mode: 'line', lane: 0, target: null, side: 0, dir: 0, dirTick: -1e9, modeTick: 0, held: null, press: 0, tuck: null, wait: null, stall: 0, crawl: false, backup: 0, crawlX: 0, jam: 0, dodge: false });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrapAngle = (a) => {
@@ -273,6 +284,30 @@ export function skewRoom(c, pc = AI_PASS) {
   if (!c || (c.aligned && Math.abs(c.rel || 0) <= pc.obstacleAngle)) return 0;
   return pc.crawlTurn * Math.max(0, occupied(c, pc).lat - pc.bodyWidth / 2);
 }
+// 선제 우회 속도 상한 (순수): 멈춘 차들 옆을 우회 라인 x 로 비켜 지나가려면 지금 몇 m/s 까지 괜찮은가 (겹칠 멈춘 차가 없으면 Infinity)
+//   조향 목표점 거리 L = lookBase + lookPerSpeed × w 로 쫓아가면 남은 옆 거리 e 가 진행 거리 L 마다 1/e 로 줄어든다 →
+//   남은 겹침 need 를 비키는 데 a + b × w m 가 든다 (a = lookBase × ln(e ÷ (e − need)) × dodgeMargin,
+//   b = lookPerSpeed × 같은 값 + 목표 라인 남은 이동 ÷ dodgeRate). 옆 이동은 달린 거리에 비례하므로 서 버리면 비키지 못한다.
+//   상한 = 그대로 비켜 끝낼 속도 (room − a) ÷ b, 또는 제동해 crawlSpeed 까지 줄인 뒤 비켜 끝낼 수 있는 가장 빠른 속도 중 큰 값.
+//   room = 그 차 뒤 crawlGap 까지 남은 빈 거리. 비켜 끝낼 수 없으면(e ≤ need 또는 거리 부족) 0 → 선제 우회를 하지 않는다(기다림·저속 우회로)
+export function dodgeCap(v, traffic, x, lane, brake, cfg = AI_BASIC, pc = AI_PASS, slack = 1) {
+  let cap = Infinity;
+  for (const c of traffic) {
+    if (c.ds <= 0 || !isStill(c, pc)) continue;
+    const f = occupied(c, pc);
+    const need = f.lat + pc.bodyWidth / 2 + pc.crawlSide - Math.abs(v.lateral - c.lateral); // 아직 남은 옆 겹침(m)
+    if (need <= 0) continue;
+    const e = Math.abs(x - v.lateral);
+    if (e <= need) return 0;
+    const room = Math.max(0, c.ds - f.lon - pc.bodyLength / 2 - pc.crawlGap) * slack;
+    const lg = Math.log(e / (e - need)) * pc.dodgeMargin;
+    const a = cfg.lookBase * lg, b = cfg.lookPerSpeed * lg + Math.abs(x - lane) / pc.dodgeRate, w = pc.crawlSpeed;
+    const side = Math.max(0, (room - a) / b);
+    const slow = room - a - b * w >= 0 ? Math.sqrt(2 * brake * (room - a - b * w) + w * w) : 0;
+    cap = Math.min(cap, Math.max(side, slow));
+  }
+  return cap;
+}
 // 두 앞차 중 감속 상한(aiDecide 3)과 같은 식)이 더 낮은 쪽 (순수)
 export function lowerLead(a, b, P, cfg = AI_BASIC) {
   if (!b) return a;
@@ -287,7 +322,7 @@ export function lowerLead(a, b, P, cfg = AI_BASIC) {
 //   plan: 지금 상태, tick: 계산 순번, pace: 내 속도 계수. 돌려주는 plan 은 commit 때 운전자가 저장한다.
 export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS) {
   if (!traffic) return plan;
-  let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0 } = plan;
+  let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
   const steps = 60; // 계산 1초 = 60번 (params.DT 와 같음)
   const hw = narrowest(track, v.s, 60);
@@ -314,7 +349,14 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   const brakeLook = (u * u) / (2 * P.brakeDecel * cfg.brakeMargin) + pc.startLook;
   // 1) 추월 중: 앞차를 지나갔거나(중심 done m 뒤), 목록에서 사라졌거나(고스트·완주·멀어짐), 너무 오래 걸리면 끝.
   //    코너·제동 구간이 다가오는데 아직 앞서지 못했으면 접고 그 차 뒤로 들어간다(tuck: 그 차보다 느리게 → 뒤로 빠진 뒤 라인 복귀)
-  if (mode === 'pass') {
+  if (mode === 'pass' && dodge) {
+    // 선제 우회 중: 지나갔거나(줄 맨 앞 중심이 done m 뒤)·사라졌거나·오래 걸리면 끝. 멈춘 차가 다시 출발했는데 아직 옆이 아니면 접고 따라간다.
+    //   우회 줄이 막히면(아래 dodgeFree) 아직 비켜 지나가지 못했을 때만 접는다 → 따라가기·기다림 규칙이 안전하게 세운다
+    const t = find(target);
+    if (!t || t.ds < -pc.done || tick - modeTick > pc.crawlMax * steps) { mode = 'back'; modeTick = tick; target = null; dodge = false; }
+    else if (t.speed > pc.restart && t.ds > pc.sideLen) { mode = 'back'; modeTick = tick; target = null; dodge = false; }
+    else if (jam >= pc.stallTime * steps) { mode = 'back'; modeTick = tick; target = null; dodge = false; } // 비키지 못하고 1.5초 넘게 섰으면 접는다 → 기다림·물러나기 규칙
+  } else if (mode === 'pass') {
     const t = find(target);
     if (!t || t.ds < -pc.done || tick - modeTick > (crawl ? pc.crawlMax : pc.maxPass) * steps) { mode = 'back'; modeTick = tick; target = null; crawl = false; }
     else if (!crawl && u < pc.minSpeed / 2) { mode = 'back'; modeTick = tick; target = null; } // 보통 추월 중 15m/s 밑으로 느려지면(앞이 막힘) 접는다
@@ -323,7 +365,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     else if (crawl && jam >= pc.stallTime * steps) { mode = 'back'; modeTick = tick; target = null; crawl = false; } // 돌다가 끼여 1.5초 넘게 못 움직이면 접는다 → 아래에서 물러났다가 다시 돈다
     else if (!crawl && t.ds > pc.abortAhead && curveAhead(track, v.s, brakeLook).kMax > pc.startCurv) { mode = 'back'; modeTick = tick; target = null; tuck = t.id; }
   }
-  jam = crawl && u < pc.jamSpeed ? jam + 1 : 0;
+  jam = (crawl || dodge) && u < pc.jamSpeed ? jam + 1 : 0;
   if (!tuck && plan.tuck) { const t = find(plan.tuck); if (t && t.speed > pc.stopSpeed && Math.abs(t.ds) < pc.sideLen + 1 && Math.abs(t.lateral - v.lateral) < pc.offset + 1) tuck = t.id; } // 아직 나란하면 이어감(뒤로 빠지면 끝, 그 뒤는 앞차 따라가기)
   // 막힘 세기: 같은 줄 바로 앞차(lead, scan 안)가 내 목표 속도보다 want 넘게 느리면 그 차를 지켜본다(held).
   //   앞차 감속 상한(aiDecide 3)과 같은 식) 때문에 이번에 가속을 떼야 하거나 앞차에 다가가는 중이면 press +1, 아니면 −1(0 아래로 안 감). 지켜보는 차가 바뀌면 0
@@ -362,6 +404,73 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     if (stopped.id !== wait) { stall = 0; wait = u > pc.waitSpeed || (v.dist || 0) > pc.waitMoved ? stopped.id : null; }
     if (wait && u < pc.crawlSpeed + 1 && !spinning) stall += 1; else if (wait) stall = 0;
   }
+  // 멈춘 차 앞으로 이어진 줄 (기다림 뒤 우회·선제 우회 공통): 같은 줄(옆 거리 laneWidth 안)·느린 차(crawlSpeed + 1 미만)·바로 앞(빈 거리 queueGap 안)
+  const chainOf = (first) => {
+    const chain = [first];
+    for (let n = 0; n < 8; n++) {
+      const last = chain[chain.length - 1];
+      let next = null;
+      for (const c of traffic) if ((c.aligned || isStill(c, pc)) && c.ds > last.ds && c.ds - last.ds - pc.bodyLength <= pc.queueGap && Math.abs(c.lateral - last.lateral) < pc.laneWidth && c.speed < pc.crawlSpeed + 1 && !chain.includes(c) && (!next || c.ds < next.ds)) next = c;
+      if (!next) break;
+      chain.push(next);
+    }
+    return chain;
+  };
+  // 줄 바깥 우회 라인: 줄에서 가장 바깥 차 상자 옆면(틀어진 차는 넓게) + 내 폭 절반 + 옆 여유 (나란한 차면 옆 거리 ± offset 과 같다)
+  const bypassX = (chain, sd) => (sd > 0 ? Math.max(...chain.map((c) => c.lateral + occupied(c, pc).lat)) : Math.min(...chain.map((c) => c.lateral - occupied(c, pc).lat))) + sd * (pc.offset - pc.bodyWidth / 2);
+  // 선제 우회 줄이 안전한가: 줄의 차를 빼고, 그 줄(옆 거리 laneWidth 안)에 멈춘 차·내 뒤 clearBack 안 차·뒤에서 dodgeRear 초 안에 닿을 차가 없고,
+  //   옮겨 가는 길 옆(앞뒤 sideLen 안, 옆 거리 내 자리 ~ x ± sideRoom)에 나란한 차가 없어야 한다. 그 줄 앞에서 달리는 같은 방향 차는 따라간다(막힘 아님)
+  const brakeD = P.brakeDecel * cfg.brakeMargin;
+  const dodgeFree = (x, ids, head) => traffic.every((c) => {
+    if (ids.has(c.id)) return true;
+    const lo = Math.min(v.lateral, x) - pc.sideRoom, hi = Math.max(v.lateral, x) + pc.sideRoom;
+    if (Math.abs(c.ds) < pc.sideLen && c.lateral > lo && c.lateral < hi && Math.abs(c.lateral - v.lateral) > 0.5) return false;
+    if (Math.abs(c.lateral - x) >= pc.laneWidth || c.ds > head.ds + pc.crawlFront) return true;
+    if (c.ds > 0) return c.aligned && !isStill(c, pc) && c.ds >= pc.sideLen;
+    if (Math.abs(c.lateral - v.lateral) < Math.abs(c.lateral - x)) return true; // 바로 내 뒤(우회 줄보다 내 줄에 가까움)를 따라오는 차는 옮겨도 그대로 내 뒤다
+    if (c.ds >= -pc.clearBack) return false;
+    const close = c.speed - u;
+    return !(close > 0 && -c.space < close * pc.dodgeRear);
+  });
+  // 선제 우회 시작: 달려서 다가가는(waitSpeed 넘음, 또는 출발 뒤 waitMoved 넘게 달린) 차가 내 길의 멈춘 차를 보면, 안전한 쪽이 있을 때 미리 옮긴다
+  //   이미 서서 기다리는 중(stall)·너무 가까움(빈 거리 crawlRoom + 틀어진 만큼 이하)이면 시작하지 않는다 → 기다림 뒤 우회·물러나기가 맡는다
+  // 선제 우회 대상: 기다림 대상(stopped)이 없어도, 달리는 앞차 너머 내 길(지금 옆 거리 ~ 목표 라인, 내 몸 + 옆 여유)을 막은 멈춘 차를 본다
+  //   (바로 앞 달리는 차가 먼저 그 멈춘 차를 비켜 가면 그 차가 갑자기 내 앞차가 된다). 기다림·저속 우회의 대상 판단은 그대로다
+  let still = stopped;
+  if (!still && pc.dodge) {
+    const half = pc.bodyWidth / 2 + pc.crawlSide, lo = Math.min(v.lateral, lane) - half, hi = Math.max(v.lateral, lane) + half;
+    const scanS = pc.stallScan + (u * u) / (2 * brakeD);
+    for (const c of traffic) {
+      if (c.ds <= 0 || c.space > scanS || !isStill(c, pc)) continue;
+      const f = occupied(c, pc);
+      if (c.lateral + f.lat <= lo || c.lateral - f.lat >= hi) continue;
+      if (!still || c.ds < still.ds) still = c;
+    }
+  }
+  if (pc.dodge && mode !== 'pass' && still && !spinning && !backup && u > pc.waitSpeed && !stall && still.space > pc.crawlRoom + skewRoom(still, pc)) {
+    const stopped = still;
+    const chain = chainOf(stopped), head = chain[chain.length - 1], ids = new Set(chain.map((c) => c.id));
+    const nose = Math.abs(Math.sin(stopped.rel || 0)) > Math.sin(pc.obstacleAngle) ? Math.sign(Math.sin(stopped.rel)) : 0;
+    let best = null;
+    for (const sd of [1, -1]) {
+      const x = bypassX(chain, sd);
+      if ((v.lateral - stopped.lateral) * sd < -pc.crawlCross) continue; // 멈춘 차를 가로질러 반대쪽으로 가지 않는다
+      if (Math.abs(x) > limit || !dodgeFree(x, ids, head) || dodgeCap(v, traffic, x, lane, brakeD, cfg, pc) < u) continue; // 지금 속도에서 (필요하면 제동하며) 비켜 끝낼 수 있어야
+      const score = Math.abs(x - v.lateral) + (sd === nose ? 100 : 0); // 덜 옮기는 쪽, 틀어진 차는 꼬리 쪽
+      if (!best || score < best.score) best = { sd, score, x };
+    }
+    if (best) { mode = 'pass'; target = head.id; side = best.sd; modeTick = tick; dodge = true; crawl = false; wait = null; stall = 0; crawlX = best.x; }
+  }
+  // 선제 우회 중 우회 줄이 막히면: 아직 비켜 지나가지 못한(줄 맨 앞이 앞에 있음) 경우 접는다 → 따라가기·기다림 규칙이 세운다
+  if (mode === 'pass' && dodge) {
+    const t = find(target);
+    const first = traffic.find((c) => c.id === (stopped && stopped.id)) || t;
+    const ids = new Set(chainOf(first).map((c) => c.id)); ids.add(target);
+    // 접을 때 목표 라인을 지금 실제 옆 거리까지 되돌린다(막힌 줄 쪽으로 더 가지 않음, backDelay 동안 그 자리 유지 → 그 뒤 기본 라인으로)
+    // 비켜 끝낼 수 없게 됐을 때(예상보다 늦음, 여유 dodgeSlack 배 거리로 봐도 지금 속도가 상한 넘음)도 접는다
+    if (t && t.ds > 0 && (!dodgeFree(crawlX, ids, t) || dodgeCap(v, traffic, crawlX, lane, brakeD, cfg, pc, pc.dodgeSlack) < u)) { mode = 'back'; modeTick = tick; target = null; dodge = false; if (Math.abs(v.lateral) < Math.abs(lane)) lane = clampLane(v.lateral); }
+    else { wait = null; stall = 0; }
+  }
   // 너무 가까이(빈 거리 crawlRoom 미만, 옆으로도 겹침) 서 있으면 돌아 나갈 수 없다: 뒤가 비었으면(backRoom) 곧게 천천히 물러난다(backup, 최대 backTime)
   const rearGap = traffic.reduce((m, c) => (c.ds < 0 && Math.abs(c.lateral - v.lateral) < pc.bodyWidth + pc.crawlSide ? Math.min(m, -c.space) : m), Infinity);
   const tight = stopped && Math.abs(stopped.lateral - v.lateral) < occupied(stopped, pc).lat + pc.bodyWidth / 2 + pc.crawlSide; // 틀어진 차는 옆으로 넓다
@@ -372,14 +481,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   } else if (mode !== 'pass' && wait && stall >= pc.stallTime * steps && !backup) {
     // 멈춘 줄 전체를 한 번에 돈다: 멈춘 차 앞으로 같은 줄(옆 거리 laneWidth 안)·느린 차(crawlSpeed + 1 미만)·바로 앞(빈 거리 queueGap 안)을 차례로 따라가 줄 맨 앞(head)을 찾는다.
     //   우회 라인 = 줄에서 가장 바깥 차 옆 ± offset. 그 라인은 줄 맨 앞 앞 crawlFront 까지 비어야 한다 → 이미 누가 돌고 있으면 그 뒤에서 기다린다(한 번에 한 줄씩)
-    const chain = [stopped];
-    for (let n = 0; n < 8; n++) {
-      const last = chain[chain.length - 1];
-      let next = null;
-      for (const c of traffic) if ((c.aligned || isStill(c, pc)) && c.ds > last.ds && c.ds - last.ds - pc.bodyLength <= pc.queueGap && Math.abs(c.lateral - last.lateral) < pc.laneWidth && c.speed < pc.crawlSpeed + 1 && !chain.includes(c) && (!next || c.ds < next.ds)) next = c;
-      if (!next) break;
-      chain.push(next);
-    }
+    const chain = chainOf(stopped);
     const head = chain[chain.length - 1];
     const ids = new Set(chain.map((c) => c.id));
     const queueFree = (x) => traffic.every((c) => ids.has(c.id) || !(c.ds >= -pc.clearBack && c.ds <= head.ds + pc.crawlFront && Math.abs(c.lateral - x) < pc.laneWidth && !(c.ds < 0 && c.speed < pc.crawlSpeed + 2))) && laneFree(x, stopped, true);
@@ -388,8 +490,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     const nose = Math.abs(Math.sin(stopped.rel || 0)) > Math.sin(pc.obstacleAngle) ? Math.sign(Math.sin(stopped.rel)) : 0;
     for (const sd of [1, -1]) {
       // 줄에서 가장 바깥 차 상자 옆면(틀어진 차는 넓게) + 내 폭 절반 + 옆 여유 (나란한 차면 옆 거리 ± offset 과 같다)
-      const edgeLat = sd > 0 ? Math.max(...chain.map((c) => c.lateral + occupied(c, pc).lat)) : Math.min(...chain.map((c) => c.lateral - occupied(c, pc).lat));
-      const x = edgeLat + sd * (pc.offset - pc.bodyWidth / 2);
+      const x = bypassX(chain, sd);
       if ((v.lateral - stopped.lateral) * sd < -pc.crawlCross) continue; // 멈춘 차를 가로질러 반대쪽으로 가지 않는다
       if (Math.abs(x) > limit || !queueFree(x)) continue;
       const score = Math.abs(x - v.lateral) + (sd === nose ? 100 : 0);
@@ -422,7 +523,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   let goal = 0;
   if (mode === 'pass') {
     const t = find(target);
-    if (crawl) goal = clampLane(crawlX); // 우회 라인은 시작할 때 정한 줄 바깥 ± offset 그대로 (안전은 운전자의 겹침 감속이 맡는다)
+    if (crawl || dodge) goal = clampLane(crawlX); // 우회 라인은 시작할 때 정한 줄 바깥 ± offset 그대로 (안전은 운전자의 겹침 감속이 맡는다)
     else {
       goal = clampLane(t.lateral + side * pc.offset);
       if (!laneFree(goal, t)) goal = lane;
@@ -438,7 +539,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   let lo = -limit, hi = limit, squeeze = null;
   for (const c of traffic) {
     if (Math.abs(c.ds) >= pc.sideLen) continue;
-    if (crawl && c.id === target && (v.lateral - c.lateral) * side > 0) continue; // 이미 우회 쪽에 있으면 멈춘 차는 우회 라인(± offset)으로 떨어져 있다
+    if ((crawl || dodge) && c.id === target && (v.lateral - c.lateral) * side > 0) continue; // 이미 우회 쪽에 있으면 멈춘 차는 우회 라인(± offset)으로 떨어져 있다
     if (v.lateral >= c.lateral) lo = Math.max(lo, c.lateral + room);
     else hi = Math.min(hi, c.lateral - room);
     if (c.ds > 0 && c.speed > pc.stopSpeed && (!squeeze || c.ds > squeeze.ds)) squeeze = c; // 멈춘 차 뒤로는 빠지지 않는다(끝없이 기다림)
@@ -450,7 +551,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   else { const g = Math.max(lo, Math.min(hi, goal)); yieldNow = Math.abs(g - lane) > 1e-9; goal = g; }
   // 4) 목표 라인을 rate 빠르기로 옮긴다. 시작한 방향과 반대로는 hold 초 뒤에만(좌우 흔들기 방지),
   //    나란한 차 쪽으로 sideRoom 안까지는 옮기지 않는다(밀어내기 금지). 멈추는 것은 언제나 된다
-  const d = goal - lane, max = (yieldNow ? pc.yieldRate : crawl ? pc.crawlRate : pc.rate) / steps;
+  const d = goal - lane, max = (yieldNow ? pc.yieldRate : crawl ? pc.crawlRate : dodge ? pc.dodgeRate : pc.rate) / steps;
   if (Math.abs(d) < pc.deadband && !(goal === 0 && mode === 'back') && !yieldNow) goal = lane;
   const dd = goal - lane;
   let step = dd > max ? max : dd < -max ? -max : dd;
@@ -461,7 +562,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (lane > limit || lane < -limit) lane = clampLane(lane); // 도로가 좁아지면 라인도 도로 한계 안으로
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam });
+  if (mode !== 'pass') dodge = false;
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
@@ -515,6 +617,17 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         // 저속이라 제동 여유(brakeBand 1m/s)를 두지 않고 상한을 넘으면 바로 제동 (앞으로 가는 중에만: 멈춘 뒤 제동은 후진이 된다)
         const over = state.forward > cap + 0.05 && state.forward > 0.05;
         return makeInputFrame({ carId, tick, seq: seq + 1, steer: d.steer, throttle: over ? 0 : d.throttle, brake: over ? 1 : d.brake });
+      }
+      // 선제 우회 중: 멈춘 차는 앞차로 보지 않고, 멈춘 차마다 '비켜 끝낼 수 있는 속도'와 '그 앞에 설 수 있는 속도' 중 큰 값을 상한으로 둔다.
+      //   달리는 같은 방향 앞차(목표 라인 쪽 포함)는 그대로 따라간다
+      if (pending.dodge) {
+        const still = (id) => { const c = traffic.find((x) => x.id === id); return !!c && isStill(c, pass); };
+        const moving = traffic.filter((c) => !isStill(c, pass));
+        let ahead = laneLead(state, moving, pending.lane, lead && !still(lead.id) ? lead : null, carParams, cfg, pass);
+        if (tc) ahead = near;
+        // 비켜 끝낼 수 있는 속도까지만 (필요한 만큼만 감속). 끝낼 수 없게 되면 계획이 접는다 → 다음 계산부터 따라가기·기다림
+        const cap = dodgeCap(state, traffic, pending.crawlX, pending.lane, carParams.brakeDecel * cfg.brakeMargin, cfg, pass);
+        return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, ahead, pending.lane, cap) });
       }
       return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, near, pending.lane) });
     },

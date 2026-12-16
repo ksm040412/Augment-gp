@@ -399,7 +399,8 @@ test('[2-3a] 고스트 악용 방지: 계속 겹친 채 있으면 최대 5초(�
 
 // ===== 6. AI 최소 앞차 감속
 test('[2-3a] AI 최소 앞차 감속: 같은 방향 바로 앞에 선 차 뒤에서 부딪히지 않고 멈춘다. 옆 차선·반대 방향·고스트 차는 앞차가 아니다', () => {
-  const r = scene((r) => { place(S(r, A), 300, 0, 0, 60); place(S(r, B), 500, 0, 0, 0); setDriver(r, A, createAiDriver(A, track)); });
+  // 2-3b-1 후속(v0.2.46): 옆이 비면 서지 않고 미리 돌아 지나가므로, 멈춘 차 좌우 3m 에 차를 세워 옆을 막는다(이 검사는 '막혔을 때 부딪히지 않고 선다')
+  const r = scene((r) => { place(S(r, A), 300, 0, 0, 60); place(S(r, B), 500, 0, 0, 0); place(S(r, Cc), 500, 3, 0, 0); place(S(r, 'car-4'), 500, -3, 0, 0); setDriver(r, A, createAiDriver(A, track)); });
   // 처음 멈출 때까지 (2-3b-1 보완부터 멈춘 차 뒤에서 1.5초 넘게 막히면 옆으로 천천히 돌아간다 — stage2-3b-1 검사)
   for (let t = 0; t < 600 && !(t > 60 && Math.hypot(S(r, A).car.vx, S(r, A).car.vy) < 0.5); t++) stepRace(r);
   assert.equal(starts(r).length, 0, '추돌 없음');
