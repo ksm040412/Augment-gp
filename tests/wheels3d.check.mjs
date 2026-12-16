@@ -112,7 +112,9 @@ try {
   check('AI 7대 앞바퀴가 코너에서 꺾인다 (|각도| 1° 이상 관측)', aiSteer.size === 7, `${[...aiSteer].join(',')}`);
   s = await snap(A);
   const geo1 = s.memory.geometries; // 흐린 바퀴·거리판 숫자 면이 처음 그려질 때 한 번씩 올라간다
-  check('그리기 호출: 바퀴 덩어리 1~2회만 더함 (무늬·흐린 바퀴)', s.wheels.calls >= 1 && s.wheels.calls <= 2 && s.calls === 13 + s.wheels.calls,
+  // 바퀴 말고 그리는 것 = 코스 고정 물체 최대 6개(아스팔트·잔디·벽·표시·거리판 숫자 면·바다) + 차 몸체 최대 8대 = 14 이하.
+  // 화면 안에 보이는 물체 수는 그 순간 차 위치에 따라 13~14 로 바뀐다(2-3a 충돌로 이 순번의 차 위치가 달라져 14). 바퀴는 32개라도 1~2회만 더한다
+  check('그리기 호출: 바퀴 덩어리 1~2회만 더함 (무늬·흐린 바퀴)', s.wheels.calls >= 1 && s.wheels.calls <= 2 && s.calls - s.wheels.calls >= 13 && s.calls - s.wheels.calls <= 14,
     `호출 ${s.calls} (바퀴 ${s.wheels.calls}), 화면 삼각형 ${s.triangles}`);
   // 120FPS 흉내: 계산 사이 프레임에서도 바퀴가 돈다 (보간)
   await A.evaluate(() => window.__agp3d.setFrameStep(1000 / 120));
