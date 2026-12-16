@@ -29,3 +29,22 @@ export const RIVAL_LIVERIES = Object.freeze({
   'car-6': rival('임시 분홍 (팀 F)', '#D9529B'),
   'car-7': rival('임시 은색 (팀 G)', '#9AA3AD'),
 });
+
+// 2-2d 바퀴 색 (제안). 8대 모두 같은 바퀴라 형상 하나를 함께 쓴다 (car-wheels.js, 칸 이름 WHEEL_SLOTS).
+// 검은 슬릭(tire)은 차 리버리 타이어 색 그대로다. 옆면 회전 표시(mark)·윗면 명암(tread)은 은은하게(어두운 회색),
+// 휠은 어두운 금속(hub)과 그 사이 틈(hubGap), 가운데 너트(nut)는 밝은 회색. 실제 브랜드 글자·로고는 없다.
+// 빠르게 돌 때는 무늬 대신 그 평균색(…Blur)으로 그린다 → 고속 역회전 착시·깜빡임을 줄인다 (car-wheels.js WHEEL_SPIN).
+const hex = (v) => [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16));
+const mix = (a, b, t) => `#${hex(a).map((x, k) => Math.round(x + (hex(b)[k] - x) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+const TIRE = LIVERIES.teal.slots.tire, TREAD = '#1E2026', MARK = '#34373E', HUB = '#5A616B', HUB_GAP = '#17191D';
+export const WHEEL_LOOK = Object.freeze({
+  tire: TIRE,         // 슬릭 고무 (차 리버리 타이어 색)
+  tread: TREAD,       // 윗면 띠 명암 (한 칸 걸러, 제안)
+  mark: MARK,         // 옆면 회전 표시 3칸 (제안)
+  hub: HUB,           // 휠 살 (6개, 제안)
+  hubGap: HUB_GAP,    // 휠 살 사이 (제안)
+  nut: '#9AA1AA',     // 가운데 너트 (제안)
+  treadBlur: mix(TIRE, TREAD, 0.5),  // 윗면 띠 평균 (두 칸 중 한 칸)
+  markBlur: mix(TIRE, MARK, 0.25),   // 옆면 평균 (12칸 중 3칸)
+  hubBlur: mix(HUB_GAP, HUB, 0.5),   // 휠 평균 (12칸 중 6칸)
+});

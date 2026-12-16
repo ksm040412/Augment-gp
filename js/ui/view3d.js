@@ -440,20 +440,22 @@ export async function startView3d() {
   }
 
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
-  let lerpPose = null, lerpSteer = null;
+  let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if (DRIVE) {
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES }) : createDriveLoop(track, { carId: PLAYER_CAR });
     ({ lerpPose } = await import('../render/3d/tcam.js'));
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
+    ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
-        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a) })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a) })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
         player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
-          steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); }, info: driveInfo } : null });
+          steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); },
+          roll: () => { const q = drive.poses(); return lerpRoll(q.prevRoll, q.curRoll, q.alpha); }, info: driveInfo } : null });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;

@@ -4,7 +4,8 @@
 // - 이 파일은 '형상'만 만든다. 색은 칸(slot) 이름만 붙이고, 실제 색은 car-livery.js 의 리버리 자료가 정한다 (8종 리버리 대비).
 // - 좌표: 차 기준 (f, u, r) = (앞, 위, 오른쪽) m. 원점은 차 가운데 바닥. 평면 (x, y)·진행 방향 heading 으로 옮기는 것은 그리는 쪽이 한다.
 // - 크기는 경기 계산의 차 크기(js/sim/params.js CAR_SIZE 길이 5m·폭 2m) 안에 들어간다. 세부 치수는 모두 제안값이다.
-// - 정밀 휠·운전자 헬멧·장갑·계기판·미러 반사는 다음 세부 작업이다.
+// - 2-2d: 바퀴 4개는 이 몸체 형상에서 빼고 car-wheels.js 가 따로 만든다(앞바퀴 조향·굴림을 위해 따로 돌린다). 자리·크기는 아래 CAR_DIM 그대로.
+// - 운전자 헬멧·장갑·계기판·미러 반사는 다음 세부 작업이다.
 import { CAR_SIZE } from '../../sim/params.js';
 
 export const CAR_SLOTS = Object.freeze(['body', 'nose', 'carbon', 'tire', 'mirror']); // 리버리가 색을 정하는 칸
@@ -13,7 +14,7 @@ export const CAR_SLOTS = Object.freeze(['body', 'nose', 'carbon', 'tire', 'mirro
 export const CAR_DIM = Object.freeze({
   wheelFront: Object.freeze({ f: 1.55, radius: 0.33, r: 0.80, width: 0.32 }),
   wheelRear: Object.freeze({ f: -1.55, radius: 0.35, r: 0.78, width: 0.40 }),
-  wheelSegments: 12,                 // 타이어 둘레 면 수 (로우폴리)
+  wheelSegments: 12,                 // 타이어 둘레 면 수 (로우폴리, 2-2d 부터 car-wheels.js WHEEL_SPIN.segments)
   noseTip: Object.freeze({ f: 2.30, u: 0.23 }),
   haloTop: 0.90,                     // 헤일로 고리 높이
   driverEye: Object.freeze({ f: 0.10, u: 0.80 }), // 운전자 눈 위치 (3D-3a 콕핏 카메라, 제안). 처음 시안 f −0.11·u 0.78 에서는 노즈 윗면이 뒤를 보여 노즈가 안 보였다 → 0.21m 앞·0.02m 위로 옮김 (docs/3D-MIGRATION.md 18절)
@@ -59,16 +60,6 @@ export function buildCarModel() {
     const o = (p, s1, s2) => [p[0] + (e1[0] * s1 + e2[0] * s2) * t / 2, p[1] + (e1[1] * s1 + e2[1] * s2) * t / 2, p[2] + (e1[2] * s1 + e2[2] * s2) * t / 2];
     hexa(name, slot, [o(a, -1, -1), o(a, 1, -1), o(a, 1, 1), o(a, -1, 1), o(b, -1, -1), o(b, 1, -1), o(b, 1, 1), o(b, -1, 1)]);
   }
-  // 타이어: 옆(r) 방향 축의 각기둥 (둘레 n면 + 양쪽 n각형 뚜껑)
-  function wheel(name, w, side) {
-    const n = CAR_DIM.wheelSegments, rc = w.r * side, h = w.width / 2;
-    const ring = (rr) => Array.from({ length: n }, (_, k) => { const a = (2 * Math.PI * k) / n; return [w.f + Math.cos(a) * w.radius, w.radius + Math.sin(a) * w.radius, rr]; });
-    const inS = ring(rc - h), outS = ring(rc + h);
-    const faces = [inS, outS];
-    for (let k = 0; k < n; k++) faces.push([inS[k], inS[(k + 1) % n], outS[(k + 1) % n], outS[k]]);
-    solid(name, 'tire', faces);
-  }
-
   const FW = CAR_DIM.wheelFront, RW = CAR_DIM.wheelRear, NT = CAR_DIM.noseTip, HT = CAR_DIM.haloTop;
   box('floor', 'carbon', -1.15, 1.15, 0.04, 0.10, -0.72, 0.72);
   taper('tub', 'body', -0.55, [0.10, 0.62, -0.40, 0.40], 0.95, [0.13, 0.58, -0.32, 0.32]);
@@ -93,8 +84,6 @@ export function buildCarModel() {
     // 사이드미러 (청록): 카본 받침 + 미러 몸체
     beam(`mirrorStalk${s}`, 'carbon', [0.55, 0.57, 0.30 * s], [0.50, 0.70, 0.52 * s], 0.035);
     box(`mirror${s > 0 ? 'R' : 'L'}`, 'mirror', 0.44, 0.56, 0.66, 0.76, ...R(0.50, 0.66));
-    wheel(`wheelF${s > 0 ? 'R' : 'L'}`, FW, s);
-    wheel(`wheelR${s > 0 ? 'R' : 'L'}`, RW, s);
   }
   box('cockpit', 'carbon', -0.30, 0.60, 0.56, 0.64, -0.30, 0.30);           // 운전석 테두리 (어두운 칸)
   beam('haloPillar', 'carbon', [0.95, 0.58, 0], [0.62, HT, 0], 0.06);       // 헤일로 가운데 기둥

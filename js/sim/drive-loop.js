@@ -11,6 +11,8 @@ import { createSession, stepSession, sessionView } from './session.js';
 
 const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
 const poseOfCar = (c) => ({ x: c.x, y: c.y, heading: c.heading });
+// 그리기 전용 (2-2d 바퀴 굴림): 한 계산 동안 차 앞 방향으로 움직인 거리 (m, 후진이면 음수). 물리 값을 바꾸지 않는다
+const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
   const session = createSession(track, { carId });
@@ -23,6 +25,8 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
   let prev = poseOfCar(session.car), cur = prev;
   // 그리기 전용 (3D-3b 콕핏 핸들): 마지막 두 계산의 실제 조향 상태(car.steer). 계산에는 쓰지 않는다
   let prevSteer = session.car.steer, curSteer = prevSteer;
+  // 그리기 전용 (2-2d 바퀴 굴림): 마지막 두 계산까지 앞 방향으로 굴러간 누적 거리. 복구로 옮겨진 계산은 쌓지 않는다
+  let prevRoll = 0, curRoll = 0;
   // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력을 30·60FPS 에서 재생). 평소 null
   let script = null, scriptAt = 0, scriptStop = false;
 
@@ -40,7 +44,9 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     prev = poseOfCar(session.car); prevSteer = session.car.steer;
     stepSession(session, lastFrame);
     cur = poseOfCar(session.car); curSteer = session.car.steer;
-    if (session.recoveries !== before) { prev = cur; prevSteer = curSteer; } // 복구 직후: 보간하지 않고 새 위치
+    prevRoll = curRoll;
+    if (session.recoveries !== before) { prev = cur; prevSteer = curSteer; } // 복구 직후: 보간하지 않고 새 위치 (굴린 거리도 그대로)
+    else curRoll += rolled(prev, cur);
   }
 
   return {
@@ -55,13 +61,13 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     get pendingRecover() { return pendingRecover; },
     // 화면 프레임마다 부른다. active = 계산해도 되는 상태(정지·세로 화면이면 false). 돌린 계산 횟수를 돌려준다
     frame(now, active) {
-      if (!active) { prev = cur; prevSteer = curSteer; } // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
+      if (!active) { prev = cur; prevSteer = curSteer; prevRoll = curRoll; } // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
       return timer.frame(now, active, onStep);
     },
-    hide() { timer.hide(); prev = cur; prevSteer = curSteer; },
-    show() { timer.show(); prev = cur; prevSteer = curSteer; },
+    hide() { timer.hide(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
+    show() { timer.show(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
     // 그리기용: 마지막 두 계산 자세와 보간 비율
-    poses() { return { prev, cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer, curSteer }; },
+    poses() { return { prev, cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer, curSteer, prevRoll, curRoll }; },
     view() { return sessionView(session); },
     get lastFrame() { return lastFrame; },
     // 검사 전용

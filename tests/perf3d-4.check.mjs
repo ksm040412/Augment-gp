@@ -67,8 +67,8 @@ try {
         const s = window.__agp3d.snapshot();
         return s.mock.poses.map((p) => { const q = window.__agp3d.project(p.x, p.y, 0.5); return q.inFront && q.u > 0 && q.u < 1 && q.v > 0 && q.v < 1; });
       });
-      check(`모형 8대 ${view}: 모형 7대 모두 보임·화면 안, 그리기 호출 +7 (1대 ${a.calls} → 8대 ${b.calls})`,
-        b.mock.count === 7 && b.mock.visible === 7 && onScreen.every(Boolean) && b.calls - a.calls === 7 && a.mock.count === 0,
+      check(`모형 8대 ${view}: 모형 7대 모두 보임·화면 안, 몸체 그리기 호출 +7 (1대 ${a.calls} → 8대 ${b.calls}), 바퀴 4 → 32개는 같은 덩어리 (2-2d)`,
+        b.mock.count === 7 && b.mock.visible === 7 && onScreen.every(Boolean) && (b.calls - b.wheels.calls) - (a.calls - a.wheels.calls) === 7 && a.mock.count === 0 && a.wheels.instances === 4 && b.wheels.instances === 32 && b.wheels.calls === a.wheels.calls,
         `화면 안 ${onScreen.filter(Boolean).length}/7, 삼각형 ${a.triangles} → ${b.triangles}`);
     }
     const t = await info(mock.page);
