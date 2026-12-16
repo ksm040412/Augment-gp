@@ -1,5 +1,5 @@
 // 화면에 표시하는 버전. 배포할 때마다 올린다 (두 기기에서 같은 버전인지 확인하는 용도).
-export const VERSION = '0.2.33';
+export const VERSION = '0.2.34';
 export const STAGE_LABEL = '2단계 · 2-2c 3D 실제 경기 연결';
 export const INPUT_CHECK_LABEL = '0단계 · 입력 확인';
 export const VIEW3D_LABEL = '3D-0 호환성 시험';
