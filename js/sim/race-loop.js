@@ -6,6 +6,7 @@
 // - 그리기용 자세: 8대 모두 마지막 두 계산 자세(prev, cur)를 둔다. 그리기 쪽은 시계 alpha 로 그 사이만 보간한다(예측 없음).
 //   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
 import { createFixedClock, createFrameTimer } from './clock.js';
+import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, raceStandings, PLAYER_ID } from './race.js';
 import { createHumanDriver } from './drivers.js';
@@ -36,8 +37,11 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
   const poses = new Map(race.cars.map((c) => { const p = poseOfCar(c.session.car); return [c.id, { prev: p, cur: p, prevSteer: c.session.car.steer, curSteer: c.session.car.steer, prevRoll: 0, curRoll: 0 }]; }));
   let script = null, scriptAt = 0, scriptStop = false; // 검사 전용 입력 재생 (drive-loop.js 와 같음)
 
+  const tap = createTapLatch(); // 짧은 조향 탭 보존 (v0.2.47): 두 계산 사이에 누르고 뗀 조향을 다음 계산 한 번에 싣는다
   function onStep(tick) {
     let drive = input, recover = pendingRecover;
+    if (!script) drive = { ...input, steer: tap.take(input.steer) };
+    else tap.clear();
     if (script) {
       if (scriptAt >= script.length) {
         if (scriptStop) return;
@@ -64,7 +68,12 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, 
     race,
     session,
     clock,
-    setInput({ steer = 0, throttle = 0, brake = 0 } = {}) { input = { steer, throttle, brake }; },
+    // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
+    setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false } = {}) { input = { steer, throttle, brake }; tap.set(steer, steerHeld); },
+    // 짧은 조향 탭 기억 지우기: 입력 취소·정지·재개·초기화 때 (정상 탭이 아님)
+    clearTap() { tap.clear(); },
+    get tapPending() { return tap.pending; },
+    get tapUsed() { return tap.used; }, // 검사용
     get input() { return { ...input }; },
     // 복구 요청 (일회성). 출발 잠금 중이면 받지 않는다 (2D 와 같음)
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },

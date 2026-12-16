@@ -9,6 +9,7 @@ import { createKeyState } from './input/key-state.js';
 import { combineInputs, applyAutoAccel } from './input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from './input/dom-bindings.js';
 import { bindTapButton } from './input/tap-button.js';
+import { createTapLatch } from './sim/tap-latch.js';
 import { createFixedClock, createFrameTimer } from './sim/clock.js';
 import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
@@ -96,9 +97,12 @@ let portrait = isPortrait();
 // 세로로 처음 열거나 새로고침해도 정지 상태로 시작한다 (PRD 3쪽: 세로에서는 경기를 멈춘다).
 let paused = portrait;
 
+// 짧은 조향 탭 보존 (v0.2.47, js/sim/tap-latch.js): 화면 프레임이 느려 두 계산 사이에 누르고 뗀 조향을 다음 계산 한 번에 싣는다
+const tap = createTapLatch();
 function refreshInput() {
   const pressed = [touch.pressed(), keys.pressed()];
   input = applyAutoAccel(combineInputs(...pressed), MODE === 'drive' && autoAccel);
+  tap.set(input.steer, pressed.some((s) => s.has('left') || s.has('right'))); // 짧은 조향 탭 보존 (v0.2.47)
   for (const el of pads.querySelectorAll('[data-control]')) {
     el.classList.toggle('on', pressed.some((s) => s.has(el.dataset.control)));
   }
@@ -109,6 +113,7 @@ function refreshInput() {
 let touchBind = null; // 터치 버튼 연결 (아래에서 만든다)
 function clearAll() {
   pendingRecover = false;
+  tap.clear(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (v0.2.47)
   if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
   keys.clearAll();
   if (!touchTest.done) touchTest.reset();
@@ -232,13 +237,14 @@ function resize() {
 
 function onStep(tick) {
   // 계산 한 번마다 고유한 tick 의 입력 프레임을 만들어 경기 계산에 넘긴다.
+  const now = { ...input, steer: tap.take(input.steer) }; // 지금 누른 조향, 없으면 아직 안 실린 짧은 탭 한 번
   if (race) {
     // 8대 경기: 사람 운전자에 지금 누른 값을 넣고 8대를 한 번에 계산한다 (출발 전 잠금은 경기 계산이 처리)
-    human.setInput({ ...input, recover: pendingRecover });
+    human.setInput({ ...now, recover: pendingRecover });
     lastFrame = human.peek({ carId: PLAYER_CAR, tick });
     stepRace(race);
   } else {
-    lastFrame = makeInputFrame({ carId: PLAYER_CAR, tick, seq: ++seq, ...input, recover: pendingRecover });
+    lastFrame = makeInputFrame({ carId: PLAYER_CAR, tick, seq: ++seq, ...now, recover: pendingRecover });
     if (session) stepSession(session, lastFrame);
   }
   pendingRecover = false;
@@ -276,7 +282,10 @@ async function loadTrack() {
 
 blockPageGestures();
 // 터치 해제 안전망이 지운 손가락('sync')은 입력 확인 화면에서 취소와 같이 본다 (정상 해제가 아니므로)
-touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => touchTest.handle(ev.type === 'sync' ? { ...ev, type: 'cancel' } : ev));
+touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => {
+  if (ev.type === 'cancel' || ev.type === 'sync') tap.clear(); // 취소·해제 안전망으로 지운 손가락은 정상 탭이 아니다 (v0.2.47)
+  touchTest.handle(ev.type === 'sync' ? { ...ev, type: 'cancel' } : ev);
+});
 bindKeyboard(keys, refreshInput, togglePause);
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && isGameKey(e)) requestRecover(); }); // 복구 키 (제안)
 bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer.show() });
@@ -403,7 +412,7 @@ requestAnimationFrame(frame);
 window.__agp = Object.freeze({
   snapshot: () => ({
     mode: MODE, version: VERSION, input: { ...input }, lastFrame, frameTicks: [...frameTicks],
-    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(),
+    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(), tapPending: tap.pending, tapUsed: tap.used,
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
     solo: SOLO,

@@ -7,6 +7,7 @@
 //   복구로 차가 옮겨진 계산에서는 prev = cur → 예전 위치에서 끌려오지 않고 새 위치에 바로 그린다.
 import { createFixedClock, createFrameTimer } from './clock.js';
 import { makeInputFrame } from './input-frame.js';
+import { createTapLatch } from './tap-latch.js';
 import { createSession, stepSession, sessionView } from './session.js';
 
 const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
@@ -30,8 +31,11 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
   // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력을 30·60FPS 에서 재생). 평소 null
   let script = null, scriptAt = 0, scriptStop = false;
 
+  const tap = createTapLatch(); // 짧은 조향 탭 보존 (v0.2.47): 두 계산 사이에 누르고 뗀 조향을 다음 계산 한 번에 싣는다
   function onStep(tick) {
     let drive = input, recover = pendingRecover;
+    if (!script) drive = { ...input, steer: tap.take(input.steer) };
+    else tap.clear();
     if (script) {
       if (scriptAt >= script.length) {
         if (scriptStop) return; // 재생이 끝나면 계산하지 않는다 (같은 순번에서 결과 비교)
@@ -53,7 +57,12 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     carId,
     session,
     clock,
-    setInput({ steer = 0, throttle = 0, brake = 0 } = {}) { input = { steer, throttle, brake }; },
+    // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
+    setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false } = {}) { input = { steer, throttle, brake }; tap.set(steer, steerHeld); },
+    // 짧은 조향 탭 기억 지우기: 입력 취소·정지·재개·초기화 때 (정상 탭이 아님)
+    clearTap() { tap.clear(); },
+    get tapPending() { return tap.pending; },
+    get tapUsed() { return tap.used; }, // 검사용
     get input() { return { ...input }; },
     // 복구 요청 (일회성). 다음 계산에서 실행된다. 출발 잠금 중이면 받지 않는다
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },

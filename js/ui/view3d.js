@@ -176,7 +176,7 @@ export async function startView3d() {
       locked: !!drive.session.locked,
       race: RACE ? raceSnapshot() : null,
       dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, pos: dashPos.hidden ? null : dashPos.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
-      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, scriptLeft: drive.scriptLeft,
+      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, tapPending: drive.tapPending, tapUsed: drive.tapUsed, scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
@@ -291,12 +291,14 @@ export async function startView3d() {
     const blocked = inputBlocked();
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
     input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
-    drive.setInput(input);
+    drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // 짧은 조향 탭 보존용 (v0.2.47)
+    if (blocked) drive.clearTap();
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
   }
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
   function clearAll() {
     drive.clearPending();
+    drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
     if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
     keys.clearAll();
     refreshInput();
@@ -376,7 +378,7 @@ export async function startView3d() {
   }
   function setupDriveInput() {
     blockPageGestures();
-    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput);
+    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => { if (ev.type === 'cancel' || ev.type === 'sync') drive.clearTap(); }); // 취소·해제 안전망으로 지운 손가락은 정상 탭이 아니다 (v0.2.47)
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
