@@ -9,7 +9,7 @@
 import * as THREE from '../../../vendor/three/three.module.js';
 import { CHASE, TOUR_CAM, advanceTour, chaseCamera, smoothHeading } from './chase-camera.js';
 import { buildCarModel, CAR_SLOTS } from './car-model.js';
-import { LIVERIES, DEFAULT_LIVERY, RIVAL_LIVERIES, WHEEL_LOOK } from './car-livery.js';
+import { LIVERIES, DEFAULT_LIVERY, RIVAL_LIVERIES, WHEEL_LOOK, GHOST_LOOK } from './car-livery.js';
 import { WHEEL_SLOTS, buildTireModel, wheelMounts, wheelEuler, steerAngle, createSpin, spinStep, resetSpin } from './car-wheels.js';
 import { TCAM, tcamFov, tcamPose } from './tcam.js';
 import { COCKPIT, cockpitFov, cockpitPose, splitSeeThrough } from './cockpit.js';
@@ -163,6 +163,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const carModel = buildCarModel();
   const cars = player ? [{ id: player.id, driver: 'human', livery: player.livery || DEFAULT_LIVERY }] : [{ id: 'p1', driver: 'tour', livery: DEFAULT_LIVERY }];
   const carMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+  // 2-3a 충돌하지 않는 차(복구 고스트·완주)용 반투명 재질: 처음 한 번만 만들고 차마다 재질만 바꿔 끼운다 (형상 재생성 없음)
+  const ghostMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: true, opacity: GHOST_LOOK.opacity, depthWrite: false });
   for (const c of cars) {
     c.mesh = new THREE.Mesh(carGeometry(carModel, LIVERIES[c.livery]), carMaterial);
     c.mesh.name = `car-${c.id}`;
@@ -227,7 +229,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       m.name = `rival-${id}`;
       m.visible = false;
       scene.add(m);
-      rivalCars.push({ id, mesh: m, livery: livery.name, pose: null, steer: 0, roll: 0 });
+      rivalCars.push({ id, mesh: m, livery: livery.name, pose: null, steer: 0, roll: 0, ghost: false });
     }
   }
   // 2-2d 바퀴 (car-wheels.js): 차 몸체와 따로, 모든 차의 바퀴를 인스턴싱 두 덩어리로 그린다 → 바퀴 32개라도 그리기 1~2번.
@@ -239,9 +241,11 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const ownCar = cars[0];
   const ownSteer = () => (ownCar.driver === 'human' && player.steer ? player.steer() : 0);
   const ownRoll = () => (ownCar.driver === 'human' ? (player.roll ? player.roll() : 0) : tourRoll);
-  const addOwner = (id, mesh, steer, roll) => wheelOwners.push({ id, mesh, steer, roll, spinF: createSpin(), spinR: createSpin(), lastSteer: 0 });
-  addOwner(ownCar.id, ownCar.mesh, ownSteer, ownRoll);
-  for (const r of rivalCars) addOwner(r.id, r.mesh, () => r.steer, () => r.roll);
+  // 2-3a: 내 차 고스트 표시는 T-Cam 등 밖에서 볼 때만 (콕핏에서는 내 차 몸체를 그대로 둔다)
+  const ownGhost = () => ownCar.driver === 'human' && current !== 'cockpit' && !!(player.ghost && player.ghost());
+  const addOwner = (id, mesh, steer, roll, ghost = () => false) => wheelOwners.push({ id, mesh, steer, roll, ghost, spinF: createSpin(), spinR: createSpin(), lastSteer: 0 });
+  addOwner(ownCar.id, ownCar.mesh, ownSteer, ownRoll, ownGhost);
+  for (const r of rivalCars) addOwner(r.id, r.mesh, () => r.steer, () => r.roll, () => r.ghost);
   for (const m of mockCars) addOwner(m.mesh.name, m.mesh, () => 0, ownRoll); // 모형 차는 내 차 진행을 따라 놓이므로 같은 굴림
   const wheelCap = (wheelOwners.length + 1) * MOUNTS.length; // +1 = 검사 전용 앞차 자리
   const makeWheels = (model, name) => {
@@ -261,6 +265,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       const roll = o.roll(), st = steerAngle(o.steer());
       o.lastSteer = st;
       if (spin) { spinStep(o.spinF, roll, MOUNTS[0].radius); spinStep(o.spinR, roll, MOUNTS[2].radius); }
+      if (o.ghost()) continue; // 2-3a 고스트 차는 바퀴를 그리지 않는다 (회전 상태는 계속 센다 → 고스트가 끝나도 바퀴가 튀지 않음)
       o.mesh.updateMatrix();
       for (const w of MOUNTS) {
         const sp = w.front ? o.spinF : o.spinR;
@@ -278,7 +283,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const wheelInfo = () => ({
     sharp: wheelsSharp.count, blur: wheelsBlur.count, instances: wheelsSharp.count + wheelsBlur.count, calls: (wheelsSharp.count > 0) + (wheelsBlur.count > 0), capacity: wheelCap,
     triangles: tireModel.triangleCount, blurTriangles: tireBlurModel.triangleCount, vertices: tireModel.vertexCount,
-    owners: wheelOwners.map((o) => ({ id: o.id, visible: o.mesh.visible, steerAngle: o.lastSteer, roll: o.spinF.roll,
+    owners: wheelOwners.map((o) => ({ id: o.id, visible: o.mesh.visible, ghost: o.ghost(), steerAngle: o.lastSteer, roll: o.spinF.roll,
       front: { angle: o.spinF.angle, rate: o.spinF.rate, blur: o.spinF.blur }, rear: { angle: o.spinR.angle, rate: o.spinR.rate, blur: o.spinR.blur } })),
   });
   function placeRivals() {
@@ -291,6 +296,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       r.mesh.rotation.set(0, -drawn.heading, 0);
       r.pose = { x: drawn.x, y: drawn.y, heading: drawn.heading };
       r.steer = Number.isFinite(drawn.steer) ? drawn.steer : 0; r.roll = Number.isFinite(drawn.roll) ? drawn.roll : 0; // 2-2d 바퀴용 (보간 값)
+      r.ghost = !!drawn.ghost; // 2-3a 충돌하지 않는 차: 반투명
+      r.mesh.material = r.ghost ? ghostMaterial : carMaterial;
     }
   }
   let mockHint = -1;
@@ -416,6 +423,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     for (const r of rivalCars) r.mesh.visible = true; // 실제 경쟁 차는 모든 시점에서 보인다 (경기 모드에만 있음)
     placeRivals();
     for (const c of cars) c.mesh.visible = on && !(testHide.car && c === cars[0]); // 온보드 시점(T-Cam·콕핏)에서만 차를 보인다 (기존 확인용 카메라 검사 화면 보존)
+    cars[0].mesh.material = ownGhost() ? ghostMaterial : carMaterial; // 2-3a 내 차 고스트 (콕핏 제외)
     if (on) return onboard(current);
     lens(FOV, NEAR);
     if (current === 'overview') overview();
@@ -529,7 +537,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
         wheels: wheelInfo(),
-        rivals: { count: rivalCars.length, visible: rivalCars.filter((r) => r.mesh.visible).length, list: rivalCars.map((r) => ({ id: r.id, livery: r.livery, pose: r.pose })) },
+        rivals: { count: rivalCars.length, visible: rivalCars.filter((r) => r.mesh.visible).length, ghosts: rivalCars.filter((r) => r.ghost).length, list: rivalCars.map((r) => ({ id: r.id, livery: r.livery, pose: r.pose, ghost: r.ghost })) },
+        ghost: { own: ownGhost(), opacity: GHOST_LOOK.opacity },
         mock: { count: mockCars.length, visible: mockCars.filter((m) => m.mesh.visible).length, poses: mockCars.map((m) => m.pose) },
         memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : null },
         spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, { s: p.s, x: p.x, y: p.y }])),

@@ -157,8 +157,8 @@ test('[2-2b] 경기 설정 읽기: 기본 1전·보통, &round=1~10 &diff=easy|n
   assert.deepEqual(parseRaceSetup(null), { ...RACE_SETUP_DEFAULT });
   const paces = racePaces({ round: 1, difficulty: 'normal' });
   assert.deepEqual(paces, { 'car-1': 0.92, 'car-2': 0.92, 'car-3': 0.8924, 'car-4': 0.8924, 'car-5': 0.8924, 'car-6': 0.8648, 'car-7': 0.8648 });
-  assert.equal(setupLine({ round: 1, difficulty: 'normal' }, paces), '1전 · 보통 · AI 7대 계수 0.86~0.92 (충돌 없음, 서로 겹쳐 지나감)');
-  assert.equal(setupLine({ round: 3, difficulty: 'hard' }, racePaces({ round: 3, difficulty: 'hard' })), '3전 · 어려움 · AI 7대 계수 0.97~1.03 (충돌 없음, 서로 겹쳐 지나감)');
+  assert.equal(setupLine({ round: 1, difficulty: 'normal' }, paces), '1전 · 보통 · AI 7대 계수 0.86~0.92 · 차량 충돌 있음');
+  assert.equal(setupLine({ round: 3, difficulty: 'hard' }, racePaces({ round: 3, difficulty: 'hard' })), '3전 · 어려움 · AI 7대 계수 0.97~1.03 · 차량 충돌 있음');
   assert.equal(typeof headline, 'function');
 });
 

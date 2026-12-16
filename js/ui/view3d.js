@@ -184,7 +184,10 @@ export async function startView3d() {
     const drawn = scene && scene.stats ? scene.stats().rivals : null;
     return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
-        dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface })),
+        dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
+        ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active] })),
+      // 2-3a 접촉 기록 요약 (읽기만): 시작 횟수·최근 기록 10개
+      contact: { starts: drive.race.contact.log.filter((e) => e.type === 'start').length, recent: drive.race.contact.log.slice(-10).map((e) => ({ ...e })) },
       drawn: drawn ? drawn.list : null, alpha: drive.poses().alpha,
       others: drive.others().map((o) => ({ id: o.id, prev: { ...o.prev }, cur: { ...o.cur } })) };
   }
@@ -453,10 +456,11 @@ export async function startView3d() {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
-        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a) })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a), ghost: !!o.ghost })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
         player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
           steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); },
-          roll: () => { const q = drive.poses(); return lerpRoll(q.prevRoll, q.curRoll, q.alpha); }, info: driveInfo } : null });
+          roll: () => { const q = drive.poses(); return lerpRoll(q.prevRoll, q.curRoll, q.alpha); },
+          ghost: () => !!drive.poses().ghost, info: driveInfo } : null });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;

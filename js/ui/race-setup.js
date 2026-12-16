@@ -22,9 +22,9 @@ export function racePaces({ round, difficulty }) {
   return out;
 }
 
-// HUD 안내 줄: '1전 · 보통 · AI 계수 0.86~0.92 (충돌 없음, 서로 겹쳐 지나감)'
+// HUD 안내 줄: '1전 · 보통 · AI 7대 계수 0.86~0.92 · 차량 충돌 있음' (2-3a부터 차끼리 부딪힌다)
 export function setupLine(setup, paces) {
   const vals = Object.values(paces);
   const lo = Math.min(...vals).toFixed(2), hi = Math.max(...vals).toFixed(2);
-  return `${setup.round}전 · ${DIFFICULTY_NAMES[setup.difficulty]} · AI 7대 계수 ${lo}~${hi} (충돌 없음, 서로 겹쳐 지나감)`;
+  return `${setup.round}전 · ${DIFFICULTY_NAMES[setup.difficulty]} · AI 7대 계수 ${lo}~${hi} · 차량 충돌 있음`;
 }

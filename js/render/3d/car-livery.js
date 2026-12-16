@@ -48,3 +48,7 @@ export const WHEEL_LOOK = Object.freeze({
   markBlur: mix(TIRE, MARK, 0.25),   // 옆면 평균 (12칸 중 3칸)
   hubBlur: mix(HUB_GAP, HUB, 0.5),   // 휠 평균 (12칸 중 6칸)
 });
+
+// 2-3a 충돌하지 않는 차(복구 고스트·완주)의 그림 (제안): 같은 리버리를 반투명으로 그리고 바퀴는 그리지 않는다.
+// 경기 계산의 상태(ghost·finished)를 그대로 보여 주기만 한다. 2D 화면은 track-view.js GHOST_ALPHA(같은 0.4).
+export const GHOST_LOOK = Object.freeze({ opacity: 0.4 });

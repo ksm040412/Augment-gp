@@ -147,9 +147,12 @@ export function drawBrakeBoardLabels(ctx, points, m, width, height) {
   return drawn;
 }
 
-export function drawCar(ctx, car, color = '#e8533f') {
+// ghost: 충돌하지 않는 차(2-3a 복구 고스트·완주)는 반투명으로 그린다 (그림 전용)
+export const GHOST_ALPHA = 0.4;
+export function drawCar(ctx, car, color = '#e8533f', ghost = false) {
   const L = CAR_SIZE.length, W = CAR_SIZE.width;
   ctx.save();
+  if (ghost) ctx.globalAlpha = GHOST_ALPHA;
   ctx.translate(car.x, car.y);
   ctx.rotate(car.heading);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
