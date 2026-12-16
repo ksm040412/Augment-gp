@@ -105,9 +105,10 @@ function refreshInput() {
 
 // 탭 이탈·회전·취소: 모든 눌림을 비우고, 진행 중인 멀티터치 검사도 처음부터.
 // 아직 계산되지 않은 복구 요청도 버린다 (탭 복귀 뒤 예전 요청이 실행되지 않게, Codex 검토 5).
+let touchBind = null; // 터치 버튼 연결 (아래에서 만든다)
 function clearAll() {
   pendingRecover = false;
-  touch.clearAll();
+  if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
   keys.clearAll();
   if (!touchTest.done) touchTest.reset();
   refreshInput();
@@ -115,7 +116,9 @@ function clearAll() {
 
 function setPaused(p) {
   paused = p;
-  pendingRecover = false; // 정지·재개 사이에 남은 복구 요청은 버린다
+  // 정지·재개 때 모든 눌림(터치·키보드)과 남은 복구 요청을 비운다 (P1 입력 고착: 정지 전 입력이 재개 뒤 이어지지 않게).
+  // 자동 가속 설정은 그대로다. 재개 뒤 계속 누르려면 다시 누른다
+  clearAll();
   clock.resetAccumulator();
   pauseBtn.textContent = paused ? '▶ 재개' : '⏸ 정지';
   pauseBtn.setAttribute('aria-pressed', String(paused));
@@ -271,7 +274,8 @@ async function loadTrack() {
 }
 
 blockPageGestures();
-bindTouchButtons(pads, touch, refreshInput, (ev) => touchTest.handle(ev));
+// 터치 해제 안전망이 지운 손가락('sync')은 입력 확인 화면에서 취소와 같이 본다 (정상 해제가 아니므로)
+touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => touchTest.handle(ev.type === 'sync' ? { ...ev, type: 'cancel' } : ev));
 bindKeyboard(keys, refreshInput, togglePause);
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && isGameKey(e)) requestRecover(); }); // 복구 키 (제안)
 bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer.show() });
@@ -398,7 +402,7 @@ requestAnimationFrame(frame);
 window.__agp = Object.freeze({
   snapshot: () => ({
     mode: MODE, version: VERSION, input: { ...input }, lastFrame, frameTicks: [...frameTicks],
-    pointers: touch.count(), tick: clock.tick,
+    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(),
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
     solo: SOLO,
