@@ -32,7 +32,6 @@ export const CONTACT = Object.freeze({
   near: 0.03,           // 접촉 상태 판정 여유 m (제안): 보정 직후 0 간격으로 시작·종료가 깜빡이지 않게
   endTicks: 6,          // 접촉 종료: 6계산(0.1초) 연속 떨어졌을 때 (제안)
   entryWindow: 2 * DT,  // 충돌 방향 고르기: 이번 계산 안팎에 겹치기 시작한 축만 '충돌 방향' 후보 (제안)
-  crossBack: 0.001,     // 보정으로 체크포인트를 넘으면 선 바로 앞(1mm)까지 되돌림
   slop: 0.0001,         // 겹침 보정은 0.1mm 더 떼어 놓는다(소수점 오차로 '딱 닿음'이 겹침으로 남지 않게)
 });
 
@@ -227,7 +226,6 @@ export function resolveContacts(race, tick, moved) {
   const pinned = new Map(); // 벽에 붙어 더 밀 수 없는 차 → 바깥 법선. 벽에 붙은 차에 기대 있는 차도 같은 방향으로 막힌 것으로 본다
   const softUsed = new Map(); // 천천히 푸는 쌍이 이번 계산에 쓴 이동 거리
   const track = race.track;
-  const sMove = new Map(bodies.map((k) => [k, cars[k].session.pending.p.s]));
   for (let it = 0; it < C.iterations + C.extraIterations; it++) {
     const corr = new Map();
     let worst = 0;
@@ -277,25 +275,16 @@ export function resolveContacts(race, tick, moved) {
       ses.pending.touched = true;
       const w = clampInsideWall(ses);
       if (w) pinned.set(k, w);
-      // 보정만으로 다음 체크포인트(결승선 포함)를 넘지 않는다: 자기 주행으로 넘지 않았는데 보정으로 넘었으면 선 바로 앞으로
-      const pend = ses.pending;
-      const cpS = track.checkpoints[ses.nextCp];
-      const toCp = deltaS(track, pend.sPrev, cpS);
-      const byMove = deltaS(track, pend.sPrev, sMove.get(k));
-      const now = deltaS(track, pend.sPrev, pend.p.s);
-      if (toCp > 0 && !(toCp <= byMove) && toCp <= now) {
-        const back = now - toCp + C.crossBack, i = pend.p.index;
-        c.x -= track.tx[i] * back; c.y -= track.ty[i] * back;
-        clampInsideWall(ses);
-      }
+      // 진행 거리·체크포인트·완주에는 보정량을 넣지 않는다(session.js settleSession 의 pushAhead): 여기서는 위치만 푼다
     }
   }
 }
 
 // 복구 고스트 (settleSession·완주 기록 뒤에 부른다): 복구한 차는 최소 1.5초 동안 다른 차와 부딪히지 않는다.
 // 1.5초가 지나도 겹쳐 있으면 겹침이 풀릴 때 끝낸다(끝나는 순간 튕김 없음). 최대 5초가 지나도 겹쳐 있으면 끝내되
-// 그 쌍은 충격 없이 천천히 푼다(soft). 고스트 중 다시 복구하면 1.5초를 새로 세지만 최대 시간은 처음 고스트에서 늘리지 않는다
-// (단, 마지막 복구 뒤 1.5초는 보장) → 반복 복구로 끝없이 고스트를 유지할 수 없다.
+// 그 쌍은 충격 없이 천천히 푼다(soft). 고스트 중 수동 복구 요청은 받지 않는다(race.js stepRace, Codex v0.2.37 P2).
+// 고스트 중 막힘 자동 복구(3초 막힘이 필요)가 일어나면 1.5초를 새로 세고, 최대 시간(max)은 처음 고스트 값 그대로 둔다:
+// 끝나는 시각 = max(마지막 복구 + 1.5초, 겹침이 풀린 때 또는 처음 고스트 + 5초 중 이른 쪽) → 복구 뒤 1.5초 보장과 최대 시간을 함께 지킨다.
 export function updateGhosts(race, tick) {
   const C = CONTACT;
   // 완주한 차는 그 계산부터 충돌 대상이 아니다: 남은 접촉을 바로 끝낸다
@@ -305,7 +294,7 @@ export function updateGhosts(race, tick) {
     if (c.session.recoveries !== c.seenRecoveries) {
       c.seenRecoveries = c.session.recoveries;
       const until = tick + ticksOf(C.ghostTime);
-      c.ghost = c.ghost ? { since: c.ghost.since, until, max: Math.max(c.ghost.max, until) } : { since: tick, until, max: tick + ticksOf(C.ghostMax) };
+      c.ghost = c.ghost ? { since: c.ghost.since, until, max: c.ghost.max } : { since: tick, until, max: tick + ticksOf(C.ghostMax) };
       race.contact.log.push({ type: 'ghost', tick, time: tick * DT, a: c.id });
     }
   }

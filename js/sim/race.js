@@ -161,6 +161,9 @@ export function stepRace(race) {
     // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). 사람·정지 운전자는 쓰지 않는다
     const f = c.driver.peek({ carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null });
     checkFrame(f, c.id, tick);
+    // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).
+    // 운전 입력(조향·가속·제동)은 그대로 쓴다. 막힘 자동 복구는 그대로 일어난다(session.js)
+    if (c.ghost && f.recover) return Object.freeze({ ...f, recover: 0 });
     return f;
   });
   race.cars.forEach((c) => c.driver.commit());
