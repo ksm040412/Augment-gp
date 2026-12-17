@@ -8,7 +8,7 @@ import { buildTrack } from '../js/sim/track.js';
 import { createRace, stepRace, setDriver, goTickOf } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
-import { parseRaceSetup, racePaces } from '../js/ui/race-setup.js';
+import { parseRaceSetup, racePaces, raceStyles } from '../js/ui/race-setup.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
@@ -44,7 +44,8 @@ const EXPECT_AI = (() => {
   const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
   const r = createRace(track);
   const paces = racePaces(parseRaceSetup(new URLSearchParams('')));
-  for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id] }), { log: false });
+  const styles = raceStyles();
+  for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id], style: styles[c.id] }), { log: false });
   const m = new Map();
   for (let t = 1; t <= AI_TICKS; t++) { stepRace(r); m.set(t, r.cars.filter((c) => !c.isPlayer).map((c) => `${c.session.car.x},${c.session.car.y},${c.session.dist}`).join('|')); }
   return m;

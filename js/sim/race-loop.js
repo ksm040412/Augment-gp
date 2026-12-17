@@ -20,12 +20,12 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, hz = 60, seed = 1 } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1 } = {}) {
   const race = createRace(track, { seed });
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });
-  for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1 }), { log: false });
+  for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1, style: styles?.[c.id] ?? null }), { log: false });
   const entry = race.byId[carId];
   const session = entry.session;
   const clock = createFixedClock({ hz });

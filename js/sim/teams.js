@@ -14,13 +14,13 @@ export const SEASON_ROUNDS = 10;
 
 // 7개 가상 팀 (이름·배정은 제안: 실제 팀 이름 대신 자리표시 이름. 차량 ID 순서 = 출발 그리드 1~7번 칸)
 export const TEAMS = Object.freeze([
-  { id: 'team-a', name: '팀 A', tier: 'top', carId: 'car-1' },
-  { id: 'team-b', name: '팀 B', tier: 'top', carId: 'car-2' },
-  { id: 'team-c', name: '팀 C', tier: 'mid', carId: 'car-3' },
-  { id: 'team-d', name: '팀 D', tier: 'mid', carId: 'car-4' },
-  { id: 'team-e', name: '팀 E', tier: 'mid', carId: 'car-5' },
-  { id: 'team-f', name: '팀 F', tier: 'low', carId: 'car-6' },
-  { id: 'team-g', name: '팀 G', tier: 'low', carId: 'car-7' },
+  { id: 'team-a', name: '팀 A', tier: 'top', carId: 'car-1', style: 'balanced' },
+  { id: 'team-b', name: '팀 B', tier: 'top', carId: 'car-2', style: 'attack' },
+  { id: 'team-c', name: '팀 C', tier: 'mid', carId: 'car-3', style: 'reserved' },
+  { id: 'team-d', name: '팀 D', tier: 'mid', carId: 'car-4', style: 'attack' },
+  { id: 'team-e', name: '팀 E', tier: 'mid', carId: 'car-5', style: 'balanced' },
+  { id: 'team-f', name: '팀 F', tier: 'low', carId: 'car-6', style: 'attack' },
+  { id: 'team-g', name: '팀 G', tier: 'low', carId: 'car-7', style: 'reserved' },
 ].map((t) => Object.freeze(t)));
 
 // 진행 계수 (PRD 제안값): 1전 0.92, 2전 0.96, 3~10전 1.00

@@ -74,13 +74,14 @@ function monitor(race, cars) {
 }
 
 const cases = [[1, 'normal'], [3, 'hard']];
+if (process.argv.includes('--reverse')) cases.push([1, 'normal', [...'7654321'].map(i => 'car-' + i)], [3, 'hard', [...'7654321'].map(i => 'car-' + i)]);
 if (process.argv.includes('--mixed')) cases.push([1, 'normal', [...'5472163'].map(i => 'car-' + i)]);
 for (const [round, diff, order] of cases) {
   const race = createRace(track, { seed: 1, order });
   const cars = race.cars;
   for (const c of cars) {
     const team = teamOf(c.id);
-    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1 }));
+    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1, style: process.argv.includes('--no-styles') ? null : team?.style }));
   }
   const all = monitor(race, cars);
   const rivals = monitor(race, cars.filter(c => !c.isPlayer));
