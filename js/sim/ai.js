@@ -12,7 +12,8 @@
 //   빈 줄이 없으면 옮기지 않고 따라간다(앞차 감속). 판단 기억(추월 상태)은 운전자 안에 두고 commit 때만 바꾼다(peek 는 순수).
 //   순위·간격·플레이어 입력·난수는 보지 않는다. 같은 상태·같은 주변 차면 같은 입력.
 // 2-3b-2b 실제 접근·옆 공간에 따라 주행선 허용, 직선 진입 준비·한 번의 방어. 양보와 정지차 회피가 우선이다.
-// 지금 없는 것(뒤 단계): 코너 추월(2-3b-2c), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
+// 2-3b-2c 출구에서 안쪽 빈 줄 또는 막힌 안쪽 대신 바깥쪽으로 교차 추월을 시도한다.
+// 지금 없는 것(뒤 단계): 개별 성향(2-3b-2d), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
@@ -426,6 +427,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (!traffic) return plan;
   let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
+  let exit = plan.exit || null;
+  let exitRetry = plan.exitRetry || 0;
   const steps = 60; // 계산 1초 = 60번 (params.DT 와 같음)
   const hw = narrowest(track, v.s, 60);
   const limit = Math.max(0, hw - pc.edge);
@@ -465,7 +468,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     else if (crawl && t.speed > pc.restart && t.ds > pc.sideLen) { mode = 'back'; modeTick = tick; target = null; crawl = false; } // 다시 출발: 옆에 오기 전이면 접고 따라감
     else if (crawl && t.speed > pc.restart) crawl = false; // 옆에서 다시 출발: 저속 상한을 풀고 보통 추월처럼(나란한 차 존중 그대로)
     else if (crawl && jam >= pc.stallTime * steps) { mode = 'back'; modeTick = tick; target = null; crawl = false; } // 돌다가 끼여 1.5초 넘게 못 움직이면 접는다 → 아래에서 물러났다가 다시 돈다
-    else if (!crawl && t.ds > pc.abortAhead && curveAhead(track, v.s, brakeLook).kMax > pc.startCurv) { mode = 'back'; modeTick = tick; target = null; tuck = t.id; }
+    else if (!crawl && !exit && t.ds > pc.abortAhead && curveAhead(track, v.s, brakeLook).kMax > pc.startCurv) { mode = 'back'; modeTick = tick; target = null; tuck = t.id; }
   }
   jam = (crawl || dodge) && u < pc.jamSpeed ? jam + 1 : 0;
   if (!tuck && plan.tuck) { const t = find(plan.tuck); if (t && t.speed > pc.stopSpeed && Math.abs(t.ds) < pc.sideLen + 1 && Math.abs(t.lateral - v.lateral) < pc.offset + 1) tuck = t.id; } // 아직 나란하면 이어감(뒤로 빠지면 끝, 그 뒤는 앞차 따라가기)
@@ -607,6 +610,28 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   const open = (x, other) => Math.abs(x) <= limit && laneFree(x, other) &&
     !traffic.some(c => c.ds < 0 && Math.abs(c.lateral - x) < pc.laneWidth &&
       c.speed > u && -c.space < (c.speed - u) * pc.dodgeRear);
+  // 일반 직선 추월과 별개인 출구 계획(제안): 같은 라인을 유지하고, 다시 시도하기 전에 한 코너를 비운다.
+  const kAt = s => track.curvature[poseAt(track, s).index];
+  const bendNow = kAt(v.s);
+  const exitOpen = (x, t) => open(x, t) && traffic.every(c => {
+    if (c.id === t.id) return true;
+    const f = occupied(c, pc);
+    const closeLat = c.lateral > Math.min(v.lateral, x) - f.lat - 1.6 && c.lateral < Math.max(v.lateral, x) + f.lat + 1.6;
+    return !closeLat || c.ds < -pc.clearBack - Math.max(0, c.speed - u) * 2 ||
+      c.ds > Math.max(t.ds, 0) + pc.clearFront + Math.max(0, u - c.speed) * 1.6;
+  });
+  if (exit && mode === 'pass' && !crawl && !dodge) {
+    const t = find(target);
+    const separated = (v.lateral - t.lateral) * exit.side >= pc.sideRoom + 0.15;
+    if (spinning || still || wait || tuck || u < 18 || !t.aligned || t.speed < 15 ||
+        Math.abs(exit.lane - t.lateral) < pc.sideRoom + 0.4 || !exitOpen(exit.lane, t) || (!separated && t.ds <= pc.sideLen + 1.6) ||
+        (t.ds > pc.abortAhead && curveAhead(track, v.s + 42, Math.max(42, brakeLook - 42)).kMax > 0.014)) {
+      mode = 'back'; target = null; modeTick = tick;
+      // 가려던 줄이 닫혔으면 그쪽으로 더 들어가지 않는다. 페달의 안전 상한은 기존 경로가 맡는다.
+      lane = clampLane(v.lateral);
+    }
+  }
+  if (exit && (mode !== 'pass' || crawl || dodge)) { exit = null; exitRetry = tick + 5 * steps; }
   if (mode === 'stage' || mode === 'defend') {
     const t = find(tactic.id);
     const prep = mode === 'stage';
@@ -616,6 +641,32 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     } else if (prep && u - t.speed > pc.close && t.ds > 0 && Math.abs(tactic.lane - t.lateral) >= pc.laneWidth &&
                curveAhead(track, v.s, brakeLook + passRun(t)).kMax <= pc.startCurv) {
       mode = 'pass'; target = t.id; side = Math.sign(tactic.lane - t.lateral); modeTick = tick;
+    }
+  }
+  if ((mode === 'line' || mode === 'stage') && tick >= exitRetry && u >= 22 && u < 48 &&
+      !still && !wait && !tuck && !spinning && !backup && Math.abs(v.lateral) < 3) {
+    const f = find(mode === 'stage' ? tactic.id : lead?.id);
+    const inside = Math.sign(bendNow);
+    const k = Math.abs(bendNow);
+    // 감기는 쪽이나 꼭짓점에 늦게 파고들지 않는다. 같은 코너 안에서 앞으로 확실하게 펴질 때만 선택한다.
+    if (f && f.aligned && f.ds >= 11 && f.ds <= 26 && f.speed >= 18 &&
+        Math.abs(f.rel || 0) < 0.27 && k > pc.startCurv && k < 0.032 &&
+        Math.abs(kAt(v.s + 36)) < k * 0.60 && inside * kAt(v.s + 24) > -0.002 &&
+        curveAhead(track, v.s + 42, Math.max(40, brakeLook - 42)).kMax <= 0.012 &&
+        u >= f.speed + 2.1) {
+      const covered = inside * f.lateral >= 0.6;
+      const sd = covered ? -inside : inside;
+      const x = f.lateral + sd * (pc.offset + 0.6);
+      const needed = Math.max(0, pc.sideRoom + 0.2 - sd * (v.lateral - f.lateral));
+      const closing = Math.max(0.5, u - f.speed);
+      const laneSpeed = freeTarget(track, P, v, u, cfg, pace, x);
+      const frontRoom = f.ds - pc.sideLen - 1.6;
+      const canShift = frontRoom > closing * (0.5 + needed / pc.rate);
+      if (canShift && sd * (f.lateral - v.lateral) < 1.2 && exitOpen(x, f) &&
+          laneSpeed - f.speed >= 1.1 && freeTarget(track, P, { s: v.s + f.ds }, f.speed, cfg, pace, f.lateral) - Math.max(f.speed, f.rate || 0) >= 2.7 && freeTarget(track, P, { s: v.s + 36 }, u, cfg, pace, x) > f.speed + 3) {
+        mode = 'pass'; target = f.id; side = sd; modeTick = tick;
+        exit = Object.freeze({ lane: x, side: sd, kind: covered ? 'cutback' : 'inside' });
+      }
     }
   }
   if (mode === 'line' && u >= 25 && tick - dirTick > 3 * steps && Math.abs(v.lateral) < 1.5 &&
@@ -671,7 +722,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     const t = find(target);
     if (crawl || dodge) goal = clampLane(crawlX); // 우회 라인은 시작할 때 정한 줄 바깥 ± offset 그대로 (안전은 운전자의 겹침 감속이 맡는다)
     else {
-      goal = clampLane(t.lateral + side * pc.offset);
+      goal = clampLane(exit ? exit.lane : t.lateral + side * pc.offset);
       if (!laneFree(goal, t)) goal = lane;
     }
   } else if (mode === 'stage' || mode === 'defend') {
@@ -718,7 +769,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null });
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
