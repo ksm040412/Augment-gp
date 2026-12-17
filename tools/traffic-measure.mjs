@@ -9,15 +9,19 @@ const { createAiDriver } = await sim('ai');
 const { teamOf, aiPace } = await sim('teams');
 const track = buildTrack(JSON.parse(readFileSync('data/tracks.json')).tracks['harbor-ring']);
 const seconds = ticks => +(ticks / 60).toFixed(2);
+const pairKey = (a, b) => [a, b].sort().join(':');
+const count = (map, key) => { map[key] = (map[key] || 0) + 1; };
 
 // 같은 8대 경기에서 두 집계를 동시에 기록한다. 플레이어 대역을 빼도 실제 교통은 바뀌지 않는다.
 function monitor(race, cars) {
-  const history = cars.map(() => ({ ticks: 0, front: null, pass: null, moving: false }));
+  const history = cars.map(() => ({ ticks: 0, front: null, pass: null, moving: false, tactic: null }));
   // 계획한 추월의 성공과 별개로, 누적 진행 거리 기준 앞뒤가 7m 이상 완전히 바뀐 쌍을 센다.
   const order = new Map();
   let swaps = 0;
   let train = 0, longest = 0, parallel = 0, attempts = 0, passed = 0, grass = 0, stops = 0;
-  let cornerAttempts = 0, cornerPassed = 0;
+  let cornerAttempts = 0, cornerPassed = 0, pursuit = 0;
+  const defenseEvents = [];
+  const defensePairs = {}, attemptsByStyle = {}, defenseByStyle = {}, pursuitsByPair = {};
   const included = new Set(cars.map(c => c.id));
   function observe() {
     let together = false;
@@ -29,6 +33,13 @@ function monitor(race, cars) {
       if (speed > 5) h.moving = true;
       if (speed < 1 && h.moving) { stops++; h.moving = false; }
       if (s.surface === 'grass') grass++;
+      const defense = plan.mode === 'defend' && included.has(plan.tactic?.id) ? plan.tactic.id : null;
+      if (defense && defense !== h.tactic) {
+        defenseEvents.push([c.id, defense, race.tick, +s.s.toFixed(2), !!plan.tactic.early]);
+        count(defensePairs, pairKey(c.id, defense));
+        count(defenseByStyle, teamOf(c.id)?.style ?? 'proxy');
+      }
+      h.tactic = defense;
       const ahead = other => deltaS(track, s.s, other.session.s);
       if (h.pass) {
         const other = race.byId[h.pass];
@@ -37,6 +48,7 @@ function monitor(race, cars) {
       }
       if (!h.pass && included.has(plan.target) && plan.mode === 'pass' && !plan.dodge && !plan.crawl && ahead(race.byId[plan.target]) > 0) {
         attempts++;
+        count(attemptsByStyle, teamOf(c.id)?.style ?? 'proxy');
         h.corner = !!plan.exit;
         if (h.corner) cornerAttempts++;
         h.pass = plan.target;
@@ -56,6 +68,13 @@ function monitor(race, cars) {
       });
       h.ticks = front < 0 ? 0 : h.front === front ? h.ticks + 1 : 1;
       longest = Math.max(longest, h.ticks);
+      if (front >= 0) {
+        pursuit++;
+        const k = c.id + '>' + cars[front].id;
+        const p = pursuitsByPair[k] ??= { ticks: 0, longest: 0 };
+        p.ticks++;
+        p.longest = Math.max(p.longest, h.ticks);
+      }
       h.front = front;
       return front;
     });
@@ -65,31 +84,73 @@ function monitor(race, cars) {
   function report() {
     const sum = fn => cars.reduce((n,c) => n + fn(c), 0);
     const laps = cars.flatMap(c => c.session.lapTimes.slice(1));
+    const confirmed = race.overtakes.log.filter(e => included.has(e.passerId) && included.has(e.passedId));
+    const confirmedByPair = {}, confirmedByStyle = {}, previous = {};
+    let rapidReversals = 0;
+    for (const e of confirmed) {
+      const k = pairKey(e.passerId, e.passedId), last = previous[k];
+      count(confirmedByPair, k);
+      count(confirmedByStyle, teamOf(e.passerId)?.style ?? 'proxy');
+      if (last && e.passerId !== last.passerId && e.tick - last.tick <= 5 * 60) rapidReversals++;
+      previous[k] = e;
+    }
+    const contacts = race.contact.log.filter(e => e.type === 'start' && included.has(e.a) && included.has(e.b));
+    const topPursuit = Object.entries(pursuitsByPair).sort((a,b) => b[1].longest - a[1].longest).slice(0, 3)
+      .map(([pair, p]) => ({ pair, total: seconds(p.ticks), longest: seconds(p.longest) }));
     return { n: cars.length, train: seconds(train), longest: seconds(longest), attempts, passed, cornerAttempts, cornerPassed,
-      swaps, parallel: seconds(parallel), contacts: race.contact.log.filter(e => e.type === 'start' && included.has(e.a) && included.has(e.b)).length, spins: sum(c => c.spin.count),
+      confirmed: confirmed.length, uniquePassingPairs: Object.keys(confirmedByPair).length,
+      repeatPairPasses: confirmed.length - Object.keys(confirmedByPair).length, rapidReversals,
+      defenses: Object.values(defensePairs).reduce((a,b) => a + b, 0),
+      confirmedByPair, confirmedByStyle, defenseEvents, defensePairs, defenseByStyle, attemptsByStyle,
+      confirmedEvents: confirmed.map(e => [e.passerId, e.passedId, e.lap, e.tick]),
+      swaps, parallel: seconds(parallel), pursuit: seconds(pursuit), topPursuit,
+      contacts: contacts.length, contactEvents: contacts.map(e => [e.a, e.b, e.tick, e.impulse]), spins: sum(c => c.spin.count),
       stops, grass, recoveries: sum(c => c.session.recoveries), finished: cars.filter(c => c.finished).length,
-      lap: +(laps.reduce((a,b) => a + b, 0) / laps.length).toFixed(3) };
+      lap: laps.length ? +(laps.reduce((a,b) => a + b, 0) / laps.length).toFixed(3) : null };
   }
   return { observe, report };
 }
 
-const cases = [[1, 'normal'], [3, 'hard']];
-if (process.argv.includes('--reverse')) cases.push([1, 'normal', [...'7654321'].map(i => 'car-' + i)], [3, 'hard', [...'7654321'].map(i => 'car-' + i)]);
-if (process.argv.includes('--mixed')) cases.push([1, 'normal', [...'5472163'].map(i => 'car-' + i)]);
-for (const [round, diff, order] of cases) {
-  const race = createRace(track, { seed: 1, order });
+const cli = new Set(process.argv.slice(2));
+const toOrder = order => [...order].map(i => 'car-' + i);
+const difficulties = ['easy', 'normal', 'hard'];
+// These are test orders only. The eighth slot remains the pace-1 player proxy.
+const orders = ['1234567', '7654321', '1324657', '3142657', '2416357', '5472163'];
+const selected = process.argv.find(a => a.startsWith('--cases='));
+let cases;
+if (selected) {
+  cases = selected.slice(8).split(',').map(value => {
+    const [round, diff, key = orders[0]] = value.split(':');
+    if (!['1','2','3'].includes(round) || !difficulties.includes(diff) ||
+        !/^[1-7]{7}$/.test(key) || new Set(key).size !== 7) throw new Error('Invalid case: ' + value);
+    return [Number(round), diff, key];
+  });
+} else if (cli.has('--matrix')) {
+  cases = [1,2,3].flatMap(r => difficulties.map(d => [r,d,orders[0]]));
+  cases.push(...orders.slice(1).flatMap(order => [[1,'normal',order],[3,'hard',order]]));
+  // Optional stress run covers every round and difficulty, not just diagnostic slices.
+  if (cli.has('--all-grids')) cases = orders.flatMap(order => [1,2,3].flatMap(r => difficulties.map(d => [r,d,order])));
+} else {
+  cases = [[1,'normal',orders[0]],[3,'hard',orders[0]]];
+  if (cli.has('--reverse')) cases.push([1,'normal',orders[1]],[3,'hard',orders[1]]);
+  if (cli.has('--mixed')) cases.push([1,'normal',orders.at(-1)]);
+}
+for (const [round, diff, key] of cases) {
+  const race = createRace(track, { seed: 1, order: toOrder(key) });
   const cars = race.cars;
   for (const c of cars) {
     const team = teamOf(c.id);
-    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1, style: process.argv.includes('--no-styles') ? null : team?.style }));
+    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1, style: cli.has('--no-styles') ? null : team?.style }));
   }
   const all = monitor(race, cars);
   const rivals = monitor(race, cars.filter(c => !c.isPlayer));
+  // Give slow/stuck cars time to complete; never infer a finish when the cap is reached.
   while (race.finishOrder.length < 8 && race.tick < 36000) {
     stepRace(race);
     if (race.tick <= goTickOf()) continue;
     all.observe();
     rivals.observe();
   }
-  console.log({ round, diff, order, all: all.report(), rivals: rivals.report() });
+  const result = { round, diff, order: key, all: all.report(), rivals: rivals.report() };
+  console.log(cli.has('--json') ? JSON.stringify(result) : result);
 }
