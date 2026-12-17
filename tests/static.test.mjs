@@ -18,7 +18,9 @@ const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
-    assert.doesNotMatch(read(f), /https?:\/\/|["'(]\/\/[a-z]/i, f);
+    // SVG namespace is an identifier for createElementNS, not a downloaded resource.
+    const source = f === 'js/ui/race-minimap.js' ? read(f).replace("const SVG = 'http://www.w3.org/2000/svg';", '') : read(f);
+    assert.doesNotMatch(source, /https?:\/\/|["'(]\/\/[a-z]/i, f);
   }
 });
 
