@@ -16,6 +16,7 @@ import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { createRaceResultsView } from './race-results.js';
+import { createRaceMinimap } from './race-minimap.js';
 import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
@@ -157,6 +158,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
   let drive = null;
   let raceResults = null;
+  let minimap = null, mapPlayerPose = null, mapRivalPoses = null;
   const raceEnded = () => RACE && !!drive?.race.byId[PLAYER_CAR].finished;
   let frameStepForTest = null, frameStepAt = 0; // 숫자 하나 또는 차례로 돌려 쓰는 목록 (검사 전용, 2-2d P3 불규칙 프레임)
   let virtualNow = 0;
@@ -464,14 +466,27 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
-    if (RACE) raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll });
+    if (RACE) {
+      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll });
+      minimap = createRaceMinimap(track, drive.race);
+      root.append(minimap.node);
+    }
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
-        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => { const a = drive.poses().alpha; return drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a), ghost: !!o.ghost })); } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
-        player: drive ? { id: drive.carId, pose: () => { const q = drive.poses(); return lerpPose(q.prev, q.cur, q.alpha); },
+        rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => {
+          const a = drive.poses().alpha;
+          // 같은 보간 결과를 WebGL과 미니맵에 쓴다. 차 자세를 다시 구하거나 별도 그리기 반복을 만들지 않는다.
+          mapRivalPoses = drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a), ghost: !!o.ghost }));
+          return mapRivalPoses;
+        } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+        player: drive ? { id: drive.carId, pose: () => {
+          const q = drive.poses(), pose = lerpPose(q.prev, q.cur, q.alpha);
+          if (minimap) mapPlayerPose = pose;
+          return pose;
+        },
           steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); },
           roll: () => { const q = drive.poses(); return lerpRoll(q.prevRoll, q.curRoll, q.alpha); },
           ghost: () => !!drive.poses().ghost, info: driveInfo } : null });
@@ -524,6 +539,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
     scene.frame(dt);
+    if (minimap) minimap.update(mapPlayerPose, mapRivalPoses, raceEnded());
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;

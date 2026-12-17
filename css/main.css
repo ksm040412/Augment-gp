@@ -215,6 +215,35 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
   #view3d #view3d-msg .row button, #view3d #view3d-msg .row .btn { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 15px; }
 }
 
+/* 2-3c-1: 3D 경기만. 상단 줄 아래, 왼쪽 조향 버튼 위 공간을 쓴다. */
+#view3d-minimap {
+  --map-top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+  --map-left: max(10px, env(safe-area-inset-left));
+  /* 96px 조향 버튼 + 머리줄 약 18px + 후방 화면 자리 26px의 최소 여유. */
+  --map-clearance: calc(var(--map-top) + max(20px, env(safe-area-inset-bottom)) + 140px);
+  position: fixed; top: var(--map-top); left: var(--map-left); z-index: 2;
+  width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100vh - var(--map-clearance)) * 2.16)));
+  width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100dvh - var(--map-clearance)) * 2.16)));
+  margin: 0; padding: 3px 4px 2px; overflow: hidden; pointer-events: none;
+  color: #e1eaf5; border: 1px solid #91acc63d; border-radius: 10px; background: #0a182bdf;
+}
+#view3d-minimap[hidden], #view3d[data-msg] #view3d-minimap,
+#view3d-info-body:not([hidden]) ~ #view3d-minimap,
+#view3d-rotate:not([hidden]) ~ #view3d-minimap { display: none; }
+@media (max-height: 259px) { #view3d-minimap { display: none; } }
+.race-minimap__header { padding: 0 3px; white-space: nowrap;
+  font-size: clamp(9px, 1.55vw, 11px); line-height: 13px; font-weight: 650; letter-spacing: 0.01em; }
+.race-minimap__finish-tag line, .race-minimap__finish-tag rect { stroke: #e3edf7; stroke-width: 0.7; }
+.race-minimap__finish-tag rect { fill: #0c1b30; }
+.race-minimap__finish-tag text { fill: #f0f5fa; text-anchor: middle; font: 720 6.8px system-ui, sans-serif; }
+#view3d-minimap svg { display: block; width: 100%; height: auto; }
+.race-minimap__track, .race-minimap__track-edge { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.race-minimap__track { stroke: #d9e3ec; stroke-width: 3.6; }
+.race-minimap__track-edge { stroke: #526479; stroke-width: 6; }
+.race-minimap__rival circle, .race-minimap__player path { stroke: #101b2c; stroke-width: 1.2; stroke-linejoin: round; }
+.race-minimap__rival text { text-anchor: middle; font: 800 7.6px system-ui, sans-serif; }
+.race-minimap__rival[data-finished] { opacity: 0.68; }
+
 /* 2-4 경기 결과. 주행 중에는 결과 버튼과 창 모두 그리지 않는다. */
 .race-results-dock {
   position: fixed; z-index: 6; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
