@@ -11,11 +11,11 @@
 //   느린 앞차 옆의 빈 줄을 찾아 목표 라인(중심선에서 옆 거리)을 천천히 옮겨 지나가고, 지나간 뒤 길이 비면 기본 라인으로 돌아온다.
 //   빈 줄이 없으면 옮기지 않고 따라간다(앞차 감속). 판단 기억(추월 상태)은 운전자 안에 두고 commit 때만 바꾼다(peek 는 순수).
 //   순위·간격·플레이어 입력·난수는 보지 않는다. 같은 상태·같은 주변 차면 같은 입력.
-// 지금 없는 것(뒤 단계): 방어·코너 레이싱 라인(2-3b-2), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
+// 지금 없는 것(뒤 단계): 방어·병렬 주행(2-3b-2b), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
-import { DEFAULT_CAR } from './params.js';
+import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 
 // 기본 AI 운전 설정 (모두 제안값. 하버 링에서 검사용 자동 운전과 비슷한 랩 시간이 나오도록 정함)
 export const AI_BASIC = Object.freeze({
@@ -23,6 +23,7 @@ export const AI_BASIC = Object.freeze({
   lookPerSpeed: 0.35,
   cornerMargin: 0.85,   // 코너 속도: 차 그립의 85%로 낼 수 있는 속도
   brakeMargin: 0.85,    // 제동 계획: 차 제동력의 85%로 계산
+  racingBrakeMargin: 0.94, // 자유 주행 경로에서만 적용하는 제동 계획 여유 (제안)
   horizonExtra: 40,     // 앞을 살필 거리 = 지금 속도의 제동 거리 + 40m
   scanStep: 4,          // 앞을 살피는 간격(m)
   brakeBand: 1,         // 목표 속도보다 1m/s 넘게 빠르면 제동
@@ -134,6 +135,83 @@ const wrapAngle = (a) => {
   return a;
 };
 
+// 2-3b-2a. 제안값은 거리(m) 기준. 부호 있는 곡률을 좁게/넓게 평균한 차로
+// 굽은 곳 안쪽, 그 앞뒤 바깥쪽을 잇는다. 이웃 코너 기여도 한 번에 합친다.
+const routes = new WeakMap();
+function racingRoute(track) {
+  if (routes.has(track)) return routes.get(track);
+  const { count: n, curvature, hw, xs, ys, tx, ty } = track;
+  const step = track.length / n;
+  const at = i => ((i % n) + n) % n;
+  const radius = Math.ceil(150 / step);
+  const weights = sigma => {
+    const w = Array.from({ length: 2 * radius + 1 }, (_, j) =>
+      Math.exp(-0.5 * ((j - radius) * step / sigma) ** 2));
+    const sum = w.reduce((a, b) => a + b);
+    return w.map(a => a / sum);
+  };
+  const broad = weights(62);
+  const kernel = weights(24).map((w, j) => w - broad[j]);
+  const lane = new Float64Array(n), x = new Float64Array(n), y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let bend = 0, width = hw[i];
+    for (let j = -radius; j <= radius; j++) {
+      const k = at(i + j);
+      bend += curvature[k] * kernel[j + radius];
+      if (Math.abs(j * step) <= 20) width = Math.min(width, hw[k]);
+    }
+    const room = Math.max(0, width - CAR_SIZE.width / 2 - 2);
+    lane[i] = Math.min(3, room) * Math.tanh(220 * bend);
+    x[i] = xs[i] - ty[i] * lane[i];
+    y[i] = ys[i] + tx[i] * lane[i];
+  }
+  // 세 경로점의 외접원 곡률과 경로상 실제 구간 길이.
+  const k = new Float64Array(n), ds = new Float64Array(n);
+  const span = Math.max(1, Math.round(24 / step));
+  for (let i = 0; i < n; i++) {
+    const a = at(i - span), b = at(i + span);
+    const ax = x[i] - x[a], ay = y[i] - y[a], bx = x[b] - x[i], by = y[b] - y[i];
+    k[i] = 2 * Math.abs(ax * by - ay * bx) /
+      Math.max(1e-6, Math.hypot(ax, ay) * Math.hypot(bx, by) * Math.hypot(ax + bx, ay + by));
+    ds[i] = Math.hypot(x[at(i + 1)] - x[i], y[at(i + 1)] - y[i]);
+  }
+  const route = { lane, k, ds };
+  routes.set(track, route);
+  return route;
+}
+
+// 경로는 공유하고 제동 한계는 차량별로 역산한다. 두 바퀴로 결승선 너머까지 연결.
+// 차 수치가 달라지면 다시 계산한다. 매 틱에는 현재 구간과 바로 다음 구간만 읽는다.
+const profiles = new WeakMap();
+function racingProfile(track, P, cfg, pace) {
+  const route = racingRoute(track);
+  const { k, ds } = route;
+  let byParams = profiles.get(route);
+  if (!byParams) profiles.set(route, byParams = new WeakMap());
+  let last = byParams.get(P);
+  if (!last) byParams.set(P, last = new Map());
+  const lateral = P.grip * cfg.cornerMargin;
+  const brake = P.brakeDecel * (cfg.racingBrakeMargin ?? cfg.brakeMargin);
+  const prev = last.get(pace);
+  if (prev && prev.lateral === lateral && prev.brake === brake && prev.vmax === P.vmax) return prev;
+  const speed = k.map(c => Math.min(P.vmax, Math.sqrt(lateral / Math.max(c, 1e-6))) * pace);
+  const n = k.length;
+  for (let j = 2 * n - 1; j >= 0; j--) {
+    const i = j % n;
+    speed[i] = Math.min(speed[i], Math.sqrt(speed[(i + 1) % n] ** 2 + 2 * brake * ds[i]));
+  }
+  const profile = { lane: route.lane, speed, lateral, brake, vmax: P.vmax };
+  last.set(pace, profile);
+  return profile;
+}
+
+function sample(track, values, s) {
+  const i = poseAt(track, s).index;
+  const t = ((s % track.length + track.length) % track.length - track.cum[i]) /
+    (track.cum[i + 1] - track.cum[i]);
+  return values[i] + t * (values[(i + 1) % track.count] - values[i]);
+}
+
 // 진행 거리 sAt 의 중심선 점으로 가는 원호를 따르는 조향량과 방향 차이 (순수)
 //   line: 목표점의 옆 거리(m, 진행 방향 왼쪽 법선 쪽 +, sessionView.lateral 과 같은 부호). 0 이면 중심선
 function pursuit(track, P, v, u, sAt, line = 0) {
@@ -154,12 +232,17 @@ function pursuit(track, P, v, u, sAt, line = 0) {
 //   track: buildTrack 결과, P: 차 수치(경기와 같은 carParams), v: sessionView 결과,
 //   pace: 속도 계수(2-2b, 기본 1 = 기본 차 성능). 경기 내내 같은 값이다(순위를 보지 않는다).
 //   lead: 같은 방향 바로 앞차 { space, speed } 또는 null (2-3a, 경기 계산이 넘긴다. 없으면 2-2b 와 같은 결과)
-//   line: 목표 라인 옆 거리(2-3b-1, 기본 0 = 중심선. 0 이면 2-3a 와 같은 계산)
+//   line: 목표 라인 옆 거리(2-3b-1, 기본 0. 빈 길에서만 레이싱 라인 사용)
 //   maxSpeed: 속도 상한(멈춘 차 우회 중 저속, 기본 없음)
-export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, line = 0, maxSpeed = Infinity) {
+export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, line = 0, maxSpeed = Infinity, freedom = 1) {
   const u = Math.max(0, v.forward); // 앞 방향 속도
   const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
   // 1) 조향: 앞쪽 목표 라인 위 목표점(앞 8m + 속도 × 0.35)
+  const free = freedom > 0 && !lead && line === 0 && maxSpeed === Infinity && !v.yaw;
+  const weight = free && Math.abs(v.lateral) < poseAt(track, v.s).halfWidth - CAR_SIZE.width / 2
+    ? freedom * clamp((u - 10) / 12, 0, 1) : 0;
+  const profile = weight ? racingProfile(track, P, cfg, pace) : null;
+  if (profile) line = weight * sample(track, profile.lane, v.s + ahead);
   const { steer, alpha } = pursuit(track, P, v, u, v.s + ahead, line);
   // 0-1) 2-3a-2 스핀 중: 가속을 떼고 목표점 쪽으로 꺾어 자세를 되찾는다 (크게 돌아 목표점이 뒤쪽이면 아래 방향 돌리기와 같다)
   if (Math.abs(v.yaw || 0) > cfg.spinYaw && Math.abs(alpha) <= cfg.turnAngle) return { steer, throttle: 0, brake: 0 };
@@ -179,6 +262,15 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, lin
   }
   // 2) 속도: 앞으로 만날 굽은 곳에서 낼 수 있는 속도와 제동 거리로 지금 낼 목표 속도를 정한다
   const brake = P.brakeDecel * cfg.brakeMargin;
+  if (profile && weight === 1) {
+    const here = sample(track, profile.speed, v.s);
+    const soon = sample(track, profile.speed, v.s + u * 0.15);
+    // 0.15초 뒤 속도 한계의 기울기를 미리 따라가고 현재 오차를 보정한다.
+    const demand = (soon - here) / 0.15 + (here - u) * 6;
+    const available = P.engineAccel * Math.max(0.01, 1 - (u / P.vmax) ** 2);
+    if (demand < -0.5) return { steer, throttle: 0, brake: clamp(-demand / P.brakeDecel, 0, 1) };
+    return { steer, throttle: clamp(demand / available, 0, 1), brake: 0 };
+  }
   let target = Math.min(maxSpeed, freeTarget(track, P, v, u, cfg, pace, line));
   // 3) 2-3a 최소 앞차 감속: 앞차 뒤 followSpace 에서 앞차 속도로 맞출 수 있는 속도를 넘지 않는다 (팀 계수와 상관없이 같은 규칙)
   if (lead) {
@@ -568,9 +660,12 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
 //   peek: 경기가 넘겨 준 자기 차 상태(view.state)·앞차(lead)·주변 차(traffic)로 이번 조작을 정한다(상태는 바꾸지 않음).
-//   판단 기억은 입력 순번과 추월 상태(plan)뿐이고, commit 때만 바꾼다 (경기가 입력 검사에 실패하면 그대로 남는다).
+//   판단 기억은 입력 순번과 추월 상태(plan), 라인 복귀 비율(blend)이고, commit 때만 바꾼다 (경기가 입력 검사에 실패하면 그대로 남는다).
 export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1, pass = AI_PASS } = {}) {
   if (!(Number.isFinite(pace) && pace > 0.5 && pace < 1.5)) throw new Error(`AI 속도 계수 오류: ${pace}`);
+  racingProfile(track, carParams, cfg, pace);
+  // 주변이 비어도 급하게 레이싱 라인으로 꺾지 않는다. peek 반복은 기억을 바꾸지 않는다.
+  let blend = 1, nextBlend = 1;
   let seq = 0;
   let plan = BASE_PLAN, pending = BASE_PLAN;
   const crawlCfg = Object.freeze({ ...cfg, lookBase: pass.crawlLook, lookPerSpeed: 0 });
@@ -582,6 +677,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
     peek({ tick, state, lead = null, traffic = null }) {
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), carParams, cfg);
+      nextBlend = 0;
       pending = traffic ? planPass(track, carParams, state, traffic, lead, plan, tick, pace, cfg, pass) : plan;
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
       let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, carParams, cfg, pass) : lead;
@@ -629,9 +725,16 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         const cap = dodgeCap(state, traffic, pending.crawlX, pending.lane, carParams.brakeDecel * cfg.brakeMargin, cfg, pass);
         return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, ahead, pending.lane, cap) });
       }
-      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, near, pending.lane) });
+      // 주변 차의 옆 위치와 무관하게 앞 50m, 뒤 10m 안은 기존 추월·양보가 전담한다.
+      let freedom = !near && pending.mode === 'line' ? Math.min(1, blend + DT) : 0;
+      if (traffic) for (const c of traffic) {
+        const room = c.ds < 0 ? (-c.ds - 10) / 20 : (c.ds - 50) / 50;
+        freedom = Math.min(freedom, clamp(room, 0, 1));
+      }
+      nextBlend = freedom;
+      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, near, pending.lane, Infinity, freedom) });
     },
-    commit() { seq += 1; plan = pending; },
+    commit() { seq += 1; plan = pending; blend = nextBlend; },
     release() {},
   };
   driver.next = (view) => { const f = driver.peek(view); driver.commit(); return f; };
