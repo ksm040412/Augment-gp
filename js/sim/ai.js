@@ -11,7 +11,8 @@
 //   느린 앞차 옆의 빈 줄을 찾아 목표 라인(중심선에서 옆 거리)을 천천히 옮겨 지나가고, 지나간 뒤 길이 비면 기본 라인으로 돌아온다.
 //   빈 줄이 없으면 옮기지 않고 따라간다(앞차 감속). 판단 기억(추월 상태)은 운전자 안에 두고 commit 때만 바꾼다(peek 는 순수).
 //   순위·간격·플레이어 입력·난수는 보지 않는다. 같은 상태·같은 주변 차면 같은 입력.
-// 지금 없는 것(뒤 단계): 방어·병렬 주행(2-3b-2b), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
+// 2-3b-2b 실제 접근·옆 공간에 따라 주행선 허용, 직선 진입 준비·한 번의 방어. 양보와 정지차 회피가 우선이다.
+// 지금 없는 것(뒤 단계): 코너 추월(2-3b-2c), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
@@ -599,10 +600,53 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     }
     if (best) { mode = 'pass'; target = head.id; side = best.sd; modeTick = tick; crawl = true; wait = null; stall = 0; backup = 0; crawlX = best.x; }
   }
+  // 2-3b-2b. 직선 전 바깥쪽 준비 또는 제동 전 안쪽 방어를 한 번만 선택한다.
+  // 공격·방어 모두 옆차·정지차보다 낮은 우선순위. 상대의 좌우 움직임을 쫓지 않는다.
+  const passRun = c => Math.min(pc.passRunMax, u * (c.ds + pc.done) / Math.max(u - c.speed, pc.passGain));
+  let tactic = plan.tactic;
+  const open = (x, other) => Math.abs(x) <= limit && laneFree(x, other) &&
+    !traffic.some(c => c.ds < 0 && Math.abs(c.lateral - x) < pc.laneWidth &&
+      c.speed > u && -c.space < (c.speed - u) * pc.dodgeRear);
+  if (mode === 'stage' || mode === 'defend') {
+    const t = find(tactic.id);
+    const prep = mode === 'stage';
+    if (!t || spinning || still || !t.aligned || t.speed <= pc.stopSpeed || u < 20 || tick - modeTick > (prep ? 5 : 3.5) * steps ||
+        (prep ? t.ds > 26 || t.ds < -pc.done : t.ds > 0) || !open(tactic.lane, t)) {
+      mode = 'back'; modeTick = tick;
+    } else if (prep && u - t.speed > pc.close && t.ds > 0 && Math.abs(tactic.lane - t.lateral) >= pc.laneWidth &&
+               curveAhead(track, v.s, brakeLook + passRun(t)).kMax <= pc.startCurv) {
+      mode = 'pass'; target = t.id; side = Math.sign(tactic.lane - t.lateral); modeTick = tick;
+    }
+  }
+  if (mode === 'line' && u >= 25 && tick - dirTick > 3 * steps && Math.abs(v.lateral) < 1.5 &&
+      !still && !wait && !tuck && !spinning && !backup) {
+    const front = lead && find(lead.id);
+    const rear = traffic.find(c => c.ds < 0 && c.aligned);
+    const bend = track.curvature[poseAt(track, v.s).index];
+    // 직선이 열리는 코너 출구에서 앞차 너머까지 열려 있으면, 가속할 공간부터 확보한다.
+    if (front && front.ds > pc.sideLen && front.ds < 18 && front.speed < u + 2 && front.speed > 20 &&
+        Math.abs(bend) > pc.startCurv && (Math.abs(bend) > 0.012 || front.space < cfg.followSpace + 1.5) &&
+        curveAhead(track, v.s + 42, 390).kMax <= pc.startCurv) {
+      const x = -Math.sign(bend) * pc.offset;
+      const blocked = traffic.some(c => c.ds > front.ds && c.ds < front.ds + 18 && Math.abs(c.lateral - front.lateral) < pc.laneWidth);
+      if (!blocked && open(x, front) && Math.abs(x - front.lateral) >= pc.laneWidth) {
+        mode = 'stage'; modeTick = tick; tactic = Object.freeze({ id: front.id, lane: x });
+      }
+    } else if ((!front || front.ds > 30) && rear && rear.ds < -10 && rear.ds > -24 && rear.speed > u + 1 &&
+               Math.abs(rear.lateral - v.lateral) < 0.9 && u > 40 && Math.abs(bend) < pc.startCurv &&
+               curveAhead(track, v.s, brakeLook).kMax <= pc.startCurv) {
+      // 뒤차가 이미 옆으로 빠졌거나 제동 지점에 들어온 뒤에는 새로 막지 않는다.
+      const turn = curveAhead(track, v.s + brakeLook, 120);
+      const x = turn.inside * 1.5;
+      if (x && turn.kMax > pc.startCurv && open(x, null)) {
+        mode = 'defend'; modeTick = tick; tactic = Object.freeze({ id: rear.id, lane: x });
+      }
+    }
+  }
   // 2) 추월 시작: 막힌 상태가 press 초 이어졌고, 직선·완만한 곳, 빈 줄이 있을 때만
-  if (mode !== 'pass' && !spinning) {
+  if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && !spinning) {
     // 추월을 끝낼 직선이 남았는지: 앞차 앞 done m 까지 가는 동안 달릴 거리(지금 다가가는 속도, 최소 passGain) + 제동 거리
-    const run = blk ? Math.min(pc.passRunMax, (u * (blk.ds + pc.done)) / Math.max(u - blk.speed, pc.passGain)) : 0;
+    const run = blk ? passRun(blk) : 0;
     const bend = blk && press >= pc.press * steps ? curveAhead(track, v.s, brakeLook + run) : null;
     if (bend && bend.kMax <= pc.startCurv) {
       const { inside } = bend;
@@ -620,7 +664,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   // 3) 이번 목표 라인(goal): 추월 중 = 앞차 옆 ± offset (그 줄이 막히면 지금 라인 유지),
   //    돌아가는 중 = 추월 끝 backDelay 뒤 기본 라인 0 (길이 막히면 기다림), 평소 = 0
   // 나란한 차와 둘 옆 거리: 직선 sideRoom, 반지름 100m 미만 코너는 cornerRoom 더
-  const room = pc.sideRoom + (Math.abs(track.curvature[poseAt(track, v.s).index]) > 0.01 ? pc.cornerRoom : 0);
+  const curvature = track.curvature[poseAt(track, v.s).index];
+  const room = pc.sideRoom + (Math.abs(curvature) > 0.01 ? pc.cornerRoom : 0);
   let goal = 0;
   if (mode === 'pass') {
     const t = find(target);
@@ -629,6 +674,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       goal = clampLane(t.lateral + side * pc.offset);
       if (!laneFree(goal, t)) goal = lane;
     }
+  } else if (mode === 'stage' || mode === 'defend') {
+    goal = tactic.lane;
   } else if (mode === 'back') {
     const blocked = tick - modeTick < pc.backDelay * steps || traffic.some((c) => Math.abs(c.ds) < pc.backClear &&
       c.lateral > Math.min(lane, 0) - room - pc.sideSlack && c.lateral < Math.max(lane, 0) + room + pc.sideSlack && Math.abs(c.lateral - v.lateral) > 0.5) ||
@@ -639,7 +686,12 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   //      양쪽에 차가 있어 지킬 수 없으면 지금 라인을 유지한다. 비키는 움직임은 좌우 흔들기 제한(hold)보다 먼저다
   let lo = -limit, hi = limit, squeeze = null;
   for (const c of traffic) {
-    if (Math.abs(c.ds) >= pc.sideLen) continue;
+    // 코너 안쪽에서는 같은 진행 거리라도 실제 앞뒤 간격이 더 짧다.
+    const inside = curvature * (v.lateral + c.lateral) / 2;
+    const anticipate = !crawl && !dodge && c.aligned && c.speed > pc.stopSpeed &&
+      inside > 0 && Math.abs(v.lateral - c.lateral) > 1.5;
+    const sideLen = anticipate ? pc.sideLen / Math.max(0.75, 1 - inside) : pc.sideLen;
+    if (Math.abs(c.ds) >= sideLen) continue;
     if ((crawl || dodge) && c.id === target && (v.lateral - c.lateral) * side > 0) continue; // 이미 우회 쪽에 있으면 멈춘 차는 우회 라인(± offset)으로 떨어져 있다
     if (v.lateral >= c.lateral) lo = Math.max(lo, c.lateral + room);
     else hi = Math.min(hi, c.lateral - room);
@@ -650,6 +702,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (lo > hi) { goal = lane; if (squeeze && !tuck) tuck = squeeze.id; }
   else if (lane >= lo - pc.sideSlack && lane <= hi + pc.sideSlack) goal = Math.max(Math.min(lane, lo), Math.min(Math.max(lane, hi), goal)); // 더 가까이만 안 감
   else { const g = Math.max(lo, Math.min(hi, goal)); yieldNow = Math.abs(g - lane) > 1e-9; goal = g; }
+  // 양보한 직후 기본 라인으로 다시 조여 들어가지 않는다.
+  if (mode === 'back' && yieldNow) modeTick = tick;
   // 4) 목표 라인을 rate 빠르기로 옮긴다. 시작한 방향과 반대로는 hold 초 뒤에만(좌우 흔들기 방지),
   //    나란한 차 쪽으로 sideRoom 안까지는 옮기지 않는다(밀어내기 금지). 멈추는 것은 언제나 된다
   const d = goal - lane, max = (yieldNow ? pc.yieldRate : crawl ? pc.crawlRate : dodge ? pc.dodgeRate : pc.rate) / steps;
@@ -664,7 +718,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge });
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
@@ -734,12 +788,22 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         const cap = dodgeCap(state, traffic, pending.crawlX, pending.lane, carParams.brakeDecel * cfg.brakeMargin, cfg, pass);
         return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, ahead, pending.lane, cap) });
       }
-      // 주변 차의 옆 위치와 무관하게 앞 50m, 뒤 10m 안은 기존 추월·양보가 전담한다.
+      // 뒤차 감지 경계, 정지·저속 차와 역방향 차는 기존 제한을 유지한다.
       let freedom = pending.mode === 'line' && !pending.wait && !pending.tuck ? Math.min(1, blend + DT) : 0;
       // 주변 목록 없이 앞차 요약만 받은 경우에도 가까운 차의 공간을 지킨다.
       if (!traffic && near) freedom = Math.min(freedom, clamp((near.space + CAR_SIZE.length - 50) / 50, 0, 1));
       if (traffic) for (const c of traffic) {
-        const room = c.ds < 0 ? (-c.ds - 10) / 20 : (c.ds - 50) / 50;
+        const straightRoom = c.ds < 0 ? (-c.ds - 10) / 20 : (c.ds - 50) / 50;
+        // 앞차가 충분히 옆이거나 1.5초 뒤에도 여유가 있으면 주행선부터 서서히 연다.
+        // 페달의 앞차 안전 상한은 완화하지 않는다. 숫자는 모두 제안값이다.
+        let room = straightRoom;
+        if (c.ds > pass.sideLen && c.aligned && c.speed > 10) {
+          const moving = clamp((c.speed - 10) / 15, 0, 1);
+          const width = Math.abs(c.lateral - state.lateral);
+          const sideRoom = clamp((width - 3) / 2, 0, 1) * clamp((c.ds - 10) / 20, 0, 1);
+          const projected = c.space - Math.max(0, state.forward - c.speed) * 1.5;
+          room = Math.max(room, moving * Math.max(sideRoom, clamp((projected - 18) / 25, 0, 1)));
+        }
         freedom = Math.min(freedom, clamp(room, 0, 1));
       }
       nextBlend = freedom;

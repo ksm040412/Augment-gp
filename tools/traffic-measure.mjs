@@ -10,21 +10,15 @@ const { teamOf, aiPace } = await sim('teams');
 const track = buildTrack(JSON.parse(readFileSync('data/tracks.json')).tracks['harbor-ring']);
 const seconds = ticks => +(ticks / 60).toFixed(2);
 
-for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
-  const race = createRace(track, { seed: 1 });
-  const cars = race.cars;
-  for (const c of cars) {
-    const team = teamOf(c.id);
-    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1 }));
-  }
+// 같은 8대 경기에서 두 집계를 동시에 기록한다. 플레이어 대역을 빼도 실제 교통은 바뀌지 않는다.
+function monitor(race, cars) {
   const history = cars.map(() => ({ ticks: 0, front: null, pass: null, moving: false }));
   // 계획한 추월의 성공과 별개로, 누적 진행 거리 기준 앞뒤가 7m 이상 완전히 바뀐 쌍을 센다.
   const order = new Map();
   let swaps = 0;
   let train = 0, longest = 0, parallel = 0, attempts = 0, passed = 0, grass = 0, stops = 0;
-  while (race.finishOrder.length < 8 && race.tick < 36000) {
-    stepRace(race);
-    if (race.tick <= goTickOf()) continue;
+  const included = new Set(cars.map(c => c.id));
+  function observe() {
     let together = false;
     const distance = cars.map(c => validProgress(race, c));
     const fronts = cars.map((c, i) => {
@@ -40,7 +34,7 @@ for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
         if (!other.finished && ahead(other) < -7) { passed++; h.pass = null; }
         else if (plan.target !== h.pass || plan.mode !== 'pass') h.pass = null;
       }
-      if (!h.pass && plan.mode === 'pass' && !plan.dodge && !plan.crawl && ahead(race.byId[plan.target]) > 0) {
+      if (!h.pass && included.has(plan.target) && plan.mode === 'pass' && !plan.dodge && !plan.crawl && ahead(race.byId[plan.target]) > 0) {
         attempts++;
         h.pass = plan.target;
       }
@@ -65,10 +59,31 @@ for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
     if (fronts.some(i => i >= 0 && fronts[i] >= 0)) train++;
     if (together) parallel++;
   }
-  const sum = fn => cars.reduce((n,c) => n + fn(c), 0);
-  const laps = cars.flatMap(c => c.session.lapTimes.slice(1));
-  console.log({ round, diff, train: seconds(train), longest: seconds(longest), attempts, passed,
-    swaps, parallel: seconds(parallel), contacts: sum(c => c.contact.count) / 2, spins: sum(c => c.spin.count),
-    stops, grass, recoveries: sum(c => c.session.recoveries), finished: race.finishOrder.length,
-    lap: +(laps.reduce((a,b) => a + b, 0) / laps.length).toFixed(3) });
+  function report() {
+    const sum = fn => cars.reduce((n,c) => n + fn(c), 0);
+    const laps = cars.flatMap(c => c.session.lapTimes.slice(1));
+    return { n: cars.length, train: seconds(train), longest: seconds(longest), attempts, passed,
+      swaps, parallel: seconds(parallel), contacts: race.contact.log.filter(e => e.type === 'start' && included.has(e.a) && included.has(e.b)).length, spins: sum(c => c.spin.count),
+      stops, grass, recoveries: sum(c => c.session.recoveries), finished: cars.filter(c => c.finished).length,
+      lap: +(laps.reduce((a,b) => a + b, 0) / laps.length).toFixed(3) };
+  }
+  return { observe, report };
+}
+
+for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
+  const race = createRace(track, { seed: 1 });
+  const cars = race.cars;
+  for (const c of cars) {
+    const team = teamOf(c.id);
+    setDriver(race, c.id, createAiDriver(c.id, track, { pace: team ? aiPace(team.tier, round, diff) : 1 }));
+  }
+  const all = monitor(race, cars);
+  const rivals = monitor(race, cars.filter(c => !c.isPlayer));
+  while (race.finishOrder.length < 8 && race.tick < 36000) {
+    stepRace(race);
+    if (race.tick <= goTickOf()) continue;
+    all.observe();
+    rivals.observe();
+  }
+  console.log({ round, diff, all: all.report(), rivals: rivals.report() });
 }
