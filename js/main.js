@@ -15,6 +15,7 @@ import { makeInputFrame } from './sim/input-frame.js';
 import { buildTrack } from './sim/track.js';
 import { createSession, stepSession, sessionView, setTuning } from './sim/session.js';
 import { createRace, stepRace, setDriver, lightsAt, raceStandings } from './sim/race.js';
+import { createRaceResultsView } from './ui/race-results.js';
 import { createHumanDriver } from './sim/drivers.js';
 import { createAiDriver } from './sim/ai.js';
 import { parseRaceSetup, racePaces, raceStyles, setupLine } from './ui/race-setup.js';
@@ -75,6 +76,7 @@ let fps = 0;
 let dpr = 1;
 let pendingRecover = false;
 let session = null;            // 플레이어 차의 세션 (단독 주행이든 경기든 같은 모양)
+let raceResults = null;
 let race = null;               // 8대 경기 (단독 주행이면 null)
 let human = null;              // 플레이어 운전자 (경기에서만)
 let lightsShown = null;        // 검사용: 지금 화면에 그린 신호 상태
@@ -135,14 +137,15 @@ const panelOpen = () => !panel.hidden || !recordsEl.hidden; // 조절 패널 또
 
 // 세로 화면이거나 조절 패널이 열려 있으면 버튼·Esc 로 재개할 수 없다.
 // 가로로 돌아오거나 패널을 닫은 뒤 직접 재개한다 (Codex v0.1.2 검토 1).
+const raceEnded = () => !!race?.byId[PLAYER_CAR].finished;
 function togglePause() {
-  if (portrait || panelOpen()) return;
+  if (raceEnded() || portrait || panelOpen()) return;
   setPaused(!paused);
 }
 
 function requestRecover() {
   // 출발 신호 전에는 복구 요청을 받지 않는다 (경기 계산도 잠금 중 복구를 무시한다 — 이중 차단)
-  if (MODE === 'drive' && session && !paused && !portrait && !panelOpen() && !session.locked) pendingRecover = true;
+  if (MODE === 'drive' && session && !raceEnded() && !paused && !portrait && !panelOpen() && !session.locked) pendingRecover = true;
 }
 
 // ---- 1-2: 카메라·조절 패널·자동 가속 (화면 쪽 설정. 경기 계산에는 조절값과 입력 프레임으로만 전달)
@@ -237,6 +240,7 @@ function resize() {
 }
 
 function onStep(tick) {
+  if (raceEnded()) return; // 같은 프레임에 남은 시간으로 완주 뒤 입력을 더 넣지 않는다
   // 계산 한 번마다 고유한 tick 의 입력 프레임을 만들어 경기 계산에 넘긴다.
   const now = { ...input, steer: tap.take(input.steer) }; // 지금 누른 조향, 없으면 아직 안 실린 짧은 탭 한 번
   if (race) {
@@ -271,6 +275,7 @@ async function loadTrack() {
       // 2-2b: 팀별 속도 계수(등급 × 경기 번호 × 난이도)를 경기 시작 전에 정해 넘긴다
       for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: RACE_PACES[c.id], style: RACE_STYLES[c.id] }), { log: false });
       session = race.byId[PLAYER_CAR].session;
+      raceResults = createRaceResultsView(race, { onFinish: clearAll });
     }
     const hp = data.tracks[TRACK_ID].hairpin;
     boardPoints = brakeBoardPoints(track, data.tracks[TRACK_ID].brakeBoards);
@@ -390,7 +395,8 @@ function drawDrive(now) {
 
 function frame(now) {
   // 패널이 열려 있는 동안은 어떤 경우에도 경기 계산을 하지 않는다 (이중 안전장치)
-  timer.frame(now, !paused && !portrait && !panelOpen() && (MODE === 'input' || !!session), onStep);
+  timer.frame(now, !raceEnded() && !paused && !portrait && !panelOpen() && (MODE === 'input' || !!session), onStep);
+  if (raceEnded()) raceResults?.update();
   fpsCount++;
   if (now - fpsStart >= 1000) {
     fps = Math.round((fpsCount * 1000) / (now - fpsStart));
@@ -424,6 +430,7 @@ window.__agp = Object.freeze({
       standings: raceStandings(race), finishOrder: [...race.finishOrder],
       cars: race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, dist: c.session.dist, tick: c.session.tick, locked: c.session.locked, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, ghost: !!c.ghost, contacts: c.contact ? c.contact.count : 0 })),
     } : null,
+    raceResult: raceResults?.snapshot() ?? null,
     camera: { mode: camera.mode, angle: camera.angle, x: camera.x, y: camera.y, view: camera.view },
     autoAccel, tuning, panelOpen: !panel.hidden, cameraSnaps,
     recordsOpen: !recordsEl.hidden, device: DEVICE, boardLabels: boardLabels.map((b) => ({ ...b })),

@@ -15,6 +15,7 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
+import { createRaceResultsView } from './race-results.js';
 import { parseRaceSetup, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
@@ -154,6 +155,8 @@ export async function startView3d() {
   let stats = null;
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
   let drive = null;
+  let raceResults = null;
+  const raceEnded = () => RACE && !!drive?.race.byId[PLAYER_CAR].finished;
   let frameStepForTest = null, frameStepAt = 0; // 숫자 하나 또는 차례로 돌려 쓰는 목록 (검사 전용, 2-2d P3 불규칙 프레임)
   let virtualNow = 0;
   let paused = false;
@@ -202,6 +205,7 @@ export async function startView3d() {
       // 그리기 호출·메모리는 마지막으로 그린 프레임 값을 바로 읽는다 (진단 글자용 stats 는 0.25초마다라, 시점 전환 직후 검사에서 이전 시점 값이 남을 수 있었다)
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
+      raceResult: raceResults?.snapshot() ?? null,
       perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfRec.started, skipped: perfRec.skipped } : null },
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
@@ -317,8 +321,8 @@ export async function startView3d() {
   }
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
   // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
-  function togglePause() { if (!portrait && !inputBlocked()) setPaused(!paused); }
-  function requestRecover() { if (!paused && !portrait && !inputBlocked()) drive.requestRecover(); }
+  function togglePause() { if (!raceEnded() && !portrait && !inputBlocked()) setPaused(!paused); }
+  function requestRecover() { if (!raceEnded() && !paused && !portrait && !inputBlocked()) drive.requestRecover(); }
   // 시점 전환 (3D-3a): T-Cam ↔ 콕핏. 그리기만 바뀐다 — 주행 고리·입력·정지 상태는 건드리지 않는다.
   // 다른 확인용 카메라(전체 등)에서 누르면 기본 시점 T-Cam 으로 돌아온다. 안내창(화면 손실 등) 중에는 받지 않는다
   function toggleOnboard() {
@@ -459,6 +463,7 @@ export async function startView3d() {
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
+    if (RACE) raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll });
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
@@ -507,8 +512,9 @@ export async function startView3d() {
     last = now;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
-      const active = !paused && !portrait && !inputBlocked();
-      stepsTotal += drive.frame(virtualNow, active);
+      const active = !raceEnded() && !paused && !portrait && !inputBlocked();
+      stepsTotal += drive.frame(virtualNow, active, RACE);
+      if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
       if (perfRec) {
         if (!perfRec.started && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) perfRec.start(now); // 차가 움직이기 시작한 프레임 시각부터
         perfRec.setExcluded(now, !active); // 상태 알림을 놓친 경로가 있어도 프레임마다 맞춘다 (바뀐 경우만 처리)

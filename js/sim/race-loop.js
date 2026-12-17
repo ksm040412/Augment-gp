@@ -61,6 +61,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       else q.curRoll += rolled(q.prev, q.cur);
     }
   }
+  const stepUntilFinish = (tick) => { if (!entry.finished) onStep(tick); };
   const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; q.prevRoll = q.curRoll; } };
 
   return {
@@ -80,9 +81,9 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },
     clearPending() { pendingRecover = false; },
     get pendingRecover() { return pendingRecover; },
-    frame(now, active) {
+    frame(now, active, stopAtFinish = false) {
       if (!active) freeze(); // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
-      return timer.frame(now, active, onStep);
+      return timer.frame(now, active, stopAtFinish ? stepUntilFinish : onStep);
     },
     hide() { timer.hide(); freeze(); },
     show() { timer.show(); freeze(); },

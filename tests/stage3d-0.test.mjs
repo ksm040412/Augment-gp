@@ -90,9 +90,9 @@ test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (장
   assert.deepEqual(scenes.filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/params.js', 'js/sim/track.js']);
   // 3D-2 두 번째 작업: 화면 흐름(view3d)은 주행 모드용으로 2D 단독 주행과 같은 세션 계산(drive-loop → session)을 읽는다.
   // 2-2c: 8대 경기 모드(?view=3d&race=1)용으로 2D 경기와 같은 경기 계산(race-loop → race·drivers·ai, 팀 계수 teams)도 읽는다.
-  // 화면 흐름이 읽는 계산 파일 = 두 고리가 읽는 파일 + 경기 설정(teams)뿐이다 (그 밖의 계산 파일을 따로 읽지 않는다)
+  // 화면 흐름 = 두 고리 + 경기 설정(teams) + 2-4 결과 확정(race-results)뿐이다. 장면에는 여전히 연결하지 않는다.
   const sim = staticClosure('js/ui/view3d.js').filter((f) => f.startsWith('js/sim/')).sort();
-  const loops = [...new Set(staticClosure('js/sim/drive-loop.js').concat(staticClosure('js/sim/race-loop.js'), staticClosure('js/sim/teams.js')))].filter((f) => f.startsWith('js/sim/')).sort();
+  const loops = [...new Set(staticClosure('js/sim/drive-loop.js').concat(staticClosure('js/sim/race-loop.js'), staticClosure('js/sim/teams.js'), staticClosure('js/sim/race-results.js')))].filter((f) => f.startsWith('js/sim/')).sort();
   assert.deepEqual(sim, loops);
   assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/tap-latch.js', 'js/sim/track.js', 'js/sim/tuning.js']); // v0.2.47: 짧은 조향 탭 보존(tap-latch, 순수)
   assert.ok(sim.includes('js/sim/race-loop.js') && sim.includes('js/sim/race.js') && sim.includes('js/sim/ai.js'));
