@@ -53,6 +53,16 @@ function verify(frame,live=null) {
   }
 }
 async function checkBox(p) {
+  const painted = await p.locator(MAP).evaluate(n=>[...n.querySelectorAll('.race-minimap__rival')].map(group=>{
+    const dot=group.querySelector('circle');
+    const style=getComputedStyle(dot);
+    const diameter=2*dot.r.baseVal.value+parseFloat(style.strokeWidth);
+    return {diameter, screenWidth:diameter*dot.getScreenCTM().a, label:group.querySelector('title')?.textContent,
+      paintedText:!!group.querySelector('text'), fill:style.fill};
+  }));
+  assert.equal(painted.length,7);
+  assert.equal(new Set(painted.map(q=>q.fill)).size,7);
+  assert.ok(painted.every(q=>closeEnough(q.diameter,5.8) && q.screenWidth>=2.9 && q.label && !q.paintedText),JSON.stringify(painted));
   const map=await p.locator(MAP).boundingBox();
   assert.ok(map && map.width>=80,map && JSON.stringify(map));
   const boxes=await Promise.all(['#view3d-lights','#view3d-drive','#pads .cluster.left'].map(sel=>p.locator(sel).boundingBox()));

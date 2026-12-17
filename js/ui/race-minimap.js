@@ -48,7 +48,7 @@ export function createRaceMinimap(track, race) {
   header.textContent = track.name;
 
   const map = svg('svg', { viewBox: `0 0 ${geometry.width} ${geometry.height}`, role: 'img',
-    'aria-label': `${track.name} 미니맵. 청록 화살표는 내 차, A부터 G는 AI 팀, 격자선은 출발·결승선.` });
+    'aria-label': `${track.name} 미니맵. 청록 화살표는 내 차, 색 점은 AI 팀, 격자선은 출발·결승선.` });
   const checker = 'minimap-finish-checker';
   map.append(
     svg('defs', {}, svg('pattern', { id: checker, width: 3.2, height: 3.2, patternUnits: 'userSpaceOnUse' },
@@ -87,10 +87,8 @@ export function createRaceMinimap(track, race) {
     if (car.isPlayer) {
       group.append(svg('path', { d: 'M8 0L-5 -4.8L-2 0L-5 4.8Z', fill: LIVERIES.teal.slots.body }, svg('title', {}, '내 차')));
     } else {
-      const text = team.name.slice(-1);
-      const light = ['car-2', 'car-3', 'car-7'].includes(car.id);
-      group.append(svg('circle', { r: 5.35, fill: RIVAL_LIVERIES[car.id].slots.body }),
-        svg('text', { y: 2.65, fill: light ? '#111A29' : '#FFFFFF' }, text),
+      // r=2.55와 CSS 테두리 0.7을 합쳐 실제 그려지는 지름은 5.8 SVG 단위다.
+      group.append(svg('circle', { r: 2.55, fill: RIVAL_LIVERIES[car.id].slots.body }),
         svg('title', {}, team.name));
     }
     map.append(group);

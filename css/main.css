@@ -240,8 +240,8 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 .race-minimap__track, .race-minimap__track-edge { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .race-minimap__track { stroke: #d9e3ec; stroke-width: 3.6; }
 .race-minimap__track-edge { stroke: #526479; stroke-width: 6; }
-.race-minimap__rival circle, .race-minimap__player path { stroke: #101b2c; stroke-width: 1.2; stroke-linejoin: round; }
-.race-minimap__rival text { text-anchor: middle; font: 800 7.6px system-ui, sans-serif; }
+.race-minimap__rival circle { stroke: #101b2c; stroke-width: 0.7; }
+.race-minimap__player path { stroke: #101b2c; stroke-width: 1.2; stroke-linejoin: round; }
 .race-minimap__rival[data-finished] { opacity: 0.68; }
 
 /* 2-4 경기 결과. 주행 중에는 결과 버튼과 창 모두 그리지 않는다. */
