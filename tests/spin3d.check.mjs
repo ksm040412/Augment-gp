@@ -14,7 +14,7 @@ import { goTickOf } from '../js/sim/race.js';
 import { carAhead, CONTACT } from '../js/sim/contact.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
 import { TCAM } from '../js/render/3d/tcam.js';
-import { racePaces } from '../js/ui/race-setup.js';
+import { raceGridSettings, racePaces, raceStyles } from '../js/ui/race-setup.js';
 import { createTestDriver } from './helpers/driver.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -27,7 +27,7 @@ const TOL = 1e-6; // Node·Chromium Math.atan2·sin 1ulp 차이 (2-2a 와 같은
 
 // 화면 없는 같은 경기: 입력 목록 AUTO, 순번별 8대 위치·진행 거리·각속도 = EXPECT, 내 차 스핀 시작·끝 = SPIN
 const { AUTO, EXPECT, SPIN, END } = (() => {
-  const L = createRaceLoop(track, { paces: PACES });
+  const L = createRaceLoop(track, { paces: PACES, styles: raceStyles(), order: raceGridSettings().order });
   const drive = createTestDriver(track, P);
   const auto = [], expect = new Map();
   let spin = null, end = null;

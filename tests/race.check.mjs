@@ -8,10 +8,11 @@ import { buildTrack } from '../js/sim/track.js';
 import { createRace, stepRace, setDriver, goTickOf } from '../js/sim/race.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
-import { parseRaceSetup, racePaces, raceStyles } from '../js/ui/race-setup.js';
+import { parseRaceSetup, raceGridSettings, racePaces, raceStyles } from '../js/ui/race-setup.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const VERSION = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
+const ORDER = raceGridSettings().order;
 const GO = 360; // js/sim/race.js goTickOf() (제안값: 6.0초)
 if (goTickOf() !== GO) throw new Error(`출발 순번 ${goTickOf()} ≠ ${GO}`);
 const results = [];
@@ -23,7 +24,7 @@ const results = [];
 const START_WINDOW = 25; // 출발 뒤 이 순번까지만 비교 (모든 경우 가속을 떼기 전, 제안)
 const EXPECT_D = (() => {
   const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
-  const r = createRace(track);
+  const r = createRace(track, { order: ORDER });
   const h = createHumanDriver('car-0');
   setDriver(r, 'car-0', h);
   const m = new Map();
@@ -42,7 +43,7 @@ const sameAi = (got, want) => {
 const AI_TICKS = GO + 600;
 const EXPECT_AI = (() => {
   const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url), 'utf8')).tracks['harbor-ring']);
-  const r = createRace(track);
+  const r = createRace(track, { order: ORDER });
   const paces = racePaces(parseRaceSetup(new URLSearchParams('')));
   const styles = raceStyles();
   for (const c of r.cars) if (!c.isPlayer) setDriver(r, c.id, createAiDriver(c.id, track, { pace: paces[c.id], style: styles[c.id] }), { log: false });

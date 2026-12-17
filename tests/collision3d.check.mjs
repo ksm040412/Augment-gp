@@ -10,7 +10,7 @@ import { buildTrack } from '../js/sim/track.js';
 import { createRaceLoop } from '../js/sim/race-loop.js';
 import { goTickOf } from '../js/sim/race.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
-import { racePaces } from '../js/ui/race-setup.js';
+import { raceGridSettings, racePaces, raceStyles } from '../js/ui/race-setup.js';
 import { createTestDriver } from './helpers/driver.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -23,7 +23,7 @@ const RECOVER_AT = GO + 60 * 30;
 const TICKS = GO + 60 * 40;
 // 화면 없는 같은 경기 (입력 목록 AUTO, 순번별 8대 위치·진행 거리·접촉 시작 수·내 차 고스트 = EXPECT)
 const { AUTO, EXPECT, GHOST } = (() => {
-  const L = createRaceLoop(track, { paces: PACES });
+  const L = createRaceLoop(track, { paces: PACES, styles: raceStyles(), order: raceGridSettings().order });
   const drive = createTestDriver(track, P);
   const auto = [], expect = new Map();
   let ghost = null;

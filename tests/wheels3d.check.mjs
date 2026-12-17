@@ -11,7 +11,7 @@ import { createRaceLoop } from '../js/sim/race-loop.js';
 import { createDriveLoop } from '../js/sim/drive-loop.js';
 import { goTickOf } from '../js/sim/race.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
-import { racePaces } from '../js/ui/race-setup.js';
+import { raceGridSettings, racePaces, raceStyles } from '../js/ui/race-setup.js';
 import { WHEEL_SPIN, steerAngle } from '../js/render/3d/car-wheels.js';
 import { CAR_DIM } from '../js/render/3d/car-model.js';
 import { createTestDriver } from './helpers/driver.mjs';
@@ -26,7 +26,7 @@ const RF = CAR_DIM.wheelFront.radius;
 const TICKS = GO + 60 * 25;
 // 화면 없는 같은 경기 (race3d.check.mjs 와 같은 방법): 입력 목록 AUTO, 순번별 8대 위치·굴린 거리(prev, cur)
 const { AUTO, EXPECT } = (() => {
-  const L = createRaceLoop(track, { paces: PACES });
+  const L = createRaceLoop(track, { paces: PACES, styles: raceStyles(), order: raceGridSettings().order });
   const drive = createTestDriver(track, P);
   const auto = [], expect = new Map();
   L.frame(0, true);

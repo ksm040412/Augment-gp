@@ -1,7 +1,18 @@
 // 첫 진입 파일. 주소에 따라 어느 화면을 불러올지만 정한다.
 // - 기본 / ?solo=1 / ?check=input → 기존 2D 화면(main.js). 3D 파일은 내려받지 않는다.
 // - ?view=3d → 3D-0 호환성 시험 화면 (PRD 14쪽). 기존 경기 계산과 연결하지 않는다.
-const VIEW = new URLSearchParams(location.search).get('view');
+const params = new URLSearchParams(location.search);
+const VIEW = params.get('view');
+
+// 실제 3D 경기에서 돌아올 때만 시즌과 경기 설정을 보존한다. 화면 옵션은 들고 가지 않는다.
+// 3D 모듈 자체가 로드되지 않아도 같은 주소를 쓸 수 있도록 이곳에서 정한다.
+function backTo2dHref() {
+  if (params.get('race') !== '1' || params.get('scene') === 'straight') return './';
+  const query = new URLSearchParams();
+  for (const key of ['seasonSeed', 'round', 'diff']) if (params.has(key)) query.set(key, params.get(key));
+  const search = query.toString();
+  return search ? `./?${search}` : './';
+}
 
 // 모듈 파일을 못 받았을 때 빈 화면으로 두지 않는다.
 // 3D 시험 화면이면 '2D 화면으로'(주소에서 ?view=3d 를 뺀 같은 하위 경로)와 '다시 시도'를 함께 보여 준다.
@@ -18,7 +29,7 @@ function showLoadError(what, err, { to2d = false } = {}) {
   if (to2d) {
     const back = document.createElement('a');
     back.className = 'btn';
-    back.href = './';
+    back.href = backTo2dHref();
     back.textContent = '← 2D 화면으로';
     row.append(back);
   }
@@ -34,7 +45,7 @@ function showLoadError(what, err, { to2d = false } = {}) {
 
 if (VIEW === '3d') {
   import('./ui/view3d.js')
-    .then((m) => m.startView3d())
+    .then((m) => m.startView3d({ backTo2d: backTo2dHref() }))
     .catch((e) => showLoadError('3D 시험 화면', e, { to2d: true }));
 } else {
   import('./main.js').catch((e) => showLoadError('게임', e));

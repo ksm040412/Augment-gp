@@ -16,7 +16,7 @@ import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { createRaceResultsView } from './race-results.js';
-import { parseRaceSetup, racePaces, raceStyles, setupLine } from './race-setup.js';
+import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
 import { bindTapButton } from '../input/tap-button.js';
@@ -38,6 +38,7 @@ const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : RACE ? VIEW3D_RACE_LABEL : D
 // 2-2c 경기 설정: 2D 경기(js/main.js)와 같은 읽기·같은 계수 (팀 계수 변경 없음)
 const RACE_SETUP = RACE ? parseRaceSetup(PARAMS) : null;
 const RACE_PACES = RACE ? racePaces(RACE_SETUP) : null;
+const RACE_GRID = RACE ? raceGridSettings(PARAMS) : null;
 const PLAYER_CAR = 'car-0';     // js/main.js 와 같은 플레이어 차량 ID
 // 3D-4 성능 검증 (PRD 14·15쪽, 주소로만 켠다. 기본 화면은 그대로):
 // &mock=8 = 모형 차를 더해 8대 예비 측정(실제 주행에서만, 그림만) · &perf=1 = 주행 시작 뒤 60초 FPS 기록·판정 · &dpr=1|1.5|2 = 해상도 상한(저사양 시험)
@@ -80,13 +81,13 @@ function probeWebGL() {
   return out;
 }
 
-export async function startView3d() {
+export async function startView3d({ backTo2d = './' } = {}) {
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
-  const back = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
+  const back = el('a', { className: 'btn', href: backTo2d, textContent: '← 2D 화면으로' });
   back.setAttribute('aria-label', '2D 화면으로');
   // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
   const infoBody = el('pre', { id: 'view3d-info-body' });
@@ -107,7 +108,7 @@ export async function startView3d() {
   const msgTitle = el('p', { className: 'title' });
   const msgBody = el('p');
   const msgDetail = el('p', { className: 'detail' });
-  const msgBack = el('a', { className: 'btn', href: './', textContent: '← 2D 화면으로' });
+  const msgBack = el('a', { className: 'btn', href: backTo2d, textContent: '← 2D 화면으로' });
   const retry = el('button', { type: 'button', textContent: '다시 시도' });
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
@@ -458,7 +459,7 @@ export async function startView3d() {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if (DRIVE) {
-    drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles() }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order }) : createDriveLoop(track, { carId: PLAYER_CAR });
     ({ lerpPose } = await import('../render/3d/tcam.js'));
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
