@@ -22,11 +22,11 @@ const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const DIFFS = ['easy', 'normal', 'hard'];
 
 // 같은 출발 칸에서 AI 단독 3랩: 랩 시간, 복구, 잔디, 최고 속력
-function soloLaps(pace, laps = 3) {
+function soloLaps(pace, laps = 3, freedom = 1) {
   const s = createSession(track, { start: gridSlotStart(track, 1) });
   let grass = 0, vMax = 0;
   for (let t = 1; s.lap < laps && t < 60 * 60 * 5; t++) {
-    stepSession(s, makeInputFrame({ carId: PLAYER_ID, tick: t, seq: t, ...aiDecide(track, DEFAULT_CAR, sessionView(s), AI_BASIC, pace) }));
+    stepSession(s, makeInputFrame({ carId: PLAYER_ID, tick: t, seq: t, ...aiDecide(track, DEFAULT_CAR, sessionView(s), AI_BASIC, pace, null, 0, Infinity, freedom) }));
     if (s.surface === 'grass') grass++;
     vMax = Math.max(vMax, Math.hypot(s.car.vx, s.car.vy));
   }
@@ -76,7 +76,9 @@ test('[2-2b] 계수가 클수록 랩이 빠르다(0.8216~1.03 단조), 계수 1 
     assert.ok(res[i].lapTimes[2] < res[i - 1].lapTimes[2] - 0.1, `계수 ${res[i].p} 랩 ${res[i].lapTimes[2]} < ${res[i - 1].p} 랩 ${res[i - 1].lapTimes[2]}`);
   }
   const one = res.find((r) => r.p === 1);
-  assert.ok(Math.abs(one.lapTimes[2] - 38.47) < 0.05, `계수 1 랩 ${one.lapTimes[2]}`);
+  const center = soloLaps(1, 3, 0);
+  assert.ok(Math.abs(center.lapTimes[2] - 38.47) < 0.05, `기존 중심선 계수 1 랩 ${center.lapTimes[2]}`);
+  assert.ok(Math.abs(one.lapTimes[2] - 37.05) < 0.05, `계수 1 랩 ${one.lapTimes[2]}`);
 });
 
 test('[2-2b] 실제 속도는 차 물리 한계 안: 계수 1.03 이어도 최고 속력 ≤ 차 vmax, 차 수치는 바뀌지 않음', () => {
