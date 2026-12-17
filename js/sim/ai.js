@@ -238,7 +238,7 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, lin
   const u = Math.max(0, v.forward); // 앞 방향 속도
   const ahead = cfg.lookBase + cfg.lookPerSpeed * u;
   // 1) 조향: 앞쪽 목표 라인 위 목표점(앞 8m + 속도 × 0.35)
-  const free = freedom > 0 && !lead && line === 0 && maxSpeed === Infinity && !v.yaw;
+  const free = freedom > 0 && line === 0 && maxSpeed === Infinity && !v.yaw;
   const weight = free && Math.abs(v.lateral) < poseAt(track, v.s).halfWidth - CAR_SIZE.width / 2
     ? freedom * clamp((u - 10) / 12, 0, 1) : 0;
   const profile = weight ? racingProfile(track, P, cfg, pace) : null;
@@ -262,24 +262,33 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, lin
   }
   // 2) 속도: 앞으로 만날 굽은 곳에서 낼 수 있는 속도와 제동 거리로 지금 낼 목표 속도를 정한다
   const brake = P.brakeDecel * cfg.brakeMargin;
-  if (profile && weight === 1) {
+  // 앞차의 안전 상한은 두 경로에 공통이다. 감지 여부로 조향을 바꾸지 않는다.
+  // 가까운 차나 급감속이 필요한 차는 경로 혼합과 무관하게 먼저 제동한다.
+  let cap = maxSpeed;
+  if (lead) {
+    const room = lead.space - cfg.followSpace;
+    cap = Math.min(cap, room > 0 ? Math.sqrt(lead.speed ** 2 + 2 * brake * room) : Math.max(0, lead.speed - cfg.brakeBand));
+  }
+  if (u > cap + cfg.brakeBand) return { steer, throttle: 0, brake: 1 };
+
+  // 뒤차가 30m 경계를 지날 때에도 페달을 잇는다.
+  // 혼잡 구간은 기존 속도 계획을 지키고, 복귀 마지막 1/4에서 두 계획을 전환한다.
+  // 제동은 음수로 합쳐 두 페달이 동시에 눌리지 않게 한다.
+  const share = clamp((weight - 0.75) * 4, 0, 1);
+  let pedal = 0;
+  if (share < 1) {
+    const target = freeTarget(track, P, v, u, cfg, pace, line);
+    pedal = (1 - share) * (u > target + cfg.brakeBand ? -1 : u < target ? 1 : 0);
+  }
+  if (share > 0) {
     const here = sample(track, profile.speed, v.s);
     const soon = sample(track, profile.speed, v.s + u * 0.15);
     // 0.15초 뒤 속도 한계의 기울기를 미리 따라가고 현재 오차를 보정한다.
     const demand = (soon - here) / 0.15 + (here - u) * 6;
     const available = P.engineAccel * Math.max(0.01, 1 - (u / P.vmax) ** 2);
-    if (demand < -0.5) return { steer, throttle: 0, brake: clamp(-demand / P.brakeDecel, 0, 1) };
-    return { steer, throttle: clamp(demand / available, 0, 1), brake: 0 };
+    pedal += share * (demand < -0.5 ? Math.max(-1, demand / P.brakeDecel) : clamp(demand / available, 0, 1));
   }
-  let target = Math.min(maxSpeed, freeTarget(track, P, v, u, cfg, pace, line));
-  // 3) 2-3a 최소 앞차 감속: 앞차 뒤 followSpace 에서 앞차 속도로 맞출 수 있는 속도를 넘지 않는다 (팀 계수와 상관없이 같은 규칙)
-  if (lead) {
-    const room = lead.space - cfg.followSpace;
-    target = Math.min(target, room > 0 ? Math.sqrt(lead.speed * lead.speed + 2 * brake * room) : Math.max(0, lead.speed - cfg.brakeBand));
-  }
-  if (u > target + cfg.brakeBand) return { steer, throttle: 0, brake: 1 };
-  if (u < target) return { steer, throttle: 1, brake: 0 };
-  return { steer, throttle: 0, brake: 0 };
+  return { steer, throttle: u < cap ? Math.max(0, pedal) : 0, brake: Math.max(0, -pedal) };
 }
 
 // 앞차를 생각하지 않고 낼 목표 속도 (순수). 목표 라인이 옆으로 비켜 있으면 그 라인의 굽은 정도(반지름 = 중심선 반지름 − 옆 거리)로 잰다
@@ -726,7 +735,9 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, ahead, pending.lane, cap) });
       }
       // 주변 차의 옆 위치와 무관하게 앞 50m, 뒤 10m 안은 기존 추월·양보가 전담한다.
-      let freedom = !near && pending.mode === 'line' ? Math.min(1, blend + DT) : 0;
+      let freedom = pending.mode === 'line' && !pending.wait && !pending.tuck ? Math.min(1, blend + DT) : 0;
+      // 주변 목록 없이 앞차 요약만 받은 경우에도 가까운 차의 공간을 지킨다.
+      if (!traffic && near) freedom = Math.min(freedom, clamp((near.space + CAR_SIZE.length - 50) / 50, 0, 1));
       if (traffic) for (const c of traffic) {
         const room = c.ds < 0 ? (-c.ds - 10) / 20 : (c.ds - 50) / 50;
         freedom = Math.min(freedom, clamp(room, 0, 1));
