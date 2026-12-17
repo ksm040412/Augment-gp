@@ -17,6 +17,7 @@ function monitor(race, cars) {
   const order = new Map();
   let swaps = 0;
   let train = 0, longest = 0, parallel = 0, attempts = 0, passed = 0, grass = 0, stops = 0;
+  let cornerAttempts = 0, cornerPassed = 0;
   const included = new Set(cars.map(c => c.id));
   function observe() {
     let together = false;
@@ -31,11 +32,13 @@ function monitor(race, cars) {
       const ahead = other => deltaS(track, s.s, other.session.s);
       if (h.pass) {
         const other = race.byId[h.pass];
-        if (!other.finished && ahead(other) < -7) { passed++; h.pass = null; }
+        if (!other.finished && ahead(other) < -7) { passed++; if (h.corner) cornerPassed++; h.pass = null; }
         else if (plan.target !== h.pass || plan.mode !== 'pass') h.pass = null;
       }
       if (!h.pass && included.has(plan.target) && plan.mode === 'pass' && !plan.dodge && !plan.crawl && ahead(race.byId[plan.target]) > 0) {
         attempts++;
+        h.corner = !!plan.exit;
+        if (h.corner) cornerAttempts++;
         h.pass = plan.target;
       }
       let front = -1, nearest = Math.min(40, speed);
@@ -62,7 +65,7 @@ function monitor(race, cars) {
   function report() {
     const sum = fn => cars.reduce((n,c) => n + fn(c), 0);
     const laps = cars.flatMap(c => c.session.lapTimes.slice(1));
-    return { n: cars.length, train: seconds(train), longest: seconds(longest), attempts, passed,
+    return { n: cars.length, train: seconds(train), longest: seconds(longest), attempts, passed, cornerAttempts, cornerPassed,
       swaps, parallel: seconds(parallel), contacts: race.contact.log.filter(e => e.type === 'start' && included.has(e.a) && included.has(e.b)).length, spins: sum(c => c.spin.count),
       stops, grass, recoveries: sum(c => c.session.recoveries), finished: cars.filter(c => c.finished).length,
       lap: +(laps.reduce((a,b) => a + b, 0) / laps.length).toFixed(3) };
@@ -70,8 +73,10 @@ function monitor(race, cars) {
   return { observe, report };
 }
 
-for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
-  const race = createRace(track, { seed: 1 });
+const cases = [[1, 'normal'], [3, 'hard']];
+if (process.argv.includes('--mixed')) cases.push([1, 'normal', [...'5472163'].map(i => 'car-' + i)]);
+for (const [round, diff, order] of cases) {
+  const race = createRace(track, { seed: 1, order });
   const cars = race.cars;
   for (const c of cars) {
     const team = teamOf(c.id);
@@ -85,5 +90,5 @@ for (const [round, diff] of [[1, 'normal'], [3, 'hard']]) {
     all.observe();
     rivals.observe();
   }
-  console.log({ round, diff, all: all.report(), rivals: rivals.report() });
+  console.log({ round, diff, order, all: all.report(), rivals: rivals.report() });
 }
