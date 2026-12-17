@@ -103,10 +103,10 @@ test('[v0.2.47] 화면 연결: 2D·3D 가 조향 눌림(steerHeld)을 넘기고,
   const v = read('js/ui/view3d.js'), m = read('js/main.js');
   assert.match(v, /drive\.setInput\(\{ \.\.\.input, steerHeld: /);
   assert.match(v, /drive\.clearPending\(\);\s*drive\.clearTap\(\);/);
-  assert.match(v, /ev\.type === 'cancel' \|\| ev\.type === 'sync'\) drive\.clearTap\(\)/);
+  assert.match(v, /\(ev\.type === 'cancel' \|\| ev\.type === 'sync'\) && \(ev\.control === 'left' \|\| ev\.control === 'right'\)\) drive\.clearTap\(\)/); // v0.2.49: 조향 손가락 취소만
   assert.match(m, /tap\.set\(input\.steer, /);
   assert.match(m, /pendingRecover = false;\s*tap\.clear\(\);/);
-  assert.match(m, /ev\.type === 'cancel' \|\| ev\.type === 'sync'\) tap\.clear\(\)/);
+  assert.match(m, /\(ev\.type === 'cancel' \|\| ev\.type === 'sync'\) && \(ev\.control === 'left' \|\| ev\.control === 'right'\)\) tap\.clear\(\)/); // v0.2.49: 조향 손가락 취소만
   assert.match(m, /steer: tap\.take\(input\.steer\)/);
 });
 

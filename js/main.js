@@ -283,7 +283,8 @@ async function loadTrack() {
 blockPageGestures();
 // 터치 해제 안전망이 지운 손가락('sync')은 입력 확인 화면에서 취소와 같이 본다 (정상 해제가 아니므로)
 touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => {
-  if (ev.type === 'cancel' || ev.type === 'sync') tap.clear(); // 취소·해제 안전망으로 지운 손가락은 정상 탭이 아니다 (v0.2.47)
+  // 취소·해제 안전망으로 지운 조향 손가락은 정상 탭이 아니다 (v0.2.47). 페달(가속·제동) 취소는 이미 정상으로 뗀 조향 탭을 지우지 않는다 (v0.2.49 독립 검토 P3)
+  if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) tap.clear();
   touchTest.handle(ev.type === 'sync' ? { ...ev, type: 'cancel' } : ev);
 });
 bindKeyboard(keys, refreshInput, togglePause);

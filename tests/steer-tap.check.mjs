@@ -6,6 +6,7 @@
 //   탭마다 [누르는 중 실림 / 뗀 뒤 한 번 실림 / 누락 / 중복]으로 나눈다. 프레임 간격이 불규칙해 짧은 탭 도중 계산이 돌면 누르는 중에 이미 실린다
 //   (정상, 예전 판정은 이것을 실패로 셌다 = 검사 타이밍 문제). 누락(어느 계산에도 안 실림)·중복(누르는 중 실렸는데 뗀 뒤 또 실림)·반대 방향은 실패다.
 //   왼쪽+오른쪽 동시 입력(계산을 사이에 둔 경우, 뗀 순서 둘 다)·한쪽 유지·동시 입력 뒤 새 탭도 본다.
+// v0.2.49(독립 검토 P3): 조향 탭을 정상으로 뗀 뒤 다음 계산 전에 페달 손가락이 취소돼도 조향 탭은 지우지 않는다(조향 손가락 취소만 지움).
 // - 손가락 입력은 CDP 터치 이벤트. Chromium 결과는 iPhone·iPad 실기기 확인을 대신하지 않는다.
 // 실행: node tests/steer-tap.check.mjs
 import { createRequire } from 'node:module';
@@ -115,6 +116,24 @@ try {
       await t('touchEnd', [L]); const z = await frames(14);
       check(`${mode}: 왼쪽 유지 중 오른쪽 눌렀다 뗌 → 왼쪽 계속 실림, 오른쪽·추가 없음`, h.frame.steer === -1 && h.applied.left - a.applied.left >= 14 && z.applied.right === a.applied.right && z.used === a.used && z.frame.steer === 0,
         `유지 중 계산 ${h.frame.steer}, 실린 왼쪽 ${h.applied.left - a.applied.left}, 오른쪽 ${z.applied.right - a.applied.right}, 뗀 뒤 실은 탭 ${z.used - a.used}, 끝 ${z.frame.steer}`); }
+
+    // 5e) v0.2.49 (독립 검토 P3): 가속 유지 중 짧은 조향 탭을 정상으로 뗀 뒤, 다음 계산 전에 가속 손가락이 취소(pointercancel) → 조향 탭은 그대로 실림, 가속 0
+    { const list = [];
+      for (let i = 0; i < 5; i++) {
+        await t('touchStart', [T]); await frames(8);
+        const a = await st();
+        await t('touchStart', [T, L]); await wait(20); await t('touchEnd', [L]); await t('touchCancel', []); // 남은 가속 손가락만 취소
+        const b = await frames(14);
+        list.push({ ...classify(a, b, 'left'), thr: b.input.throttle, fthr: b.frame.throttle });
+      }
+      check(`${mode}: 가속 유지 중 조향 탭 정상 해제 → 가속 취소 → 조향 탭 한 번 실림·가속 0 (5번)`, list.every((x) => x.ok && x.thr === 0 && x.fthr === 0), `${tally(list)}, 가속 입력 ${list.map((x) => x.thr).join('')}`);
+      check(`${mode}: 재현 조건 성립 (가속 취소가 다음 계산 전에 온 탭이 있음)`, list.some((x) => x.kind === '뗀 뒤 한 번'), `뗀 뒤 한 번 ${list.filter((x) => x.kind === '뗀 뒤 한 번').length}/5`); }
+    // 5f) 가속 유지 중 조향을 누른 채 둘 다 취소 → 조향 탭으로 싣지 않음, 입력 0 (조향 자체 취소는 그대로 지움)
+    { await t('touchStart', [T]); await frames(8);
+      const a = await st();
+      await t('touchStart', [T, L]); await wait(20); await t('touchCancel', []);
+      const b = await frames(14);
+      check(`${mode}: 가속+조향 누른 채 전체 취소 → 뗀 뒤 실은 탭 없음, 입력 0`, b.used === a.used && b.input.steer === 0 && b.input.throttle === 0 && b.frame.steer === 0, `뗀 뒤 실은 탭 ${b.used - a.used}, 입력 ${b.input.steer}·${b.input.throttle}, 계산 ${b.frame.steer}`); }
 
     // 6) 느린 프레임 취소(touchcancel) → 싣지 않음
     s0 = await st();
