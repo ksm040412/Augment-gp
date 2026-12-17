@@ -176,7 +176,7 @@ export async function startView3d() {
       locked: !!drive.session.locked,
       race: RACE ? raceSnapshot() : null,
       dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, pos: dashPos.hidden ? null : dashPos.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
-      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, tapPending: drive.tapPending, tapUsed: drive.tapUsed, scriptLeft: drive.scriptLeft,
+      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, tapPending: drive.tapPending, tapUsed: drive.tapUsed, tapApplied: drive.tapApplied, scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
@@ -405,8 +405,9 @@ export async function startView3d() {
     bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
     window.addEventListener('resize', checkOrientation);
     bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
-    recoverBtn.addEventListener('click', requestRecover);
-    autoBtn.addEventListener('click', () => {
+    // 복구·자동 가속도 정지 버튼과 같은 방식 (가속을 누른 채 다른 손가락으로 눌러도 동작, v0.2.48 독립 검토 P2-1)
+    bindTapButton(recoverBtn, requestRecover);
+    bindTapButton(autoBtn, () => {
       autoAccel = !autoAccel;
       autoBtn.textContent = `자동 가속 ${autoAccel ? '켬' : '끔'}`;
       autoBtn.setAttribute('aria-pressed', String(autoAccel));

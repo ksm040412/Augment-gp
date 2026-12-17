@@ -109,3 +109,71 @@ test('[v0.2.47] 화면 연결: 2D·3D 가 조향 눌림(steerHeld)을 넘기고,
   assert.match(m, /ev\.type === 'cancel' \|\| ev\.type === 'sync'\) tap\.clear\(\)/);
   assert.match(m, /steer: tap\.take\(input\.steer\)/);
 });
+
+// ── v0.2.48 (독립 검토 P2-2): 왼쪽+오른쪽 동시 입력 상태는 계산마다 풀지 않고 조향을 모두 뗄 때 푼다 ──
+test('[v0.2.48] 검토 재현: 동시에 누른 사이 계산 한 번 → 두 버튼을 다음 계산 전에 차례로 뗌 → 추가 조향 없음 (왼쪽 먼저·오른쪽 먼저)', () => {
+  for (const [first, second, label] of [[-1, 1, '왼쪽 누름 → 오른쪽 겹침 → 왼쪽 먼저 뗌'], [1, -1, '오른쪽 누름 → 왼쪽 겹침 → 오른쪽 먼저 뗌']]) {
+    const t = createTapLatch();
+    t.set(first, true); // 첫 버튼
+    t.set(0, true); // 둘째 버튼도 눌림 (합 0)
+    assert.equal(t.take(0), 0, label + ': 동시 입력 중 계산');
+    t.set(second, true); // 첫 버튼을 먼저 뗌 → 잠깐 둘째 쪽만
+    t.set(0, false); // 둘째도 뗌 (다음 계산 전)
+    assert.equal(t.take(0), 0, label + ': 잠깐 남은 쪽을 탭으로 싣지 않음 (예전 결과 ' + second + ')');
+    assert.equal(t.used, 0);
+    assert.deepEqual(t.applied, { left: 0, right: 0 });
+  }
+});
+
+test('[v0.2.48] 동시 입력 중 계산이 여러 번 지나가도 같다, 그리고 모두 뗀 뒤 새 정상 탭은 다시 실린다', () => {
+  const t = createTapLatch();
+  t.set(-1, true); t.set(0, true);
+  for (let i = 0; i < 5; i++) assert.equal(t.take(0), 0);
+  t.set(1, true); t.set(0, false);
+  assert.equal(t.take(0), 0);
+  t.set(1, true); t.set(0, false); // 모두 뗀 뒤 새 짧은 탭 (계산 사이)
+  assert.equal(t.take(0), 1, '새 정상 탭');
+  assert.equal(t.take(0), 0, '한 번만');
+  t.set(-1, true); t.set(0, false);
+  assert.equal(t.take(0), -1, '반대쪽 새 탭도');
+  assert.equal(t.used, 2);
+});
+
+test('[v0.2.48] 한쪽을 계속 누른 채 다른 쪽을 눌렀다 떼면: 누르고 있는 쪽 실제 조향은 계속 실리고, 다 뗀 뒤 더 싣지 않음', () => {
+  const t = createTapLatch();
+  const steps = [];
+  t.set(-1, true); steps.push(t.take(-1)); // 왼쪽 계속
+  t.set(0, true); steps.push(t.take(0)); // 오른쪽 겹침 (합 0)
+  t.set(-1, true); steps.push(t.take(-1), t.take(-1)); // 오른쪽 뗌, 왼쪽은 계속 누름 → 실제 조향 −1
+  t.set(0, false); steps.push(t.take(0), t.take(0)); // 왼쪽 뗌
+  assert.deepEqual(steps, [-1, 0, -1, -1, 0, 0]);
+  assert.equal(t.used, 0);
+  assert.deepEqual(t.applied, { left: 3, right: 0 });
+});
+
+test('[v0.2.48] 한쪽 유지 중 겹친 다른 쪽을 계산 사이에 눌렀다 떼도 탭으로 싣지 않음 (누르고 있는 값 그대로)', () => {
+  const t = createTapLatch();
+  t.set(-1, true); assert.equal(t.take(-1), -1);
+  t.set(0, true); t.set(-1, true); // 오른쪽을 계산 사이에 눌렀다 뗌 (왼쪽 유지)
+  assert.equal(t.take(-1), -1, '왼쪽 유지');
+  t.set(0, false);
+  assert.equal(t.take(0), 0);
+  assert.equal(t.used, 0);
+});
+
+test('[v0.2.48] 길게 누르기와 짧은 탭의 실린 횟수 (applied): 길게 = 계산 수, 짧은 탭 = 1, 취소·초기화 = 0', () => {
+  const t = createTapLatch();
+  t.set(1, true); for (let i = 0; i < 4; i++) t.take(1); t.set(0, false); t.take(0);
+  assert.deepEqual(t.applied, { left: 0, right: 4 });
+  t.set(-1, true); t.set(0, false); t.take(0); t.take(0);
+  assert.deepEqual(t.applied, { left: 1, right: 4 });
+  t.set(-1, true); t.clear(); t.set(0, false); t.take(0);
+  assert.deepEqual(t.applied, { left: 1, right: 4 }, '취소');
+});
+
+test('[v0.2.48] 정지·취소(clear) 뒤에는 동시 입력 상태도 풀린다: 그 뒤 새 탭은 실린다', () => {
+  const t = createTapLatch();
+  t.set(-1, true); t.set(0, true); t.clear();
+  t.set(1, true); t.set(0, false);
+  assert.equal(t.take(0), 1);
+});

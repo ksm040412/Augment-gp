@@ -82,3 +82,14 @@ test('[v0.2.47] 2D·3D 화면 정지 버튼은 bindTapButton 을 쓴다 (click �
   }
   assert.doesNotMatch(read('js/input/tap-button.js'), /window|document\.|setTimeout/, '버튼 자기 이벤트만 쓴다');
 });
+
+test('[v0.2.48] 복구(2D·3D)·3D 자동 가속 버튼도 bindTapButton 을 쓴다 (가속을 누른 채 눌러도 동작, 독립 검토 P2-1)', () => {
+  for (const f of ['js/main.js', 'js/ui/view3d.js']) {
+    const src = read(f);
+    assert.match(src, /bindTapButton\(recoverBtn, requestRecover\)/, f);
+    assert.doesNotMatch(src, /recoverBtn\.addEventListener\('click'/, f);
+  }
+  const v = read('js/ui/view3d.js');
+  assert.match(v, /bindTapButton\(autoBtn, \(\) => \{\s*autoAccel = !autoAccel;/);
+  assert.doesNotMatch(v, /autoBtn\.addEventListener\('click'/);
+});

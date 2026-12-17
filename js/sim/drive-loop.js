@@ -63,6 +63,7 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     clearTap() { tap.clear(); },
     get tapPending() { return tap.pending; },
     get tapUsed() { return tap.used; }, // 검사용
+    get tapApplied() { return tap.applied; }, // 검사용 (v0.2.48): 계산에 실린 왼쪽·오른쪽 조향 횟수
     get input() { return { ...input }; },
     // 복구 요청 (일회성). 다음 계산에서 실행된다. 출발 잠금 중이면 받지 않는다
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },

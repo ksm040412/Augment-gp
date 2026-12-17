@@ -291,7 +291,7 @@ window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && isGameKey(e
 bindSafetyClear(clearAll, { onHidden: () => timer.hide(), onVisible: () => timer.show() });
 bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
 resetBtn.addEventListener('click', () => touchTest.reset());
-recoverBtn.addEventListener('click', requestRecover);
+bindTapButton(recoverBtn, requestRecover); // 가속을 누른 채 다른 손가락으로 눌러도 복구 (v0.2.48 독립 검토 P2-1)
 cameraBtn.addEventListener('click', toggleCamera);
 cameraPanelBtn.addEventListener('click', toggleCamera);
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && MODE === 'drive' && !e.repeat && isGameKey(e)) toggleCamera(); }); // 카메라 키 (제안)
@@ -412,7 +412,7 @@ requestAnimationFrame(frame);
 window.__agp = Object.freeze({
   snapshot: () => ({
     mode: MODE, version: VERSION, input: { ...input }, lastFrame, frameTicks: [...frameTicks],
-    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(), tapPending: tap.pending, tapUsed: tap.used,
+    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(), tapPending: tap.pending, tapUsed: tap.used, tapApplied: tap.applied,
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
     solo: SOLO,
