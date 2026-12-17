@@ -6,12 +6,13 @@
 // 출발 신호(2-1b)는 lightsAt·lockedAt. 체크포인트·랩·완주·순위(2-1c)는 raceStandings.
 // 기본 AI 운전자는 js/sim/ai.js(2-2a). 경기를 만들 때 운전자를 주지 않으면 테스트용 정지 운전자다.
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
-import { DEFAULT_CAR, CAR_SIZE } from './params.js';
+import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
 import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
+import { createOvertakeState, OVERTAKE_EPS, recordOvertakes } from './overtake.js';
 
 export const RACE_CARS = 8;
 export const PLAYER_ID = 'car-0';         // 단독 주행과 같은 ID (기존 입력 경로 유지)
@@ -101,6 +102,7 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
     controlLog: [],                         // 제어권 교체 기록 [{ tick, carId, from, to }]
     lights: startLights ? { ...lights } : null, // 출발 신호 설정 (없으면 즉시 주행)
     laps,                                   // 완주 랩 수
+    overtakes: createOvertakeState(cars.length), // 2-3b-3 동일 랩의 실제 추월과 확인 순번
     finishOrder: [],                        // 완주한 차 ID (완주 순서, 한 번 들어가면 바뀌지 않음)
     contacts: contacts !== false,           // 차량 간 충돌 사용 (2-3a)
   };
@@ -173,6 +175,15 @@ export function stepRace(race) {
   // 잠금 중이면 차가 움직이지 않으므로 충돌 계산도 없다. 접촉이 없는 차는 2-3a 이전과 같은 계산이다.
   const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k]); });
   if (race.contacts) resolveContacts(race, tick, moved);
+  // 정산에서 pending을 비우므로 위치 보정 여부, 실제 물리 이동과 복구 횟수를 미리 읽는다.
+  const passMotion = locked ? null : race.cars.map((c) => {
+    const s = c.session, p = s.pending;
+    if (c.finished || !p || p.touched || c.ghost || s.pushAhead > 0) return null;
+    const motion = deltaS(race.track, p.sPrev, p.sMove);
+    // 투영 위치가 실제 차량으로 한 틱 안에 갈 수 있는 범위를 벗어나면 불연속으로 취급(제안).
+    if (motion < -OVERTAKE_EPS || motion > s.params.vmax * DT * 1.5 + 0.25) return null;
+    return { motion, recoveries: s.recoveries };
+  });
   for (const c of race.cars) settleSession(c.session);
   // 다음 계산의 잠금 상태를 미리 맞춰 둔다 (화면·검사가 '지금 잠겨 있는지'를 바로 읽을 수 있게)
   const nextLocked = lockedAt(race, tick + 1);
@@ -180,6 +191,17 @@ export function stepRace(race) {
   race.tick = tick;
   recordFinishes(race, tick);
   if (race.contacts) { updateGhosts(race, tick); updateSpins(race, tick); } // 복구 고스트 시작·종료, 완주 차 접촉 정리 (2-3a), 스핀 회복 기록 (2-3a-2)
+  if (passMotion) {
+    const { checkpoints } = race.track;
+    recordOvertakes(race.overtakes, tick, race.cars.map((c, i) => {
+      const m = passMotion[i], s = c.session;
+      if (!m || !s.started || s.lastCp < 0 || c.finished || c.ghost || c.spin.active ||
+          s.pushAhead > 0 || s.recoveries !== m.recoveries) return null;
+      const gap = deltaS(race.track, checkpoints[s.lastCp], checkpoints[s.nextCp]);
+      if (s.dist - s.anchorDist >= gap) return null; // 건너뛴 체크포인트 앞의 상한을 추월로 세지 않는다
+      return { id: c.id, lap: s.lap, progress: validProgress(race, c), motion: m.motion };
+    }));
+  }
   return race;
 }
 

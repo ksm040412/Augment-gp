@@ -1,6 +1,6 @@
 // 화면에 표시하는 버전. 배포할 때마다 올린다 (두 기기에서 같은 버전인지 확인하는 용도).
-export const VERSION = '0.2.54';
-export const STAGE_LABEL = '2단계 · 2-3b-2d AI 운전자 성향';
+export const VERSION = '0.2.55';
+export const STAGE_LABEL = '2단계 · 2-3b-3 실제 추월 기록';
 export const INPUT_CHECK_LABEL = '0단계 · 입력 확인';
 export const VIEW3D_LABEL = '3D-0 호환성 시험';
 export const VIEW3D_TRACK_LABEL = '3D-2 하버 링 차량·T-Cam 시험';
