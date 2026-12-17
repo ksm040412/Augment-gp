@@ -71,3 +71,79 @@ test('2-3b-4 앞차 가속을 가정해도 이득이 남은 교차 추월만, �
   const same = car('front',12,1.5,v.forward);
   assert.ok(repeated(track,v,[same],'attack',same,20).every(p => p.mode !== 'pass'));
 });
+
+test('P3 직선 방어도 상대별 관찰과 성향 기준을 기다린다', () => {
+  for (const [course, side] of [[track,1],[mirror,-1]]) {
+    const v = state(course,650,65), rear = car('rear',-18,0,68);
+    for (const [style, entry] of [['attack',6],['balanced',6],[undefined,6],['reserved',11]]) {
+      const plans = repeated(course,v,[rear],style,null,entry);
+      assert.ok(plans.slice(0,-1).every(p => p.mode === 'line' && p.lane === 0));
+      const p = plans.at(-1);
+      assert.equal(p.mode, 'defend');
+      assert.deepEqual(p.tactic, { id: 'rear', lane: side * 1.5 });
+      assert.equal(p.modeTick, entry);
+      assert.equal(p.defendRetry, entry + 480);
+      assert.equal(p.defenseReady, undefined);
+    }
+    const marginal = car('rear',-18,0,66.2);
+    assert.equal(repeated(course,v,[marginal],'attack',null,6).at(-1).mode, 'defend');
+    assert.ok(repeated(course,v,[marginal],'reserved',null,20).every(p => p.mode !== 'defend'));
+  }
+});
+
+test('P3 직선과 조기 방어에 같은 144틱 실행 한도와 480틱 재시도 제한이 적용된다', () => {
+  const straight = state(track,650,65), approach = state(track,734,68);
+  const straightRear = car('rear',-18,0,68), approachRear = car('rear',-14,0,69.2);
+  for (const [v,rear,other,otherRear,early] of [
+    [straight,straightRear,approach,approachRear,false],[approach,approachRear,straight,straightRear,true],
+  ]) {
+    const active = repeated(track,v,[rear],'attack',null,6).at(-1);
+    assert.equal(active.mode, 'defend');
+    assert.equal(!!active.tactic.early, early);
+    const last = pick(track,v,[rear],'attack',null,active,149);
+    assert.equal(last.mode, 'defend');
+    assert.equal(last.tactic, active.tactic);
+    const expired = pick(track,v,[rear],'attack',null,last,150);
+    assert.equal(expired.mode, 'back');
+    assert.equal(expired.tactic, null);
+    assert.equal(expired.defendRetry, 486);
+    const returned = { ...BASE_PLAN, defendRetry: expired.defendRetry };
+    const cooling = repeated(track,other,[otherRear],'attack',null,21,returned,465).at(-1);
+    assert.equal(cooling.mode, 'line');
+    assert.equal(cooling.defenseReady, undefined);
+    const reopen = repeated(track,other,[otherRear],'attack',null,6,cooling,486);
+    assert.ok(reopen.slice(0,-1).every(p => p.mode === 'line'));
+    assert.equal(!!reopen.at(-1).tactic?.early, !early);
+    assert.equal(reopen.at(-1).defendRetry, 491 + 480);
+  }
+});
+
+test('P3 뒤차 교체·소실·옆차·막힌 줄에서는 남은 관찰을 넘기거나 새로 방어하지 않는다', () => {
+  const v = state(track,650,65), rear = car('rear',-18,0,68);
+  const nearly = repeated(track,v,[rear],'reserved',null,10).at(-1);
+  assert.deepEqual(nearly.defenseReady, { id:'rear', ticks:10 });
+  const replaced = pick(track,v,[{ ...rear, id:'other' }],'reserved',null,nearly,11);
+  assert.equal(replaced.mode, 'line');
+  assert.deepEqual(replaced.defenseReady, { id:'other', ticks:1 });
+  for (const traffic of [[], [car('rear',-4,0,69)], [{ ...rear, aligned:false }]]) {
+    const lost = pick(track,v,traffic,'reserved',null,nearly,11);
+    assert.equal(lost.defenseReady, undefined);
+    const reobserved = pick(track,v,[rear],'reserved',null,lost,12);
+    assert.notEqual(reobserved.mode, 'defend');
+    if (reobserved.mode === 'line') assert.deepEqual(reobserved.defenseReady, { id:'rear', ticks:1 });
+    else assert.equal(reobserved.defenseReady, undefined); // 옆차 양보에서 복귀를 마친 뒤에만 관찰한다.
+  }
+  const reset = pick(track,v,[rear],'reserved',null,BASE_PLAN,1);
+  assert.equal(reset.defenseReady.ticks, 1);
+  const side = car('side',1,3,65);
+  const lead = car('front',35,0,50);
+  for (const [traffic,front] of [[[rear,side],null],[[rear,lead],lead],[[car('rear',-18,3,68)],null]]) {
+    assert.ok(repeated(track,v,traffic,'reserved',front,20).every(p => p.mode !== 'defend'));
+  }
+  const active = repeated(track,v,[rear],'attack',null,6).at(-1);
+  for (const danger of [[rear,side],[car('rear',-AI_PASS.sideLen,0,68)],[]]) {
+    const aborted = pick(track,v,danger,'attack',null,active,7);
+    assert.equal(aborted.tactic, null);
+    assert.equal(aborted.defendRetry, active.defendRetry);
+  }
+});

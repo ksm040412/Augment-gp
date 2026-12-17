@@ -21,11 +21,14 @@ test('2-3b-2b 뒤에서 접근할 때만 제동 전에 안쪽 한 번 방어, �
   for (const [course, sign] of [[track, 1], [mirror, -1]]) {
     const v = state(650, 65, course);
     const rear = car(-18, 0, 68);
-    const d = decide(v, [rear], null, BASE_PLAN, 1, course);
-    assert.equal(d.mode, 'defend');
+    let d = BASE_PLAN;
+    for (let tick = 1; tick <= 6; tick++) {
+      d = decide(v, [rear], null, d, tick, course);
+      assert.equal(d.mode, tick < 6 ? 'line' : 'defend');
+    }
     assert.ok(Object.isFrozen(d.tactic) && Math.sign(d.lane) === sign);
     let p = d;
-    for (let tick = 2; tick <= 60; tick++) {
+    for (let tick = 7; tick <= 60; tick++) {
       p = decide(v, [car(-16, tick % 2 ? 0.4 : -0.4, 67)], null, p, tick, course);
       assert.equal(p.tactic.lane, d.tactic.lane);
       assert.ok(p.lane * sign > 0);
