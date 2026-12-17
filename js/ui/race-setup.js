@@ -3,6 +3,7 @@
 //   계수를 실제로 비교해 볼 수 있게 주소 뒤 &round=1~10, &diff=easy|normal|hard 로만 바꾼다.
 //   잘못된 값은 기본값으로 둔다(화면이 멈추지 않게).
 import { DIFFICULTY_PACE, DIFFICULTY_NAMES, SEASON_ROUNDS, TEAMS, aiPace } from '../sim/teams.js';
+import { createSeasonGrid, DEFAULT_SEASON_SEED } from '../sim/season-grid.js';
 
 export const RACE_SETUP_DEFAULT = Object.freeze({ round: 1, difficulty: 'normal' });
 
@@ -13,6 +14,14 @@ export function parseRaceSetup(params) {
   const d = get('diff');
   const difficulty = d !== null && Object.prototype.hasOwnProperty.call(DIFFICULTY_PACE, d) ? d : RACE_SETUP_DEFAULT.difficulty;
   return { round, difficulty };
+}
+
+// 시즌 시작/저장 화면이 생기기 전에는 주소의 같은 시즌 시드로 한 시즌 순서를 재현한다.
+// 경기 번호·난이도와는 관계가 없으며 경기용 고정 시드도 바꾸지 않는다.
+export function raceGridSettings(params) {
+  const raw = typeof params?.get === 'function' ? params.get('seasonSeed') : null;
+  const seasonSeed = typeof raw === 'string' && raw.length > 0 && raw.length <= 10 && !/[^0-9]/.test(raw) && +raw <= 0xffffffff ? +raw : DEFAULT_SEASON_SEED;
+  return Object.freeze({ seasonSeed, order: createSeasonGrid(seasonSeed) });
 }
 
 // 차량 ID → 속도 계수 (경기 시작 전 한 번 계산)

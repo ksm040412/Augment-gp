@@ -12,7 +12,7 @@ export const DIFFICULTY_PACE = Object.freeze({ easy: 0.95, normal: 1.00, hard: 1
 export const DIFFICULTY_NAMES = Object.freeze({ easy: '쉬움', normal: '보통', hard: '어려움' });
 export const SEASON_ROUNDS = 10;
 
-// 7개 가상 팀 (이름·배정은 제안: 실제 팀 이름 대신 자리표시 이름. 차량 ID 순서 = 출발 그리드 1~7번 칸)
+// 7개 가상 팀 (이름·배정은 제안: 실제 팀 이름 대신 자리표시 이름. 차량 ID는 출발 칸과 무관하게 그대로 유지)
 export const TEAMS = Object.freeze([
   { id: 'team-a', name: '팀 A', tier: 'top', carId: 'car-1', style: 'balanced' },
   { id: 'team-b', name: '팀 B', tier: 'top', carId: 'car-2', style: 'attack' },

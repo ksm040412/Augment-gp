@@ -117,8 +117,20 @@ const difficulties = ['easy', 'normal', 'hard'];
 // These are test orders only. The eighth slot remains the pace-1 player proxy.
 const orders = ['1234567', '7654321', '1324657', '3142657', '2416357', '5472163'];
 const selected = process.argv.find(a => a.startsWith('--cases='));
+const seasonArg = process.argv.find(a => a.startsWith('--season-seeds='));
+const standard = [1,2,3].flatMap(r => difficulties.map(d => [r,d,orders[0]]));
 let cases;
-if (selected) {
+if (seasonArg) {
+  if (selected || ['--matrix','--all-grids','--reverse','--mixed'].some(flag => cli.has(flag))) {
+    throw new Error('--season-seeds already runs the same nine round/difficulty combinations for each grid');
+  }
+  const seeds = seasonArg.slice('--season-seeds='.length).split(',');
+  if (seeds.some(s => !s.length || s.length > 10 || /[^0-9]/.test(s) || +s > 0xffffffff) || new Set(seeds.map(Number)).size !== seeds.length)
+    throw new Error('Provide distinct numeric 32-bit season seeds');
+  const { createSeasonGrid } = await sim('season-grid');
+  cases = [[null, orders[0]], ...seeds.map(s => [+s, createSeasonGrid(+s).map(id => id.slice(4)).join('')])]
+    .flatMap(([seed, key]) => standard.map(([round, diff]) => [round, diff, key, seed]));
+} else if (selected) {
   cases = selected.slice(8).split(',').map(value => {
     const [round, diff, key = orders[0]] = value.split(':');
     if (!['1','2','3'].includes(round) || !difficulties.includes(diff) ||
@@ -126,7 +138,7 @@ if (selected) {
     return [Number(round), diff, key];
   });
 } else if (cli.has('--matrix')) {
-  cases = [1,2,3].flatMap(r => difficulties.map(d => [r,d,orders[0]]));
+  cases = [...standard];
   cases.push(...orders.slice(1).flatMap(order => [[1,'normal',order],[3,'hard',order]]));
   // Optional stress run covers every round and difficulty, not just diagnostic slices.
   if (cli.has('--all-grids')) cases = orders.flatMap(order => [1,2,3].flatMap(r => difficulties.map(d => [r,d,order])));
@@ -135,7 +147,7 @@ if (selected) {
   if (cli.has('--reverse')) cases.push([1,'normal',orders[1]],[3,'hard',orders[1]]);
   if (cli.has('--mixed')) cases.push([1,'normal',orders.at(-1)]);
 }
-for (const [round, diff, key] of cases) {
+for (const [round, diff, key, seasonSeed] of cases) {
   const race = createRace(track, { seed: 1, order: toOrder(key) });
   const cars = race.cars;
   for (const c of cars) {
@@ -151,6 +163,6 @@ for (const [round, diff, key] of cases) {
     all.observe();
     rivals.observe();
   }
-  const result = { round, diff, order: key, all: all.report(), rivals: rivals.report() };
+  const result = { round, diff, order: key, ...(seasonArg ? { seasonSeed, grid: seasonSeed === null ? 'fixed' : 'seeded' } : {}), all: all.report(), rivals: rivals.report() };
   console.log(cli.has('--json') ? JSON.stringify(result) : result);
 }

@@ -18,7 +18,7 @@ import { createRace, stepRace, setDriver, lightsAt, raceStandings } from './sim/
 import { createRaceResultsView } from './ui/race-results.js';
 import { createHumanDriver } from './sim/drivers.js';
 import { createAiDriver } from './sim/ai.js';
-import { parseRaceSetup, racePaces, raceStyles, setupLine } from './ui/race-setup.js';
+import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './ui/race-setup.js';
 import { drawStartLights } from './render/start-lights.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
@@ -37,6 +37,7 @@ const PARAMS = new URLSearchParams(location.search);
 const MODE = PARAMS.get('check') === 'input' ? 'input' : 'drive';
 const SOLO = PARAMS.get('solo') === '1'; // 1단계 단독 주행 경로
 const RACE_SETUP = parseRaceSetup(PARAMS); // 2-2b 경기 번호·난이도 (기본 1전·보통, 주소 &round= &diff=)
+const RACE_GRID = MODE === 'drive' && !SOLO ? raceGridSettings(PARAMS) : null;
 const RACE_STYLES = raceStyles();
 const RACE_PACES = racePaces(RACE_SETUP);  // 차량 ID → AI 속도 계수 (경기 내내 고정)
 const RACE_SEED = 1;                     // 경기 시드 (제안: 지금은 고정. 시즌·저장은 5단계)
@@ -268,7 +269,7 @@ async function loadTrack() {
     if (SOLO) {
       session = createSession(track, { carId: PLAYER_CAR });
     } else {
-      race = createRace(track, { seed: RACE_SEED });
+      race = createRace(track, { seed: RACE_SEED, order: RACE_GRID.order });
       human = createHumanDriver(PLAYER_CAR);
       setDriver(race, PLAYER_CAR, human);
       // 2-2a: 경쟁 차량 7대 = 기본 AI (경기와 같은 차 수치로 판단, 입력 프레임으로만 운전)
