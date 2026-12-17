@@ -412,7 +412,7 @@ requestAnimationFrame(frame);
 window.__agp = Object.freeze({
   snapshot: () => ({
     mode: MODE, version: VERSION, input: { ...input }, lastFrame, frameTicks: [...frameTicks],
-    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(), tapPending: tap.pending, tapUsed: tap.used,
+    pointers: touch.count(), tick: clock.tick, touchDiag: touchBind.diag(), tapPending: tap.pending, tapUsed: tap.used, tapApplied: tap.applied,
     paused, portrait, testStep: touchTest.step, testReleased: touchTest.released,
     loaded: !!session, loadError, drive: session ? { ...sessionView(session), locked: session.locked, dist: session.dist, reverseHold: session.car.reverseHold } : null,
     solo: SOLO,
