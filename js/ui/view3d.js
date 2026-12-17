@@ -378,7 +378,7 @@ export async function startView3d() {
   }
   function setupDriveInput() {
     blockPageGestures();
-    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => { if (ev.type === 'cancel' || ev.type === 'sync') drive.clearTap(); }); // 취소·해제 안전망으로 지운 손가락은 정상 탭이 아니다 (v0.2.47)
+    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => { if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) drive.clearTap(); }); // 취소·해제 안전망으로 지운 조향 손가락은 정상 탭이 아니다 (v0.2.47). 페달 취소는 이미 뗀 조향 탭을 지우지 않는다 (v0.2.49 독립 검토 P3)
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
