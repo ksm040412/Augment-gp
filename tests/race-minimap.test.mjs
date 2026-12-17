@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { createRace } from '../js/sim/race.js';
 import { buildTrack, poseAt } from '../js/sim/track.js';
 import { createSeasonGrid } from '../js/sim/season-grid.js';
+import { teamOf } from '../js/sim/teams.js';
+import { RIVAL_LIVERIES } from '../js/render/3d/car-livery.js';
 import { buildMinimapGeometry, createRaceMinimap } from '../js/ui/race-minimap.js';
 
 const track = buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json', import.meta.url))).tracks['harbor-ring']);
@@ -52,7 +54,11 @@ test('같은 실제 위치의 8대 ID는 바뀌지 않고 플레이어를 위에
   assert.deepEqual(markers.map(n=>n.attrs.get('data-car-id')),race.cars.map(c=>c.id));
   for (const rival of markers.slice(0,7)) {
     assert.equal(rival.attrs.get('transform'),`translate(${g.x(p.x)} ${g.y(p.y)})`);
-    assert.match(rival.children[1].children[0],/^[A-G]$/);
+    const id = rival.attrs.get('data-car-id');
+    assert.deepEqual(rival.children.map(n=>n.tag), ['circle','title']);
+    assert.equal(rival.children[0].attrs.get('r'), '2.55');
+    assert.equal(rival.children[0].attrs.get('fill'), RIVAL_LIVERIES[id].slots.body);
+    assert.equal(rival.children[1].children[0], teamOf(id).name);
   }
   assert.equal(markers.at(-1).children[0].attrs.get('fill'),'#00CCCA');
   assert.equal(markers.at(-1).attrs.get('transform'),`translate(${g.x(p.x)} ${g.y(p.y)}) rotate(-90)`);
