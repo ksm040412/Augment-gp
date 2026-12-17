@@ -17,6 +17,7 @@ import { WHEEL, buildWheelModel, wheelAngle } from './cockpit-wheel.js';
 import { poseAt, project as projectOnTrack } from '../../sim/track.js';
 import { brakeBoardGeometry, buildTrackGeometry, curbPlan, geometryTotals, offsetPoint, offsetPointAt, trackBounds, viewSpots } from './track-geometry.js';
 import { PALETTE } from './harbor-palette.js';
+import { createRearMirror, MIRROR_LAYER, rearWallSectors } from './rear-mirror.js';
 
 export const COLORS = PALETTE;
 // 조명 (제안): 반구광(하늘색 흰빛) + 해. Lambert 재질의 위를 보는 면 밝기 = (반구광 + 해 × cos θ) / π.
@@ -122,7 +123,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
-  scene.add(new THREE.HemisphereLight(0xffffff, COLORS.grass, LIGHT.hemi));
+  const ambient = new THREE.HemisphereLight(0xffffff, COLORS.grass, LIGHT.hemi);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffffff, LIGHT.sun);
   sun.position.set(...LIGHT.sunDir);
   scene.add(sun);
@@ -431,6 +433,22 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     else chase(spots[current].s - CHASE.ahead / 2, CHASE);
   }
 
+  let rearMirror = null;
+  let mainCalls = 0, mainTriangles = 0;
+  function prepareRearMirror(fps) {
+    // 레이어 0은 기존 그대로다. 뒤 화면은 가까운 도로·경계·벽과 팀 차만, 제동판 글자·내 차/핸들·검사 차량은 제외한다.
+    for (const o of [ambient, sun, meshes.asphalt, meshes.grass, meshes.markings, sea,
+      ...rivalCars.map(r => r.mesh), wheelsSharp, wheelsBlur]) o.layers.enable(MIRROR_LAYER);
+    const wallSections = rearWallSectors(meshes.wall.geometry, track.count, geo.wall.indices.length);
+    if (!wallSections.length) meshes.wall.layers.enable(MIRROR_LAYER);
+    else for (const g of wallSections) {
+      const m = new THREE.Mesh(g, meshes.wall.material);
+      m.layers.set(MIRROR_LAYER);
+      scene.add(m);
+    }
+    rearMirror = createRearMirror(renderer, scene, fps);
+  }
+
   return {
     revision: THREE.REVISION,
     renderer,
@@ -446,7 +464,9 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       camera.updateProjectionMatrix();
       place();
     },
-    frame(dt) {
+    resetRearMirror() { rearMirror?.reset(); },
+    rearMirrorFailed() { return rearMirror?.failed() ?? false; },
+    frame(dt, rear = null) {
       if (MOVING.has(current) && !tourHold) {
         const before = tourS;
         tourS = advanceTour(track, tourS, tourStepForTest === null ? dt : tourStepForTest);
@@ -454,6 +474,12 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       }
       place(true);
       renderer.render(scene, camera);
+      mainCalls = renderer.info.render.calls;
+      mainTriangles = renderer.info.render.triangles;
+      if (rear && player && rivalCars.length && ONBOARD.includes(current)) {
+        if (!rearMirror) prepareRearMirror(rear.fps);
+        rearMirror.frame(rear.now, drawnPose, rear.box);
+      } else rearMirror?.reset();
       frameNo += 1;
       if (probeQueue.length) probeQueue = probeQueue.filter((r) => r.step()); // 검사 요청이 있을 때만
     },
@@ -525,7 +551,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     stats() {
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       return {
-        calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, bufferW: size.x, bufferH: size.y, dpr, aspect: camera.aspect,
+        calls: mainCalls, triangles: mainTriangles, rearMirror: rearMirror?.stats() ?? null, bufferW: size.x, bufferH: size.y, dpr, aspect: camera.aspect,
         scene: 'harbor', view: current, tourS, tourHold,
         camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, // 검사용: 평면 (x, y)와 높이
         geometry: { vertices: totals.vertices, triangles: totals.triangles, layers: Object.fromEntries(Object.entries(geo).map(([k, g]) => [k, { vertices: g.vertexCount, triangles: g.triangleCount }])) },

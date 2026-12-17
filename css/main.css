@@ -99,7 +99,16 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 #view3d-bar .btn { min-width: 120px; min-height: 44px; }
 /* 하버 링 임시 카메라 버튼: 진단 요약 오른쪽, '2D 화면으로' 왼쪽 */
 #view3d #view3d-cam { margin-left: auto; min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
-#view3d #view3d-cam[hidden] { display: none; }
+#view3d #view3d-cam[hidden], #view3d #view3d-rear-toggle[hidden] { display: none; }
+#view3d #view3d-rear-toggle { margin-left: auto; min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13px; white-space: nowrap; }
+#view3d #view3d-rear-toggle:not([hidden]) + #view3d-cam { margin-left: 0; }
+#view3d #view3d-rear-toggle[aria-pressed="true"] { background: #184c52; border-color: #60cdc2; }
+#view3d[data-msg] #view3d-rear-toggle { display: none; }
+@media (max-width: 559px) and (max-height: 599px) {
+  /* 노치가 있는 매우 좁은 가로 화면에서는 기존 임시 카메라 이름만 아이콘으로 접어 출발등을 가리지 않는다. */
+  #view3d #view3d-rear-toggle:not([hidden]) + #view3d-cam { min-width: 44px; padding: 0; }
+  #view3d-rear-toggle:not([hidden]) + #view3d-cam .view3d-cam-name { display: none; }
+}
 /* 작은 화면: '← 2D'로 줄인 링크는 최소 폭을 풀어 진단 요약·카메라 버튼 글자가 잘리지 않게 한다 (Codex 3D-1 검토 P2) */
 @media (max-width: 599px), (max-height: 599px) {
   #view3d-bar .btn { min-width: 0; padding: 0 12px; }
@@ -216,7 +225,7 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
 }
 
 /* 2-3c-1: 3D 경기만. 상단 줄 아래, 왼쪽 조향 버튼 위 공간을 쓴다. */
-#view3d-minimap {
+#view3d-left-hud {
   --map-top: calc(max(10px, env(safe-area-inset-top)) + 52px);
   --map-left: max(10px, env(safe-area-inset-left));
   /* 96px 조향 버튼 + 머리줄 약 18px + 후방 화면 자리 26px의 최소 여유. */
@@ -224,13 +233,27 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
   position: fixed; top: var(--map-top); left: var(--map-left); z-index: 2;
   width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100vh - var(--map-clearance)) * 2.16)));
   width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100dvh - var(--map-clearance)) * 2.16)));
-  margin: 0; padding: 3px 4px 2px; overflow: hidden; pointer-events: none;
+  pointer-events: none;
+}
+/* 미러가 켜진 짧은 화면에서만 두 패널을 같은 폭으로 줄인다.
+   96px 조향 + 약 20px 합산 고정 여백 + 10px 간격을 빼고 지도 비율 74/160 + 미러 1/3을 넣는다. */
+#view3d-left-hud[data-rear] {
+  --mirror-clearance: calc(var(--map-top) + max(20px, env(safe-area-inset-bottom)) + 126px);
+  width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100vh - var(--mirror-clearance)) * 1.25)));
+  width: max(0px, min(164px, 28vw, calc(50vw - var(--map-left) - 104px), calc((100dvh - var(--mirror-clearance)) * 1.25)));
+}
+#view3d-minimap {
+  margin: 0; padding: 3px 4px 2px; overflow: hidden;
   color: #e1eaf5; border: 1px solid #91acc63d; border-radius: 10px; background: #0a182bdf;
 }
-#view3d-minimap[hidden], #view3d[data-msg] #view3d-minimap,
-#view3d-info-body:not([hidden]) ~ #view3d-minimap,
-#view3d-rotate:not([hidden]) ~ #view3d-minimap { display: none; }
-@media (max-height: 259px) { #view3d-minimap { display: none; } }
+#view3d-minimap[hidden], #view3d-rear-mirror[hidden], #view3d[data-msg] #view3d-left-hud,
+#view3d-info-body:not([hidden]) ~ #view3d-left-hud,
+#view3d-rotate:not([hidden]) ~ #view3d-left-hud { display: none; }
+@media (max-height: 259px) { #view3d-left-hud { display: none; } }
+#view3d-rear-mirror { position: relative; margin-top: 5px; width: 100%; aspect-ratio: 3;
+  outline: 1px solid #536f89; outline-offset: -1px; color: #e4eff8; pointer-events: none; }
+#view3d-rear-mirror span { position: absolute; top: 3px; left: 4px; padding: 1px 4px; border-radius: 3px;
+  background: #0a182bd9; font-size: 9px; font-weight: 650; line-height: 1.2; }
 .race-minimap__header { padding: 0 3px; white-space: nowrap;
   font-size: clamp(9px, 1.55vw, 11px); line-height: 13px; font-weight: 650; letter-spacing: 0.01em; }
 .race-minimap__finish-tag line, .race-minimap__finish-tag rect { stroke: #e3edf7; stroke-width: 0.7; }

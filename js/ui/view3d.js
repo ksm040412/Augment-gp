@@ -117,7 +117,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   msg.dataset.scroll = ''; // 작은 화면에서 안내가 길면 손가락으로 스크롤 (주행 모드 전역 터치 차단의 예외)
   // 하버 링: 확인용 임시 카메라 바꾸기 (누를 때마다 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회)
   const camBtn = el('button', { type: 'button', id: 'view3d-cam', hidden: true });
-  const root = el('div', { id: 'view3d' }, canvas, el('div', { id: 'view3d-bar' }, infoToggle, camBtn, back), infoBody, msg);
+  const rearToggle = RACE ? el('button', { type: 'button', id: 'view3d-rear-toggle', hidden: true, textContent: '후방' }) : null;
+  const topBar = el('div', { id: 'view3d-bar' }, infoToggle, ...(rearToggle ? [rearToggle] : []), camBtn, back);
+  const root = el('div', { id: 'view3d' }, canvas, topBar, infoBody, msg);
   // 실제 주행 모드: 정지·복구·자동 가속 버튼, 세로 화면 안내, 2D 와 같은 터치 조작 버튼(#pads 를 그대로 옮겨 쓴다)
   const pauseBtn = el('button', { type: 'button', id: 'view3d-pause', textContent: '⏸ 정지' });
   const recoverBtn = el('button', { type: 'button', id: 'view3d-recover', textContent: '↺ 복구' });
@@ -160,6 +162,43 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let raceResults = null;
   let minimap = null, mapPlayerPose = null, mapRivalPoses = null;
   const raceEnded = () => RACE && !!drive?.race.byId[PLAYER_CAR].finished;
+  const rearFps = PARAMS.get('rear') === '15' ? 15 : 20;
+  let rearHud = null, rearSlot = null, rearBox = null, rearDirty = true, rearTooSmall = false;
+  let rearRequested = false, rearRecoveries = -1;
+  const rearFrame = { now: 0, fps: rearFps, box: null };
+  function rearViewFrame(now) {
+    if (!rearHud) return null;
+    const available = st.status === 'running' && showsHud(scene.view) && !portrait && !infoOpen &&
+      !inputBlocked() && !raceEnded() && !rearTooSmall && window.innerHeight >= 270;
+    const on = available && rearRequested;
+    if (rearToggle.hidden === available) rearToggle.hidden = !available;
+    if (rearSlot.hidden === on) {
+      rearSlot.hidden = !on;
+      rearHud.toggleAttribute('data-rear', on);
+      rearDirty = true;
+    }
+    if (!on) return null;
+    if (rearDirty) {
+      // 패널 배치가 달라졌을 때만 DOM을 잰다. 좌상단 CSS 좌표 → 아래가 0인 같은 WebGL 화면.
+      const r = rearSlot.getBoundingClientRect();
+      rearDirty = false;
+      if (r.width < 64) {
+        rearTooSmall = true; // 드문 큰 안전 여백에서도 빈 미러나 보이지 않는 버튼을 남기지 않는다.
+        rearToggle.hidden = rearSlot.hidden = true;
+        rearHud.removeAttribute('data-rear');
+        return null;
+      }
+      rearBox = { x: r.left, y: window.innerHeight - r.bottom, width: r.width, height: r.height };
+    }
+    if (rearRecoveries !== drive.session.recoveries) {
+      rearRecoveries = drive.session.recoveries;
+      scene.resetRearMirror();
+    }
+    if (!rearBox) return null;
+    rearFrame.now = now;
+    rearFrame.box = rearBox;
+    return rearFrame;
+  }
   let frameStepForTest = null, frameStepAt = 0; // 숫자 하나 또는 차례로 돌려 쓰는 목록 (검사 전용, 2-2d P3 불규칙 프레임)
   let virtualNow = 0;
   let paused = false;
@@ -469,7 +508,25 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (RACE) {
       raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll });
       minimap = createRaceMinimap(track, drive.race);
-      root.append(minimap.node);
+      rearSlot = el('div', { id: 'view3d-rear-mirror', hidden: true }, el('span', { textContent: '후방' }));
+      rearSlot.setAttribute('role', 'img');
+      rearSlot.setAttribute('aria-label', '내 차 뒤편을 좌우 반전한 실시간 미러');
+      rearHud = el('div', { id: 'view3d-left-hud' }, minimap.node, rearSlot);
+      root.append(rearHud);
+      rearToggle.setAttribute('aria-label', '후방 미러');
+      rearToggle.setAttribute('aria-controls', rearSlot.id);
+      rearToggle.setAttribute('aria-pressed', 'false');
+      rearToggle.title = `후방 미러 · 초당 ${rearFps}장`;
+      bindTapButton(rearToggle, () => {
+        if (rearToggle.hidden || inputBlocked()) return;
+        rearRequested = !rearRequested;
+        rearToggle.setAttribute('aria-pressed', String(rearRequested));
+      });
+      // 안전 영역을 포함한 패널 크기/위치 변화만 반영한다 (프레임마다 레이아웃 읽기 없음).
+      if (typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(() => { rearDirty = true; });
+        observer.observe(rearHud);
+      }
     }
   }
   try {
@@ -496,7 +553,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   st.revision = scene.revision;
   if (scene.views) {
-    const label = () => { camBtn.textContent = `🎥 ${scene.viewLabels[scene.view]}`; camBtn.setAttribute('aria-label', `임시 카메라 바꾸기 (지금: ${scene.viewLabels[scene.view]})`); };
+    const cameraName = RACE ? el('span', { className: 'view3d-cam-name' }) : null;
+    if (cameraName) camBtn.append(el('span', { textContent: '🎥' }), cameraName);
+    const label = () => {
+      if (cameraName) cameraName.textContent = ` ${scene.viewLabels[scene.view]}`;
+      else camBtn.textContent = `🎥 ${scene.viewLabels[scene.view]}`;
+      camBtn.setAttribute('aria-label', `임시 카메라 바꾸기 (지금: ${scene.viewLabels[scene.view]})`);
+    };
     camBtn.hidden = false;
     label();
     if (drive) { camLabel = label; labelViews(); }
@@ -510,7 +573,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
     });
   }
 
-  const resize = () => { scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1); stats = scene.stats(); renderInfo(); };
+  const resize = () => {
+    scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    rearDirty = true;
+    rearTooSmall = false;
+    stats = scene.stats();
+    renderInfo();
+  };
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
   resize();
@@ -538,7 +607,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
       }
     }
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
-    scene.frame(dt);
+    scene.frame(dt, rearViewFrame(now));
+    if (rearRequested && scene.rearMirrorFailed?.()) {
+      rearRequested = false;
+      rearToggle.setAttribute('aria-pressed', 'false');
+      rearToggle.disabled = true;
+      rearToggle.title = '이 환경에서는 후방 미러를 열 수 없습니다';
+    }
     if (minimap) minimap.update(mapPlayerPose, mapRivalPoses, raceEnded());
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
@@ -560,6 +635,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function stop(status) {
     st.status = status;
+    scene.resetRearMirror?.();
+    if (rearToggle) rearToggle.hidden = true;
     if (perfRec) perfRec.suspend(performance.now()); // 탭 숨김·화면 손실: 그리기가 멈춘 구간을 0 FPS 로 세지 않는다
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
