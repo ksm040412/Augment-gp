@@ -214,3 +214,40 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !impor
   #view3d-msg .row { margin-top: 8px; }
   #view3d #view3d-msg .row button, #view3d #view3d-msg .row .btn { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 15px; }
 }
+
+/* 2-4 경기 결과. 주행 중에는 결과 버튼과 창 모두 그리지 않는다. */
+.race-results-dock {
+  position: fixed; z-index: 6; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 20px);
+  padding: 4px 8px; border-radius: 12px; color: #e8f6ff; background: #14263a;
+  border: 1px solid #41667c; font-size: 14px; white-space: nowrap;
+}
+.race-results-dock[hidden], .race-results-dock button[hidden], .race-results-table[hidden] { display: none; }
+.race-results-dock button, #race-results button { min-height: 48px; padding: 0 14px; font-weight: 650; }
+#race-results {
+  width: min(620px, calc(100% - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right))));
+  max-width: none; max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  margin: auto; padding: clamp(10px, 2.5vw, 20px); color: #e8f6ff;
+  background: #142439; border: 1px solid #41667c; border-radius: 18px;
+  box-shadow: 0 12px 50px #0008; overflow: hidden; touch-action: pan-y;
+}
+#race-results[open] { display: flex; flex-direction: column; gap: 10px; }
+#race-results::backdrop { background: #061221dd; }
+#race-results h2 { margin: 0; font-size: clamp(22px, 5vw, 32px); letter-spacing: -0.04em; }
+.race-results-course { margin: 0 0 2px; color: #7de6d4; font-size: 13px; font-weight: 700; }
+#race-results-summary { margin: 6px 0 0; color: #c4d6e2; font-size: 14px; }
+.race-results-table { min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#race-results table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+#race-results thead { background: #213750; position: sticky; top: 0; color: #c4d6e2; }
+#race-results th, #race-results td { padding: 6px 4px; text-align: center; border-bottom: 1px solid #365069; }
+#race-results th:first-child, #race-results th:last-child { width: 15%; }
+#race-results th:nth-child(3) { width: 38%; }
+#race-results small { display: block; color: #aac4d9; font-size: 11px; }
+#race-results .race-results-player { background: #23474f; color: #c2ffef; font-weight: 700; }
+#race-results footer { display: flex; gap: 8px; justify-content: flex-end; }
+#race-results-retry { background: #62dbca; border-color: #62dbca; color: #0c1e2e; }
+@media (max-height: 450px) {
+  #race-results[open] { gap: 6px; }
+  #race-results th, #race-results td { padding-block: 4px; }
+}
