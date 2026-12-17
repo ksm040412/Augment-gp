@@ -620,6 +620,9 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   let tactic = plan.tactic;
   let defendRetry = plan.defendRetry || 0;
   let defenseReady = null;
+  const defenseStyle = style || AI_STYLES.balanced;
+  const defendFor = 2.4 * steps;
+  const defendCooldown = 8 * steps;
   const open = (x, other) => Math.abs(x) <= limit && laneFree(x, other) &&
     !traffic.some(c => c.ds < 0 && Math.abs(c.lateral - x) < pc.laneWidth &&
       c.speed > u && -c.space < (c.speed - u) * pc.dodgeRear);
@@ -635,16 +638,9 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   });
   // 현재 속도에서 정지하는 거리 대신 실제 코너 목표 속도까지의 거리.
   // 이미 코너·제동에 들어갔거나, 한 번 자리잡을 시간도 없으면 방어하지 않는다.
-  const defenseLane = (rear, front) => {
-    if (!style || tick < defendRetry || !rear || (front && front.ds < 24) ||
-        u < 34 || rear.ds >= -10 || rear.ds < -28 || Math.abs(rear.rel || 0) > 0.16 ||
-        Math.abs(rear.lateral - v.lateral) > 1 || Math.abs(kAt(v.s)) > pc.startCurv * 0.8) return 0;
-    // 방어보다 감속이 먼저다. 앞차 때문에 이미 가속을 떼야 할 때는
-    // 뒤에서 생긴 속도차를 경쟁으로 착각해 대열 앞을 막지 않는다.
-    if (front && u * u > Math.max(0, front.speed) ** 2 +
-        2 * P.brakeDecel * cfg.brakeMargin * Math.max(0, front.space - cfg.followSpace)) return 0;
+  const earlyDefenseLane = (rear) => {
+    if (!style || u < 34 || Math.abs(bendNow) > pc.startCurv * 0.8) return 0;
     const closing = rear.speed - u;
-    if (closing < -0.15 || rear.ds + Math.max(0, closing) * 1.8 > -(pc.sideLen + 2)) return 0;
     const horizon = Math.min(170, u * 2.8);
     for (let dist = 4; dist <= horizon; dist += 4) {
       const k = kAt(v.s + dist);
@@ -652,7 +648,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       const side = Math.sign(k);
       if (dist < u * 1.05 || side * kAt(v.s + dist + 12) <= pc.startCurv) return 0;
       const lane = side * 1.5;
-      if (freeTarget(track, P, v, u, cfg, pace, lane) < u || !exitOpen(lane, rear)) return 0;
+      if (freeTarget(track, P, v, u, cfg, pace, lane) < u) return 0;
       // 내 차와 뒤차가 제동 지점에 닿는 시간 차: 이미 옆으로 빠진 차를 뒤늦게 막는 대신,
       // 아직 후방에 있을 때 접근을 예상한다. 둘 다 같은 안전 속도 추정식으로 비교한다.
       const time = 0.85;
@@ -678,9 +674,9 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'stage' || mode === 'defend') {
     const t = find(tactic.id);
     const prep = mode === 'stage';
-    if (!t || spinning || still || !t.aligned || t.speed <= pc.stopSpeed || u < 20 || tick - modeTick > (prep ? 5 : tactic.early ? 2.4 : 3.5) * steps ||
-        (prep ? t.ds > 26 || t.ds < -pc.done : t.ds > 0) || !open(tactic.lane, t) ||
-        (tactic.early && (t.ds >= -pc.sideLen || !exitOpen(tactic.lane, t)))) {
+    if (!t || spinning || still || !t.aligned || t.speed <= pc.stopSpeed || u < 20 ||
+        (prep ? tick - modeTick > 5 * steps || t.ds > 26 || t.ds < -pc.done || !open(tactic.lane, t) :
+          tick - modeTick >= defendFor || t.ds >= -pc.sideLen || !exitOpen(tactic.lane, t))) {
       mode = 'back'; modeTick = tick;
     } else if (prep && u - t.speed > pc.close && t.ds > 0 && Math.abs(tactic.lane - t.lateral) >= pc.laneWidth &&
                curveAhead(track, v.s, brakeLook + passRun(t)).kMax <= pc.startCurv) {
@@ -749,29 +745,36 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       if (!blocked && open(x, front) && Math.abs(x - front.lateral) >= pc.laneWidth) {
         mode = 'stage'; modeTick = tick; tactic = Object.freeze({ id: front.id, lane: x });
       }
-    } else if ((!front || front.ds > 30) && rear && rear.ds < -10 && rear.ds > -24 && rear.speed > u + 1 &&
-               Math.abs(rear.lateral - v.lateral) < 0.9 && u > 40 && Math.abs(bend) < pc.startCurv &&
-               curveAhead(track, v.s, brakeLook).kMax <= pc.startCurv) {
-      // 뒤차가 이미 옆으로 빠졌거나 제동 지점에 들어온 뒤에는 새로 막지 않는다.
-      const turn = curveAhead(track, v.s + brakeLook, 120);
-      const x = turn.inside * 1.5;
-      if (x && turn.kMax > pc.startCurv && open(x, null) && tick >= defendRetry) {
-        mode = 'defend'; modeTick = tick; tactic = Object.freeze({ id: rear.id, lane: x });
-      }
     }
-    if (mode === 'line' && style && rear && rear.ds < -10 && rear.ds >= -28 &&
+    if (mode === 'line' && rear && rear.ds < -10 && rear.ds >= -28 &&
         Math.abs(rear.lateral - v.lateral) <= 1 && rear.speed >= u - 0.15 &&
         Math.abs(rear.rel || 0) <= 0.16 && tick >= defendRetry) {
-      // 제동 앞의 결정 구간에 들어오기 전부터 같은 뒤차를 관찰한다.
-      // 빈 줄·제동 여유는 실제로 옮기는 그 틱에 확인한다.
+      // 직선·조기 방어 모두 같은 상대를 관찰한 뒤 같은 안전 관문을 통과한다.
+      // 도로 조건이 바뀌어도 이동 방향을 바꾸거나 관찰/재시도 제한을 건너뛰지 않는다.
       const prior = plan.defenseReady;
       const n = Math.min(steps, prior?.id === rear.id ? prior.ticks + 1 : 1);
-      const x = n >= steps * Math.max(0.10, style.corner) && defenseLane(rear, front);
+      const closing = rear.speed - u;
+      const frontCap = front ? Math.max(0, front.speed) ** 2 +
+        2 * P.brakeDecel * cfg.brakeMargin * Math.max(0, front.space - cfg.followSpace) : Infinity;
+      let x = 0, early = false;
+      if (n >= steps * Math.max(0.10, defenseStyle.corner) && (!front || front.ds >= 24) &&
+          u * u <= frontCap && rear.ds + Math.max(0, closing) * 1.8 <= -(pc.sideLen + 2)) {
+        if ((!front || front.ds > 30) && rear.ds > -24 && rear.speed > u + 1 && closing >= defenseStyle.defenseClose &&
+            Math.abs(rear.lateral - v.lateral) < 0.9 && u > 40 && Math.abs(bend) < pc.startCurv &&
+            curveAhead(track, v.s, brakeLook).kMax <= pc.startCurv) {
+          const turn = curveAhead(track, v.s + brakeLook, 120);
+          const lane = turn.inside * 1.5;
+          if (lane && turn.kMax > pc.startCurv && open(lane, null) && exitOpen(lane, rear)) x = lane;
+        }
+        if (!x) {
+          const lane = earlyDefenseLane(rear);
+          if (lane && exitOpen(lane, rear)) { x = lane; early = true; }
+        }
+      }
       if (x) {
         mode = 'defend'; modeTick = tick;
-        // 같은 제동 구역에서 상대를 따라 다시 방향을 바꾸지 않는다.
-        defendRetry = tick + 8 * steps;
-        tactic = Object.freeze({ id: rear.id, lane: x, early: true });
+        defendRetry = tick + defendCooldown;
+        tactic = Object.freeze({ id: rear.id, lane: x, ...(early ? { early } : {}) });
       } else defenseReady = Object.freeze({ id: rear.id, ticks: n });
     }
   }
