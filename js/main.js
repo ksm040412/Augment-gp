@@ -17,7 +17,7 @@ import { createSession, stepSession, sessionView, setTuning } from './sim/sessio
 import { createRace, stepRace, setDriver, lightsAt, raceStandings } from './sim/race.js';
 import { createHumanDriver } from './sim/drivers.js';
 import { createAiDriver } from './sim/ai.js';
-import { parseRaceSetup, racePaces, setupLine } from './ui/race-setup.js';
+import { parseRaceSetup, racePaces, raceStyles, setupLine } from './ui/race-setup.js';
 import { drawStartLights } from './render/start-lights.js';
 import { TUNING_DEFAULT, stepTuning } from './sim/tuning.js';
 import { createTouchTest } from './ui/touch-test.js';
@@ -36,6 +36,7 @@ const PARAMS = new URLSearchParams(location.search);
 const MODE = PARAMS.get('check') === 'input' ? 'input' : 'drive';
 const SOLO = PARAMS.get('solo') === '1'; // 1단계 단독 주행 경로
 const RACE_SETUP = parseRaceSetup(PARAMS); // 2-2b 경기 번호·난이도 (기본 1전·보통, 주소 &round= &diff=)
+const RACE_STYLES = raceStyles();
 const RACE_PACES = racePaces(RACE_SETUP);  // 차량 ID → AI 속도 계수 (경기 내내 고정)
 const RACE_SEED = 1;                     // 경기 시드 (제안: 지금은 고정. 시즌·저장은 5단계)
 const RIVAL_COLOR = '#e39a3b';           // AI 차 색 (제안: 플레이어 차와 구분되는 주황)
@@ -268,7 +269,7 @@ async function loadTrack() {
       setDriver(race, PLAYER_CAR, human);
       // 2-2a: 경쟁 차량 7대 = 기본 AI (경기와 같은 차 수치로 판단, 입력 프레임으로만 운전)
       // 2-2b: 팀별 속도 계수(등급 × 경기 번호 × 난이도)를 경기 시작 전에 정해 넘긴다
-      for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: RACE_PACES[c.id] }), { log: false });
+      for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: RACE_PACES[c.id], style: RACE_STYLES[c.id] }), { log: false });
       session = race.byId[PLAYER_CAR].session;
     }
     const hp = data.tracks[TRACK_ID].hairpin;

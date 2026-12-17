@@ -22,6 +22,11 @@ export function racePaces({ round, difficulty }) {
   return out;
 }
 
+// 같은 팀은 경기 번호·난이도와 무관하게 같은 성향을 쓴다 (목표 속도 계수와 독립).
+export function raceStyles() {
+  return Object.freeze(Object.fromEntries(TEAMS.map(t => [t.carId, t.style])));
+}
+
 // HUD 안내 줄: '1전 · 보통 · AI 7대 계수 0.86~0.92 · 차량 충돌 있음' (2-3a부터 차끼리 부딪힌다)
 export function setupLine(setup, paces) {
   const vals = Object.values(paces);

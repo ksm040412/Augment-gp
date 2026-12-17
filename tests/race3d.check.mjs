@@ -10,7 +10,7 @@ import { buildTrack } from '../js/sim/track.js';
 import { createRaceLoop } from '../js/sim/race-loop.js';
 import { lightsAt, goTickOf } from '../js/sim/race.js';
 import { DEFAULT_CAR as P } from '../js/sim/params.js';
-import { racePaces } from '../js/ui/race-setup.js';
+import { racePaces, raceStyles } from '../js/ui/race-setup.js';
 import { createTestDriver } from './helpers/driver.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -24,7 +24,7 @@ const TICKS = GO + 60 * 75; // 출발 뒤 75초 (60초 측정에 충분)
 // 화면 없는 같은 경기: 플레이어 자리는 검사용 자동 운전 입력(게임 AI 아님), AI 7대는 1전·보통 계수.
 // 입력 목록(AUTO)을 브라우저에 재생하고, 순번별 8대 위치·진행 거리(EXPECT)와 비교한다.
 const { AUTO, EXPECT } = (() => {
-  const L = createRaceLoop(track, { paces: PACES });
+  const L = createRaceLoop(track, { paces: PACES, styles: raceStyles() });
   const drive = createTestDriver(track, P);
   const auto = [], expect = new Map();
   L.frame(0, true); // 시계 시작 (첫 프레임은 계산하지 않는다)

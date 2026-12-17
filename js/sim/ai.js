@@ -13,7 +13,8 @@
 //   순위·간격·플레이어 입력·난수는 보지 않는다. 같은 상태·같은 주변 차면 같은 입력.
 // 2-3b-2b 실제 접근·옆 공간에 따라 주행선 허용, 직선 진입 준비·한 번의 방어. 양보와 정지차 회피가 우선이다.
 // 2-3b-2c 출구에서 안쪽 빈 줄 또는 막힌 안쪽 대신 바깥쪽으로 교차 추월을 시도한다.
-// 지금 없는 것(뒤 단계): 개별 성향(2-3b-2d), 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
+// 2-3b-2d: 성향에 따라 안전한 기회에 반응하는 시간만 바꾼다. 인식 범위·차량 수치·페달 상한은 그대로다.
+// 지금 없는 것(뒤 단계): 추월 기록·통합 검증(2-3b-3), 증강 선택(3단계).
 // DOM·Math.random·실제 시간을 쓰지 않는다.
 import { makeInputFrame } from './input-frame.js';
 import { poseAt } from './track.js';
@@ -128,6 +129,14 @@ export const AI_PASS = Object.freeze({
 });
 
 // 처음 추월 상태: 기본 라인(중심선, 옆 거리 0)
+// 제안값(초). 균형형은 기본 판단 그대로. 공격형은 교통이 열린 직선에 빠르게 반응하고,
+// 신중형은 안전하다고 확인된 출구가 같은 상대·같은 쪽에서 잠시 유지될 때에만 공격한다.
+export const AI_STYLES = Object.freeze({
+  attack: Object.freeze({ press: 0.12, corner: 0 }),
+  balanced: Object.freeze({ press: 0.50, corner: 0 }),
+  reserved: Object.freeze({ press: 0.50, corner: 0.17 }),
+});
+
 export const BASE_PLAN = Object.freeze({ mode: 'line', lane: 0, target: null, side: 0, dir: 0, dirTick: -1e9, modeTick: 0, held: null, press: 0, tuck: null, wait: null, stall: 0, crawl: false, backup: 0, crawlX: 0, jam: 0, dodge: false });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -423,12 +432,13 @@ export function lowerLead(a, b, P, cfg = AI_BASIC) {
 // 2-3b-1 추월 계획 한 걸음 (순수): 이번 계산의 목표 라인과 다음 추월 상태를 정한다.
 //   P: 차 수치, v: 자기 차 상태, traffic: 주변 차 요약(없으면 null → 기본 라인 그대로), lead: 같은 줄 바로 앞차(2-3a 와 같은 값),
 //   plan: 지금 상태, tick: 계산 순번, pace: 내 속도 계수. 돌려주는 plan 은 commit 때 운전자가 저장한다.
-export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS) {
+export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null) {
   if (!traffic) return plan;
   let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
   let exit = plan.exit || null;
   let exitRetry = plan.exitRetry || 0;
+  let cornerReady = null;
   const steps = 60; // 계산 1초 = 60번 (params.DT 와 같음)
   const hw = narrowest(track, v.s, 60);
   const limit = Math.max(0, hw - pc.edge);
@@ -664,8 +674,11 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       const canShift = frontRoom > closing * (0.5 + needed / pc.rate);
       if (canShift && sd * (f.lateral - v.lateral) < 1.2 && exitOpen(x, f) &&
           laneSpeed - f.speed >= 1.1 && freeTarget(track, P, { s: v.s + f.ds }, f.speed, cfg, pace, f.lateral) - Math.max(f.speed, f.rate || 0) >= 2.7 && freeTarget(track, P, { s: v.s + 36 }, u, cfg, pace, x) > f.speed + 3) {
-        mode = 'pass'; target = f.id; side = sd; modeTick = tick;
-        exit = Object.freeze({ lane: x, side: sd, kind: covered ? 'cutback' : 'inside' });
+        const n = plan.cornerReady?.id === f.id && plan.cornerReady.side === sd ? plan.cornerReady.ticks + 1 : 1;
+        if (!style || n >= style.corner * steps) {
+          mode = 'pass'; target = f.id; side = sd; modeTick = tick;
+          exit = Object.freeze({ lane: x, side: sd, kind: covered ? 'cutback' : 'inside' });
+        } else cornerReady = Object.freeze({ id: f.id, side: sd, ticks: n });
       }
     }
   }
@@ -698,13 +711,14 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && !spinning) {
     // 추월을 끝낼 직선이 남았는지: 앞차 앞 done m 까지 가는 동안 달릴 거리(지금 다가가는 속도, 최소 passGain) + 제동 거리
     const run = blk ? passRun(blk) : 0;
-    const bend = blk && press >= pc.press * steps ? curveAhead(track, v.s, brakeLook + run) : null;
+    const bend = blk && press >= (style?.press ?? pc.press) * steps ? curveAhead(track, v.s, brakeLook + run) : null;
     if (bend && bend.kMax <= pc.startCurv) {
       const { inside } = bend;
       let best = null;
       for (const sd of [1, -1]) {
         const x = blk.lateral + sd * pc.offset;
-        if (Math.abs(x) > limit || !laneFree(x, blk)) continue;
+        if (Math.abs(x) > limit || !laneFree(x, blk) ||
+            (style && press < pc.press * steps && !exitOpen(x, blk))) continue;
         // 덜 옮기는 쪽, 같으면 다음 굽은 곳 안쪽(1m 가산), 그래도 같으면 + 쪽
         const score = Math.abs(x - v.lateral) - (sd === inside ? 1 : 0);
         if (!best || score < best.score) best = { sd, score };
@@ -769,14 +783,15 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry });
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(cornerReady ? { cornerReady } : {}) });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
 //   peek: 경기가 넘겨 준 자기 차 상태(view.state)·앞차(lead)·주변 차(traffic)로 이번 조작을 정한다(상태는 바꾸지 않음).
 //   판단 기억은 입력 순번과 추월 상태(plan), 라인 복귀 비율(blend)이고, commit 때만 바꾼다 (경기가 입력 검사에 실패하면 그대로 남는다).
-export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1, pass = AI_PASS } = {}) {
+export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1, pass = AI_PASS, style = null } = {}) {
   if (!(Number.isFinite(pace) && pace > 0.5 && pace < 1.5)) throw new Error(`AI 속도 계수 오류: ${pace}`);
+  const behavior = typeof style === 'string' && Object.hasOwn(AI_STYLES, style) ? AI_STYLES[style] : null;
   racingProfile(track, carParams, cfg, pace);
   // 주변이 비어도 급하게 레이싱 라인으로 꺾지 않는다. peek 반복은 기억을 바꾸지 않는다.
   let blend = 1, nextBlend = 1;
@@ -792,7 +807,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), carParams, cfg);
       nextBlend = 0;
-      pending = traffic ? planPass(track, carParams, state, traffic, lead, plan, tick, pace, cfg, pass) : plan;
+      pending = traffic ? planPass(track, carParams, state, traffic, lead, plan, tick, pace, cfg, pass, behavior) : plan;
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
       let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, carParams, cfg, pass) : lead;
       if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), carParams, cfg);

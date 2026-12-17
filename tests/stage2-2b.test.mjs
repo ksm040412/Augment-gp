@@ -170,7 +170,7 @@ test('[2-2b] 파일 규칙: teams.js 순수(난수·시계·화면 없음), 화�
   assert.doesNotMatch(code, /Math\.random|Date\.now|performance|window|document|import /);
   assert.doesNotMatch(src, /결승선 전|출발 대기/);
   const main = read('js/main.js');
-  assert.match(main, /createAiDriver\(c\.id, track, \{ pace: RACE_PACES\[c\.id\] \}\)/);
+  assert.match(main, /createAiDriver\(c\.id, track, \{ pace: RACE_PACES\[c\.id\], style: RACE_STYLES\[c\.id\] \}\)/);
   assert.match(main, /const RACE_PACES = racePaces\(RACE_SETUP\)/);
   // 계수는 차 물리 수치에 곱하지 않는다 (증강 보너스와 이중 적용 금지, PRD 271행)
   assert.doesNotMatch(read('js/sim/race.js') + read('js/sim/session.js') + read('js/sim/car.js'), /pace/i);

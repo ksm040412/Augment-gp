@@ -15,7 +15,7 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
-import { parseRaceSetup, racePaces, setupLine } from './race-setup.js';
+import { parseRaceSetup, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
 import { bindTapButton } from '../input/tap-button.js';
@@ -454,7 +454,7 @@ export async function startView3d() {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if (DRIVE) {
-    drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles() }) : createDriveLoop(track, { carId: PLAYER_CAR });
     ({ lerpPose } = await import('../render/3d/tcam.js'));
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
