@@ -136,9 +136,9 @@ test('[2-2c] 경기 정보(raceInfo)는 경기 계산의 순위·신호·완주�
   assert.throws(() => createRaceLoop(track, { carId: 'car-3' }), /플레이어/);
 });
 
-// 2-3a: 경기 고리는 차량 충돌을 쓴다. 추월 AI(2-3b) 전이라 계수 1 플레이어 자리도 앞차 뒤를 따라 출발 칸 순서(8위)로 완주한다
-test('[2-2c] 8대 경기 고리로 10랩: 플레이어 자리를 AI 입력으로 몰면 8대 모두 완주, 완주 순서·HUD 완주 글자', () => {
-  const L = createRaceLoop(track, { paces: PACES });
+// 2-3b-2b: 전 차량 계수 1이면 8위 유지, 팀 계수에서는 7번 차와 나란히 달리다 7위로 완주한다.
+function checkFinish(paces, expected) {
+  const L = createRaceLoop(track, { paces });
   const pilot = createAiDriver(PLAYER_ID, track); // 검사용: 사람 입력 자리에 AI 판단값을 넣는다 (계수 1, 앞차 감속 포함)
   let now = 0;
   while (L.race.finishOrder.length < 8 && L.race.tick < GO + 60 * 60 * 8) {
@@ -148,12 +148,22 @@ test('[2-2c] 8대 경기 고리로 10랩: 플레이어 자리를 AI 입력으로
   }
   const info = L.raceInfo();
   assert.equal(info.finishOrder.length, 8);
-  assert.equal(info.finishOrder[7], PLAYER_ID, '추월 AI 전: 앞차를 따라 8위');
-  assert.ok(info.finished && info.position === 8);
+  assert.equal(L.race.finishOrder.indexOf(PLAYER_ID) + 1, expected);
+  assert.deepEqual(info.finishOrder, L.race.finishOrder);
+  assert.ok(info.finished && info.position === expected);
+  assert.ok(L.race.cars.every(c => c.contact.count === 0 && c.spin.count === 0));
   assert.ok(L.race.cars.every((c) => c.session.recoveries === 0));
   const d = dashState(L.view(), { race: info });
-  assert.equal(d.pos, '완주 8위');
+  assert.equal(d.pos, `완주 ${expected}위`);
   assert.equal(d.lap, '10랩');
+}
+
+test('[2-2c] 8대 경기 고리로 10랩: 플레이어 자리를 AI 입력으로 몰면 8대 모두 완주, 완주 순서·HUD 완주 글자', () => {
+  checkFinish(PACES, 7);
+});
+
+test('[2-2c] 같은 계수에서는 앞차를 따라 8위, 완주 순서·HUD 완주 글자', () => {
+  checkFinish(Object.fromEntries(RIVAL_IDS.map(id => [id, 1])), 8);
 });
 
 test('[2-2c] 계기판 경기 칸: 신호 중 \'N번 칸·출발 대기\', 주행 \'N위/8·랩 L/10\', 완주 \'완주 N위·10랩\' (2D 첫 줄과 같은 숫자), 단독 주행은 그대로', () => {
