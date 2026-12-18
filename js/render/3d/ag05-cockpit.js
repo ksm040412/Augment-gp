@@ -14,6 +14,35 @@ export const cockpitView=Object.freeze({optics:OPTICS,eye:EYE,driverEye:EYE});
 // the base 50° lens, aspect accommodation and stock near plane.
 export const tcamView=Object.freeze({optics:Object.freeze({...TCAM,back:1.38,up:1.53,lookUp:-2.55})});
 const DATA_DIR=new URL('../../../art/ag05/',import.meta.url);
+// AG06's approved Blender gloves use the same local grip coordinates as AG05.
+// The payload is just the exact interleaved wheel/cloth group, not another rig.
+const GLOVE_DIR=new URL('../../../art/ag06/',import.meta.url);
+const GLOVES=Object.freeze({part:'wheel',material:'cloth',offset:0,
+  vertices:1892,count:10020,indexOffset:1892*44,triangles:3340});
+const GLOVE_WRIST=Object.freeze([-.02100000000000002,-.10345659813168417,.24302932414629505]);
+
+async function loadAG06Gloves(){
+  if(typeof AbortController!=='function')return null;
+  const abort=new AbortController();
+  let timer;
+  const deadline=new Promise(resolve=>{
+    timer=setTimeout(()=>{resolve(null);abort.abort();},2500);
+  });
+  const read=async()=>{
+    const response=await fetch(new URL('ag06-gloves.bin',GLOVE_DIR),{signal:abort.signal});
+    if(!response.ok)return null;
+    const bin=await response.arrayBuffer();
+    if(bin.byteLength!==GLOVES.indexOffset+2*GLOVES.count)return null;
+    // Check accidental asset corruption without requiring a secure origin/Web Crypto.
+    let hash=2166136261;
+    for(const byte of new Uint8Array(bin))hash=Math.imul(hash^byte,16777619);
+    return (hash>>>0)===0xdf31e337 ? bin : null;
+  };
+  try { return await Promise.race([read(),deadline]); }
+  catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
 const materialSets=Object.freeze({
   carbon:{roughness:.40,metalness:.22},
   solid:{roughness:.48,metalness:.20},
@@ -24,7 +53,8 @@ const ATLAS=Object.freeze({w:512,h:256,face:156,digit:164,cell:50});
 
 // Uploads the compact indexed geometry baked locally by Blender. It is not a
 // temporary renderer-built approximation of the .blend source shapes.
-export async function loadAG05CockpitAssets(){
+export async function loadAG05CockpitAssets({approvedGloves=false}={}){
+  const gloves=approvedGloves?loadAG06Gloves():null;
   const [desc,raw]=await Promise.all([
     fetch(new URL('ag05-cockpit.json',DATA_DIR)),
     fetch(new URL('ag05-cockpit.bin',DATA_DIR)),
@@ -43,7 +73,7 @@ export async function loadAG05CockpitAssets(){
       throw new Error('Invalid AG05 cockpit geometry member');
     }
   }
-  return Object.freeze({meta,bin});
+  return Object.freeze({meta,bin,gloves:await gloves});
 }
 function cockpitGeometry(bin,g){
   const vs=new THREE.InterleavedBuffer(new Float32Array(bin,g.offset,g.vertices*11),11);
@@ -203,7 +233,7 @@ function makeSleeve(armGeometry,material,side,meta) {
 }
 
 export function createAG05Cockpit({root,renderer,assets,materialMaps,applyMaterialProfile}){
-  const {meta,bin}=assets;
+  const {meta,bin,gloves}=assets;
   const tilt=new THREE.Group(),steering=new THREE.Group(),interior=new THREE.Group();
   tilt.name='AG05 driver — vehicle-local fixed steering axis';
   interior.name='AG05 cockpit-only carbon and suit insert';
@@ -213,16 +243,19 @@ export function createAG05Cockpit({root,renderer,assets,materialMaps,applyMateri
   steering.name='AG05 Blender wheel and grip-linked hands';
   tilt.visible=false;interior.visible=false;
   const materials=createMaterials(renderer,materialMaps,applyMaterialProfile);
-  let armGeo;
+  let armGeo,triangles=meta.stats.visibleTriangles;
   for(const g of meta.groups){
-    const geo=cockpitGeometry(bin,g);
+    const replace=gloves&&g.part==='wheel'&&g.material==='cloth';
+    const geo=replace?cockpitGeometry(gloves,GLOVES):cockpitGeometry(bin,g);
+    if(replace)triangles+=GLOVES.triangles-g.triangles;
     if(g.part==='arm'){armGeo=geo;continue;}
     const m=new THREE.Mesh(geo,materials[g.material]);
     m.name='AG05 Blender '+g.part+' '+g.material;
     (g.part==='liner' ? interior : steering).add(m);
   }
   if(!armGeo)throw new Error('AG05 cockpit missing authored sleeve');
-  const arms=[-1,1].map(side=>makeSleeve(armGeo,materials.cloth,side,meta));
+  const sleevePose=gloves?{...meta,wrist:GLOVE_WRIST}:meta;
+  const arms=[-1,1].map(side=>makeSleeve(armGeo,materials.cloth,side,sleevePose));
   for(const a of arms){a.arm.visible=true;interior.add(a.arm);}
   const screen=makeScreen(meta.screen,renderer);
   steering.add(screen.face);
@@ -243,6 +276,6 @@ export function createAG05Cockpit({root,renderer,assets,materialMaps,applyMateri
     },
     get speedKmh(){return kmh;},
     stats(){return {visible:shown,angle:Number.isFinite(angle)?angle:0,kmh,
-      triangles:meta.stats.visibleTriangles,draws:steering.children.length+interior.children.length};},
+      triangles,draws:steering.children.length+interior.children.length};},
   };
 }

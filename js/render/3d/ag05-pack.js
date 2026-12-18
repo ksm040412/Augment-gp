@@ -77,8 +77,8 @@ if(diffuseColor.a<0.028) discard;`);
   });
 }
 
-export async function loadAG05() {
-  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadAG04Vehicles(),loadAG05CockpitAssets()]);
+export async function loadAG05({approvedGloves=false}={}) {
+  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadAG04Vehicles(),loadAG05CockpitAssets({approvedGloves})]);
   return {
     id:'ag05',
     landscape(context) {

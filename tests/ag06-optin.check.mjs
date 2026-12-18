@@ -25,8 +25,11 @@ const cases=[
   ['default missing AG06 CSS → stock','?view=3d&race=1&dpr=1','classic','/css/ag06-menu.css'],
   ['default missing AG05 renderer → stock','?view=3d&race=1&dpr=1','classic','/js/render/3d/ag05-pack.js'],
   ['default missing AG05 BIN → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic','/art/ag05/ag05-cockpit.bin'],
+  ['optional AG06 hands missing → original AG06 cockpit','?view=3d&race=1&cam=cockpit&dpr=1','ag06','/art/ag06/ag06-gloves.bin'],
   ['explicit AG06 retains AG05 fallback','?view=3d&race=1&art=ag06&dpr=1','ag05','/css/ag06-menu.css'],
 ];
+const gloveCheck=new Set(['explicit stock cockpit','AG05 comparison','ordinary cockpit defaults AG06',
+  'default missing AG05 BIN → stock cockpit','optional AG06 hands missing → original AG06 cockpit']);
 const opt=/\/(?:art\/ag0[3-6]\/|(?:js\/.*\/|css\/)ag0[3-6]-)/;
 const stock=new Map();
 const profile=s=>({
@@ -36,6 +39,7 @@ const profile=s=>({
 let oldPads;
 try {
   for (const [label,query,want,block] of cases) {
+    if(process.env.AGP_GLOVES_ONLY==='1'&&!gloveCheck.has(label))continue;
     const ctx=await browser.newContext({viewport:{width:667,height:320},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
       const page=await ctx.newPage(), requests=[], external=[], errors=[];
@@ -71,7 +75,16 @@ try {
           }
         }
         if(want==='ag05'&&!block)assert.ok(!requests.some(url=>url.includes('ag06')));
-        if(block)assert.ok(blocked>0&&boot.artFallback);
+        const missingGloves=block==='/art/ag06/ag06-gloves.bin';
+        if(query.includes('cam=cockpit')&&['ag05','ag06'].includes(want)){
+          assert.equal(boot.artDetail.cockpit.triangles,want==='ag06'&&!missingGloves?13060:16572);
+          assert.equal(requests.some(url=>url.endsWith('/ag06-gloves.bin')),want==='ag06');
+        }
+        if(block){
+          assert.ok(blocked>0);
+          if(missingGloves)assert.ok(!boot.artFallback);
+          else assert.ok(boot.artFallback);
+        }
       }else{
         const mode=await page.locator('body').evaluate(b=>b.dataset.mode??'2D');
         assert.notEqual(mode,'view3d');

@@ -57,9 +57,13 @@ const artFetch = {
   'ag04-cockpit': { dir: 'ag04', args: ["new URL('ag04-cockpit.json'", "new URL('ag04-cockpit.bin'"],
     base: "new URL('../../../art/ag04/',import.meta.url)",
     files: ['ag04-cockpit.json', 'ag04-cockpit.bin'] },
-  'ag05-cockpit': { dir: 'ag05', args: ["new URL('ag05-cockpit.json'", "new URL('ag05-cockpit.bin'"],
+  'ag05-cockpit': { dir: 'ag05',
+    args: ["new URL('ag06-gloves.bin'", "new URL('ag05-cockpit.json'", "new URL('ag05-cockpit.bin'"],
     base: "new URL('../../../art/ag05/',import.meta.url)",
-    files: ['ag05-cockpit.json', 'ag05-cockpit.bin'] },
+    files: ['ag05-cockpit.json', 'ag05-cockpit.bin'],
+    extra: { base: "const GLOVE_DIR=new URL('../../../art/ag06/',import.meta.url);",
+      call: "fetch(new URL('ag06-gloves.bin',GLOVE_DIR),{signal:abort.signal})",
+      path: 'art/ag06/ag06-gloves.bin' } },
 };
 
 test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 저장소 안의 상대 경로만', () => {
@@ -72,6 +76,10 @@ test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 저장소 안�
     if (optional) {
       assert.ok(s.includes(optional.base), f);
       assert.deepEqual(fetchCalls.map((m) => m[1]), optional.args, f);
+      if (optional.extra) {
+        assert.ok(s.includes(optional.extra.base)&&s.includes(optional.extra.call), f);
+        assert.ok(statSync(join(ROOT, optional.extra.path)).size > 0, optional.extra.path);
+      }
       if (optional.getter) {
         const calls = [...s.matchAll(new RegExp('(?<![\\w.$])' + optional.getter + '\\(', 'g'))];
         assert.equal(calls.length, optional.files.length + 1, f);
