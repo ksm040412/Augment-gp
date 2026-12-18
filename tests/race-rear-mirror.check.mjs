@@ -39,6 +39,48 @@ async function verifyBox(p) {
   }),false);
   console.log('미러 폭·조향까지 여백',...[r.width,s.y-r.y-r.height].map(n=>Number(n.toFixed(2))));
 }
+async function verifyCountdownBar(p, { wideLabels = false, expanded = false } = {}) {
+  const samples = await p.evaluate(({ wideLabels,expanded })=>{
+    const bar=document.getElementById('view3d-bar'), info=document.getElementById('view3d-info-toggle');
+    const lamp=document.getElementById('view3d-lights'), dots=[...lamp.querySelectorAll('.dot')];
+    const start=info.textContent, arrow=expanded?'▾':'▸';
+    const labels=wideLabels?[start,`FPS 측정 ${arrow}`,`9 FPS ${arrow}`,`99 FPS ${arrow}`,`120 FPS ${arrow}`]:[start];
+    const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+    const center=b=>document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+    try {
+      return labels.map(label=>{
+        info.textContent=label;
+        const nodes=[...bar.children].filter(n=>!n.hidden&&n.getBoundingClientRect().width>0);
+        const controls=nodes.map(n=>{const b=rect(n);return {id:n.id||'2D',b,hit:n.contains(center(b))};});
+        return { label, bar:rect(bar), controls, lamp:rect(lamp),
+          bulbs:dots.map(n=>{const b=rect(n);return {b,on:n.classList.contains('on'),hit:nodes.some(c=>c.contains(center(b)))};}),
+          passive:getComputedStyle(lamp).pointerEvents==='none' };
+      });
+    } finally { info.textContent=start; }
+  },{wideLabels,expanded});
+  let clearance=Infinity;
+  for(const {label,bar,controls,lamp,bulbs,passive} of samples){
+    const caption=JSON.stringify({label,bar,controls,lamp,bulbs});
+    const on=controls.some(c=>c.id==='view3d-rear-toggle');
+    assert.equal(on,!expanded,caption);
+    assert.equal(controls.length,expanded?3:4,caption);
+    assert.ok(passive && lamp.width>0 && lamp.height>0,caption);
+    for(const [i,{b,hit}] of controls.entries()){
+      assert.ok(hit && b.width>=44 && b.height>=44,caption);
+      assert.ok(!overlaps(b,lamp) && controls.slice(i+1).every(other=>!overlaps(b,other.b)),caption);
+      if(b.y<lamp.y+lamp.height && lamp.y<b.y+b.height)
+        clearance=Math.min(clearance,Math.max(lamp.x-(b.x+b.width),b.x-(lamp.x+lamp.width)));
+    }
+    assert.ok(lamp.x>=bar.x && lamp.x+lamp.width<=bar.x+bar.width,caption);
+    assert.equal(bulbs.length,5,caption);
+    for(const [i,{b,on,hit}] of bulbs.entries()){
+      assert.ok(on && !hit && b.width>=10 && b.height>=10,caption);
+      assert.ok(b.x>=lamp.x && b.y>=lamp.y && b.x+b.width<=lamp.x+lamp.width && b.y+b.height<=lamp.y+lamp.height,caption);
+      assert.ok(bulbs.slice(i+1).every(other=>!overlaps(b,other.b)),caption);
+    }
+  }
+  return Number.isFinite(clearance)?Number(clearance.toFixed(2)):null;
+}
 function colorInImage(image, color) {
   const dots=[];
   for(let x=0;x<image.width;x++) for(let y=0;y<image.height;y++){
@@ -66,6 +108,15 @@ try{
  await p.locator(button).tap();
  await p.waitForFunction(()=>window.__agp3d.snapshot().rearMirror?.ready);
  assert.equal(await p.locator(button).getAttribute('aria-pressed'),'true');
+ // 실제 60Hz 출발 순서에서 5등이 모두 켜진 300틱까지 재생하고, 같은 순번에서 화면만 바꾼다.
+ await p.evaluate(()=>{
+   const d=window.__rearFixture();
+   d.hide();d.show();d.frame(1000,true,true);
+   d.playInputs(Array.from({length:300},()=>({steer:0,throttle:0,brake:0})));
+   for(let t=1;t<=300;t++)d.frame(1000+t*1000/60+.001,true,true);
+   d.playInputs([]);d.hide();d.show();
+ });
+ await p.waitForFunction(()=>document.querySelectorAll('#view3d-lights .dot.on').length===5);
 
  for(const [width,height,left,right,bottom] of [[480,280,44,44,12],[480,270,44,44,20],[520,280,44,44,12],[520,320,44,44,12],[568,280,44,0,12],[568,320,0,0,0],
    [600,600,44,0,0],[601,600,44,0,0],[760,400,44,0,12],[761,400,44,0,12],[844,390,44,0,12],[1024,768,0,0,0],[1194,834,24,0,20]]){
@@ -74,7 +125,35 @@ try{
    await nextFrames(p);
    console.log(`${width}×${height} / ${left},${right},${bottom}`);
    await verifyBox(p);
+   console.log('HUD ↔ 출발등 최소 여유',await verifyCountdownBar(p));
  }
+
+ // P3: 제보의 양쪽 59px 네 화면과 변곡점(519/520, 559/560, 599/600).
+ const narrow=[479,480,519,520,521,559,560,568,569,599,600];
+ for(const camera of ['tcam','cockpit']){
+   if((await snap(p)).view!==camera) await p.locator('#view3d-view').tap();
+   await p.waitForFunction(v=>window.__agp3d.snapshot().view===v,camera);
+   for(const width of narrow){
+     await p.setViewportSize({width,height:320});
+     await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:16}});
+     await nextFrames(p);
+     assert.match(await p.locator('#view3d-cam').getAttribute('aria-label'),camera==='tcam'?/T-Cam/:/콕핏/);
+     console.log(`P3 ${camera} ${width}×320 / 59,59: 최소 여유`,await verifyCountdownBar(p,{wideLabels:true}));
+     if(width===520){
+       await p.locator('#view3d-info-toggle').tap();
+       await p.locator('#view3d-info-body').waitFor();
+       await p.locator(button).waitFor({state:'hidden'});
+       assert.equal(await p.locator(panel).isVisible(),false);
+       console.log('P3 진단 열림: 최소 여유',await verifyCountdownBar(p,{wideLabels:true,expanded:true}));
+       await p.locator('#view3d-info-toggle').tap();
+       await p.locator(button).waitFor();
+       assert.equal(await p.locator(button).getAttribute('aria-pressed'),'true');
+     }
+   }
+ }
+ await p.locator('#view3d-view').tap();
+ await p.waitForFunction(()=>window.__agp3d.snapshot().view==='tcam');
+
  await p.setViewportSize({width:480,height:265});
  await nextFrames(p);
  assert.equal(await p.locator(panel).isVisible(),false);
