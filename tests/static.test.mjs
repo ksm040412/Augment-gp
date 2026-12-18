@@ -19,7 +19,8 @@ const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
     // SVG namespace is an identifier for createElementNS, not a downloaded resource.
-    const source = f === 'js/ui/race-minimap.js' ? read(f).replace("const SVG = 'http://www.w3.org/2000/svg';", '') : read(f);
+    const source = /^(js\/ui\/race-minimap|js\/ui\/race-augment-selection)\.js$/.test(f)
+      ? read(f).replace(/const SVG\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '') : read(f);
     assert.doesNotMatch(source, /https?:\/\/|["'(]\/\/[a-z]/i, f);
   }
 });
@@ -33,12 +34,16 @@ test('모든 경로가 상대 경로다 (하위 경로 배포 대비)', () => {
   }
 });
 
-test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 ./data/ 상대 경로만', () => {
+test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 저장소 안의 상대 경로만', () => {
   for (const f of shipped) {
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB/, f);
-    // fetch 는 같은 저장소 안의 상대 경로 데이터 파일만 허용
-    for (const m of s.matchAll(/fetch\(\s*([^,)]+)/g)) assert.match(m[1], /^['"]\.\/data\/[\w.-]+\.json['"]$/, `${f}: ${m[1]}`);
+    // 기존 로컬 JSON과 라이브 선택의 승인 공용 스타일 단 한 곳만 허용.
+    for (const m of s.matchAll(/fetch\(\s*([^,)]+)/g)) {
+      if (f === 'js/ui/race-augment-selection.js' && m[1] === 'cssUrl') {
+        assert.match(s, /const cssUrl=new URL\('\.\.\/\.\.\/trial-ui\/style\.css',import\.meta\.url\);/);
+      } else assert.match(m[1], /^['"]\.\/data\/[\w.-]+\.json['"]$/, `${f}: ${m[1]}`);
+    }
     assert.doesNotMatch(s, /\bDRS\b|['"]Space['"]\s*:/, f);
   }
 });

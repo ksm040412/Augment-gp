@@ -90,6 +90,6 @@ test('[v0.2.48] 복구(2D·3D)·3D 자동 가속 버튼도 bindTapButton 을 쓴
     assert.doesNotMatch(src, /recoverBtn\.addEventListener\('click'/, f);
   }
   const v = read('js/ui/view3d.js');
-  assert.match(v, /bindTapButton\(autoBtn, \(\) => \{\s*autoAccel = !autoAccel;/);
+  assert.match(v, /bindTapButton\(autoBtn, \(\) => \{\s*if\(inputBlocked\(\)\|\|selectionHeld\(\)\)return;\s*autoAccel = !autoAccel;/);
   assert.doesNotMatch(v, /autoBtn\.addEventListener\('click'/);
 });

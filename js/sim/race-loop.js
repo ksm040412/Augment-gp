@@ -11,6 +11,7 @@ import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, raceStandings, PLAYER_ID } from './race.js';
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
+import { createRaceSelection } from './race-selection.js';
 
 const ZERO = Object.freeze({ steer: 0, throttle: 0, brake: 0 });
 const poseOfCar = (c) => ({ x: c.x, y: c.y, heading: c.heading });
@@ -20,7 +21,7 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectionSeed = seed } = {}) {
   const race = createRace(track, { seed, order });
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
   const human = createHumanDriver(carId);
@@ -28,6 +29,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1, style: styles?.[c.id] ?? null }), { log: false });
   const entry = race.byId[carId];
   const session = entry.session;
+  const selection = selectAugments ? createRaceSelection(race,selectionSeed) : null;
   const clock = createFixedClock({ hz });
   const timer = createFrameTimer(clock);
   let input = ZERO;
@@ -53,6 +55,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     lastFrame = human.peek({ carId, tick });
     const before = new Map(race.cars.map((c) => [c.id, c.session.recoveries]));
     for (const c of race.cars) { const q = poses.get(c.id); q.prev = poseOfCar(c.session.car); q.prevSteer = c.session.car.steer; }
+    const previousLap=session.lap;
     stepRace(race);
     for (const c of race.cars) {
       const q = poses.get(c.id);
@@ -60,14 +63,25 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       if (c.session.recoveries !== before.get(c.id)) { q.prev = q.cur; q.prevSteer = q.curSteer; } // 복구: 굴린 거리도 쌓지 않는다
       else q.curRoll += rolled(q.prev, q.cur);
     }
+    if(selection?.afterRaceStep(previousLap)===false){freeze();return false;}
   }
-  const stepUntilFinish = (tick) => { if (!entry.finished) onStep(tick); };
+  const stepUntilFinish = (tick) => { if (!entry.finished) return onStep(tick); };
   const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; q.prevRoll = q.curRoll; } };
 
   return {
     carId,
     race,
     session,
+    selection,
+    confirmSelection(action) {
+      const confirmed=selection?.confirm(action);
+      if(!confirmed?.ok)return confirmed;
+      if(confirmed.gridChanged)for(const c of race.cars){
+        const q=poses.get(c.id);q.cur=poseOfCar(c.session.car);q.curSteer=c.session.car.steer;
+      }
+      timer.show();freeze(); // restore the exact rendered pose, no accumulated real time
+      return confirmed;
+    },
     clock,
     // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
     setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false } = {}) { input = { steer, throttle, brake }; tap.set(steer, steerHeld); },
@@ -82,6 +96,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     clearPending() { pendingRecover = false; },
     get pendingRecover() { return pendingRecover; },
     frame(now, active, stopAtFinish = false) {
+      active=active&&!selection?.held;
       if (!active) freeze(); // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
       return timer.frame(now, active, stopAtFinish ? stepUntilFinish : onStep);
     },

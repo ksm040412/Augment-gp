@@ -1,9 +1,10 @@
 // 3-0: data-only, race-local augmentation. Nothing is installed or drawn by the game yet.
 import { createRng, nextFloat, streamSeed } from './rng.js';
-import { goTickOf } from './race.js';
-import { TRIAL_AUGMENTS } from './augment-catalog.js';
+import { goTickOf, gridSlotStart, PLAYER_ID } from './race.js';
+import { createSession } from './session.js';
+import { TRIAL_AUGMENTS, planGridContract } from './augment-catalog.js';
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
-import { powerZonesForTrack } from './track.js';
+import { deltaS, powerZonesForTrack } from './track.js';
 
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
@@ -73,11 +74,15 @@ function setTimer(at, tick, length) {
 
 // Explicit acquisition only, by vehicle identity. Copies/validates all effect data before mutation.
 export function grantAugment(race, carId, definition) {
+  return installAugment(race,carId,definition);
+}
+
+function installAugment(race, carId, definition, gridPrepared = false) {
   const car = raceCar(race, carId);
   const trial = definition && Object.hasOwn(TRIAL_AUGMENTS,definition.id) ? TRIAL_AUGMENTS[definition.id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
   const data = trial ?? definitionData(definition);
-  if (data.id === 'L03') return false; // grid/reroll transform is a separate caller transaction
+  if (data.id === 'L03' && !gridPrepared) return false; // never through ordinary grant
   const openingTick = race.lights ? goTickOf(race.lights) + 1 : 1;
   if (data.id === 'C02' && race.tick >= openingTick) return false;
   if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,car.session.lap+1)) return false;
@@ -105,10 +110,41 @@ export function grantAugment(race, carId, definition) {
   return true;
 }
 
-// Explicit Stage 3-1 API. No game entry calls it yet.
+// Explicit Stage 3 trial acquisition by stable vehicle ID.
 export function grantTrialAugment(race, carId, cardId) {
   if (typeof cardId !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS,cardId)) throw new RangeError('Unknown trial card ID');
   return grantAugment(race,carId,TRIAL_AUGMENTS[cardId]);
+}
+
+// L03 has its own tick-zero transaction. Validate and prepare the entire new
+// grid before recording the card; neither car identity nor control is replaced.
+export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,receiptPlan) {
+  if (carId!==PLAYER_ID||race.tick!==0||!race.lights||!receiptPlan
+      ||race.contact.pairs.size||race.finishOrder.length
+      ||race.cars.some(c=>c.session.tick!==0||c.session.started||c.session.pending)) return false;
+  const plan=planGridContract({initialOrder,order:race.cars.map(c=>c.id),carId,preStart:true,lap:1,remainingRerolls});
+  if(!plan||receiptPlan.spentRerolls!==plan.spentRerolls||receiptPlan.remainingRerolls!==0
+      ||!Array.isArray(receiptPlan.order)||receiptPlan.order.length!==plan.order.length
+      ||plan.order.some((id,i)=>id!==receiptPlan.order[i]))return false;
+  const next=plan.order.map((id,i)=>{
+    const c=race.byId[id],slot=i+1;
+    // Only affected places move. Parameters/tuning remain tied to each vehicle.
+    const start=c.slot===slot?null:createSession(race.track,{carId:id,start:gridSlotStart(race.track,slot)});
+    return {c,slot,start};
+  });
+  if(!installAugment(race,carId,TRIAL_AUGMENTS.L03,true))return false;
+  for(const {c,slot,start} of next){
+    if(!start)continue;
+    const s=c.session;
+    Object.assign(s.car,start.car);
+    for(const key of ['index','s','lateral','halfWidth','anchorS']) s[key]=start[key];
+    c.startBehind=deltaS(race.track,s.s,0);
+    c.slot=slot;
+  }
+  // Initial contact/overtake tables are empty; preserve stable entry objects
+  // while putting their subsequent iteration back in actual grid order.
+  race.cars.splice(0,race.cars.length,...next.map(e=>e.c));
+  return true;
 }
 
 // Shared race-tier draw and independent per-car draw streams. No gameplay RNG is consumed.
