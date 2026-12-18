@@ -35,7 +35,7 @@ const finish=createRaceFinish(model.race);
 while(finish.snapshot().phase==='settling')finish.advance();
 const expected=finish.snapshot().result;
 assert.equal(expected.pointsTotal,39);
-const server=await startServer(0), addr=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&dpr=1`;
+const server=await startServer(0), addr=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&art=classic&dpr=1`;
 const custom=process.env.AGP_CHROMIUM;
 const browser=await chromium.launch(custom?{executablePath:custom,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:undefined);
 // Browser and Node native trig can round differently after thousands of ticks;

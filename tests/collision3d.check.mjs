@@ -74,7 +74,7 @@ try {
     `접촉 시작 ${EXPECT.get(TICKS).starts}, 고스트 ${GHOST && `${GHOST.from}~${GHOST.to}`}`);
 
   // ---- 1. T-Cam, 30FPS 흉내(한 프레임 계산 2번)로 고스트 중간까지
-  const A = await open('?view=3d&race=1&dpr=1');
+  const A = await open('?view=3d&race=1&art=classic&dpr=1');
   await A.evaluate(() => window.__agp3d.setFrameStep(1000 / 30));
   const mid = GHOST.from + 30;
   let seen = await playUntil(A, mid);
@@ -111,7 +111,7 @@ try {
   check('3D 경기 접촉 기록 요약: 화면 없는 계산과 같은 접촉 수', s.drive.race.contact.starts === EXPECT.get(TICKS).starts, `${s.drive.race.contact.starts}`);
 
   // ---- 3. 콕핏: 고스트여도 내 차 몸체는 그대로 (안쪽이 비쳐 보이지 않게)
-  const C = await open('?view=3d&race=1&dpr=1&cam=cockpit');
+  const C = await open('?view=3d&race=1&art=classic&dpr=1&cam=cockpit');
   await C.evaluate(() => window.__agp3d.setFrameStep(1000 / 30));
   await playUntil(C, mid);
   const c = await snap(C);

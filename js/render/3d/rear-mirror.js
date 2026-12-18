@@ -82,6 +82,9 @@ export function createRearMirror(renderer, world, fps) {
   return {
     reset,
     failed: () => failed,
+    // An opt-in art car may sample the last completed existing rear pass.
+    // Keep camera/layers/render cadence the same and do not expose a stale texture.
+    currentTexture: () => ready && !failed ? target.texture : null,
     frame(now, pose, box) {
       extraCalls = extraTriangles = 0;
       updated = false;

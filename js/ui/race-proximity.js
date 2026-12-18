@@ -52,9 +52,18 @@ export function createRaceProximityHUD(root, race) {
   const obstacles = [...root.querySelectorAll('#view3d-left-hud, #view3d-drive, #view3d-lights, #view3d-dash, #pads .cluster button')];
   let dirty = true, slots = [null,null], shown = [PROXIMITY.off,PROXIMITY.off];
   const invalidateLayout = () => { dirty = true; };
+  let observer=null;
   if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver(invalidateLayout);
+    observer = new ResizeObserver(invalidateLayout);
     for (const node of [bar,...obstacles]) observer.observe(node);
+  }
+  // Optional UI-only boxes: model geometry, risk and accepted car are unchanged.
+  function includeLayoutBoxes(nodes) {
+    for(const node of nodes)if(node instanceof Element&&!obstacles.includes(node)){
+      obstacles.push(node);
+      observer?.observe(node);
+    }
+    invalidateLayout();
   }
   function update(active) {
     const state = active ? model.sample() : model.clear();
@@ -83,5 +92,5 @@ export function createRaceProximityHUD(root, race) {
       }
     }
   }
-  return { invalidateLayout, update };
+  return { invalidateLayout, update, includeLayoutBoxes };
 }

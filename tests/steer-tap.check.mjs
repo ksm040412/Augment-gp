@@ -24,7 +24,7 @@ const errors = [];
 const SLOW = 120; // 프레임 간격 약 120ms (약 8FPS)
 
 try {
-  for (const [mode, q, snapName, pauseSel] of [['3D 주행', '?view=3d&drive=1', '__agp3d', '#view3d-pause'], ['2D 단독', '?solo=1', '__agp', '#pause'], ['3D 경기', '?view=3d&race=1', '__agp3d', '#view3d-pause']]) {
+  for (const [mode, q, snapName, pauseSel] of [['3D 주행', '?view=3d&drive=1', '__agp3d', '#view3d-pause'], ['2D 단독', '?solo=1', '__agp', '#pause'], ['3D 경기', '?view=3d&race=1&art=classic', '__agp3d', '#view3d-pause']]) {
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
     const page = await ctx.newPage();
     if(q.includes('race=1'))await installStage2TrackOnly(page);

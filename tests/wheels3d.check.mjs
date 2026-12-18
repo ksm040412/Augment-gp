@@ -65,7 +65,7 @@ const turned = (a, b, axle = 'front') => wrapD(b[axle].angle - a[axle].angle);
 
 try {
   // ---- 1. 8대 경기 T-Cam (60FPS 흉내)
-  const A = await open('?view=3d&race=1&dpr=1');
+  const A = await open('?view=3d&race=1&art=classic&dpr=1');
   let s = await snap(A);
   check('바퀴: 8대 × 4 = 32개, 인스턴싱 덩어리 하나(정지 = 무늬 바퀴), 바퀴 하나 98 삼각형', s.wheels.instances === 32 && s.wheels.sharp === 32 && s.wheels.blur === 0 && s.wheels.calls === 1 && s.wheels.triangles === 98,
     `${s.wheels.sharp}+${s.wheels.blur}, 덩어리 ${s.wheels.calls}`);
@@ -139,7 +139,7 @@ try {
   await A.context().close();
 
   // ---- 2. 8대 경기 콕핏: 내 차 앞바퀴가 보이고, 조향하면 앞바퀴 화면이 바뀐다 (출발 직후 제자리 조향, 신호 중에는 계산이 잠겨 조향 상태도 그대로)
-  const C = await open('?view=3d&race=1&dpr=1&cam=cockpit');
+  const C = await open('?view=3d&race=1&art=classic&dpr=1&cam=cockpit');
   s = await snap(C);
   check('콕핏: 바퀴 32개 그림, 그리기 호출 = 2-2c 15회 + 1', s.view === 'cockpit' && s.wheels.instances === 32 && s.calls === 16, `호출 ${s.calls}`);
   const shotAt = async () => C.screenshot({ clip: { x: 0, y: 380, width: 1180, height: 300 } });

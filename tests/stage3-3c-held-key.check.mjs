@@ -8,7 +8,7 @@ const { chromium }=createRequire(import.meta.url)('playwright');
 const exe=process.env.AGP_CHROMIUM;
 const browser=await chromium.launch(exe?{executablePath:exe,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:undefined);
 const server=await startServer(0);
-const url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&dpr=1`;
+const url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&art=classic&dpr=1`;
 const step=1000/60+0.00001;
 try{
   const p=await browser.newPage({viewport:{width:667,height:320},hasTouch:true,isMobile:true});

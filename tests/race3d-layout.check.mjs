@@ -24,7 +24,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     if (ins) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: ins }); }
-    await page.goto(`${origin}${BASE}?view=3d&race=1&dpr=1${cam === 'cockpit' ? '&cam=cockpit' : ''}`);
+    await page.goto(`${origin}${BASE}?view=3d&race=1&art=classic&dpr=1${cam === 'cockpit' ? '&cam=cockpit' : ''}`);
     await page.waitForFunction(() => window.__agp3d && window.__agp3d.snapshot().drive && window.__agp3d.snapshot().drive.race.lightsShown && window.__agp3d.snapshot().view, null, { timeout: 30000 });
     const r = await page.evaluate(() => {
       const box = document.getElementById('view3d-lights').getBoundingClientRect();

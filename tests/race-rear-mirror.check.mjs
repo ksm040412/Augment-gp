@@ -14,7 +14,7 @@ const chromiumPath = process.env.AGP_CHROMIUM;
 const shots = process.env.SHOT;
 if (shots) mkdirSync(shots,{recursive:true});
 const browser = await chromium.launch(chromiumPath ? {executablePath:chromiumPath,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']} : {});
-const GAME = '?view=3d&race=1&dpr=1&seasonSeed=42';
+const GAME = '?view=3d&race=1&art=classic&dpr=1&seasonSeed=42';
 const map = '#view3d-minimap', panel = '#view3d-rear-mirror', button = '#view3d-rear-toggle';
 const screenshot = async (p,name) => { if(shots) await p.screenshot({path:join(shots,`Rear-${name}.png`)}); };
 const snap = p => p.evaluate(()=>window.__agp3d.snapshot());

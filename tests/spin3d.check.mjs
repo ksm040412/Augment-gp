@@ -110,7 +110,7 @@ try {
   const from = SPIN.tick - 20, to = END.tick + 40;
 
   // ---- 1. T-Cam, 30FPS 흉내
-  const A = await open('?view=3d&race=1&dpr=1');
+  const A = await open('?view=3d&race=1&art=classic&dpr=1');
   await A.evaluate(() => window.__agp3d.setFrameStep(1000 / 30));
   await playUntil(A, from);
   let seen = await playUntil(A, to);
@@ -125,7 +125,7 @@ try {
   if (process.env.SHOT) writeFileSync(process.env.SHOT, await A.screenshot());
 
   // ---- 2. 콕핏 60FPS 흉내 + 스핀 중 정지
-  const C = await open('?view=3d&race=1&dpr=1&cam=cockpit');
+  const C = await open('?view=3d&race=1&art=classic&dpr=1&cam=cockpit');
   await C.evaluate(() => window.__agp3d.setFrameStep(1000 / 60));
   await playUntil(C, SPIN.tick + 3);
   const before = await snap(C);

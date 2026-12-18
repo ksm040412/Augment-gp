@@ -45,13 +45,13 @@ try {
   p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(base);
   await checkRace(p,false,1);
-  await p.goto(base+'?view=3d&race=1&dpr=1');
+  await p.goto(base+'?view=3d&race=1&art=classic&dpr=1');
   await checkRace(p,true,1);
   await p.goto(base+'?seasonSeed=42&round=1&diff=easy');
   await checkRace(p,false,42);
   await p.reload();
   await checkRace(p,false,42);
-  await p.goto(base+'?view=3d&race=1&seasonSeed=42&round=3&diff=hard&dpr=1');
+  await p.goto(base+'?view=3d&race=1&art=classic&seasonSeed=42&round=3&diff=hard&dpr=1');
   await checkRace(p,true,42);
   await p.reload();
   await checkRace(p,true,42);
@@ -83,7 +83,7 @@ try {
       };
     });
     else await fallback.route('**/js/ui/view3d.js',route=>route.abort('failed'));
-    await fallback.goto(base+'?view=3d&race=1&seasonSeed=42&round=2&diff=hard');
+    await fallback.goto(base+'?view=3d&race=1&art=classic&seasonSeed=42&round=2&diff=hard');
     await fallback.locator(fail === 'webgl' ? '#view3d-msg a' : '.boot-error a').click();
     assert.equal(fallback.url(),base+'?seasonSeed=42&round=2&diff=hard');
     await checkRace(fallback,false,42);
