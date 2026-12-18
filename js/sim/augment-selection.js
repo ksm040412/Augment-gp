@@ -1,0 +1,203 @@
+// 3-2 pure trial offers and prospective receipts. Not imported by the actual race or UI.
+import { TRIAL_AUGMENTS, planGridContract } from './augment-catalog.js';
+import { validatePowerZones } from './augment-trial-effects.js';
+import { createRng, nextFloat, streamSeed } from './rng.js';
+
+const SCHEMA = 'agp-trial-selection-v1', U32 = 2 ** 32;
+export const TRIAL_SELECTION_LAPS = Object.freeze([1,3,5,7]);
+export const TRIAL_REROLLS = 4;
+export const TRIAL_DISCARD_POLICIES = Object.freeze({
+  exclude:'exclude-current-offer-discards', allow:'allow-current-offer-discards',
+});
+const CAR_IDS = Object.freeze(Array.from({length:8},(_,i)=>'car-'+i));
+const TIERS = ['common','rare','legendary'];
+const ID = value => typeof value==='string' && /^[A-Za-z0-9_.:-]{1,96}$/.test(value);
+const object = v => v!==null && typeof v==='object' && !Array.isArray(v);
+
+// PRD 5p proposal, conditioned on not drawing AAAA (Stage 3 trial rule).
+// 45%/55% = 9/20, 11/20; combine exact integer weights with a common
+// 12 * 100 * 20^4 denominator. 12 is lcm of the equally likely K placements.
+const LEGENDARY_COUNT = [15,45,30,8,2], POSITIONS = [1,4,6,4,1];
+const weighted = [];
+for (const a of TIERS) for (const b of TIERS) for (const c of TIERS) for (const d of TIERS) {
+  if (a===b&&b===c&&c===d) continue;
+  const tiers=Object.freeze([a,b,c,d]);
+  const k=tiers.filter(t=>t==='legendary').length, ordinary=tiers.filter(t=>t==='common').length;
+  const weight=LEGENDARY_COUNT[k]*(12/POSITIONS[k])*20**k*9**ordinary*11**(4-k-ordinary);
+  weighted.push({tiers,weight});
+}
+const totalWeight = weighted.reduce((sum,e)=>sum+e.weight,0);
+export const TRIAL_TIER_SEQUENCES = Object.freeze(weighted.map(e=>e.tiers));
+
+function drawIndex(rng, length) {
+  if (length===1) return 0; // no randomness is needed for a single possible index
+  const limit=U32-U32%length;
+  let word;
+  do { word=nextFloat(rng)*U32; } while(word>=limit);
+  return word%length;
+}
+
+const validSeed = v => Number.isSafeInteger(v)&&v>=0&&v<U32;
+const selectionSeed = (seed,label) => streamSeed(streamSeed(seed,'card'),'trial-selection-v1:'+label);
+
+export function trialTierOrder(seed) {
+  if(!validSeed(seed)) throw new RangeError('Invalid trial selection seed');
+  let word=drawIndex(createRng(selectionSeed(seed,'tiers')),totalWeight);
+  for(const {tiers,weight} of weighted) {
+    if(word<weight) return tiers;
+    word-=weight;
+  }
+  throw new Error('Invalid weighted trial tier order');
+}
+
+// raceId identifies the selection lifecycle; only seed sets the deterministic draws.
+export function createTrialSelection({raceId,seed,carIds=CAR_IDS,discardPolicy=null}={}) {
+  if(!ID(raceId)) throw new TypeError('Invalid trial race ID');
+  if(!validSeed(seed)) throw new RangeError('Invalid trial selection seed');
+  if(!Array.isArray(carIds)||!carIds.length||carIds.length>8) throw new TypeError('Invalid trial car IDs');
+  const ids=Array.from(carIds);
+  if(ids.some(id=>!ID(id))||new Set(ids).size!==ids.length) throw new TypeError('Invalid trial car IDs');
+  if(discardPolicy!==null&&!Object.values(TRIAL_DISCARD_POLICIES).includes(discardPolicy)) {
+    throw new TypeError('Invalid trial discarded-card policy');
+  }
+  const cars=Object.freeze(Object.fromEntries(ids.map(id=>[id,Object.freeze({
+    id, rngState:selectionSeed(seed,'car:'+id), remainingRerolls:TRIAL_REROLLS,
+    owned:Object.freeze([]), history:Object.freeze([]), offer:null,
+  })])));
+  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:trialTierOrder(seed),discardPolicy,cars});
+}
+
+const reject = (state,error,extra={}) => Object.freeze({ok:false,state,error,...extra});
+const success = (state,car,extra) => Object.freeze({
+  ok:true,state:Object.freeze({...state,cars:Object.freeze({...state.cars,[car.id]:Object.freeze(car)})}),...extra,
+});
+
+function scopeError(state, req) {
+  if(!object(state)||state.schema!==SCHEMA||!object(state.cars)) return 'invalid-state';
+  if(!object(req)||!ID(req.raceId)||!ID(req.carId)||!TRIAL_SELECTION_LAPS.includes(req.lap)) return 'invalid-request';
+  if(req.raceId!==state.raceId) return 'wrong-race';
+  if(!Object.hasOwn(state.cars,req.carId)) return 'unknown-car';
+  return null;
+}
+
+function getOffer(state,req) {
+  const bad=scopeError(state,req);
+  if(bad) return {bad};
+  if(typeof req.offerId!=='string'||!req.offerId) return {bad:'invalid-request'};
+  const car=state.cars[req.carId], offer=car.offer;
+  if(!offer||offer.lap!==req.lap||offer.id!==req.offerId) return {bad:'stale-offer'};
+  return {car,offer};
+}
+
+const validGrid = (grid,cars) => Array.isArray(grid)&&grid.length===8
+  && Array.from(grid).every(id=>typeof id==='string'&&Object.hasOwn(cars,id)) && new Set(grid).size===8;
+
+function contextData(raw, state, lap) {
+  if (raw!==undefined && !object(raw)) return null;
+  const {preStart=false,initialOrder,order,trackLength,cornerZones}=raw??{};
+  if (typeof preStart!=='boolean'||(lap!==1&&preStart)) return null;
+  if ((initialOrder!==undefined||order!==undefined)&&(!validGrid(initialOrder,state.cars)||!validGrid(order,state.cars))) return null;
+  if(trackLength!==undefined&&(!Number.isFinite(trackLength)||trackLength<=0)) return null;
+  const zones=cornerZones===undefined?null:validatePowerZones(cornerZones,trackLength);
+  if(cornerZones!==undefined&&!zones) return null;
+  return Object.freeze({preStart,
+    initialOrder:initialOrder===undefined?null:Object.freeze([...initialOrder]),
+    order:order===undefined?null:Object.freeze([...order]),
+    trackLength:trackLength??null,cornerZones:zones});
+}
+
+function gridPlan(car,lap,context) {
+  return planGridContract({initialOrder:context.initialOrder,order:context.order,carId:car.id,lap,
+    preStart:context.preStart,remainingRerolls:car.remainingRerolls});
+}
+
+function eligible(id,car,lap,context) {
+  if(id==='C02') return lap===1&&context.preStart;
+  if(id==='L03') return gridPlan(car,lap,context)!==null;
+  if(id==='L05') return context.cornerZones!==null;
+  return true;
+}
+
+function poolFor(car,tier,lap,context) {
+  return Object.values(TRIAL_AUGMENTS)
+    .filter(c=>c.tier===tier&&!car.owned.includes(c.id)&&eligible(c.id,car,lap,context))
+    .map(c=>c.id);
+}
+
+function makeOffer(state,car,lap,tier,revision,context,candidates,discarded=[]) {
+  return Object.freeze({id:JSON.stringify([state.raceId,car.id,lap,revision]),lap,tier,revision,context,
+    candidates:Object.freeze(candidates),discarded:Object.freeze(discarded)});
+}
+
+export function openTrialOffer(state,req) {
+  const bad=scopeError(state,req);
+  if(bad) return reject(state,bad);
+  const car=state.cars[req.carId];
+  if(car.offer) return reject(state,'offer-already-open');
+  const index=car.history.length;
+  if(index===TRIAL_SELECTION_LAPS.length) return reject(state,'selection-complete');
+  if(req.lap!==TRIAL_SELECTION_LAPS[index]) return reject(state,'unexpected-lap');
+  const context=contextData(req.context,state,req.lap);
+  if(!context) return reject(state,'invalid-context');
+  const tier=state.tierOrder[index], pool=poolFor(car,tier,req.lap,context);
+  if(pool.length<3) return reject(state,'initial-pool-shortage',{tier,available:pool.length,required:3});
+  const rng=createRng(car.rngState), candidates=[];
+  for(let n=0;n<3;n++) candidates.push(pool.splice(drawIndex(rng,pool.length),1)[0]);
+  const offer=makeOffer(state,car,req.lap,tier,0,context,candidates);
+  return success(state,{...car,offer,rngState:rng.state},{offer});
+}
+
+export function rerollTrialOffer(state,req) {
+  const {bad,car,offer}=getOffer(state,req);
+  if(bad) return reject(state,bad);
+  if(!Number.isInteger(req.index)||req.index<0||req.index>=3||typeof req.expectedCardId!=='string') {
+    return reject(state,'invalid-request');
+  }
+  if(offer.candidates[req.index]!==req.expectedCardId) return reject(state,'stale-candidate');
+  if(!car.remainingRerolls) return reject(state,'reroll-budget-exhausted');
+  const visible=poolFor(car,offer.tier,offer.lap,offer.context).filter(id=>!offer.candidates.includes(id));
+  const undiscarded=visible.filter(id=>!offer.discarded.includes(id));
+  if(state.discardPolicy===null&&visible.length!==undiscarded.length) return reject(state,'discard-policy-required');
+  const pool=state.discardPolicy===TRIAL_DISCARD_POLICIES.exclude?undiscarded:visible;
+  if(!pool.length) return reject(state,'reroll-pool-exhausted',{available:0});
+  const rng=createRng(car.rngState), candidates=[...offer.candidates];
+  const old=candidates[req.index], choice=pool[drawIndex(rng,pool.length)];
+  candidates[req.index]=choice;
+  const next=makeOffer(state,car,offer.lap,offer.tier,offer.revision+1,offer.context,candidates,[...new Set([...offer.discarded,old])]);
+  return success(state,{...car,offer:next,remainingRerolls:car.remainingRerolls-1,rngState:rng.state},
+    {offer:next,replaced:Object.freeze({index:req.index,from:old,to:choice})});
+}
+
+// The selected ID and optional grid plan are an immutable prospective receipt.
+// Only this isolated selection record changes, never physical cars or race state.
+export function confirmTrialOffer(state,req) {
+  const {bad,car,offer}=getOffer(state,req);
+  if(bad) return reject(state,bad);
+  if(typeof req.cardId!=='string') return reject(state,'invalid-request');
+  if(!offer.candidates.includes(req.cardId)||car.owned.includes(req.cardId)) return reject(state,'unavailable-card');
+  if (['C02','L03','L05'].includes(req.cardId)&&req.context===undefined) return reject(state,'fresh-context-required');
+  const context=req.context===undefined?offer.context:contextData(req.context,state,offer.lap);
+  if(!context) return reject(state,'invalid-context');
+  if(!eligible(req.cardId,car,offer.lap,context)) return reject(state,'card-no-longer-eligible');
+  if(req.cardId==='L03'&&context.initialOrder.some((id,i)=>id!==offer.context.initialOrder[i])) {
+    return reject(state,'initial-grid-changed');
+  }
+  const plan=req.cardId==='L03'?gridPlan(car,offer.lap,context):null;
+  const remainingRerolls=plan?plan.remainingRerolls:car.remainingRerolls;
+  const receipt=Object.freeze({
+    raceId:state.raceId,carId:car.id,lap:offer.lap,tier:offer.tier,offerId:offer.id,cardId:req.cardId,
+    spentRerolls:car.remainingRerolls-remainingRerolls,remainingRerolls,gridPlan:plan,
+    cornerZones:req.cardId==='L05'?context.cornerZones:null,
+  });
+  return success(state,{...car,remainingRerolls,offer:null,owned:Object.freeze([...car.owned,req.cardId]),
+    history:Object.freeze([...car.history,receipt])},{receipt});
+}
+
+// No clock/driver/UI here. The current own presentation is safe to reuse without consuming a draw.
+export function trialSelectionView(state,carId) {
+  if(!object(state)||state.schema!==SCHEMA||!Object.hasOwn(state.cars,carId)) return null;
+  const car=state.cars[carId],o=car.offer;
+  return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,
+    nextLap:TRIAL_SELECTION_LAPS[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
+    offer:o?Object.freeze({id:o.id,tier:o.tier,lap:o.lap,revision:o.revision,candidates:o.candidates}):null});
+}
