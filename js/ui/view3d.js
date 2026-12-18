@@ -717,7 +717,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         const layer=await import('./ag06-entry.js');
         const release=await layer.acquireAG06Styles();
         try {
-          const art=await (await import('../render/3d/ag05-pack.js')).loadAG05();
+          const art=await (await import('../render/3d/ag05-pack.js')).loadAG05({approvedGloves:true});
           ag06Api=layer;
           return {...art,id:'ag06'};
         }catch(e){release();throw e;}
