@@ -417,6 +417,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function setPaused(p) {
     if (p) interruptPreparation();
+    // Presses begun during the pause also belong to the old preparation epoch.
+    else if (paused && preparing()) selectionBoundary?.transition();
     paused = p;
     syncPerf();
     // 정지·재개 때 모든 눌림(터치·키보드)과 남은 복구 요청을 비운다 (P1 입력 고착). 자동 가속 설정은 그대로
