@@ -17,6 +17,7 @@ import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { createRaceResultsView } from './race-results.js';
 import { createRaceMinimap } from './race-minimap.js';
+import { createRaceProximityHUD } from './race-proximity.js';
 import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
@@ -161,6 +162,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let drive = null;
   let raceResults = null;
   let minimap = null, mapPlayerPose = null, mapRivalPoses = null;
+  let proximity = null;
   const raceEnded = () => RACE && !!drive?.race.byId[PLAYER_CAR].finished;
   const rearFps = PARAMS.get('rear') === '15' ? 15 : 20;
   let rearHud = null, rearSlot = null, rearBox = null, rearDirty = true, rearTooSmall = false;
@@ -175,6 +177,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (rearSlot.hidden === on) {
       rearSlot.hidden = !on;
       rearHud.toggleAttribute('data-rear', on);
+      proximity?.invalidateLayout();
       rearDirty = true;
     }
     if (!on) return null;
@@ -513,6 +516,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       rearSlot.setAttribute('aria-label', '내 차 뒤편을 좌우 반전한 실시간 미러');
       rearHud = el('div', { id: 'view3d-left-hud' }, minimap.node, rearSlot);
       root.append(rearHud);
+      proximity = createRaceProximityHUD(root, drive.race);
       rearToggle.setAttribute('aria-label', '후방 미러');
       rearToggle.setAttribute('aria-controls', rearSlot.id);
       rearToggle.setAttribute('aria-pressed', 'false');
@@ -577,6 +581,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
     rearDirty = true;
     rearTooSmall = false;
+    proximity?.invalidateLayout();
     stats = scene.stats();
     renderInfo();
   };
@@ -615,6 +620,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       rearToggle.title = '이 환경에서는 후방 미러를 열 수 없습니다';
     }
     if (minimap) minimap.update(mapPlayerPose, mapRivalPoses, raceEnded());
+    proximity?.update(!paused && !portrait && !infoOpen && !inputBlocked() && !raceEnded() && showsHud(scene.view));
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
@@ -636,6 +642,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function stop(status) {
     st.status = status;
     scene.resetRearMirror?.();
+    proximity?.update(false);
     if (rearToggle) rearToggle.hidden = true;
     if (perfRec) perfRec.suspend(performance.now()); // 탭 숨김·화면 손실: 그리기가 멈춘 구간을 0 FPS 로 세지 않는다
     if (raf) cancelAnimationFrame(raf);
