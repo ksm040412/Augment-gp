@@ -1,6 +1,8 @@
 // Scope: pure 3-2 release gate for the canonical trial catalog, not a live race.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { buildTrack } from '../js/sim/track.js';
 import { TRIAL_AUGMENTS } from '../js/sim/augment-catalog.js';
 import {
   TRIAL_SELECTION_LAPS, TRIAL_TIER_SEQUENCES, trialTierOrder, createTrialSelection,
@@ -9,9 +11,14 @@ import {
 
 const CAR_IDS=['car-1','car-2','car-3','car-4','car-5','car-6','car-7','car-0'];
 const code=tiers=>tiers.map(t=>t[0].toUpperCase()).join('');
-const ZONE_FIXTURE={trackLength:2302,cornerZones:[{id:'fixture-only',brakeStart:740,brakeEnd:900,exitS:1080}]};
+const HARBOR=JSON.parse(readFileSync(new URL('../data/tracks.json',import.meta.url))).tracks['harbor-ring'];
+const ZONE_FIXTURE=[{id:'fixture-only',brakeStart:740,brakeEnd:900,exitS:1080}];
 
-export function auditTrialOffers({testZones=false}={}) {
+export function auditTrialOffers({testZones=false,disableZones=false}={}) {
+  assert.ok(!(testZones&&disableZones));
+  const def=testZones?{...HARBOR,l05PowerZones:ZONE_FIXTURE}:disableZones?{...HARBOR,l05PowerZones:undefined}:HARBOR;
+  const track=buildTrack(def);
+  const zoneSource=testZones?'fixture':disableZones?'disabled':'official';
   // The first natural seed seen for each of the 78 patterns, unrelated to draws.
   const seeds=new Map();
   for(let seed=0;seed<20_000&&seeds.size<TRIAL_TIER_SEQUENCES.length;seed++) {
@@ -26,7 +33,7 @@ export function auditTrialOffers({testZones=false}={}) {
       let priorShortage=false;
       for(const lap of TRIAL_SELECTION_LAPS){
         tally.tested++;
-        const context={preStart:lap===1,initialOrder:CAR_IDS,order:CAR_IDS,...(testZones?ZONE_FIXTURE:{})};
+        const context={preStart:lap===1,initialOrder:CAR_IDS,order:CAR_IDS,track};
         const scope={raceId:state.raceId,carId,lap};
         const opened=openTrialOffer(state,{...scope,context});
         if(!opened.ok){
@@ -64,16 +71,16 @@ export function auditTrialOffers({testZones=false}={}) {
       }
     }
   }
-  return {testZones,...tally,releaseGate:testZones?'fixture-only':tally.shortage?'failed':'passed'};
+  return {zoneSource,...tally,releaseGate:testZones?'fixture-only':tally.shortage?'failed':'passed'};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
-  if(args.length>1||(args.length===1&&args[0]!=='--test-zones')) {
-    console.error('Usage: node tools/check-trial-offers.mjs [--test-zones]');
+  if(args.length>1||(args.length===1&&!['--test-zones','--no-zones'].includes(args[0]))) {
+    console.error('Usage: node tools/check-trial-offers.mjs [--test-zones|--no-zones]');
     process.exitCode=2;
   } else {
-    const report=auditTrialOffers({testZones:args.length===1});
+    const report=auditTrialOffers({testZones:args.includes('--test-zones'),disableZones:args.includes('--no-zones')});
     console.log(JSON.stringify(report,null,2));
     if(report.releaseGate==='failed') process.exitCode=1;
   }
