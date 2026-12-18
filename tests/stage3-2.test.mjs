@@ -6,9 +6,10 @@ import { createRace } from '../js/sim/race.js';
 import { createSeasonGrid } from '../js/sim/season-grid.js';
 import { drawAugmentIndex, augmentationView } from '../js/sim/augment.js';
 import { TRIAL_AUGMENTS } from '../js/sim/augment-catalog.js';
+import { auditTrialOffers } from '../tools/check-trial-offers.mjs';
 import {
-  TRIAL_SELECTION_LAPS, TRIAL_TIER_SEQUENCES, TRIAL_DISCARD_POLICIES, TRIAL_REROLLS,
-  trialTierOrder, createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView,
+  TRIAL_SELECTION_LAPS, TRIAL_TIER_SEQUENCES, TRIAL_RECOVERY_POLICIES, TRIAL_REROLLS,
+  trialTierOrder, createTrialSelection, openTrialOffer, restoreTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView,
 } from '../js/sim/augment-selection.js';
 
 const codes={common:'C',rare:'R',legendary:'L'};
@@ -88,9 +89,9 @@ test('3-2 immutable offers, per-car order and exact ordinary confirm; failed cal
 });
 
 test('3-2 8 cars share tiers but draw by ID independently of grants, ordering, AI, and grid',()=>{
-  const seed=seedFor('CCRL'), discardPolicy=TRIAL_DISCARD_POLICIES.allow;
+  const seed=seedFor('CCRL');
   const gridBefore=createSeasonGrid(seed);
-  const left=init(seed,{discardPolicy}), right=init(seed,{carIds:[...all].reverse(),discardPolicy});
+  const left=init(seed), right=init(seed,{carIds:[...all].reverse()});
   let a=requireOK(opened(left,1,'car-1')).state;
   for(let i=0;i<2;i++)a=requireOK(roll(a,a.cars[first].offer)).state;
   let b=requireOK(opened(right,1,'car-2')).state;
@@ -125,58 +126,57 @@ test('3-2 malformed actions, invalid stage and stale tokens preserve all origina
   fail(x.state,roll(x.state,x.offer,0,{expectedCardId:'R01'}),'stale-candidate');
   fail(x.state,roll(x.state,x.offer,0,{offerId:'wrong'}),'stale-offer');
   assert.throws(()=>createTrialSelection({raceId:'ok',seed:0,carIds:[first,first]}),TypeError);
-  assert.throws(()=>createTrialSelection({raceId:'ok',seed:0,discardPolicy:'invented'}),TypeError);
 });
 
-test('3-2 reroll changes one slot and cost, cannot replay, and protects ABA when same card can reappear',()=>{
-  const seed=seedFor('CCRR'), s=close(init(seed,{discardPolicy:TRIAL_DISCARD_POLICIES.allow}),1);
+test('3-2 locks discarded ID across the current offer; failure only locks reroll and not confirm',()=>{
+  const seed=seedFor('CCRR'), s=close(init(seed),1);
   const x=requireOK(opened(s,3)); // 5 post-start commons − owned1 =4; offer3 leaves exactly one.
+  assert.deepEqual(trialSelectionView(x.state,first).offer.rerollLocks,[null,null,null]);
   const y=requireOK(roll(x.state,x.offer));
   assert.equal(y.state.cars[first].remainingRerolls,3);
-  assert.equal(y.state.cars[first].rngState,x.state.cars[first].rngState); // one legal result needs no randomness
+  assert.equal(y.state.cars[first].rngState,x.state.cars[first].rngState); // sole replacement needs no RNG
   assert.deepEqual(y.offer.candidates.slice(1),x.offer.candidates.slice(1));
   assert.deepEqual(y.replaced,{index:0,from:x.offer.candidates[0],to:y.offer.candidates[0]});
-  assert.notEqual(y.offer.candidates[0],x.offer.candidates[0]);
+  assert.deepEqual(y.offer.discarded,[y.replaced.from]);
+  assert.notEqual(y.offer.id,x.offer.id);
   fail(y.state,roll(y.state,x.offer),'stale-offer');
   fail(y.state,pick(y.state,x.offer),'stale-offer');
-  const z=requireOK(roll(y.state,y.offer));
-  assert.deepEqual(z.offer.candidates,x.offer.candidates);
-  assert.notEqual(z.offer.id,x.offer.id);
-  fail(z.state,roll(z.state,x.offer),'stale-offer');
-  assert.equal(z.state.cars[first].remainingRerolls,2);
+  const locked=Array(3).fill('reroll-pool-exhausted');
+  assert.deepEqual(trialSelectionView(y.state,first).offer.rerollLocks,locked);
+  for(let i=0;i<3;i++) fail(y.state,roll(y.state,y.offer,i),'reroll-pool-exhausted');
+  const z=requireOK(pick(y.state,y.offer,y.offer.candidates[1]));
+  assert.equal(z.receipt.cardId,x.offer.candidates[1]);
+  assert.equal(z.state.cars[first].remainingRerolls,3);
 });
 
-test('3-2 no hidden discard rule: ambiguous needs explicit policy, exclude may exhaust before budget',()=>{
-  const seed=seedFor('CCRR');
-  const a=requireOK(opened(close(init(seed),1),3)), b=requireOK(roll(a.state,a.offer));
-  fail(b.state,roll(b.state,b.offer),'discard-policy-required');
-  const strict=requireOK(opened(close(init(seed,{discardPolicy:TRIAL_DISCARD_POLICIES.exclude}),1),3));
-  const c=requireOK(roll(strict.state,strict.offer));
-  fail(c.state,roll(c.state,c.offer),'reroll-pool-exhausted');
-  assert.equal(c.state.cars[first].remainingRerolls,3);
-});
-
-test('3-2 four consecutive rerolls are possible under explicit allow policy when legal, fifth rejected',()=>{
-  let x=requireOK(opened(init(seedFor('CRRR'),{discardPolicy:TRIAL_DISCARD_POLICIES.allow})));
-  for(let i=1;i<=4;i++){
+test('3-2 spends up to four actual legal replacements across choices, and never borrows another car budget',()=>{
+  let x=requireOK(opened(init(seedFor('CRRR')),1,first,{preStart:true}));
+  for(let i=1;i<=3;i++){
     const prev=x;
     x=requireOK(roll(x.state,x.offer,1));
     assert.equal(x.offer.candidates[0],prev.offer.candidates[0]);
     assert.equal(x.offer.candidates[2],prev.offer.candidates[2]);
     assert.equal(x.state.cars[first].remainingRerolls,4-i);
+    assert.equal(x.offer.discarded.length,i);
+    assert.ok(x.offer.discarded.every(id=>!x.offer.candidates.includes(id)));
   }
-  fail(x.state,roll(x.state,x.offer,1),'reroll-budget-exhausted');
-  const z=requireOK(pick(x.state,x.offer));
-  assert.equal(z.state.cars[first].remainingRerolls,0);
-  assert.equal(z.state.cars['car-2'].remainingRerolls,4);
+  fail(x.state,roll(x.state,x.offer,1),'reroll-pool-exhausted');
+  const firstCard=x.offer.candidates.find(id=>id!=='C02');
+  const z=requireOK(pick(x.state,x.offer,firstCard));
+  const newOffer=requireOK(opened(z.state,3));
+  const last=requireOK(roll(newOffer.state,newOffer.offer,1));
+  assert.equal(last.state.cars[first].remainingRerolls,0);
+  assert.equal(last.state.cars['car-2'].remainingRerolls,4);
+  fail(last.state,roll(last.state,last.offer,1),'reroll-budget-exhausted');
+  assert.deepEqual(trialSelectionView(last.state,first).offer.rerollLocks,Array(3).fill('reroll-budget-exhausted'));
 });
 
 test('3-2 RLLL late real initial candidate shortage; no mixing, advances, or RNG expenditure',()=>{
-  let s=init(seedFor('RLLL'),{discardPolicy:TRIAL_DISCARD_POLICIES.exclude});
+  let s=init(seedFor('RLLL'));
   s=close(close(close(s,1),3),5);
   const x=opened(s,7);
   fail(s,x,'initial-pool-shortage');
-  assert.deepEqual([x.tier,x.available,x.required],['legendary',2,3]);
+  assert.deepEqual([x.tier,x.available,x.required,x.releaseGate],['legendary',2,3,'failed']);
   assert.equal(trialSelectionView(s,first).nextLap,7);
   assert.equal(trialSelectionView(s,first).offer,null);
   assert.equal(s.cars[first].history.length,3);
@@ -184,7 +184,7 @@ test('3-2 RLLL late real initial candidate shortage; no mixing, advances, or RNG
 });
 
 test('3-2 CRRR late three valid cards but no replacement; no charge or RNG and can still confirm',()=>{
-  let s=init(seedFor('CRRR'),{discardPolicy:TRIAL_DISCARD_POLICIES.exclude});
+  let s=init(seedFor('CRRR'));
   s=close(close(close(s,1),3),5);
   const x=requireOK(opened(s,7));
   assert.equal(x.offer.candidates.length,3);
@@ -200,18 +200,24 @@ test('3-2 CRRR late three valid cards but no replacement; no charge or RNG and c
 });
 
 test('3-2 unselected prior-offer cards may reappear without duplicating owned cards between choices',()=>{
-  const s=init(seedFor('CCRR'),{discardPolicy:TRIAL_DISCARD_POLICIES.exclude});
-  const a=requireOK(opened(s)), b=requireOK(pick(a.state,a.offer));
-  const c=requireOK(opened(b.state,3));
+  const seed=seek(v=>{
+    if(code(trialTierOrder(v))!=='CCRR') return false;
+    const a=opened(init(v)), x=roll(a.state,a.offer);
+    if(!x.ok) return false;
+    const b=pick(x.state,x.offer), c=opened(b.state,3);
+    return c.offer?.candidates.includes(x.replaced.from);
+  });
+  const a=requireOK(opened(init(seed))),x=requireOK(roll(a.state,a.offer));
+  const b=requireOK(pick(x.state,x.offer)), c=requireOK(opened(b.state,3));
   assert.ok(!c.offer.candidates.includes(b.receipt.cardId));
-  assert.ok(c.offer.candidates.some(id=>a.offer.candidates.includes(id)));
+  assert.ok(c.offer.candidates.includes(x.replaced.from));
   assert.deepEqual(c.offer.discarded,[]);
 });
 
 test('3-2 L03 eligible only on original pre-start eighth: atomic projected grid & exact remaining spend',()=>{
   const context={preStart:true,initialOrder:[...all],order:[...all]};
   const seed=seek(seed=>trialTierOrder(seed)[0]==='legendary'&&opened(init(seed),1,'car-0',context).offer?.candidates.includes('L03'));
-  const s=init(seed,{discardPolicy:TRIAL_DISCARD_POLICIES.allow});
+  const s=init(seed);
   assert.ok(!requireOK(opened(s,1,first,context)).offer.candidates.includes('L03'));
   assert.ok(!requireOK(opened(s,1,'car-0',{...context,preStart:false})).offer.candidates.includes('L03'));
   const a=requireOK(opened(s,1,'car-0',context));
@@ -232,9 +238,10 @@ test('3-2 L03 eligible only on original pre-start eighth: atomic projected grid 
   assert.deepEqual(context.order,all);
   assert.strictEqual(s.cars[first],y.state.cars[first]);
   fail(y.state,pick(y.state,b.offer,'L03',{...r,context}),'stale-offer');
-  let zero=a;
-  for(let j=0;j<4;j++)zero=requireOK(roll(zero.state,zero.offer,i,r));
-  const noBudget=requireOK(pick(zero.state,zero.offer,'L03',{...r,context}));
+  // The locked 17-card first offer has at most 3 fresh replacements, so an
+  // already-zero budget here is a defensive fixture, not a reachable first offer.
+  const zero=forceCar(a.state,'car-0',{remainingRerolls:0});
+  const noBudget=requireOK(pick(zero,a.offer,'L03',{...r,context}));
   assert.equal(noBudget.receipt.spentRerolls,0);
   assert.deepEqual(noBudget.receipt.gridPlan.order,y.receipt.gridPlan.order);
 });
@@ -274,4 +281,116 @@ test('3-2 full four decisions per car and common tier as cars arrive independent
   }
   assert.equal(Object.values(x.cars).flatMap(c=>c.history).length,32);
   assert.equal(Object.values(init(seed,{raceId:'race-next'}).cars).flatMap(c=>c.history).length,0);
+});
+
+const restorePolicy=TRIAL_RECOVERY_POLICIES.poolOtherTiers;
+const restore=(state,lap=1,carId=first,context,policy=restorePolicy)=>
+  restoreTrialOffer(state,{raceId:state.raceId,lap,carId,context,policy});
+const cardTier=id=>TRIAL_AUGMENTS[id].tier;
+
+// Synthetic prior ownership / budget for otherwise unreachable 0–2 total
+// candidates and mixed L03 paths; not arbitrary save parsing or a legal 4-pick trace.
+function forceCar(state,id,patch) {
+  return Object.freeze({...state,cars:Object.freeze({...state.cars,
+    [id]:Object.freeze({...state.cars[id],...patch})})});
+}
+
+test('3-2 restore only with explicit policy and shortage, preserves schedule and mixed slot tiers',()=>{
+  let s=init(seedFor('RLLL'));
+  s=close(close(close(s,1),3),5);
+  const normal=opened(s,7);
+  fail(s,normal,'initial-pool-shortage');
+  fail(s,restoreTrialOffer(s,{raceId:s.raceId,carId:first,lap:7}),'recovery-policy-required');
+  fail(s,restore(s,7,first,undefined,'silently-mix'),'recovery-policy-required');
+  const x=requireOK(restore(s,7)), xReplay=requireOK(restore(s,7));
+  assert.deepEqual(x,xReplay);
+  assert.strictEqual(x.state.tierOrder,s.tierOrder);
+  assert.strictEqual(x.state.cars['car-2'],s.cars['car-2']);
+  assert.deepEqual(x.offer.candidates.slice(0,2).map(cardTier),['legendary','legendary']);
+  assert.notEqual(cardTier(x.offer.candidates[2]),'legendary');
+  assert.ok(!x.offer.candidates.some(id=>s.cars[first].owned.includes(id)||['C02','L03','L05'].includes(id)));
+  assert.deepEqual(x.offer.recovery,{policy:restorePolicy,scheduledAvailable:2,totalEligible:11,
+    required:3,releaseGate:'failed'});
+  assert.ok(Object.isFrozen(x.offer.recovery));
+  assert.deepEqual(trialSelectionView(x.state,first).offer.rerollLocks,['reroll-pool-exhausted','reroll-pool-exhausted',null]);
+  fail(x.state,roll(x.state,x.offer,0),'reroll-pool-exhausted');
+  fail(x.state,restore(x.state,7),'offer-already-open');
+  const y=requireOK(roll(x.state,x.offer,2));
+  assert.equal(cardTier(y.replaced.from),cardTier(y.replaced.to));
+  assert.deepEqual(x.offer.candidates.slice(0,2),y.offer.candidates.slice(0,2));
+  assert.deepEqual(y.offer.discarded,[y.replaced.from]);
+  assert.strictEqual(y.offer.recovery,x.offer.recovery);
+  assert.equal(y.state.cars[first].remainingRerolls,3);
+  fail(y.state,pick(y.state,x.offer,x.offer.candidates[0]),'stale-offer');
+  const done=requireOK(pick(y.state,y.offer,y.offer.candidates[2]));
+  assert.equal(done.receipt.tier,cardTier(y.offer.candidates[2]));
+  assert.equal(done.receipt.scheduledTier,'legendary');
+  assert.strictEqual(done.receipt.recovery,x.offer.recovery);
+  assert.equal(done.state.cars[first].owned.length,4);
+  fail(done.state,restore(done.state,7),'selection-complete');
+
+  const healthy=init(seedFor('RLLL'));
+  fail(healthy,restore(healthy),'recovery-not-needed');
+  fail(healthy,restore(healthy,3),'unexpected-lap');
+  fail(healthy,restore(healthy,1,first,{preStart:'yes'}),'invalid-context');
+  fail(healthy,restoreTrialOffer(healthy,{raceId:'another-race',carId:first,lap:1,policy:restorePolicy}),'wrong-race');
+});
+
+test('3-2 restore permits 1–2 only if the absolute eligible pool is exhausted; zero is typed & inert',()=>{
+  const raw=init(seedFor('RLLL'));
+  for(const left of [[],['C01'],['R01','C01']]){
+    const s=forceCar(raw,first,{owned:Object.freeze(Object.keys(TRIAL_AUGMENTS).filter(id=>
+      !left.includes(id)&&!['C02','L03','L05'].includes(id)))});
+    fail(s,opened(s),'initial-pool-shortage'); // C02/L03/L05 are unavailable, not extra.
+    const x=restore(s);
+    if(!left.length){
+      fail(s,x,'recovery-pool-empty');
+      assert.equal(x.recovery.totalEligible,0);
+      assert.equal(x.recovery.releaseGate,'failed');
+      assert.deepEqual(restore(s),x);
+      continue;
+    }
+    requireOK(x);
+    assert.deepEqual(x.offer.candidates,left);
+    assert.equal(x.offer.recovery.totalEligible,left.length);
+    assert.equal(x.state.cars[first].rngState,s.cars[first].rngState);
+    assert.equal(x.state.cars[first].remainingRerolls,4);
+    fail(x.state,roll(x.state,x.offer,left.length),'invalid-request');
+    for(let i=0;i<left.length;i++) fail(x.state,roll(x.state,x.offer,i),'reroll-pool-exhausted');
+    const done=requireOK(pick(x.state,x.offer));
+    assert.equal(done.receipt.cardId,left[0]);
+  }
+});
+
+test('3-2 recovery mixed tier can propose L03 only within the same original slot-8 pre-start context',()=>{
+  const eligible={'preStart':true,initialOrder:[...all],order:[...all]};
+  const wanted=['L03','R01','R02'];
+  const raw=init(seedFor('RLLL'));
+  const owned=Object.freeze(Object.keys(TRIAL_AUGMENTS).filter(id=>!wanted.includes(id)));
+  const s=forceCar(forceCar(raw,'car-0',{owned,remainingRerolls:2}),first,{owned});
+  const x=requireOK(restore(s,1,'car-0',eligible));
+  assert.deepEqual(x.offer.candidates.toSorted(),wanted.toSorted());
+  assert.equal(x.offer.recovery.scheduledAvailable,2);
+  const front=requireOK(restore(s,1,first,eligible));
+  assert.ok(!front.offer.candidates.includes('L03'));
+  const late=requireOK(restore(s,1,'car-0',{...eligible,preStart:false}));
+  assert.ok(!late.offer.candidates.includes('L03'));
+  const r={carId:'car-0'};
+  fail(x.state,pick(x.state,x.offer,'L03',r),'fresh-context-required');
+  fail(x.state,pick(x.state,x.offer,'L03',{...r,context:{...eligible,preStart:false}}),'card-no-longer-eligible');
+  const changed=[...all]; [changed[0],changed[1]]=[changed[1],changed[0]];
+  fail(x.state,pick(x.state,x.offer,'L03',{...r,context:{...eligible,initialOrder:changed,order:changed}}),'initial-grid-changed');
+  const y=requireOK(pick(x.state,x.offer,'L03',{...r,context:eligible}));
+  assert.deepEqual([y.receipt.tier,y.receipt.scheduledTier,y.receipt.spentRerolls,y.receipt.remainingRerolls],
+    ['legendary','rare',2,0]);
+  assert.ok(y.receipt.gridPlan.order[2]==='car-0' && eligible.order[7]==='car-0');
+  assert.strictEqual(y.state.cars[first],x.state.cars[first]);
+  fail(y.state,pick(y.state,x.offer,'L03',{...r,context:eligible}),'stale-offer');
+});
+
+test('3-2 strict all 78 × 8 × 4 decision matrix distinguishes shortage and reroll lock',()=>{
+  assert.deepEqual(auditTrialOffers(),{testZones:false,tested:2496,opened:2416,shortage:64,
+    blockedAfterShortage:16,rerollExhausted:384,shortagesByTier:{legendary:64},releaseGate:'failed'});
+  assert.deepEqual(auditTrialOffers({testZones:true}),{testZones:true,tested:2496,opened:2496,shortage:0,
+    blockedAfterShortage:0,rerollExhausted:192,shortagesByTier:{},releaseGate:'fixture-only'});
 });
