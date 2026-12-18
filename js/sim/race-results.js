@@ -1,6 +1,7 @@
 // 2-4 한 경기만 다룬다. 정식 완주 순서는 race.js, 점수표는 PRD 2쪽.
 import { goTickOf, stepRace } from './race.js';
 import { DT } from './params.js';
+import { endRaceAugments, finishedAugmentIds } from './augment.js';
 
 export const RACE_POINTS = Object.freeze([10, 8, 6, 5, 4, 3, 2, 1]);
 const FINISH_LIMIT = 10 * 60 * 60; // 제안: 플레이어 완주 뒤 최대 10분의 경기 계산, 이 안에 못 끝내면 점수 없음
@@ -15,10 +16,13 @@ export function getRaceResult(race) {
   const cars = race.finishOrder.map(id => race.byId[id]);
   if (cars.some(c => !c?.finished || !Number.isFinite(c.finishTime))) return null;
   const startDelay = race.lights ? goTickOf(race.lights) * DT : 0;
-  const entries = cars.map((c, i) => Object.freeze({
-    carId: c.id, rank: i + 1, points: RACE_POINTS[i], finishTime: c.finishTime,
-    elapsedTime: Math.max(0, c.finishTime - startDelay), bestLap: c.session.bestLap,
-  }));
+  const entries = cars.map((c, i) => {
+    const entry = { carId: c.id, rank: i + 1, points: RACE_POINTS[i], finishTime: c.finishTime,
+      elapsedTime: Math.max(0, c.finishTime - startDelay), bestLap: c.session.bestLap };
+    const augments = finishedAugmentIds(race, c.id);
+    if (augments) entry.augments = augments;
+    return Object.freeze(entry);
+  });
   const result = Object.freeze({ entries: Object.freeze(entries), pointsTotal: entries.reduce((n, v) => n + v.points, 0) });
   results.set(race, result);
   return result;
@@ -40,7 +44,9 @@ export function createRaceFinish(race, { limitTicks = FINISH_LIMIT } = {}) {
     snapshot,
     advance(maxSteps = MAX_BATCH, canStep = () => true) {
       if (!Number.isSafeInteger(maxSteps) || maxSteps < 0) throw new Error('한 묶음 계산 수 오류');
-      if (snapshot().phase !== 'settling' || maxSteps === 0) return 0;
+      const phase = snapshot().phase;
+      if (phase === 'incomplete') endRaceAugments(race);
+      if (phase !== 'settling' || maxSteps === 0) return 0;
       const endTick = player.finishTick + limitTicks;
       // 완주 뒤 플레이어의 새 입력은 받지 않는다. 완주한 AI를 포함한 나머지는 이전과 같은 운전자다.
       if (player.driver.type === 'human') player.driver.setInput?.();
@@ -49,6 +55,7 @@ export function createRaceFinish(race, { limitTicks = FINISH_LIMIT } = {}) {
         stepRace(race);
         steps++;
       }
+      if (race.tick >= endTick && race.finishOrder.length < total) endRaceAugments(race);
       return steps;
     },
   };

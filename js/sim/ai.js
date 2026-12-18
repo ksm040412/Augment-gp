@@ -875,14 +875,14 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
     carId,
     pace,
     get plan() { return plan; },
-    peek({ tick, state, lead = null, traffic = null }) {
+    peek({ tick, state, lead = null, traffic = null, effectiveParams: P = carParams }) {
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
-      if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), carParams, cfg);
+      if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), P, cfg);
       nextBlend = 0;
-      pending = traffic ? planPass(track, carParams, state, traffic, lead, plan, tick, pace, cfg, pass, behavior) : plan;
+      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior) : plan;
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
-      let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, carParams, cfg, pass) : lead;
-      if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), carParams, cfg);
+      let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, P, cfg, pass) : lead;
+      if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), P, cfg);
       // 뒤로 빠지기(tuck): 그 차를 바로 앞차(빈 거리 0)로 보고 그 차보다 느리게 달린다
       const tc = pending.tuck && traffic.find((c) => c.id === pending.tuck);
       if (tc) near = { id: tc.id, space: 0, speed: Math.max(0, tc.speed) };
@@ -896,7 +896,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       // 멈춘 차 우회 중: 짧은 목표점으로 crawlSpeed 이하, 내 몸과 겹치는 앞차와는 crawlGap 을 남기고 선다
       if (pending.crawl) {
         let cap = pass.crawlSpeed;
-        const brake = carParams.brakeDecel * cfg.brakeMargin;
+        const brake = P.brakeDecel * cfg.brakeMargin;
         // 내 앞 모서리 중 그 차 쪽 모서리와 그 차 옆면 사이 옆 거리 (내 방향이 코스와 틀어진 만큼 모서리가 옆으로 나간다. 그 차는 코스 방향으로 봄)
         const here = poseAt(track, state.s), rel = wrapAngle(state.heading - here.heading), k = track.curvature[here.index];
         const mine = occupied({ rel }, pass);
@@ -910,7 +910,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
           if (space <= 0 || c.ds <= 0 || clear >= pass.crawlSide) continue;
           cap = Math.min(cap, Math.sqrt(2 * brake * Math.max(0, space - pass.crawlGap)));
         }
-        const d = aiDecide(track, carParams, state, crawlCfg, pace, null, pending.lane, cap);
+        const d = aiDecide(track, P, state, crawlCfg, pace, null, pending.lane, cap);
         // 저속이라 제동 여유(brakeBand 1m/s)를 두지 않고 상한을 넘으면 바로 제동 (앞으로 가는 중에만: 멈춘 뒤 제동은 후진이 된다)
         const over = state.forward > cap + 0.05 && state.forward > 0.05;
         return makeInputFrame({ carId, tick, seq: seq + 1, steer: d.steer, throttle: over ? 0 : d.throttle, brake: over ? 1 : d.brake });
@@ -920,11 +920,11 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       if (pending.dodge) {
         const still = (id) => { const c = traffic.find((x) => x.id === id); return !!c && isStill(c, pass); };
         const moving = traffic.filter((c) => !isStill(c, pass));
-        let ahead = laneLead(state, moving, pending.lane, lead && !still(lead.id) ? lead : null, carParams, cfg, pass);
+        let ahead = laneLead(state, moving, pending.lane, lead && !still(lead.id) ? lead : null, P, cfg, pass);
         if (tc) ahead = near;
         // 비켜 끝낼 수 있는 속도까지만 (필요한 만큼만 감속). 끝낼 수 없게 되면 계획이 접는다 → 다음 계산부터 따라가기·기다림
-        const cap = dodgeCap(state, traffic, pending.crawlX, pending.lane, carParams.brakeDecel * cfg.brakeMargin, cfg, pass);
-        return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, ahead, pending.lane, cap) });
+        const cap = dodgeCap(state, traffic, pending.crawlX, pending.lane, P.brakeDecel * cfg.brakeMargin, cfg, pass);
+        return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, P, state, cfg, pace, ahead, pending.lane, cap) });
       }
       // 뒤차 감지 경계, 정지·저속 차와 역방향 차는 기존 제한을 유지한다.
       let freedom = pending.mode === 'line' && !pending.wait && !pending.tuck ? Math.min(1, blend + DT) : 0;
@@ -945,7 +945,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         freedom = Math.min(freedom, clamp(room, 0, 1));
       }
       nextBlend = freedom;
-      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, carParams, state, cfg, pace, near, pending.lane, Infinity, freedom) });
+      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, P, state, cfg, pace, near, pending.lane, Infinity, freedom) });
     },
     commit() { seq += 1; plan = pending; blend = nextBlend; },
     release() {},

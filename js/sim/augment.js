@@ -1,0 +1,223 @@
+// 3-0: data-only, race-local augmentation. Nothing is installed or drawn by the game yet.
+import { createRng, nextFloat, streamSeed } from './rng.js';
+
+const BP = 10_000;
+export const AUGMENT_STAT_CAPS = Object.freeze({
+  vmax: 3000, engineAccel: 5000, grip: 3000, brakeDecel: 3000,
+});
+export const AUGMENT_STAT_FLOOR = -2000;
+const STATS = Object.keys(AUGMENT_STAT_CAPS);
+const TYPES = new Set(['stat', 'conditional', 'timed', 'growth', 'rule']);
+const EVENTS = new Set(['lap-complete', 'overtake']);
+const U32 = 2 ** 32;
+const races = new WeakMap();
+
+const validId = id => typeof id === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(id);
+const int = (n, lo, hi) => Number.isSafeInteger(n) && n >= lo && n <= hi;
+const bound = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const fail = message => { throw new TypeError(message); };
+
+function effectData(raw) {
+  if (!raw || !TYPES.has(raw.kind)) fail('Invalid augment effect kind');
+  const { kind } = raw;
+  if (kind === 'rule') {
+    // Reserved output for a future explicitly supported rule handler. It never changes the race.
+    if (!validId(raw.key) || typeof raw.value !== 'boolean') fail('Invalid augment rule descriptor');
+    return Object.freeze({ kind, key: raw.key, value: raw.value });
+  }
+  const { stat, bp } = raw;
+  if (typeof stat !== 'string' || !Object.hasOwn(AUGMENT_STAT_CAPS, stat) || !int(bp, -1e6, 1e6)) fail('Invalid augment stat/basis points');
+  if (kind === 'stat') return Object.freeze({ kind, stat, bp });
+  if (kind === 'conditional') {
+    const { field, atLeast } = raw;
+    if (field === 'surface') {
+      if (raw.equals !== 'asphalt' && raw.equals !== 'grass') fail('Invalid surface condition');
+      return Object.freeze({ kind, stat, bp, field, equals: raw.equals });
+    }
+    if ((field !== 'lap' && field !== 'position') || !int(atLeast, 1, field === 'position' ? 8 : 1e6)) fail('Invalid numeric condition');
+    return Object.freeze({ kind, stat, bp, field, atLeast });
+  }
+  const { trigger } = raw;
+  if (kind === 'timed') {
+    if ((!EVENTS.has(trigger) && trigger !== 'acquire') || !int(raw.durationTicks, 1, 1e6)) fail('Invalid timed augment');
+    return Object.freeze({ kind, stat, bp, trigger, durationTicks: raw.durationTicks });
+  }
+  if (!EVENTS.has(trigger) || !int(raw.maxSteps, 1, 1e4)) fail('Invalid growth augment');
+  return Object.freeze({ kind, stat, bp, trigger, maxSteps: raw.maxSteps });
+}
+
+function definitionData(raw) {
+  if (!raw || !validId(raw.id) || !Array.isArray(raw.effects) || !int(raw.effects.length, 1, 24)) fail('Invalid augment definition');
+  return Object.freeze({ id: raw.id, effects: Object.freeze(Array.from(raw.effects, effectData)) });
+}
+
+function runtimeOf(race) {
+  let runtime = races.get(race);
+  if (!runtime) races.set(race, runtime = { cars: new Map(), summary: new Map(), draws: new Map(), ended: false });
+  return runtime;
+}
+
+function raceCar(race, carId) {
+  if (typeof carId !== 'string' || !Object.hasOwn(race.byId, carId)) throw new RangeError('Unknown augment car ID');
+  return race.byId[carId];
+}
+
+function setTimer(at, tick, length) {
+  at.from = tick;
+  at.until = tick + length;
+}
+
+// Explicit acquisition only, by vehicle identity. Copies/validates all effect data before mutation.
+export function grantAugment(race, carId, definition) {
+  const car = raceCar(race, carId);
+  const data = definitionData(definition);
+  const prior = races.get(race);
+  const held = prior?.cars.get(carId);
+  if (car.finished || prior?.ended || race.finishOrder.length === race.cars.length
+      || held?.some(card => card.data.id === data.id) || held?.length >= 4) return false;
+  const runtime = prior ?? runtimeOf(race);
+  const card = {
+    data, acquiredTick: race.tick,
+    progress: data.effects.map(effect => {
+      const at = { from: 0, until: 0, steps: 0 };
+      if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
+      return at;
+    }),
+  };
+  if (held) held.push(card);
+  else runtime.cars.set(carId, [card]);
+  return true;
+}
+
+// Shared race-tier draw and independent per-car draw streams. No gameplay RNG is consumed.
+export function drawAugmentIndex(race, scope, length) {
+  if (!int(length, 1, U32)) throw new RangeError('Invalid augment draw size');
+  if (scope !== 'race' && raceCar(race, scope).finished) throw new RangeError('Augment car has finished');
+  if (races.get(race)?.ended || race.finishOrder.length === race.cars.length) throw new RangeError('Augment race has ended');
+  if (length === 1) return 0;
+  const { draws } = runtimeOf(race);
+  if (!draws.has(scope)) {
+    const seed = streamSeed(race.seed, 'card');
+    draws.set(scope, createRng(scope === 'race' ? seed : streamSeed(seed, scope)));
+  }
+  const rng = draws.get(scope);
+  const limit = U32 - U32 % length;
+  let word;
+  do { word = nextFloat(rng) * U32; } while (word >= limit);
+  return word % length;
+}
+
+const values = new WeakMap(); // derived parameter memoization only, not simulation state
+function effectiveParams(base, amounts) {
+  const applied = amounts.map((n, i) => bound(n, AUGMENT_STAT_FLOOR, AUGMENT_STAT_CAPS[STATS[i]]));
+  if (applied.every(n => n === 0)) return null;
+  const key = applied.join(',');
+  const saved = values.get(base);
+  if (saved?.key === key) return saved.params;
+  const params = { ...base };
+  for (const [i, stat] of STATS.entries()) if (applied[i] !== 0) params[stat] = base[stat] * (1 + applied[i] / BP);
+  const frozen = Object.freeze(params);
+  values.set(base, { key, params: frozen });
+  return frozen;
+}
+
+function condition(effect, session, position) {
+  if (effect.field === 'surface') return session.surface === effect.equals;
+  return (effect.field === 'position' ? position : session.lap + 1) >= effect.atLeast;
+}
+
+// Pure with respect to visible race state. This runs before input validation;
+// expiry, growth and event ledgers are never committed on an invalid tick.
+export function prepareAugmentStep(race, tick, standings) {
+  const runtime = races.get(race);
+  if (!runtime) return null;
+  if (!runtime.cars.size) return runtime.ended ? null : { runtime, rows: [], overtakeFrom: 0 };
+  let positions;
+  const rows = race.cars.map(car => {
+    const cards = runtime.cars.get(car.id);
+    if (!cards || car.finished) return null;
+    const { session } = car;
+    const totals = [0, 0, 0, 0];
+    for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
+      const at = progress[i];
+      let factor = 1;
+      if (effect.kind === 'rule') continue;
+      if (effect.kind === 'conditional') {
+        if (effect.field === 'position' && !positions) positions = new Map(standings(race).map(row => [row.id, row.position]));
+        if (!condition(effect, session, positions?.get(car.id))) continue;
+      }
+      if (effect.kind === 'timed' && !(tick >= at.from && tick < at.until)) continue;
+      if (effect.kind === 'growth') factor = at.steps;
+      totals[STATS.indexOf(effect.stat)] += factor * effect.bp;
+    }
+    // session.params remains the non-augmented baseline (including existing tuning);
+    // it is never assigned here, or handed to callers as writable augmented state.
+    return { lap: session.lap, params: effectiveParams(session.params, totals) };
+  });
+  return { runtime, rows, overtakeFrom: race.overtakes.log.length };
+}
+
+function observe(cards, event, tick) {
+  if (!cards) return;
+  for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
+    if (effect.trigger !== event) continue;
+    const at = progress[i];
+    if (effect.kind === 'timed') setTimer(at, tick + 1, effect.durationTicks);
+    if (effect.kind === 'growth') at.steps = Math.min(effect.maxSteps, at.steps + 1);
+  }
+}
+
+function finishAugmentCar(runtime, carId) {
+  const cards = runtime.cars.get(carId);
+  if (!cards) return;
+  runtime.summary.set(carId, Object.freeze(cards.map(c => c.data.id)));
+  runtime.cars.delete(carId);
+  runtime.draws.delete(carId);
+}
+
+// Only on committed ticks. Real checkpoint-qualified laps and confirmed passes feed the next tick.
+export function settleAugmentStep(race, step) {
+  if (!step) return;
+  const { runtime, rows, overtakeFrom } = step;
+  for (const [i, car] of race.cars.entries()) {
+    if (car.finished) {
+      finishAugmentCar(runtime, car.id);
+      continue;
+    }
+    const row = rows[i];
+    if (row && car.session.lap > row.lap) observe(runtime.cars.get(car.id), 'lap-complete', race.tick);
+  }
+  if (runtime.cars.size) for (let i = overtakeFrom; i < race.overtakes.log.length; i++) {
+    observe(runtime.cars.get(race.overtakes.log[i].passerId), 'overtake', race.tick);
+  }
+  if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
+}
+
+// Terminal incomplete/abandoned runs get no fabricated standings; clear only working state.
+export function endRaceAugments(race) {
+  const runtime = runtimeOf(race);
+  runtime.cars.clear();
+  runtime.draws.clear();
+  runtime.ended = true;
+}
+
+export function finishedAugmentIds(race, carId) {
+  return races.get(race)?.summary.get(carId) ?? null;
+}
+
+// A detached read view, not a save/restore format or a live game control.
+export function augmentationView(race, carId) {
+  raceCar(race, carId);
+  const runtime = races.get(race);
+  const cards = runtime?.cars.get(carId) ?? [];
+  return {
+    cards: cards.map(({ data, acquiredTick, progress }) => ({
+      id: data.id, acquiredTick,
+      progress: progress.map(({ from, until, steps }, i) => ({
+        kind: data.effects[i].kind, startsAt: from, remainingTicks: Math.max(0, until - Math.max(from, race.tick + 1)), steps,
+      })),
+    })),
+    rules: cards.flatMap(c => c.data.effects.filter(e => e.kind === 'rule').map(e => ({ cardId: c.data.id, key: e.key, value: e.value }))),
+    finishedIds: [...(runtime?.summary.get(carId) ?? [])],
+  };
+}
