@@ -80,7 +80,8 @@ body[data-mode="drive"] [data-only="input"], body[data-mode="input"] [data-only=
   background: rgba(36, 56, 79, 0.9); border-radius: 14px; }
 
 /* 3D-0 호환성 시험 화면 (?view=3d). 2D 화면 요소는 숨긴다 */
-body[data-mode="view3d"] > :not(#view3d):not(.boot-error) { display: none !important; }
+body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-overlay) { display: none !important; }
+#view3d[inert] > :not(#view3d-canvas) { visibility: hidden; }
 #view3d-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #view3d-canvas[hidden] { display: none; }
 #view3d .btn, #view3d button { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; min-height: 48px;

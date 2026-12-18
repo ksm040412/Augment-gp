@@ -1,0 +1,71 @@
+// Player-only integration of the canonical 3-2 transaction into one actual race.
+// Only the caller's committed race step may open an in-flight selection.
+import { PLAYER_ID, raceStandings } from './race.js';
+import { grantTrialAugment, grantTrialGridContract } from './augment.js';
+import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView } from './augment-selection.js';
+
+let lifecycle = 0;
+export function createRaceSelection(race,seed=race.seed) {
+  const originalOrder = Object.freeze(race.cars.map(c=>c.id));
+  const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
+  const entry = race.byId[scope.carId];
+  let state=createTrialSelection({raceId:scope.raceId,seed});
+  let selectionError=null, stopTick=null;
+  const context=()=>({track:race.track,preStart:race.tick===0&&!!race.lights,
+    initialOrder:originalOrder,order:race.cars.map(c=>c.id)});
+  const stateView=()=>trialSelectionView(state,scope.carId);
+  const held=()=>Boolean(stateView().offer||selectionError);
+  const refuse=error=>Object.freeze({ok:false,error});
+  const open=lap=>{
+    const x=openTrialOffer(state,{...scope,lap,context:context()});
+    stopTick=race.tick;
+    if(!x.ok){selectionError=x.error;return false;} // fail closed, never substitute offers
+    state=x.state;
+    return true;
+  };
+  if(context().preStart)open(1);
+  return Object.freeze({
+    get held(){return held();},
+    get trackName(){return race.track.name;},
+    snapshot(){
+      const view=stateView(),rows=raceStandings(race),i=rows.findIndex(r=>r.id===scope.carId);
+      const ahead=i>0?rows[i-1]:null;
+      return Object.freeze({...view,stopTick,error:selectionError,position:rows[i].position,totalLaps:race.laps,
+        gapMetres:ahead?Math.max(0,ahead.progress-rows[i].progress):null});
+    },
+    // session.lap and lapTimes are appended together only after the game has
+    // credited all required checkpoints plus a forward physical line crossing.
+    afterRaceStep(previousLap){
+      if(held())return false;
+      const lap=entry.session.lap;
+      if(!entry.finished&&race.tick>0&&lap===previousLap+1&&entry.session.lapTimes.length===lap
+          && (lap===2||lap===4||lap===6)&&stateView().nextLap===lap+1){
+        open(lap+1);
+        return false; // current tick is already committed; drop this RAF's remaining steps
+      }
+      return true;
+    },
+    reroll({offerId,index,expectedCardId}={}){
+      const offer=stateView().offer;
+      if(!offer)return refuse('no-offer');
+      const x=rerollTrialOffer(state,{...scope,lap:offer.lap,offerId,index,expectedCardId});
+      if(!x.ok)return refuse(x.error);
+      state=x.state;
+      return Object.freeze({ok:true,replaced:x.replaced});
+    },
+    confirm({offerId,cardId}={}){
+      const view=stateView(),offer=view.offer;
+      if(!offer)return refuse('no-offer');
+      const current=context();
+      const x=confirmTrialOffer(state,{...scope,lap:offer.lap,offerId,cardId,context:current});
+      if(!x.ok)return refuse(x.error);
+      const granted=cardId==='L03'
+        ?grantTrialGridContract(race,scope.carId,originalOrder,view.remainingRerolls,x.receipt.gridPlan)
+        :grantTrialAugment(race,scope.carId,cardId);
+      if(!granted)return refuse('grant-rejected');
+      state=x.state; // publish owned + budget only after the exact same card applies
+      stopTick=null;
+      return Object.freeze({ok:true,receipt:x.receipt,gridChanged:cardId==='L03'});
+    },
+  });
+}

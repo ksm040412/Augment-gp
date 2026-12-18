@@ -1,0 +1,226 @@
+// 3-3b presentation of the same horizontal 3-3a panel, scoped above the real
+// 3D canvas (no second renderer, sample rank, preloaded selections or examples).
+import { TRIAL_AUGMENTS } from '../sim/augment-catalog.js';
+import { art } from '../../trial-ui/art.js';
+
+const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
+const fontUrl=new URL('../../trial-ui/assets/barlow-subset.ttf',import.meta.url);
+const tiers={
+  common:['일반',1,'#fff','#e0eaf5'],
+  rare:['희귀',2,'#499bff','#a3cfff'],
+  legendary:['전설',3,'#ffb832','#ffdc93'],
+};
+const lines={
+  C01:['상시 적용','최고속도 +4%'],C02:['출발 신호 뒤 첫 랩','최대 6초 가속 +40%'],
+  C03:['최고속도 −1%','그립 +6%'],C04:['상시 적용','제동력 +15%'],C05:['잔디 추가 감속 −50%','복귀 후 2초 가속 +8%'],
+  C07:['그립 −2%','가속 +7%'],R01:['정상 추월 확정 후','3초 가속 +25%'],
+  R02:['선두와 순위 한 칸당','최고속도 +1% · 최대 +7%'],R03:['이탈 없는 완주 랩마다','최고속도 +2% · 최대 +4%'],
+  R04:['8·9·10랩 최고속도 +3~9%','가속 +5~15%'],R06:['같은 랩 바로 뒤 10m 이내','제동 +12% · 그립 +8%'],
+  L01:['그립 −5%','최고속도 +15%'],L02:['같은 랩 바로 앞 20m 이내','가속 +15% · 속도 +10%'],
+  L03:['출발 전 최초 8위 전용','3위 배치 · 리롤 전부 사용'],
+  L05:['제동 120km/h 충전 · 4초','가속 +35% · 속도 +15%'],L06:['8랩까지 가속 5~15% 감소','9·10랩 가속 +35% 외 2종'],
+  L07:['벽 접촉·이탈 랩 가속 −10%','정상 가속 +12% 외 3종'],
+};
+const SVG='http://www.w3.org/2000/svg';
+const two=n=>String(n).padStart(2,'0');
+const lockText={'reroll-pool-exhausted':'교체 후보 없음','reroll-budget-exhausted':'횟수 소진'};
+function node(tag,cls,attrs,...children){
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(attrs)for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+  el.append(...children);
+  return el;
+}
+const span=(cls,...kids)=>node('span',cls,null,...kids);
+const button=(id,cls,label,attrs)=>node('button',cls,{type:'button',...(id?{id}:{}),...attrs},label);
+const img=(cls,src,alt='')=>node('img',cls,{src,alt});
+function icon(paths){
+  const svg=document.createElementNS(SVG,'svg');
+  for(const [key,val] of Object.entries({width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
+    'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(key,val);
+  const path=document.createElementNS(SVG,'path');path.setAttribute('d',paths);svg.append(path);
+  return svg;
+}
+function badge(id,ghost=false){
+  const c=TRIAL_AUGMENTS[id];
+  return node('span','slt'+(ghost?' ghost':''),{title:c.name},img('f',art['hud:'+c.tier]),img('g',art[id],c.name));
+}
+function stat(label,id,budget=false){
+  return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
+    ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
+}
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition}) {
+  const source=await fetch(cssUrl);
+  if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
+  const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
+  // Load the local approved wordmark font at document scope: shadow-root
+  // declarations are not consistently registered by older engines.
+  if(document.fonts&&typeof FontFace==='function'){
+    const face=new FontFace('Race','url("'+fontUrl.href+'")',{style:'italic',weight:'700'});
+    document.fonts.add(face);
+    face.load().catch(()=>{}); // fallback is cosmetic and does not delay a race
+  }
+  const host=document.createElement('div');
+  host.id='race-augment-overlay';host.hidden=true;host.dataset.scroll='';
+  const sh=host.attachShadow({mode:'open'});
+  const style=document.createElement('style');
+  style.textContent=css+`
+    :host{position:fixed;inset:0;z-index:18;overflow:auto;color:var(--ink);font:500 16px/1.4 var(--font);letter-spacing:-.025em;background:transparent;user-select:none}
+    :host([hidden]){display:none!important}
+    .scene{background:transparent}
+    .scene:after{background:linear-gradient(#070e18e9,#080e167b 24%,#080d1687 55%,#080f17df 92%)}
+    .brand{font-style:italic}.app{overflow:clip}
+    .load-error .detail{margin-top:14px}
+    @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}}
+  `;
+  sh.append(style);
+  const wrap=node('div','',null,
+    node('div','scene',{'aria-hidden':'true'}),
+    node('div','app',{id:'app',role:'dialog','aria-modal':'true','aria-labelledby':'select-title'},
+      node('header','top',null,
+        node('div','topline',null,node('div','brand',{'aria-label':'Augment GP'},span('wordmark','AUGMENT ',span('','GP'))),
+          node('div','track',{id:'track'})),
+        node('div','topright',null,span('status','경기 일시 정지'))),
+      node('main','main',null,
+        node('div','context',null,
+          node('div','',null,node('div','title',null,node('h1','',{id:'select-title'},'증강 선택'),
+            node('div','tier',{id:'tier'})),node('div','line2',{id:'line2'})),
+          node('div','meta',null,stat('랩','lap'),stat('선택','which'),stat('남은 리롤','remaining',true))),
+        node('section','choices',{id:'choices','aria-label':'증강 후보'})),
+      node('footer','footer',null,node('div','nav',null,
+        node('div','loadout',null,span('equipLabel','장착 슬롯'),node('div','',{id:'slots','aria-label':'장착 슬롯'})),
+        node('div','preview',{id:'preview','aria-live':'polite'}),
+        node('div','controls',null,button('detail','detail','상세',{disabled:''}),
+          button('confirm','confirm','장착 확정',{disabled:''}))))),
+    node('div','notice',{id:'notice',role:'status','aria-live':'polite'}),
+    node('div','overlay',{id:'details',hidden:''},
+      node('section','dialog',{role:'dialog','aria-modal':'true','aria-labelledby':'detail-title',id:'dialog'})));
+  sh.append(wrap);
+  raceRoot.after(host);
+  const el=id=>sh.getElementById(id);
+  let view=null,selected=null,offerId=null,open=false,ready=true,detailsOpen=false,lastRollAt=-Infinity;
+  let focusBeforeDetails=null,lastPointer=null;
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
+  const pointer=e=>Boolean(e&&(e.detail>0||e.pointerType));
+  const memo=e=>{if(pointer(e))lastPointer={x:e.clientX,y:e.clientY,end:performance.now()+210};};
+  const echo=e=>pointer(e)&&lastPointer&&performance.now()<lastPointer.end&&Math.hypot(e.clientX-lastPointer.x,e.clientY-lastPointer.y)<=24;
+  const hideDetails=(e)=>{
+    detailsOpen=false;el('details').hidden=true;el('app').inert=false;memo(e);
+    focusBeforeDetails?.focus({preventScroll:true});focusBeforeDetails=null;
+  };
+  function paintCard(i,motion){
+    const id=view.offer.candidates[i],c=TRIAL_AUGMENTS[id],b=lines[id],card=el('choices').children[i].querySelector('.card');
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc);
+    card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
+      span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',art[id]),span('category',c.tags.join(' · ')),span('cardtitle',c.name),
+      span('effect',span('',b[0]),node('strong','',null,b[1])),
+      ...(motion==='entry'&&c.tier==='legendary'?[node('span','legendary-shine',{'aria-hidden':'true'})]:[]));
+    if(motion&&!reduce.matches){
+      card.classList.remove('cycle','card-entry');void card.offsetWidth;
+      card.style.setProperty('--entry-delay',(motion==='entry'?i*42:0)+'ms');
+      card.classList.add(motion==='entry'?'card-entry':'cycle');
+    }
+  }
+  function paintState(){
+    const c=view.offer?.candidates[selected],pc=c?TRIAL_AUGMENTS[c]:null;
+    el('remaining').replaceChildren(String(view.remainingRerolls),node('small','',null,' / 4'));
+    el('steps').replaceChildren(...Array.from({length:4},(_,i)=>node('i',i<view.remainingRerolls?'on':'')));
+    el('slots').replaceChildren(...Array.from({length:4},(_,i)=>view.owned[i]?badge(view.owned[i]):(i===view.owned.length&&c)?badge(c,true):
+      span('slt vacant '+(i===view.owned.length?'next':''),i===view.owned.length?'＋':two(i+1))));
+    el('preview').replaceChildren(...(pc?[
+      node('strong','',null,pc.name+' ',node('small','',null,'미리보기')),
+      span('','확정하면 '+(view.owned.length+1)+'번 슬롯에 장착돼요.'),
+    ]:[node('strong','',null,'카드 한 장을 선택하세요'),span('','리롤은 누른 카드만 바꿔요.')]));
+    for(const [i,row] of Array.from(el('choices').querySelectorAll('.choice')).entries()){
+      const off=view.offer.rerollLocks[i],b=row.querySelector('.roll'),c=TRIAL_AUGMENTS[view.offer.candidates[i]];
+      row.querySelector('.card').setAttribute('aria-pressed',String(selected===i));
+      b.disabled=!!off;b.querySelector('.roll-label').textContent=lockText[off]??'리롤';
+      b.setAttribute('aria-label',(i+1)+'번 '+c.name+' · '+(lockText[off]??'리롤'));
+    }
+    el('detail').disabled=el('confirm').disabled=!c;
+  }
+  function show(v){
+    view=v;offerId=v.offer?.id??null;selected=null;ready=true;lastRollAt=-Infinity;
+    el('track').textContent=selection.trackName;
+    if(!v.offer){
+      el('choices').replaceChildren(node('div','load-error',null,
+        node('p','',null,'유효한 증강 후보를 열 수 없어요. 주행은 이어지지 않습니다.'),button('reset','detail','경기 다시 시작')));
+      el('reset').addEventListener('click',()=>location.reload());
+      paintState();return;
+    }
+    const o=v.offer,[name,n,color,light]=tiers[o.tier];
+    host.style.setProperty('--tier',color);host.style.setProperty('--lite',light);
+    el('tier').replaceChildren(node('span','slashes',{'aria-hidden':'true'},...Array.from({length:n},()=>node('i'))),span('',name));
+    el('line2').replaceChildren(node('b','',null,(o.lap===1?'출발 전 · ':'현재 ')+v.position+'위'),node('i'),
+      v.gapMetres===null?'앞차 없음':'앞차 +'+v.gapMetres.toFixed(1)+'m');
+    el('lap').replaceChildren(two(o.lap),node('small','',null,' / '+v.totalLaps));
+    el('which').replaceChildren(two(v.owned.length+1),node('small','',null,' / 04'));
+    el('choices').replaceChildren(...o.candidates.map((_,i)=>{
+      const roll=button(null,'action roll','',{'data-roll':i});
+      roll.replaceChildren(icon('M3 4v6h6 M21 20v-6h-6 M4 9a8.5 8.5 0 0 1 15.8-1 M20 15a8.5 8.5 0 0 1-15.8 1'),span('roll-label','리롤'));
+      return node('div','choice',null,button(null,'card','',{'data-pick':i}),roll);
+    }));
+    o.candidates.forEach((_,i)=>paintCard(i,'entry'));paintState();
+    const title=el('select-title');title.tabIndex=-1;title.focus({preventScroll:true});
+  }
+  function pick(i){if(!open||!ready||detailsOpen||!view.offer?.candidates[i])return;selected=i;paintState();}
+  function chooseDetail(e){
+    if(!open||!ready||detailsOpen||selected===null||echo(e))return;
+    const id=view.offer.candidates[selected],c=TRIAL_AUGMENTS[id];detailsOpen=true;memo(e);
+    focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
+    el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
+      node('div','head',null,badge(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
+      node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>TRIAL_AUGMENTS[i].name).join(' · ')||'아직 장착한 카드가 없어요.'),
+      node('div','end',null,button('detail-back','detail','카드로 돌아가기')));
+    el('detail-back').focus({preventScroll:true});
+  }
+  el('choices').addEventListener('click',e=>{
+    if(!open||!ready||detailsOpen||echo(e))return;
+    const b=e.target.closest('button');
+    if(!b||b.disabled)return;
+    if(b.dataset.pick!==undefined){pick(Number(b.dataset.pick));return;}
+    if(b.dataset.roll===undefined||(pointer(e)&&performance.now()-lastRollAt<175))return;
+    const i=Number(b.dataset.roll),x=selection.reroll({offerId,index:i,expectedCardId:view.offer.candidates[i]});
+    if(!x.ok){el('notice').textContent=lockText[x.error]??'교체할 수 없어요.';return;}
+    lastRollAt=performance.now();view=selection.snapshot();offerId=view.offer.id;
+    paintCard(i,'reroll');paintState();
+    el('notice').textContent=(i+1)+'번 후보가 '+TRIAL_AUGMENTS[x.replaced.to].name+'으로 바뀌었어요.';
+  });
+  el('detail').addEventListener('click',chooseDetail);
+  el('details').addEventListener('click',e=>{
+    if(echo(e))return;
+    if(e.target===el('details')||e.target.closest('#detail-back'))hideDetails(e);
+  });
+  el('confirm').addEventListener('click',e=>{
+    if(!open||!ready||detailsOpen||selected===null||echo(e))return;
+    ready=false;
+    const x=confirm({offerId,cardId:view.offer.candidates[selected]});
+    if(!x?.ok){ready=true;el('notice').textContent='장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
+    memo(e);
+    onTransition(e);
+  });
+  function key(e){
+    if(!open)return false;
+    if(e.code==='Escape'){if(detailsOpen)hideDetails();return true;}
+    if(e.code==='Tab'){
+      const base=detailsOpen?el('dialog'):el('app'),list=Array.from(base.querySelectorAll('button:not(:disabled)')),
+        first=list[0],last=list.at(-1),current=sh.activeElement;
+      if(!first)return true;
+      if(!list.includes(current)||(!e.shiftKey&&current===last)||(e.shiftKey&&current===first)){
+        (e.shiftKey?last:first).focus();return true;
+      }
+      return false;
+    }
+    if(!detailsOpen&&['Digit1','Digit2','Digit3'].includes(e.code)){pick(Number(e.code.at(-1))-1);return true;}
+    return false;
+  }
+  return {host,key,showing:()=>open,
+    sync(v,available){
+      const visible=available&&(!!v.offer||!!v.error);
+      if(visible!==open){open=visible;host.hidden=!open;raceRoot.inert=open;
+        if(!open){offerId=null;if(detailsOpen)hideDetails();}
+        else show(v);
+      }else if(open&&v.offer?.id!==offerId)show(v);
+    },
+  };
+}

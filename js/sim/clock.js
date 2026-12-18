@@ -34,7 +34,12 @@ export function createFixedClock({ hz = 60, maxSteps = 5 } = {}) {
       }
       for (let i = 0; i < steps; i++) {
         tick += 1;
-        if (onStep) onStep(tick);
+        // An explicit false means the current tick committed and opened a stop
+        // boundary (e.g. a real race offer). No extra tick or fractional catch-up.
+        if (onStep && onStep(tick) === false) {
+          acc = 0;
+          return i + 1;
+        }
       }
       return steps;
     },
