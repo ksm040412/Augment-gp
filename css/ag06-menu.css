@@ -1,0 +1,258 @@
+/* AG06 race-only pause cabinet. No blur/filter of the live scene and no control
+   hitbox redesign. All touch targets are 44px or larger including compact. */
+.ag06-menu{
+  --ag06-menu-teal:#00ccca;
+  --ag06-menu-ink:#f0f8fa;
+  --ag06-menu-muted:#a1b7c1;
+  --ag06-menu-line:#324f61;
+  --ag06-menu-left:max(10px,calc(env(safe-area-inset-left,0px) + 5px));
+  --ag06-menu-right:max(10px,calc(env(safe-area-inset-right,0px) + 5px));
+  --ag06-menu-top:max(10px,calc(env(safe-area-inset-top,0px) + 5px));
+  --ag06-menu-bottom:max(10px,calc(env(safe-area-inset-bottom,0px) + 5px));
+  --ag06-menu-room:calc(100vh - var(--ag06-menu-top) - var(--ag06-menu-bottom));
+  position:fixed;
+  inset:var(--ag06-menu-top) var(--ag06-menu-right) var(--ag06-menu-bottom) var(--ag06-menu-left);
+  z-index:80;
+  width:min(35.8rem,calc(100vw - var(--ag06-menu-left) - var(--ag06-menu-right)));
+  max-width:none;
+  max-height:var(--ag06-menu-room);
+  margin:auto;padding:0;
+  color:var(--ag06-menu-ink);
+  color-scheme:dark;
+  text-align:start;
+  font:400 .9375rem/1.35 system-ui,-apple-system,sans-serif;
+  border:1px solid var(--ag06-menu-line);
+  border-radius:11px 11px 11px 5px;
+  overflow:hidden;
+  background:
+    linear-gradient(152deg,rgba(0,204,202,.115),transparent 37%),
+    linear-gradient(180deg,#101f2c,#0a1520 64%,#08121a);
+  box-shadow:0 16px 50px rgba(0,10,16,.42);
+}
+@supports(height:100dvh){.ag06-menu{--ag06-menu-room:calc(100dvh - var(--ag06-menu-top) - var(--ag06-menu-bottom));}}
+.ag06-menu[hidden],.ag06-menu:not([open]),.ag06-menu [hidden]{display:none!important}
+.ag06-menu::backdrop{
+  background:linear-gradient(135deg,rgba(5,13,23,.64),rgba(4,12,19,.83));
+}
+.ag06-menu *, .ag06-menu{box-sizing:border-box}
+.ag06-menu-shell{
+  display:flex;flex-direction:column;max-height:calc(var(--ag06-menu-room) - 2px);
+}
+.ag06-menu-head{
+  isolation:isolate;position:relative;
+  flex:none;
+  padding:1.1rem 1.35rem .94rem;
+  border-bottom:1px solid #2e5364;
+  background:
+    linear-gradient(100deg,rgba(0,163,164,.07),transparent 61%),
+    repeating-linear-gradient(126deg,rgba(168,211,221,.024) 0 2px,transparent 2px 7px);
+}
+.ag06-menu-head::before{
+  content:"";position:absolute;z-index:-1;top:0;left:0;
+  width:53%;height:2px;background:linear-gradient(90deg,#00ccca 0%,#3de4db 32%,rgba(40,172,176,0));
+}
+.ag06-menu-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+}
+.ag06-menu-brand{
+  display:flex;align-items:center;gap:.55rem;
+  color:#ebffff;font:800 .6875rem/1.1 var(--ag06-race-font,system-ui),sans-serif;
+  font-style:italic;
+  letter-spacing:.19em;white-space:nowrap;
+}
+.ag06-menu-stripes{
+  display:inline-flex;align-items:center;gap:3px;
+  transform:skew(-26deg);
+}
+.ag06-menu-stripes i{width:3px;height:10px;background:#00ccca}
+.ag06-menu-stripes i:nth-child(2){opacity:.66}
+.ag06-menu-stripes i:nth-child(3){opacity:.37}
+.ag06-menu-track{
+  font:750 .65rem/1.1 var(--ag06-race-font,system-ui),sans-serif;
+  letter-spacing:.15em;color:#a5c0ca;text-align:right;white-space:nowrap;
+}
+.ag06-menu-title-row{
+  display:flex;align-items:center;justify-content:space-between;gap:.65rem;
+  margin-top:.60rem;
+}
+.ag06-menu-title-row h2{
+  margin:0;
+  font-size:clamp(1.35rem,3.4vw,1.87rem);
+  line-height:1.1;font-weight:820;letter-spacing:-.04em;
+}
+.ag06-menu-title-row h2:focus{outline:0}
+.ag06-menu-scroll{
+  flex:0 1 auto;min-height:0;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  padding:1rem 1.35rem .95rem;touch-action:pan-y;
+  scrollbar-width:thin;scrollbar-color:#3a6571 #0c1923;
+  -webkit-overflow-scrolling:touch;
+}
+.ag06-menu[data-page=owned] .ag06-menu-scroll{padding-top:.82rem}
+.ag06-menu-page{min-width:0}
+.ag06-menu-home-links,.ag06-menu-settings,.ag06-menu-confirm{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;
+}
+.ag06-menu-home-links{margin-top:.55rem}
+
+/* Keep selectors more specific than legacy #view3d button cosmetics. */
+.ag06-menu button.ag06-menu-control,#view3d .ag06-menu button.ag06-menu-control{
+  min-inline-size:0;min-block-size:44px;max-inline-size:100%;
+  display:inline-flex;align-items:center;justify-content:flex-start;gap:.62rem;
+  padding:0 .78rem;
+  appearance:none;border:1px solid #344f60;border-radius:6px;
+  background:linear-gradient(175deg,#172b3c,#10202d);
+  color:#eef6f9;
+  font:740 .91rem/1.15 system-ui,-apple-system,sans-serif;
+  text-align:start;text-decoration:none;white-space:normal;
+  touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.ag06-menu button.ag06-menu-control:focus-visible,#view3d .ag06-menu button.ag06-menu-control:focus-visible{
+  outline:2px solid #69f5eb;outline-offset:1px;
+}
+.ag06-menu button.ag06-menu-control:disabled,#view3d .ag06-menu button.ag06-menu-control:disabled{
+  opacity:.48;cursor:default;
+}
+@media (hover:hover){
+  .ag06-menu button.ag06-menu-control:hover,#view3d .ag06-menu button.ag06-menu-control:hover{
+    border-color:#62a8b2;
+  }
+}
+.ag06-menu button.ag06-menu-control:active,#view3d .ag06-menu button.ag06-menu-control:active{
+  border-color:#77dedc;
+}
+.ag06-menu-symbol{flex:none;width:21px;height:21px;color:#69c4cb}
+.ag06-menu-control-text{min-width:0}
+.ag06-menu .ag06-menu-primary,#view3d .ag06-menu button.ag06-menu-primary{
+  position:relative;width:100%;min-height:54px;padding-inline:.92rem;gap:.75rem;
+  font-size:1.03rem;letter-spacing:-.012em;
+  background:linear-gradient(105deg,#74f4ea,#00ccca 72%,#00a5a8);
+  color:#082127;border-color:#63ddd7;
+}
+.ag06-menu-primary .ag06-menu-symbol{color:#052a30}
+.ag06-menu-primary .ag06-menu-symbol:last-child{margin-inline-start:auto}
+.ag06-menu .ag06-menu-secondary,#view3d .ag06-menu button.ag06-menu-secondary{
+  color:#c9d8dd;
+  background:#101f2b;
+}
+.ag06-menu-secondary .ag06-menu-symbol{color:#8ea9b8}
+.ag06-menu-count{
+  margin-inline-start:auto;white-space:nowrap;
+  color:#8ce1e3;font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.ag06-menu .ag06-menu-back,#view3d .ag06-menu button.ag06-menu-back{
+  padding-inline:.62rem;
+  background:#0c1a24;border-color:#3c5968;
+  color:#e6f2f5;font-size:.76rem;gap:.40rem;
+}
+.ag06-menu-back .ag06-menu-symbol{width:19px;height:19px}
+.ag06-menu-settings{gap:.55rem}
+.ag06-menu-setting{
+  min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.34rem;
+  min-height:52px;padding:.18rem .28rem .18rem .5rem;
+  border:1px solid #233c4b;border-radius:6px;
+  background:#0e1d29;
+}
+.ag06-menu-segment-row{
+  grid-column:span 2;
+}
+.ag06-menu-setting-label{
+  display:flex;align-items:center;gap:.45rem;
+  color:#dcecf0;font-size:.87rem;font-weight:750;
+  min-width:0;overflow-wrap:anywhere;
+}
+.ag06-menu-setting .ag06-menu-symbol{
+  width:19px;height:19px;color:#70bdc8;
+}
+.ag06-menu-segment{
+  display:flex;border-radius:5px;gap:.24rem;
+}
+.ag06-menu .ag06-menu-choice,#view3d .ag06-menu button.ag06-menu-choice{
+  justify-content:center;
+  min-width:4.1rem;padding:0 .43rem;white-space:nowrap;
+  color:#afc7d1;font-size:.78rem;
+  background:#172935;border-color:#365464;
+}
+.ag06-menu .ag06-menu-choice[aria-pressed=true],#view3d .ag06-menu button.ag06-menu-choice[aria-pressed=true]{
+  background:linear-gradient(180deg,#123f48,#12313e);color:#9ffaf1;border-color:#00aeb3;
+}
+.ag06-menu .ag06-menu-switch,#view3d .ag06-menu button.ag06-menu-switch{
+  justify-content:flex-end;gap:.35rem;
+  min-width:4.05rem;padding:0 .31rem;
+  background:transparent;border-color:transparent;
+  color:#c1d1d7;font-size:.76rem;
+}
+.ag06-menu .ag06-menu-switch[aria-checked=true],#view3d .ag06-menu button.ag06-menu-switch[aria-checked=true]{color:#8ef1ec}
+.ag06-menu-switch-track{
+  display:inline-flex;align-items:center;
+  width:1.85rem;height:1rem;padding-inline:.17rem;
+  border:1px solid #62808d;border-radius:100vmax;background:#293c4b;
+}
+.ag06-menu-switch-knob{
+  display:block;width:.58rem;height:.58rem;border-radius:50%;background:#a7bac5;
+}
+.ag06-menu-switch[aria-checked=true] .ag06-menu-switch-track{justify-content:flex-end;border-color:#00b5b7;background:#126066}
+.ag06-menu-switch[aria-checked=true] .ag06-menu-switch-knob{background:#a3fff5}
+.ag06-menu-foot{
+  flex:none;display:flex;align-items:center;gap:.4rem;
+  padding:.59rem 1.35rem;
+  background:#0b1720;border-top:1px solid #263f4e;
+  color:#92b1bd;font-size:.74rem;font-weight:700;
+}
+.ag06-menu-foot .ag06-menu-symbol{width:14px;height:14px;color:#4ac9c8}
+.ag06-menu-note{margin-inline-start:auto;color:#ffca91;text-align:end}
+.ag06-menu-warn{
+  display:flex;gap:.75rem;align-items:flex-start;
+  padding:1rem;margin-bottom:.78rem;
+  border:1px solid #634f44;border-left:3px solid #deb582;
+  border-radius:6px;background:#2b2728;color:#ffe8ce;
+}
+.ag06-menu-warn p{margin:0}
+.ag06-menu-warn .ag06-menu-symbol{color:#f6be86}
+.ag06-menu .ag06-menu-confirm .ag06-menu-control,#view3d .ag06-menu .ag06-menu-confirm button.ag06-menu-control{justify-content:center;text-align:center}
+.ag06-menu .ag06-menu-danger,#view3d .ag06-menu button.ag06-menu-danger{
+  border-color:#d59977;color:#ffeae3;background:linear-gradient(180deg,#753e36,#512a2a);
+}
+.ag06-menu-empty{color:#b2c8d0;min-height:44px}
+@media(max-height:420px){
+  .ag06-menu{
+    width:min(39rem,calc(100vw - var(--ag06-menu-left) - var(--ag06-menu-right)));
+    font-size:.84rem;
+  }
+  .ag06-menu-head{padding:.63rem .86rem .56rem}
+  .ag06-menu-title-row{margin-top:.48rem;min-height:32px}
+  .ag06-menu-title-row h2{font-size:1.31rem}
+  .ag06-menu-scroll{padding:.59rem .86rem .58rem}
+  .ag06-menu-foot{padding:.39rem .86rem}
+  .ag06-menu-home-links,.ag06-menu-settings,.ag06-menu-confirm{gap:.42rem}
+  .ag06-menu-home-links{margin-top:.42rem}
+  .ag06-menu .ag06-menu-primary,#view3d .ag06-menu button.ag06-menu-primary{min-height:48px;font-size:.94rem}
+  .ag06-menu-setting{
+    min-height:47px;padding:.06rem .16rem .06rem .43rem;
+    grid-column:auto;
+  }
+  .ag06-menu-segment-row{grid-column:auto}
+  .ag06-menu-setting-label{gap:.32rem;font-size:.80rem}
+  .ag06-menu-setting .ag06-menu-symbol{width:17px;height:17px}
+  .ag06-menu .ag06-menu-choice,#view3d .ag06-menu button.ag06-menu-choice{min-width:3rem;padding-inline:.30rem}
+  .ag06-menu .ag06-menu-back,#view3d .ag06-menu button.ag06-menu-back{min-height:44px}
+  .ag06-menu-warn{padding:.73rem;margin-bottom:.54rem}
+}
+@media(max-width:520px){
+  .ag06-menu-segment-row{grid-column:span 2}
+}
+@media(max-width:425px){
+  .ag06-menu-home-links{gap:.36rem}
+  .ag06-menu-home-links .ag06-menu-control,#view3d .ag06-menu .ag06-menu-home-links button.ag06-menu-control{
+    font-size:.78rem;padding-inline:.52rem;gap:.35rem;
+  }
+  .ag06-menu-settings{grid-template-columns:1fr}
+  .ag06-menu-segment-row{grid-column:auto}
+  .ag06-menu-track,.ag06-menu-count{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ag06-menu[open] .ag06-menu-shell{animation:ag06-menu-in 135ms ease-out both}
+  @keyframes ag06-menu-in{from{opacity:.80;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
