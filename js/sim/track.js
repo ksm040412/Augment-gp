@@ -4,6 +4,27 @@
 
 const SAMPLE_STEP = 2; // m (제안)
 
+// A loaded course owns its validated L05 metadata. Neither a card nor the
+// generic selector can borrow coordinates by course name or from a different track.
+const l05ZonesByTrack = new WeakMap();
+export const powerZonesForTrack = track => l05ZonesByTrack.get(track) ?? null;
+
+function validatePowerZones(input, length) {
+  if (!Array.isArray(input) || !input.length) return null;
+  const ids=new Set(), zones=[];
+  for (const z of input) {
+    if (!z || typeof z.id !== 'string' || !z.id || ids.has(z.id)
+        || ![z.brakeStart,z.brakeEnd,z.exitS].every(Number.isFinite)
+        || !(0 <= z.brakeStart && z.brakeStart < z.brakeEnd && z.brakeEnd <= z.exitS && z.exitS < length)) return null;
+    ids.add(z.id);
+    zones.push(Object.freeze({id:z.id,brakeStart:z.brakeStart,brakeEnd:z.brakeEnd,exitS:z.exitS}));
+  }
+  zones.sort((a,b)=>a.brakeStart-b.brakeStart);
+  if (zones.some((z,i)=>i && z.brakeStart <= zones[i-1].exitS)) return null;
+  return Object.freeze(zones);
+}
+
+
 function catmullRom(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
@@ -70,10 +91,13 @@ export function buildTrack(def) {
   const cpCount = def.checkpoints;
   const checkpoints = Array.from({ length: cpCount }, (_, k) => (k * length) / cpCount);
 
-  return Object.freeze({
+  const track = Object.freeze({
     name: def.name, count, xs, ys, hw, tx, ty, heading, cum, length, curvature,
     grass: def.grass, checkpoints,
   });
+  const l05Zones = validatePowerZones(def.l05PowerZones,length);
+  if (l05Zones) l05ZonesByTrack.set(track,l05Zones);
+  return track;
 }
 
 // s(m)를 0~length 범위로

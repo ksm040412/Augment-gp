@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildTrack } from '../js/sim/track.js';
+import { buildTrack, powerZonesForTrack } from '../js/sim/track.js';
 import { createRace } from '../js/sim/race.js';
 import { createSeasonGrid } from '../js/sim/season-grid.js';
 import { drawAugmentIndex, augmentationView } from '../js/sim/augment.js';
@@ -253,17 +253,19 @@ test('3-2 C02 requires current pre-start context; L05 never assumes unratified c
   fail(c.state,pick(c.state,c.offer,'C02'),'fresh-context-required');
   fail(c.state,pick(c.state,c.offer,'C02',{context:{preStart:false}}),'card-no-longer-eligible');
   requireOK(pick(c.state,c.offer,'C02',{context:cContext}));
-  const zones=[{id:'explicit-fixture',brakeStart:740,brakeEnd:900,exitS:1080}];
-  const lContext={trackLength:2302,cornerZones:zones};
+  const def=JSON.parse(readFileSync(new URL('../data/tracks.json',import.meta.url))).tracks['harbor-ring'];
+  const track=buildTrack(def), noZones=buildTrack({...def,l05PowerZones:undefined});
+  const lContext={track};
   const lSeed=seek(v=>trialTierOrder(v)[0]==='legendary'&&opened(init(v),1,first,lContext).offer?.candidates.includes('L05'));
-  assert.ok(!requireOK(opened(init(lSeed))).offer.candidates.includes('L05'));
+  for(const context of [undefined,{track:noZones},{track:{...track}}])
+    assert.ok(!requireOK(opened(init(lSeed),1,first,context)).offer.candidates.includes('L05'));
   const l=requireOK(opened(init(lSeed),1,first,lContext));
   fail(l.state,pick(l.state,l.offer,'L05'),'fresh-context-required');
-  fail(l.state,pick(l.state,l.offer,'L05',{context:{trackLength:2302}}),'card-no-longer-eligible');
-  fail(l.state,pick(l.state,l.offer,'L05',{context:{trackLength:500,cornerZones:zones}}),'invalid-context');
+  fail(l.state,pick(l.state,l.offer,'L05',{context:{track:noZones}}),'card-no-longer-eligible');
+  fail(l.state,pick(l.state,l.offer,'L05',{context:{trackLength:track.length,cornerZones:def.l05PowerZones}}),'invalid-context');
+  fail(l.state,pick(l.state,l.offer,'L05',{context:{track:buildTrack(def)}}),'power-zones-changed');
   const y=requireOK(pick(l.state,l.offer,'L05',{context:lContext}));
-  zones[0].exitS=1230;
-  assert.equal(y.receipt.cornerZones[0].exitS,1080);
+  assert.strictEqual(y.receipt.cornerZones,powerZonesForTrack(track));
   assert.ok(Object.isFrozen(y.receipt.cornerZones[0]));
 });
 
@@ -389,8 +391,10 @@ test('3-2 recovery mixed tier can propose L03 only within the same original slot
 });
 
 test('3-2 strict all 78 × 8 × 4 decision matrix distinguishes shortage and reroll lock',()=>{
-  assert.deepEqual(auditTrialOffers(),{testZones:false,tested:2496,opened:2416,shortage:64,
+  assert.deepEqual(auditTrialOffers({disableZones:true}),{zoneSource:'disabled',tested:2496,opened:2416,shortage:64,
     blockedAfterShortage:16,rerollExhausted:384,shortagesByTier:{legendary:64},releaseGate:'failed'});
-  assert.deepEqual(auditTrialOffers({testZones:true}),{testZones:true,tested:2496,opened:2496,shortage:0,
+  assert.deepEqual(auditTrialOffers({testZones:true}),{zoneSource:'fixture',tested:2496,opened:2496,shortage:0,
     blockedAfterShortage:0,rerollExhausted:192,shortagesByTier:{},releaseGate:'fixture-only'});
+  assert.deepEqual(auditTrialOffers(),{zoneSource:'official',tested:2496,opened:2496,shortage:0,
+    blockedAfterShortage:0,rerollExhausted:192,shortagesByTier:{},releaseGate:'passed'});
 });

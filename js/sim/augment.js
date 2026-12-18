@@ -2,7 +2,8 @@
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { goTickOf } from './race.js';
 import { TRIAL_AUGMENTS } from './augment-catalog.js';
-import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect, validatePowerZones } from './augment-trial-effects.js';
+import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
+import { powerZonesForTrack } from './track.js';
 
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
@@ -71,7 +72,7 @@ function setTimer(at, tick, length) {
 }
 
 // Explicit acquisition only, by vehicle identity. Copies/validates all effect data before mutation.
-export function grantAugment(race, carId, definition, {cornerZones} = {}) {
+export function grantAugment(race, carId, definition) {
   const car = raceCar(race, carId);
   const trial = definition && Object.hasOwn(TRIAL_AUGMENTS,definition.id) ? TRIAL_AUGMENTS[definition.id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
@@ -80,7 +81,7 @@ export function grantAugment(race, carId, definition, {cornerZones} = {}) {
   const openingTick = race.lights ? goTickOf(race.lights) + 1 : 1;
   if (data.id === 'C02' && race.tick >= openingTick) return false;
   if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,car.session.lap+1)) return false;
-  const zones = data.id === 'L05' ? validatePowerZones(cornerZones,race.track.length) : null;
+  const zones = data.id === 'L05' ? powerZonesForTrack(race.track) : null;
   if (data.id === 'L05' && !zones) return false;
   const prior = races.get(race);
   const held = prior?.cars.get(carId);
@@ -105,9 +106,9 @@ export function grantAugment(race, carId, definition, {cornerZones} = {}) {
 }
 
 // Explicit Stage 3-1 API. No game entry calls it yet.
-export function grantTrialAugment(race, carId, cardId, context) {
+export function grantTrialAugment(race, carId, cardId) {
   if (typeof cardId !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS,cardId)) throw new RangeError('Unknown trial card ID');
-  return grantAugment(race,carId,TRIAL_AUGMENTS[cardId],context);
+  return grantAugment(race,carId,TRIAL_AUGMENTS[cardId]);
 }
 
 // Shared race-tier draw and independent per-car draw streams. No gameplay RNG is consumed.

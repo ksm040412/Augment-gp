@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildTrack, poseAt, project } from '../js/sim/track.js';
+import { buildTrack, poseAt, powerZonesForTrack, project } from '../js/sim/track.js';
 import { createRace, setDriver, stepRace, RIVAL_IDS } from '../js/sim/race.js';
 import { DEFAULT_CAR, DT } from '../js/sim/params.js';
 import { makeInputFrame } from '../js/sim/input-frame.js';
@@ -171,46 +171,92 @@ test('3-1 L03 plans exactly one atomic pre-start grid and full reroll-spend with
   assert.deepEqual(r.cars.map(c=>c.id),order);
 });
 
-const zones=Object.freeze([{id:'harbor-hairpin-fixture',brakeStart:source.hairpin.startS,
-  brakeEnd:source.hairpin.zones[0].until,exitS:source.hairpin.zones[1].until}]);
+const approved=[
+  {id:'main-hairpin',brakeStart:780,brakeEnd:900,exitS:1100},
+  {id:'return-bend',brakeStart:2020,brakeEnd:2100,exitS:2290},
+];
 
-test('3-1 L05 only configured genuine braking, 150km/h threshold, physical exit, then +40% net for 240 ticks',()=>{
-  const r=rig();
-  assert.equal(grantTrialAugment(r,A,'L05'),false);
-  assert.equal(grantTrialAugment(r,A,'L05',{cornerZones:[{id:'bad',brakeStart:780,brakeEnd:740,exitS:1080}]}),false);
-  const a=params(r,A,()=>({brake:r.tick<130?1:0}));
-  grant(r,A,'L05',{cornerZones:zones});
-  at(r,A,745,66,0,0);
-  stepRace(r);cap(a,'engineAccel',.95);
-  assert.ok(Math.abs(state(r).chargeMps-DEFAULT_CAR.brakeDecel*DT)<1e-12);
-  while(!state(r).armed&&r.tick<125)stepRace(r);
-  assert.ok(state(r).chargeMps>=150/3.6-1e-9);
-  assert.equal(state(r).remainingTicks,0);
-  const threshold=r.tick;
-  at(r,A,1082,32,0,0);stepRace(r);
-  assert.equal(state(r).remainingTicks,0,'spawning past exit does not count');
-  at(r,A,1079.8,32,0,0);stepRace(r);
-  assert.equal(state(r).remainingTicks,240);assert.equal(state(r).chargeMps,0);
-  cap(a,'engineAccel',.95);
-  stepRace(r);cap(a,'engineAccel',1.40);cap(a,'vmax',1.15);
-  many(r,239);cap(a,'engineAccel',1.4);
-  stepRace(r);cap(a,'engineAccel',.95);
-  assert.ok(threshold>100);
+test('3-1 L05 approved loaded course only; no metadata copy, name fallback, injection, or invalid zones',()=>{
+  const zones=powerZonesForTrack(track);
+  assert.deepEqual(zones,approved);
+  assert.ok(Object.isFrozen(zones)&&zones.every(Object.isFrozen));
+  const noZones=buildTrack({...source,l05PowerZones:undefined}); // same name, no implicit Harbor data
+  assert.equal(powerZonesForTrack({...track}),null);
+  for(const input of [undefined,[],[{...approved[0],exitS:2500}],
+      [approved[0],{...approved[1],id:approved[0].id}],
+      [approved[0],{...approved[1],brakeStart:890}]]){
+    const a=buildTrack({...source,l05PowerZones:input}),r=createRace(a);
+    assert.equal(powerZonesForTrack(a),null);
+    assert.equal(grantTrialAugment(r,A,'L05',{cornerZones:approved}),false);
+    assert.deepEqual(augmentationView(r,A).cards,[]);
+  }
+  assert.equal(grantTrialAugment(createRace(noZones),A,'L05'),false);
+  const copy=approved.map(z=>({...z})), a=buildTrack({...source,l05PowerZones:copy});
+  copy[0].exitS=1000;
+  assert.deepEqual(powerZonesForTrack(a),approved);
 });
 
-test('3-1 L05 rejects grass/recovery/reverse/contacts, permits no second braking episode in one corner and lap',()=>{
+test('3-1 L05 official 120km/h C, no passive, threshold/physical exit and exact 240-tick +35/+15',()=>{
+  const r=rig(); let brake=1;
+  const a=params(r,A,()=>({brake}));
+  grant(r,A,'L05');
+  assert.deepEqual(TRIAL_AUGMENTS.L05.effects,
+    [{kind:'trial',mechanic:'power-bank',chargeMps:120/3.6,durationTicks:240,engineAccel:3500,vmax:1500}]);
+  assert.equal(state(r).chargeMps,0);assert.equal(state(r).armed,false);
+  at(r,A,775,66,0,0);
+  stepRace(r);cap(a,'engineAccel',1);cap(a,'vmax',1);assert.equal(state(r).chargeMps,0);
+  at(r,A,785,66,0,0);
+  stepRace(r);cap(a,'engineAccel',1);
+  assert.ok(Math.abs(state(r).chargeMps-DEFAULT_CAR.brakeDecel*DT)<1e-12);
+  const n=Math.ceil((120/3.6-1e-9)/(DEFAULT_CAR.brakeDecel*DT));
+  many(r,n-2);
+  assert.ok(state(r).chargeMps<120/3.6);assert.equal(state(r).armed,false);
+  stepRace(r);
+  assert.ok(state(r).chargeMps>=120/3.6-1e-9);
+  assert.equal(state(r).armed,true);assert.equal(state(r).remainingTicks,0);
+  brake=0;
+  at(r,A,1102,32,0,0);stepRace(r);
+  assert.equal(state(r).remainingTicks,0,'spawning past the line is not crossing');
+  at(r,A,1099.8,32,0,0);stepRace(r);
+  assert.equal(state(r).remainingTicks,240);assert.equal(state(r).chargeMps,0);
+  const first=r.tick+1;
+  cap(a,'engineAccel',1);
+  brake=1;at(r,A,2040,45,0,0);many(r,8);
+  cap(a,'engineAccel',1.35);cap(a,'vmax',1.15);
+  assert.equal(state(r).chargeMps,0,'no charging during active boost');
+  brake=0;many(r,232);
+  assert.equal(r.tick,first+239);cap(a,'engineAccel',1.35);cap(a,'vmax',1.15);
+  stepRace(r);cap(a,'engineAccel',1);cap(a,'vmax',1);
+});
+
+test('3-1 L05 no second episode; grass/reverse/contact/recovery excluded',()=>{
   const r=rig({contacts:true}); let brake=1,recover=0;params(r,A,()=>({brake,recover}));
-  grant(r,A,'L05',{cornerZones:zones});
-  at(r,A,750,32,8.3);stepRace(r);assert.equal(state(r).chargeMps,0);
-  at(r,A,750,-30);stepRace(r);assert.equal(state(r).chargeMps,0);
-  at(r,A,750,30);at(r,B,752,0);stepRace(r);
+  grant(r,A,'L05');
+  at(r,A,790,32,8.3);stepRace(r);assert.equal(state(r).chargeMps,0);
+  at(r,A,790,-30);stepRace(r);assert.equal(state(r).chargeMps,0);
+  at(r,A,790,30);at(r,B,792,0);stepRace(r);
   assert.ok(r.contact.log.some(x=>x.type==='start'));assert.equal(state(r).chargeMps,0);
   at(r,B,450,0);
-  // Move out of prior contact; then take two stopped/restarted brake episodes in a fresh lap.
-  at(r,A,750,40,0,1);many(r,8);
+  at(r,A,790,40,0,9);many(r,8);
   const first=state(r).chargeMps;assert.ok(first>0);
   brake=0;stepRace(r);brake=1;many(r,8);assert.equal(state(r).chargeMps,first);
   recover=1;stepRace(r);assert.equal(state(r).chargeMps,first);
+});
+
+test('3-1 L05 charges in approved return bend and active remaining ticks clear at finish',()=>{
+  const r=rig();let brake=1;const a=params(r,A,()=>({brake}));
+  grant(r,A,'L05');
+  at(r,A,2020.2,58,0,9);
+  for(let i=0;i<120&&!state(r).armed;i++)stepRace(r);
+  assert.ok(state(r).armed);
+  brake=0;at(r,A,2289.8,32,0,9);stepRace(r);
+  assert.equal(state(r).remainingTicks,240);
+  cross(r,A,9);
+  assert.ok(r.byId[A].finished);
+  cap(a,'engineAccel',1.35);
+  assert.deepEqual(augmentationView(r,A).cards,[]);
+  assert.deepEqual(augmentationView(r,A).finishedIds,['L05']);
+  stepRace(r);cap(a,'engineAccel',1);cap(a,'vmax',1);
 });
 
 test('3-1 L06 applies the selected-round penalty; 9/10 replace it by the exact rewards',()=>{
