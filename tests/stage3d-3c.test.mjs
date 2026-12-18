@@ -87,7 +87,7 @@ test('[3D-3c] 파일 규칙: hud3d.js 는 DOM·Three.js·경기 계산 수정 �
   const v = read('js/ui/view3d.js');
   assert.match(v, /import \{ showsHud, dashState, lightsState \} from '\.\/hud3d\.js'/);
   // 2-2c: 경기 모드면 경기 상태(raceInfo, 읽기만)를 함께 넘긴다. 단독 주행은 race = null 이라 글자 그대로
-  assert.match(v, /const d = dashState\(drive\.view\(\), \{ locked: drive\.session\.locked, paused, autoAccel, race: raceNow \}\)/);
+  assert.match(v, /const view\s*=\s*drive\.view\(\);\s*const d = dashState\(view, \{ locked: drive\.session\.locked, paused, autoAccel, race: raceNow \}\)/);
   assert.match(v, /const raceNow = RACE \? drive\.raceInfo\(\) : null;/);
   assert.doesNotMatch(v, /'출발 전'/);
   assert.doesNotMatch(v, /localStorage\.clear/);

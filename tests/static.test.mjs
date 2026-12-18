@@ -19,8 +19,15 @@ const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
     // SVG namespace is an identifier for createElementNS, not a downloaded resource.
-    const source = /^(js\/ui\/race-minimap|js\/ui\/race-augment-selection)\.js$/.test(f)
-      ? read(f).replace(/const SVG\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '') : read(f);
+    let source = read(f);
+    if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu)\.js$/.test(f)) {
+      source = source.replace(/const (?:SVG|NS)\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '');
+    }
+    if (f === 'css/ag06-hud.css') {
+      // The only CSS exception is an xmlns inside a locally embedded SVG.
+      source = source.replace(/url\("data:image\/svg\+xml,[^"]+"\)/g,
+        (uri) => uri.replace("xmlns='http://www.w3.org/2000/svg'", ''));
+    }
     assert.doesNotMatch(source, /https?:\/\/|["'(]\/\/[a-z]/i, f);
   }
 });
@@ -34,12 +41,48 @@ test('모든 경로가 상대 경로다 (하위 경로 배포 대비)', () => {
   }
 });
 
+// Opt-in mesh fetches are fixed, vendored binary/JSON pairs. Validate the
+// approved local base, exact call shape, and file names without disabling
+// the ordinary external-address and absolute-path checks on these modules.
+const artFetch = {
+  'ag03-landscape': { dir: 'ag03', args: ['url(name'], getter: 'get',
+    base: "new URL('../../../art/ag03/'+name,import.meta.url)",
+    files: ['map-scenery.json', 'map-scenery.bin'] },
+  'ag03-vehicles': { dir: 'ag03', args: ['new URL(name'], getter: 'asset',
+    base: "new URL('../../../art/ag03/', import.meta.url)",
+    files: ['car-colors.json', 'car-positions.bin'] },
+  'ag04-vehicles': { dir: 'ag04', args: ['new URL(name'], getter: 'readAsset',
+    base: "new URL('../../../art/ag04/', import.meta.url)",
+    files: ['car-model.json', 'car-geometry.bin'] },
+  'ag04-cockpit': { dir: 'ag04', args: ["new URL('ag04-cockpit.json'", "new URL('ag04-cockpit.bin'"],
+    base: "new URL('../../../art/ag04/',import.meta.url)",
+    files: ['ag04-cockpit.json', 'ag04-cockpit.bin'] },
+  'ag05-cockpit': { dir: 'ag05', args: ["new URL('ag05-cockpit.json'", "new URL('ag05-cockpit.bin'"],
+    base: "new URL('../../../art/ag05/',import.meta.url)",
+    files: ['ag05-cockpit.json', 'ag05-cockpit.bin'] },
+};
+
 test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 저장소 안의 상대 경로만', () => {
   for (const f of shipped) {
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB/, f);
+    const fetchCalls = [...s.matchAll(/fetch\(\s*([^,)]+)/g)];
+    const loader = f.match(/^js\/render\/3d\/(ag0[345]-[a-z-]+)\.js$/)?.[1];
+    const optional = loader && artFetch[loader];
+    if (optional) {
+      assert.ok(s.includes(optional.base), f);
+      assert.deepEqual(fetchCalls.map((m) => m[1]), optional.args, f);
+      if (optional.getter) {
+        const calls = [...s.matchAll(new RegExp('(?<![\\w.$])' + optional.getter + '\\(', 'g'))];
+        assert.equal(calls.length, optional.files.length + 1, f);
+      }
+      for (const file of optional.files) {
+        assert.ok(s.includes((optional.getter ? optional.getter + '(' : 'new URL(') + "'" + file + "'"), f);
+        assert.ok(statSync(join(ROOT, 'art', optional.dir, file)).size > 0, file);
+      }
+    }
     // 기존 로컬 JSON과 라이브 선택의 승인 공용 스타일 단 한 곳만 허용.
-    for (const m of s.matchAll(/fetch\(\s*([^,)]+)/g)) {
+    for (const m of optional ? [] : fetchCalls) {
       if (f === 'js/ui/race-augment-selection.js' && m[1] === 'cssUrl') {
         assert.match(s, /const cssUrl=new URL\('\.\.\/\.\.\/trial-ui\/style\.css',import\.meta\.url\);/);
       } else assert.match(m[1], /^['"]\.\/data\/[\w.-]+\.json['"]$/, `${f}: ${m[1]}`);
