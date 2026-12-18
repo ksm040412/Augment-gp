@@ -19,7 +19,7 @@ function approach(v, target, maxDelta) {
 }
 
 // input: { steer -1~1, throttle 0~1, brake 0~1 }, surface: 'asphalt' | 'grass'
-export function stepCar(car, input, P, surface, dt) {
+export function stepCar(car, input, P, surface, dt, observation = null) {
   const grass = surface === 'grass';
 
   // 1) 조향: 누른 시간에 따라 부드럽게
@@ -70,6 +70,10 @@ export function stepCar(car, input, P, surface, dt) {
   const reversing = input.brake > 0 && car.reverseHold >= P.reverseDelay;
   if (u > 0 && uNew < 0 && !(reversing && u <= STOP)) uNew = 0;
   if (u < 0 && uNew > 0 && !(input.throttle > 0 && input.brake === 0)) uNew = 0;
+  if (observation && Object.hasOwn(observation,'serviceBrake') && !grass && input.brake>0 && u>STOP) {
+    // Only service-brake longitudinal loss, before slip, grass, wall and car impulses.
+    observation.serviceBrake = u - Math.max(0,uNew);
+  }
   u = Math.max(-P.reverseMax, uNew);
 
   // 3) 회전: 저속은 최소 반경, 고속은 그립으로 제한 → 고속 급조향은 궤적이 넓어진다 [PRD 3쪽]
