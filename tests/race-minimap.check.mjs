@@ -1,4 +1,5 @@
 // 실제 3D 경기 진입용 집중 검사. 렌더 기준은 기존 위치 보간, 아이폰 안전 영역은 Chromium으로 흉내만 낸다.
+import { installStage2TrackOnly,stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -85,6 +86,7 @@ async function checkBox(p) {
 try {
   const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const p=await context.newPage(), cdp=await context.newCDPSession(p);
+  await installStage2TrackOnly(p);
   const errors=[];p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(url+actual);
   await ready(p);
@@ -143,7 +145,7 @@ try {
     const response=await route.fetch();
     let body=await response.text();
     assert.ok(body.includes('  let drive = null;'));
-    body=body.replace('  let drive = null;','  let drive = null; window.__mapFixture = () => drive?.race;');
+    body=stage2TrackOnly(body).replace('  let drive = null;','  let drive = null; window.__mapFixture = () => drive?.race;');
     await route.fulfill({response,body});
   });
   await f.goto(url+actual);

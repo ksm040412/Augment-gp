@@ -5,6 +5,7 @@
 //   - 콕핏 헤일로 기둥 25%·바퀴 32개가 그대로인지, 정지 중에는 회전 계산이 멈추는지를 본다.
 // 플레이어 자리는 검사용 자동 운전(게임 AI 아님)에 '앞차 뒷모서리 노리기'를 더해 일부러 부딪힌다.
 // 실행: node tests/spin3d.check.mjs (약 2분)
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -62,6 +63,7 @@ const log = { outside: [], errors: [] };
 async function open(query, viewport = { width: 1180, height: 820 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  await installStage2TrackOnly(page);
   page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) log.outside.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('pageerror', (e) => log.errors.push(`pageerror ${e.message}`));

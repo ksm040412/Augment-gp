@@ -1,5 +1,6 @@
 // 2-5: complete the actual 3D route using deterministic, accelerated replay.
 // The renderer/HUD draw at checkpoints. This is not continuous real-device FPS.
+import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -50,7 +51,7 @@ try{
   await p.route('**/js/ui/view3d.js',async route=>{
     const res=await route.fetch(), body=await res.text(), marker='    ({ lerpPose }';
     assert.ok(body.includes(marker));
-    await route.fulfill({response:res,body:body.replace(marker,'    drive.playInputs([]); window.__stage2Drive = () => drive;\n'+marker)});
+    await route.fulfill({response:res,body:stage2TrackOnly(body).replace(marker,'    drive.playInputs([]); window.__stage2Drive = () => drive;\n'+marker)});
   });
   await p.goto(addr+`&cam=${view}`);
   await p.waitForFunction(()=>window.__agp3d?.snapshot().status==='running'&&window.__agp3d.snapshot().frames>1);

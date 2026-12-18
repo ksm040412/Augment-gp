@@ -6,6 +6,7 @@
 // - 손가락 입력은 CDP 터치 이벤트. 모바일 기기 흉내(isMobile)와 터치 가능한 PC 두 가지로 본다.
 // - Chromium 결과는 iPhone·iPad Safari 실기기 확인을 대신하지 않는다.
 // 실행: node tests/button-tap.check.mjs
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -34,6 +35,7 @@ try {
       const tag = `${dev} ${mode}`;
       const ctx = await browser.newContext(opts);
       const page = await ctx.newPage();
+    if(q.includes('race=1'))await installStage2TrackOnly(page);
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
       await page.addInitScript((s) => { window.__clicks = 0; document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest(s)) window.__clicks++; }, true); }, sel);

@@ -3,6 +3,7 @@
 // 불규칙 프레임(60·30FPS 번갈아)에서 무늬·흐림 전환 안정화(v0.2.35 P3), 그리기 횟수·삼각형·형상 수(매 프레임 새로 만들지 않음), 물리 결과 동일성(화면 없는 계산과 1µm), 콘솔 오류.
 // 실제 시간에 기대지 않도록 화면 프레임마다 정해진 시간이 지난 것으로 계산하고(setFrameStep), 입력은 계산 순번별로 재생한다(playInputs).
 // 실행: node tests/wheels3d.check.mjs (약 1분 30초)
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -50,6 +51,7 @@ const errors = [];
 async function open(query, viewport = { width: 1180, height: 820 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  await installStage2TrackOnly(page);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   await page.goto(`${origin}${BASE}${query}`);

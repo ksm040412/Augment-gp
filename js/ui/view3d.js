@@ -18,6 +18,7 @@ import { createRaceLoop } from '../sim/race-loop.js';
 import { streamSeed } from '../sim/rng.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
+import { createRaceResumeCountdown } from './race-resume-countdown.js';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
 import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './race-setup.js';
@@ -151,6 +152,15 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (RACE) root.append(lightsBox);
     if (pads) root.append(pads);
   }
+  const preparation=RACE?createRaceResumeCountdown():null;
+  const countdown=preparation?el('div',{id:'view3d-resume-countdown'}):null;
+  const countdownText=countdown?el('span',{className:'sr-only'}):null;
+  if(countdown){
+    countdown.setAttribute('role','status');
+    countdown.setAttribute('aria-atomic','true');
+    countdown.append(countdownText);
+    root.append(countdown);
+  }
   document.body.append(root);
   retry.addEventListener('click', () => location.reload());
 
@@ -165,6 +175,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let raceResults = null;
   let selectionView=null,selectionBoundary=null,wasSelectionHeld=false;
   const selectionHeld=()=>!!drive?.selection?.held;
+  const preparing=()=>!!preparation?.holding;
+  let preparationFocused=true;
+  let preparationLabel=null;
   let minimap = null, mapPlayerPose = null, mapRivalPoses = null;
   let proximity = null;
   const raceEnded = () => RACE && !!drive?.race.byId[PLAYER_CAR].finished;
@@ -256,6 +269,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       drive: drive ? driveInfo() : null,
       raceResult: raceResults?.snapshot() ?? null,
       raceSelection: drive?.selection?.snapshot() ?? null,
+      raceResume: drive?.selection ? preparation.snapshot() : null,
       perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfRec.started, skipped: perfRec.skipped } : null },
     }),
     // 검사용: 평면 점이 지금 카메라 화면 어디에 그려지는지 (하버 링만)
@@ -294,7 +308,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function setMsgShown(on) {
     msg.hidden = !on;
     if (on) root.dataset.msg = ''; else delete root.dataset.msg;
-    if (drive) { clearAll(); syncPerf(); }
+    if (drive) { if (on) interruptPreparation(); clearAll(); syncPerf(); }
   }
   function fail(reason, title, body, detail) {
     st.status = 'failed';
@@ -342,12 +356,41 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 입력을 받지 않는 상태: 화면 손실·실행 불가·안내창 표시 중 (자동 가속 설정은 그대로 두고, 유효 입력만 0)
   function inputBlocked() { return st.status === 'lost' || st.status === 'failed' || !msg.hidden; }
   function refreshInput() {
-    const blocked = inputBlocked() || selectionHeld();
+    const blocked = inputBlocked() || selectionHeld() ||
+      (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running'));
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
     input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
-    drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // 짧은 조향 탭 보존용 (v0.2.47)
-    if (blocked) drive.clearTap();
+    // Draw pressed pads during preparation but never seed the short-tap latch
+    // or feed controls to a paused vehicle. GO publishes this live held set.
+    if (!preparing()) {
+      drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
+      if (blocked) drive.clearTap();
+    }
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
+  }
+  function renderPreparation() {
+    const label=preparation?.label??null;
+    if(label===preparationLabel)return;
+    preparationLabel=label;
+    countdown.querySelector('.digit')?.remove();
+    if(label){
+      const body=el('span',{className:'digit',textContent:label});
+      body.setAttribute('aria-hidden','true');
+      countdown.prepend(body);
+      countdown.dataset.phase=label;
+    }else delete countdown.dataset.phase;
+    countdownText.textContent=!label?'':label==='GO'?'경기 재개':'재개까지 '+label+'초';
+  }
+  function interruptPreparation() {
+    if(!preparation)return;
+    if(preparing())selectionBoundary?.transition();
+    preparation.interrupt();
+    renderPreparation();
+  }
+  function confirmAugment(action) {
+    const x=drive.confirmSelection(action);
+    if(x?.ok&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
+    return x;
   }
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
   function clearAll() {
@@ -358,7 +401,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     refreshInput();
   }
   // 성능 측정 제외 상태(정지·세로 화면·안내창·화면 손실)를 바뀌는 순간 측정기에 알린다 (Codex v0.2.26 검토 P2: 정지 중 프레임 공백을 0 FPS 로 세지 않게)
-  function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked() || selectionHeld()); }
+  function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked() || selectionHeld() || preparing()); }
   function syncSelection(){
     if(!selectionView)return;
     const held=selectionHeld();
@@ -373,6 +416,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       st.status==='running'&&!portrait&&!inputBlocked());
   }
   function setPaused(p) {
+    if (p) interruptPreparation();
     paused = p;
     syncPerf();
     // 정지·재개 때 모든 눌림(터치·키보드)과 남은 복구 요청을 비운다 (P1 입력 고착). 자동 가속 설정은 그대로
@@ -385,7 +429,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
   // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
   function togglePause() { if (!raceEnded() && !portrait && !inputBlocked() && !selectionHeld()) setPaused(!paused); }
-  function requestRecover() { if (!raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld()) drive.requestRecover(); }
+  function requestRecover() { if (!raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld() && !preparing()) drive.requestRecover(); }
   // 시점 전환 (3D-3a): T-Cam ↔ 콕핏. 그리기만 바뀐다 — 주행 고리·입력·정지 상태는 건드리지 않는다.
   // 다른 확인용 카메라(전체 등)에서 누르면 기본 시점 T-Cam 으로 돌아온다. 안내창(화면 손실 등) 중에는 받지 않는다
   function toggleOnboard() {
@@ -437,7 +481,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function checkOrientation() {
     const now = window.innerHeight > window.innerWidth;
-    if (now !== portrait) clearAll();
+    if (now !== portrait) { interruptPreparation(); clearAll(); }
     if (now && !paused) setPaused(true);
     portrait = now;
     syncPerf();
@@ -470,7 +514,18 @@ export async function startView3d({ backTo2d = './' } = {}) {
     viewBtn.addEventListener('click', (e) => {
       if (acceptClick({ detail: e.detail, pointerType: e.pointerType, lastDownType, sinceTouchEndMs: performance.now() - touchEndedAt })) toggleOnboard();
     });
-    bindSafetyClear(clearAll, { onHidden: () => drive.hide(), onVisible: () => drive.show() });
+    if(selectionBoundary){
+      window.addEventListener('blur',()=>{preparationFocused=false;});
+      window.addEventListener('focus',()=>{preparationFocused=true;});
+      window.addEventListener('pageshow',()=>{if(document.hasFocus())preparationFocused=true;});
+    }
+    bindSafetyClear(()=>{
+      interruptPreparation();
+      clearAll();
+    }, { onHidden: () => drive.hide(), onVisible: () => {
+      if(document.hasFocus())preparationFocused=true;
+      drive.show();
+    } });
     window.addEventListener('resize', checkOrientation);
     bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
     // 복구·자동 가속도 정지 버튼과 같은 방식 (가속을 누른 채 다른 손가락으로 눌러도 동작, v0.2.48 독립 검토 P2-1)
@@ -527,12 +582,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Card scheduling alone uses this deterministic season/round stream. The
       // existing race seed, AI RNG, pace and grid streams are untouched.
       selectAugments: true, selectionSeed: streamSeed(RACE_GRID.seasonSeed,'race-card:'+RACE_SETUP.round) }) : createDriveLoop(track, { carId: PLAYER_CAR });
-    if(RACE){
+    if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:action=>drive.confirmSelection(action),onTransition:syncSelection});
-        selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key});
+          confirm:confirmAugment,onTransition:syncSelection});
+        selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));
         return;
@@ -636,7 +691,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
     last = now;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
-      const active = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld();
+      const drivable = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld();
+      if (preparation && (preparing() || preparation.label)) {
+        const go=preparation.advance(virtualNow,drivable&&preparationFocused&&!document.hidden);
+        renderPreparation();
+        if(go){
+          drive.show(); // GO opens a fresh epoch; no frame debt from the countdown
+          drive.clearTap();
+          refreshInput(); // exactly the held controls, not a previously released tap
+        }
+      }
+      const active = drivable && !preparing();
       stepsTotal += drive.frame(virtualNow, active, RACE);
       syncSelection();
       if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
@@ -655,7 +720,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       rearToggle.title = '이 환경에서는 후방 미러를 열 수 없습니다';
     }
     if (minimap) minimap.update(mapPlayerPose, mapRivalPoses, raceEnded());
-    proximity?.update(!paused && !portrait && !infoOpen && !inputBlocked() && !selectionHeld() && !raceEnded() && showsHud(scene.view));
+    proximity?.update(!paused && !portrait && !infoOpen && !inputBlocked() && !selectionHeld() && !preparing() && !raceEnded() && showsHud(scene.view));
     st.frames += 1;
     if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
     fpsCount += 1;
@@ -677,6 +742,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function stop(status) {
     st.status = status;
+    interruptPreparation();
     syncSelection();
     scene.resetRearMirror?.();
     proximity?.update(false);

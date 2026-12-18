@@ -1,5 +1,6 @@
 // Start on the actual product race route and replay a deliberately unclean line.
 // Fast-forward input calculation only; the usual renderer draws each sampled state.
+import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -46,7 +47,7 @@ try{
     await page.route('**/js/ui/view3d.js',async route=>{
       const response=await route.fetch(),source=await response.text(),marker='    ({ lerpPose }';
       assert.ok(source.includes(marker));
-      await route.fulfill({response,body:source.replace(marker,'    drive.playInputs([]); window.__contactReplayDrive=()=>drive;\n'+marker)});
+      await route.fulfill({response,body:stage2TrackOnly(source).replace(marker,'    drive.playInputs([]); window.__contactReplayDrive=()=>drive;\n'+marker)});
     });
     await page.goto(url+'&cam='+view);
     await page.waitForFunction(v=>window.__agp3d?.snapshot().status==='running'&&window.__agp3d.snapshot().view===v,view);

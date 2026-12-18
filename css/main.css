@@ -331,3 +331,26 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   #race-results[open] { gap: 6px; }
   #race-results th, #race-results td { padding-block: 4px; }
 }
+
+/* 3-3c 준비 화면: 도로를 가리지 않고 숫자/문자만 겹친다. */
+#view3d-resume-countdown {
+  position: fixed; inset: 43% auto auto 50%; transform: translate(-50%, -50%);
+  z-index: 6; pointer-events: none; user-select: none;
+}
+#view3d-resume-countdown .digit {
+  display: block; color: #fff; font: italic 700 clamp(38px, 12vh, 86px)/1 Race, Impact, system-ui, sans-serif;
+  text-align: center; padding-inline: .12em;
+  -webkit-text-stroke: .035em #101c28; paint-order: stroke fill;
+  text-shadow: 0 .045em .11em #080f19, 0 0 .18em #0d1725;
+  animation: race-resume-pulse 210ms ease-out both;
+}
+#view3d-resume-countdown[data-phase="GO"] .digit { color: #00CCCA; }
+#view3d-resume-countdown .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@keyframes race-resume-pulse {
+  from { opacity: .65; transform: scale(.90); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { #view3d-resume-countdown .digit { animation: none; } }
