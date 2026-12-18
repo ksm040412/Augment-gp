@@ -38,16 +38,16 @@ try {
       `상자 ${Math.round(r.box.l)}~${Math.round(r.box.r)} × ${Math.round(r.box.t)}~${Math.round(r.box.b)}${r.hits.length ? ` · 겹침 ${r.hits.join(', ')}` : ''}`);
     await ctx.close();
   }
-  // 기존 배치 유지: 큰 화면 = 위 가운데 64px(여백 없음), 휴대폰 = 진단 버튼 오른쪽(왼쪽 122px, 위 17px)
+  // 기존 배치 유지: 큰 화면 = 위 가운데 64px(여백 없음), 휴대폰 = PR #80의 FPS 진단용 여유 오른쪽(왼쪽 110px, 위 17px)
   const big = ['1133×744', '1180×820', '1280×720', '1366×1024'].map((k) => boxes[`${k} tcam`]);
   check('큰 화면(1133·1180·1280·1366) 배치 그대로: 위 64px, 가로 가운데', big.every((b, i) => Math.round(b.t) === 64 && Math.abs((b.l + b.r) / 2 - [1133, 1180, 1280, 1366][i] / 2) < 1), big.map((b) => Math.round(b.t)).join('/'));
   const mid = ['768×650', '800×600', '820×700', '900×700', '1024×768', '1080×810', '1100×750'].map((k) => boxes[`${k} tcam`]);
   check('중간 크기(가로 600~1100, 세로 600 이상): 오른쪽 버튼 두 줄 아래 114px, 가로 가운데', mid.every((b) => Math.round(b.t) === 114), mid.map((b) => Math.round(b.t)).join('/'));
   const phone = ['568×320', '667×375', '844×390'].map((k) => boxes[`${k} tcam`]);
-  check('휴대폰 크기 배치 그대로: 왼쪽 122px, 위 17px', phone.every((b) => Math.round(b.l) === 122 && Math.round(b.t) === 17), phone.map((b) => `${Math.round(b.l)},${Math.round(b.t)}`).join(' / '));
-  // 2-2d P3: 가로 520 미만 휴대폰만 상자를 줄인다 (점 14px·간격 2·안쪽 여백 5/4 → 폭 88px), 위치(왼쪽 122·위 17)는 휴대폰과 같다
+  check('휴대폰 크기 PR #80 배치: 왼쪽 110px, 위 17px', phone.every((b) => Math.round(b.l) === 110 && Math.round(b.t) === 17), phone.map((b) => `${Math.round(b.l)},${Math.round(b.t)}`).join(' / '));
+  // 2-2d P3: 가로 520 미만 휴대폰만 상자를 줄인다 (점 14px·간격 2·안쪽 여백 5/4 → 폭 88px), 위치(왼쪽 110·위 17)는 휴대폰과 같다
   const narrow = boxes['480×320 tcam'], narrowIns = boxes['480×320 tcam 여백'];
-  check('480×320: 신호 상자만 작게 (폭 88px, 왼쪽 122px·위 17px, 여백 48px 이면 왼쪽 160px)', Math.round(narrow.r - narrow.l) === 88 && Math.round(narrow.l) === 122 && Math.round(narrow.t) === 17 && Math.round(narrowIns.l) === 160,
+  check('480×320: 신호 상자만 작게 (폭 88px, 왼쪽 110px·위 17px, 여백 48px 이면 왼쪽 148px)', Math.round(narrow.r - narrow.l) === 88 && Math.round(narrow.l) === 110 && Math.round(narrow.t) === 17 && Math.round(narrowIns.l) === 148,
     `폭 ${Math.round(narrow.r - narrow.l)}, ${Math.round(narrow.l)},${Math.round(narrow.t)} / 여백 ${Math.round(narrowIns.l)}`);
   check('568×320 이상 휴대폰 상자 크기 그대로 (폭 132px)', ['568×320', '667×375', '844×390'].every((k) => Math.round(boxes[`${k} tcam`].r - boxes[`${k} tcam`].l) === 132));
   check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 2).join(' / '));

@@ -107,19 +107,20 @@ export function recover(session) {
 }
 
 // sPrev: 이번 계산 시작 위치, ds: 이번 계산의 진행 거리(부호 있음). 보정 앞섬이 없을 때의 한 구간 판정 (2-3a 이전과 같은 계산)
-function crossCheckpoints(session, sPrev, ds) {
+function crossCheckpoints(session, sPrev, ds, countLap) {
   const { track } = session;
   if (ds <= 0) return; // 정지·역주행으로는 체크포인트를 통과하지 않는다
   const cpS = track.checkpoints[session.nextCp];
   const before = deltaS(track, sPrev, cpS);
   if (!(before > 0 && before <= ds)) return;
-  markCross(session, before / ds, session.dist - ds + before);
+  markCross(session, before / ds, session.dist - ds + before, countLap);
 }
 
 // 다음 체크포인트 통과 처리. frac: 이번 계산 안에서 선을 넘은 시각 비율(0~1), anchorDist: 선을 지난 순간의 진행 거리
-function markCross(session, frac, anchorDist) {
+function markCross(session, frac, anchorDist, countLap) {
   const { track } = session;
-  if (session.nextCp === 0) {
+  // 완주 뒤에는 이동·복구 기준만 계속 갱신하고, 공식 랩/최고 기록은 더하지 않는다.
+  if (countLap && session.nextCp === 0) {
     const crossTime = session.time - DT + DT * frac; // 이번 계산 안에서 선을 넘은 시각을 보간 [PRD 2쪽]
     if (session.started) {
       // 모든 체크포인트를 순서대로 지난 뒤 정방향으로 결승선 통과 → 랩 완료
@@ -230,7 +231,7 @@ export function moveSession(session, frame) {
 //         진행 기준 위치는 실제 위치 이하라서, 뒤로 밀려 실제 위치가 선 앞이면 넘지 않는다.
 //   보정만으로는 어느 쪽도 일어나지 않는다. 선을 넘으면 남은 pushAhead 를 해제(그 뒤 진행 = 실제 위치),
 //   평소에는 실제 앞 방향 주행의 PUSH.release 비율만큼 갚는다(선 너머에 놓여 있는 동안은 갚지 않음 → 갚기로 선을 넘지 않는다).
-function settleWithPush(session, sPrev, sMove, sNow, a0, corr) {
+function settleWithPush(session, sPrev, sMove, sNow, a0, corr, countLap) {
   const { track } = session;
   const cpS = track.checkpoints[session.nextCp];
   const phys = deltaS(track, sPrev, sMove);       // 차 물리 이동
@@ -251,13 +252,13 @@ function settleWithPush(session, sPrev, sMove, sNow, a0, corr) {
   const ref1 = a ? wrapS(track, sNow - a) : sNow;
   session.pushAhead = a;
   session.dist += deltaS(track, ref0, ref1);
-  if (frac >= 0) markCross(session, frac, session.dist - deltaS(track, cpS, ref1));
+  if (frac >= 0) markCross(session, frac, session.dist - deltaS(track, cpS, ref1), countLap);
 }
 
 // 한 번 계산의 뒷부분: 최종 위치로 진행 거리·체크포인트·랩·막힘 복구를 정한다.
 // 진행은 계산마다 한 구간으로 한 번만 판정한다 → 한 계산 안에서 같은 체크포인트를 두 번 얻지 않는다.
 // 충돌 위치 보정으로 앞으로 밀린 거리는 진행·체크포인트·완주에 넣지 않는다(settleWithPush).
-export function settleSession(session) {
+export function settleSession(session, countLap = true) {
   const pend = session.pending;
   if (!pend) return session;
   session.pending = null;
@@ -288,9 +289,9 @@ export function settleSession(session) {
     // 보정 앞섬 없음: '시작 위치 → 최종 위치' 한 구간 (접촉 없는 차는 2-3a 이전과 같은 계산, 뒤로 밀린 보정은 그대로 진행에서 빠진다)
     const ds = deltaS(track, sPrev, p.s);
     session.dist += ds;
-    crossCheckpoints(session, sPrev, ds);
+    crossCheckpoints(session, sPrev, ds, countLap);
   } else {
-    settleWithPush(session, sPrev, pend.sMove, p.s, a0, corr);
+    settleWithPush(session, sPrev, pend.sMove, p.s, a0, corr, countLap);
   }
 
   // 막힘 자동 복구 (제안): 잔디 위이거나 0.5초 안에 벽에 닿았고, 거의 멈춘 채 3초

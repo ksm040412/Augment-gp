@@ -96,11 +96,16 @@ test('[2-1c] 10랩 완주: 랩 10개, 완주 시각 = 마지막 선을 넘은 �
   assert.ok(Math.abs(me.finishTime - (firstLapStart + sum)) < 1e-9, '완주 시각 = 첫 통과 + 랩 시간 합');
   assert.ok(me.finishTime > (r.tick - 1) * DT && me.finishTime <= r.tick * DT, '마지막 계산 안의 보간 시각');
   assert.deepEqual(r.finishOrder, [PLAYER_ID]);
-  const before = JSON.stringify(raceStandings(r)[0]);
-  for (let k = 0; k < 60 * 120; k++) stepRace(r); // 완주 뒤에도 계속 달려 한 바퀴 더
-  assert.ok(me.session.lap >= 11, '완주 뒤 계산은 계속된다 (결과 처리는 2-4)');
+  const before = raceStandings(r)[0], beforeDistance = me.session.dist;
+  const times = me.session.lapTimes.slice(), { lastLap, bestLap, lapStart } = me.session;
+  for (let k = 0; k < 60 * 120; k++) stepRace(r); // 표시용 주행은 계속되어 한 바퀴를 더 이동한다.
+  assert.ok(me.session.dist > beforeDistance + track.length, '완주 차 물리는 계속 계산');
+  assert.equal(me.session.lap, 10, '이동해도 11번째 공식 랩을 더하지 않음');
+  assert.deepEqual(me.session.lapTimes, times);
+  assert.deepEqual([me.session.lastLap, me.session.bestLap, me.session.lapStart], [lastLap, bestLap, lapStart]);
   const after = raceStandings(r)[0];
-  assert.equal(JSON.stringify({ ...after, progress: JSON.parse(before).progress }), before, '완주 차 순위·랩 10·완주 시각 그대로');
+  assert.deepEqual(after, before, '공식 순위·랩·완주 시각·진행 그대로');
+  assert.equal(after.progress, 10 * track.length);
   assert.deepEqual(r.finishOrder, [PLAYER_ID], '완주 기록은 한 번만');
   assert.equal(raceView(r).cars.find((c) => c.id === PLAYER_ID).finished, true);
 });
