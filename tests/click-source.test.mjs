@@ -19,7 +19,7 @@ test('pointerType 이 없는 click (click 이 MouseEvent 인 브라우저) 도 �
 });
 
 test('키보드 Enter·Space click (detail 0) 은 터치 직후라도 받음', () => {
-  for (const pointerType of ['', undefined, 'touch']) {
+  for (const pointerType of ['', undefined, 'touch', 'mouse']) {
     for (const ms of [0, 100, 799]) assert.equal(acceptClick({ detail: 0, pointerType, lastDownType: 'touch', sinceTouchEndMs: ms }), true, `${pointerType} ${ms}ms`);
   }
 });
@@ -33,4 +33,14 @@ test('마우스 click 은 터치 직후라도 받음 (pointerType mouse, 또는 
 test('터치를 쓴 적이 없으면 (아주 오래 전) 무엇이든 받음', () => {
   assert.equal(acceptClick({ detail: 1, pointerType: 'touch', lastDownType: '', sinceTouchEndMs: 1e9 }), true);
   assert.equal(acceptClick({ detail: 1, pointerType: 'mouse', lastDownType: '', sinceTouchEndMs: 1e9 }), true);
+});
+
+
+test('WebKit 이 터치 호환 click 을 mouse 라고 보내도 실제 마우스 누름 없으면 한 번만 동작', () => {
+  for (const lastDownType of ['touch', 'pen']) {
+    for (const ms of [0, 50, 800]) {
+      assert.equal(acceptClick({ detail: 1, pointerType: 'mouse', lastDownType, sinceTouchEndMs: ms }), false);
+    }
+    assert.equal(acceptClick({ detail: 1, pointerType: 'mouse', lastDownType, sinceTouchEndMs: 801 }), true);
+  }
 });

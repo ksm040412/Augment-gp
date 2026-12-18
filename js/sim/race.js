@@ -184,7 +184,7 @@ export function stepRace(race) {
     if (motion < -OVERTAKE_EPS || motion > s.params.vmax * DT * 1.5 + 0.25) return null;
     return { motion, recoveries: s.recoveries };
   });
-  for (const c of race.cars) settleSession(c.session);
+  for (const c of race.cars) settleSession(c.session, !c.finished);
   // 다음 계산의 잠금 상태를 미리 맞춰 둔다 (화면·검사가 '지금 잠겨 있는지'를 바로 읽을 수 있게)
   const nextLocked = lockedAt(race, tick + 1);
   for (const c of race.cars) c.session.locked = nextLocked;
@@ -207,7 +207,7 @@ export function stepRace(race) {
 
 // 2-1c 완주 기록. 같은 계산에서 여러 대가 넘으면 선을 넘은 보간 시각순으로 정한다 (PRD 2쪽).
 // 보간 시각까지 같으면 출발 칸 번호순 (제안: 순서가 항상 하나로 정해지게).
-// 완주한 차는 그 뒤에도 운전자 입력대로 계속 계산한다 (제안: 결과 처리는 2-4). 순위·완주 시각은 바뀌지 않는다.
+// 완주한 차는 운전자 입력대로 움직이지만, 순위·완주 시각·공식 랩과 최고 기록은 고정한다.
 function recordFinishes(race, tick) {
   const now = race.cars.filter((c) => !c.finished && c.session.lap >= race.laps);
   if (!now.length) return;
@@ -253,7 +253,7 @@ export function raceStandings(race) {
   running.sort((a, b) => b.lap - a.lap || b.prog - a.prog || a.c.slot - b.c.slot);
   const finished = race.finishOrder.map((id) => race.byId[id]);
   return [
-    ...finished.map((c, k) => ({ id: c.id, position: k + 1, finished: true, lap: race.laps, finishTime: c.finishTime, progress: validProgress(race, c) })),
+    ...finished.map((c, k) => ({ id: c.id, position: k + 1, finished: true, lap: race.laps, finishTime: c.finishTime, progress: race.laps * race.track.length })),
     ...running.map((r, k) => ({ id: r.c.id, position: finished.length + k + 1, finished: false, lap: r.lap, finishTime: null, progress: r.prog })),
   ];
 }

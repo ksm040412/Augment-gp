@@ -127,6 +127,42 @@ test('2-4 한도에 걸리면 미완주 상태를 표시하고 8대 순위나 �
   assert.equal(r.tick, tick + 12);
 });
 
+test('2-5: 먼저 완주한 차가 한번 더 결승선을 지나도 결과에 11번째 랩·새 최고 기록을 넣지 않는다', () => {
+  const r = createRace(tr, { startLights: false, contacts: false });
+  const fast = r.byId['car-1'];
+  r.tick = 24000;
+  for (const c of r.cars) {
+    c.session.tick = r.tick;
+    c.session.time = r.tick * DT;
+    placeLast(c.session, c === fast ? 0.30 : 60, c === fast ? 35 : 0, 0);
+    Object.assign(c.session, { lapStart: r.tick * DT - 43, lapTimes: Array(9).fill(42), bestLap: 42 });
+  }
+  stepRace(r);
+  assert.deepEqual(r.finishOrder, [fast.id]);
+  assert.equal(getRaceResult(r), null);
+  const official = { lap: fast.session.lap, lapTimes: [...fast.session.lapTimes], lastLap: fast.session.lastLap,
+    bestLap: fast.session.bestLap, lapStart: fast.session.lapStart };
+  const finish = [fast.finishTick, fast.finishTime];
+
+  // 아직 나머지가 달리는 동안의 두 번째 정방향 통과. 물리/선 통과는 수행하되 더 빠른 가짜 랩을 기록하면 안 된다.
+  placeLast(fast.session, 0.30, 35, 0);
+  fast.session.lap = official.lap;
+  const before = fast.session.dist;
+  stepRace(r);
+  assert.ok(fast.session.dist > before && fast.session.s < 1, '결승선을 실제로 넘은 물리 움직임');
+  assert.equal(fast.session.nextCp, 1, '완주 뒤에도 이동·복구 기준을 갱신');
+  for (const [key, value] of Object.entries(official)) assert.deepEqual(fast.session[key], value, key);
+  assert.deepEqual([fast.finishTick, fast.finishTime], finish);
+
+  for (const c of r.cars) if (!c.finished) placeLast(c.session, 0.30, 35, 0);
+  stepRace(r);
+  const result = getRaceResult(r);
+  assert.equal(result.entries[0].carId, fast.id);
+  assert.equal(result.entries[0].bestLap, official.bestLap);
+  assert.equal(result.pointsTotal, 39);
+  assert.strictEqual(getRaceResult(r), result);
+});
+
 test('2-4 기록 표시 시간은 출발 신호 대기를 빼고 원래 보간 시간도 보존한다', () => {
   const r = createRace(tr, { contacts: false });
   for (const c of r.cars) placeLast(c.session, 0.3, 35, 0);

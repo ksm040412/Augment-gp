@@ -516,7 +516,7 @@ test('[2-3a] 봇 20경기(10랩): 전 차량 완주, AI 끼임(자동 복구) 0,
       // AI 는 스핀해도 스스로 회복해야 한다(끼임 0). 들이받는 검사용 운전(플레이어 자리)의 자동 복구는 세어 기록만 한다
       if (!rams.includes(c.id)) assert.equal(c.session.recoveries, 0, `경기 ${g} ${c.id} 끼임(자동 복구)`);
       assert.equal(c.session.lapTimes.length, c.session.lap, `경기 ${g} ${c.id} 랩 기록`);
-      assert.ok(c.session.lap >= 10 && c.session.lapTimes.slice(1).every((t) => t > 30), `경기 ${g} ${c.id} 중복 랩 없음`);
+      assert.ok(c.session.lap === 10 && c.session.lapTimes.length === 10 && c.session.lapTimes.slice(1).every((t) => t > 30), `경기 ${g} ${c.id} 중복 랩 없음`);
       assert.ok(Math.abs(c.session.lateral) <= c.session.halfWidth + track.grass, `경기 ${g} ${c.id} 벽 안`);
     }
     assert.equal(finishedContacts.size, 0, `경기 ${g} 완주 차 접촉`);
