@@ -40,7 +40,9 @@ const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const RACE = SCENE === 'harbor' && PARAMS.get('race') === '1'; // 2-2c 8대 경기 (실제 주행 모드의 한 갈래)
 const requestedArt = PARAMS.get('art');
 const ART_RANK = ['ag06','ag05','ag04','ag03'];
-const ART = RACE && ART_RANK.includes(requestedArt) ? requestedArt : 'classic';
+// No art parameter is the official AG06 default for actual 3D races only.
+const DEFAULT_AG06 = RACE && requestedArt === null;
+const ART = DEFAULT_AG06 ? 'ag06' : RACE && ART_RANK.includes(requestedArt) ? requestedArt : 'classic';
 const DRIVE = SCENE === 'harbor' && (PARAMS.get('drive') === '1' || RACE); // 실제 주행 모드
 const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : RACE ? VIEW3D_RACE_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
 // 2-2c 경기 설정: 2D 경기(js/main.js)와 같은 읽기·같은 계수 (팀 계수 변경 없음)
@@ -704,8 +706,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
     return;
   }
 
-  // No art imports happen for the stock, 2D or solo routes. A missing
-  // opt-in asset resolves to an older renderer before opening a context.
+  // Stock, 2D and solo routes do not import art. The default AG06 either
+  // loads fully or falls straight back to both the stock renderer and HUD.
+  // Explicit art requests keep the older comparison fallback chain.
   let artPack = null;
   if (ART !== 'classic') {
     const artAt = performance.now();
@@ -724,7 +727,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ag03: async () => ({id:'ag03', ...(await (await import('../render/3d/ag03-pack.js')).loadAG03())}),
     };
     const failures=[];
-    for(const kind of ART_RANK.slice(ART_RANK.indexOf(ART))){
+    for(const kind of DEFAULT_AG06 ? ['ag06'] : ART_RANK.slice(ART_RANK.indexOf(ART))){
       try { artPack = await loaders[kind](); break; }
       catch(e) { failures.push(kind.toUpperCase()+': '+String(e?.message ?? e)); }
     }

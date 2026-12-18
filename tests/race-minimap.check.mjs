@@ -16,7 +16,7 @@ const custom = process.env.AGP_CHROMIUM;
 const shots = process.env.SHOT;
 if (shots) mkdirSync(shots,{recursive:true});
 const browser = await chromium.launch(custom ? { executablePath: custom, args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'] } : {});
-const MAP='#view3d-minimap', actual='?view=3d&race=1&dpr=1&seasonSeed=42';
+const MAP='#view3d-minimap', actual='?view=3d&race=1&art=classic&dpr=1&seasonSeed=42';
 const closeEnough = (a,b,d=0.01)=>Math.abs(a-b)<=d;
 const deg = h => Math.round(h*18000/Math.PI)/100;
 async function ready(p) {

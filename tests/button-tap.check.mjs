@@ -23,8 +23,8 @@ const errors = [];
 const CASES = [
   ['3D 주행 복구', '?view=3d&drive=1', '#view3d-recover', '__agp3d', 'recover'],
   ['3D 주행 자동 가속', '?view=3d&drive=1', '#view3d-auto', '__agp3d', 'auto'],
-  ['3D 경기 복구', '?view=3d&race=1', '#view3d-recover', '__agp3d', 'recover'],
-  ['3D 경기 자동 가속', '?view=3d&race=1', '#view3d-auto', '__agp3d', 'auto'],
+  ['3D 경기 복구', '?view=3d&race=1&art=classic', '#view3d-recover', '__agp3d', 'recover'],
+  ['3D 경기 자동 가속', '?view=3d&race=1&art=classic', '#view3d-auto', '__agp3d', 'auto'],
   ['2D 단독 복구', '?solo=1', '#recover', '__agp', 'recover'],
 ];
 const DEVICES = [['모바일 흉내(Pixel 7 가로)', { ...devices['Pixel 7 landscape'] }], ['터치 PC 1180×820', { viewport: { width: 1180, height: 820 }, hasTouch: true }]];

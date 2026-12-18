@@ -37,7 +37,7 @@ for(let tick=1;tick<=ghostAt+91;tick++){
 }
 assert.ok(spin&&spinEnd&&Math.abs(spin.yaw)>=CONTACT.spinMark);
 const { chromium }=createRequire(import.meta.url)('playwright');
-const server=await startServer(0),url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&dpr=1`;
+const server=await startServer(0),url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&art=classic&dpr=1`;
 const custom=process.env.AGP_CHROMIUM;
 const browser=await chromium.launch(custom?{executablePath:custom,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:{});
 try{

@@ -64,12 +64,12 @@ const frames = (page, n) => page.evaluate((k) => window.__agp3d.probe({ frames: 
 
 try {
   // ---- 1. 8대 경기 (T-Cam, 60FPS 흉내)
-  const A = await open('?view=3d&race=1&dpr=1');
+  const A = await open('?view=3d&race=1&art=classic&dpr=1');
   // 입력 재생은 지금 순번부터 맞춘다 (페이지가 이미 몇 번 계산했을 수 있음. evaluate 안에서는 프레임이 돌지 않는다)
   await A.evaluate((l) => { window.__agp3d.setFrameStep(1000 / 60); window.__agp3d.playInputs(l.slice(window.__agp3d.snapshot().drive.race.tick)); }, AUTO);
   let s = await snap(A);
   const r0 = s.drive.race;
-  check('?view=3d&race=1: 2-2c 3D 8대 경기 화면, 버전·T-Cam 시작', s.label === '2-2c 하버 링 3D 8대 경기' && s.version === VERSION && s.view === 'tcam' && s.status === 'running', `${s.label} v${s.version} ${s.view}`);
+  check('?view=3d&race=1&art=classic: 2-2c 3D 8대 경기 화면, 버전·T-Cam 시작', s.label === '2-2c 하버 링 3D 8대 경기' && s.version === VERSION && s.view === 'tcam' && s.status === 'running', `${s.label} v${s.version} ${s.view}`);
   check('8대 = 플레이어(사람, 8번 칸) + AI 7대, 계수 = 1전·보통 (2D 와 같음)', r0.cars.length === 8 && r0.cars.filter((c) => c.control === 'ai').length === 7 && r0.cars.find((c) => c.isPlayer).control === 'human'
     && r0.cars.find((c) => c.isPlayer).slot === 8 && r0.cars.filter((c) => !c.isPlayer).every((c) => c.pace === PACES[c.id]) && r0.setup.round === 1 && r0.setup.difficulty === 'normal',
     r0.cars.map((c) => `${c.id}:${c.control}:${c.pace}`).join(' '));
@@ -144,7 +144,7 @@ try {
   await A.context().close();
 
   // ---- 2. 경기 설정·모형 차 무시
-  const B = await open('?view=3d&race=1&mock=8&round=3&diff=hard&dpr=1');
+  const B = await open('?view=3d&race=1&art=classic&mock=8&round=3&diff=hard&dpr=1');
   s = await snap(B);
   const want3 = racePaces({ round: 3, difficulty: 'hard' });
   check('&round=3&diff=hard: 3전·어려움 계수 (상위 1.03)', s.drive.race.cars.filter((c) => !c.isPlayer).every((c) => c.pace === want3[c.id]) && s.drive.race.cars[0].pace === 1.03);
@@ -164,7 +164,7 @@ try {
 
   // ---- 4. 화면 크기별: 출발 신호 상자가 위쪽 버튼과 겹치지 않음
   for (const vp of [{ width: 1180, height: 820 }, { width: 1366, height: 1024 }, { width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 667, height: 375 }, { width: 568, height: 320 }]) {
-    const V = await open('?view=3d&race=1&dpr=1', vp);
+    const V = await open('?view=3d&race=1&art=classic&dpr=1', vp);
     await V.waitForFunction(() => window.__agp3d.snapshot().drive.race.lightsShown, null, { timeout: 30000 });
     const over = await V.evaluate(() => {
       const box = document.getElementById('view3d-lights').getBoundingClientRect();
@@ -179,7 +179,7 @@ try {
   }
 
   // ---- 5. 실제 AI 7대 포함 60초 성능 측정 (&perf=1, 실제 시간. FPS 는 SwiftShader 참고값)
-  const Q = await open('?view=3d&race=1&perf=1&dpr=1');
+  const Q = await open('?view=3d&race=1&art=classic&perf=1&dpr=1');
   await Q.evaluate((l) => window.__agp3d.playInputs(l.slice(window.__agp3d.snapshot().drive.race.tick)), AUTO);
   await Q.waitForFunction(() => { const r = window.__agp3d.snapshot().perf.recorder; return r && r.pass !== null; }, null, { timeout: 150000, polling: 1000 });
   s = await snap(Q);

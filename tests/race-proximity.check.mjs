@@ -13,7 +13,7 @@ const shots=process.env.SHOT;
 if(shots)mkdirSync(shots,{recursive:true});
 const browser=await chromium.launch(custom?{executablePath:custom,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:{});
 const warn='.race-proximity';
-const game='?view=3d&race=1&dpr=1&seasonSeed=42';
+const game='?view=3d&race=1&art=classic&dpr=1&seasonSeed=42';
 const next=p=>p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
 const snapshot=p=>p.evaluate(()=>window.__agp3d.snapshot());
 const selector=k=>`${warn}[data-side="${k}"]`;

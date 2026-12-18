@@ -11,15 +11,28 @@ const browser=await chromium.launch({
 });
 const server=await startServer(0), base='http://127.0.0.1:'+server.address().port+BASE;
 const cases=[
-  ['stock race','?view=3d&race=1&dpr=1','classic'],
+  ['explicit classic T-Cam','?view=3d&race=1&art=classic&dpr=1','classic'],
+  ['explicit stock cockpit','?view=3d&race=1&art=stock&cam=cockpit&dpr=1','classic'],
   ['solo ignores art','?view=3d&drive=1&art=ag06&dpr=1','classic'],
   ['2D ignores art','?art=ag06',null],
+  ['explicit AG03','?view=3d&race=1&art=ag03&dpr=1','ag03'],
+  ['explicit AG04','?view=3d&race=1&art=ag04&dpr=1','ag04'],
   ['AG05 comparison','?view=3d&race=1&art=ag05&cam=cockpit&dpr=1','ag05'],
-  ['AG06 real cockpit','?view=3d&race=1&art=ag06&cam=cockpit&dpr=1','ag06'],
-  ['AG06 missing entry','?view=3d&race=1&art=ag06&dpr=1','ag05','/js/ui/ag06-entry.js'],
-  ['AG06 missing CSS','?view=3d&race=1&art=ag06&dpr=1','ag05','/css/ag06-menu.css'],
+  ['ordinary race defaults AG06','?view=3d&race=1','ag06'],
+  ['ordinary cockpit defaults AG06','?view=3d&race=1&cam=cockpit','ag06'],
+  ['explicit AG06','?view=3d&race=1&art=ag06&dpr=1','ag06'],
+  ['default missing AG06 entry → stock','?view=3d&race=1&dpr=1','classic','/js/ui/ag06-entry.js'],
+  ['default missing AG06 CSS → stock','?view=3d&race=1&dpr=1','classic','/css/ag06-menu.css'],
+  ['default missing AG05 renderer → stock','?view=3d&race=1&dpr=1','classic','/js/render/3d/ag05-pack.js'],
+  ['default missing AG05 BIN → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic','/art/ag05/ag05-cockpit.bin'],
+  ['explicit AG06 retains AG05 fallback','?view=3d&race=1&art=ag06&dpr=1','ag05','/css/ag06-menu.css'],
 ];
 const opt=/\/(?:art\/ag0[3-6]\/|(?:js\/.*\/|css\/)ag0[3-6]-)/;
+const stock=new Map();
+const profile=s=>({
+  fov:s.car.fov, near:s.car.near, triangles:s.car.triangles, opacity:s.car.pillar.opacity,
+  models:s.geometry.layers, detail:s.artDetail??null,
+});
 let oldPads;
 try {
   for (const [label,query,want,block] of cases) {
@@ -45,7 +58,18 @@ try {
         assert.equal(await root.evaluate(e=>e.classList.contains('ag06')),want==='ag06');
         assert.equal(await page.locator('head link[href*=ag06]').count(),want==='ag06'?3:0);
         if(query.includes('race=1'))assert.equal(boot.drive.race.cars.length,8);
-        if(want==='classic')assert.equal(requests.length,0);
+        if(want==='classic'){
+          assert.equal(boot.ag06,undefined);
+          assert.equal(await page.locator('#ag06-pause-menu').count(),0);
+          if(!block){
+            assert.equal(requests.length,0);
+            if(query.includes('race=1'))stock.set(boot.view,profile(boot));
+          }else{
+            assert.equal(boot.artRequested,'ag06');
+            assert.deepEqual(profile(boot),stock.get(boot.view));
+            assert.ok(!requests.some(url=>/(?:ag04|ag03)-pack\.js$/.test(url)),JSON.stringify(requests));
+          }
+        }
         if(want==='ag05'&&!block)assert.ok(!requests.some(url=>url.includes('ag06')));
         if(block)assert.ok(blocked>0&&boot.artFallback);
       }else{
@@ -60,6 +84,7 @@ try {
         await offer.locator('.card:not([data-card-id=L03])').first().tap();
         await offer.locator('#confirm').tap();
         await page.waitForFunction(()=>window.__agp3d.snapshot().drive.tick>0);
+        if(want==='classic')assert.ok(await page.locator('#view3d-dash').isVisible());
       }
       if(want==='ag06'||want==='ag05'&&!block){
         const pads=await page.locator('#pads button').evaluateAll(n=>n.map(el=>{
@@ -70,21 +95,23 @@ try {
           assert.deepEqual(pads,oldPads);
           assert.equal((await state()).ag06.owned.length,1);
           assert.equal((await state()).ag06.settings.rearView,false);
-          await page.locator('#view3d-pause').tap();
-          const paused=await state();
-          assert.ok(paused.ag06.menuOpen&&paused.drive.paused);
-          await page.locator('#ag06-pause-menu [data-ag06-action=owned]').tap();
-          await page.locator('#ag06-pause-menu [data-ag06-page=owned]').waitFor({state:'visible'});
-          assert.equal((await state()).drive.tick,paused.drive.tick);
-          await page.keyboard.press('Escape');
-          await page.keyboard.down('ArrowLeft');
-          await page.locator('#ag06-pause-menu [data-ag06-action=resume]').tap();
-          await page.keyboard.down('ArrowLeft');
-          assert.equal((await state()).drive.input.steer,0);
-          await page.keyboard.up('ArrowLeft');
-          await page.keyboard.down('ArrowLeft');
-          assert.equal((await state()).drive.input.steer,-1);
-          await page.keyboard.up('ArrowLeft');
+          if(label.startsWith('ordinary race')){
+            await page.locator('#view3d-pause').tap();
+            const paused=await state();
+            assert.ok(paused.ag06.menuOpen&&paused.drive.paused);
+            await page.locator('#ag06-pause-menu [data-ag06-action=owned]').tap();
+            await page.locator('#ag06-pause-menu [data-ag06-page=owned]').waitFor({state:'visible'});
+            assert.equal((await state()).drive.tick,paused.drive.tick);
+            await page.keyboard.press('Escape');
+            await page.keyboard.down('ArrowLeft');
+            await page.locator('#ag06-pause-menu [data-ag06-action=resume]').tap();
+            await page.keyboard.down('ArrowLeft');
+            assert.equal((await state()).drive.input.steer,0);
+            await page.keyboard.up('ArrowLeft');
+            await page.keyboard.down('ArrowLeft');
+            assert.equal((await state()).drive.input.steer,-1);
+            await page.keyboard.up('ArrowLeft');
+          }
         }
       }
       assert.deepEqual(external,[],label);
