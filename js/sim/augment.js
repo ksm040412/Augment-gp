@@ -1,5 +1,8 @@
 // 3-0: data-only, race-local augmentation. Nothing is installed or drawn by the game yet.
 import { createRng, nextFloat, streamSeed } from './rng.js';
+import { goTickOf } from './race.js';
+import { TRIAL_AUGMENTS } from './augment-catalog.js';
+import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect, validatePowerZones } from './augment-trial-effects.js';
 
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
@@ -68,9 +71,17 @@ function setTimer(at, tick, length) {
 }
 
 // Explicit acquisition only, by vehicle identity. Copies/validates all effect data before mutation.
-export function grantAugment(race, carId, definition) {
+export function grantAugment(race, carId, definition, {cornerZones} = {}) {
   const car = raceCar(race, carId);
-  const data = definitionData(definition);
+  const trial = definition && Object.hasOwn(TRIAL_AUGMENTS,definition.id) ? TRIAL_AUGMENTS[definition.id] : null;
+  if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
+  const data = trial ?? definitionData(definition);
+  if (data.id === 'L03') return false; // grid/reroll transform is a separate caller transaction
+  const openingTick = race.lights ? goTickOf(race.lights) + 1 : 1;
+  if (data.id === 'C02' && race.tick >= openingTick) return false;
+  if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,car.session.lap+1)) return false;
+  const zones = data.id === 'L05' ? validatePowerZones(cornerZones,race.track.length) : null;
+  if (data.id === 'L05' && !zones) return false;
   const prior = races.get(race);
   const held = prior?.cars.get(carId);
   if (car.finished || prior?.ended || race.finishOrder.length === race.cars.length
@@ -81,12 +92,22 @@ export function grantAugment(race, carId, definition) {
     progress: data.effects.map(effect => {
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
+      if (effect.kind === 'trial') {
+        at.special = initTrialState(effect,car.session,openingTick,zones);
+        if (effect.mechanic === 'launch') setTimer(at,openingTick,effect.durationTicks);
+      }
       return at;
     }),
   };
   if (held) held.push(card);
   else runtime.cars.set(carId, [card]);
   return true;
+}
+
+// Explicit Stage 3-1 API. No game entry calls it yet.
+export function grantTrialAugment(race, carId, cardId, context) {
+  if (typeof cardId !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS,cardId)) throw new RangeError('Unknown trial card ID');
+  return grantAugment(race,carId,TRIAL_AUGMENTS[cardId],context);
 }
 
 // Shared race-tier draw and independent per-car draw streams. No gameplay RNG is consumed.
@@ -108,14 +129,15 @@ export function drawAugmentIndex(race, scope, length) {
 }
 
 const values = new WeakMap(); // derived parameter memoization only, not simulation state
-function effectiveParams(base, amounts) {
+function effectiveParams(base, amounts, drag = 1) {
   const applied = amounts.map((n, i) => bound(n, AUGMENT_STAT_FLOOR, AUGMENT_STAT_CAPS[STATS[i]]));
-  if (applied.every(n => n === 0)) return null;
-  const key = applied.join(',');
+  if (drag === 1 && applied.every(n => n === 0)) return null;
+  const key = applied.join(',') + ':' + drag;
   const saved = values.get(base);
   if (saved?.key === key) return saved.params;
   const params = { ...base };
   for (const [i, stat] of STATS.entries()) if (applied[i] !== 0) params[stat] = base[stat] * (1 + applied[i] / BP);
+  if (drag !== 1) params.offTrackDragScale = base.offTrackDragScale * drag;
   const frozen = Object.freeze(params);
   values.set(base, { key, params: frozen });
   return frozen;
@@ -128,23 +150,43 @@ function condition(effect, session, position) {
 
 // Pure with respect to visible race state. This runs before input validation;
 // expiry, growth and event ledgers are never committed on an invalid tick.
-export function prepareAugmentStep(race, tick, standings) {
+export function prepareAugmentStep(race, tick, standings, locked = false) {
   const runtime = races.get(race);
   if (!runtime) return null;
   if (!runtime.cars.size) return runtime.ended ? null : { runtime, rows: [], overtakeFrom: 0 };
-  let positions;
+  let ranks;
+  const rankOf = id => {
+    if (!ranks) {
+      const rows = standings(race);
+      ranks = { rows,indices:new Map(rows.map((row,i)=>[row.id,i])) };
+    }
+    return {rows:ranks.rows,index:ranks.indices.get(id)};
+  };
   const rows = race.cars.map(car => {
     const cards = runtime.cars.get(car.id);
     if (!cards || car.finished) return null;
     const { session } = car;
     const totals = [0, 0, 0, 0];
+    let drag = 1, motion = null, chaseTarget = null;
     for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
       const at = progress[i];
       let factor = 1;
       if (effect.kind === 'rule') continue;
+      if (effect.kind === 'trial') {
+        const rank = needsTrialRank(effect.mechanic) ? rankOf(car.id) : null;
+        const current = projectTrialEffect(effect,at,car,race,tick,rank);
+        if (current.stat) for (const [stat,bp] of Object.entries(current.stat)) totals[STATS.indexOf(stat)] += bp;
+        if (current.drag) drag = Math.min(drag,current.drag);
+        if (effect.mechanic === 'chase') chaseTarget = current.target;
+        if (!locked && needsTrialMotion(effect.mechanic)) {
+          motion ??= {};
+          if (effect.mechanic === 'power-bank') motion.serviceBrake = 0;
+        }
+        continue;
+      }
       if (effect.kind === 'conditional') {
-        if (effect.field === 'position' && !positions) positions = new Map(standings(race).map(row => [row.id, row.position]));
-        if (!condition(effect, session, positions?.get(car.id))) continue;
+        const position = effect.field === 'position' ? rankOf(car.id).index+1 : null;
+        if (!condition(effect, session, position)) continue;
       }
       if (effect.kind === 'timed' && !(tick >= at.from && tick < at.until)) continue;
       if (effect.kind === 'growth') factor = at.steps;
@@ -152,9 +194,11 @@ export function prepareAugmentStep(race, tick, standings) {
     }
     // session.params remains the non-augmented baseline (including existing tuning);
     // it is never assigned here, or handed to callers as writable augmented state.
-    return { lap: session.lap, params: effectiveParams(session.params, totals) };
+    return { lap:session.lap, started:session.started, s:session.s, surface:session.surface,
+      recoveries:session.recoveries, contacts:car.contact.count, ghost:!!car.ghost, spinning:car.spin.active,
+      params:effectiveParams(session.params,totals,drag), motion, chaseTarget };
   });
-  return { runtime, rows, overtakeFrom: race.overtakes.log.length };
+  return { runtime, rows, locked, overtakeFrom: race.overtakes.log.length };
 }
 
 function observe(cards, event, tick) {
@@ -175,20 +219,43 @@ function finishAugmentCar(runtime, carId) {
   runtime.draws.delete(carId);
 }
 
+// Move/resolveContacts have run; normal physical projection still exists before settleSession clears it.
+export function captureAugmentMotion(race, step) {
+  if (!step) return;
+  for (const [i,row] of step.rows.entries()) {
+    if (!row?.motion) continue;
+    const car=race.cars[i],s=car.session,p=s.pending;
+    if (!p) continue;
+    Object.assign(row.motion,{
+      moved:true, s:p.sMove, surface:Math.abs(p.p.lateral)<=p.p.halfWidth?'asphalt':'grass',
+      touched:p.touched || car.contact.count!==row.contacts || car.contact.active.length>0, wall:s.wallContact===0,
+    });
+  }
+}
+
 // Only on committed ticks. Real checkpoint-qualified laps and confirmed passes feed the next tick.
 export function settleAugmentStep(race, step) {
   if (!step) return;
-  const { runtime, rows, overtakeFrom } = step;
+  const { runtime, rows, overtakeFrom, locked } = step;
+  const passers = new Map();
+  if (runtime.cars.size) for (let i=overtakeFrom;i<race.overtakes.log.length;i++) {
+    const pass=race.overtakes.log[i];
+    if (!passers.has(pass.passerId)) passers.set(pass.passerId,[]);
+    passers.get(pass.passerId).push(pass);
+  }
   for (const [i, car] of race.cars.entries()) {
     if (car.finished) {
       finishAugmentCar(runtime, car.id);
       continue;
     }
     const row = rows[i];
-    if (row && car.session.lap > row.lap) observe(runtime.cars.get(car.id), 'lap-complete', race.tick);
-  }
-  if (runtime.cars.size) for (let i = overtakeFrom; i < race.overtakes.log.length; i++) {
-    observe(runtime.cars.get(race.overtakes.log[i].passerId), 'overtake', race.tick);
+    if (!row) continue;
+    const cards = runtime.cars.get(car.id), passes = passers.get(car.id);
+    if (car.session.lap > row.lap) observe(cards,'lap-complete',race.tick);
+    if (passes) observe(cards,'overtake',race.tick);
+    if (!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
+      if (effect.kind==='trial') commitTrialEffect(effect,progress[k],car,race,race.tick,row,passes);
+    }
   }
   if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
 }
@@ -213,8 +280,9 @@ export function augmentationView(race, carId) {
   return {
     cards: cards.map(({ data, acquiredTick, progress }) => ({
       id: data.id, acquiredTick,
-      progress: progress.map(({ from, until, steps }, i) => ({
+      progress: progress.map(({ from, until, steps, special }, i) => ({
         kind: data.effects[i].kind, startsAt: from, remainingTicks: Math.max(0, until - Math.max(from, race.tick + 1)), steps,
+        ...(data.effects[i].mechanic==='power-bank' ? {chargeMps:special.chargeMps,armed:special.armed} : {}),
       })),
     })),
     rules: cards.flatMap(c => c.data.effects.filter(e => e.kind === 'rule').map(e => ({ cardId: c.data.id, key: e.key, value: e.value }))),
