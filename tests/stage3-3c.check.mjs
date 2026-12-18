@@ -40,7 +40,7 @@ while(settle.snapshot().phase==='settling')settle.advance();
 const reference=settle.snapshot().result;
 assert.equal(reference.pointsTotal,39);
 
-const server=await startServer(0), url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&dpr=1`;
+const server=await startServer(0), url=`http://127.0.0.1:${server.address().port}${BASE}?view=3d&race=1&dpr=1&launchSeed=59`;
 const exe=process.env.AGP_CHROMIUM;
 const browser=await chromium.launch(exe?{executablePath:exe,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:undefined);
 const sameRank=r=>r.entries.map(({carId,rank,points,augments})=>[carId,rank,points,augments??null]);

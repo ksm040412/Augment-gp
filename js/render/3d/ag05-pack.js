@@ -77,8 +77,11 @@ if(diffuseColor.a<0.028) discard;`);
   });
 }
 
-export async function loadAG05({approvedGloves=false}={}) {
-  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadAG04Vehicles(),loadAG05CockpitAssets({approvedGloves})]);
+export async function loadAG05({approvedGloves=false,loadCockpit}={}) {
+  const cockpitAssets=loadCockpit??(async()=>({
+    assets:await loadAG05CockpitAssets({approvedGloves}),create:createAG05Cockpit,
+  }));
+  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadAG04Vehicles(),cockpitAssets()]);
   return {
     id:'ag05',
     landscape(context) {
@@ -102,7 +105,7 @@ export async function loadAG05({approvedGloves=false}={}) {
     },
     cockpit(context) {
       const payload=cockpit;cockpit=null;
-      return createAG05Cockpit({...context,assets:payload,materialMaps:context.materials,applyMaterialProfile:applyAG04MaterialProfile});
+      return payload.create({...context,assets:payload.assets,materialMaps:context.materials,applyMaterialProfile:applyAG04MaterialProfile});
     },
     atmosphere(context) {
       return installAG05Atmosphere({...context,shadeCasters:context.landscape?.shadeCasters});

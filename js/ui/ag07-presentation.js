@@ -1,0 +1,64 @@
+// AG07 private presentation. No new renderer or game state; one optional
+// composited speed cue and a quick native audio toggle.
+export { ag07Ahead } from './ag07-ahead.js';
+export const AG07_SETTINGS = Object.freeze([
+  {key:'ag07Sound',title:'경기 사운드',icon:'sound',initial:false},
+  {key:'ag07SoundTest',title:'오디오 확인',icon:'sound',action:'소리 테스트',
+    hint:'누르면 확인음이 나고 경기 사운드가 켜집니다. 들리지 않으면 미디어 음량과 블루투스 출력을 확인하세요.'},
+  {key:'ag07Volume',title:'사운드 크기',icon:'sound',initial:'normal',
+    options:[['quiet','작게'],['normal','보통'],['loud','크게']]},
+  {key:'ag07Motion',title:'속도감 표시',icon:'motion',initial:true},
+]);
+export const AG07_VOLUME=Object.freeze({quiet:.35,normal:.65,loud:.9});
+
+export function acquireAG07Styles() {
+  return new Promise((resolve,reject)=>{
+    const el=document.createElement('link');
+    el.rel='stylesheet';el.href=new URL('../../css/ag07-race.css',import.meta.url).href;
+    el.addEventListener('load',()=>resolve(()=>el.remove()),{once:true});
+    el.addEventListener('error',()=>{el.remove();reject(Error('AG07 styles not available'));},{once:true});
+    document.head.append(el);
+  });
+}
+
+export function mountAG07Hud(root,driveBar,{practice,onAudio}) {
+  root.classList.add('ag07');
+  const aura=document.createElement('div');
+  aura.className='ag07-pace-ribbons';
+  aura.setAttribute('aria-hidden','true');
+  for (let i=0;i<6;i++)aura.append(document.createElement('i'));
+  root.append(aura);
+  const raceType=document.createElement('span');
+  raceType.className='ag07-race-type';
+  raceType.textContent=practice?'연습 · 증강 없음':'AG07';
+  const mapHeader=root.querySelector('.race-minimap__header');
+  if(mapHeader){mapHeader.removeAttribute('aria-hidden');mapHeader.replaceChildren(raceType);}
+  const sound=document.createElement('button');
+  sound.id='ag07-sound';
+  sound.type='button';
+  sound.title='경기 사운드 켜기';
+  sound.setAttribute('aria-label','경기 사운드 켜기');
+  sound.setAttribute('aria-pressed','false');
+  sound.addEventListener('click',event=>{if(event.isTrusted)onAudio(event);});
+  driveBar.append(sound);
+  let prior=-1;
+  function update({managed=true,audible=false,starting=false,retry=false,active=false,enabled=true,speed=0}={}){
+    sound.hidden=!managed;
+    const on=String(audible&&!retry);
+    if(sound.getAttribute('aria-pressed')!==on)sound.setAttribute('aria-pressed',on);
+    const label=starting?'경기 사운드 연결 중':retry?'경기 사운드 다시 연결':audible?'경기 사운드 끄기':'경기 사운드 켜기';
+    if(sound.getAttribute('aria-label')!==label){
+      sound.setAttribute('aria-label',label);
+      sound.title=label;
+    }
+    if(sound.getAttribute('aria-busy')!==String(starting))sound.setAttribute('aria-busy',String(starting));
+    sound.toggleAttribute('data-ag07-retry',retry&&!starting);
+    const level=active&&enabled?Math.round(Math.max(0,Math.min(1,(speed*3.6-110)/150))*16)/16:0;
+    if(prior===level)return;
+    prior=level;
+    aura.toggleAttribute('data-active',level>0);
+    aura.style.setProperty('--ag07-intensity',level);
+    aura.style.setProperty('--ag07-cycle',(1.16-level*.67)+'s');
+  }
+  return {sound,update};
+}

@@ -16,8 +16,26 @@ const PINNED = {
   'vendor/three/LICENSE': '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
 };
 
-test('[3D-0] vendor/three: 필요한 3개 파일만, 공식 배포본 그대로(고정 버전 r187)', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'vendor/three')).sort(), ['LICENSE', 'three.core.js', 'three.module.js']);
+// AG07 adds only its validated local GLTF loader and its two helpers.
+const AG07_GLTF = {
+  'vendor/three/loaders/GLTFLoader.js': '9c3b6b27784dcf1f1f660ec0b872d0d7b2bf8bdaf31f1d9c275763f003604088',
+  'vendor/three/utils/BufferGeometryUtils.js': '1c65f27ba43725dfb8088769bad9ac79d4e802e06e176411d38eec5da49fd90d',
+  'vendor/three/utils/SkeletonUtils.js': '6ed06893a413aea61b6031867cb145a2e6f79b92a4f70f5cb24b403c262e9308',
+};
+test('[3D-0] vendor/three: 고정 코어 r187과 AG07 로컬 GLTF 세 파일만', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'vendor/three')).sort(), ['LICENSE', 'loaders', 'three.core.js', 'three.module.js', 'utils']);
+  assert.deepEqual(readdirSync(join(ROOT, 'vendor/three/loaders')), ['GLTFLoader.js']);
+  assert.deepEqual(readdirSync(join(ROOT, 'vendor/three/utils')).sort(), ['BufferGeometryUtils.js', 'SkeletonUtils.js']);
+  for(const [f,h] of Object.entries(AG07_GLTF)){
+    assert.equal(sha256(f),h,f);
+    const imports=[...read(f).matchAll(/(?:^|\n)import[\s\S]*?from ['"]([^'"]+)['"]/g)].map(m=>m[1]);
+    assert.ok(imports.length>0);
+    for(const spec of imports){
+      assert.match(spec,/^\.\.\//);
+      const to=normalize(join(dirname(f),spec));
+      assert.ok(to in AG07_GLTF||to==='vendor/three/three.module.js',f+' '+to);
+    }
+  }
   assert.deepEqual(readdirSync(join(ROOT, 'vendor')), ['three']);
   for (const [f, h] of Object.entries(PINNED)) assert.equal(sha256(f), h, `${f} 내용이 바뀜`);
   assert.match(read('vendor/three/three.core.js'), /const REVISION = '187';/);

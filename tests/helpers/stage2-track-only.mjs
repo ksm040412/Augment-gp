@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 export function stage2TrackOnly(source) {
-  const marker = 'selectAugments: true,';
+  const marker = 'selectAugments: !AG07_PRACTICE,';
   assert.equal(source.split(marker).length, 2, 'official 3D selector marker must occur exactly once');
   return source.replace(marker, 'selectAugments: false,');
 }

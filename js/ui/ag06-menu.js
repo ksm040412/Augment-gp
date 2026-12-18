@@ -16,6 +16,8 @@ const PATHS=Object.freeze({
   fps:'M3 18a9 9 0 1 1 18 0M12 7v2m-6 4 1.5 1m10.5-1-1.5 1M12 18l4-6',
   warning:'M12 4 3 20h18Zm0 6v4m0 3h.001',
   pause:'M9 5v14m6-14v14',
+  sound:'M3 9v6h4l5 4V5L7 9Zm13-1a5 5 0 0 1 0 8m3-10a9 9 0 0 1 0 12',
+  motion:'M4 8h12m-9 4h11m-7 4h9',
 });
 const TITLES={home:'일시정지',owned:'보유 증강',settings:'설정',restart:'경기 재시작',
   return:'메인 화면 복귀'};
@@ -75,7 +77,11 @@ function buttonEnabled(el){
   return el?.isConnected&&!el.disabled&&!el.closest('[hidden]');
 }
 
-export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPage,createDetails}){
+export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPage,createDetails,
+  trackName='HARBOR RING',backToCourses=false,practice=false,extraSettings=[]}){
+  const base={...BASE,...Object.fromEntries(extraSettings.filter(row=>!row.action).map(row=>[row.key,row.initial]))};
+  const commands=[...COMMANDS,...extraSettings];
+  const returnTitle=backToCourses?'서킷 선택으로':TITLES.return;
   if(!host?.ownerDocument)throw new TypeError('AG06 menu requires the race host');
   const d=host.ownerDocument,w=d.defaultView;
   const node=element(d,'dialog','ag06-menu');
@@ -91,7 +97,7 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   bars.append(element(d,'i'),element(d,'i'),element(d,'i'));
   const brand=element(d,'div','ag06-menu-brand');
   brand.append(bars,element(d,'span','ag06-menu-wordmark','AUGMENT GP'));
-  const track=element(d,'span','ag06-menu-track','HARBOR RING');
+  const track=element(d,'span','ag06-menu-track',trackName);
   const strip=element(d,'div','ag06-menu-strip');strip.append(brand,track);
   const titleRow=element(d,'div','ag06-menu-title-row');
   const title=element(d,'h2',null,TITLES.home);title.id='ag06-menu-title';title.tabIndex=-1;
@@ -116,19 +122,30 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   const ownedCount=element(d,'span','ag06-menu-count','0 / 4');
   ownedCount.setAttribute('aria-hidden','true');
   owned.append(ownedCount);
+  owned.hidden=practice;
   nav.append(owned,control(d,'settings','설정','settings'),
     control(d,'restart','경기 재시작','restart','ag06-menu-secondary'),
-    control(d,'return','메인 화면 복귀','exit','ag06-menu-secondary'));
+    control(d,'return',returnTitle,'exit','ag06-menu-secondary'));
   home.append(nav);
 
   const settingsMount=element(d,'div','ag06-menu-settings');
   pages.settings.append(settingsMount);
   const settingNodes=new Map();
-  for(const item of COMMANDS){
+  for(const item of commands){
     const row=element(d,'div',item.options?'ag06-menu-setting ag06-menu-segment-row':'ag06-menu-setting');
     const label=element(d,'span','ag06-menu-setting-label');label.id='ag06-setting-'+item.key;
     label.append(symbol(d,item.icon),element(d,'span',null,item.title));
-    if(item.options){
+    if(item.action){
+      row.classList.add('ag07-audio-action');
+      const b=control(d,'setting-action',item.action,null,'ag06-menu-choice ag07-audio-test');
+      b.dataset.ag06Setting=item.key;
+      if(item.hint){
+        const hint=element(d,'small','ag07-audio-hint',item.hint);
+        hint.id='ag07-setting-hint-'+item.key;
+        b.setAttribute('aria-describedby',hint.id);
+        row.append(label,b,hint);
+      }else row.append(label,b);
+    }else if(item.options){
       const cluster=element(d,'div','ag06-menu-segment');
       cluster.setAttribute('role','group');cluster.setAttribute('aria-labelledby',label.id);
       const entries=new Map();
@@ -161,10 +178,11 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
     const info=element(d,'div','ag06-menu-warn');
     info.append(symbol(d,'warning'),element(d,'p',null,
       name==='restart'?'처음부터 다시 시작하면 이번 경기 기록과 장착한 증강을 잃습니다.':
-        '메인 화면으로 돌아가면 이번 경기 진행과 장착한 증강을 잃습니다.'));
+        backToCourses?'서킷 선택으로 돌아가면 이번 경기 진행을 잃습니다.':
+          '메인 화면으로 돌아가면 이번 경기 진행과 장착한 증강을 잃습니다.'));
     const choices=element(d,'div','ag06-menu-confirm');
     choices.append(control(d,'back','취소',null,'ag06-menu-cancel'),
-      control(d,name+'-confirm',name==='restart'?'다시 시작':'메인 화면으로',null,'ag06-menu-danger'));
+      control(d,name+'-confirm',name==='restart'?'다시 시작':backToCourses?'서킷 선택으로':'메인 화면으로',null,'ag06-menu-danger'));
     panel.append(info,choices);
   }
 
@@ -175,16 +193,16 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   foot.append(note);
   shell.append(cap,scroll,foot);node.append(shell);host.append(node);
 
-  let opened=false, listening=false, current='home', anchor=null, options={...BASE};
+  let opened=false, listening=false, current='home', anchor=null, options={...base};
   let previousOwned=-1,settingsSerial=null,lastTouch=null,pointer=null,pointerSerial=0,nativeOpen=false;
   const heldKeys=new Map(), attempted=new Set();
   function update(settings,cards){
     if(settings&&typeof settings==='object'){
-      for(const [key,init] of Object.entries(BASE)){
+      for(const [key,init] of Object.entries(base)){
         const value=settings[key];
         if(typeof init==='boolean'&&typeof value==='boolean')options[key]=value;
         if(key==='camera'&&(value==='tcam'||value==='cockpit'))options[key]=value;
-        if(key==='hudSize'&&(value==='compact'||value==='standard'))options[key]=value;
+        if(settingNodes.get(key)?.entries?.has(value))options[key]=value;
       }
     }
     const serial=Object.values(options).join('|');
@@ -218,7 +236,7 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
     if(!KNOWN.has(page))return;
     const changed=current!==page;
     current=page;node.dataset.page=page;
-    title.textContent=TITLES[page];
+    title.textContent=page==='return'?returnTitle:TITLES[page];
     for(const [key,section] of Object.entries(pages))section.hidden=key!==page;
     goBack.hidden=page==='home';
     scroll.scrollTop=0;note.textContent='';
@@ -362,13 +380,21 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
       }
       return;
     }
-    if(cmd!=='setting'||current!=='settings')return;
+    if(current!=='settings')return;
+    if(cmd==='setting-action'){
+      const key=b.dataset.ag06Setting;
+      if(!commands.some(item=>item.key===key&&item.action))return;
+      const result=onSetting?.(key,true,e);
+      if(result===false)note.textContent='지금은 소리를 재생할 수 없습니다.';
+      return;
+    }
+    if(cmd!=='setting')return;
     const key=b.dataset.ag06Setting;
-    if(!Object.hasOwn(BASE,key))return;
-    const value=typeof BASE[key]==='boolean'?!options[key]:textOf(b.dataset.ag06Value);
+    if(!Object.hasOwn(base,key))return;
+    const value=typeof base[key]==='boolean'?!options[key]:textOf(b.dataset.ag06Value);
     if(value===options[key])return;
     try {
-      const result=onSetting?.(key,value);
+      const result=onSetting?.(key,value,e);
       if(result===false)note.textContent='지금은 이 설정을 변경할 수 없습니다.';
       else if(result&&typeof result==='object'&&typeof result.then!=='function')update(result);
     } catch {
@@ -377,9 +403,10 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   });
   node.addEventListener('cancel',e=>{e.preventDefault();if(opened)escapeAction();});
   node.addEventListener('close',()=>{if(opened&&!node.open)actualOpen();});
-  update(BASE,[]);
+  update(base,[]);
   return {
     node,setOpen,update,
+    setNote(value){if(opened&&typeof value==='string')note.textContent=value;},
     isOpen:()=>opened,page:()=>current,
     dispose(){setOpen(false,{returnFocus:false});heldKeys.clear();stopListeningWhenIdle(true);details?.dispose?.();node.remove();},
   };

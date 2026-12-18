@@ -104,8 +104,17 @@ export function createAG06Hud({root,dash,minimapNode,rearSlot,pauseBtn,recoverBt
     txt(rankMain,p!=null?'P'+p:'P–');
     txt(rankField,'/ '+(n??'–'));
     const classified=s.finished&&(num(s.finishGap)!=null||s.gapKind==='finish');
-    txt(gapLabel,s.grid?'GRID':classified&&p!==1?'FINISH':'GAP');
-    txt(gapMain,s.grid?'—':formatAG06Gap(p,classified?(s.finishGap??s.gap):s.finished?null:s.gap));
+    const liveDistance=s.ahead&&!s.grid&&!s.finished;
+    const metres=liveDistance&&s.ahead.kind==='distance'?num(s.ahead.metres):null;
+    if(liveDistance){
+      txt(gapLabel,'앞차 거리');
+      txt(gapMain,s.ahead.kind==='leader'?'선두':metres==null?'—':metres<1?'<1m':Math.round(metres)+'m');
+      attr(gapLabel,'title','바로 앞 순위 차량까지의 코스 진행 거리');
+    }else{
+      txt(gapLabel,s.grid?'GRID':classified&&p!==1?'FINISH':'GAP');
+      txt(gapMain,s.grid?'—':formatAG06Gap(p,classified?(s.finishGap??s.gap):s.finished?null:s.gap));
+      attr(gapLabel,'title',null);
+    }
     attr(gapMain,'data-leader',p===1&&!s.grid?'':null);
     const tr=s.trackName??lastCourse;
     if(typeof tr==='string'&&tr!==lastCourse){txt(course,TRACK_LABELS.get(tr)??tr);lastCourse=tr;}
