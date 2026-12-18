@@ -119,7 +119,7 @@ function tireGeometry(model) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null, artPack = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -159,6 +159,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   sea.position.set(bounds.cx, -0.05, bounds.cy);
   sea.name = 'sea';
   scene.add(sea);
+  const experimentLandscape = artPack?.landscape({ renderer, scene, track, meshes, ambient, sun, sea, THREE });
 
   // 플레이어 차량 (3D-2). 차량 ID 로 찾고, 운전 주체만 바꿔 끼울 수 있게 목록으로 둔다.
   // player 가 없으면 p1 = 순회 위치를 따라가는 표시용 차, 있으면 player.id = 실제 주행 차(운전 주체 'human', 자세는 player.pose()).
@@ -258,6 +259,26 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     return m;
   };
   const wheelsSharp = makeWheels(tireModel, 'wheels'), wheelsBlur = makeWheels(tireBlurModel, 'wheels-blur');
+  const artVehicleRoots = artPack ? [
+    { id: ownCar.id, root: ownCar.mesh, own: true, ghost: ownGhost },
+    ...rivalCars.map(r => ({ id: r.id, root: r.mesh, own: false, ghost: () => r.ghost })),
+  ] : null;
+  const experimentCars = artPack?.vehicles({
+    renderer, scene, mirrorLayer: MIRROR_LAYER, materials: experimentLandscape?.materials,
+    roots: artVehicleRoots,
+  });
+  const experimentCockpit = artPack?.cockpit({ renderer, root: ownCar.mesh, materials: experimentLandscape?.materials });
+  const experimentAtmosphere = artPack?.atmosphere?.({
+    renderer, scene, track, meshes, ambient, sun, sea, THREE, vehicleRoots:artVehicleRoots,
+    landscape:experimentLandscape,
+  });
+  let artRenderMs=0;
+  if (experimentCars) {
+    // Keep the genuine standard transforms/logic, but never draw the stock
+    // rigid bodies or their wheels a second time in either camera.
+    for (const m of [ownCar.mesh, ownCar.pillar, ...rivalCars.map(r => r.mesh), wheelsSharp, wheelsBlur]) m.layers.set(31);
+  }
+  if (experimentCockpit) wheel.mesh.layers.set(31);
   const wm = { local: new THREE.Matrix4(), out: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() };
   // spin = true 는 새 프레임을 그릴 때만 (시점 전환·크기 바꾸기에서 다시 놓을 때는 돌리지 않는다)
   function placeWheels(spin) {
@@ -267,7 +288,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       const roll = o.roll(), st = steerAngle(o.steer());
       o.lastSteer = st;
       if (spin) { spinStep(o.spinF, roll, MOUNTS[0].radius); spinStep(o.spinR, roll, MOUNTS[2].radius); }
-      if (o.ghost()) continue; // 2-3a 고스트 차는 바퀴를 그리지 않는다 (회전 상태는 계속 센다 → 고스트가 끝나도 바퀴가 튀지 않음)
+      if (o.ghost() || experimentCars) continue; // 2-3a 고스트 차는 바퀴를 그리지 않는다 (회전 상태는 계속 센다 → 고스트가 끝나도 바퀴가 튀지 않음)
       o.mesh.updateMatrix();
       for (const w of MOUNTS) {
         const sp = w.front ? o.spinF : o.spinR;
@@ -336,6 +357,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   };
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, NEAR, FAR);
+  const artFrame={now:0,dt:0,camera};
   const spots = viewSpots(track);
   let current = VIEWS.includes(view) ? view : 'overview';
   let tourS = 0;
@@ -405,11 +427,17 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     placeMocks(pose);
     let q;
     if (kind === 'cockpit') {
-      lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye);
+      if (artPack?.cockpitView) {
+        const { eye, optics } = artPack.cockpitView;
+        lens(cockpitFov(camera.aspect, optics), optics.near); q = cockpitPose(pose, eye, optics);
+      } else { lens(cockpitFov(camera.aspect), COCKPIT.near); q = cockpitPose(pose, carModel.keyPoints.driverEye); }
       wheel.steer = wheel.testSteer !== null ? wheel.testSteer : (c.driver === 'human' && player.steer ? player.steer() : 0);
       wheel.mesh.rotation.x = wheelAngle(wheel.steer);
     }
-    else { lens(tcamFov(camera.aspect), TCAM.near); q = tcamPose(pose); }
+    else if (artPack?.tcamView?.optics) {
+      const optics=artPack.tcamView.optics;
+      lens(tcamFov(camera.aspect, optics), optics.near); q=tcamPose(pose,optics);
+    } else { lens(tcamFov(camera.aspect), TCAM.near); q = tcamPose(pose); }
     camera.up.set(0, 1, 0);
     camera.position.set(q.x, q.height, q.y);
     camera.lookAt(q.lookX, q.lookHeight, q.lookY);
@@ -417,6 +445,11 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   function place(spin = false) {
     placeBodies();
     placeWheels(spin);
+    if (experimentCars || experimentCockpit) {
+      const cockpitOwn = current === 'cockpit' && followId === ownCar.id;
+      experimentCars?.update({ wheelOwners, cockpitOwn, pillarOpacity, camera });
+      experimentCockpit?.update({ visible: wheel.tilt.visible, steerAngle: wheel.mesh.rotation.x, speed: player.speed() });
+    }
   }
   function placeBodies() {
     applySeeThrough();
@@ -437,11 +470,16 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   let mainCalls = 0, mainTriangles = 0;
   function prepareRearMirror(fps) {
     // 레이어 0은 기존 그대로다. 뒤 화면은 가까운 도로·경계·벽과 팀 차만, 제동판 글자·내 차/핸들·검사 차량은 제외한다.
+    const ordinaryVehicles = experimentCars ? [] : [...rivalCars.map(r => r.mesh), wheelsSharp, wheelsBlur];
     for (const o of [ambient, sun, meshes.asphalt, meshes.grass, meshes.markings, sea,
-      ...rivalCars.map(r => r.mesh), wheelsSharp, wheelsBlur]) o.layers.enable(MIRROR_LAYER);
+      ...ordinaryVehicles]) o.layers.enable(MIRROR_LAYER);
     const wallSections = rearWallSectors(meshes.wall.geometry, track.count, geo.wall.indices.length);
     if (!wallSections.length) meshes.wall.layers.enable(MIRROR_LAYER);
     else for (const g of wallSections) {
+      // Any experimental surface attribute is immutable and shared with
+      // the original wall vertices. The stock rear layer remains identical.
+      const surfaceMetric=meshes.wall.geometry.getAttribute('agSurfaceMetric');
+      if(surfaceMetric)g.setAttribute('agSurfaceMetric',surfaceMetric);
       const m = new THREE.Mesh(g, meshes.wall.material);
       m.layers.set(MIRROR_LAYER);
       scene.add(m);
@@ -464,7 +502,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       camera.updateProjectionMatrix();
       place();
     },
-    resetRearMirror() { rearMirror?.reset(); },
+    resetRearMirror() { rearMirror?.reset(); experimentCars?.setMirrorTexture?.(null); },
     rearMirrorFailed() { return rearMirror?.failed() ?? false; },
     frame(dt, rear = null) {
       if (MOVING.has(current) && !tourHold) {
@@ -472,7 +510,18 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         tourS = advanceTour(track, tourS, tourStepForTest === null ? dt : tourStepForTest);
         tourRoll += (((tourS - before) % track.length) + track.length) % track.length;
       }
+      // User-selected rear HUD remains the sole owner of source rendering.
+      // Its last completed target is read-only for art panels, with no extra
+      // pass/readback. Surface meshes are excluded by their mirror layer.
+      if (experimentCars?.setMirrorTexture) {
+        experimentCars.setMirrorTexture(rear ? rearMirror?.currentTexture() ?? null : null);
+      }
       place(true);
+      if(experimentAtmosphere?.update){
+        artRenderMs+=dt*1000;
+        artFrame.now=artRenderMs; artFrame.dt=dt;
+        experimentAtmosphere.update(artFrame);
+      }
       renderer.render(scene, camera);
       mainCalls = renderer.info.render.calls;
       mainTriangles = renderer.info.render.triangles;
@@ -553,6 +602,13 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       return {
         calls: mainCalls, triangles: mainTriangles, rearMirror: rearMirror?.stats() ?? null, bufferW: size.x, bufferH: size.y, dpr, aspect: camera.aspect,
         scene: 'harbor', view: current, tourS, tourHold,
+        art: artPack?.id ?? 'classic',
+        ...(artPack ? { artDetail: {
+          landscape: experimentLandscape?.stats?.() ?? experimentLandscape ?? null,
+          vehicles: experimentCars?.stats?.() ?? null,
+          cockpit: experimentCockpit?.stats?.() ?? (experimentCockpit ? { visible: wheel.tilt.visible, speedKmh: experimentCockpit.speedKmh, steerAngle: wheel.mesh.rotation.x } : null),
+          ...(experimentAtmosphere ? {atmosphere:experimentAtmosphere.stats?.() ?? null} : {}),
+        } } : {}),
         camera: { x: camera.position.x, y: camera.position.z, height: camera.position.y }, // 검사용: 평면 (x, y)와 높이
         geometry: { vertices: totals.vertices, triangles: totals.triangles, layers: Object.fromEntries(Object.entries(geo).map(([k, g]) => [k, { vertices: g.vertexCount, triangles: g.triangleCount }])) },
         track: { name: track.name, length: track.length, count: track.count },

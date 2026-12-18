@@ -38,6 +38,9 @@ const TRACK_ID = 'harbor-ring'; // js/main.js 와 같은 코스
 const PARAMS = new URLSearchParams(location.search);
 const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const RACE = SCENE === 'harbor' && PARAMS.get('race') === '1'; // 2-2c 8대 경기 (실제 주행 모드의 한 갈래)
+const requestedArt = PARAMS.get('art');
+const ART_RANK = ['ag05','ag04','ag03'];
+const ART = RACE && ART_RANK.includes(requestedArt) ? requestedArt : 'classic';
 const DRIVE = SCENE === 'harbor' && (PARAMS.get('drive') === '1' || RACE); // 실제 주행 모드
 const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : RACE ? VIEW3D_RACE_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
 // 2-2c 경기 설정: 2D 경기(js/main.js)와 같은 읽기·같은 계수 (팀 계수 변경 없음)
@@ -166,7 +169,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   const st = {
     status: 'checking', reason: null, detail: null, webgl2: null, webgl1: null, gpu: null, revision: null,
-    frames: 0, fps: 0, firstFrameMs: null, threeLoadMs: null, lost: 0, restored: 0,
+    frames: 0, fps: 0, firstFrameMs: null, threeLoadMs: null, artLoadMs: null,
+    artRequested: ART, artFallback: null, lost: 0, restored: 0,
   };
   let scene = null;
   let stats = null;
@@ -334,6 +338,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     back.textContent = short ? '← 2D' : '← 2D 화면으로';
     infoBody.textContent = [
       `v${VERSION} · ${LABEL}`,
+      ...(ART !== 'classic' ? [st.artFallback ? `${ART.toUpperCase()} 에셋을 열지 못해 ${stats?.art && stats.art !== 'classic' ? stats.art.toUpperCase() : '기본'} 그래픽을 사용합니다.` : `${ART.toUpperCase()} 그래픽 실험`] : []),
       `상태: ${stateText}`,
       `WebGL 2: ${yes(st.webgl2)}${st.webgl2 === false ? ` (WebGL 1: ${yes(st.webgl1)})` : ''}`,
       `Three.js: ${st.revision ? `r${st.revision}` : '미확인'}`,
@@ -577,6 +582,28 @@ export async function startView3d({ backTo2d = './' } = {}) {
     return;
   }
 
+  // No art imports happen for the stock, 2D or solo routes. A missing
+  // opt-in asset resolves to an older renderer before opening a context.
+  let artPack = null;
+  if (ART !== 'classic') {
+    const artAt = performance.now();
+    const loaders = {
+      ag05: async () => (await import('../render/3d/ag05-pack.js')).loadAG05(),
+      ag04: async () => (await import('../render/3d/ag04-pack.js')).loadAG04(),
+      ag03: async () => ({id:'ag03', ...(await (await import('../render/3d/ag03-pack.js')).loadAG03())}),
+    };
+    const failures=[];
+    for(const kind of ART_RANK.slice(ART_RANK.indexOf(ART))){
+      try { artPack = await loaders[kind](); break; }
+      catch(e) { failures.push(kind.toUpperCase()+': '+String(e?.message ?? e)); }
+    }
+    if(failures.length){
+      st.artFallback=failures.join(' / ');
+      infoToggle.title=`${ART.toUpperCase()} 에셋을 열지 못해 ${artPack?.id?.toUpperCase() ?? '기본'} 그래픽으로 실행합니다.`;
+    }
+    st.artLoadMs=performance.now()-artAt;
+  }
+
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if (DRIVE) {
@@ -626,7 +653,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, artPack, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
         rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => {
           const a = drive.poses().alpha;
@@ -641,7 +668,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         },
           steer: () => { const q = drive.poses(); return lerpSteer(q.prevSteer, q.curSteer, q.alpha); },
           roll: () => { const q = drive.poses(); return lerpRoll(q.prevRoll, q.curRoll, q.alpha); },
-          ghost: () => !!drive.poses().ghost, info: driveInfo } : null });
+          ghost: () => !!drive.poses().ghost, speed: () => Math.hypot(drive.session.car.vx, drive.session.car.vy), info: driveInfo } : null });
   } catch (e) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;

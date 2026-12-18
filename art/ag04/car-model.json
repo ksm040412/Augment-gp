@@ -1,0 +1,1960 @@
+{
+ "version": 1,
+ "axes": "+X nose,+Y up,+Z right",
+ "teams": [
+  {
+   "name": "Player",
+   "number": "03",
+   "identity": "A3",
+   "main": "#00CCCA",
+   "secondary": "#F6F7F8",
+   "wing": "#078F95",
+   "ink": "#66FCED",
+   "dark": "#0B4C57",
+   "light": "#FFFFFF",
+   "design": "White Crown"
+  },
+  {
+   "name": "Team A",
+   "number": "11",
+   "identity": "ARROW",
+   "main": "#D53035",
+   "secondary": "#CC141D",
+   "wing": "#161821",
+   "ink": "#1A1720",
+   "dark": "#36111A",
+   "light": "#FFF1E7",
+   "design": "Black sawtooth"
+  },
+  {
+   "name": "Team B",
+   "number": "24",
+   "identity": "BLAZE",
+   "main": "#FB7920",
+   "secondary": "#152646",
+   "wing": "#1B2F52",
+   "ink": "#F4F4EC",
+   "dark": "#152543",
+   "light": "#FFE9CF",
+   "design": "Navy wake / ivory stripe"
+  },
+  {
+   "name": "Team C",
+   "number": "31",
+   "identity": "CIRCUIT",
+   "main": "#ECC12A",
+   "secondary": "#F6D638",
+   "wing": "#15181D",
+   "ink": "#212022",
+   "dark": "#393024",
+   "light": "#FDF6C9",
+   "design": "Hazard checker"
+  },
+  {
+   "name": "Team D",
+   "number": "45",
+   "identity": "DRIFT",
+   "main": "#2665DC",
+   "secondary": "#EFF5FF",
+   "wing": "#E5EAFA",
+   "ink": "#C9E9FF",
+   "dark": "#16336C",
+   "light": "#14335D",
+   "design": "Twin aviation ribbons"
+  },
+  {
+   "name": "Team E",
+   "number": "52",
+   "identity": "ECHO",
+   "main": "#753EC6",
+   "secondary": "#7443CA",
+   "wing": "#402883",
+   "ink": "#AEEC30",
+   "dark": "#2C174A",
+   "light": "#E1FF9A",
+   "design": "Lime slash"
+  },
+  {
+   "name": "Team F",
+   "number": "67",
+   "identity": "FERN",
+   "main": "#164A40",
+   "secondary": "#176453",
+   "wing": "#1A4B3E",
+   "ink": "#D7B559",
+   "dark": "#11352B",
+   "light": "#EFD994",
+   "design": "Gold stream / roundel"
+  },
+  {
+   "name": "Team G",
+   "number": "78",
+   "identity": "GLINT",
+   "main": "#EBF1F7",
+   "secondary": "#EEF1F4",
+   "wing": "#EAF4F7",
+   "ink": "#EA519A",
+   "dark": "#631C4D",
+   "light": "#6A1C50",
+   "design": "Pink step mosaic"
+  }
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "parts": [
+    {
+     "role": "carbon",
+     "offset": 0,
+     "vertices": 2100,
+     "indices": 7656,
+     "indexOffset": 50400,
+     "bounds": [
+      [
+       -2.46,
+       0.057,
+       -0.976
+      ],
+      [
+       2.444,
+       0.993999,
+       0.976
+      ]
+     ]
+    },
+    {
+     "role": "halo",
+     "offset": 81024,
+     "vertices": 80,
+     "indices": 468,
+     "indexOffset": 82944,
+     "bounds": [
+      [
+       0.66336,
+       0.594575,
+       -0.035
+      ],
+      [
+       0.81372,
+       0.958375,
+       0.035
+      ]
+     ]
+    },
+    {
+     "role": "lamp",
+     "offset": 84816,
+     "vertices": 3240,
+     "indices": 4860,
+     "indexOffset": 162576,
+     "bounds": [
+      [
+       -2.459,
+       0.2985,
+       -0.046
+      ],
+      [
+       -2.451,
+       0.3535,
+       0.046
+      ]
+     ]
+    },
+    {
+     "role": "main",
+     "offset": 182016,
+     "vertices": 2068,
+     "indices": 7704,
+     "indexOffset": 231648,
+     "bounds": [
+      [
+       -2.2,
+       0.09202,
+       -0.97
+      ],
+      [
+       2.456888,
+       1.065,
+       0.97
+      ]
+     ]
+    },
+    {
+     "role": "metal",
+     "offset": 262464,
+     "vertices": 176,
+     "indices": 972,
+     "indexOffset": 266688,
+     "bounds": [
+      [
+       -2.304066,
+       0.264037,
+       -0.648673
+      ],
+      [
+       1.560943,
+       0.586948,
+       0.648673
+      ]
+     ]
+    },
+    {
+     "role": "mirror-left",
+     "offset": 270576,
+     "vertices": 4,
+     "indices": 6,
+     "indexOffset": 270672,
+     "bounds": [
+      [
+       0.45,
+       0.807,
+       -0.811
+      ],
+      [
+       0.45,
+       0.871,
+       -0.619
+      ]
+     ]
+    },
+    {
+     "role": "mirror-right",
+     "offset": 270696,
+     "vertices": 4,
+     "indices": 6,
+     "indexOffset": 270792,
+     "bounds": [
+      [
+       0.45,
+       0.807,
+       0.619
+      ],
+      [
+       0.45,
+       0.871,
+       0.811
+      ]
+     ]
+    },
+    {
+     "role": "open",
+     "offset": 270816,
+     "vertices": 520,
+     "indices": 1092,
+     "indexOffset": 283296,
+     "bounds": [
+      [
+       -2.453,
+       0.28,
+       -0.757
+      ],
+      [
+       0.785,
+       1.017,
+       0.757
+      ]
+     ]
+    },
+    {
+     "role": "secondary",
+     "offset": 287664,
+     "vertices": 544,
+     "indices": 3204,
+     "indexOffset": 300720,
+     "bounds": [
+      [
+       -0.52,
+       0.126,
+       -0.91
+      ],
+      [
+       2.26,
+       0.68,
+       0.91
+      ]
+     ]
+    },
+    {
+     "role": "wing",
+     "offset": 313536,
+     "vertices": 872,
+     "indices": 1644,
+     "indexOffset": 334464,
+     "bounds": [
+      [
+       -2.469843,
+       0.530619,
+       -0.662
+      ],
+      [
+       -1.891142,
+       1.004,
+       0.662
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bodyFar",
+   "parts": [
+    {
+     "role": "carbon",
+     "offset": 341040,
+     "vertices": 664,
+     "indices": 2232,
+     "indexOffset": 356976,
+     "bounds": [
+      [
+       -2.433934,
+       0.066,
+       -0.956023
+      ],
+      [
+       2.467318,
+       0.99188,
+       0.954741
+      ]
+     ]
+    },
+    {
+     "role": "halo",
+     "offset": 365904,
+     "vertices": 10,
+     "indices": 48,
+     "indexOffset": 366144,
+     "bounds": [
+      [
+       0.66651,
+       0.598963,
+       -0.037418
+      ],
+      [
+       0.805093,
+       0.958692,
+       0.031434
+      ]
+     ]
+    },
+    {
+     "role": "main",
+     "offset": 366336,
+     "vertices": 1133,
+     "indices": 2142,
+     "indexOffset": 393528,
+     "bounds": [
+      [
+       -2.203984,
+       0.09202,
+       -0.97
+      ],
+      [
+       2.456888,
+       1.046383,
+       0.97
+      ]
+     ]
+    },
+    {
+     "role": "metal",
+     "offset": 402096,
+     "vertices": 94,
+     "indices": 504,
+     "indexOffset": 404352,
+     "bounds": [
+      [
+       -2.30405,
+       0.264037,
+       -0.600559
+      ],
+      [
+       -0.912168,
+       0.583475,
+       0.600559
+      ]
+     ]
+    },
+    {
+     "role": "mirror-left",
+     "offset": 406368,
+     "vertices": 4,
+     "indices": 6,
+     "indexOffset": 406464,
+     "bounds": [
+      [
+       0.45,
+       0.807,
+       -0.811
+      ],
+      [
+       0.45,
+       0.871,
+       -0.619
+      ]
+     ]
+    },
+    {
+     "role": "mirror-right",
+     "offset": 406488,
+     "vertices": 4,
+     "indices": 6,
+     "indexOffset": 406584,
+     "bounds": [
+      [
+       0.45,
+       0.807,
+       0.619
+      ],
+      [
+       0.45,
+       0.871,
+       0.811
+      ]
+     ]
+    },
+    {
+     "role": "open",
+     "offset": 406608,
+     "vertices": 486,
+     "indices": 888,
+     "indexOffset": 418272,
+     "bounds": [
+      [
+       -2.453,
+       0.28,
+       -0.757
+      ],
+      [
+       0.785,
+       1.017,
+       0.757
+      ]
+     ]
+    },
+    {
+     "role": "secondary",
+     "offset": 421824,
+     "vertices": 59,
+     "indices": 318,
+     "indexOffset": 423240,
+     "bounds": [
+      [
+       -0.521053,
+       0.137388,
+       -0.446686
+      ],
+      [
+       2.260346,
+       0.673255,
+       0.446686
+      ]
+     ]
+    },
+    {
+     "role": "wing",
+     "offset": 424512,
+     "vertices": 818,
+     "indices": 1320,
+     "indexOffset": 444144,
+     "bounds": [
+      [
+       -2.469843,
+       0.530619,
+       -0.662
+      ],
+      [
+       -1.891142,
+       1.004,
+       0.662
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "front",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 449424,
+     "vertices": 1024,
+     "indices": 3696,
+     "indexOffset": 474000,
+     "bounds": [
+      [
+       -0.24255,
+       -0.24255,
+       -0.16516
+      ],
+      [
+       0.24255,
+       0.24255,
+       0.16516
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 488784,
+     "vertices": 320,
+     "indices": 1416,
+     "indexOffset": 496464,
+     "bounds": [
+      [
+       -0.2178,
+       -0.2178,
+       -0.1632
+      ],
+      [
+       0.2178,
+       0.2178,
+       0.1632
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 502128,
+     "vertices": 560,
+     "indices": 3120,
+     "indexOffset": 515568,
+     "bounds": [
+      [
+       -0.33,
+       -0.33,
+       -0.16
+      ],
+      [
+       0.33,
+       0.33,
+       0.16
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 528048,
+     "vertices": 320,
+     "indices": 1440,
+     "indexOffset": 535728,
+     "bounds": [
+      [
+       -0.2871,
+       -0.2871,
+       -0.16128
+      ],
+      [
+       0.2871,
+       0.2871,
+       0.16128
+      ]
+     ]
+    },
+    {
+     "role": "tireText",
+     "offset": 541488,
+     "vertices": 96,
+     "indices": 144,
+     "indexOffset": 543792,
+     "bounds": [
+      [
+       -0.27126,
+       -0.303229,
+       -0.15744
+      ],
+      [
+       0.289725,
+       0.198048,
+       0.15744
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rear",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 544368,
+     "vertices": 1024,
+     "indices": 3696,
+     "indexOffset": 568944,
+     "bounds": [
+      [
+       -0.25725,
+       -0.25725,
+       -0.206
+      ],
+      [
+       0.25725,
+       0.25725,
+       0.206
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 583728,
+     "vertices": 320,
+     "indices": 1416,
+     "indexOffset": 591408,
+     "bounds": [
+      [
+       -0.231,
+       -0.231,
+       -0.204
+      ],
+      [
+       0.231,
+       0.231,
+       0.204
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 597072,
+     "vertices": 560,
+     "indices": 3120,
+     "indexOffset": 610512,
+     "bounds": [
+      [
+       -0.35,
+       -0.35,
+       -0.2
+      ],
+      [
+       0.35,
+       0.35,
+       0.2
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 622992,
+     "vertices": 320,
+     "indices": 1440,
+     "indexOffset": 630672,
+     "bounds": [
+      [
+       -0.3045,
+       -0.3045,
+       -0.2016
+      ],
+      [
+       0.3045,
+       0.3045,
+       0.2016
+      ]
+     ]
+    },
+    {
+     "role": "tireText",
+     "offset": 636432,
+     "vertices": 96,
+     "indices": 144,
+     "indexOffset": 638736,
+     "bounds": [
+      [
+       -0.2877,
+       -0.321607,
+       -0.1968
+      ],
+      [
+       0.307284,
+       0.210051,
+       0.1968
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frontNear",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 639312,
+     "vertices": 658,
+     "indices": 1536,
+     "indexOffset": 655104,
+     "bounds": [
+      [
+       -0.241735,
+       -0.244572,
+       -0.16516
+      ],
+      [
+       0.241735,
+       0.244572,
+       0.16516
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 661248,
+     "vertices": 95,
+     "indices": 348,
+     "indexOffset": 663528,
+     "bounds": [
+      [
+       -0.216847,
+       -0.217781,
+       -0.1632
+      ],
+      [
+       0.216847,
+       0.217781,
+       0.1632
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 664920,
+     "vertices": 170,
+     "indices": 780,
+     "indexOffset": 669000,
+     "bounds": [
+      [
+       -0.329411,
+       -0.328485,
+       -0.16
+      ],
+      [
+       0.329411,
+       0.328485,
+       0.16
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 672120,
+     "vertices": 120,
+     "indices": 360,
+     "indexOffset": 675000,
+     "bounds": [
+      [
+       -0.2871,
+       -0.287175,
+       -0.161326
+      ],
+      [
+       0.2871,
+       0.287175,
+       0.161326
+      ]
+     ]
+    },
+    {
+     "role": "tireText",
+     "offset": 676440,
+     "vertices": 96,
+     "indices": 144,
+     "indexOffset": 678744,
+     "bounds": [
+      [
+       -0.27126,
+       -0.303229,
+       -0.15744
+      ],
+      [
+       0.289725,
+       0.198048,
+       0.15744
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rearNear",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 679320,
+     "vertices": 654,
+     "indices": 1536,
+     "indexOffset": 695016,
+     "bounds": [
+      [
+       -0.260387,
+       -0.257425,
+       -0.206
+      ],
+      [
+       0.260387,
+       0.257425,
+       0.206
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 701160,
+     "vertices": 95,
+     "indices": 348,
+     "indexOffset": 703440,
+     "bounds": [
+      [
+       -0.230987,
+       -0.230976,
+       -0.204
+      ],
+      [
+       0.230987,
+       0.230976,
+       0.204
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 704832,
+     "vertices": 170,
+     "indices": 780,
+     "indexOffset": 708912,
+     "bounds": [
+      [
+       -0.348594,
+       -0.349197,
+       -0.2
+      ],
+      [
+       0.348594,
+       0.349197,
+       0.2
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 712032,
+     "vertices": 120,
+     "indices": 360,
+     "indexOffset": 714912,
+     "bounds": [
+      [
+       -0.3045,
+       -0.304619,
+       -0.201664
+      ],
+      [
+       0.3045,
+       0.304619,
+       0.201664
+      ]
+     ]
+    },
+    {
+     "role": "tireText",
+     "offset": 716352,
+     "vertices": 96,
+     "indices": 144,
+     "indexOffset": 718656,
+     "bounds": [
+      [
+       -0.2877,
+       -0.321607,
+       -0.1968
+      ],
+      [
+       0.307284,
+       0.210051,
+       0.1968
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "frontFar",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 719232,
+     "vertices": 92,
+     "indices": 384,
+     "indexOffset": 721440,
+     "bounds": [
+      [
+       -0.24338,
+       -0.241983,
+       -0.1648
+      ],
+      [
+       0.24338,
+       0.241983,
+       0.1648
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 722976,
+     "vertices": 8,
+     "indices": 24,
+     "indexOffset": 723168,
+     "bounds": [
+      [
+       -0.082002,
+       -0.079082,
+       -0.1632
+      ],
+      [
+       0.082002,
+       0.079082,
+       0.1632
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 723264,
+     "vertices": 55,
+     "indices": 234,
+     "indexOffset": 724584,
+     "bounds": [
+      [
+       -0.324703,
+       -0.330245,
+       -0.16
+      ],
+      [
+       0.324703,
+       0.330245,
+       0.16
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 725520,
+     "vertices": 44,
+     "indices": 105,
+     "indexOffset": 726576,
+     "bounds": [
+      [
+       -0.289503,
+       -0.285941,
+       -0.162329
+      ],
+      [
+       0.289503,
+       0.281687,
+       0.161425
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rearFar",
+   "parts": [
+    {
+     "role": "metal",
+     "offset": 726996,
+     "vertices": 88,
+     "indices": 381,
+     "indexOffset": 729108,
+     "bounds": [
+      [
+       -0.260554,
+       -0.266021,
+       -0.206
+      ],
+      [
+       0.260554,
+       0.266021,
+       0.206
+      ]
+     ]
+    },
+    {
+     "role": "metalDark",
+     "offset": 730632,
+     "vertices": 8,
+     "indices": 24,
+     "indexOffset": 730824,
+     "bounds": [
+      [
+       -0.068242,
+       -0.068242,
+       -0.204
+      ],
+      [
+       0.068242,
+       0.068242,
+       0.204
+      ]
+     ]
+    },
+    {
+     "role": "rubber",
+     "offset": 730920,
+     "vertices": 54,
+     "indices": 234,
+     "indexOffset": 732216,
+     "bounds": [
+      [
+       -0.349246,
+       -0.336747,
+       -0.2
+      ],
+      [
+       0.349246,
+       0.336747,
+       0.2
+      ]
+     ]
+    },
+    {
+     "role": "tireBand",
+     "offset": 733152,
+     "vertices": 47,
+     "indices": 108,
+     "indexOffset": 734280,
+     "bounds": [
+      [
+       -0.307063,
+       -0.30331,
+       -0.20198
+      ],
+      [
+       0.307063,
+       0.30331,
+       0.20198
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team0",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 734712,
+     "vertices": 2390,
+     "indices": 3594,
+     "indexOffset": 792072,
+     "bounds": [
+      [
+       -1.21,
+       0.268,
+       -0.847654
+      ],
+      [
+       1.03328,
+       0.587215,
+       0.847654
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 806448,
+     "vertices": 376,
+     "indices": 672,
+     "indexOffset": 815472,
+     "bounds": [
+      [
+       -2.469,
+       0.467829,
+       -0.407
+      ],
+      [
+       1.28,
+       0.9195,
+       0.407
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 818160,
+     "vertices": 2508,
+     "indices": 3768,
+     "indexOffset": 878352,
+     "bounds": [
+      [
+       -2.468,
+       0.282,
+       -0.850534
+      ],
+      [
+       0.47,
+       0.968125,
+       0.850534
+      ]
+     ]
+    },
+    {
+     "role": "main",
+     "offset": 893424,
+     "vertices": 24,
+     "indices": 36,
+     "indexOffset": 894000,
+     "bounds": [
+      [
+       0.56,
+       0.305452,
+       -0.107662
+      ],
+      [
+       2.16,
+       0.664564,
+       0.107662
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team1",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 894144,
+     "vertices": 48,
+     "indices": 72,
+     "indexOffset": 895296,
+     "bounds": [
+      [
+       0.56,
+       0.29396,
+       -0.179314
+      ],
+      [
+       2.16,
+       0.667938,
+       0.230546
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 895584,
+     "vertices": 390,
+     "indices": 684,
+     "indexOffset": 904944,
+     "bounds": [
+      [
+       -2.469,
+       0.252,
+       -0.84807
+      ],
+      [
+       0.07,
+       0.925987,
+       0.84807
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 907680,
+     "vertices": 1760,
+     "indices": 2640,
+     "indexOffset": 949920,
+     "bounds": [
+      [
+       -2.468,
+       0.309085,
+       -0.850534
+      ],
+      [
+       1.03232,
+       0.94239,
+       0.848801
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team2",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 960480,
+     "vertices": 36,
+     "indices": 60,
+     "indexOffset": 961344,
+     "bounds": [
+      [
+       -1.14,
+       0.232,
+       -0.833082
+      ],
+      [
+       2.16,
+       0.662756,
+       0.833082
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 961584,
+     "vertices": 1156,
+     "indices": 2028,
+     "indexOffset": 989328,
+     "bounds": [
+      [
+       -2.47,
+       0.31,
+       -0.845983
+      ],
+      [
+       1.91,
+       0.951131,
+       0.845983
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 997440,
+     "vertices": 3960,
+     "indices": 5940,
+     "indexOffset": 1092480,
+     "bounds": [
+      [
+       -2.468,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.03328,
+       0.94356,
+       0.850534
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team3",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 1116240,
+     "vertices": 3092,
+     "indices": 4638,
+     "indexOffset": 1190448,
+     "bounds": [
+      [
+       -2.468,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.72,
+       0.94356,
+       0.850096
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 1209000,
+     "vertices": 412,
+     "indices": 726,
+     "indexOffset": 1218888,
+     "bounds": [
+      [
+       -2.469,
+       0.37,
+       -0.848859
+      ],
+      [
+       0.232,
+       0.924851,
+       0.848859
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team4",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1221792,
+     "vertices": 754,
+     "indices": 1338,
+     "indexOffset": 1239888,
+     "bounds": [
+      [
+       -2.47,
+       0.23,
+       -0.837551
+      ],
+      [
+       0.55,
+       0.9325,
+       0.837551
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1245240,
+     "vertices": 3992,
+     "indices": 5988,
+     "indexOffset": 1341048,
+     "bounds": [
+      [
+       -2.468,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.03328,
+       0.968125,
+       0.850534
+      ]
+     ]
+    },
+    {
+     "role": "main",
+     "offset": 1365000,
+     "vertices": 48,
+     "indices": 72,
+     "indexOffset": 1366152,
+     "bounds": [
+      [
+       0.56,
+       0.306351,
+       -0.141075
+      ],
+      [
+       2.16,
+       0.666152,
+       0.141075
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team5",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1366440,
+     "vertices": 1160,
+     "indices": 2034,
+     "indexOffset": 1394280,
+     "bounds": [
+      [
+       -2.47,
+       0.254,
+       -0.845237
+      ],
+      [
+       1.47,
+       0.9325,
+       0.845237
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1402416,
+     "vertices": 4400,
+     "indices": 6600,
+     "indexOffset": 1508016,
+     "bounds": [
+      [
+       -2.468,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.03328,
+       0.94356,
+       0.850534
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team6",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1534416,
+     "vertices": 1382,
+     "indices": 2118,
+     "indexOffset": 1567584,
+     "bounds": [
+      [
+       -2.47,
+       0.249,
+       -0.848997
+      ],
+      [
+       2.16,
+       0.951131,
+       0.848997
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1576056,
+     "vertices": 3960,
+     "indices": 5940,
+     "indexOffset": 1671096,
+     "bounds": [
+      [
+       -2.468,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.03328,
+       0.94356,
+       0.850534
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "team7",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 1694856,
+     "vertices": 2240,
+     "indices": 3360,
+     "indexOffset": 1748616,
+     "bounds": [
+      [
+       -0.36411,
+       0.30784,
+       -0.850534
+      ],
+      [
+       1.03328,
+       0.587215,
+       0.849227
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 1762056,
+     "vertices": 1360,
+     "indices": 2040,
+     "indexOffset": 1794696,
+     "bounds": [
+      [
+       -2.47,
+       0.284793,
+       -0.841847
+      ],
+      [
+       2.16,
+       0.945,
+       0.841847
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1802856,
+     "vertices": 2160,
+     "indices": 3240,
+     "indexOffset": 1854696,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.08931
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar0",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1867656,
+     "vertices": 360,
+     "indices": 648,
+     "indexOffset": 1876296,
+     "bounds": [
+      [
+       -2.469,
+       0.8745,
+       -0.407
+      ],
+      [
+       -2.463,
+       0.9195,
+       0.407
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1878888,
+     "vertices": 2408,
+     "indices": 3612,
+     "indexOffset": 1936680,
+     "bounds": [
+      [
+       -2.468,
+       0.615641,
+       -0.09126
+      ],
+      [
+       -0.55,
+       0.968125,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar1",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1951128,
+     "vertices": 372,
+     "indices": 666,
+     "indexOffset": 1960056,
+     "bounds": [
+      [
+       -2.469,
+       0.635803,
+       -0.407
+      ],
+      [
+       -0.65,
+       0.925987,
+       0.407
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 1962720,
+     "vertices": 864,
+     "indices": 1296,
+     "indexOffset": 1983456,
+     "bounds": [
+      [
+       -2.468,
+       0.86361,
+       -0.0195
+      ],
+      [
+       -2.464,
+       0.94239,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar2",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 1988640,
+     "vertices": 1116,
+     "indices": 1968,
+     "indexOffset": 2015424,
+     "bounds": [
+      [
+       -2.47,
+       0.589023,
+       -0.4355
+      ],
+      [
+       -0.45,
+       0.951131,
+       0.4355
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 2023296,
+     "vertices": 1944,
+     "indices": 2916,
+     "indexOffset": 2069952,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.09126
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar3",
+   "parts": [
+    {
+     "role": "dark",
+     "offset": 2081616,
+     "vertices": 1512,
+     "indices": 2268,
+     "indexOffset": 2117904,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.08931
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    },
+    {
+     "role": "ink",
+     "offset": 2126976,
+     "vertices": 372,
+     "indices": 666,
+     "indexOffset": 2135904,
+     "bounds": [
+      [
+       -2.469,
+       0.636169,
+       -0.407
+      ],
+      [
+       -0.65,
+       0.924851,
+       0.407
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar4",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 2138568,
+     "vertices": 732,
+     "indices": 1296,
+     "indexOffset": 2156136,
+     "bounds": [
+      [
+       -2.47,
+       0.8675,
+       -0.3665
+      ],
+      [
+       -2.466,
+       0.9325,
+       0.3665
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 2161320,
+     "vertices": 1976,
+     "indices": 2964,
+     "indexOffset": 2208744,
+     "bounds": [
+      [
+       -2.468,
+       0.615641,
+       -0.09126
+      ],
+      [
+       -0.55,
+       0.968125,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar5",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 2220600,
+     "vertices": 1112,
+     "indices": 1962,
+     "indexOffset": 2247288,
+     "bounds": [
+      [
+       -2.47,
+       0.635803,
+       -0.4355
+      ],
+      [
+       -0.65,
+       0.9325,
+       0.4355
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 2255136,
+     "vertices": 2160,
+     "indices": 3240,
+     "indexOffset": 2306976,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.09126
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar6",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 2319936,
+     "vertices": 1312,
+     "indices": 1968,
+     "indexOffset": 2351424,
+     "bounds": [
+      [
+       -2.47,
+       0.589023,
+       -0.4065
+      ],
+      [
+       -0.45,
+       0.951131,
+       0.4065
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 2359296,
+     "vertices": 1944,
+     "indices": 2916,
+     "indexOffset": 2405952,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.09126
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teamFar7",
+   "parts": [
+    {
+     "role": "ink",
+     "offset": 2417616,
+     "vertices": 1308,
+     "indices": 1962,
+     "indexOffset": 2449008,
+     "bounds": [
+      [
+       -2.47,
+       0.636169,
+       -0.4065
+      ],
+      [
+       -0.65,
+       0.945,
+       0.4065
+      ]
+     ]
+    },
+    {
+     "role": "light",
+     "offset": 2456856,
+     "vertices": 2160,
+     "indices": 3240,
+     "indexOffset": 2508696,
+     "bounds": [
+      [
+       -2.468,
+       0.86244,
+       -0.08931
+      ],
+      [
+       -2.464,
+       0.94356,
+       0.09126
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "materials": {
+  "main": [
+   "#00CCCA",
+   0.29,
+   0.22,
+   0.36
+  ],
+  "secondary": [
+   "#F6F7F8",
+   0.33,
+   0.14,
+   0.3
+  ],
+  "wing": [
+   "#078F95",
+   0.29,
+   0.23,
+   0.34
+  ],
+  "ink": [
+   "#66FCED",
+   0.35,
+   0.11,
+   0.22
+  ],
+  "dark": [
+   "#0B4C57",
+   0.34,
+   0.11,
+   0.12
+  ],
+  "light": [
+   "#FFFFFF",
+   0.37,
+   0.09,
+   0.18
+  ],
+  "carbon": [
+   "#182126",
+   0.37,
+   0.17,
+   0.08
+  ],
+  "open": [
+   "#070C10",
+   0.68,
+   0.04,
+   0
+  ],
+  "metal": [
+   "#647077",
+   0.33,
+   0.73,
+   0.03
+  ],
+  "metalDark": [
+   "#292D37",
+   0.37,
+   0.68,
+   0
+  ],
+  "rubber": [
+   "#15171C",
+   0.73,
+   0,
+   0
+  ],
+  "tireBand": [
+   "#D5AC38",
+   0.63,
+   0.06,
+   0
+  ],
+  "tireText": [
+   "#ABB4AD",
+   0.69,
+   0.05,
+   0
+  ],
+  "lamp": [
+   "#E83B42",
+   0.32,
+   0.15,
+   0.25
+  ],
+  "mirror": [
+   "#789BA6",
+   0.19,
+   0.62,
+   0.36
+  ]
+ },
+ "wheelPivots": [
+  [
+   1.55,
+   0.33,
+   0.8
+  ],
+  [
+   1.55,
+   0.33,
+   -0.8
+  ],
+  [
+   -1.55,
+   0.35,
+   0.78
+  ],
+  [
+   -1.55,
+   0.35,
+   -0.78
+  ]
+ ],
+ "driverEye": [
+  0.025,
+  1.08,
+  0
+ ],
+ "centerHalo": "Halo.Post",
+ "surfaceNote": "Generated from Blender evaluated mesh; non-colliding art."
+}
