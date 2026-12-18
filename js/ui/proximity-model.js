@@ -51,14 +51,18 @@ export function createProximityModel(race) {
   const player = race.cars.find(car => car.isPlayer);
   const output = { left: P.off, right: P.off };
   const latches = [
-    { entry: null, risk: P.off, until: 0 },
-    { entry: null, risk: P.off, until: 0 },
+    { entry: null, risk: P.off, until: 0, wider: false },
+    { entry: null, risk: P.off, until: 0, wider: false },
   ];
-  let lastTick = -1;
+  // 방향별로 화면에 접근을 올린 그 차만 보관한다. 빨강이나 다른 옆차에게 자격을 넘기지 않는다.
+  const handoff = [null, null];
+  let lastTick = -1, playerRecoveries = player.session.recoveries;
   function clear() {
     lastTick = -1;
+    playerRecoveries = player.session.recoveries;
     output.left = output.right = P.off;
-    for (const l of latches) { l.entry = null; l.risk = P.off; l.until = 0; }
+    handoff.fill(null);
+    for (const l of latches) { l.entry = null; l.risk = P.off; l.until = 0; l.wider = false; }
     return output;
   }
   return {
@@ -67,12 +71,12 @@ export function createProximityModel(race) {
       if (player.session.locked || !eligible(player)) return clear();
       const tick = race.tick;
       if (tick === lastTick) return output;
-      if (tick < lastTick) clear();
+      if (tick < lastTick || playerRecoveries !== player.session.recoveries) clear();
       lastTick = tick;
       const pa = player.session, a = pa.car, c = Math.cos(a.heading), s = Math.sin(a.heading);
       const playerUnstable = player.spin?.active || movingBack(a);
-      const best = [{ entry: null, risk: P.off, distance: Infinity }, { entry: null, risk: P.off, distance: Infinity }];
-      const mayHold = [false, false];
+      const best = [0, 1].map(() => ({ entry: null, risk: P.off, distance: Infinity, wider: false }));
+      const mayHold = [false, false], keepHandoff = [false, false];
       for (const entry of race.cars) {
         if (entry === player || !eligible(entry) || entry.session.locked) continue;
         const q = entry.session, b = q.car, dx = b.x - a.x, dy = b.y - a.y;
@@ -98,35 +102,42 @@ export function createProximityModel(race) {
           closing < -eps && sweptCollisionTime(f, l, df, dl, co, si, P.alertHorizon, P.alertPad) !== Infinity
         );
 
-        let risk = P.off;
-        if (danger) risk = P.danger;
-        else if (soft && Math.abs(l) >= P.sideMin) {
-          if (Math.abs(f) <= P.alongsideLength && Math.abs(l) <= P.alongsideSide) risk = P.alongside;
-          else if (f < -P.alongsideLength && f >= -P.rearReach && Math.abs(l) <= P.approachSide && df >= P.rearClosing) {
-            const t = (-f - P.alongsideLength) / df, arrivalSide = (l + dl * t) * (side === 0 ? -1 : 1);
-            if (t <= P.rearArrival && arrivalSide >= P.sideMin * 0.5 && arrivalSide <= P.approachSide + 0.7)
-              risk = P.approach;
-          }
+        const lateral = Math.abs(l), softSide = soft && lateral >= P.sideMin;
+        const beside = softSide && Math.abs(f) <= P.alongsideLength;
+        let approaches = false;
+        if (softSide && f < -P.alongsideLength && f >= -P.rearReach && lateral <= P.approachSide && df >= P.rearClosing) {
+          const t = (-f - P.alongsideLength) / df, arrivalSide = (l + dl * t) * (side === 0 ? -1 : 1);
+          approaches = t <= P.rearArrival && arrivalSide >= P.sideMin * 0.5 && arrivalSide <= P.approachSide + 0.7;
         }
+        const prior = handoff[side];
+        const continues = prior?.entry === entry && prior.recoveries === q.recoveries &&
+          lateral <= P.approachSide && (approaches || beside);
+        if (continues) keepHandoff[side] = true;
+        const wider = beside && continues && lateral > P.alongsideSide;
+        const risk = danger ? P.danger : beside && (lateral <= P.alongsideSide || wider) ? P.alongside
+          : approaches ? P.approach : P.off;
         for (let k = 0; k < 2; k++) {
           if ((k === side || centered && risk === P.danger) &&
             (risk > best[k].risk || risk > P.off && risk === best[k].risk && dist2 < best[k].distance)) {
             best[k].entry = entry; best[k].risk = risk; best[k].distance = dist2;
+            best[k].wider = risk === P.alongside && wider;
           }
           if (latches[k].entry === entry && (k === side || centered && latches[k].risk === P.danger)) {
             // 가까운 경계의 흔들림만 버틴다. 멀어짐, 고스트/복구, 반대쪽 이동 등은 즉시 지운다.
             mayHold[k] = latches[k].risk === P.danger ? dist2 <= 64 && closing <= eps
               : soft && f >= -P.rearReach - 1 && f <= P.alongsideLength + 0.7 &&
-                Math.abs(l) >= P.sideMin - 0.35 && Math.abs(l) <= P.approachSide + 0.55;
+                lateral >= P.sideMin - 0.35 && lateral <= P.approachSide + 0.55 &&
+                (!latches[k].wider || beside && continues);
           }
         }
       }
       for (let k = 0; k < 2; k++) {
         const current = latches[k], next = best[k];
-        if (next.risk !== P.off && next.risk >= current.risk) {
-          current.entry = next.entry; current.risk = next.risk; current.until = tick + P.holdTicks;
-        } else if (tick >= current.until || !mayHold[k]) {
-          current.entry = next.entry; current.risk = next.risk; current.until = tick + P.holdTicks;
+        if (!keepHandoff[k]) handoff[k] = null;
+        if ((next.risk !== P.off && next.risk >= current.risk) || tick >= current.until || !mayHold[k]) {
+          current.entry = next.entry; current.risk = next.risk; current.until = tick + P.holdTicks; current.wider = next.wider;
+          if (next.risk === P.approach && handoff[k]?.entry !== next.entry)
+            handoff[k] = { entry: next.entry, recoveries: next.entry.session.recoveries };
         }
       }
       output.left = latches[0].risk;

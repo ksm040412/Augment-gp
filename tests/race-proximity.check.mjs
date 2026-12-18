@@ -29,7 +29,7 @@ async function fixture(p, positions) {
     const c=Math.cos(at.heading),s=Math.sin(at.heading);
     r.lights=null;
     for(const q of r.cars) {
-      const spec=q.isPlayer?[0,0,32]:positions[q.id]??[32+q.slot*17,0,32];
+      const spec=positions[q.id]??(q.isPlayer?[0,0,32]:[32+q.slot*17,0,32]);
       const [f,l,vf=32,vl=0,extra=0,ghost=false,finished=false,spin=false]=spec;
       const x=at.x+f*c-l*s,y=at.y+f*s+l*c;
       const pr=project(t,x,y,at.index);
@@ -88,6 +88,16 @@ try {
   for(let k=0;k<3;k++)assert.equal(new Set([approach[k],alongside[k],danger[k]]).size,3);
   await fixture(p,{'car-1':[9,-3,39]});
   await status(p,0,0);
+  // P2: 보통 옆차 범위 밖의 ±4.5m를 실제 HUD의 흰→주황→꺼짐으로 읽는다.
+  for (const side of [-1,1]) {
+    await fixture(p,{'car-0':[0,0,26],'car-1':[-14,4.5*side,42]});
+    await status(p,side<0?1:0,side>0?1:0);
+    await fixture(p,{'car-0':[0,0,26],'car-1':[-4,4.5*side,42]});
+    await status(p,side<0?2:0,side>0?2:0);
+    await fixture(p,{'car-0':[0,0,26],'car-1':[9,4.5*side,42]});
+    await status(p,0,0);
+  }
+  console.log('P2 실제 HUD: 같은 차 ±4.5m 뒤 접근→옆 주황→추월 후 해제');
   await fixture(p,{'car-1':[0,-3,32,0,0,true],'car-2':[0,3,32,0,0,false,true]});
   await status(p,0,0);
 
