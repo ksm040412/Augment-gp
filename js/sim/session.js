@@ -167,8 +167,8 @@ export function clampInsideWall(session) {
 // 한 번 계산의 앞부분: 입력·복구·잠금 → 차 물리 → 벽. 진행 거리·체크포인트는 아직 반영하지 않는다(settleSession).
 // 경기(race.js)는 8대 모두 moveSession → 차끼리 충돌(contact.js) → 8대 모두 settleSession 순서로 부른다.
 // 차가 움직였으면 true (잠금·복구 명령으로 끝났으면 false).
-export function moveSession(session, frame) {
-  const { track, car, params } = session;
+export function moveSession(session, frame, params = session.params) {
+  const { track, car } = session;
   session.pending = null;
   session.tick += 1;
   session.time = session.tick * DT;
