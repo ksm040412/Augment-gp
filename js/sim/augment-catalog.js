@@ -17,7 +17,7 @@ const desc = {
   R06:'같은 랩의 바로 뒤 차가 10m 이내면 제동력 +12%, 그립 +8%',
   L01:'최고속도 +15%, 그립 −5%', L02:'같은 랩 바로 앞차 20m 이내에서 가속 +15%, 최고속도 +10%',
   L03:'출발 전 최초 8위만 3위로 이동하며 남은 리롤을 모두 소모',
-  L05:'기본 가속 −5%. 지정 코너 제동 150km/h 충전 후 지정 출구에서 4초간 가속 +45%, 최고속도 +15%',
+  L05:'지정 코너 제동 120km/h 충전 후 지정 출구에서 4초간 가속 +35%, 최고속도 +15%. 평상시 페널티 없음',
   L06:'1·3·5·7랩 장착 시 8랩까지 가속 −5/−7/−10/−15%. 9·10랩 가속 +35%, 최고속도 +20%, 그립 +15%',
   L07:'최고속도·그립·제동력 +10%, 가속 +12%. 벽 또는 이탈 시 그 랩만 가속 −10%로 교체',
 };
@@ -39,8 +39,8 @@ export const TRIAL_AUGMENTS = frozen(Object.fromEntries([
   card('L01','트윈 터보','legendary',['엔진','도박'],[stat('vmax',1500),stat('grip',-500)]),
   card('L02','그림자 추격자','legendary',['추월'],[trial('chase',{range:20,engineAccel:1500,vmax:1000})]),
   card('L03','그리드 계약','legendary',['도박','특수'],[trial('grid-contract',{initialSlot:8,destinationSlot:3})]),
-  card('L05','파워 뱅크','legendary',['제동','성장'],[stat('engineAccel',-500),trial('power-bank',{
-    chargeMps:150/3.6,durationTicks:4*60,engineAccel:4500,vmax:1500,
+  card('L05','파워 뱅크','legendary',['제동','성장'],[trial('power-bank',{
+    chargeMps:120/3.6,durationTicks:4*60,engineAccel:3500,vmax:1500,
   })]),
   card('L06','올인','legendary',['도박'],[trial('all-in',{
     penalties:{1:-500,3:-700,5:-1000,7:-1500},throughLap:8,

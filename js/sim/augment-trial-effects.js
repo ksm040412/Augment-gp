@@ -6,21 +6,6 @@ const timed = (at,tick) => at.from <= tick && tick < at.until;
 const physical = (row,s) => row.motion?.moved && !row.motion.touched && !row.motion.wall
   && row.recoveries === s.recoveries;
 
-export function validatePowerZones(input, length) {
-  if (!Array.isArray(input) || !input.length) return null;
-  const ids=new Set(), zones=[];
-  for (const z of input) {
-    if (!z || typeof z.id !== 'string' || !z.id || ids.has(z.id)
-        || ![z.brakeStart,z.brakeEnd,z.exitS].every(Number.isFinite)
-        || !(0 <= z.brakeStart && z.brakeStart < z.brakeEnd && z.brakeEnd <= z.exitS && z.exitS < length)) return null;
-    ids.add(z.id);
-    zones.push(Object.freeze({id:z.id,brakeStart:z.brakeStart,brakeEnd:z.brakeEnd,exitS:z.exitS}));
-  }
-  zones.sort((a,b)=>a.brakeStart-b.brakeStart);
-  if (zones.some((z,i)=>i && z.brakeStart <= zones[i-1].exitS)) return null;
-  return Object.freeze(zones);
-}
-
 export function initTrialState(effect, session, openingTick, zones) {
   switch(effect.mechanic) {
     case 'launch': return {openingTick};
