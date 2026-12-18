@@ -8,6 +8,10 @@
       "theme": "해안의 넓은 직선과 헤어핀",
       "grass": 10,
       "checkpoints": 16,
+      "l05PowerZones": [
+        { "id": "main-hairpin", "brakeStart": 780, "brakeEnd": 900, "exitS": 1100 },
+        { "id": "return-bend", "brakeStart": 2020, "brakeEnd": 2100, "exitS": 2290 }
+      ],
       "hairpin": {
         "name": "1번 헤어핀", "startS": 740, "endS": 1140, "turn": "right",
         "note": "1-3 비교 측정 구간 (제안): 긴 직선 끝 제동 시작부터 180° 헤어핀 출구 60m 뒤까지",

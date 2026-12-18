@@ -1,6 +1,6 @@
 // 3-2 pure trial offers and prospective receipts. Not imported by the actual race or UI.
 import { TRIAL_AUGMENTS, planGridContract } from './augment-catalog.js';
-import { validatePowerZones } from './augment-trial-effects.js';
+import { powerZonesForTrack } from './track.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 
 const SCHEMA = 'agp-trial-selection-v1', U32 = 2 ** 32;
@@ -89,16 +89,15 @@ const validGrid = (grid,cars) => Array.isArray(grid)&&grid.length===8
 
 function contextData(raw, state, lap) {
   if (raw!==undefined && !object(raw)) return null;
-  const {preStart=false,initialOrder,order,trackLength,cornerZones}=raw??{};
+  if (raw && (Object.hasOwn(raw,'cornerZones')||Object.hasOwn(raw,'trackLength'))) return null;
+  const {preStart=false,initialOrder,order,track}=raw??{};
   if (typeof preStart!=='boolean'||(lap!==1&&preStart)) return null;
   if ((initialOrder!==undefined||order!==undefined)&&(!validGrid(initialOrder,state.cars)||!validGrid(order,state.cars))) return null;
-  if(trackLength!==undefined&&(!Number.isFinite(trackLength)||trackLength<=0)) return null;
-  const zones=cornerZones===undefined?null:validatePowerZones(cornerZones,trackLength);
-  if(cornerZones!==undefined&&!zones) return null;
+  const zones=powerZonesForTrack(track);
   return Object.freeze({preStart,
     initialOrder:initialOrder===undefined?null:Object.freeze([...initialOrder]),
     order:order===undefined?null:Object.freeze([...order]),
-    trackLength:trackLength??null,cornerZones:zones});
+    cornerZones:zones});
 }
 
 function gridPlan(car,lap,context) {
@@ -210,6 +209,7 @@ export function confirmTrialOffer(state,req) {
   if(req.cardId==='L03'&&context.initialOrder.some((id,i)=>id!==offer.context.initialOrder?.[i])) {
     return reject(state,'initial-grid-changed');
   }
+  if(req.cardId==='L05'&&context.cornerZones!==offer.context.cornerZones) return reject(state,'power-zones-changed');
   const plan=req.cardId==='L03'?gridPlan(car,offer.lap,context):null;
   const remainingRerolls=plan?plan.remainingRerolls:car.remainingRerolls;
   const receipt=Object.freeze({

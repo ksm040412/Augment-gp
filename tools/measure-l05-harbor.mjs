@@ -5,22 +5,25 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const dir=process.env.AGPDIR??resolve(import.meta.dirname,'..');
 const src=p=>import(pathToFileURL(resolve(dir,'js',p+'.js')));
-const [{buildTrack,deltaS},{createRace,setDriver,stepRace,goTickOf},{createAiDriver},{createRaceFinish,getRaceResult},{forwardSpeed},{DT},{grantTrialAugment,augmentationView},{raceGridSettings,racePaces,parseRaceSetup,raceStyles}]=await Promise.all([
- 'sim/track','sim/race','sim/ai','sim/race-results','sim/car','sim/params','sim/augment','ui/race-setup'].map(src));
+const [{buildTrack,deltaS,powerZonesForTrack},{createRace,setDriver,stepRace,goTickOf},{createAiDriver},{createRaceFinish,getRaceResult},{forwardSpeed},{DT},{grantTrialAugment,augmentationView},{raceGridSettings,racePaces,parseRaceSetup,raceStyles},{TRIAL_AUGMENTS}]=await Promise.all([
+ 'sim/track','sim/race','sim/ai','sim/race-results','sim/car','sim/params','sim/augment','ui/race-setup','sim/augment-catalog'].map(src));
 const raw=JSON.parse(readFileSync(resolve(dir,'data/tracks.json'))).tracks['harbor-ring'];
-const T=buildTrack(raw);
 const runs=[
  {gridSeed:1,round:1,diff:'normal'},
  {gridSeed:42,round:2,diff:'easy'},
  {gridSeed:2718,round:3,diff:'hard'},
  {gridSeed:4294967295,round:3,diff:'hard'},
 ];
-const fixedRaceSeed=1, target=150/3.6;
+const fixedRaceSeed=1, target=TRIAL_AUGMENTS.L05.effects.find(e=>e.mechanic==='power-bank').chargeMps;
 const arms={
  none:null,
  fixture1080:[{id:'fixture-hairpin',brakeStart:740,brakeEnd:900,exitS:1080}],
  proposal:process.env.ZONES?JSON.parse(process.env.ZONES):null,
+ official:raw.l05PowerZones??null,
 };
+const arm=process.env.ARM??'none';
+assert.ok(Object.hasOwn(arms,arm)&&(arm==='none'||arms[arm]));
+const T=buildTrack(arm==='official'?raw:{...raw,l05PowerZones:arms[arm]??undefined});
 const round6=n=>+(n.toFixed(6));
 const fields=(a)=>({tick:a.session.tick,s:a.session.s,lap:a.session.lap,started:a.session.started,ghost:!!a.ghost,
   recoveries:a.session.recoveries,surface:a.session.surface,contact:a.contact.count,active:a.contact.active.length>0,
@@ -50,7 +53,8 @@ function run(setting,arm,zones){
  while(race.finishOrder.length<8&&race.tick<39000){
   for(const c of race.cars){
    if(selected.has(c.id)&&!installed.has(c.id)&&c.session.lap+1===chooseAt&&!c.finished){
-    assert.ok(grantTrialAugment(race,c.id,'L05',{cornerZones:zones}));
+    // Historical #88 checkout still took explicit fixture context. Current grants only use the loaded track.
+    assert.ok(powerZonesForTrack?grantTrialAugment(race,c.id,'L05'):grantTrialAugment(race,c.id,'L05',{cornerZones:zones}));
     installed.add(c.id);a[c.id].begin=race.tick;
    }
   }
@@ -119,8 +123,6 @@ function run(setting,arm,zones){
   unusedArmed:Object.values(a).filter(v=>v.unusedArmed).length,finish:race.finishOrder,damage};
  return {summary,details};
 }
-const arm=process.env.ARM??'none';
-assert.ok(Object.hasOwn(arms,arm)&&((arm==='none')||(arms[arm]?true:false)));
 const details={};
 for(const setup of runs){
  const {summary,details:d}=run(setup,arm,arms[arm]);
