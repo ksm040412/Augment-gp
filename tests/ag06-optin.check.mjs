@@ -18,18 +18,18 @@ const cases=[
   ['explicit AG03','?view=3d&race=1&art=ag03&dpr=1','ag03'],
   ['explicit AG04','?view=3d&race=1&art=ag04&dpr=1','ag04'],
   ['AG05 comparison','?view=3d&race=1&art=ag05&cam=cockpit&dpr=1','ag05'],
-  ['ordinary race defaults AG06','?view=3d&race=1','ag06'],
-  ['ordinary cockpit defaults AG06','?view=3d&race=1&cam=cockpit','ag06'],
+  ['explicit AG06 real race','?view=3d&race=1&art=ag06','ag06'],
+  ['explicit AG06 real cockpit','?view=3d&race=1&art=ag06&cam=cockpit','ag06'],
   ['explicit AG06','?view=3d&race=1&art=ag06&dpr=1','ag06'],
   ['default missing AG06 entry → stock','?view=3d&race=1&dpr=1','classic','/js/ui/ag06-entry.js'],
   ['default missing AG06 CSS → stock','?view=3d&race=1&dpr=1','classic','/css/ag06-menu.css'],
   ['default missing AG05 renderer → stock','?view=3d&race=1&dpr=1','classic','/js/render/3d/ag05-pack.js'],
-  ['default missing AG05 BIN → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic','/art/ag05/ag05-cockpit.bin'],
-  ['optional AG06 hands missing → original AG06 cockpit','?view=3d&race=1&cam=cockpit&dpr=1','ag06','/art/ag06/ag06-gloves.bin'],
+  ['default missing both driver BINs → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic',['/art/ag07/ag07-cockpit.bin','/art/ag05/ag05-cockpit.bin']],
+  ['optional AG06 hands missing → original AG06 cockpit','?view=3d&race=1&art=ag06&cam=cockpit&dpr=1','ag06','/art/ag06/ag06-gloves.bin'],
   ['explicit AG06 retains AG05 fallback','?view=3d&race=1&art=ag06&dpr=1','ag05','/css/ag06-menu.css'],
 ];
-const gloveCheck=new Set(['explicit stock cockpit','AG05 comparison','ordinary cockpit defaults AG06',
-  'default missing AG05 BIN → stock cockpit','optional AG06 hands missing → original AG06 cockpit']);
+const gloveCheck=new Set(['explicit stock cockpit','AG05 comparison','explicit AG06 real cockpit',
+  'default missing both driver BINs → stock cockpit','optional AG06 hands missing → original AG06 cockpit']);
 const opt=/\/(?:art\/ag0[3-6]\/|(?:js\/.*\/|css\/)ag0[3-6]-)/;
 const stock=new Map();
 const profile=s=>({
@@ -51,7 +51,7 @@ try {
       });
       const cdp=await ctx.newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
-      if(block)await page.route('**'+block,q=>{blocked++;return q.abort();});
+      if(block)for(const name of [block].flat())await page.route('**'+name,q=>{blocked++;return q.abort();});
       await page.goto(base+query);
       const state=()=>page.evaluate(()=>window.__agp3d?.snapshot());
       const root=page.locator('#view3d');
@@ -69,7 +69,7 @@ try {
             assert.equal(requests.length,0);
             if(query.includes('race=1'))stock.set(boot.view,profile(boot));
           }else{
-            assert.equal(boot.artRequested,'ag06');
+            assert.equal(boot.artRequested,'ag07');
             assert.deepEqual(profile(boot),stock.get(boot.view));
             assert.ok(!requests.some(url=>/(?:ag04|ag03)-pack\.js$/.test(url)),JSON.stringify(requests));
           }
@@ -108,7 +108,7 @@ try {
           assert.deepEqual(pads,oldPads);
           assert.equal((await state()).ag06.owned.length,1);
           assert.equal((await state()).ag06.settings.rearView,false);
-          if(label.startsWith('ordinary race')){
+          if(label==='explicit AG06 real race'){
             await page.locator('#view3d-pause').tap();
             const paused=await state();
             assert.ok(paused.ag06.menuOpen&&paused.drive.paused);

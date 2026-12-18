@@ -34,15 +34,15 @@ import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
-const TRACK_ID = 'harbor-ring'; // js/main.js 와 같은 코스
 const PARAMS = new URLSearchParams(location.search);
 const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const RACE = SCENE === 'harbor' && PARAMS.get('race') === '1'; // 2-2c 8대 경기 (실제 주행 모드의 한 갈래)
 const requestedArt = PARAMS.get('art');
+const AG07=RACE&&(requestedArt===null||requestedArt==='ag07');
+const TRACK_ID=AG07?(PARAMS.get('track')??'harbor-ring'):'harbor-ring';
+const AG07_PRACTICE=AG07&&TRACK_ID!=='harbor-ring';
 const ART_RANK = ['ag06','ag05','ag04','ag03'];
-// No art parameter is the official AG06 default for actual 3D races only.
-const DEFAULT_AG06 = RACE && requestedArt === null;
-const ART = DEFAULT_AG06 ? 'ag06' : RACE && ART_RANK.includes(requestedArt) ? requestedArt : 'classic';
+const ART = AG07 ? 'ag07' : RACE && ART_RANK.includes(requestedArt) ? requestedArt : 'classic';
 const DRIVE = SCENE === 'harbor' && (PARAMS.get('drive') === '1' || RACE); // 실제 주행 모드
 const LABEL = SCENE === 'straight' ? VIEW3D_LABEL : RACE ? VIEW3D_RACE_LABEL : DRIVE ? VIEW3D_DRIVE_LABEL : VIEW3D_TRACK_LABEL;
 // 2-2c 경기 설정: 2D 경기(js/main.js)와 같은 읽기·같은 계수 (팀 계수 변경 없음)
@@ -61,9 +61,12 @@ const MAX_DPR = PERF.dpr;       // 렌더링 해상도 상한 (제안: 기본 1.
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
 let trackDef = null; // 코스 원자료 (제동 거리판 자료 brakeBoards 를 3D 에도 넘긴다)
 async function loadTrack() {
-  const res = await fetch('./data/tracks.json', { cache: 'no-store' });
+  const res = AG07_PRACTICE
+    ? await fetch('./data/ag07-courses.json', { cache: 'no-store' })
+    : await fetch('./data/tracks.json', { cache: 'no-store' });
   if (!res.ok) throw new Error(`코스 파일 ${res.status}`);
   const data = await res.json();
+  if(!data.tracks||!Object.hasOwn(data.tracks,TRACK_ID))throw new Error('등록된 코스가 아닙니다.');
   trackDef = data.tracks[TRACK_ID];
   return buildTrack(trackDef);
 }
@@ -94,11 +97,13 @@ function probeWebGL() {
 export async function startView3d({ backTo2d = './' } = {}) {
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
+  const leaveHref=AG07?'./ag07.html':backTo2d;
+  const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
-  const back = el('a', { className: 'btn', href: backTo2d, textContent: '← 2D 화면으로' });
-  back.setAttribute('aria-label', '2D 화면으로');
+  const back = el('a', { className: 'btn', href: leaveHref, textContent: '← '+leaveText });
+  back.setAttribute('aria-label',leaveText);
   // 진단 정보: 위쪽 줄의 요약 버튼(상태·FPS)을 누르면 전체 정보가 펼쳐진다 (작은 화면은 접힌 채 시작)
   const infoBody = el('pre', { id: 'view3d-info-body' });
   infoBody.dataset.scroll = ''; // 주행 모드의 전역 터치 차단 예외 (긴 진단 정보 스크롤)
@@ -127,6 +132,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 하버 링: 확인용 임시 카메라 바꾸기 (누를 때마다 전체 → 직선 → 왼쪽 코너 → 오른쪽 코너 → 순회)
   const camBtn = el('button', { type: 'button', id: 'view3d-cam', hidden: true });
   const rearToggle = RACE ? el('button', { type: 'button', id: 'view3d-rear-toggle', hidden: true, textContent: '후방' }) : null;
+  let ag07SceneReady=null;
   const topBar = el('div', { id: 'view3d-bar' }, infoToggle, ...(rearToggle ? [rearToggle] : []), camBtn, back);
   const root = el('div', { id: 'view3d' }, canvas, topBar, infoBody, msg);
   // 실제 주행 모드: 정지·복구·자동 가속 버튼, 세로 화면 안내, 2D 와 같은 터치 조작 버튼(#pads 를 그대로 옮겨 쓴다)
@@ -181,6 +187,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false;
+  let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
   let ag06PauseRelease=null;
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
@@ -275,6 +283,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
       version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
+      ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:AG07_PRACTICE,sceneryReady:ag07SceneReady,
+        launch:ag07LaunchSignal?.status()??null,
+        audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
       ...(ag06Ui?{ag06:{menuOpen:ag06MenuOpen(),page:ag06Ui.menu.page?.()??null,settings:{...ag06State},owned:currentAG06Cards()}}:{}),
       cssW: window.innerWidth, cssH: window.innerHeight, deviceDpr: window.devicePixelRatio || 1,
       // 그리기 호출·메모리는 마지막으로 그린 프레임 값을 바로 읽는다 (진단 글자용 stats 는 0.25초마다라, 시점 전환 직후 검사에서 이전 시점 값이 남을 수 있었다)
@@ -345,7 +356,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     } else {
       infoToggle.textContent = `${arrow} ${stateText}${st.status === 'running' ? (st.fps ? ` · ${st.fps} FPS` : ' · FPS 측정 중') : ''}`;
     }
-    back.textContent = short ? '← 2D' : '← 2D 화면으로';
+    back.textContent = AG07?'← 서킷 선택':short ? '← 2D' : '← 2D 화면으로';
     infoBody.textContent = [
       `v${VERSION} · ${LABEL}`,
       ...(ART !== 'classic' ? [st.artFallback ? `${ART.toUpperCase()} 에셋을 열지 못해 ${stats?.art && stats.art !== 'classic' ? stats.art.toUpperCase() : '기본'} 그래픽을 사용합니다.` : `${ART.toUpperCase()} 그래픽 실험`] : []),
@@ -411,6 +422,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
   function clearAll() {
+    ag07Audio?.setActive(false);
+    ag07Audio?.cancelTest?.();
     drive.clearPending();
     drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
     if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
@@ -420,7 +433,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 성능 측정 제외 상태(정지·세로 화면·안내창·화면 손실)를 바뀌는 순간 측정기에 알린다 (Codex v0.2.26 검토 P2: 정지 중 프레임 공백을 0 FPS 로 세지 않게)
   function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked() || selectionHeld() || preparing()); }
   function syncSelection(){
-    if(!selectionView)return;
+    if(!selectionView){if(AG07)syncAG06Menu();return;}
     const held=selectionHeld();
     if(held!==wasSelectionHeld){
       wasSelectionHeld=held;
@@ -464,8 +477,43 @@ export async function startView3d({ backTo2d = './' } = {}) {
     root.dataset.ag06Pads=ag06State.touchControls?'on':'off';
     root.dataset.ag06Density=ag06State.hudSize;
   }
-  function setAG06Setting(key,value){
-    if(!ag06Ui||!paused||!ag06MenuOpen()||inputBlocked()||selectionHeld()||!ag06Api.acceptedAG06Setting(key,value))return false;
+  function syncAG07Setting(patch){
+    ag06State={...ag06State,...patch};
+    ag06Ui?.menu.update(ag06State,currentAG06Cards());
+    if(ag07Hud&&!ag06State.ag07Motion)ag07Hud.update({managed:!!ag07Audio,audible:ag06State.ag07Sound,
+      starting:ag07Enabling,retry:!!ag07Audio?.status().needsGesture});
+    return ag06State;
+  }
+  function setAG07Sound(want,event,playTest=true){
+    if(!ag07Audio||!event?.isTrusted||ag07Enabling)return false;
+    if(!want){
+      ag07Audio.disable();
+      return syncAG07Setting({ag07Sound:false});
+    }
+    ag07Enabling=true;
+    // Call synchronously inside the trusted gesture, not after a task/await.
+    // Only this explicit request can play a test tone through the pause gate.
+    ag07Audio.enable({test:playTest}).then(ok=>{
+      ag07Enabling=false;
+      if(ag06State)syncAG07Setting({ag07Sound:ok||ag06State.ag07Sound});
+      ag06Ui?.menu.setNote(ok&&playTest?'확인음을 보냈습니다. 들리지 않으면 기기의 미디어 음량과 오디오 출력을 확인하세요.':
+        !ok?'오디오를 시작하지 못했습니다. 이 버튼을 다시 눌러 주세요.':'');
+    }).catch(()=>{
+      ag07Enabling=false;
+      ag06Ui?.menu.setNote('오디오를 시작하지 못했습니다. 이 버튼을 다시 눌러 주세요.');
+    });
+    return ag06State;
+  }
+  function setAG06Setting(key,value,event){
+    if(!ag06Ui||!paused||!ag06MenuOpen()||inputBlocked()||selectionHeld())return false;
+    if(ag07Presentation&&key==='ag07Sound')return setAG07Sound(value,event);
+    if(ag07Presentation&&key==='ag07SoundTest')return setAG07Sound(true,event,true);
+    if(ag07Presentation&&key==='ag07Volume'&&Object.hasOwn(ag07Presentation.AG07_VOLUME,value)){
+      ag07Audio?.setVolume(ag07Presentation.AG07_VOLUME[value]);
+      return syncAG07Setting({ag07Volume:value});
+    }
+    if(ag07Presentation&&key==='ag07Motion'&&typeof value==='boolean')return syncAG07Setting({ag07Motion:value});
+    if(!ag06Api.acceptedAG06Setting(key,value))return false;
     if(key==='camera'){
       scene.setView(value);
       stats = scene.stats();
@@ -548,20 +596,51 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 계기판 글자 (js/ui/hud3d.js dashState: 속도 = 차 속력 m/s × 3.6 반올림, 랩 = 잠금 '출발 대기' / 결승선 전 / 완료 랩 + 1,
   // 후진 = 차 앞 방향 속도가 뒤쪽, 정지·자동 가속 = 화면 상태). T-Cam·콕핏에서 보인다 (확인용 카메라에서는 숨김). 바뀐 칸만 고친다
   const dashText = { speed: '', pos: undefined, lap: '', rev: null, paused: null, auto: null, flags: null, shown: null, view: null };
+  function updateAG07(r){
+    if(!ag07Hud||!r)return;
+    const live=st.status==='running'&&!document.hidden&&preparationFocused&&!paused&&!portrait&&
+      !inputBlocked()&&!selectionHeld()&&!preparing()&&!raceEnded();
+    const car=drive.session.car,speed=Math.hypot(car.vx,car.vy);
+    const audioOn=!!ag06State.ag07Sound;
+    const audioStatus=ag07Audio?.status();
+    ag07Hud.update({managed:!!ag07Audio,audible:audioOn,starting:ag07Enabling,retry:!!audioStatus?.needsGesture,
+      active:live,enabled:ag06State.ag07Motion,speed});
+    // Read the exact same committed lamp state painted by updateLights.
+    // Consume it even when inaudible, with no sound queued for later.
+    const audible=live&&audioOn&&audioStatus?.enabled&&audioStatus.context==='running'&&
+      !audioStatus.muted&&audioStatus.volume>0;
+    const red=ag07LaunchSignal?.take(r,{audible});
+    const cue=red??ag07Cue;
+    ag07Cue=null;
+    if(!ag07Audio)return;
+    if(!live||!audioOn){ag07Audio.setActive(false);return;}
+    const inputs=drive.lastFrame??input;
+    const rivals=drive.race.cars.filter(c=>!c.isPlayer).map(c=>{
+      const other=c.session.car;
+      return {id:c.id,x:other.x,y:other.y,vx:other.vx,vy:other.vy,speed:Math.hypot(other.vx,other.vy),
+        ghost:!!c.ghost,finished:c.finished};
+    });
+    ag07Audio.update({active:true,speed,throttle:inputs?.throttle??0,brake:inputs?.brake??0,steer:inputs?.steer??0,
+      surface:drive.session.surface,view:scene.view,player:car,rivals,cue,launchLocked:r.lights?.phase!=='go'});
+  }
   function updateDash() {
     const shown = !!scene && showsHud(scene.view);
     if (shown !== dashText.shown) { dash.hidden = !shown; dashText.shown = shown; }
     const raceNow = RACE ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
     if (RACE) updateLights(raceNow);
+    if(ag07Hud)updateAG07(raceNow);
     if (!shown) return;
     if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
     const view=drive.view();
     const d = dashState(view, { locked: drive.session.locked, paused, autoAccel, race: raceNow });
     if(ag06Ui){
-      ag06Ui.hud.update(ag06Api.ag06Telemetry({
+      const stats=ag06Api.ag06Telemetry({
         raceInfo:raceNow,view,car:drive.race.byId[drive.carId],artView:scene.view,dash:d,
         trackName:drive.race.track.name==='하버 링'?'HARBOR RING':drive.race.track.name,paused,
-      }));
+      });
+      if(ag07Presentation)stats.ahead=ag07Presentation.ag07Ahead({raceInfo:raceNow,track:drive.race.track,
+        byId:drive.race.byId,carId:drive.carId});
+      ag06Ui.hud.update(stats);
       ag06Ui.owned.update(currentAG06Cards());
     }
     const pos = d.pos ?? null;
@@ -702,17 +781,32 @@ export async function startView3d({ backTo2d = './' } = {}) {
   st.threeLoadMs = performance.now() - t0;
   if (SCENE === 'harbor' && !track) {
     // 코스 파일(data/tracks.json)은 2D 게임도 같이 쓴다 → 3D 전용 파일 실패와 달리 '2D는 그대로'라고 안내하지 않는다 (Codex 3D-1 검토 P2)
-    fail('data', '코스 자료를 불러오지 못했습니다.', '코스 자료는 2D 게임도 함께 쓰므로, 지금은 2D 게임도 열리지 않거나 주행이 제한될 수 있습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.', `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
+    const help=AG07_PRACTICE
+      ? '선택한 연습 코스 자료를 열 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 아래에서 하버 링 2D 경기로 이동할 수 있습니다.'
+      : '코스 자료는 2D 게임도 함께 쓰므로, 지금은 2D 게임도 열리지 않거나 주행이 제한될 수 있습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    fail('data', '코스 자료를 불러오지 못했습니다.', help, `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
     return;
   }
 
-  // Stock, 2D and solo routes do not import art. The default AG06 either
-  // loads fully or falls straight back to both the stock renderer and HUD.
-  // Explicit art requests keep the older comparison fallback chain.
+  // Harbor can fall back to official AG06, then stock. An alternate course
+  // must keep its own track and practice rules; never draw Harbor art on it.
+  // Explicit comparison routes keep the established fallback chain.
   let artPack = null;
   if (ART !== 'classic') {
     const artAt = performance.now();
     const loaders = {
+      ag07: async () => {
+        const [layer,presentation,pack]=await Promise.all([import('./ag06-entry.js'),
+          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js')]);
+        const release=await layer.acquireAG06Styles();
+        let removeAG07=()=>{};
+        try{
+          removeAG07=await presentation.acquireAG07Styles();
+          const art=await pack.loadAG07Pack(TRACK_ID);
+          ag06Api=layer;ag07Presentation=presentation;ag07SceneReady=art.sceneryReady;
+          return art;
+        }catch(e){removeAG07();release();throw e;}
+      },
       ag06: async () => {
         const layer=await import('./ag06-entry.js');
         const release=await layer.acquireAG06Styles();
@@ -727,7 +821,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ag03: async () => ({id:'ag03', ...(await (await import('../render/3d/ag03-pack.js')).loadAG03())}),
     };
     const failures=[];
-    for(const kind of DEFAULT_AG06 ? ['ag06'] : ART_RANK.slice(ART_RANK.indexOf(ART))){
+    const candidates=AG07 ? (AG07_PRACTICE ? ['ag07'] : ['ag07','ag06'])
+      : requestedArt==='ag06' ? ART_RANK : ART_RANK.slice(ART_RANK.indexOf(ART));
+    for(const kind of candidates){
       try { artPack = await loaders[kind](); break; }
       catch(e) { failures.push(kind.toUpperCase()+': '+String(e?.message ?? e)); }
     }
@@ -740,11 +836,20 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
+  if(ag07Presentation){
+    document.title='Augment GP · AG07';
+    try{
+      const launch=await import('./ag07-launch.js');
+      ag07Launch=launch.ag07LaunchPlan(PARAMS);
+      ag07LaunchSignal=launch.createAG07LaunchSignal(ag07Launch);
+    }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
+  }
   if (DRIVE) {
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       // Card scheduling alone uses this deterministic season/round stream. The
       // existing race seed, AI RNG, pace and grid streams are untouched.
-      selectAugments: true, selectionSeed: streamSeed(RACE_GRID.seasonSeed,'race-card:'+RACE_SETUP.round) }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectAugments: !AG07_PRACTICE, selectionSeed: streamSeed(RACE_GRID.seasonSeed,'race-card:'+RACE_SETUP.round),
+      lights:ag07Launch?.lights }) : createDriveLoop(track, { carId: PLAYER_CAR });
     if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
@@ -755,6 +860,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));
         return;
       }
+    }
+    if(ag07Presentation&&!selectionBoundary){
+      // The menu still needs its old-touch/keyboard epoch even on a
+      // practice circuit where there is deliberately no card picker.
+      selectionBoundary=bindRaceSelectionBoundary({showing:()=>false,onKey:()=>false,
+        preparing:()=>preparing()||ag06MenuOpen()});
     }
     ({ lerpPose } = await import('../render/3d/tcam.js'));
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
@@ -794,7 +905,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
           // 같은 보간 결과를 WebGL과 미니맵에 쓴다. 차 자세를 다시 구하거나 별도 그리기 반복을 만들지 않는다.
           mapRivalPoses = drive.others().map((o) => ({ id: o.id, ...lerpPose(o.prev, o.cur, a), steer: lerpSteer(o.prevSteer, o.curSteer, a), roll: lerpRoll(o.prevRoll, o.curRoll, a), ghost: !!o.ghost }));
           return mapRivalPoses;
-        } } : null, track, boards: trackDef ? trackDef.brakeBoards : null, view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
+        } } : null, track, boards: artPack?.filterBrakeBoards?artPack.filterBrakeBoards(trackDef?.brakeBoards??null):trackDef?.brakeBoards??null,
+        view: PARAMS.get('cam') || (DRIVE ? 'tcam' : 'overview'),
         player: drive ? { id: drive.carId, pose: () => {
           const q = drive.poses(), pose = lerpPose(q.prev, q.cur, q.alpha);
           if (minimap) mapPlayerPose = pose;
@@ -807,16 +919,34 @@ export async function startView3d({ backTo2d = './' } = {}) {
     fail('init', '이 기기에서는 3D 화면을 실행할 수 없습니다.', '브라우저의 WebGL 지원 상태를 확인해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: WebGL 2 화면을 만들지 못했습니다 (${e && e.message ? e.message : e})`);
     return;
   }
+  if(AG07&&track)canvas.setAttribute('aria-label',track.name+' 3D 경기');
   st.revision = scene.revision;
   if(ag06Api){
     ag06State=ag06Api.ag06Settings(scene.view,PARAMS.get('debug')==='1');
+    if(ag07Presentation){
+      try{
+        const {createAG07Audio}=await import('./ag07-audio.js');
+        ag07Audio=createAG07Audio();
+        ag07Audio.setVolume(ag07Presentation.AG07_VOLUME.normal);
+      }catch{/* Sound is optional on a working circuit. */}
+      Object.assign(ag06State,{ag07Sound:false,ag07Volume:'normal',ag07Motion:true});
+    }
     ag06Ui=ag06Api.mountAG06({
       root,visual:{dash,minimapNode:minimap.node,rearSlot,pauseBtn,recoverBtn,viewBtn,autoBtn,rearToggle,camBtn,infoToggle,lightsBox,
         trackName:track.name==='하버 링'?'HARBOR RING':track.name},
       onResume:resumeAG06,onSetting:setAG06Setting,
       onRestart:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.reload();},
-      onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(backTo2d);},
+      onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
+      ...(AG07?{menuOptions:{backToCourses:true,practice:AG07_PRACTICE,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+        extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
+    if(ag07Presentation){
+      ag07Hud=ag07Presentation.mountAG07Hud(root,document.getElementById('view3d-drive'),
+        {practice:AG07_PRACTICE,onAudio:event=>{
+          if(!inputBlocked()&&!selectionHeld()&&!raceEnded())setAG07Sound(!ag06State.ag07Sound||!!ag07Audio?.status().needsGesture,event);
+        }});
+      if(!ag07SceneReady)root.dataset.ag07Scenery='fallback';
+    }
     syncAG06Flags();
     proximity?.includeLayoutBoxes?.(ag06Ui.hud.layoutBoxes??[]);
     pauseBtn.setAttribute('aria-label','일시정지');
@@ -872,6 +1002,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         const go=preparation.advance(virtualNow,drivable&&preparationFocused&&!document.hidden);
         renderPreparation();
         if(go){
+          if(ag07Hud)ag07Cue={kind:'resume',token:'resume:'+ (++ag07ResumeCount)};
           drive.show(); // GO opens a fresh epoch; no frame debt from the countdown
           drive.clearTap();
           refreshInput(); // exactly the held controls, not a previously released tap
@@ -917,6 +1048,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (!raf) raf = requestAnimationFrame(loop);
   }
   function stop(status) {
+    ag07Audio?.setActive(false);
+    ag07Audio?.cancelTest?.();
     st.status = status;
     interruptPreparation();
     syncSelection();
@@ -954,6 +1087,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (!document.hidden) run(); else st.status = 'hidden';
   });
 
+  if(ag07Audio)window.addEventListener('pagehide',()=>{ag07Audio.setActive(false);ag07Audio.cancelTest?.();});
   if (document.hidden) st.status = 'hidden';
   else run();
   renderInfo();

@@ -21,8 +21,8 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectionSeed = seed } = {}) {
-  const race = createRace(track, { seed, order });
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectionSeed = seed, lights } = {}) {
+  const race = createRace(track, { seed, order, lights });
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });

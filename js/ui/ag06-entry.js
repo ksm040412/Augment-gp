@@ -24,10 +24,10 @@ export async function acquireAG06Styles(){
   }catch(e){release();throw e;}
 }
 
-export function mountAG06({root,visual,onResume,onSetting,onRestart,onReturn,onPage}) {
+export function mountAG06({root,visual,onResume,onSetting,onRestart,onReturn,onPage,menuOptions}) {
   root.classList.add('ag06');
   const hud=createAG06Hud({root,...visual});
   const owned=createAG06OwnedHud(hud.ownedNode);
-  const menu=createAG06Menu({host:root,onResume,onSetting,onRestart,onReturn,onPage,createDetails:createAG06OwnedDetails});
+  const menu=createAG06Menu({host:root,onResume,onSetting,onRestart,onReturn,onPage,createDetails:createAG06OwnedDetails,...menuOptions});
   return {hud,owned,menu};
 }
