@@ -1,4 +1,5 @@
 // 2-3c-3 실제 레이스 회귀. Chromium 노치 흉내이며 iOS 실기기 검사는 아니다.
+import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -66,7 +67,7 @@ try {
   await p.route('**/js/ui/view3d.js',async route=>{
     const response=await route.fetch(),body=await response.text(),marker='    ({ lerpPose }';
     assert.ok(body.includes(marker));
-    await route.fulfill({response,body:body.replace(marker,'    drive.playInputs([]); window.__proximityFixture = () => drive;\n'+marker)});
+    await route.fulfill({response,body:stage2TrackOnly(body).replace(marker,'    drive.playInputs([]); window.__proximityFixture = () => drive;\n'+marker)});
   });
   await p.goto(address+game);
   await p.waitForFunction(()=>window.__agp3d?.snapshot().status==='running'&&window.__agp3d.snapshot().frames>0);

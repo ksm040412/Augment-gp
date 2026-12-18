@@ -224,7 +224,7 @@ test('그리기·물리 분리: 모형 차는 장면에서만, js/sim 은 성능
   assert.match(view, /const MOCK_COUNT = RACE \? 1 : PERF\.mock;/); // 2-2c: 8대 경기에서는 모형 차를 그리지 않는다 (실제 AI 와 중복 표시 방지)
   assert.match(view, /const MAX_DPR = PERF\.dpr;/);
   assert.match(view, /perfRec\.frame\(now, active && !selectionHeld\(\)\)/);
-  assert.match(view, /function syncPerf\(\) \{ if \(perfRec\) perfRec\.setExcluded\(performance\.now\(\), paused \|\| portrait \|\| inputBlocked\(\) \|\| selectionHeld\(\)\); \}/);
+  assert.match(view, /function syncPerf\(\) \{ if \(perfRec\) perfRec\.setExcluded\(performance\.now\(\), paused \|\| portrait \|\| inputBlocked\(\) \|\| selectionHeld\(\) \|\| preparing\(\)\); \}/);
   assert.ok((view.match(/syncPerf\(\);/g) || []).length >= 3, '정지·세로 화면·안내창에서 상태를 알린다'); // 프레임 시각을 그대로 구간에 센다
   assert.match(view, /perfRec\.suspend\(performance\.now\(\)\)/); assert.match(view, /perfRec\.resume\(performance\.now\(\)\)/);
   assert.doesNotMatch(view, /perfRec\.add\(st\.fps\)/, '표시용 반올림 FPS 로 판정하지 않는다');

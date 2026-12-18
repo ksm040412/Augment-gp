@@ -2,6 +2,7 @@
 // 화면 15종(2-2d: 480×320 추가, Codex v0.2.34 P3) × 시점 2개(T-Cam·콕핏) × 안전 여백 2종에서 신호 상자가 위쪽 버튼·주행 버튼·계기판과 겹치지 않고 화면 안에 있는지 본다.
 // 기존 배치 유지: 큰 화면(가로 1100 초과)은 화면 위 가운데, 휴대폰 크기(짧은 변 600 미만)는 위쪽 줄 진단 버튼 오른쪽.
 // 실행: node tests/race3d-layout.check.mjs (약 1분)
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -19,6 +20,7 @@ try {
   for (const [w, h] of SIZES) for (const cam of ['tcam', 'cockpit']) for (const ins of INSETS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
+    await installStage2TrackOnly(page);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     if (ins) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: ins }); }

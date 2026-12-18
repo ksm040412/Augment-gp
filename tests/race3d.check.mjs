@@ -3,6 +3,7 @@
 // 출발 신호·순위 계기판·경쟁 차 보간 그리기·T-Cam/콕핏·모형 차 중복 방지·단독 주행 경로 유지·60초 측정을 본다.
 // 실제 시간에 기대지 않도록 화면 프레임마다 정해진 시간이 지난 것으로 계산하고(setFrameStep), 플레이어 입력은 계산 순번별로 재생한다(playInputs).
 // 실행: node tests/race3d.check.mjs (약 2분 30초, 60초 성능 측정 1회 포함)
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -49,6 +50,7 @@ const log = { outside: [], errors: [] };
 async function open(query, viewport = { width: 1180, height: 820 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  await installStage2TrackOnly(page);
   page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) log.outside.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('pageerror', (e) => log.errors.push(`pageerror ${e.message}`));

@@ -1,5 +1,6 @@
 // Trusted Playwright Linux WebKit taps, not native iOS or true multitouch.
 // Set AGP_INPUT_TARGET to test this exact harness against another checkout.
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -15,6 +16,7 @@ try{
  console.log('Linux WebKit',browser.version());
  for(const [query,key,pause] of [['','__agp','#pause'],['?view=3d&race=1&dpr=1','__agp3d','#view3d-pause']]){
    const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+   if(query.includes('race=1'))await installStage2TrackOnly(page);
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    try{

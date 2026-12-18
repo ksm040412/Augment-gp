@@ -3,6 +3,7 @@
 // 복구 고스트가 반투명으로 보이는지(T-Cam), 콕핏에서는 내 차 몸체를 그대로 두는지, 그리기 비용·콘솔 오류를 본다.
 // 플레이어 자리는 앞차를 보지 않는 검사용 자동 운전(게임 AI 아님)이라 앞의 AI 를 따라잡아 들이받는다. 30초 뒤 복구 1번.
 // 실행: node tests/collision3d.check.mjs (약 2분)
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -50,6 +51,7 @@ const log = { outside: [], errors: [] };
 async function open(query, viewport = { width: 1180, height: 820 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  await installStage2TrackOnly(page);
   page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) log.outside.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('pageerror', (e) => log.errors.push(`pageerror ${e.message}`));

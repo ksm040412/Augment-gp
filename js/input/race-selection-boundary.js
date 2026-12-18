@@ -1,7 +1,7 @@
 // The actual 3D selection and the road use separate presses; these listeners
 // are installed only for that route. Focus/capture retargeting cannot finish
 // a press on the other side of a phase transition.
-export function bindRaceSelectionBoundary({ showing, onKey }) {
+export function bindRaceSelectionBoundary({ showing, onKey, preparing = () => false }) {
   const keys=new Set(),oldKeys=new Set(),pointers=new Set(),oldPointers=new Set();
   let oldRelease=null,spaceOrigin=null;
   const stop=(e)=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();};
@@ -17,8 +17,9 @@ export function bindRaceSelectionBoundary({ showing, onKey }) {
       if(e.repeat){stop(e);return;}
       oldKeys.delete(e.code); // genuine new press after a keyup outside this tab
     }
-    if(!showing()||e.ctrlKey||e.metaKey||e.altKey)return;
-    if(e.repeat){stop(e);return;}
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.repeat&&(showing()||preparing())){stop(e);return;}
+    if(!showing())return;
     if(e.code==='Space')spaceOrigin=e.composedPath()[0];
     const handled=onKey(e);
     if(handled)stop(e);else e.stopImmediatePropagation(); // keep the browser's first native button activation

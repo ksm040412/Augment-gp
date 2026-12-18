@@ -1,4 +1,5 @@
 // 2-4: 실제 2D·3D 주소에서, 테스트 브라우저 안에서만 10랩 결승 직전 상태를 배치한다.
+import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -20,7 +21,7 @@ async function checkRoute(query, size, is3d) {
       // 테스트 러너에만 race 참조를 노출한다. 배포 코드에는 결승 지름길이 없다.
       if (is3d) {
         assert.ok(source.includes('  let drive = null;'));
-        source = source.replace('  let drive = null;', '  let drive = null; window.__finishFixture = () => drive?.race;');
+        source = stage2TrackOnly(source).replace('  let drive = null;', '  let drive = null; window.__finishFixture = () => drive?.race;');
       } else source += '\nwindow.__finishFixture = () => race;\n';
       await route.fulfill({ response, body: source });
     });

@@ -9,6 +9,7 @@
 // v0.2.49(독립 검토 P3): 조향 탭을 정상으로 뗀 뒤 다음 계산 전에 페달 손가락이 취소돼도 조향 탭은 지우지 않는다(조향 손가락 취소만 지움).
 // - 손가락 입력은 CDP 터치 이벤트. Chromium 결과는 iPhone·iPad 실기기 확인을 대신하지 않는다.
 // 실행: node tests/steer-tap.check.mjs
+import { installStage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -26,6 +27,7 @@ try {
   for (const [mode, q, snapName, pauseSel] of [['3D 주행', '?view=3d&drive=1', '__agp3d', '#view3d-pause'], ['2D 단독', '?solo=1', '__agp', '#pause'], ['3D 경기', '?view=3d&race=1', '__agp3d', '#view3d-pause']]) {
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
     const page = await ctx.newPage();
+    if(q.includes('race=1'))await installStage2TrackOnly(page);
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
     await page.addInitScript(() => {

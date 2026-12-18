@@ -1,4 +1,5 @@
 // 2-3c-2: 실제 3D 레이스 브라우저 검사. 소프트웨어 Chromium은 실기기 Safari가 아니다.
+import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -98,7 +99,7 @@ try{
    // 스냅샷 재현용으로 충돌 없는 실제 경기 위치를 검사 요청에만 노출한다. 저장소의 앱 코드는 건드리지 않는다.
    const response=await route.fetch(),body=await response.text(),marker='    ({ lerpPose }';
    assert.ok(body.includes(marker));
-   await route.fulfill({response,body:body.replace(marker,'    drive.playInputs([]); window.__rearFixture = () => drive;\n'+marker)});
+   await route.fulfill({response,body:stage2TrackOnly(body).replace(marker,'    drive.playInputs([]); window.__rearFixture = () => drive;\n'+marker)});
  });
  await p.goto(origin+GAME);
  await p.waitForFunction(()=>window.__agp3d?.snapshot().status==='running'&&window.__agp3d.snapshot().frames>0);

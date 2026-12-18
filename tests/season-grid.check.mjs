@@ -55,6 +55,9 @@ try {
   await checkRace(p,true,42);
   await p.reload();
   await checkRace(p,true,42);
+  const opener=p.locator('#race-augment-overlay .card:not([data-card-id="L03"])').first();
+  await opener.click();
+  await p.locator('#race-augment-overlay #confirm').click();
   await p.locator('#view3d-bar a').click();
   assert.equal(p.url(),base+'?seasonSeed=42&round=3&diff=hard');
   await checkRace(p,false,42);
