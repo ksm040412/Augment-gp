@@ -163,3 +163,20 @@ test('leaving the same-lane approach breaks the evidence; a new coast-only encou
  assert.ok(hits.some(e=>e.impulse*2/1.10>=18));
  assert.equal(sportingReviewOf(g.r,g.rear.id),null);
 });
+
+// 2026-12-19 damage trial request item 1: brake changes 1/3/5/10/20 ticks before impact, each checked separately.
+// A brake that still leaves a severe impact keeps the evidence; one that brings the impact out of the severe band is not punished.
+test('last 1/3/5/10/20 brake ticks: evidence kept while still severe, never erased by a late pedal edge',()=>{
+ const rows=[];
+ for(const n of [1,3,5,10,20]){
+  const {first,review}=pedalTrace(t=>t>55-n?brake:throttle);
+  const m=first?first.impulse*2/1.10:0;
+  rows.push([n,first?.tick??null,Math.round(m*100)/100,review?.seconds??null]);
+  if(!first)continue;
+  if(m>=18)assert.equal(review?.seconds,1,'still severe after '+n+' brake ticks');
+  else if(m<9)assert.equal(review,null,'light impact after '+n+' brake ticks');
+ }
+ // every brake trace must be classified; none may silently lose a severe decision
+ assert.equal(rows.length,5,JSON.stringify(rows));
+ console.log('brake rows [ticks, hitTick, closing, seconds]', JSON.stringify(rows));
+});

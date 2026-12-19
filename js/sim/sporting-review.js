@@ -6,7 +6,7 @@ import { deltaS } from './track.js';
 export const REVIEW_TRIAL = Object.freeze({
   minClosing: 9, minSpeed: 24, lookTime:1.4, reactionTime:.28,
   evidenceTicks:12, strongTicks:18, strongClosing:18, chainTicks:12, suddenTicks:42,
-  separationTicks:120, repeatTicks:3600, firstSeconds:1, chargeSeconds:2, maxSeconds:6,
+  finishReview:false, separationTicks:120, repeatTicks:3600, firstSeconds:1, chargeSeconds:2, maxSeconds:6,
 });
 const active = new WeakMap();
 const pairKey=(rear,lead)=>rear+':'+lead;
@@ -17,7 +17,7 @@ export function enableSportingReview(race, options=REVIEW_TRIAL){
   const config={...REVIEW_TRIAL,...options};
   if(![config.firstSeconds,config.chargeSeconds].every(x=>Number.isFinite(x)&&x>=0&&x<=config.maxSeconds))
     throw new RangeError('Invalid experimental sporting time');
-  active.set(race,{config,threats:new Map(),lastHit:new Map(),byCar:new Map()});
+  active.set(race,{config,threats:new Map(),bendThreats:new Map(),lastHit:new Map(),byCar:new Map()});
   return true;
 }
 export function sportingReviewOf(race,carId){
@@ -36,29 +36,12 @@ function pairGeometry(track,r,b){
   return sample;
 }
 
-export function observeSportingStep(race,tick,frames,augment,locked){
-  const st=active.get(race);
-  if(!st||locked)return null;
-  const {config:q}=st;
-  const cars=race.cars.map((e,i)=>{
-    const s=e.session,v=s.car;
-    const f=frames[i]?.kind==='hold'?s.held:frames[i];
-    const hx=Math.cos(v.heading),hy=Math.sin(v.heading);
-    return {id:e.id,x:v.x,y:v.y,hx,hy,vx:v.vx,vy:v.vy,s:s.s,lap:s.lap,
-      speed:v.vx*hx+v.vy*hy,brake:f?.brake??0,throttle:f?.throttle??0,
-      decel:(augment?.rows[i]?.params??s.params).brakeDecel,lastContact:e.contact.last?.tick,
-      touching:e.contact.active.length>0,ok:eligible(e)&&!f?.recover};
-  });
-  const proof=new Map(), next=new Map();
-  for(const r of cars)for(const b of cars){
-    if(r===b)continue;
-    const g=pairGeometry(race.track,r,b); if(!g)continue;
-    const key=pairKey(r.id,b.id), last=st.threats.get(key);
+function approach(g,r,b,tick,q,last){
     const space=g.forward-CONTACT.length;
     const sudden = b.brake>=.75&&g.closing<5&&space<16 ? tick+q.suddenTicks : (last?.sudden??0);
     const pressing=r.throttle>=.65&&r.brake<=.02;
     const risk=!r.touching&&!b.touching&&r.speed>=q.minSpeed&&b.speed>3&&g.closing>=6&&space>=-.6&&space/g.closing<=q.lookTime;
-    if(!risk&&sudden<=tick)continue;
+    if(!risk&&sudden<=tick)return null;
     const uninterrupted=risk&&sudden<=tick;
     const priorBrake=last?.braking;
     const braking=uninterrupted&&r.brake>.02 ? {
@@ -73,26 +56,71 @@ export function observeSportingStep(race,tick,frames,augment,locked){
     const count=uninterrupted&&!mitigated?(last?.count??0)+Number(pressing):0;
     const adequate=count>0&&(last?.count>0&&last.adequate||
       (pressing&&space>g.closing*q.reactionTime+(g.closing**2)/(2*r.decel*.85)+1));
-    const p={count,adequate,sudden,braking};
-    next.set(key,p);
-    if(count>=q.evidenceTicks&&adequate)proof.set(key,{...g,count});
+    return {count,adequate,sudden,braking};
+}
+
+export function observeSportingStep(race,tick,frames,augment,locked){
+  const st=active.get(race);
+  if(!st||locked)return null;
+  const {config:q}=st;
+  const cars=race.cars.map((e,i)=>{
+    const s=e.session,v=s.car;
+    const f=frames[i]?.kind==='hold'?s.held:frames[i];
+    const hx=Math.cos(v.heading),hy=Math.sin(v.heading);
+    const finishSector=q.finishReview===true&&s.lap===race.laps-1&&s.lastCp>=race.track.checkpoints.length-2&&
+      s.s>=race.track.checkpoints.at(-2);
+    return {finishSector,offset:s.lateral,
+      tangentDot:finishSector?hx*race.track.tx[s.index]+hy*race.track.ty[s.index]:0,
+      along:finishSector?v.vx*race.track.tx[s.index]+v.vy*race.track.ty[s.index]:0,
+      id:e.id,x:v.x,y:v.y,hx,hy,vx:v.vx,vy:v.vy,s:s.s,lap:s.lap,
+      speed:v.vx*hx+v.vy*hy,brake:f?.brake??0,throttle:f?.throttle??0,
+      decel:(augment?.rows[i]?.params??s.params).brakeDecel,lastContact:e.contact.last?.tick,
+      touching:e.contact.active.length>0,ok:eligible(e)&&!f?.recover};
+  });
+  const proof=new Map(), next=new Map(),finishProof=new Map(),nextBend=new Map();
+  for(const r of cars)for(const b of cars){
+    if(r===b)continue;
+    const g=pairGeometry(race.track,r,b); if(!g&&!r.finishSector)continue;
+    const key=pairKey(r.id,b.id), last=st.threats.get(key);
+    if(g){
+      const p=approach(g,r,b,tick,q,last);
+      if(p){next.set(key,p);if(p.count>=q.evidenceTicks&&p.adequate)proof.set(key,{...g,count:p.count});}
+    }
+    if(!r.finishSector||!b.finishSector||!r.ok||!b.ok||r.tangentDot<.96||b.tangentDot<.96||
+      Math.abs(r.offset-b.offset)>1.05)continue;
+    const ds=deltaS(race.track,r.s,b.s);
+    if(ds<3.5||ds>65)continue;
+    // Do not throw away the old reviewer or mix its evidence with this one.
+    const prior=st.bendThreats.get(key), bend={forward:ds,closing:r.along-b.along};
+    const p=approach(bend,r,b,tick,q,prior);
+    if(!p)continue;
+    p.leadBrake=b.brake>.5||prior?.leadBrake===true;
+    nextBend.set(key,p);
+    // ARC distance just establishes an earlier genuine braking opportunity. The
+    // actual impact must still be strictly rear-aligned, not a side/late cut-in.
+    if(g&&!p.leadBrake&&p.count>=q.strongTicks&&p.adequate&&g.closing>=q.strongClosing)
+      finishProof.set(key,{...g,count:p.count});
   }
-  st.threats=next;
-  return {st,cars:new Map(cars.map(c=>[c.id,c])),proof,offset:race.contact.log.length};
+  st.threats=next;st.bendThreats=nextBend;
+  return {st,cars:new Map(cars.map(c=>[c.id,c])),proof,finishProof,offset:race.contact.log.length};
 }
 
 export function settleSportingStep(race,tick,witness){
   if(!witness)return;
-  const {st,cars,proof,offset}=witness, q=st.config;
+  const {st,cars,proof,finishProof,offset}=witness, q=st.config;
   const starts=race.contact.log.slice(offset).filter(e=>e.type==='start'&&e.tick===tick);
   for(const h of starts){
     if(h.soft||!(h.impulse>0))continue;
     const a=cars.get(h.a),b=cars.get(h.b);
-    if(!a||!b||!eligible(race.byId[a.id])||!eligible(race.byId[b.id]))continue;
-    const aRear=proof.has(pairKey(a.id,b.id)),bRear=proof.has(pairKey(b.id,a.id));
-    if(aRear===bRear)continue; // zero or ambiguous
-    const rear=aRear?a:b,lead=aRear?b:a,g=proof.get(pairKey(rear.id,lead.id));
+    if(!a||!b)continue;
     const measured=h.impulse*2/(1+CONTACT.restitution);
+    const legacy=eligible(race.byId[a.id])&&eligible(race.byId[b.id]);
+    // A new spin CAUSED by the measured impact cannot erase a previously
+    // witnessed severe approach. A pre-existing spin cannot earn finishProof.
+    const evidence=(key)=>(measured>=q.strongClosing?finishProof.get(key):null)||(legacy?proof.get(key):null);
+    const ab=evidence(pairKey(a.id,b.id)),ba=evidence(pairKey(b.id,a.id));
+    if(!!ab===!!ba)continue;
+    const rear=ab?a:b,lead=ab?b:a,g=ab||ba;
     if(g.closing<q.minClosing||measured<q.minClosing||Math.abs(h.nx*rear.hx+h.ny*rear.hy)<.88)continue;
     if(starts.some(x=>x!==h&&[x.a,x.b].some(id=>id===a.id||id===b.id))
       ||[rear,lead].some(c=>Number.isFinite(c.lastContact)&&tick-c.lastContact<=q.chainTicks))continue;

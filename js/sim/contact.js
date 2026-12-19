@@ -247,11 +247,25 @@ export function resolveContacts(race, tick, moved) {
       const p = contactPoint(A, B, h.nx, h.ny);
       const fast = Math.max(Math.hypot(va.vx, va.vy), Math.hypot(vb.vx, vb.vy));
       const speedK = smooth(C.spinLow, C.spinFull, fast);
+      // Optional damage experiment: only soften angular shock to the car that was hit from behind.
+      // Reject ambiguous multi-car starts, recently involved vehicles, slow, angled and grazing impacts.
+      // No linear impulse, separation, attacker rotation, grip, or existing spin is rewritten.
+      const multiple = () => hits.some(x => x !== h && (x.a === h.a || x.b === h.a || x.a === h.b || x.b === h.b));
+      if (rec.protectedLead !== undefined && multiple()) delete rec.protectedLead;
+      if (st.victimYawScale !== undefined && rec.start === tick && h.rear >= 0 &&
+          -vn >= 12 && va.fwd >= 3 && vb.fwd >= 3 &&
+          A.fx * B.fx + A.fy * B.fy >= 0.93 &&
+          Math.abs(A.fx * h.nx + A.fy * h.ny) >= 0.88 && Math.abs(B.fx * h.nx + B.fy * h.ny) >= 0.88 &&
+          ![h.a,h.b].some(i => tick - (cars[i].contact.last?.tick ?? -Infinity) <= 12 || cars[i].spin.active) &&
+          !multiple()) {
+        rec.protectedLead = h.rear === h.a ? h.b : h.a;
+      }
       if (speedK > 0) {
         for (const [k, bx, sg] of [[h.a, A, -1], [h.b, B, 1]]) {
           const c = car(k);
           const P = cars[k].session.params;
-          const w = spinKick(bx, p, sg * h.nx, sg * h.ny, jn) * speedK * (1 + C.spinCorner * Math.abs(c.steer)) * (P.spinResist ?? 1);
+          const w0 = spinKick(bx, p, sg * h.nx, sg * h.ny, jn) * speedK * (1 + C.spinCorner * Math.abs(c.steer)) * (P.spinResist ?? 1);
+          const w = rec.protectedLead === k && tick - rec.start <= 12 ? w0 * st.victimYawScale : w0;
           const d = dv.get(k);
           d.yaw += w;
           if (Math.abs(w) > Math.abs(d.byYaw)) { d.by = cars[k === h.a ? h.b : h.a].id; d.byYaw = w; }
