@@ -49,7 +49,7 @@ test('10 courses: from untouched grid, first automatic repair after half real pr
     let prev=null;
     while(!stats(r).history.length && r.tick<7500) { prev=stats(r); stepRace(r); }
     const row=stats(r), e=row.history[0]; assert.ok(e,name+' no event');
-    assert.equal(e.type,'auto',name);assert.deepEqual([e.before,e.after],[20,12],name);
+    assert.equal(e.type,'auto',name);assert.deepEqual([e.before,e.after],[20,15],name);
     assert.ok(prev.remainingMeters>0&&prev.remainingMeters<4,name);
     assert.ok(row.meters>=0&&row.meters<4,name);
     assert.ok(validProgress(r,r.byId[id])>=t.length*.50-0.01,name+' early');

@@ -28,10 +28,10 @@ test('healthy drive never accrues; after damage only half-track using largest, s
  assert.ok(creditRepairDistance(r,car,half-1));
  assert.equal(p(r).frontWing,56);
  assert.ok(creditRepairDistance(r,car,3));
- assert.deepEqual(p(r),{frontWing:48,rearWing:56,sidepod:0,suspension:0});
+ assert.deepEqual(p(r),{frontWing:51,rearWing:56,sidepod:0,suspension:0});
  assert.equal(readRepair(r,car).meters,2);
  creditRepairDistance(r,car,half-2);
- assert.equal(p(r).rearWing,48);
+ assert.equal(p(r).rearWing,51);
  assert.equal(readRepair(r,other).meters,0);
  assert.equal(p(r,other).frontWing,15);
 });

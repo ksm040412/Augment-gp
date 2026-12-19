@@ -20,7 +20,7 @@ const EPS = 1e-7;
 export function enableDamageRecovery(race, { mode, trackLength, balance = {} } = {}) {
   if (!damageEnabled(race) || race.tick !== 0 || !MODES.includes(mode) || states.has(race) ||
     !Number.isFinite(trackLength) || trackLength <= 0) return false;
-  const { fraction = 0.5, autoAmount = 8, emergencyAmount = 30, wallThreshold = null } = balance;
+  const { fraction = 0.5, autoAmount = 5, emergencyAmount = 30, wallThreshold = null } = balance;
   if (!Number.isFinite(fraction) || fraction <= 0 || fraction > 1 ||
       !validAmount(autoAmount) || !autoAmount || !validAmount(emergencyAmount) || !emergencyAmount ||
       (wallThreshold !== null && (!Number.isFinite(wallThreshold) || wallThreshold <= 0))) return false;
