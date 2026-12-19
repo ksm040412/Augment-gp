@@ -29,6 +29,9 @@ try{
  const shapes=await p.locator('#ag07-course-grid svg path.track').evaluateAll(nodes=>nodes.map(x=>x.getAttribute('d')));
  assert.equal(shapes.length,10);assert.equal(new Set(shapes).size,10);assert.ok(shapes.every(x=>x.length>200));
  assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate');
+ assert.equal(await p.locator('input[name=camera][value=cockpit]').isChecked(),true);
+ await p.locator('input[name=camera][value=tcam]').check();
+ assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=tcam');
  await p.locator('input[name=camera][value=cockpit]').check();
  await p.locator('input[name=difficulty][value=hard]').check();
  assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=cockpit&diff=hard');
@@ -38,8 +41,8 @@ try{
  console.log('picker 10 distinct canonical silhouettes; camera/difficulty links; no season routing');
  for(const course of AG07_COURSES){
    localRequests.clear();
-   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59':
-     '?view=3d&race=1&art=ag07&track='+course.id+'&dpr=1&launchSeed=59';
+   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59&cam=tcam&rear=0':
+     '?view=3d&race=1&art=ag07&track='+course.id+'&dpr=1&launchSeed=59&cam=tcam&rear=0';
    const s=await open(p,query);
    const reference=buildTrack((course.id==='harbor-ring'?old:newer)[course.id]);
    assert.equal(s.art,'ag07');
@@ -48,6 +51,7 @@ try{
    assert.equal(s.ag07.stage4,course.id==='harbor-ring'?true:undefined);
    assert.equal(s.ag07.sceneryReady,true);
    assert.equal(s.ag07.audio.enabled,false);
+   assert.equal(s.ag06.settings.ag07Sound,true);
    assert.equal(s.track.length,reference.length);
    assert.equal(s.drive.race.cars.length,8);
    assert.equal(s.rivals.count,7);

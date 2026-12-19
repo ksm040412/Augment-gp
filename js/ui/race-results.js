@@ -1,6 +1,6 @@
 // 2D·3D 경기 결과를 같은 모양과 같은 점수 기록으로 표시한다.
 import { createRaceFinish } from '../sim/race-results.js';
-import { isStage4Race } from '../sim/augment.js';
+import { isCatalog30Race, isStage4Race } from '../sim/augment.js';
 import { teamOf } from '../sim/teams.js';
 import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
 
@@ -117,7 +117,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           : `완주 ${v.finished}/${v.total} · 모든 차가 완주하지 않아 점수를 부여하지 않았습니다.`;
         scroll.hidden = !v.result;
         if (switchView) {
-          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race));
+          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race));
           switchView.hidden = !augmentRows.length;
         }
         if (v.result) {

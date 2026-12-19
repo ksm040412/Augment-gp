@@ -72,10 +72,19 @@ const artFetch = {
     files: ['lumen-district.json', 'lumen-district.bin'] },
 };
 
-test('범위: 서버 연결·저장·DRS 코드 없음, fetch 는 저장소 안의 상대 경로만', () => {
+test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정 한 키, fetch 는 저장소 안의 상대 경로만', () => {
   for (const f of shipped) {
     const s = read(f);
-    assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB/, f);
+    assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|sessionStorage|indexedDB/, f);
+    if(f==='js/ui/ag07-preferences.js'){
+      assert.equal([...s.matchAll(/localStorage/g)].length,1,f);
+      assert.match(s,/return globalThis\.localStorage/,f);
+      assert.match(s,/AG07_PREFS_KEY='augment-gp\.ag07-controls\.v1'/,f);
+      assert.equal([...s.matchAll(/\.(?:getItem|setItem)\(/g)].length,2,f);
+      assert.match(s,/\.getItem\(AG07_PREFS_KEY\)/,f);
+      assert.match(s,/\.setItem\(AG07_PREFS_KEY,/,f);
+      assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
+    }else assert.doesNotMatch(s,/localStorage/,f);
     const fetchCalls = [...s.matchAll(/fetch\(\s*([^,)]+)/g)];
     const loader = f.match(/^js\/render\/3d\/(ag0[3457]-[a-z-]+)\.js$/)?.[1];
     const optional = loader && artFetch[loader];
