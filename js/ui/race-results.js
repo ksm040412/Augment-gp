@@ -18,6 +18,8 @@ function timeLabel(seconds) {
 
 export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false } = {}) {
   const state = createRaceFinish(race);
+  const trackName = race.track.name;
+  const course = (typeof trackName === 'string' && trackName.trim()) || '서킷';
   const player = race.cars.find(c => c.isPlayer).id;
   const status = el('span', { id: 'race-results-status' });
   status.setAttribute('role', 'status');
@@ -30,7 +32,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   const table = el('table', {},
     el('thead', {}, el('tr', {}, ...['순위','차량','완주 기록','점수'].map(t => el('th', { scope: 'col', textContent: t })))),
     rows);
-  table.setAttribute('aria-label', '하버 링 경기 결과');
+  table.setAttribute('aria-label', course + ' 경기 결과');
   const augmentTitle = showAugmentResults
     ? el('h3', { id: 'race-results-augment-title', textContent: '장착한 증강' }) : null;
   const augmentPanel = showAugmentResults
@@ -75,7 +77,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   const close = el('button', { id: 'race-results-close', type: 'button', textContent: '닫기' });
   const retry = el('button', { id: 'race-results-retry', type: 'button', textContent: '다시 경기' });
   const dialog = el('dialog', { id: 'race-results' },
-    el('header', {}, el('p', { className: 'race-results-course', textContent: '하버 링 · 결승' }), switchView ? el('div', { className: 'race-results-heading' }, title, switchView) : title, summary),
+    el('header', {}, el('p', { className: 'race-results-course', textContent: course + ' · 결승' }), switchView ? el('div', { className: 'race-results-heading' }, title, switchView) : title, summary),
     scroll, el('footer', {}, close, retry));
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.setAttribute('aria-describedby', summary.id);
