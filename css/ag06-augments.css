@@ -112,3 +112,17 @@
 .ag07-evo-detail{margin:5px 0 1px;padding-inline-start:5px;border-inline-start:2px solid #3b8d87;color:#b8e8db;font-size:11px;line-height:1.4}
 .ag07-augment-notice p[data-effect=evolution]{border-color:#88f9cd;background:#0b292c}
 .ag07-augment-notice p[data-effect=evolution] small{color:#88f9cd}
+
+/* The link lives inside an already-sized owned card. No new touch target, pass or HUD footprint. */
+.ag07-combo-link{position:absolute;right:3%;top:45%;font:850 clamp(8px,.95vw,12px)/.9 system-ui;color:#b8cad8;pointer-events:none;background:#112430;border-radius:2px}
+.ag07-combo-link[data-active=yes]{color:#77ffeb}
+.ag07-augment-notice p[data-effect=synergy]{--notice-accent:#70eadb;background:#123139}
+.ag07-augment-notice p[data-effect=synergy] small{color:var(--notice-accent)}
+.ag07-combo-panel{border-inline-start:2px solid #52daca;padding:5px 9px;margin:0 0 7px;background:#112932;color:#ecf8f8}
+.ag07-combo-panel h3{font-size:13px;font-weight:750;margin:0 0 4px}
+.ag07-combo-panel article+article{border-top:1px solid #50707966;margin-top:5px;padding-top:4px}
+.ag07-combo-panel small,.ag07-combo-panel p{font:550 11px/1.35 system-ui;margin:2px 0;color:#b4cbd7}
+.ag07-combo-panel small{margin-left:.6em}.ag07-combo-panel strong{font:750 13px/1.2 system-ui}
+.ag07-combo-panel [data-active=true] small{color:#88edde}
+.race-results-combos,.race-results-evolution{margin:4px 0 0;color:#8aebdf;font:650 11px/1.35 system-ui}
+.race-results-evolution{display:block;color:#c2f4cb}

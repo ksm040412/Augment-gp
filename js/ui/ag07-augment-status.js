@@ -51,7 +51,7 @@ export function ag07AugmentStatus(card,row,{finished=false,committed}={}) {
   }
   if(card.id==='L05'){
     const idx=card.effects.findIndex(e=>e.mechanic==='power-bank');
-    const p=stepsAt(row,idx), required=card.effects[idx]?.chargeMps;
+    const p=stepsAt(row,idx), required=p?.requiredChargeMps??card.effects[idx]?.chargeMps;
     if(p?.queued===true)return NO_AUGMENT_STATUS; // a spent charge is not shown as a new charging action
     if(Number.isFinite(required)&&required>0&&Number.isFinite(p?.chargeMps)&&p.chargeMps>=0&&typeof p.armed==='boolean'){
       const need=Math.round(required*3.6), kmh=p.armed?need:Math.min(need-1,Math.floor(bound(p.chargeMps,required)*3.6));
