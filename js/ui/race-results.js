@@ -1,6 +1,7 @@
 // 2D·3D 경기 결과를 같은 모양과 같은 점수 기록으로 표시한다.
 import { createRaceFinish } from '../sim/race-results.js';
 import { teamOf } from '../sim/teams.js';
+import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
 
 const FRAME_BUDGET_MS = 5; // 제안: 다음 그리기·터치 이벤트에 계산 시간을 넘겨준다
 const el = (tag, props = {}, ...children) => {
@@ -15,7 +16,7 @@ function timeLabel(seconds) {
   return `${m}:${s}.${String(ms % 1000).padStart(3, '0')}`;
 }
 
-export function createRaceResultsView(race, { root = document.body, onFinish = () => {} } = {}) {
+export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false } = {}) {
   const state = createRaceFinish(race);
   const player = race.cars.find(c => c.isPlayer).id;
   const status = el('span', { id: 'race-results-status' });
@@ -30,18 +31,57 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
     el('thead', {}, el('tr', {}, ...['순위','차량','완주 기록','점수'].map(t => el('th', { scope: 'col', textContent: t })))),
     rows);
   table.setAttribute('aria-label', '하버 링 경기 결과');
+  const augmentTitle = showAugmentResults
+    ? el('h3', { id: 'race-results-augment-title', textContent: '장착한 증강' }) : null;
+  const augmentPanel = showAugmentResults
+    ? el('section', { id: 'race-results-augments', hidden: true }, augmentTitle,
+      el('p', { className: 'race-results-augment-note', textContent: 'AI와 내 차가 이번 경기에서 실제로 장착한 카드입니다.' }),
+      el('p', { className: 'race-results-augment-scrollhint', textContent: '↓ 아래로 스크롤' }))
+    : null;
+  const switchView = showAugmentResults
+    ? el('button', { className: 'race-results-switch', type: 'button', textContent: '증강 조합 보기', hidden: true }) : null;
+  let augmentRows = [], augmentList = null;
+  if (switchView) {
+    augmentPanel.setAttribute('aria-labelledby', augmentTitle.id);
+    switchView.setAttribute('aria-expanded', 'false');
+    switchView.setAttribute('aria-controls', augmentPanel.id);
+  }
   const scroll = el('div', { className: 'race-results-table' }, table);
+  if (augmentPanel) scroll.append(augmentPanel);
+  function setAugmentView(active) {
+    if (!switchView || (active && !augmentRows.length)) return;
+    if (active && !augmentList) {
+      augmentList = makeRaceResultAugmentList(root.ownerDocument, augmentRows);
+      augmentPanel.append(augmentList);
+    }
+    augmentPanel.hidden = !active;
+    dialog.toggleAttribute('data-augment-view', active);
+    table.hidden = active;
+    switchView.setAttribute('aria-expanded', String(active));
+    switchView.textContent = active ? '순위 보기' : '증강 조합 보기';
+    if (active) {
+      scroll.tabIndex = 0; // keyboard users can scroll the card list
+      scroll.setAttribute('aria-label', '차량별 증강 조합을 스크롤하여 보기');
+      scroll.setAttribute('role', 'region');
+    } else {
+      scroll.removeAttribute('tabindex');
+      scroll.removeAttribute('aria-label');
+      scroll.removeAttribute('role');
+    }
+    scroll.scrollTop = 0;
+  }
+  switchView?.addEventListener('click', () => setAugmentView(augmentPanel.hidden));
   scroll.dataset.scroll = '';
   const close = el('button', { id: 'race-results-close', type: 'button', textContent: '닫기' });
   const retry = el('button', { id: 'race-results-retry', type: 'button', textContent: '다시 경기' });
   const dialog = el('dialog', { id: 'race-results' },
-    el('header', {}, el('p', { className: 'race-results-course', textContent: '하버 링 · 결승' }), title, summary),
+    el('header', {}, el('p', { className: 'race-results-course', textContent: '하버 링 · 결승' }), switchView ? el('div', { className: 'race-results-heading' }, title, switchView) : title, summary),
     scroll, el('footer', {}, close, retry));
   dialog.setAttribute('aria-labelledby', title.id);
   dialog.setAttribute('aria-describedby', summary.id);
   dialog.dataset.scroll = '';
   root.append(dock, dialog);
-  const open = () => { if (!dialog.open) { dialog.showModal(); close.focus(); } };
+  const open = () => { if (!dialog.open) { setAugmentView(false); dialog.showModal(); close.focus(); } };
   trigger.addEventListener('click', open);
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
@@ -73,6 +113,10 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
         summary.textContent = mine ? `내 차 ${mine.rank}위 · ${mine.points}점 · 경기 합계 ${v.result.pointsTotal}점`
           : `완주 ${v.finished}/${v.total} · 모든 차가 완주하지 않아 점수를 부여하지 않았습니다.`;
         scroll.hidden = !v.result;
+        if (switchView) {
+          augmentRows = raceResultAugmentRows(v.result, player);
+          switchView.hidden = !augmentRows.length;
+        }
         if (v.result) {
           rows.replaceChildren(...v.result.entries.map(r => {
             const time = el('td', {}, el('span', { textContent: timeLabel(r.elapsedTime) }));

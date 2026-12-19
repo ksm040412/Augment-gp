@@ -53,7 +53,7 @@ async function checkRoute(query, size, is3d) {
     await dialog.waitFor({ timeout: 40000 });
     const stats = await page.evaluate(() => {
       const r = window.__finishFixture(), player = r.byId['car-0'];
-      const container = document.querySelector('#race-results'), controls = [...container.querySelectorAll('button')];
+      const container = document.querySelector('#race-results'), controls = [...container.querySelectorAll('button:not([hidden])')];
       const scroll = container.querySelector('.race-results-table');
       const box = container.getBoundingClientRect();
       const geom = { fits: box.left >= 0 && box.right <= innerWidth + 1 && box.top >= 0 && box.bottom <= innerHeight + 1,
@@ -66,9 +66,10 @@ async function checkRoute(query, size, is3d) {
     assert.equal(stats.wonLap, 10);
     assert.ok(stats.tick > stats.finishTick); // 플레이어 뒤에도 일반 물리가 몇 틱 더 돌았다.
     assert.ok(stats.frames > 2); // 한 프레임에서 다 돌리지 않았다.
-    assert.ok(stats.geom.fits && stats.geom.horizontal <= 1 && stats.geom.buttons.every(h => h >= 48));
+    assert.ok(stats.geom.fits && stats.geom.horizontal <= 1 && stats.geom.buttons.length === 2 && stats.geom.buttons.every(h => h >= 48), JSON.stringify(stats.geom));
     assert.deepEqual(points.map(Number), [10,8,6,5,4,3,2,1]);
     assert.equal(await dialog.locator('tbody tr').count(), 8);
+    assert.equal(await dialog.getByRole('button', {name:'증강 조합 보기'}).count(), 0);
     const first = (await read()).result;
     assert.equal(first.pointsTotal, 39);
     assert.deepEqual(first.entries.map(e => e.carId), stats.finalOrder);

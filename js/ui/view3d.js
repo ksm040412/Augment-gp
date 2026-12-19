@@ -15,13 +15,13 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
-import { streamSeed } from '../sim/rng.js';
+import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
 import { createRaceResumeCountdown } from './race-resume-countdown.js';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
-import { parseRaceSetup, raceGridSettings, racePaces, raceStyles, setupLine } from './race-setup.js';
+import { parseRaceSetup, raceGridSettings, raceCardSeed, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
 import { bindTapButton } from '../input/tap-button.js';
@@ -293,6 +293,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       drive: drive ? driveInfo() : null,
       raceResult: raceResults?.snapshot() ?? null,
       raceSelection: drive?.selection?.snapshot() ?? null,
+      opponentAugments: RACE && drive ? opponentAugmentReport(drive.race) : null,
       raceResume: drive?.selection ? preparation.snapshot() : null,
       perf: { options: { ...PERF }, recorder: perfRec ? { ...perfRec.result(), samples: perfRec.samples, started: perfRec.started, skipped: perfRec.skipped } : null },
     }),
@@ -846,10 +847,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   if (DRIVE) {
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
-      // Card scheduling alone uses this deterministic season/round stream. The
-      // existing race seed, AI RNG, pace and grid streams are untouched.
-      selectAugments: !AG07_PRACTICE, selectionSeed: streamSeed(RACE_GRID.seasonSeed,'race-card:'+RACE_SETUP.round),
-      lights:ag07Launch?.lights }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      // Match-local, replayable card root seed; the original AI race seed and grid do not change.
+      selectAugments: !AG07_PRACTICE,
+      selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
+      selectOpponentAugments: !!ag07Presentation && !AG07_PRACTICE, lights:ag07Launch?.lights }) : createDriveLoop(track, { carId: PLAYER_CAR });
     if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
@@ -872,7 +873,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
     if (RACE) {
-      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll });
+      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll,
+        showAugmentResults: !!ag07Presentation && !AG07_PRACTICE });
       minimap = createRaceMinimap(track, drive.race);
       rearSlot = el('div', { id: 'view3d-rear-mirror', hidden: true }, el('span', { textContent: '후방' }));
       rearSlot.setAttribute('role', 'img');

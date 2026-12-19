@@ -1,0 +1,64 @@
+// Nightly final-results presentation. Never read active effects, offer candidates,
+// selection RNG, or opponent state: use only IDs archived in the settled result.
+import { TRIAL_AUGMENTS } from '../sim/augment-catalog.js';
+import { teamOf } from '../sim/teams.js';
+import { AG06_RARITIES, makeAG06OwnedIcon } from './ag06-augments.js';
+
+const EMPTY = Object.freeze([]);
+
+export function raceResultAugmentRows(result, playerId) {
+  if (!Array.isArray(result?.entries)) return EMPTY;
+  const rows = result.entries.map(({ carId, rank, augments }) => {
+    const player = carId === playerId;
+    const seen = new Set();
+    const cards = [];
+    for (const id of Array.isArray(augments) ? augments : EMPTY) {
+      if (typeof id !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS, id) || seen.has(id)) continue;
+      const { name, tier } = TRIAL_AUGMENTS[id];
+      seen.add(id);
+      cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label }));
+    }
+    return Object.freeze({ carId, rank, player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards) });
+  });
+  return rows.some(row => !row.player && row.cards.length) ? Object.freeze(rows) : EMPTY;
+}
+
+export function makeRaceResultAugmentList(doc, rows) {
+  const el = (tag, className = '', value) => {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+  const list = el('ol', 'race-results-augment-list');
+  list.setAttribute('role', 'list');
+  list.setAttribute('aria-label', '완주 순위 순서로 본 차량별 증강 조합');
+  for (const { carId, rank, player, name, cards } of rows) {
+    const item = el('li', 'race-results-augment-car');
+    item.dataset.carId = carId;
+    if (player) item.classList.add('race-results-player');
+    const heading = el('h4', 'race-results-augment-team');
+    heading.append(el('span', 'race-results-augment-rank', rank + '위'), el('span', '', name));
+    item.append(heading);
+    if (cards.length) {
+      const chips = el('ul', 'race-results-augment-cards');
+      chips.setAttribute('role', 'list');
+      for (const card of cards) {
+        const chip = el('li', 'race-results-augment-chip');
+        chip.dataset.tier = card.tier;
+        chip.dataset.cardId = card.id;
+        const text = el('span', 'race-results-augment-label');
+        text.append(el('span', 'race-results-augment-tier', card.tierLabel), el('span', 'race-results-augment-name', card.name));
+        const icon = makeAG06OwnedIcon(doc, card);
+        icon.loading = 'lazy';
+        chip.append(icon, text);
+        chips.append(chip);
+      }
+      item.append(chips);
+    } else {
+      item.append(el('p', 'race-results-augment-empty', '기록된 증강 없음'));
+    }
+    list.append(item);
+  }
+  return list;
+}

@@ -24,12 +24,30 @@ function run(edit) {
 }
 const places = (out, label) => Number((out.match(new RegExp(`${label} 본문 참조 ID \\d+개 · (\\d+)곳`)) || [])[1]);
 
-test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 167 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
+test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 168 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run();
   assert.equal(r.code, 0, r.out);
   assert.equal(places(r.out, 'AUGMENTS.md'), 140);
-  assert.equal(places(r.out, 'SYNERGIES.md'), 167);
+  assert.equal(places(r.out, 'SYNERGIES.md'), 168);
   assert.equal(places(r.out, 'PRD.md'), 47);
+});
+
+// 과충전 조합에 쓰인 L05 외에도, 승인 3단계 충전값을 설명하는
+// 괄호의 L05를 일반 본문 참조로 센다 (과충전 설계 자체는 미구현).
+test('SYNERGIES 과충전 본문 주석의 L05도 실제 카드 참조다', { skip: !hasPython && 'python3 없음' }, () => {
+  const edit = (to) => (dir) => {
+    const p = join(dir, 'SYNERGIES.md');
+    const source = readFileSync(p, 'utf8');
+    const annotation = '3단계 L05 기준 120→96km/h';
+    assert.equal(source.split(annotation).length, 2);
+    writeFileSync(p, source.replace(annotation, to));
+  };
+  const omitted = run(edit('3단계 기준 120→96km/h'));
+  assert.equal(omitted.code, 0, omitted.out);
+  assert.equal(places(omitted.out, 'SYNERGIES.md'), 167);
+  const unknown = run(edit('3단계 L99는 기준 120→96km/h'));
+  assert.equal(unknown.code, 1, unknown.out);
+  assert.match(unknown.out, /SYNERGIES\.md: 카드 목록에 없는 ID \['L99'\]/);
 });
 
 test('조사가 붙은 없는 ID (L99은·R16을·C21과) 를 넣으면 실패로 잡는다', { skip: !hasPython && 'python3 없음' }, () => {

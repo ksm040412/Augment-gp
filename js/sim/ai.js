@@ -194,26 +194,52 @@ function racingRoute(track) {
 
 // 경로는 공유하고 제동 한계는 차량별로 역산한다. 두 바퀴로 결승선 너머까지 연결.
 // 차 수치가 달라지면 다시 계산한다. 매 틱에는 현재 구간과 바로 다음 구간만 읽는다.
+// Physics parameter objects may be recreated by conditional/timed cards. The
+// profile itself only depends on these four exact numeric inputs; engineAccel
+// and the remaining values still flow unmodified into each driver's decisions.
+// Set a hard LRU limit per built track and let discarded tracks be collected.
+const PROFILE_LIMIT = 96;
 const profiles = new WeakMap();
+export function racingProfileMetrics(track) {
+  const store = profiles.get(track);
+  return Object.freeze({ requests: store?.requests ?? 0, hits: store?.hits ?? 0,
+    builds: store?.builds ?? 0, evictions: store?.evictions ?? 0,
+    size: store?.items.size ?? 0, limit: PROFILE_LIMIT });
+}
 function racingProfile(track, P, cfg, pace) {
-  const route = racingRoute(track);
-  const { k, ds } = route;
-  let byParams = profiles.get(route);
-  if (!byParams) profiles.set(route, byParams = new WeakMap());
-  let last = byParams.get(P);
-  if (!last) byParams.set(P, last = new Map());
+  const { lane, k, ds } = racingRoute(track);
+  let store = profiles.get(track);
+  if (!store) profiles.set(track, store = { items: new Map(), requests: 0, hits: 0, builds: 0, evictions: 0 });
   const lateral = P.grip * cfg.cornerMargin;
   const brake = P.brakeDecel * (cfg.racingBrakeMargin ?? cfg.brakeMargin);
-  const prev = last.get(pace);
-  if (prev && prev.lateral === lateral && prev.brake === brake && prev.vmax === P.vmax) return prev;
-  const speed = k.map(c => Math.min(P.vmax, Math.sqrt(lateral / Math.max(c, 1e-6))) * pace);
+  const vmax = P.vmax;
+  // Number stringification round-trips exact finite IEEE-754 values; no
+  // rounding/bins. Non-finite custom diagnostics aren't admitted to the cache.
+  const key = Number.isFinite(lateral) && Number.isFinite(brake) &&
+    Number.isFinite(vmax) && Number.isFinite(pace) ? vmax+':'+lateral+':'+brake+':'+pace : null;
+  const prev = key===null ? null : store.items.get(key);
+  store.requests++;
+  if (prev) {
+    store.hits++;
+    store.items.delete(key);
+    store.items.set(key, prev);
+    return prev;
+  }
+  const speed = k.map(c => Math.min(vmax, Math.sqrt(lateral / Math.max(c, 1e-6))) * pace);
   const n = k.length;
   for (let j = 2 * n - 1; j >= 0; j--) {
     const i = j % n;
     speed[i] = Math.min(speed[i], Math.sqrt(speed[(i + 1) % n] ** 2 + 2 * brake * ds[i]));
   }
-  const profile = { lane: route.lane, speed, lateral, brake, vmax: P.vmax };
-  last.set(pace, profile);
+  const profile = { lane, speed };
+  store.builds++;
+  if (key!==null) {
+    if (store.items.size>=PROFILE_LIMIT) {
+      store.items.delete(store.items.keys().next().value);
+      store.evictions++;
+    }
+    store.items.set(key, profile);
+  }
   return profile;
 }
 

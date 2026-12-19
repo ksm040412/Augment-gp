@@ -140,7 +140,7 @@ test('[3D-2b] 주행 모드 화면 흐름: ?view=3d&drive=1 만 실제 주행, �
   const v = read('js/ui/view3d.js');
   assert.match(v, /const DRIVE = SCENE === 'harbor' && \(PARAMS\.get\('drive'\) === '1' \|\| RACE\)/); // 2-2c: &race=1 도 실제 주행(8대 경기)
   assert.match(v, /const RACE = SCENE === 'harbor' && PARAMS\.get\('race'\) === '1'/);
-  assert.match(v, /drive = RACE \? createRaceLoop\(track, \{ carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles\(\), order: RACE_GRID\.order,[\s\S]*?selectAugments: !AG07_PRACTICE, selectionSeed: streamSeed\(RACE_GRID\.seasonSeed,'race-card:'\+RACE_SETUP\.round\),\s*lights:ag07Launch\?\.lights \}\) : createDriveLoop\(track, \{ carId: PLAYER_CAR \}\)/); // ?view=3d&drive=1 은 그대로 단독 세션
+  assert.match(v, /drive = RACE \? createRaceLoop\(track, \{ carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles\(\), order: RACE_GRID\.order,[\s\S]*?selectAugments: !AG07_PRACTICE,\s*selectionSeed: raceCardSeed\(RACE_GRID\.seasonSeed,RACE_SETUP\.round,ag07Launch\?\.seed\),\s*selectOpponentAugments: !!ag07Presentation && !AG07_PRACTICE, lights:ag07Launch\?\.lights \}\) : createDriveLoop\(track, \{ carId: PLAYER_CAR \}\)/); // ?view=3d&drive=1 은 그대로 단독 세션
   assert.match(v, /const PLAYER_CAR = 'car-0'/);
   assert.match(read('js/main.js'), /'car-0'/);
   for (const name of ['createPointerTracker', 'createKeyState', 'combineInputs', 'applyAutoAccel', 'bindTouchButtons', 'bindKeyboard', 'bindSafetyClear', 'blockPageGestures']) assert.ok(v.includes(`${name}(`), name);
