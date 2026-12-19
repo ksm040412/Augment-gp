@@ -7,6 +7,8 @@ import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOff
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { TEAMS } from './teams.js';
 import { goTickOf } from './race.js';
+import {emergencySelectionView,transactEmergency,shouldEmergency} from './repair-trade.js';
+import {registerRepairBudget} from './repair-budget.js';
 const D_AT_GO=new Set(['L08','L09']);
 const FIRST_EFFECT_UNKNOWN=new Set(['C06','C09','C12','C16','R07','R08','R19','R21','R22']);
 
@@ -55,6 +57,17 @@ function acquire(runtime, race, vehicle, lap, rank) {
   if(!selected.ok){rejected(selected);return;}
   let {state,offer}=selected;
   const initial = offer.candidates;
+  let emergency=null;
+  const v=emergencySelectionView(race,state,carId);
+  if(shouldEmergency(v,{lap,totalLaps:race.laps,bestScore:Math.max(...initial.map(score))})){
+    const transaction=transactEmergency(race,state,{...request,offerId:offer.id});
+    if(transaction.ok){
+      // Service is a complete transaction, independent of subsequent card
+      // confirmation. A later rejected card grant cannot undo only its debit.
+      runtime.state=state=transaction.state;
+      emergency=transaction.receipt;
+    }
+  }
   let reroll=null;
   if(!initial.some(id=>score(id)>0)){
     // All three are equally least-preferred. Their random offer order is
@@ -79,7 +92,8 @@ function acquire(runtime, race, vehicle, lap, rank) {
       : D_AT_GO.has(cardId)&&race.tick===0 ? goTickOf(race.lights)+1 : race.tick+1;
   const receipt=Object.freeze({...selected.receipt, tick:race.tick, effectTick,
     rank, preferred, initialCandidates:initial, candidates:offer.candidates, reroll,
-    spentRerolls:selected.receipt.spentRerolls+(reroll?1:0)});
+    ...(emergency?{emergencyRepair:emergency,spentServiceRerolls:1}:{}),
+    spentRerolls:selected.receipt.spentRerolls+(reroll?1:0)+(emergency?1:0)});
   history.push(receipt);
   runtime.receipts.push(receipt);
 }
@@ -100,6 +114,7 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
   });
   const runtime={state,catalog:trialCatalog(stage4,catalog30),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
   sessions.set(race,runtime);
+  for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);
   for(const v of runtime.vehicles)acquire(runtime,race,v,1,race.byId[v.carId].slot);
 }
 
