@@ -1,6 +1,7 @@
 import { AG07_COURSES } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
 import { ag07CatalogRoute } from './ag07-catalog-route.js';
+import { carryRepairTrial } from './ag07-repair-route.js';
 import { buildTrack } from '../sim/track.js';
 
 const grid=document.querySelector('#ag07-course-grid');
@@ -46,6 +47,7 @@ function updateLinks(){
       const value=params.get(key);
       if(allowed.includes(value))q.set(key,value);
     }
+    if(!comparison)carryRepairTrial(params,q);
     const diff=menuOptions('difficulty');
     if(diff==='easy'||diff==='hard')q.set('diff',diff);
     a.href='./?'+q;

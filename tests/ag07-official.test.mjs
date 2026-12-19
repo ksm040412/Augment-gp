@@ -19,13 +19,14 @@ const plan=seed=>ag07LaunchPlan(new URLSearchParams('launchSeed='+seed));
 const clocked=lights=>createRaceLoop(harbor,{lights}).race;
 const sha=p=>createHash('sha256').update(read(p)).digest('hex');
 
-test('approved V10 and cockpit data are exact, apart from the additive evolution cue',()=>{
-  // Pin the approved engine and existing cues byte-for-byte. The new cue
-  // must be present once and is the only allowed difference in this module.
-  const extra=' evolution:[523.25,1046.5,.19,.06],';
-  const audio=read('js/ui/ag07-audio.js').toString('utf8').split(extra);
-  assert.equal(audio.length,2);
-  assert.equal(createHash('sha256').update(audio.join('')).digest('hex'),'0e7deea922833785f3494508b995cd3912a388531ea24d1ff7345abd10e48c7a');
+test('approved V10 and cockpit data are exact apart from two additive cues',()=>{
+  let audio=read('js/ui/ag07-audio.js').toString('utf8');
+  for(const cue of [' evolution:[523.25,1046.5,.19,.06],', ', repair:[391.995,587.33,.115,.053]']){
+    assert.equal(audio.split(cue).length,2);
+    audio=audio.replace(cue,'');
+  }
+  assert.equal(createHash('sha256').update(audio).digest('hex'),
+    '0e7deea922833785f3494508b995cd3912a388531ea24d1ff7345abd10e48c7a');
   assert.equal(sha('art/ag07/ag07-cockpit.bin'),'c78ba65aa3b9885cd0ad066186ebb716ddac33a482fc08f60c584df3b3b4a8aa');
   assert.equal(sha('art/ag07/ag07-cockpit.json'),'01e89785531b891a6f9b9590fc35f0855941fe386e16a6865eb295b7c8f2d349');
 });

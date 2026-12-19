@@ -3,6 +3,7 @@
 import { CATALOG30_AUGMENTS, STAGE4_AUGMENTS, trialCard } from '../sim/augment-catalog.js';
 import { evolutionPreview } from '../sim/evolution.js';
 import { evolutionDetails, evolutionLabel } from './ag07-evolution-view.js';
+import { mountRepairOffer, repairSelectionCss } from './ag07-repair-selection.js';
 import { art } from '../../trial-ui/art.js';
 
 const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
@@ -81,7 +82,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   host.id='race-augment-overlay';host.hidden=true;host.dataset.scroll='';
   const sh=host.attachShadow({mode:'open'});
   const style=document.createElement('style');
-  style.textContent=css+`
+  style.textContent=css+repairSelectionCss+`
     :host{position:fixed;inset:0;z-index:18;overflow:auto;color:var(--ink);font:500 16px/1.4 var(--font);letter-spacing:-.025em;background:transparent;user-select:none}
     :host([hidden]){display:none!important}
     .scene{background:transparent}
@@ -123,9 +124,16 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   const memo=e=>{if(pointer(e))lastPointer={x:e.clientX,y:e.clientY,end:performance.now()+210};};
   const echo=e=>pointer(e)&&lastPointer&&performance.now()<lastPointer.end&&Math.hypot(e.clientX-lastPointer.x,e.clientY-lastPointer.y)<=24;
   const hideDetails=(e)=>{
-    detailsOpen=false;el('details').hidden=true;el('app').inert=false;memo(e);
+    detailsOpen=false;repairUI?.clear();el('details').hidden=true;el('app').inert=false;memo(e);
     focusBeforeDetails?.focus({preventScroll:true});focusBeforeDetails=null;
   };
+  const repairUI=mountRepairOffer({node,button,controls:sh.querySelector('.controls'),nav:sh.querySelector('.nav'),
+    dialog:el('dialog'),isAvailable:e=>open&&ready&&!detailsOpen&&!echo(e),read:()=>selection.snapshot().emergencyRepair,
+    use:action=>selection.emergencyRepair(action),
+    openSheet(e){detailsOpen=true;memo(e);focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;},
+    closeSheet:hideDetails,repaint(){view=selection.snapshot();paintState();if(el('repair-offer').hidden)el('choices').querySelector('.card')?.focus({preventScroll:true});},
+    say:text=>{el('notice').textContent=text;}
+  });
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=trialCard(id),b=lines[id],card=el('choices').children[i].querySelector('.card');
     const evo=evolution?evolutionPreview(id,view.offer.lap):null, evoText=evolution?evolutionLabel(evo,true):'';
@@ -158,6 +166,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
       b.setAttribute('aria-label',(i+1)+'번 '+c.name+' · '+(lockText[off]??'리롤'));
     }
     el('detail').disabled=el('confirm').disabled=!c;
+    repairUI.refresh();
   }
   function show(v){
     view=v;offerId=v.offer?.id??null;selected=null;ready=true;lastRollAt=-Infinity;
@@ -215,7 +224,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   el('confirm').addEventListener('click',e=>{
     if(!open||!ready||detailsOpen||selected===null||echo(e))return;
     ready=false;
-    const x=confirm({offerId,cardId:view.offer.candidates[selected]});
+    const x=confirm({offerId,cardId:view.offer.candidates[selected],...(view.actionToken?{actionToken:view.actionToken}:{})});
     if(!x?.ok){ready=true;el('notice').textContent='장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
     memo(e);
     onTransition(e);
@@ -224,7 +233,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!open)return false;
     if(e.code==='Escape'){if(detailsOpen)hideDetails();return true;}
     if(e.code==='Tab'){
-      const base=detailsOpen?el('dialog'):el('app'),list=Array.from(base.querySelectorAll('button:not(:disabled)')),
+      const base=detailsOpen?el('dialog'):el('app'),list=Array.from(base.querySelectorAll('button:not(:disabled):not([hidden])')),
         first=list[0],last=list.at(-1),current=sh.activeElement;
       if(!first)return true;
       if(!list.includes(current)||(!e.shiftKey&&current===last)||(e.shiftKey&&current===first)){
