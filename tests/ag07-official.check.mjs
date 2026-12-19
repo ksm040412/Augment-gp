@@ -45,6 +45,7 @@ try{
    assert.equal(s.art,'ag07');
    assert.equal(s.ag07.course,course.id);
    assert.equal(s.ag07.practice,course.id!=='harbor-ring');
+   assert.equal(s.ag07.stage4,course.id==='harbor-ring'?true:undefined);
    assert.equal(s.ag07.sceneryReady,true);
    assert.equal(s.ag07.audio.enabled,false);
    assert.equal(s.track.length,reference.length);
@@ -119,6 +120,13 @@ try{
  console.log('native compact audio unlock, settings, suspend/resume, same clock stop, OFF and non-overlap passed');
  await mob.close();
  localRequests.clear();
+ const oldDeck=await open(p,'?view=3d&race=1&stage4=0&dpr=1&seasonSeed=2718&launchSeed=11');
+ assert.equal(oldDeck.ag07.stage4,undefined);
+ assert.equal(oldDeck.raceSelection.offer.candidates.length,3);
+ assert.ok(!oldDeck.raceSelection.offer.candidates.includes('C06'));
+ const explicitStage4=await open(p,'?view=3d&race=1&stage4=1&dpr=1&seasonSeed=2718&launchSeed=11');
+ assert.equal(explicitStage4.ag07.stage4,true);
+ assert.ok(explicitStage4.raceSelection.offer.candidates.includes('C06'));
  const classic=await open(p,'?view=3d&race=1&art=ag06&dpr=1');
  assert.equal(classic.art,'ag06');assert.equal(classic.ag07,undefined);assert.equal(classic.track.name,old['harbor-ring'].name);
  assert.ok(![...localRequests].some(x=>/ag07/.test(x)));

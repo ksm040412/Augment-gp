@@ -212,7 +212,7 @@ test('[2-2c] 파일 규칙: race-loop 는 sim 안 순수 계산, 장면은 경�
   const code = rl.replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /Math\.random|Date\.now|performance|window|document|requestAnimationFrame|THREE/);
   assert.doesNotMatch(rl, /결승선 전|출발 대기|hud3d|view3d|mock|perf3d/);
-  assert.deepEqual([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./ai.js', './clock.js', './drivers.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존 */);
+  assert.deepEqual([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존 */);
   const scene = read('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(scene, /race-loop|race\.js|stepRace|createAiDriver|raceStandings/);
   assert.match(scene, /if \(rivals && Array\.isArray\(mock\) && mock\.length\) throw/);

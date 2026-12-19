@@ -1,10 +1,11 @@
 // AG06-C: presentation only. Use the game's canonical per-car, race-local
 // detached augmentation view and successful official selection receipts.
 // None of this module grants effects, consumes RNG, or edits simulation.
-import { TRIAL_AUGMENTS } from '../sim/augment-catalog.js';
+import * as catalog from '../sim/augment-catalog.js';
 import { augmentationView } from '../sim/augment.js';
 import { TRIAL_SELECTION_LAPS } from '../sim/augment-selection.js';
 import { DT } from '../sim/params.js';
+import { ag07AugmentStatus, NO_AUGMENT_STATUS } from './ag07-augment-status.js';
 
 export const AG06_RARITIES=Object.freeze({
   // Retain the already approved silver/common, blue/rare, gold/legendary.
@@ -12,8 +13,17 @@ export const AG06_RARITIES=Object.freeze({
   rare:Object.freeze({label:'희귀',cuts:2}),
   legendary:Object.freeze({label:'전설',cuts:3}),
 });
-const toIcon=(id)=>new URL(`../../art/ag06/icons/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
-const ICONS=Object.freeze(Object.fromEntries(Object.keys(TRIAL_AUGMENTS).map(id=>[id,toIcon(id)])));
+const cardFor=id=>typeof id==='string'&&(catalog.trialCard?.(id)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
+const toIcon=id=>{
+  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':'ag07/stage4-icons';
+  return new URL(`../../art/${group}/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
+};
+const iconURLs=new Map();
+function knownIcon(id) {
+  if(!cardFor(id))return null;
+  if(!iconURLs.has(id))iconURLs.set(id,toIcon(id));
+  return iconURLs.get(id);
+}
 const EMPTY=Object.freeze([]);
 const receipts=new WeakMap(), seen=new WeakMap();
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
@@ -24,7 +34,7 @@ const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
 // If there is no matching receipt, never guess lap from slot, race length or s.
 export function recordAG06Receipt(drive,receipt) {
   const race=drive?.race, carId=drive?.carId;
-  const c=receipt && Object.hasOwn(TRIAL_AUGMENTS,receipt.cardId) ? TRIAL_AUGMENTS[receipt.cardId] : null;
+  const c=cardFor(receipt?.cardId);
   if(!race?.byId?.[carId]?.isPlayer||!c||receipt.carId!==carId||receipt.tier!==c.tier||
        !TRIAL_SELECTION_LAPS.includes(receipt.lap)||typeof receipt.offerId!=='string') return false;
   const view=drive.selection?.snapshot?.();
@@ -50,21 +60,24 @@ const triggers=Object.freeze({
   C03:'장착 후 상시',
   C04:'장착 후 상시',
   C05:'잔디에서 기본 효과 · 정상적으로 노면에 복귀하면 추가 발동',
+  C06:'해당 랩의 첫 정상 제동으로 100km/h 미만이 된 뒤 실제로 재가속하면',
   C07:'장착 후 상시',
   R01:'정상 추월이 공식 확정되면',
   R02:'현재 순위에 따라 · 선두에서는 보너스 없음',
   R03:'장착 후 이탈 없이 한 랩을 완료하면',
   R04:'8·9·10랩에 각각 발동',
+  R05:'장착한 랩부터 매 랩 첫 15초',
   R06:'같은 랩 바로 뒤 차량이 10m 이내면',
   L01:'장착 후 상시',
   L02:'같은 랩 바로 앞차가 20m 이내일 때 · 정상 추월 시 종료',
   L03:'첫 출발 전 최초 8번 칸에서 장착할 때 한 번',
+  L04:'장착한 랩부터 매 랩 첫 10초',
   L05:'지정 제동 구간에서 충전한 뒤 지정 코너 출구를 통과하면',
   L06:'장착 랩에 따른 가속 불이익 후 9·10랩에 보상',
   L07:'기본 보너스 · 벽 접촉 또는 이탈 시 그 랩의 가속 효과만 교체',
 });
 const timedIDs=new Set(['C02','C05','R01','L05']);
-const NO_STATE=Object.freeze({active:false,progressKind:null,progressValue:null,stateText:null,state:'idle'});
+const NO_STATE=NO_AUGMENT_STATUS;
 
 function status(card,row,tick,finished,sessionLap) {
   const p=row?.progress?.[0],e=card.effects[0];
@@ -97,13 +110,15 @@ function status(card,row,tick,finished,sessionLap) {
   }
   return NO_STATE;
 }
-function cardData(id,row,receipt,tick,finished,sessionLap) {
-  const card=TRIAL_AUGMENTS[id], rarity=AG06_RARITIES[card?.tier];
+function cardData(id,row,receipt,tick,finished,sessionLap,authoritative) {
+  const card=cardFor(id), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
   return Object.freeze({
     id, name:card.name, tier:card.tier, tierLabel:rarity.label, description:card.desc,
     acquiredLap:receipt && (finished||receipt.tick===row?.acquiredTick) ? receipt.lap : null,
-    trigger:triggers[id]??null, iconUrl:ICONS[id], ...status(card,row,tick,finished,sessionLap),
+    trigger:triggers[id]??null, iconUrl:knownIcon(id),
+    ...(authoritative?{authoritative:true,...ag07AugmentStatus(card,row,{finished})}
+      :status(card,row,tick,finished,sessionLap)),
   });
 }
 const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText].join(':')).join('|');
@@ -112,11 +127,13 @@ const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c
  * Same tick snapshot is shared across HUD/menu. Closed results may explicitly
  * request archived IDs, but never reuse active status. No fake/candidate cards.
  */
-export function readAG06Owned({drive,includeFinished=false}={}) {
+export function readAG06Owned({drive,includeFinished=false,authoritative=false}={}) {
   const race=drive?.race, carId=drive?.carId, owner=race?.byId?.[carId];
   if(!owner?.isPlayer||!Number.isSafeInteger(race.tick)||(!includeFinished&&owner.finished))return EMPTY;
   const history=receipts.get(race), revision=history?.version??0;
-  const old=seen.get(race);
+  let snapshots=seen.get(race);
+  if(!snapshots){snapshots=[null,null];seen.set(race,snapshots);}
+  const i=authoritative?1:0, old=snapshots[i];
   if(old&&old.carId===carId&&old.tick===race.tick&&old.revision===revision&&old.finished===owner.finished)
     return old.cards;
   const view=augmentationView(race,carId), picked=new Set(), cards=[];
@@ -124,12 +141,12 @@ export function readAG06Owned({drive,includeFinished=false}={}) {
   for(const row of rows){
     const id=row.id;
     if(picked.has(id)||cards.length>=4)continue;
-    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap);
+    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative);
     if(info){cards.push(info);picked.add(id);}
   }
   const sig=signature(cards);
   const result=!cards.length?EMPTY:old?.carId===carId&&old.key===sig?old.cards:Object.freeze(cards);
-  seen.set(race,{carId,tick:race.tick,revision,finished:owner.finished,key:sig,cards:result});
+  snapshots[i]={carId,tick:race.tick,revision,finished:owner.finished,key:sig,cards:result};
   return result;
 }
 const make=(doc,tag,className='',text)=>{
@@ -142,7 +159,8 @@ const data=(n,k,v)=>{if(v==null){if(n.dataset[k]!==undefined)delete n.dataset[k]
 export function makeAG06OwnedIcon(doc,card) {
   const img=make(doc,'img','ag06-owned-icon');
   img.alt=''; img.decoding='async'; img.draggable=false;
-  if(card?.id&&Object.hasOwn(ICONS,card.id))img.src=ICONS[card.id];
+  const icon=knownIcon(card?.id);
+  if(icon)img.src=icon;
   return img;
 }
 function badge(doc,card,as='span') {
@@ -165,6 +183,11 @@ function paintProgress(item,card,aria=false) {
   data(item.host,'state',card.state);
   data(item.root,'kind',card.progressKind);
   show(item.root,card.progressValue!==null);
+  if(aria&&card.authoritative&&item.status!==card.stateText){
+    item.status=card.stateText;
+    if(item.status)item.root.setAttribute('aria-valuetext',item.status);
+    else item.root.removeAttribute('aria-valuetext');
+  }
   if(card.progressValue!==null&&item.value!==card.progressValue){
     item.value=card.progressValue;
     item.fill.style.transform=`scaleX(${card.progressValue/100})`;
@@ -183,12 +206,18 @@ export function createAG06OwnedHud(host) {
       for(let i=0;i<4;i++){
         const card=cards[i];let item=slots[i];
         if(!card){if(item){item.host.remove();slots[i]=null;}continue;}
-        if(!item||item.id!==card.id){
+        if(!item||item.id!==card.id||item.authoritative!==!!card.authoritative){
           const n=badge(doc,card,'li'), prog=progress(doc,n);
+          if(card.authoritative){
+            const signal=make(doc,'span','ag07-owned-signal');
+            signal.setAttribute('aria-hidden','true');prog.root.setAttribute('aria-hidden','true');
+            n.append(signal);
+          }
           n.dataset.cardId=card.id;n.classList.add('ag06-owned-enter');
           if(item)item.host.replaceWith(n);else root.append(n);
-          item=slots[i]={id:card.id,host:n,...prog,value:null,label:null};
+          item=slots[i]={id:card.id,authoritative:!!card.authoritative,host:n,...prog,value:null,label:null};
         }
+        data(item.host,'ag07Effect',card.authoritative?'committed':null);
         const label=`${card.name} · ${card.tierLabel}${card.stateText?` · ${card.stateText}`:''}`;
         if(item.label!==label){
           item.label=label;item.host.setAttribute('aria-label',label);

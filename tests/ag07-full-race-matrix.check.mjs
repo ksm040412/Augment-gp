@@ -9,7 +9,7 @@ import { startServer, BASE } from '../tools/serve.mjs';
 import {
   CANONICAL_IDS, MATRIX_SCENARIOS, inspectInventory, chooseReplayCard, pickerQuery,
 } from '../tools/verify-ag07-races.mjs';
-import { TRIAL_AUGMENTS } from '../js/sim/augment-catalog.js';
+import { STAGE4_AUGMENTS } from '../js/sim/augment-catalog.js';
 import { ag07LaunchPlan } from '../js/ui/ag07-launch.js';
 
 const raw=process.argv.slice(2);
@@ -160,7 +160,7 @@ async function installHarness(p){
 }
 
 async function confirmVisibleCard(p,offer,receiptCount){
-  const cardId=chooseReplayCard(offer);
+  const cardId=chooseReplayCard(offer,STAGE4_AUGMENTS);
   const ui=p.locator('#race-augment-overlay');
   if(offer.lap>1)await p.evaluate(()=>window.__agp3d.setFrameStep(250));
   await ui.locator('.card[data-card-id="'+cardId+'"]').tap();
@@ -188,6 +188,7 @@ async function verifyRace(course, unseededPickerHref){
     assert.equal(start.art,'ag07');
     assert.equal(start.ag07.course,course.id);
     assert.equal(start.ag07.practice,course.isPractice);
+    assert.equal(start.ag07.stage4,course.isPractice?undefined:true);
     assert.equal(start.ag07.sceneryReady,true);
     assert.equal(start.track.length,course.length);
     assert.equal(start.track.name,course.ko);
@@ -253,7 +254,12 @@ async function verifyRace(course, unseededPickerHref){
       for(const entry of result.entries.filter(r=>r.carId!=='car-0')){
         const history=s.opponentAugments.cars[entry.carId].history;
         assert.deepEqual(history.map(x=>x.lap),milestones);
-        assert.ok(history.every(x=>x.tier===TRIAL_AUGMENTS[x.cardId].tier&&x.effectTick===x.tick+1));
+        for(const x of history){
+          assert.equal(x.tier,STAGE4_AUGMENTS[x.cardId]?.tier);
+          const lapStart=x.cardId==='R05'||x.cardId==='L04';
+          const expectedEffect=x.cardId==='C06'?null:lapStart&&x.lap===1?start.ag07.launch.goTick+1:x.tick+1;
+          assert.equal(x.effectTick,expectedEffect,x.cardId+' lap '+x.lap);
+        }
         assert.deepEqual(history.map(x=>x.cardId),entry.augments);
       }
       await dialog.getByRole('button',{name:'증강 조합 보기'}).tap();

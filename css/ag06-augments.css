@@ -40,3 +40,19 @@
 .ag06-owned-full-card>.ag06-owned-progress{margin-top:4px;height:3px}
 .ag06-owned-empty{margin:5px 0;color:#c0d2e3}
 @media(max-width:470px){.ag06-owned-details{grid-template-columns:1fr}}
+
+/* 4-1b: draw on the existing AG07 badge. No new layout, hit area, animation
+   or viewport overlay (including the 25px high compact cockpit badges). */
+.ag07-owned-signal{display:none}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=active]{
+  background:linear-gradient(135deg,#e8ffff 0%,var(--aug06-accent) 77%);
+}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=active]::before{inset:2px;background:#17353f}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=active]::after{inset:3px}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=active]>.ag07-owned-signal{
+  position:absolute;right:10%;top:9%;width:clamp(4px,15%,7px);height:clamp(4px,15%,7px);
+  display:block;background:#e8ffff;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;
+}
+.ag06-owned-cards>[data-ag07-effect=committed]>.ag06-owned-progress{background:#233e4b}
+.ag06-owned-cards>[data-ag07-effect=committed]>.ag06-owned-progress[data-kind=timer]>.ag06-owned-fill{background:#e8ffff}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=ready]::before{background:#124a4a}

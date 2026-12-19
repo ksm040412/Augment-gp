@@ -1,0 +1,47 @@
+// AG07 4-1b: translate detached, committed simulator values, never project a
+// condition ourselves or tick a second clock. Unknown presentation is idle.
+import { DT } from '../sim/params.js';
+
+export const NO_AUGMENT_STATUS=Object.freeze({
+  active:false,state:'idle',stateText:null,progressKind:null,progressValue:null,
+});
+const bound=(v,hi)=>Math.max(0,Math.min(v,hi));
+const stepsAt=(row,i)=>row?.progress?.[i];
+
+export function ag07AugmentStatus(card,row,{finished=false}={}) {
+  if(finished||!Array.isArray(row?.progress)||!Array.isArray(card?.effects))return NO_AUGMENT_STATUS;
+  let timer=null, active=false;
+  for(const [i] of card.effects.entries()){
+    const p=row.progress[i];
+    if(p?.active!==true)continue; // no timer-only guesses, including pre-GO and queued
+    active=true;
+    if(Number.isSafeInteger(p.durationTicks)&&p.durationTicks>0&&Number.isSafeInteger(p.remainingTicks)&&
+      p.remainingTicks>=0&&p.remainingTicks<=p.durationTicks&&(!timer||p.remainingTicks>timer.remainingTicks))timer=p;
+  }
+  if(active){
+    const secs=timer?Math.ceil(timer.remainingTicks*DT):0;
+    return {active:true,state:'active',stateText:secs?`발동 중 · ${secs}초 남음`:'발동 중',
+      progressKind:timer?'timer':null,progressValue:timer?Math.ceil(100*timer.remainingTicks/timer.durationTicks):null};
+  }
+  if(card.id==='L05'){
+    const idx=card.effects.findIndex(e=>e.mechanic==='power-bank');
+    const p=stepsAt(row,idx), required=card.effects[idx]?.chargeMps;
+    if(p?.queued===true)return NO_AUGMENT_STATUS; // a spent charge is not shown as a new charging action
+    if(Number.isFinite(required)&&required>0&&Number.isFinite(p?.chargeMps)&&p.chargeMps>=0&&typeof p.armed==='boolean'){
+      const need=Math.round(required*3.6), kmh=p.armed?need:Math.min(need-1,Math.floor(bound(p.chargeMps,required)*3.6));
+      return {active:false,state:p.armed?'ready':'charging',
+        stateText:p.armed?'충전 완료 · 지정 출구 대기':`충전 ${kmh} / ${need} km/h`,progressKind:'charge',
+        progressValue:p.armed?100:Math.min(99,Math.floor(100*bound(p.chargeMps,required)/required))};
+    }
+  }
+  if(card.id==='R03'){
+    const idx=card.effects.findIndex(e=>e.mechanic==='clean-lap');
+    const p=stepsAt(row,idx), max=card.effects[idx]?.maxSteps;
+    if(Number.isSafeInteger(max)&&max>0&&Number.isSafeInteger(p?.steps)&&p.steps>=0){
+      const n=bound(p.steps,max);
+      return {active:false,state:n===max?'grown':'growth',stateText:`클린 랩 ${n} / ${max}`,
+        progressKind:'growth',progressValue:Math.round(100*n/max)};
+    }
+  }
+  return NO_AUGMENT_STATUS;
+}

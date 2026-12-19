@@ -39,3 +39,10 @@ test('all seventeen cards have a known written rarity and bundled AG06 icon', ()
   }
   assert.equal(Object.keys(TRIAL_AUGMENTS).length, 17);
 });
+
+test('settled Stage 4 combinations recognize only recorded catalog IDs, including the three new cards', () => {
+  const final = result(entry('car-1', 1, ['L04', 'C06', 'R05', 'C06', 'R23', 'constructor']));
+  assert.deepEqual(raceResultAugmentRows(final, 'car-0'), []);
+  const [row] = raceResultAugmentRows(final, 'car-0', true);
+  assert.deepEqual(row.cards.map(({id, tier}) => [id, tier]), [['L04','legendary'], ['C06','common'], ['R05','rare']]);
+});

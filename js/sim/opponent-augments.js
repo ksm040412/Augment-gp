@@ -1,8 +1,8 @@
 // Stage 3-4: trusted, race-local AI selection without a screen or a pause.
 // Each vehicle uses the existing 3-2 offer transaction. Only the tie draw
 // has a new stream; grid, driver RNG and the human's offers are untouched.
-import { grantTrialAugment } from './augment.js';
-import { TRIAL_AUGMENTS } from './augment-catalog.js';
+import { augmentationView, grantTrialAugment, isStage4Race } from './augment.js';
+import { trialCatalog } from './augment-catalog.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer } from './augment-selection.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { TEAMS } from './teams.js';
@@ -17,8 +17,8 @@ export const TRIAL_AI_TEAM_TAGS = Object.freeze({
 });
 const SLOT_LAPS = [1, 3, 5, 7];
 
-function matchScore(id, preferred, heldTags) {
-  const tags = TRIAL_AUGMENTS[id].tags;
+function matchScore(catalog,id, preferred, heldTags) {
+  const tags = catalog[id].tags;
   return (tags.includes(preferred) ? 2 : 0) + (tags.some(tag => heldTags.has(tag)) ? 1 : 0);
 }
 
@@ -39,8 +39,9 @@ function acquire(runtime, race, vehicle, lap, rank) {
     order: race.cars.map(c=>c.id),
   };
   const request = { raceId: runtime.state.raceId, carId, lap, context };
-  const heldTags = new Set(runtime.state.cars[carId].owned.flatMap(id=>TRIAL_AUGMENTS[id].tags));
-  const score = id=>matchScore(id,preferred,heldTags);
+  const {catalog}=runtime;
+  const heldTags = new Set(runtime.state.cars[carId].owned.flatMap(id=>catalog[id].tags));
+  const score = id=>matchScore(catalog,id,preferred,heldTags);
   // Never fill an official shortage with fake or mixed-tier candidates.
   const rejected = result=>{
     vehicle.failed=true;
@@ -69,7 +70,10 @@ function acquire(runtime, race, vehicle, lap, rank) {
   if(!grantTrialAugment(race,carId,cardId)){rejected({error:'grant-rejected'});return;}
   runtime.state=selected.state;
   choose.state=random.state;
-  const receipt=Object.freeze({...selected.receipt, tick:race.tick, effectTick:race.tick+1,
+  const effectTick=cardId==='R05'||cardId==='L04'
+    ? augmentationView(race,carId).cards.find(c=>c.id===cardId).progress[0].startsAt
+    : cardId==='C06'?null:race.tick+1; // C06 awaits a physical event.
+  const receipt=Object.freeze({...selected.receipt, tick:race.tick, effectTick,
     rank, preferred, initialCandidates:initial, candidates:offer.candidates, reroll,
     spentRerolls:selected.receipt.spentRerolls+(reroll?1:0)});
   history.push(receipt);
@@ -82,14 +86,15 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
     throw new RangeError('Opponent augments require the initial 8-car lit grid');
   }
   const ids = race.cars.map(c=>c.id);
-  const state = createTrialSelection({seed,raceId,carIds:ids});
+  const stage4=isStage4Race(race);
+  const state = createTrialSelection({seed,raceId,carIds:ids,stage4});
   const vehicles = [...race.cars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).filter(c=>!c.isPlayer).map(c=>{
     const team=TEAMS.find(t=>t.carId===c.id);
     return {carId:c.id,preferred:team ? preferences[team.id]??null : null,
       choose:createRng(streamSeed(seed,'ai-augment-policy-v1:'+c.id)), history:[], failed:false,
       beforeLap:0,beforeTimes:0,beforeRecoveries:0};
   });
-  const runtime={state,tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
+  const runtime={state,catalog:trialCatalog(stage4),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
   sessions.set(race,runtime);
   for(const v of runtime.vehicles)acquire(runtime,race,v,1,race.byId[v.carId].slot);
 }

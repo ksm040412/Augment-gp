@@ -1,7 +1,7 @@
 // Player-only integration of the canonical 3-2 transaction into one actual race.
 // Only the caller's committed race step may open an in-flight selection.
 import { PLAYER_ID, raceStandings } from './race.js';
-import { grantTrialAugment, grantTrialGridContract } from './augment.js';
+import { grantTrialAugment, grantTrialGridContract, isStage4Race } from './augment.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView } from './augment-selection.js';
 
 let lifecycle = 0;
@@ -9,7 +9,7 @@ export function createRaceSelection(race,seed=race.seed) {
   const originalOrder = Object.freeze(race.cars.map(c=>c.id));
   const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
   const entry = race.byId[scope.carId];
-  let state=createTrialSelection({raceId:scope.raceId,seed});
+  let state=createTrialSelection({raceId:scope.raceId,seed,stage4:isStage4Race(race)});
   let selectionError=null, stopTick=null;
   const context=()=>({track:race.track,preStart:race.tick===0&&!!race.lights,
     initialOrder:originalOrder,order:race.cars.map(c=>c.id)});
