@@ -1,6 +1,6 @@
 // 2D·3D 경기 결과를 같은 모양과 같은 점수 기록으로 표시한다.
 import { createRaceFinish } from '../sim/race-results.js';
-import { isStage4Race } from '../sim/augment.js';
+import { isCatalog30Race, isStage4Race } from '../sim/augment.js';
 import { teamOf } from '../sim/teams.js';
 import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
 
@@ -117,12 +117,17 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           : `완주 ${v.finished}/${v.total} · 모든 차가 완주하지 않아 점수를 부여하지 않았습니다.`;
         scroll.hidden = !v.result;
         if (switchView) {
-          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race));
+          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race));
           switchView.hidden = !augmentRows.length;
         }
         if (v.result) {
           rows.replaceChildren(...v.result.entries.map(r => {
-            const time = el('td', {}, el('span', { textContent: timeLabel(r.elapsedTime) }));
+            const time = el('td', {}, el('span', { textContent: timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
+            if (r.sportingReview){
+              const penalty=r.sportingReview.seconds;
+              time.append(el('small',{className:'race-results-penalty',textContent:penalty?
+                `주행 기록 ${timeLabel(r.elapsedTime)} · 추돌 페널티 +${penalty}초`:'위험 추돌 경고 · 시간 가산 없음'}));
+            }
             if (Number.isFinite(r.bestLap)) time.append(el('small', { textContent: `최고 랩 ${timeLabel(r.bestLap)}` }));
             const tr = el('tr', {}, el('th', { scope: 'row', textContent: String(r.rank) }),
               el('td', { textContent: r.carId === player ? '내 차' : teamOf(r.carId)?.name ?? r.carId }),

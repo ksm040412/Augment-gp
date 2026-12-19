@@ -73,6 +73,7 @@ async function verifyPicker(){
       assert.equal(normal[i].label,c.ko+' 경기 열기');
       assert.equal(normal[i].href,'./?'+pickerQuery(c.id));
     }
+    await p.locator('input[name=camera][value=tcam]').check();
     await p.locator('input[name=camera][value=cockpit]').check();
     await p.locator('input[name=difficulty][value=hard]').check();
     const alternate=await readLinks();

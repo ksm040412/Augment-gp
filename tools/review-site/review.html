@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Augment GP · 주행 개선 검토</title>
+<style>
+:root{color-scheme:dark;background:#09121c;color:#edf7f8;font:16px/1.55 system-ui,sans-serif;--teal:#61f1d5}
+*{box-sizing:border-box}body{margin:0}main{width:min(850px,100%);padding:30px clamp(20px,5vw,54px);margin:auto}
+header{padding:10px 0 20px;border-bottom:1px solid #2c4051}h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.045em;margin:4px 0}h2{font-size:20px;margin:28px 0 12px}p{color:#b6cad6;margin:8px 0}
+.kicker{color:var(--teal);font-weight:750;letter-spacing:.08em}a{color:#effbfc;text-decoration:none;display:inline-flex;align-items:center;min-height:46px;border:1px solid #426578;padding:8px 14px;border-radius:10px;background:#172d3e;font-weight:680}
+a:hover,a:focus-visible{border-color:var(--teal);outline-offset:3px}a.primary{color:#061916;background:#66f4d9;border-color:#66f4d9}
+.row{display:flex;gap:10px;flex-wrap:wrap}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;list-style:none;padding:0}
+.courses a{width:100%;justify-content:center;text-align:center}footer{margin-top:26px;border-top:1px solid #2c4051;padding-top:13px}
+</style>
+<main>
+<header><div class="kicker">AUGMENT GP</div><h1>주행 개선 검토판</h1>
+<p>공식 게임과 분리된 8대·10랩 경기예요. 휴대폰과 iPad는 가로로 돌려서 시작하세요.</p></header>
+<h2>하버 링에서 시작</h2>
+<div class="row"><a class="primary" href="./?view=3d&amp;race=1&amp;catalog=30">확장 증강 경기 시작</a>
+<a href="./?view=3d&amp;race=1&amp;cam=tcam&amp;rear=0&amp;sound=0">20종 · T-Cam · 후방/소리 끔</a></div>
+<p>처음 들어가면 콕핏과 후방 카메라가 기본입니다. 소리는 브라우저가 허용하는 첫 조작 뒤 시작합니다.</p>
+<h2>다른 서킷에서 증강 확인</h2>
+<ul class="courses">
+<li><a href="./?view=3d&amp;race=1&amp;track=aero-field&amp;catalog=30">에어로 필드</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=ridge-park&amp;catalog=30">리지 파크</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=copper-works&amp;catalog=30">코퍼 웍스</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=salt-run&amp;catalog=30">솔트 런</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=crescent-bay&amp;catalog=30">크레센트 베이</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=red-quarry&amp;catalog=30">레드 쿼리</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=lumen-city&amp;catalog=30">루멘 시티</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=glass-gate&amp;catalog=30">글라스 게이트</a></li>
+<li><a href="./?view=3d&amp;race=1&amp;track=meridian-gp&amp;catalog=30">메리디언 GP</a></li>
+</ul>
+<p>파워 뱅크(L05)는 승인된 제동·탈출 구간이 있는 하버 링에서만 나옵니다.</p>
+<h2>추돌 경기 페널티 비교</h2>
+<div class="row"><a href="./?view=3d&amp;race=1&amp;catalog=30&amp;stewards=trial">하버 링 · 시간 페널티 검토</a>
+<a href="./?view=3d&amp;race=1&amp;catalog=30">같은 규칙 · 페널티 없음</a></div>
+<p>충돌로 차가 움직이는 방식은 그대로입니다. 피할 기회가 있었음이 뚜렷한 강한 후방 추돌, 또는 별개 추돌을 반복한 경우만 결승 기록에 시간을 더하는 검토안입니다.</p>
+<h2>발동을 바로 확인하기</h2>
+<div class="row"><a href="./?view=3d&amp;race=1&amp;seasonSeed=2718&amp;round=1&amp;diff=normal&amp;launchSeed=5">R05 집중 주행 · 출발 발동</a>
+<a href="./?view=3d&amp;race=1&amp;seasonSeed=2718&amp;round=1&amp;diff=normal&amp;launchSeed=6">L04 한계 돌파 · 출발 발동</a>
+<a href="./?view=3d&amp;race=1&amp;seasonSeed=2718&amp;round=1&amp;diff=normal&amp;launchSeed=5&amp;feedback=0">R05 · 새 알림 끄고 비교</a>
+<a href="./?view=3d&amp;race=1&amp;catalog=30&amp;seasonSeed=2718&amp;round=1&amp;diff=normal&amp;launchSeed=6">신규 L09 시간 대출</a></div>
+<p>첫 카드에서 해당 카드를 장착하세요. 출발 신호 뒤 발동 안내, 보유 칸과 남은 시간을 볼 수 있어요. 시간 대출은 30초 강화 뒤 15초 불이익이 이어져요.</p>
+<footer><p>시즌·진화·시너지는 이번 변경에 포함되지 않습니다.</p></footer>
+</main>
+</html>

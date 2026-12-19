@@ -56,3 +56,50 @@
 .ag06-owned-cards>[data-ag07-effect=committed]>.ag06-owned-progress{background:#233e4b}
 .ag06-owned-cards>[data-ag07-effect=committed]>.ag06-owned-progress[data-kind=timer]>.ag06-owned-fill{background:#e8ffff}
 .ag06-owned-cards>[data-ag07-effect=committed][data-state=ready]::before{background:#124a4a}
+
+/* A single bounded notice column in the upper HUD/sky band; no pointer surface,
+   world effects, or extra render pass. Exact corners remain free at small widths. */
+#view3d.ag06 .ag07-augment-notice{
+  position:fixed;z-index:4;pointer-events:none;user-select:none;
+  top:calc(var(--ag06-top) + 3px);left:var(--ag06-center);transform:translateX(-50%);
+  width:min(250px,max(46px,calc(100vw - var(--ag06-left) - var(--ag06-right) - var(--ag06-time-w) * 2 - 16px)));
+  margin:0;padding:0;display:grid;gap:2px;overflow:hidden;
+}
+#view3d.ag06 .ag07-augment-notice[hidden]{display:none}
+.ag07-augment-notice p{
+  --notice-accent:#c7e0ec;
+  background:#0c1b27f2;color:#ebf6fc;border-inline-start:2px solid var(--notice-accent);
+  border-radius:3px;padding:3px 5px;margin:0;min-width:0;
+  display:flex;gap:4px;align-items:baseline;white-space:nowrap;
+  font:640 9px/1.22 system-ui,-apple-system,sans-serif;
+}
+.ag07-augment-notice p[data-tier=rare]{--notice-accent:#72bdff}
+.ag07-augment-notice p[data-tier=legendary]{--notice-accent:#ffe098}
+.ag07-augment-notice small{font-size:8px;color:var(--notice-accent)}
+.ag07-augment-notice strong,.ag07-augment-notice small{flex:none}
+.ag07-augment-notice span{flex:1;text-overflow:ellipsis;overflow:hidden}
+.ag07-augment-notice p[data-effect=charge] span{color:#83fdee}
+.ag07-augment-notice[data-animation="0"]{animation:ag07-aug-notice-a 1.05s ease-out both}
+.ag07-augment-notice[data-animation="1"]{animation:ag07-aug-notice-b 1.05s ease-out both}
+@keyframes ag07-aug-notice-a{0%,100%{opacity:0}11%,85%{opacity:1}}
+@keyframes ag07-aug-notice-b{0%,100%{opacity:0}11%,85%{opacity:1}}
+@media(max-width:620px){
+  .ag07-augment-notice p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 4px}
+  .ag07-augment-notice strong{overflow:hidden;text-overflow:ellipsis}
+  .ag07-augment-notice span{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){
+  .ag07-augment-notice[data-animation]{animation:none}
+}
+.ag07-owned-seconds{
+  position:absolute;top:0;right:0;pointer-events:none;font:800 8px/1.15 system-ui,sans-serif;
+  background:#0a1726;color:#fff;padding:2px;border-radius:0 0 0 3px;font-variant-numeric:tabular-nums;
+}
+.ag07-owned-seconds[hidden]{display:none}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=active] .ag06-owned-icon{
+  filter:brightness(1.33) drop-shadow(0 0 1px var(--aug06-pale));
+}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=penalty]::before{background:#452a2b}
+.ag06-owned-cards>[data-ag07-effect=committed][data-state=passive]>.ag07-owned-signal{
+  display:block;position:absolute;top:14%;left:15%;width:6px;height:2px;background:#b6cad9;pointer-events:none;
+}

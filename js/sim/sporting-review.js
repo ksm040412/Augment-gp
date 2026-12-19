@@ -1,0 +1,101 @@
+// Optional race steward. A separate ledger observes committed collision events;
+// it never changes a vehicle, input, AI decision, or physical finish time.
+import { CONTACT } from './contact.js';
+import { deltaS } from './track.js';
+
+export const REVIEW_TRIAL = Object.freeze({
+  minClosing: 9, minSpeed: 24, lookTime:1.4, reactionTime:.28,
+  evidenceTicks:12, strongTicks:18, strongClosing:18, chainTicks:12, suddenTicks:42,
+  separationTicks:120, repeatTicks:3600, firstSeconds:1, chargeSeconds:2, maxSeconds:6,
+});
+const active = new WeakMap();
+const pairKey=(rear,lead)=>rear+':'+lead;
+const eligible=c=>!c.finished&&!c.ghost&&!c.spin.active&&c.session.started&&c.session.surface==='asphalt';
+
+export function enableSportingReview(race, options=REVIEW_TRIAL){
+  if(!race||!race.contacts||race.tick!==0||active.has(race))return false;
+  const config={...REVIEW_TRIAL,...options};
+  if(![config.firstSeconds,config.chargeSeconds].every(x=>Number.isFinite(x)&&x>=0&&x<=config.maxSeconds))
+    throw new RangeError('Invalid experimental sporting time');
+  active.set(race,{config,threats:new Map(),lastHit:new Map(),byCar:new Map()});
+  return true;
+}
+export function sportingReviewOf(race,carId){
+  const row=active.get(race)?.byCar.get(carId);
+  return row?Object.freeze({seconds:row.seconds,decisions:Object.freeze([...row.decisions])}):null;
+}
+function geometry(r,b){
+  const dx=b.x-r.x,dy=b.y-r.y;
+  return {forward:dx*r.hx+dy*r.hy,lateral:Math.abs(-dx*r.hy+dy*r.hx),alignment:r.hx*b.hx+r.hy*b.hy,
+    closing:(r.vx-b.vx)*r.hx+(r.vy-b.vy)*r.hy};
+}
+function pairGeometry(track,r,b){
+  if(!r.ok||!b.ok||r.lap!==b.lap)return null;
+  const sample=geometry(r,b),ds=deltaS(track,r.s,b.s);
+  if(ds<=0||ds>65||sample.forward<3.5||sample.forward>65||sample.lateral>1.12||sample.alignment<.93)return null;
+  return sample;
+}
+
+export function observeSportingStep(race,tick,frames,augment,locked){
+  const st=active.get(race);
+  if(!st||locked)return null;
+  const {config:q}=st;
+  const cars=race.cars.map((e,i)=>{
+    const s=e.session,v=s.car;
+    const f=frames[i]?.kind==='hold'?s.held:frames[i];
+    const hx=Math.cos(v.heading),hy=Math.sin(v.heading);
+    return {id:e.id,x:v.x,y:v.y,hx,hy,vx:v.vx,vy:v.vy,s:s.s,lap:s.lap,
+      speed:v.vx*hx+v.vy*hy,brake:f?.brake??0,throttle:f?.throttle??0,
+      decel:(augment?.rows[i]?.params??s.params).brakeDecel,lastContact:e.contact.last?.tick,
+      touching:e.contact.active.length>0,ok:eligible(e)&&!f?.recover};
+  });
+  const proof=new Map(), next=new Map();
+  for(const r of cars)for(const b of cars){
+    if(r===b)continue;
+    const g=pairGeometry(race.track,r,b); if(!g)continue;
+    const key=pairKey(r.id,b.id), last=st.threats.get(key);
+    const space=g.forward-CONTACT.length;
+    const sudden = b.brake>=.75&&g.closing<5&&space<16 ? tick+q.suddenTicks : (last?.sudden??0);
+    const pressing=r.throttle>=.65&&r.brake<=.02&&!r.touching&&!b.touching;
+    const risk=pressing&&r.speed>=q.minSpeed&&b.speed>3&&g.closing>=6&&space>=-.6&&space/g.closing<=q.lookTime;
+    if(!risk&&sudden<=tick)continue;
+    const adequate=last?.count>0&&last.adequate||
+      (risk&&space>g.closing*q.reactionTime+(g.closing**2)/(2*r.decel*.85)+1);
+    const count=risk&&sudden<=tick?(last?.count??0)+1:0;
+    const p={count,adequate,sudden};
+    next.set(key,p);
+    if(count>=q.evidenceTicks&&adequate)proof.set(key,{...g,count});
+  }
+  st.threats=next;
+  return {st,cars:new Map(cars.map(c=>[c.id,c])),proof,offset:race.contact.log.length};
+}
+
+export function settleSportingStep(race,tick,witness){
+  if(!witness)return;
+  const {st,cars,proof,offset}=witness, q=st.config;
+  const starts=race.contact.log.slice(offset).filter(e=>e.type==='start'&&e.tick===tick);
+  for(const h of starts){
+    if(h.soft||!(h.impulse>0))continue;
+    const a=cars.get(h.a),b=cars.get(h.b);
+    if(!a||!b||!eligible(race.byId[a.id])||!eligible(race.byId[b.id]))continue;
+    const aRear=proof.has(pairKey(a.id,b.id)),bRear=proof.has(pairKey(b.id,a.id));
+    if(aRear===bRear)continue; // zero or ambiguous
+    const rear=aRear?a:b,lead=aRear?b:a,g=proof.get(pairKey(rear.id,lead.id));
+    const measured=h.impulse*2/(1+CONTACT.restitution);
+    if(g.closing<q.minClosing||measured<q.minClosing||Math.abs(h.nx*rear.hx+h.ny*rear.hy)<.88)continue;
+    if(starts.some(x=>x!==h&&[x.a,x.b].some(id=>id===a.id||id===b.id))
+      ||[rear,lead].some(c=>Number.isFinite(c.lastContact)&&tick-c.lastContact<=q.chainTicks))continue;
+    const prior=st.lastHit.get(rear.id);
+    if(prior!==undefined&&tick-prior<q.separationTicks)continue;
+    const row=st.byCar.get(rear.id)??{seconds:0,decisions:[]};
+    const repeated=prior!==undefined&&tick-prior<=q.repeatTicks;
+    const strong=g.count>=q.strongTicks&&g.closing>=q.strongClosing&&measured>=q.strongClosing;
+    const seconds=Math.min(repeated?q.chargeSeconds:strong?q.firstSeconds:0,q.maxSeconds-row.seconds);
+    row.seconds+=seconds;
+    row.decisions.push(Object.freeze({tick,opponentId:lead.id,seconds,
+      warningTicks:g.count,closingMps:Math.round(measured*10)/10,
+      reason:repeated?'repeated-avoidable-rear-impact':strong?'evidenced-severe-rear-impact':'avoidable-rear-impact-warning'}));
+    st.byCar.set(rear.id,row);
+    st.lastHit.set(rear.id,tick);
+  }
+}

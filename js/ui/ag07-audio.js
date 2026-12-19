@@ -5,6 +5,11 @@ const LIMIT=Object.freeze({speed:120,distance:48,voices:2,volume:.62,
   updatesPerSecond:28,suspendMs:190,resumeMs:1700});
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
 const safe=(x,f=0)=>Number.isFinite(x)?x:f;
+const AUGMENT_CUE=Object.freeze({
+  accel:[540,734,.101,.057], grip:[720,554,.108,.057],
+  charge:[505,677,.125,.067], legendary:[440,659,.154,.065],
+  other:[560,560,.086,.049],
+});
 function smooth(lo,hi,x){
   const t=clamp((x-lo)/(hi-lo));
   return t*t*(3-2*t);
@@ -382,8 +387,10 @@ export function createAG07Audio(createContext=byDefault,{
     }
   }
   function cueNow(cue){
-    if(!cue||(cue.kind!=='red'&&cue.kind!=='resume')||
+    if(!cue||(cue.kind!=='red'&&cue.kind!=='resume'&&cue.kind!=='augment')||
       !(typeof cue.token==='string'||Number.isFinite(cue.token)))return;
+    const augment=cue.kind==='augment'&&Object.hasOwn(AUGMENT_CUE,cue.type)?AUGMENT_CUE[cue.type]:null;
+    if(cue.kind==='augment'&&!augment)return;
     if(cue.kind==='red'&&!(Number.isInteger(cue.lit)&&cue.lit>=1&&cue.lit<=5))return;
     const signature=cue.kind+':'+String(cue.token);
     if(heard.has(signature))return;
@@ -401,6 +408,16 @@ export function createAG07Audio(createContext=byDefault,{
       v.setValueAtTime(.119,t+.031);
       v.exponentialRampToValueAtTime(.0003,t+.075);
       v.setValueAtTime(0,t+.082);
+    }else if(augment){
+      // Same already-unlocked race osc/bus; shaped short envelopes, no assets,
+      // no additional voice, no queued/deferred graph creation.
+      const [first,last,duration,peak]=augment;
+      f.setValueAtTime(first,t);
+      f.setValueAtTime(last,t+duration*.50);
+      v.linearRampToValueAtTime(peak,t+.011);
+      v.setValueAtTime(peak*.82,t+duration*.56);
+      v.exponentialRampToValueAtTime(.0003,t+duration-.004);
+      v.setValueAtTime(0,t+duration);
     }else{
       f.setValueAtTime(659.25,t);
       v.linearRampToValueAtTime(.086,t+.018);
