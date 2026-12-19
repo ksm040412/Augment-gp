@@ -7,6 +7,7 @@ import {createRaceLoop} from '../js/sim/race-loop.js';
 import {setDriver,PLAYER_ID} from '../js/sim/race.js';
 import {createAiDriver} from '../js/sim/ai.js';
 import {createRaceFinish} from '../js/sim/race-results.js';
+import {enableSportingReview,sportingReviewOf} from '../js/sim/sporting-review.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {trialCatalog} from '../js/sim/augment-catalog.js';
 import {createTrialSelection,openTrialOffer,rerollTrialOffer,confirmTrialOffer,STAGE4_WEIGHTS,TRIAL_SELECTION_LAPS} from '../js/sim/augment-selection.js';
@@ -62,12 +63,13 @@ function verifyOffers(track,id){
  return {picks,rolls,locks,fourLegendaries,distinctCards:[...cards].sort()};
 }
 
-function run(track,{seed=9,diff='normal',launchSeed=59}={}){
+function run(track,{seed=9,diff='normal',launchSeed=59,stewards=false}={}){
  const p=new URLSearchParams({seasonSeed:String(seed),diff,launchSeed:String(launchSeed)}),
    grid=raceGridSettings(p),setup=parseRaceSetup(p),launch=ag07LaunchPlan(p,null);
  const d=createRaceLoop(track,{catalog30:true,selectAugments:true,selectOpponentAugments:true,order:grid.order,
    paces:racePaces(setup),styles:raceStyles(),lights:launch.lights,selectionSeed:raceCardSeed(grid.seasonSeed,setup.round,launch.seed)});
  const r=d.race, picks=[];
+ if(stewards)assert.ok(enableSportingReview(r));
  setDriver(r,PLAYER_ID,createAiDriver(PLAYER_ID,track),{log:false});
  let frame=0;
  const reset=()=>{d.hide();d.show();frame=0;d.frame(frame,true,true);};
@@ -96,16 +98,17 @@ function run(track,{seed=9,diff='normal',launchSeed=59}={}){
  for(const a of out.entries)if(!powerZonesForTrack(track))assert.ok(!a.augments.includes('L05'));
  return {seed,diff,finishes:8,laps:80,points:39,picks,aiGrants:28,tierOrder:rivals.tierOrder,
    contacts:r.contact.log.filter(e=>e.type==='start').length,spins:r.cars.reduce((n,c)=>n+c.spin.count,0),
-   recoveries:r.cars.reduce((n,c)=>n+c.session.recoveries,0)};
+   recoveries:r.cars.reduce((n,c)=>n+c.session.recoveries,0),
+   ...(stewards?{reviews:r.cars.map(c=>sportingReviewOf(r,c.id)).filter(Boolean)}:{})};
 }
 
 const flags=process.argv.slice(2);
 const idsSelected=flags.filter(a=>!a.startsWith('--'));
-assert.ok(idsSelected.every(id=>Object.hasOwn(defs,id))&&flags.every(a=>!a.startsWith('--')||['--hard','--race-only'].includes(a)));
+assert.ok(idsSelected.every(id=>Object.hasOwn(defs,id))&&flags.every(a=>!a.startsWith('--')||['--hard','--race-only','--stewards'].includes(a)));
 for(const [id,def] of Object.entries(defs)){
  if(idsSelected.length&&!idsSelected.includes(id))continue;
  const track=buildTrack(def);
  const result={id,l05:!!powerZonesForTrack(track),...(flags.includes('--race-only')?{}:verifyOffers(track,id))};
- result.race=run(track,flags.includes('--hard')?{seed:2718,diff:'hard',launchSeed:86}:undefined);
+ result.race=run(track,{...(flags.includes('--hard')?{seed:2718,diff:'hard',launchSeed:86}:{}),stewards:flags.includes('--stewards')});
  console.log(JSON.stringify(result));
 }

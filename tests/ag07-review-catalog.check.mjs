@@ -9,6 +9,7 @@ const browser=await chromium.launch({...(process.env.AGP_CHROMIUM&&{executablePa
  args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const scenarios=[
  ['Harbor expansion','&catalog=30','harbor-ring',true,false],
+ ['Harbor sporting trial','&catalog=30&stewards=trial','harbor-ring',true,false],
  ['Aero expansion','&catalog=30&track=aero-field','aero-field',true,false],
  ['Aero practice','&track=aero-field','aero-field',false,true],
  ['Harbor rollback','&catalog=30&stage4=0&cam=tcam&rear=0&sound=0','harbor-ring',false,false],
@@ -33,6 +34,7 @@ try{
      assert.equal(s.ag07.course,id);
      assert.equal(s.ag07.practice,practice);
      assert.equal(s.ag07.catalogSize,expanded?30:undefined);
+     assert.equal(s.ag07.sportingTrial===true,label==='Harbor sporting trial');
      assert.equal(s.view,label==='Harbor rollback'?'tcam':'cockpit');
      if(practice){
        assert.equal(s.raceSelection,null);assert.equal(s.opponentAugments,null);

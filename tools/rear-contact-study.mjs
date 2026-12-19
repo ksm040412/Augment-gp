@@ -2,10 +2,11 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createRace, setDriver, stepRace } from '../js/sim/race.js';
+import { getRaceResult } from '../js/sim/race-results.js';
 import { createSession } from '../js/sim/session.js';
 import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
-import { buildTrack, deltaS } from '../js/sim/track.js';
+import { buildTrack, deltaS, poseAt } from '../js/sim/track.js';
 import { CONTACT } from '../js/sim/contact.js';
 import { DEFAULT_CAR as P, DT } from '../js/sim/params.js';
 import { forwardSpeed, speedOf } from '../js/sim/car.js';
@@ -32,6 +33,7 @@ export const FIXTURES = Object.freeze({
   'sudden-lead-brake': { s: 790, gap: 7.8, u: 35, v: 35, hardLeadBrake: true },
   'chain': { s: 790, gap: 5.2, u: 50, v: 24, thirdGap: 10.4, thirdSpeed: 0 },
   'gentle': { s: 790, gap: 5.02, u: 20, v: 17 },
+  'last-sector-result': { s: track.length-105, gap: 26, u: 40, v: 22, officialFinish: true, ticks: 480 },
 });
 function setPose(race, id, s, speed, lateral = 0) {
   const v = createSession(track, { carId: id, start: { s, lateral } });
@@ -62,28 +64,45 @@ const selectInput = f => ({ steer: f.steer, throttle: f.throttle, brake: f.brake
 const isPair = (e,a,b) => (e.a===a && e.b===b) || (e.a===b && e.b===a);
 const reverse = (e,id) => e.a===id || e.b===id;
 
-export function runFixture(o, { variant = 'A', tape = null, swapped = false, seed = 1, ticks = o.exitS ? 720 : 120 } = {}) {
+export function runFixture(o, { variant = 'A', tape = null, swapped = false, seed = 1, ticks = o.ticks ?? (o.exitS ? 720 : 120), sporting = false, leadTape = null } = {}) {
   const cfg = VARIANTS[variant] || (variant === 'brake' ? {} : null);
   if (!cfg) throw Error('Unknown variant: ' + variant);
   if (!['A','brake'].includes(variant) && !tape) throw Error('An A tape is required for every perturbation');
-  if (tape && tape.length !== ticks) throw Error('Replay duration mismatch');
-  const race = createRace(track, { seed, startLights: false });
+  if ((tape && tape.length !== ticks) || (leadTape && leadTape.length !== ticks)) throw Error('Replay duration mismatch');
+  const race = createRace(track, { seed, startLights: false, laps: o.officialFinish ? 1 : undefined });
   const rearId = swapped ? 'car-1' : 'car-0', leadId = swapped ? 'car-0' : 'car-1';
   const third = 'car-2';
   race.cars.filter(c => ![rearId,leadId].includes(c.id)).forEach((c,i) => setPose(race,c.id,80+i*200,0,-5));
   setPose(race,rearId,o.s,o.u);
   setPose(race,leadId,o.s+o.gap,o.v,o.offset ?? 0);
   if (o.thirdGap != null) setPose(race,third,o.s+o.thirdGap,o.thirdSpeed ?? 0);
+  const otherDrivers = [];
+  if (o.officialFinish) {
+    // Warm-start after the last checkpoint; all finish events are then produced by the engine.
+    const fixtures = [[12,-4.5,26],[21,4.5,27],[32,-4.5,28],[45,4.5,25],[86,-4.5,21],[109,4.5,23]];
+    race.cars.filter(c=>![rearId,leadId].includes(c.id)).forEach((c,i)=>{
+      const [behind,lane,speed]=fixtures[i], d=createHumanDriver(c.id);
+      setPose(race,c.id,track.length-behind,speed,lane);
+      setDriver(race,c.id,d,{log:false});
+      otherDrivers.push({ d, session:c.session, lane });
+    });
+    for (const c of race.cars) {
+      const q=c.session, checkpoint=track.checkpoints.length-1;
+      Object.assign(q,{ started:true,lastCp:checkpoint,nextCp:0,anchorS:track.checkpoints[checkpoint] });
+    }
+  }
   const rear = race.byId[rearId], lead = race.byId[leadId], a = rear.session, b = lead.session;
   const rd = createHumanDriver(rearId), ld = createHumanDriver(leadId);
   setDriver(race,rearId,rd,{ log:false });
   let aiInput = null;
-  if (o.ai && !tape) {
+  if (o.ai && !tape && !leadTape) {
     const d = createAiDriver(leadId,track,{ pace:.84 });
     setDriver(race,leadId,{...d,peek(view){ const f=d.peek(view);aiInput=selectInput(f);return f; }},{ log:false });
   } else setDriver(race,leadId,ld,{ log:false });
   const commands = [], samples = {};
-  let first = null, gate110 = null, exit = null, latest = null, heldUntil = 0, grassTicks = 0, brakeTicks = 0, wallTicks = 0;
+  const contactObservations = [], allImpacts = [];
+  let sportWarn = 0, sportRoom = false, emergencyTick = -Infinity;
+  let first = null, gate110 = null, exit = null, finishDriving = null, latest = null, heldUntil = 0, grassTicks = 0, brakeTicks = 0, wallTicks = 0;
   let warnTicks = 0, adequate = false, brakingFromCalm = false, largestRisk = false, limitedTicks = 0;
   for (let i=0; i<ticks; i++) {
     const fwd = forwardSpeed(a.car), lfwd = forwardSpeed(b.car), closing = fwd-lfwd;
@@ -95,8 +114,8 @@ export function runFixture(o, { variant = 'A', tape = null, swapped = false, see
     const leadControl = o.hardLeadBrake ? { throttle:0,brake:1 } :
       { throttle:lfwd < o.v + .02*i - .05 ? .25 : 0,brake:0 };
     const frame = tape?.[i] || [
-      { steer:rGuide.steer, ...(variant==='brake'?follow:{ throttle:1,brake:0 }) },
-      { steer:lGuide.steer, throttle:leadControl.throttle,brake:leadControl.brake },
+      { steer:rGuide.steer, ...(variant==='brake'?follow:(i<(o.untilFreeThrottle??Infinity)?{ throttle:1,brake:0 }:rGuide)) },
+      leadTape?.[i] ?? { steer:lGuide.steer, throttle:leadControl.throttle,brake:leadControl.brake },
     ];
     if (frame[0].brake > 0) brakeTicks++;
     if (validThreat(gap,closing) && geom.lateral < 1.15 && frame[0].throttle >= .6 && frame[0].brake === 0) {
@@ -115,10 +134,37 @@ export function runFixture(o, { variant = 'A', tape = null, swapped = false, see
     if (reduction) limitedTicks++;
     rd.setInput(reduction ? {...frame[0], throttle:frame[0].throttle*(1-cfg.loss)} : frame[0]);
     ld.setInput(frame[1]);
+    for(const x of otherDrivers) {
+      const p=poseAt(track,x.session.s+12), car=x.session.car;
+      const desired=Math.atan2(p.y+Math.cos(p.heading)*x.lane-car.y,p.x-Math.sin(p.heading)*x.lane-car.x);
+      const error=Math.atan2(Math.sin(desired-car.heading),Math.cos(desired-car.heading));
+      const u=forwardSpeed(car);
+      x.d.setInput({steer:Math.abs(error)>.025?Math.sign(error):0,throttle:u<27?.5:0,brake:u>30?.4:0});
+    }
     stepRace(race);
-    commands.push(o.ai&&!tape ? [frame[0],aiInput] : frame);
+    const resolved = o.ai&&!tape&&!leadTape ? [frame[0],aiInput] : frame;
+    commands.push(resolved);
     const events = race.contact.log.slice(logAt);
     const hit = events.find(e=>e.type==='start' && isPair(e,rearId,leadId) && e.impulse>0);
+    if (sporting) {
+      if (resolved[1].brake>=.8 && closing<3 && sportWarn<18) emergencyTick=race.tick;
+      const inLine=geom.align>=.92&&geom.lateral<=1.15&&fwd>5&&lfwd>=0;
+      // Pedal position alone is not evidence. Follow an actual warning trajectory;
+      // exclude a rear car already meaningfully braking, even if the crash is severe.
+      if (inLine && validThreat(gap,closing) && resolved[0].brake<.15) {
+        if(sportWarn===0)sportRoom=gap>=closing**2/(2*P.brakeDecel*.85)+1.5;
+        sportWarn++;
+      } else { sportWarn=0; sportRoom=false; }
+      allImpacts.push(...events.filter(e=>e.type==='start'&&e.impulse>0));
+      if(hit && !rear.finished && !lead.finished){
+        contactObservations.push({
+          tick:hit.tick, offender:rearId, counterpart:leadId,
+          line:inLine&&geom.forward>=2.8&&Math.abs(hit.nx*geom.hx+hit.ny*geom.hy)>=.88&&!hit.soft,
+          normalClosing:hit.impulse*2/(1+CONTACT.restitution), warningTicks:sportWarn, room:sportRoom,
+          leadingEmergency:hit.tick-emergencyTick<=36,
+        });
+      }
+    }
     if (hit && first===null) {
       const joined = events.some(e=>e!==hit&&e.type==='start'&&e.impulse>0&&(reverse(e,rearId)||reverse(e,leadId))) ||
         [lastRear,lastLead].some(t=>t!==undefined && hit.tick-t<=12);
@@ -141,15 +187,22 @@ export function runFixture(o, { variant = 'A', tape = null, swapped = false, see
       latest=first.tick;
     }
     grassTicks += a.surface==='grass'; wallTicks += a.wallContact===0;
+    if (sporting && rear.finished && finishDriving===null) finishDriving={...summaryState(a),grassTicks,wallTicks};
     if (race.tick===120 || race.tick===240 || race.tick===(latest??-120)+60 || race.tick===(latest??-240)+120) samples[race.tick] = summaryState(a);
     if (gate110===null && a.dist>=110) gate110={sec:cm(a.time),...summaryState(a)};
-    if (exit===null && o.exitS && a.dist>=o.exitS-o.s) exit={sec:cm(a.time),...summaryState(a),grassSec:cm(grassTicks*DT),wallTicks};
+    if (exit===null && o.exitS && a.dist>=o.exitS-o.s) exit={sec:cm(a.time),...summaryState(a),grassSec:cm(grassTicks*DT),wallTicks,...(sporting?{grassTicks}: {})};
   }
-  return { first, commands, samples, gate110, exit, end:{...summaryState(a),grassSec:cm(grassTicks*DT),wallTicks,
+  const sportingOutput=sporting?{
+    evidence:contactObservations.map(i=>({...i,chain:allImpacts.some(x=>Math.abs(x.tick-i.tick)<=12&&
+      !isPair(x,i.offender,i.counterpart)&&(reverse(x,i.offender)||reverse(x,i.counterpart)))})),
+    officialResult:getRaceResult(race),
+    rawFinishOrder:[...race.finishOrder], finishDriving,
+  }:{};
+  return { first, commands, samples, gate110, exit, ...sportingOutput, end:{...summaryState(a),grassSec:cm(grassTicks*DT),wallTicks,
     contacts:rear.contact.count, frontContacts:lead.contact.count, limitedTicks, brakeTicks} };
 }
 function lite({commands,...r}){return r;}
-export function compareFixture(o,{swapped=false,ticks=o.exitS?720:120}={}){
+export function compareFixture(o,{swapped=false,ticks=o.ticks??(o.exitS?720:120)}={}){
  const A=runFixture(o,{swapped,ticks});
  const modes=Object.fromEntries(Object.keys(VARIANTS).map(m=>[m,m==='A'?lite(A):lite(runFixture(o,{variant:m,tape:A.commands,swapped,ticks}))]));
  modes.brake=lite(runFixture(o,{variant:'brake',swapped,ticks}));
