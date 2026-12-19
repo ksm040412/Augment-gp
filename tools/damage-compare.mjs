@@ -44,10 +44,11 @@ function setPose(race, id, s, speed) {
   race.byId[id].session = v;
 }
 
-export function runScene(o, { style, damage, config = {}, sample }) {
+export function runScene(o, { style, damage, config = {}, sample, configure }) {
   const race = createRace(track, { startLights: false, laps: 10 });
   enableSportingReview(race);
   if (damage) enableDamage(race, config);
+  configure?.(race);
   for (const c of race.cars) if (c.id !== 'car-0' && c.id !== 'car-1') { setDriver(race, c.id, createHumanDriver(c.id), { log: false }); c.ghost = GHOST(); }
   setPose(race, 'car-0', o.s, o.u);
   setPose(race, 'car-1', o.s + o.gap, o.v);
