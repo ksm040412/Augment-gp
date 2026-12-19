@@ -25,6 +25,7 @@ export function createRaceSelection(race,seed=race.seed) {
   };
   if(context().preStart)open(1);
   return Object.freeze({
+    get raceId(){return scope.raceId;},
     get held(){return held();},
     get trackName(){return race.track.name;},
     snapshot(){

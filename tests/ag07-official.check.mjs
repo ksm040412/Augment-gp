@@ -38,7 +38,7 @@ try{
  console.log('picker 10 distinct canonical silhouettes; camera/difficulty links; no season routing');
  for(const course of AG07_COURSES){
    localRequests.clear();
-   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=0&launchSeed=59':
+   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59':
      '?view=3d&race=1&art=ag07&track='+course.id+'&dpr=1&launchSeed=59';
    const s=await open(p,query);
    const reference=buildTrack((course.id==='harbor-ring'?old:newer)[course.id]);
@@ -57,6 +57,8 @@ try{
    assert.equal(s.car.pillar.opacity,.25);
    if(course.id==='harbor-ring'){
       assert.equal(s.raceSelection.offer.lap,1);
+      assert.equal(s.opponentAugments.receipts.length,7);
+      assert.deepEqual(s.opponentAugments.tierOrder,s.raceSelection.tierOrder);
       assert.equal(s.ag07.launch.goTick,360);
       await p.locator('#race-augment-overlay .card[data-card-id=L05]').tap();
       await p.locator('#race-augment-overlay #confirm').tap();
@@ -66,6 +68,7 @@ try{
       assert.equal(owned[0].id,'L05');
    }else {
       assert.equal(s.raceSelection,null);
+      assert.equal(s.opponentAugments,null);
       assert.equal(s.artDetail.landscape.courseScenery,'ready');
       assert.equal(s.artDetail.landscape.draws,1);
       const scenery=[...localRequests].filter(x=>x.includes('/art/ag07/courses/'));

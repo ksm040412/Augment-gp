@@ -332,6 +332,62 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   #race-results th, #race-results td { padding-block: 4px; }
 }
 
+/* Nightly: the read-only augment view shares the results dialog's vertical scroller.
+   Keep the existing standings table four columns wide on compact devices. */
+#race-results .race-results-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#race-results .race-results-switch {
+  min-height: 44px; padding-inline: 10px; background: #183e4b;
+  color: #a6fff0; white-space: nowrap; border-color: #54898d;
+}
+#race-results .race-results-switch:focus-visible { outline: 2px solid #8af8e6; outline-offset: 2px; }
+#race-results .race-results-switch[hidden], #race-results-augments[hidden],
+#race-results table[hidden] { display: none; }
+#race-results-augments h3 { margin: 0; font-size: 16px; }
+.race-results-augment-note { margin: 4px 0 8px; color: #bdcfdf; font-size: 12px; }
+.race-results-augment-list, .race-results-augment-cards { list-style: none; margin: 0; padding: 0; }
+.race-results-augment-list { display: grid; gap: 6px; }
+.race-results-augment-car { padding: 6px; background: #142a3a; border: 1px solid #406071; border-radius: 6px; }
+.race-results-augment-team { display: flex; gap: 7px; align-items: baseline; margin: 0 0 4px; font-size: 13px; }
+.race-results-augment-rank { color: #9fe7df; font-variant-numeric: tabular-nums; }
+.race-results-augment-cards { display: grid; gap: 4px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr)); }
+.race-results-augment-chip {
+  --result-tier: #d6e2e9;
+  display: flex; gap: 4px; align-items: center; min-width: 0; min-height: 36px; padding: 4px;
+  background: #0d202d; border: 1px solid #507085; border-inline-start: 2px solid var(--result-tier); border-radius: 4px;
+}
+.race-results-augment-chip[data-tier="rare"] { --result-tier: #91caff; }
+.race-results-augment-chip[data-tier="legendary"] { --result-tier: #ffd581; }
+#race-results .race-results-augment-chip img { width: 21px; height: 21px; flex: 0 0 auto; object-fit: contain; }
+.race-results-augment-label { min-width: 0; line-height: 1.18; }
+.race-results-augment-tier { display: block; font-size: 10px; font-weight: 650; color: var(--result-tier); }
+.race-results-augment-name {
+  display: block; font-size: 12px; font-weight: 650; color: #eef6fb;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.race-results-augment-empty { margin: 0; color: #c4d6e2; font-size: 12px; }
+.race-results-augment-scrollhint { display: none; }
+@media (max-height: 450px) {
+  #race-results[data-augment-view] { padding-block: 9px; gap: 5px; }
+  #race-results[data-augment-view] h2 { font-size: clamp(22px, 3.9vw, 26px); }
+  #race-results[data-augment-view] #race-results-summary { margin-top: 3px; }
+  #race-results[data-augment-view] .race-results-course,
+  #race-results-augments .race-results-augment-note {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; margin: 0;
+  }
+  #race-results-augments:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto;
+    align-items: baseline; gap: 4px 6px;
+  }
+  .race-results-augment-scrollhint {
+    display: block; margin: 0; color: #bfe1ed; font-size: 12px;
+  }
+  .race-results-augment-list { grid-column: 1 / -1; }
+}
+
+
 /* 3-3c 준비 화면: 도로를 가리지 않고 숫자/문자만 겹친다. */
 #view3d-resume-countdown {
   position: fixed; inset: 43% auto auto 50%; transform: translate(-50%, -50%);

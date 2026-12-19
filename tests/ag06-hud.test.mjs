@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildTrack } from '../js/sim/track.js';
+import { buildTrack, poseAt, project } from '../js/sim/track.js';
 import { createRaceLoop } from '../js/sim/race-loop.js';
 import { streamSeed } from '../js/sim/rng.js';
-import { DEFAULT_CAR } from '../js/sim/params.js';
+import { DEFAULT_CAR, DT } from '../js/sim/params.js';
+import { createRace, setDriver, stepRace } from '../js/sim/race.js';
+import { grantTrialAugment } from '../js/sim/augment.js';
+import { makeInputFrame } from '../js/sim/input-frame.js';
 import { TRIAL_AUGMENTS } from '../js/sim/augment-catalog.js';
 import { racePaces, raceStyles, raceGridSettings } from '../js/ui/race-setup.js';
 import { ag06Settings, acceptedAG06Setting, ag06Telemetry } from '../js/ui/ag06-race-state.js';
@@ -85,5 +88,69 @@ test('AG06 owned HUD reads exactly the four committed actual-player receipts and
   const ended=readAG06Owned({drive:model,includeFinished:true});
   assert.deepEqual(ended.map(c=>[c.id,c.acquiredLap]),receipts);
   assert.ok(ended.every(c=>!c.active&&!c.progressKind));
+  assert.deepEqual(readAG06Owned({drive:make()}),[]);
+});
+
+// Feed real simulator results to the HUD, not handwritten progress fields.
+function placed(race,s,speed,lap=0){
+  const session=race.byId['car-0'].session, p=poseAt(track,s), h=p.heading;
+  Object.assign(session.car,{x:p.x,y:p.y,heading:h,vx:Math.cos(h)*speed,vy:Math.sin(h)*speed,yaw:0,steer:0});
+  const q=project(track,p.x,p.y,p.index), cp=track.checkpoints.findLastIndex(v=>v<=q.s);
+  Object.assign(session,{...q,started:true,lap,dist:lap*track.length+q.s,lastCp:cp,nextCp:(cp+1)%track.checkpoints.length,
+    anchorS:track.checkpoints[cp],anchorDist:lap*track.length+track.checkpoints[cp],surface:'asphalt'});
+}
+function hudFixture(){
+  const race=createRace(track,{contacts:false,startLights:false}), carId='car-0', drive={race,carId};
+  let brake=0;
+  setDriver(race,carId,{carId,type:'fixture',
+    peek(v){return makeInputFrame({carId,tick:v.tick,seq:v.tick,brake});},commit(){}});
+  const step=(n=1)=>{for(let i=0;i<n;i++)stepRace(race);};
+  return {race,drive,carId,step,brake(b){brake=b;},read(){
+    const snapshot=JSON.stringify(race.byId[carId].session);
+    const cards=readAG06Owned({drive});
+    assert.equal(JSON.stringify(race.byId[carId].session),snapshot);
+    return cards[0];
+  }};
+}
+
+test('AG06 projects L05 charging, armed, queued, active countdown and expiration from committed state',()=>{
+  const f=hudFixture();
+  assert.equal(grantTrialAugment(f.race,f.carId,'L05'),true);
+  assert.deepEqual([f.read().state,f.read().progressKind,f.read().progressValue],['charging','charge',0]);
+  assert.equal(f.read().acquiredLap,null,'no official receipt, no invented acquisition lap');
+  f.brake(1);
+  placed(f.race,785,66);
+  f.step(30);
+  const charging=f.read();
+  assert.equal(charging.state,'charging');
+  assert.ok(charging.progressValue>0&&charging.progressValue<100);
+  assert.match(charging.stateText,/충전 \d+ \/ 120 km\/h/);
+  f.step(Math.ceil((120/3.6-1e-9)/(DEFAULT_CAR.brakeDecel*DT))-30);
+  assert.deepEqual([f.read().state,f.read().progressValue],['ready',100]);
+  f.brake(0);placed(f.race,1099.8,32);f.step();
+  assert.deepEqual([f.read().state,f.read().active,f.read().progressValue],['queued',false,100]);
+  f.step();
+  assert.deepEqual([f.read().state,f.read().active,f.read().progressKind],['active',true,'timer']);
+  assert.match(f.read().stateText,/4초 남음/);
+  f.step(60);
+  assert.match(f.read().stateText,/3초 남음/);
+  f.step(180);
+  assert.deepEqual([f.read().state,f.read().active,f.read().progressValue],['charging',false,0]);
+});
+
+test('AG06 shows the actual R03 clean-lap milestones and never labels a candidate as equipped',()=>{
+  const f=hudFixture();
+  assert.deepEqual(readAG06Owned({drive:make()}),[]);
+  placed(f.race,450,20);
+  Object.assign(f.race.byId[f.carId].session,{time:8,lapStart:1});
+  assert.equal(grantTrialAugment(f.race,f.carId,'R03'),true);
+  assert.deepEqual([f.read().state,f.read().progressValue],['growth',0]);
+  for(let lap=0;lap<3;lap++){
+    placed(f.race,track.length-.22,34,lap);f.step();
+    const count=Math.max(0,lap);
+    assert.equal(f.read().stateText,'클린 랩 '+count+' / 2');
+    assert.equal(f.read().progressValue,count*50);
+  }
+  assert.equal(f.read().state,'grown');
   assert.deepEqual(readAG06Owned({drive:make()}),[]);
 });

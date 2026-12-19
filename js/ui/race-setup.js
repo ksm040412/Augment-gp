@@ -4,6 +4,7 @@
 //   잘못된 값은 기본값으로 둔다(화면이 멈추지 않게).
 import { DIFFICULTY_PACE, DIFFICULTY_NAMES, SEASON_ROUNDS, TEAMS, aiPace } from '../sim/teams.js';
 import { createSeasonGrid, DEFAULT_SEASON_SEED } from '../sim/season-grid.js';
+import { streamSeed } from '../sim/rng.js';
 
 export const RACE_SETUP_DEFAULT = Object.freeze({ round: 1, difficulty: 'normal' });
 
@@ -22,6 +23,13 @@ export function raceGridSettings(params) {
   const raw = typeof params?.get === 'function' ? params.get('seasonSeed') : null;
   const seasonSeed = typeof raw === 'string' && raw.length > 0 && raw.length <= 10 && !/[^0-9]/.test(raw) && +raw <= 0xffffffff ? +raw : DEFAULT_SEASON_SEED;
   return Object.freeze({ seasonSeed, order: createSeasonGrid(seasonSeed) });
+}
+
+// AG07의 새 출전은 새 카드 조합을 만든다. 확정 launchSeed로 어느 조합도 재현할 수
+// 있으나 신호가 뽑는 값(대기 길이), 그리드 및 주행 AI 난수에서는 값을 소비하지 않는다.
+export function raceCardSeed(seasonSeed, round, launchSeed) {
+  const legacy = streamSeed(seasonSeed, 'race-card:' + round);
+  return launchSeed === undefined ? legacy : streamSeed(legacy, 'ag07-card-race-v1:' + launchSeed);
 }
 
 // 차량 ID → 속도 계수 (경기 시작 전 한 번 계산)

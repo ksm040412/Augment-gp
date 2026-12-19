@@ -2,6 +2,7 @@
 import { goTickOf, stepRace } from './race.js';
 import { DT } from './params.js';
 import { endRaceAugments, finishedAugmentIds } from './augment.js';
+import { endOpponentAugments } from './opponent-augments.js';
 
 export const RACE_POINTS = Object.freeze([10, 8, 6, 5, 4, 3, 2, 1]);
 const FINISH_LIMIT = 10 * 60 * 60; // 제안: 플레이어 완주 뒤 최대 10분의 경기 계산, 이 안에 못 끝내면 점수 없음
@@ -33,6 +34,7 @@ export function createRaceFinish(race, { limitTicks = FINISH_LIMIT } = {}) {
   if (!Number.isSafeInteger(limitTicks) || limitTicks < 1) throw new Error('결과 계산 한도 오류');
   const player = race.cars.find(c => c.isPlayer);
   const total = race.cars.length;
+  const clearIncomplete = () => { endRaceAugments(race); endOpponentAugments(race); };
   const snapshot = () => {
     const finished = race.finishOrder.length;
     if (!player.finished) return { phase: 'racing', finished, total, result: null };
@@ -45,7 +47,7 @@ export function createRaceFinish(race, { limitTicks = FINISH_LIMIT } = {}) {
     advance(maxSteps = MAX_BATCH, canStep = () => true) {
       if (!Number.isSafeInteger(maxSteps) || maxSteps < 0) throw new Error('한 묶음 계산 수 오류');
       const phase = snapshot().phase;
-      if (phase === 'incomplete') endRaceAugments(race);
+      if (phase === 'incomplete') clearIncomplete();
       if (phase !== 'settling' || maxSteps === 0) return 0;
       const endTick = player.finishTick + limitTicks;
       // 완주 뒤 플레이어의 새 입력은 받지 않는다. 완주한 AI를 포함한 나머지는 이전과 같은 운전자다.
@@ -55,7 +57,7 @@ export function createRaceFinish(race, { limitTicks = FINISH_LIMIT } = {}) {
         stepRace(race);
         steps++;
       }
-      if (race.tick >= endTick && race.finishOrder.length < total) endRaceAugments(race);
+      if (race.tick >= endTick && race.finishOrder.length < total) clearIncomplete();
       return steps;
     },
   };
