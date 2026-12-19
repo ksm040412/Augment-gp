@@ -60,6 +60,9 @@ function refresh(at,tick,duration) {
 function chargePower(effect,at,row,car,race,tick) {
   const st=at.special,s=car.session, motion=row.motion;
   if (timed(at,tick)) return;
+  const target=effect.chargeMps*(row.synergy?.overcharge?0.8:1);
+  // A new recipe can lower the target below existing charge; no charge is lost.
+  if(row.synergy?.overcharge&&st.chargeMps>=target-1e-9)st.armed=true;
   const normal=physical(row,s) && row.started && row.surface==='asphalt' && motion.surface==='asphalt'
     && s.surface==='asphalt' && !row.ghost && !car.ghost && !row.spinning && !car.spin.active
     && s.lap===row.lap && deltaS(race.track,row.s,motion.s)>0;
@@ -70,7 +73,7 @@ function chargePower(effect,at,row,car,race,tick) {
       st.used.set(zone.id,row.lap);
       st.episode={id:zone.id,lap:row.lap};
       st.chargeMps+=motion.serviceBrake;
-      if (st.chargeMps>=effect.chargeMps-1e-9) st.armed=true;
+      if (st.chargeMps>=target-1e-9) st.armed=true;
     } else {
       st.episode=null;
     }

@@ -85,6 +85,7 @@ function acquire(runtime, race, vehicle, lap, rank) {
   // opponent candidates grant through the same effect runtime as the human.
   if(!grantTrialAugment(race,carId,cardId)){rejected({error:'grant-rejected'});return;}
   runtime.state=selected.state;
+  race.synergyTrial?.receipt(selected.receipt);
   choose.state=random.state;
   const effectTick=cardId==='R05'||cardId==='L04'
     ? augmentationView(race,carId).cards.find(c=>c.id===cardId).progress[0].startsAt
@@ -114,6 +115,7 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
   });
   const runtime={state,catalog:trialCatalog(stage4,catalog30),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
   sessions.set(race,runtime);
+  for(const v of vehicles)race.synergyTrial?.register(v.carId,state.raceId);
   for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);
   for(const v of runtime.vehicles)acquire(runtime,race,v,1,race.byId[v.carId].slot);
 }

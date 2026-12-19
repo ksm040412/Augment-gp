@@ -23,13 +23,14 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, evolution = false } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, evolution = false, extendedEvolution = false, enableSynergy = null } = {}) {
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
   if((stage4||catalog30)&&(!selectAugments||!selectOpponentAugments||hz!==60))throw new RangeError('Stage 4 requires both selectors at 60Hz');
   const race = createRace(track, { seed, order, lights });
   if(stage4===true)augmentRuntime.enableHarborStage4(race);
   if(catalog30)augmentRuntime.enableCatalog30(race);
-  if(evolution===true)augmentRuntime.enableEvolution?.(race); // safe with an earlier cached augmentation module
+  if(evolution===true)augmentRuntime.enableEvolution?.(race,extendedEvolution); // safe with an earlier cached augmentation module
+  if(catalog30 && typeof enableSynergy==='function')enableSynergy(race);
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });
