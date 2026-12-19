@@ -198,3 +198,34 @@ test('단계가 오를 때만 알림 (같은 단계 접촉은 반복 알림 없�
   assert.equal(n[1].label, '프론트 윙');
   assert.deepEqual(n[1].effects.map((e) => [e.label, e.pct]), [['코너링 그립', -Math.round(lossOf(47) * 1000) / 10]]);
 });
+
+test('피트 수리 준비: 경기당 1회, 손상 부위만 수리, 합산·병렬 시간, 저장·복원·초기화에 횟수 포함', async () => {
+  const { pitRepair, pitsUsed, PIT_LIMIT } = await import('../js/sim/damage.js');
+  assert.equal(PIT_LIMIT, 1);
+  const g = make(true);
+  assert.deepEqual(pitRepair(make(false).r, 'car-0'), { ok: false, reason: 'disabled' });
+  applyDamage(g.r, 'car-0', 'frontWing', 50);
+  applyDamage(g.r, 'car-0', 'suspension', 80);
+  applyDamage(g.r, 'car-0', 'sidepod', 5); // 정상 단계: 수리 대상 아님
+  const saved = serializeDamage(g.r);
+  const x = pitRepair(g.r, 'car-0', { mode: 'parallel' });
+  assert.deepEqual(x, { ok: true, seconds: 2.5 + 4, repaired: ['frontWing', 'suspension'], mode: 'parallel' });
+  assert.equal(damageOf(g.r, 'car-0').parts.sidepod, 5);
+  assert.deepEqual(pitRepair(g.r, 'car-0'), { ok: false, reason: 'pit-limit' });
+  assert.equal(pitsUsed(g.r, 'car-0'), 1);
+  assert.equal(pitsUsed(g.r, 'car-1'), 0, '차마다 따로');
+  assert.ok(restoreDamage(g.r, saved));
+  assert.equal(pitsUsed(g.r, 'car-0'), 0);
+  assert.equal(pitRepair(g.r, 'car-0').seconds, 2.5 + 2 + 4, '합산');
+  assert.equal(restoreDamage(g.r, { v: 1, cars: { 'car-0': { frontWing: 0, rearWing: 0, sidepod: 0, suspension: 0, pits: 2 } } }), false);
+  assert.ok(resetDamage(g.r));
+  assert.equal(pitsUsed(g.r, 'car-0'), 0, '재시작 초기화');
+});
+
+test('검증용 수리 버튼은 일반 경기 화면에서 부를 수 없다(검증 경로 주소에서만 만든다)', () => {
+  const view = readFileSync(new URL('../js/ui/view3d.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../js/ui/ag07-damage-hud.js', import.meta.url), 'utf8');
+  assert.match(view, /repairTest:PARAMS\.get\('damagetest'\)==='repair'/);
+  assert.match(hud, /if \(repairTest && x\.stage !== 'ok'\)/);
+  assert.doesNotMatch(view, /pitRepair|repairAll|repairPart/, '경기 화면은 수리 함수를 직접 부르지 않는다');
+});

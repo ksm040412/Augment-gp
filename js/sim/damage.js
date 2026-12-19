@@ -108,7 +108,7 @@ export function enableDamage(race, options = {}) {
   states.set(race, { cfg, cars, log: [], notices: [], cache: new Map() });
   return true;
 }
-const newCar = () => ({ parts: zero(), lastHit: -1e9, lastStruck: -1e9, lastWall: -1e9, hits: 0 });
+const newCar = () => ({ parts: zero(), lastHit: -1e9, lastStruck: -1e9, lastWall: -1e9, hits: 0, pits: 0 });
 export const damageEnabled = (race) => states.has(race);
 
 export function damageOf(race, carId) {
@@ -302,11 +302,29 @@ export function repairTime(parts, { mode = 'sum', tyres = true, only = null } = 
   return round1((tyres ? table.tyres : 0) + work);
 }
 // 저장·복원 (경기 저장은 5단계. 형식만 준비)
+// 피트 수리(향후 6단계 피트와 연결할 자리, 지금은 어느 화면도 부르지 않는다).
+// PRD 16쪽 '선택 피트 최대 1회'를 그대로 지킨다: 차마다 경기당 1번. 타이어 교체 시간 + 부위 수리 시간을 돌려준다.
+// mode 'sum' = 순서대로(타이어 + 모든 부위 합), 'parallel' = 동시에(가장 긴 작업). 어느 쪽을 쓸지는 비교 뒤 결정(제안).
+export const PIT_LIMIT = 1;
+export function pitRepair(race, carId, { mode = 'sum', parts = null } = {}) {
+  const st = states.get(race);
+  const row = st?.cars.get(carId);
+  if (!row) return { ok: false, reason: 'disabled' };
+  if (row.pits >= PIT_LIMIT) return { ok: false, reason: 'pit-limit' };
+  const targets = (parts ?? DAMAGE_PARTS).filter((p) => DAMAGE_PARTS.includes(p) && stageOf(row.parts[p]).id !== 'ok');
+  const subset = Object.fromEntries(DAMAGE_PARTS.map((p) => [p, targets.includes(p) ? row.parts[p] : 0]));
+  const seconds = repairTime(subset, { mode });
+  for (const p of targets) row.parts[p] = 0;
+  row.pits += 1;
+  return { ok: true, seconds, repaired: targets, mode };
+}
+export const pitsUsed = (race, carId) => states.get(race)?.cars.get(carId)?.pits ?? null;
+
 export const DAMAGE_SAVE_VERSION = 1;
 export function serializeDamage(race) {
   const st = states.get(race);
   if (!st) return null;
-  return { v: DAMAGE_SAVE_VERSION, cars: Object.fromEntries([...st.cars].map(([id, r]) => [id, { ...r.parts }])) };
+  return { v: DAMAGE_SAVE_VERSION, cars: Object.fromEntries([...st.cars].map(([id, r]) => [id, { ...r.parts, pits: r.pits }])) };
 }
 export function restoreDamage(race, data) {
   const st = states.get(race);
@@ -315,8 +333,13 @@ export function restoreDamage(race, data) {
     const row = st.cars.get(id);
     if (!row) return false;
     for (const p of DAMAGE_PARTS) if (!Number.isFinite(parts[p]) || parts[p] < 0 || parts[p] > 100) return false;
+    if (parts.pits !== undefined && !(Number.isInteger(parts.pits) && parts.pits >= 0 && parts.pits <= PIT_LIMIT)) return false;
   }
-  for (const [id, parts] of Object.entries(data.cars)) st.cars.get(id).parts = Object.fromEntries(DAMAGE_PARTS.map((p) => [p, parts[p]]));
+  for (const [id, parts] of Object.entries(data.cars)) {
+    const row = st.cars.get(id);
+    row.parts = Object.fromEntries(DAMAGE_PARTS.map((p) => [p, parts[p]]));
+    row.pits = parts.pits ?? 0;
+  }
   return true;
 }
 // 경기 재시작: 새 경기(createRace)는 상태가 없어 자동으로 초기화된다. 같은 경기 안에서 모두 지울 때만 쓴다.
