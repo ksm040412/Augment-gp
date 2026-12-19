@@ -83,3 +83,49 @@
 @media(prefers-reduced-motion:reduce){
   #view3d.ag07 .ag07-pace-ribbons{display:none}
 }
+/* 차량 파손 시험판(&damage=1). 입력을 받지 않고, 조향 버튼 위 남는 자리에만 놓인다(위치는 ag07-damage-hud.js place). */
+#view3d.ag07 .ag07-damage{
+  position:fixed;z-index:2;pointer-events:none;user-select:none;
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 5px;align-items:start;
+  width:164px;box-sizing:border-box;padding:4px 5px;border-radius:5px;overflow:hidden;
+  background:#0c1b27e6;border:1px solid #aac5d24a;color:#e7f2f8;
+  font:700 9px/1.2 var(--ag06-text,system-ui,sans-serif);
+}
+#view3d.ag07 .ag07-damage[hidden],#view3d.ag07 .ag07-damage-notice[hidden]{display:none}
+#view3d.ag07[data-msg] .ag07-damage{display:none}
+#view3d.ag07 .ag07-damage-car{width:24px;height:46px;grid-row:1/3}
+#view3d.ag07 .ag07-damage-body{fill:#33495a;stroke:#9fb6c5;stroke-width:.8}
+#view3d.ag07 .ag07-damage-car [data-part]{fill:#5d7d6e;stroke:#c4d6cf;stroke-width:.8}
+#view3d.ag07 .ag07-damage-car [data-stage=minor]{fill:#e6c84a;stroke:#fff3b0;stroke-dasharray:2 1.2}
+#view3d.ag07 .ag07-damage-car [data-stage=moderate]{fill:#f08a2c;stroke:#ffd2a6;stroke-width:1.4}
+#view3d.ag07 .ag07-damage-car [data-stage=severe]{fill:#e8413a;stroke:#fff;stroke-width:1.8}
+#view3d.ag07 .ag07-damage-list{display:flex;flex-wrap:wrap;gap:1px 5px;min-width:0}
+#view3d.ag07 .ag07-damage-list span{white-space:nowrap}
+#view3d.ag07 .ag07-damage-list [data-stage=minor]{color:#ffe27a}
+#view3d.ag07 .ag07-damage-list [data-stage=moderate]{color:#ffb167}
+#view3d.ag07 .ag07-damage-list [data-stage=severe]{color:#ff8a84}
+#view3d.ag07 .ag07-damage-list small{flex-basis:100%;color:#c8d8e3;font-weight:600;font-size:8.5px}
+#view3d.ag07 .ag07-damage-notice{grid-column:1/-1;margin:2px 0 0;padding:2px 4px;border-inline-start:2px solid #ffb167;background:#24150df0;white-space:normal}
+#view3d.ag07 .ag07-damage-notice[data-stage=severe]{border-color:#ff6a62}
+#view3d.ag07 .ag07-damage-badge{display:none}
+#view3d.ag07 .ag07-damage[data-size=small]{padding:2px 4px;font-size:8px}
+#view3d.ag07 .ag07-damage[data-size=small] .ag07-damage-car{width:16px;height:30px}
+#view3d.ag07 .ag07-damage[data-size=small] .ag07-damage-list small{display:none}
+/* 아이콘: 실루엣 + 가장 나쁜 단계(기호·글자)만. 알림이 뜨는 2.4초 동안만 옆으로 넓어진다 */
+#view3d.ag07 .ag07-damage[data-size=icon]{width:auto;padding:2px 3px;gap:0 3px;font-size:8px}
+#view3d.ag07 .ag07-damage[data-size=icon] .ag07-damage-car{width:14px;height:27px}
+#view3d.ag07 .ag07-damage[data-size=icon] .ag07-damage-list>:not(.ag07-damage-badge){display:none}
+#view3d.ag07 .ag07-damage[data-size=icon] .ag07-damage-badge{display:block;writing-mode:vertical-rl;letter-spacing:-.05em}
+#view3d.ag07 .ag07-damage[data-size=icon] .ag07-damage-notice{max-width:38vw}
+#view3d.ag07 .ag07-damage-badge[data-stage=minor]{color:#ffe27a}
+#view3d.ag07 .ag07-damage-badge[data-stage=moderate]{color:#ffb167}
+#view3d.ag07 .ag07-damage-badge[data-stage=severe]{color:#ff8a84}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail{margin-top:.5rem;padding:.4rem .5rem;border-radius:6px;background:#0c1b27c0;color:#e7f2f8}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail h3{margin:0 0 .25rem;font-size:.85em}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail p{margin:.15rem 0;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.78em}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail p>span{min-width:5.5em}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail [data-stage=minor] strong{color:#ffe27a}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail [data-stage=moderate] strong{color:#ffb167}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail [data-stage=severe] strong{color:#ff8a84}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-repair{min-height:44px;padding:0 .7rem;touch-action:pan-y}
+@media(prefers-reduced-motion:reduce){#view3d.ag07 .ag07-damage-notice{transition:none}}

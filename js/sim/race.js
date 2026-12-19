@@ -9,6 +9,7 @@
 import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
 import { observeSportingStep, settleSportingStep } from './sporting-review.js';
+import { damagedParams, observeDamageStep, settleDamageStep } from './damage.js';
 import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
@@ -168,8 +169,10 @@ export function stepRace(race) {
     // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). traffic (2-3b-1): 주변 차 요약 (AI 추월·라인 변경용).
     // 사람·정지 운전자는 쓰지 않는다. 충돌을 끈 검사용 경기(contacts: false)는 둘 다 없다(겹쳐 지나감)
     const view = { carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null, traffic: race.contacts ? nearbyTraffic(race, c) : null };
-    const effectiveParams = augment?.rows[k]?.params;
-    if (effectiveParams) view.effectiveParams = effectiveParams;
+    // 파손 시험판(기본 꺼짐): 증강까지 반영한 수치에 파손 계수를 곱한다. 꺼져 있으면 같은 객체 그대로
+    const base = augment?.rows[k]?.params ?? c.session.params;
+    const effectiveParams = damagedParams(race, c.id, base);
+    if (augment?.rows[k]?.params || effectiveParams !== base) view.effectiveParams = effectiveParams;
     const f = c.driver.peek(view);
     checkFrame(f, c.id, tick);
     // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).
@@ -182,9 +185,11 @@ export function stepRace(race) {
   // 2-3a: 8대 모두 움직인 뒤(입력 → 차 물리 → 벽) 차끼리 충돌을 한 번에 풀고, 그 최종 위치로 진행 거리·체크포인트·랩을 정한다.
   // 잠금 중이면 차가 움직이지 않으므로 충돌 계산도 없다. 접촉이 없는 차는 2-3a 이전과 같은 계산이다.
   const steward = observeSportingStep(race,tick,frames,augment,locked);
-  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], augment?.rows[k]?.params ?? c.session.params, augment?.rows[k]?.motion); });
+  const wreck = observeDamageStep(race, locked);
+  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion); });
   if (race.contacts) resolveContacts(race, tick, moved);
   settleSportingStep(race,tick,steward);
+  settleDamageStep(race, tick, wreck);
   captureAugmentMotion(race, augment);
   // 정산에서 pending을 비우므로 위치 보정 여부, 실제 물리 이동과 복구 횟수를 미리 읽는다.
   const passMotion = locked ? null : race.cars.map((c, k) => {

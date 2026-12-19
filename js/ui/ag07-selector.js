@@ -40,7 +40,7 @@ function updateLinks(){
     if(explicitCamera)q.set('cam',explicitCamera);
     if(comparison)q.set('catalog','20');
     // Copy only deliberate supported overrides written in the chooser URL.
-    for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']]]){
+    for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']],['damage',['0','1']],['stewards',['trial']]]){
       const value=params.get(key);
       if(allowed.includes(value))q.set(key,value);
     }

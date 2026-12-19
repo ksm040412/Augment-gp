@@ -17,6 +17,7 @@ import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
+import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
@@ -37,6 +38,12 @@ const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
 const PARAMS = new URLSearchParams(location.search);
+// 파손 시험판 검증 경로(&damage=1&damagetest=…): 시작부터 내 차에 넣는 파손(0~100). 일반 경기 주소에는 없다.
+const DAMAGE_TEST_PRESETS = Object.freeze({
+  severe: { frontWing: 85, rearWing: 85, sidepod: 85, suspension: 85 },
+  front: { frontWing: 50 }, rear: { rearWing: 50 }, side: { sidepod: 50 }, suspension: { suspension: 50 },
+  repair: { frontWing: 50, sidepod: 20, suspension: 80 },
+});
 const SCENE = PARAMS.get('scene') === 'straight' ? 'straight' : 'harbor';
 const RACE = SCENE === 'harbor' && PARAMS.get('race') === '1'; // 2-2c 8대 경기 (실제 주행 모드의 한 갈래)
 const requestedArt = PARAMS.get('art');
@@ -190,7 +197,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null,sportingTrial=false;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
   let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
@@ -293,6 +300,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:ag07CatalogSize}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
+        ...(damageTrial?{damage:Object.fromEntries(drive.race.cars.map(c=>[c.id,damageOf(drive.race,c.id)]))}:{}),
         launch:ag07LaunchSignal?.status()??null,
         audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
       ...(ag06Ui?{ag06:{menuOpen:ag06MenuOpen(),page:ag06Ui.menu.page?.()??null,settings:{...ag06State},owned:currentAG06Cards()}}:{}),
@@ -670,7 +678,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
       live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
       now:virtualNow,motion:ag06State.ag07Motion,
     });
-    const cue=red??ag07Cue??(audible?notice:null);
+    // 파손 단계 상승 알림은 증강 발동 알림보다 소리 우선(같은 프레임이면 파손 소리 하나만). 글자 알림은 서로 다른 자리라 둘 다 보인다.
+    const damageCue=damageHud?.update({live:live&&r.lights?.phase==='go',now:virtualNow,shown:showsHud(scene.view)})??null;
+    if(damageHud&&ag06MenuOpen())damageHud.syncDetail();
+    const cue=red??ag07Cue??(audible?damageCue??notice:null);
     ag07Cue=null;
     if(!ag07Audio)return;
     if(!live||!audioOn){ag07Audio.setActive(false);return;}
@@ -942,6 +953,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
       selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
     if(RACE&&ag07Presentation&&TRACK_ID==='harbor-ring'&&PARAMS.get('stewards')==='trial')
       sportingTrial=enableSportingReview(drive.race);
+    // 차량 파손 시험판(기본 꺼짐): &damage=1 일 때만. 공식 기본 적용은 피트·수리 구현 전까지 보류.
+    if(RACE&&ag07Presentation&&PARAMS.get('damage')==='1'){
+      damageTrial=enableDamage(drive.race);
+      // 검증 경로(&damagetest=…): 시작부터 내 차에 파손을 넣는다. 일반 주소에서는 쓰지 않는다.
+      const preset=damageTrial?DAMAGE_TEST_PRESETS[PARAMS.get('damagetest')]:null;
+      if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
+    }
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
@@ -978,6 +996,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
       rearSlot.setAttribute('aria-label', '내 차 뒤편을 좌우 반전한 실시간 미러');
       rearHud = el('div', { id: 'view3d-left-hud' }, minimap.node, rearSlot);
       root.append(rearHud);
+      if(damageTrial){
+        try{
+          const {mountAG07DamageHud}=await import('./ag07-damage-hud.js');
+          damageHud=mountAG07DamageHud({root,race:drive.race,carId:drive.carId,repairTest:PARAMS.get('damagetest')==='repair'});
+        }catch(error){console.warn('파손 HUD를 열지 못했습니다. 경기는 그대로 진행합니다.',error);}
+      }
       proximity = createRaceProximityHUD(root, drive.race);
       rearToggle.setAttribute('aria-label', '후방 미러');
       rearToggle.setAttribute('aria-controls', rearSlot.id);
