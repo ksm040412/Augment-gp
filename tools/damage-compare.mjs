@@ -44,7 +44,7 @@ function setPose(race, id, s, speed) {
   race.byId[id].session = v;
 }
 
-export function runScene(o, { style, damage, config = {}, sample, configure }) {
+export function runScene(o, { style, damage, config = {}, sample, configure, decide }) {
   const race = createRace(track, { startLights: false, laps: 10 });
   enableSportingReview(race);
   if (damage) enableDamage(race, config);
@@ -75,11 +75,13 @@ export function runScene(o, { style, damage, config = {}, sample, configure }) {
       const target = Math.sqrt(lfwd ** 2 + 2 * Pa.brakeDecel * 0.9 * Math.max(0, gap - 2)) - (gap < 3 ? 1 : 0);
       input = fwd > target ? { steer: guide.steer, throttle: 0, brake: 1 } : fwd < target - 0.9 && !guide.brake ? { steer: guide.steer, throttle: 1, brake: 0 } : { steer: guide.steer, throttle: 0, brake: guide.brake };
     }
+    // Optional development-only policy; receives only the latest measured state, never a future contact.
+    if (decide) input = decide({track, rear, lead, guide, input, gap, together, fwd, lfwd, Pa});
     rd.setInput(input);
     const at = race.contact.log.length;
     stepRace(race); ticks += 1;
     const hit = race.contact.log.slice(at).find((e) => e.type === 'start' && e.impulse > 0 && [e.a, e.b].includes('car-0') && [e.a, e.b].includes('car-1'));
-    sample?.({ race, rear, lead, ticks, hit, tRear, tLead });
+    sample?.({ race, rear, lead, ticks, hit, tRear, tLead, input, fwdBefore: fwd, lfwdBefore: lfwd });
     if (hit && !contact) { contact = { tick: hit.tick, closing: r2(hit.impulse * 2 / (1 + CONTACT.restitution)) }; exploiting = false; }
     const dr = rear.session.dist - startDist.rear, dl = lead.session.dist - startDist.lead + o.gap;
     if (tRear.length < 3 && dr >= goal[tRear.length]) tRear.push(ticks / 60);
