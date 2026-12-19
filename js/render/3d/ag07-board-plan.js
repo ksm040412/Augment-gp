@@ -1,6 +1,17 @@
 // AG07 immutable layout, offline authored/tested against Drive Atlas.
 // Values: distance (m), side, extra beyond inner safety boundary, support heights.
 export const AG07_BRAKING_PLAN={
+  "harbor-ring": {
+    "length": 2302.3998984259288,
+    "count": 1151,
+    "zones": [{
+      "corner": "T4",
+      "s": 2144.37763707964,
+      "faceScale": [1.50, 1.60],
+      // Driver-left avoids the taller city catch fence on the right.
+      "boards": [[150, -1, 2.65, -0.245, -0.245], [100, -1, 2.65, -0.245, -0.245], [50, -1, 2.65, -0.245, -0.245]]
+    }]
+  },
   "aero-field": {
     "length": 2698.9400908477187,
     "count": 1349,

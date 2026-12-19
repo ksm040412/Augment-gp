@@ -57,6 +57,9 @@ try{
    assert.equal(s.car.fov,50);
    assert.equal(s.car.pillar.opacity,.25);
    if(course.id==='harbor-ring'){
+      assert.deepEqual(s.artDetail.landscape.brakingDistance,{
+        course:'harbor-ring',zones:1,boards:3,draws:2,triangles:108,extraFramePasses:0,
+      });
       assert.equal(s.raceSelection.offer.lap,1);
       assert.equal(s.opponentAugments.receipts.length,7);
       assert.deepEqual(s.opponentAugments.tierOrder,s.raceSelection.tierOrder);

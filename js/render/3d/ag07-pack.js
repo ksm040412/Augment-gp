@@ -37,7 +37,19 @@ async function loadDistrict(trackId){
 
 export async function loadAG07Pack(trackId) {
   if (trackId==='harbor-ring') {
-    return {...await loadAG05({loadCockpit}),id:'ag07',sceneryReady:true};
+    const [harbor, boards] = await Promise.all([
+      loadAG05({loadCockpit}), import('./ag07-distance-boards.js').catch(()=>null),
+    ]);
+    return {
+      ...harbor,id:'ag07',sceneryReady:true,
+      landscape(context) {
+        const data=harbor.landscape(context);
+        let marks=null;
+        try{marks=boards?.installAG07DistanceBoards({...context,trackId});}
+        catch(error){console.warn('Optional AG07 Harbor distance boards unavailable.',error);}
+        return {...data,stats:()=>({...data.stats(),brakingDistance:marks?.stats??null})};
+      },
+    };
   }
   let [course, vehicles, cockpit, boards, district]=await Promise.all([
     loadAG07CourseArt(trackId),loadAG04Vehicles(),loadCockpit(),
