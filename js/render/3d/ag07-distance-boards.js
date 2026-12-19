@@ -55,10 +55,11 @@ export function ag07BoardPoint(p,f,r,h){
   const ca=Math.cos(p.a),sa=Math.sin(p.a);
   return [p.x+ca*f-sa*r,h,p.z+sa*f+ca*r];
 }
-export function ag07BoardVolumes(base0,base1){
-  return [[0,B.thickness,-B.width/2,B.width/2,B.bottom,B.bottom+B.height],
-    [.03,.03+B.depth,-B.legs-B.postWidth/2,-B.legs+B.postWidth/2,base0,B.bottom],
-    [.03,.03+B.depth,B.legs-B.postWidth/2,B.legs+B.postWidth/2,base1,B.bottom]];
+export function ag07BoardVolumes(base0,base1,[scaleW,scaleH]=[1,1]){
+  const half=B.width*scaleW/2, leg=B.legs*scaleW;
+  return [[0,B.thickness,-half,half,B.bottom,B.bottom+B.height*scaleH],
+    [.03,.03+B.depth,-leg-B.postWidth/2,-leg+B.postWidth/2,base0,B.bottom],
+    [.03,.03+B.depth,leg-B.postWidth/2,leg+B.postWidth/2,base1,B.bottom]];
 }
 function quad(g,p,order,uv){
   const at=g.p.length/3;
@@ -83,16 +84,16 @@ function buffer(g){
 }
 export function installAG07DistanceBoards({renderer,scene,track,trackId}){
   const plan=planFor(trackId);
-  if(!plan)return null; // intentional Harbor and unknown-track no-op
+  if(!plan)return null; // unknown-track no-op
   if(Math.abs(track.length-plan.length)>.02||track.count!==plan.count)
     throw new Error('AG07 board plan does not match canonical '+trackId);
   const group=new THREE.Group();group.name='ag07-braking-distance-boards';
   const body={p:[],uv:[],i:[]},face={p:[],uv:[],i:[]};
   let n=0;
-  for(const {corner,s:cornerS,boards} of plan.zones){
+  for(const {s:cornerS,boards,faceScale} of plan.zones){
     for(const [dist,side,offset,b0,b1] of boards){
       const s=wrapS(track,cornerS-dist),p=ag07BoardPose(track,s,side,offset);
-      const [panel,left,right]=ag07BoardVolumes(b0,b1);
+      const [panel,left,right]=ag07BoardVolumes(b0,b1,faceScale);
       const pts=cuboid(body,p,panel,true);
       const slice=labels.indexOf(dist)/4,edge=1/1024,lower=2/256,upper=1-lower;
       const uv=[[slice+edge,lower],[slice+.25-edge,lower],[slice+.25-edge,upper],[slice+edge,upper]];
