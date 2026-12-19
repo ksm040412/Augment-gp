@@ -73,6 +73,7 @@ async function verifyPicker(){
       assert.equal(normal[i].label,c.ko+' 경기 열기');
       assert.equal(normal[i].href,'./?'+pickerQuery(c.id));
     }
+    await p.locator('input[name=camera][value=tcam]').check();
     await p.locator('input[name=camera][value=cockpit]').check();
     await p.locator('input[name=difficulty][value=hard]').check();
     const alternate=await readLinks();
@@ -82,11 +83,16 @@ async function verifyPicker(){
     await p.getByRole('link',{name:'에어로 필드 경기 열기'}).tap();
     const aero=await awaitRace(p);
     assert.equal(aero.ag07.course,'aero-field');
-    assert.equal(aero.ag07.practice,true);
+    assert.equal(aero.ag07.practice,false);
+    assert.equal(aero.ag07.catalogSize,29);
     assert.equal(aero.view,'cockpit');
     assert.equal(aero.drive.race.setup.difficulty,'hard');
-    assert.equal(aero.raceSelection,null);
-    assert.equal(aero.opponentAugments,null);
+    assert.equal(aero.raceSelection.offer.lap,1);
+    assert.equal(aero.opponentAugments.receipts.length,7);
+    const picker=p.locator('#race-augment-overlay');
+    await picker.locator('.card:not([data-card-id=L03])').first().tap();
+    await picker.locator('#confirm').tap();
+    await p.waitForFunction(()=>window.__agp3d.snapshot().raceSelection.owned.length===1);
     await p.getByRole('button',{name:'일시정지'}).tap();
     const menu=p.locator('#ag06-pause-menu');
     await menu.locator('[data-ag06-action="return"]').press('Enter');
@@ -179,6 +185,7 @@ async function verifyRace(course, unseededPickerHref){
   try{
     await installHarness(p);
     const url=new URL(unseededPickerHref,base);
+    url.searchParams.set('catalog','20'); // Keep the known historical comparison replay.
     if(scenario.difficulty!=='normal')url.searchParams.set('diff',scenario.difficulty);
     url.searchParams.set('seasonSeed',String(scenario.gridSeed));
     url.searchParams.set('launchSeed',String(scenario.launchSeed));

@@ -1,12 +1,16 @@
 // 3-0: data-only, race-local augmentation. Nothing is installed or drawn by the game yet.
 import { createRng, nextFloat, streamSeed } from './rng.js';
-import { goTickOf, gridSlotStart, PLAYER_ID } from './race.js';
+import { goTickOf, gridSlotStart, raceStandings, PLAYER_ID } from './race.js';
 import { createSession } from './session.js';
-import { TRIAL_AUGMENTS, STAGE4_AUGMENTS, trialCatalog, planGridContract } from './augment-catalog.js';
+import { TRIAL_AUGMENTS, STAGE4_AUGMENTS, CATALOG30_AUGMENTS, trialCatalog, planGridContract } from './augment-catalog.js';
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
-import { deltaS, isStage4Harbor, powerZonesForTrack } from './track.js';
+import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { DT } from './params.js';
 import { initC06, c06Active, settleC06, cancelC06 } from './stage4-restart.js';
+import { feedbackScope, captureFeedback, noteFeedback, publishFeedback } from './augment-feedback.js';
+
+import { catalog30NeedsRank, catalog30NeedsSettledRank, catalog30Progress, commitCatalog30Effect,
+  initCatalog30Effect, projectCatalog30Effect } from './catalog30-effects.js';
 
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
@@ -18,11 +22,19 @@ const ENGINE_INDEX = STATS.indexOf('engineAccel');
 const TYPES = new Set(['stat', 'conditional', 'timed', 'growth', 'rule']);
 const EVENTS = new Set(['lap-complete', 'overtake']);
 const U32 = 2 ** 32;
-const races = new WeakMap(), stage4Races = new WeakSet();
-export const isStage4Race = race => stage4Races.has(race);
+const races = new WeakMap(), stage4Races = new WeakSet(), catalog30Races = new WeakSet();
+export const isStage4Race = race => stage4Races.has(race)||catalog30Races.has(race);
+export const isCatalog30Race = race => catalog30Races.has(race);
+export function enableCatalog30(race) {
+  if(!isCatalog30Track(race.track)||race.tick!==0||race.laps!==10||!race.lights||race.cars.length!==8
+    ||!race.cars.at(-1).isPlayer||races.has(race)||isStage4Race(race)) {
+    throw new RangeError('Catalog 30 requires an approved initial 8-car track');
+  }
+  catalog30Races.add(race);
+}
 export function enableHarborStage4(race) {
   if(!isStage4Harbor(race.track)||race.tick!==0||race.laps!==10||!race.lights||race.cars.length!==8
-    ||!race.cars.at(-1).isPlayer||races.has(race)||stage4Races.has(race)) {
+    ||!race.cars.at(-1).isPlayer||races.has(race)||isStage4Race(race)) {
     throw new RangeError('Stage 4 requires the official initial 8-car Harbor grid and L05 zones');
   }
   stage4Races.add(race);
@@ -89,6 +101,7 @@ export function grantAugment(race, carId, definition) {
 }
 
 const stage4Only = id=>Object.hasOwn(STAGE4_AUGMENTS,id)&&!Object.hasOwn(TRIAL_AUGMENTS,id);
+const catalog30Only = id=>Object.hasOwn(CATALOG30_AUGMENTS,id)&&!Object.hasOwn(STAGE4_AUGMENTS,id);
 function validStage4Acquisition(race,s) {
   const lap=s.lap+1;
   return lap===1 ? race.tick===0&&!!race.lights :
@@ -100,9 +113,11 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   const car = raceCar(race, carId);
   const id=definition?.id;
   const stage4=isStage4Race(race);
+  const catalog30=isCatalog30Race(race);
+  if(catalog30Only(id)&&(!catalog30||!stage4Transaction||!validStage4Acquisition(race,car.session)))return false;
   const isNew=stage4Only(id)&&(stage4||definition===STAGE4_AUGMENTS[id]);
   if(isNew&&(!stage4Transaction||!stage4||!validStage4Acquisition(race,car.session)))return false;
-  const catalog=trialCatalog(stage4);
+  const catalog=trialCatalog(stage4,catalog30);
   const trial = Object.hasOwn(catalog,id) ? catalog[id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
   const data = trial ?? definitionData(definition);
@@ -110,7 +125,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   const openingTick = race.lights ? goTickOf(race.lights) + 1 : 1;
   if (data.id === 'C02' && race.tick >= openingTick) return false;
   if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,car.session.lap+1)) return false;
-  const zones = data.id === 'L05' ? powerZonesForTrack(race.track) : null;
+  const zones = data.id === 'L05'&&(!catalog30||isStage4Harbor(race.track)) ? powerZonesForTrack(race.track) : null;
   if (data.id === 'L05' && !zones) return false;
   const prior = races.get(race);
   const held = prior?.cars.get(carId);
@@ -123,6 +138,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
       if (effect.kind === 'strict-restart') at.special = initC06(race,carId);
+      if (effect.kind === 'catalog30') at.special = initCatalog30Effect(effect,car.session.lap+1,Math.max(openingTick,race.tick+1));
       if (effect.kind === 'trial') {
         at.special = initTrialState(effect,car.session,openingTick,zones);
         if (effect.mechanic === 'launch') setTimer(at,openingTick,effect.durationTicks);
@@ -138,7 +154,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
 
 // Explicit Stage 3 trial acquisition by stable vehicle ID.
 export function grantTrialAugment(race, carId, cardId) {
-  const catalog=trialCatalog(isStage4Race(race));
+  const catalog=trialCatalog(isStage4Race(race),isCatalog30Race(race));
   if (typeof cardId !== 'string' || !Object.hasOwn(catalog,cardId)) throw new RangeError('Unknown trial card ID');
   return installAugment(race,carId,catalog[cardId],false,true);
 }
@@ -218,6 +234,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
   const runtime = races.get(race);
   if (!runtime) return null;
   if (!runtime.cars.size) return runtime.ended ? null : { runtime, rows: [], overtakeFrom: 0 };
+  const witness=locked?null:feedbackScope(race);
   let ranks;
   const rankOf = id => {
     if (!ranks) {
@@ -231,8 +248,12 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     if (!cards || car.finished) return null;
     const { session } = car;
     const totals = [0, 0, 0, 0];
-    let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0;
-    for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
+    let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0, catalog30;
+    const feedback=witness?.carId===car.id?[]:null;
+    for (const { data, progress } of cards) {
+      const evidence=feedback&&captureFeedback(data.id);
+      if(evidence)feedback.push(evidence);
+      for (const [i, effect] of data.effects.entries()) {
       const at = progress[i];
       let factor = 1;
       if (effect.kind === 'rule') continue;
@@ -241,6 +262,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
         if (!locked && c06Active(at,tick)) {
           c06Bp = effect.engineAccel;
           totals[ENGINE_INDEX] += c06Bp;
+          if(evidence)noteFeedback(evidence,ENGINE_INDEX,c06Bp,effect,at,tick);
         }
         if (!locked) {
           motion ??= {};
@@ -251,12 +273,29 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       if (effect.kind === 'trial') {
         const rank = needsTrialRank(effect.mechanic) ? rankOf(car.id) : null;
         const current = projectTrialEffect(effect,at,car,race,tick,rank);
-        if (current.stat) for (const [stat,bp] of Object.entries(current.stat)) totals[STATS.indexOf(stat)] += bp;
+        if (current.stat) for (const [stat,bp] of Object.entries(current.stat)) {
+          const index=STATS.indexOf(stat);
+          totals[index] += bp;
+          if(evidence)noteFeedback(evidence,index,bp,effect,at,tick);
+        }
         if (current.drag) drag = Math.min(drag,current.drag);
         if (effect.mechanic === 'chase') chaseTarget = current.target;
         if (!locked && needsTrialMotion(effect.mechanic)) {
           motion ??= {};
           if (effect.mechanic === 'power-bank') motion.serviceBrake = 0;
+        }
+        continue;
+      }
+      if (effect.kind === 'catalog30') {
+        if(!locked){
+          const rank=catalog30NeedsRank(effect.mechanic)?rankOf(car.id):null;
+          const current=projectCatalog30Effect(effect,at,car,race,tick,rank);
+          (catalog30??=new Map()).set(at,current);
+          if(current?.stats)for(const [stat,bp] of Object.entries(current.stats)){
+            const index=STATS.indexOf(stat);
+            totals[index]+=bp;
+            if(evidence)noteFeedback(evidence,index,bp,effect,at,tick,current);
+          }
         }
         continue;
       }
@@ -266,7 +305,10 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       }
       if (effect.kind === 'timed' && !(tick >= at.from && tick < at.until)) continue;
       if (effect.kind === 'growth') factor = at.steps;
-      totals[STATS.indexOf(effect.stat)] += factor * effect.bp;
+      const index=STATS.indexOf(effect.stat), bp=factor*effect.bp;
+      totals[index] += bp;
+      if(evidence)noteFeedback(evidence,index,bp,effect,at,tick);
+      }
     }
     if (motion?.c06 && c06Bp && c06At.special.pending) {
       const prior = bound(totals[ENGINE_INDEX]-c06Bp,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS.engineAccel);
@@ -276,7 +318,8 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     // it is never assigned here, or handed to callers as writable augmented state.
     return { lap:session.lap, started:session.started, s:session.s, surface:session.surface,
       recoveries:session.recoveries, contacts:car.contact.count, ghost:!!car.ghost, spinning:car.spin.active,
-      params:effectiveParams(session.params,totals,drag), motion, chaseTarget };
+      params:effectiveParams(session.params,totals,drag), motion, chaseTarget, catalog30,
+      ...(feedback?{feedback,feedbackTotals:totals}:null) };
   });
   return { runtime, rows, locked, overtakeFrom: race.overtakes.log.length };
 }
@@ -303,9 +346,11 @@ function finishAugmentCar(runtime, carId) {
 export function captureAugmentMotion(race, step) {
   if (!step) return;
   for (const [i,row] of step.rows.entries()) {
-    if (!row?.motion) continue;
+    if (!row?.motion&&!row?.feedback) continue;
     const car=race.cars[i],s=car.session,p=s.pending;
     if (!p) continue;
+    if(row.feedback)row.feedbackMoved=true;
+    if(!row.motion)continue;
     Object.assign(row.motion,{
       moved:true, s:p.sMove, surface:Math.abs(p.p.lateral)<=p.p.halfWidth?'asphalt':'grass',
       touched:p.touched || car.contact.count!==row.contacts || car.contact.active.length>0, wall:s.wallContact===0,
@@ -318,11 +363,26 @@ export function settleAugmentStep(race, step) {
   if (!step) return;
   const { runtime, rows, overtakeFrom, locked } = step;
   const stage4=isStage4Race(race);
+  const catalog30=isCatalog30Race(race);
   const passers = new Map();
+  let received;
+  let postRanks, postIndices;
+  const settledRank=catalog30?id=>{
+    if(!postRanks){
+      postRanks=raceStandings(race);
+      postIndices=new Map(postRanks.map((row,i)=>[row.id,i]));
+    }
+    return {rows:postRanks,index:postIndices.get(id)};
+  }:null;
   if (runtime.cars.size) for (let i=overtakeFrom;i<race.overtakes.log.length;i++) {
     const pass=race.overtakes.log[i];
     if (!passers.has(pass.passerId)) passers.set(pass.passerId,[]);
     passers.get(pass.passerId).push(pass);
+    if(catalog30){
+      received??=new Map();
+      if(!received.has(pass.passedId))received.set(pass.passedId,[]);
+      received.get(pass.passedId).push(pass);
+    }
   }
   for (const [i, car] of race.cars.entries()) {
     if (car.finished) {
@@ -331,6 +391,7 @@ export function settleAugmentStep(race, step) {
         if (data === STAGE4_AUGMENTS.C06) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
       }
       finishAugmentCar(runtime, car.id);
+      if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
       continue;
     }
     const row = rows[i];
@@ -339,7 +400,7 @@ export function settleAugmentStep(race, step) {
     // Record whether this exact committed step used the current time window
     // BEFORE new receipts/trigger refreshes start a following window.
     if (stage4&&!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
-      if (!effect.durationTicks) continue;
+      if (!effect.durationTicks||effect.kind==='catalog30') continue;
       const at=progress[k];
       if (at.from>0&&race.tick>=at.from&&race.tick<at.until&&
           (effect.mechanic!=='launch'||row.lap===0)&&(effect.kind!=='strict-restart'||row.motion?.c06?.advanced)){
@@ -352,7 +413,14 @@ export function settleAugmentStep(race, step) {
     if (!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
       if (effect.kind==='strict-restart') settleC06(progress[k],car,race,race.tick,row);
       if (effect.kind==='trial') commitTrialEffect(effect,progress[k],car,race,race.tick,row,passes);
+      if (effect.kind==='catalog30') {
+        const at=progress[k];
+        commitCatalog30Effect(effect,at,car,race,race.tick,row,row.catalog30?.get(at),
+          passes,received?.get(car.id),catalog30NeedsSettledRank(effect.mechanic)?()=>settledRank(car.id):null);
+      }
     }
+    if(row.feedback&&row.feedbackMoved)publishFeedback(race,race.tick,row,cards,STATS,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS);
+    else if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
   }
   if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
 }
@@ -366,6 +434,7 @@ export function endRaceAugments(race) {
   runtime.cars.clear();
   runtime.draws.clear();
   runtime.ended = true;
+  if(feedbackScope(race))publishFeedback(race,race.tick,null,null);
 }
 
 export function finishedAugmentIds(race, carId) {
@@ -380,13 +449,17 @@ export function augmentationView(race, carId) {
   return {
     cards: cards.map(({ data, acquiredTick, progress }) => ({
       id: data.id, acquiredTick,
-      progress: progress.map(({ from, until, steps, special, activeTick, activeRemainingTicks }, i) => ({
+      progress: progress.map((at,i) => {
+        const {from,until,steps,special,activeTick,activeRemainingTicks}=at;
+        return {
         kind: data.effects[i].kind, startsAt: from, remainingTicks: stage4&&activeTick===race.tick
           ? activeRemainingTicks : Math.max(0, until - Math.max(from, race.tick + 1)), steps,
         ...(stage4&&data.effects[i].durationTicks?{durationTicks:data.effects[i].durationTicks,active:activeTick===race.tick,
           queued:from===race.tick+1&&until>from}:{}),
         ...(data.effects[i].mechanic==='power-bank' ? {chargeMps:special.chargeMps,armed:special.armed} : {}),
-      })),
+        ...(data.effects[i].kind==='catalog30'?catalog30Progress(data.effects[i],at,race.tick):{}),
+        };
+      }),
     })),
     rules: cards.flatMap(c => c.data.effects.filter(e => e.kind === 'rule').map(e => ({ cardId: c.data.id, key: e.key, value: e.value }))),
     finishedIds: [...(runtime?.summary.get(carId) ?? [])],

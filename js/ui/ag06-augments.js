@@ -3,6 +3,7 @@
 // None of this module grants effects, consumes RNG, or edits simulation.
 import * as catalog from '../sim/augment-catalog.js';
 import { augmentationView } from '../sim/augment.js';
+import { augmentFeedbackView } from '../sim/augment-feedback.js';
 import { TRIAL_SELECTION_LAPS } from '../sim/augment-selection.js';
 import { DT } from '../sim/params.js';
 import { ag07AugmentStatus, NO_AUGMENT_STATUS } from './ag07-augment-status.js';
@@ -15,7 +16,8 @@ export const AG06_RARITIES=Object.freeze({
 });
 const cardFor=id=>typeof id==='string'&&(catalog.trialCard?.(id)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
 const toIcon=id=>{
-  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':'ag07/stage4-icons';
+  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
+    Object.hasOwn(catalog.STAGE4_AUGMENTS,id)?'ag07/stage4-icons':'ag07/catalog30-icons';
   return new URL(`../../art/${group}/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
 };
 const iconURLs=new Map();
@@ -62,12 +64,20 @@ const triggers=Object.freeze({
   C05:'잔디에서 기본 효과 · 정상적으로 노면에 복귀하면 추가 발동',
   C06:'해당 랩의 첫 정상 제동으로 100km/h 미만이 된 뒤 실제로 재가속하면',
   C07:'장착 후 상시',
+  C09:'실제 속도가 120km/h 미만일 때',
+  C12:'실제 속도가 180km/h 이상일 때',
+  C16:'실제 속도가 140km/h 미만일 때',
   R01:'정상 추월이 공식 확정되면',
   R02:'현재 순위에 따라 · 선두에서는 보너스 없음',
   R03:'장착 후 이탈 없이 한 랩을 완료하면',
   R04:'8·9·10랩에 각각 발동',
   R05:'장착한 랩부터 매 랩 첫 15초',
   R06:'같은 랩 바로 뒤 차량이 10m 이내면',
+  R07:'같은 랩의 바로 앞차를 15m 이내에서 2초간 추격한 뒤 정상 추월을 확정하면',
+  R08:'정상 추월을 당하면 · 같은 상대는 랩당 한 번',
+  R19:'2·3위 또는 결승 랩을 제외한 선두 랩 완료 후',
+  R21:'장착 후 각자 유효 랩을 마칠 때마다',
+  R22:'9랩 종료 시 앞차의 같은 결승선 통과 기록과 1초 이내면',
   L01:'장착 후 상시',
   L02:'같은 랩 바로 앞차가 20m 이내일 때 · 정상 추월 시 종료',
   L03:'첫 출발 전 최초 8번 칸에서 장착할 때 한 번',
@@ -75,6 +85,8 @@ const triggers=Object.freeze({
   L05:'지정 제동 구간에서 충전한 뒤 지정 코너 출구를 통과하면',
   L06:'장착 랩에 따른 가속 불이익 후 9·10랩에 보상',
   L07:'기본 보너스 · 벽 접촉 또는 이탈 시 그 랩의 가속 효과만 교체',
+  L08:'장착 후 상시',
+  L09:'장착 후 실제 주행 틱 기준 · 30초 강화와 15초 불이익 반복',
 });
 const timedIDs=new Set(['C02','C05','R01','L05']);
 const NO_STATE=NO_AUGMENT_STATUS;
@@ -110,18 +122,18 @@ function status(card,row,tick,finished,sessionLap) {
   }
   return NO_STATE;
 }
-function cardData(id,row,receipt,tick,finished,sessionLap,authoritative) {
+function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed) {
   const card=cardFor(id), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
   return Object.freeze({
     id, name:card.name, tier:card.tier, tierLabel:rarity.label, description:card.desc,
     acquiredLap:receipt && (finished||receipt.tick===row?.acquiredTick) ? receipt.lap : null,
     trigger:triggers[id]??null, iconUrl:knownIcon(id),
-    ...(authoritative?{authoritative:true,...ag07AugmentStatus(card,row,{finished})}
+    ...(authoritative?{authoritative:true,...ag07AugmentStatus(card,row,{finished,committed})}
       :status(card,row,tick,finished,sessionLap)),
   });
 }
-const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText].join(':')).join('|');
+const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText,c.remainingSeconds].join(':')).join('|');
 
 /** Returns only the requested live player's held cards, in acquisition order.
  * Same tick snapshot is shared across HUD/menu. Closed results may explicitly
@@ -137,11 +149,12 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   if(old&&old.carId===carId&&old.tick===race.tick&&old.revision===revision&&old.finished===owner.finished)
     return old.cards;
   const view=augmentationView(race,carId), picked=new Set(), cards=[];
+  const feedback=authoritative?augmentFeedbackView(race,carId):null;
   const rows=owner.finished?view.finishedIds.map(id=>({id})):view.cards;
   for(const row of rows){
     const id=row.id;
     if(picked.has(id)||cards.length>=4)continue;
-    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative);
+    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined);
     if(info){cards.push(info);picked.add(id);}
   }
   const sig=signature(cards);
@@ -208,16 +221,23 @@ export function createAG06OwnedHud(host) {
         if(!card){if(item){item.host.remove();slots[i]=null;}continue;}
         if(!item||item.id!==card.id||item.authoritative!==!!card.authoritative){
           const n=badge(doc,card,'li'), prog=progress(doc,n);
+          let seconds=null;
           if(card.authoritative){
             const signal=make(doc,'span','ag07-owned-signal');
             signal.setAttribute('aria-hidden','true');prog.root.setAttribute('aria-hidden','true');
             n.append(signal);
+            seconds=make(doc,'span','ag07-owned-seconds');
+            seconds.setAttribute('aria-hidden','true');seconds.hidden=true;n.append(seconds);
           }
           n.dataset.cardId=card.id;n.classList.add('ag06-owned-enter');
           if(item)item.host.replaceWith(n);else root.append(n);
-          item=slots[i]={id:card.id,authoritative:!!card.authoritative,host:n,...prog,value:null,label:null};
+          item=slots[i]={id:card.id,authoritative:!!card.authoritative,host:n,...prog,seconds,value:null,label:null};
         }
         data(item.host,'ag07Effect',card.authoritative?'committed':null);
+        if(item.seconds){
+          show(item.seconds,card.remainingSeconds>0);
+          if(card.remainingSeconds>0)set(item.seconds,card.remainingSeconds+'초');
+        }
         const label=`${card.name} · ${card.tierLabel}${card.stateText?` · ${card.stateText}`:''}`;
         if(item.label!==label){
           item.label=label;item.host.setAttribute('aria-label',label);

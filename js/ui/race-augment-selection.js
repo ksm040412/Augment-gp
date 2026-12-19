@@ -1,6 +1,6 @@
 // 3-3b presentation of the same horizontal 3-3a panel, scoped above the real
 // 3D canvas (no second renderer, sample rank, preloaded selections or examples).
-import { trialCard } from '../sim/augment-catalog.js';
+import { CATALOG30_AUGMENTS, STAGE4_AUGMENTS, trialCard } from '../sim/augment-catalog.js';
 import { art } from '../../trial-ui/art.js';
 
 const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
@@ -13,6 +13,14 @@ const tiers={
 const lines={
   C06:['100km/h 미만으로 감속 후 재가속','4초 가속 +20%'],R05:['매 랩 첫 15초','그립 +15%'],
   L04:['매 랩 첫 10초 · 그립 −8%','가속 +35%'],
+  C09:['120km/h 미만','가속 +13%'],C12:['180km/h 이상','제동력 +25%'],C16:['140km/h 미만','그립 +9%'],
+  R07:['15m 이내 2초 추격 후 정상 추월','5초 가속 +15% · 속도 +10%'],
+  R08:['정상 추월당함 · 상대별 랩당 1회','4초 가속 +22%'],
+  R19:['2·3위 그립 +5%','선두 랩 완료 후 +12%'],
+  R21:['장착 후 완료 랩마다 가속 증가','최대 +15%'],
+  R22:['9랩 종료 시 바로 앞차와 1초 이내','10랩 가속 +12% · 속도 +10%'],
+  L08:['제동력 −20%','가속 +18% · 속도 +15%'],
+  L09:['30초 강화 · 15초 불이익 반복','가속 +30% · 속도 +18%'],
   C01:['상시 적용','최고속도 +4%'],C02:['출발 신호 뒤 첫 랩','최대 6초 가속 +40%'],
   C03:['최고속도 −1%','그립 +6%'],C04:['상시 적용','제동력 +15%'],C05:['잔디 추가 감속 −50%','복귀 후 2초 가속 +8%'],
   C07:['그립 −2%','가속 +7%'],R01:['정상 추월 확정 후','3초 가속 +25%'],
@@ -25,7 +33,9 @@ const lines={
 };
 const extraIcons=Object.freeze(Object.fromEntries(['C06','R05','L04'].map(id=>[id,
   new URL('../../art/ag07/stage4-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
-const cardIcon=id=>Object.hasOwn(art,id)?art[id]:extraIcons[id];
+const dIcons=Object.freeze(Object.fromEntries(Object.keys(CATALOG30_AUGMENTS).filter(id=>!Object.hasOwn(STAGE4_AUGMENTS,id)).map(id=>[id,
+  new URL('../../art/ag07/catalog30-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
+const cardIcon=id=>Object.hasOwn(art,id)?art[id]:extraIcons[id]??dIcons[id];
 const SVG='http://www.w3.org/2000/svg';
 const two=n=>String(n).padStart(2,'0');
 const lockText={'reroll-pool-exhausted':'교체 후보 없음','reroll-budget-exhausted':'횟수 소진'};
@@ -54,7 +64,7 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0}) {
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -146,7 +156,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   }
   function show(v){
     view=v;offerId=v.offer?.id??null;selected=null;ready=true;lastRollAt=-Infinity;
-    el('track').textContent=selection.trackName+(stage4?' · 4단계 시험':'');
+    el('track').textContent=selection.trackName+(catalog30?(catalogSize>0?' · 증강 '+catalogSize+'종':' · 확장 증강'):stage4?' · 4단계 시험':'');
     if(!v.offer){
       el('choices').replaceChildren(node('div','load-error',null,
         node('p','',null,'유효한 증강 후보를 열 수 없어요. 주행은 이어지지 않습니다.'),button('reset','detail','경기 다시 시작')));

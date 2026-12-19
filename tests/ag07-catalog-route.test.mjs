@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildTrack,isCatalog30Track,isStage4Harbor,powerZonesForTrack} from '../js/sim/track.js';
+import {createRaceLoop} from '../js/sim/race-loop.js';
+import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
+import {ag07CatalogRoute} from '../js/ui/ag07-catalog-route.js';
+
+const data=file=>JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url))).tracks;
+const practice=data('ag07-courses.json'),harbor=buildTrack(data('tracks.json')['harbor-ring']);
+const expected=(catalog30,stage4,practice,catalogSize)=>({catalog30,stage4,practice,catalogSize});
+function route(course,track,query='',ag07Ready=true,ag07Route=true){
+  return ag07CatalogRoute({params:new URLSearchParams(query),track,course,ag07Ready,ag07Route});
+}
+test('Harbor defaults to 30, keeps older links, and fails closed through supported fallbacks',()=>{
+  assert.ok(isStage4Harbor(harbor));
+  assert.ok(isCatalog30Track(harbor));
+  for(const query of ['','catalog=30','catalog=30&stage4=1','cam=tcam&rear=0&sound=0&stewards=trial']){
+    assert.deepEqual(route('harbor-ring',harbor,query),expected(true,false,false,30));
+  }
+  for(const query of ['catalog=20','stage4=1','catalog=20&stage4=1','catalog=unknown']){
+    assert.deepEqual(route('harbor-ring',harbor,query),expected(false,true,false,20));
+  }
+  for(const query of ['stage4=0','catalog=20&stage4=0','catalog=30&stage4=0','catalog=30&stage4=no']){
+    assert.deepEqual(route('harbor-ring',harbor,query),expected(false,false,false,17));
+  }
+  assert.deepEqual(route('harbor-ring',harbor,'',false),expected(false,false,false,17));
+  assert.deepEqual(route('harbor-ring',harbor,'catalog=30',true,false),expected(false,false,false,17));
+});
+test('all nine exact courses default to 29 without L05; comparison/failure stays practice',()=>{
+  assert.equal(Object.keys(practice).length,9);
+  for(const [id,def] of Object.entries(practice)){
+    const track=buildTrack(def);
+    assert.ok(isCatalog30Track(track),id);
+    assert.equal(isStage4Harbor(track),false,id);
+    assert.equal(powerZonesForTrack(track),null,id);
+    for(const query of ['','catalog=30','catalog=30&stage4=1']){
+      assert.deepEqual(route(id,track,query),expected(true,false,false,29),id);
+    }
+    for(const query of ['catalog=20','stage4=1','stage4=0','catalog=30&stage4=0','catalog=unknown']){
+      assert.deepEqual(route(id,track,query),expected(false,false,true,0),id);
+    }
+    assert.deepEqual(route(id,track,'',false),expected(false,false,true,0),id);
+    assert.deepEqual(route('different-route',track),expected(false,false,true,0),id);
+    const injected=buildTrack({...def,l05PowerZones:[{id:'not-approved',brakeStart:100,brakeEnd:200,exitS:300}]});
+    assert.deepEqual(route(id,injected),expected(false,false,true,0),id);
+    const points=structuredClone(def.controlPoints);points[2][0]+=0.002;
+    assert.deepEqual(route(id,buildTrack({...def,controlPoints:points})),expected(false,false,true,0),id);
+  }
+});
+test('default route starts the eight-car engine with real 3-card player offers and 7 AI receipts',()=>{
+  const tracks=[['harbor-ring',harbor],...Object.entries(practice).map(([id,def])=>[id,buildTrack(def)])];
+  let harborL05=false;
+  for(const [id,track] of tracks){
+    for(const selectionSeed of [1,2,3,7,9,19,59,79,2718,33333]){
+      const {catalog30,stage4,practice:ordinaryPractice}=route(id,track);
+      const drive=createRaceLoop(track,{selectionSeed,catalog30,stage4,
+        selectAugments:!ordinaryPractice,selectOpponentAugments:!ordinaryPractice});
+      const player=drive.selection.snapshot(),ai=opponentAugmentReport(drive.race);
+      assert.equal(drive.race.cars.length,8);
+      assert.equal(drive.race.tick,0);
+      assert.equal(player.offer.lap,1);
+      assert.equal(new Set(player.offer.candidates).size,3,id);
+      assert.equal(ai.receipts.length,7);
+      assert.deepEqual(player.tierOrder,ai.tierOrder);
+      const l05=player.offer.candidates.includes('L05')||ai.receipts.some(x=>x.cardId==='L05');
+      if(id==='harbor-ring')harborL05||=l05;
+      else assert.equal(l05,false,id);
+    }
+  }
+  assert.equal(harborL05,true,'harbor legal L05 remains available');
+});

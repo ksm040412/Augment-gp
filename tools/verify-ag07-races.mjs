@@ -66,12 +66,12 @@ export function inspectInventory(){
   return courses;
 }
 
-export function pickerQuery(id,{camera='tcam',difficulty='normal'}={}){
+export function pickerQuery(id,{camera=null,difficulty='normal'}={}){
   assert.ok(CANONICAL_IDS.includes(id));
-  assert.ok(['tcam','cockpit'].includes(camera));
+  assert.ok([null,'tcam','cockpit'].includes(camera));
   assert.ok(['easy','normal','hard'].includes(difficulty));
   const q=new URLSearchParams({view:'3d',race:'1',art:'ag07',track:id});
-  if(camera==='cockpit')q.set('cam','cockpit');
+  if(camera)q.set('cam',camera);
   if(difficulty!=='normal')q.set('diff',difficulty);
   return q;
 }

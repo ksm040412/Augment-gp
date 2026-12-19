@@ -20,7 +20,7 @@ const clocked=lights=>createRaceLoop(harbor,{lights}).race;
 const sha=p=>createHash('sha256').update(read(p)).digest('hex');
 
 test('approved V10 and cockpit data are exact local assets',()=>{
-  assert.equal(sha('js/ui/ag07-audio.js'),'619ae5aa85a9641fbf963c31e59109f4bb2dbfff3f916f04c8612e9c4fa10afd');
+  assert.equal(sha('js/ui/ag07-audio.js'),'0e7deea922833785f3494508b995cd3912a388531ea24d1ff7345abd10e48c7a');
   assert.equal(sha('art/ag07/ag07-cockpit.bin'),'c78ba65aa3b9885cd0ad066186ebb716ddac33a482fc08f60c584df3b3b4a8aa');
   assert.equal(sha('art/ag07/ag07-cockpit.json'),'01e89785531b891a6f9b9590fc35f0855941fe386e16a6865eb295b7c8f2d349');
 });

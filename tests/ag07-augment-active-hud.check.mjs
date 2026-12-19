@@ -8,7 +8,8 @@ import { startServer,BASE } from '../tools/serve.mjs';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const server=await startServer(0);
 const base='http://127.0.0.1:'+server.address().port+BASE;
-const custom=process.env.AGP_CHROMIUM;
+const custom=process.env.AGP_CHROMIUM, feedbackOff=process.env.AGP_FEEDBACK_OFF==='1';
+const checkAudio=process.env.AGP_FEEDBACK_AUDIO==='1';
 const browser=await chromium.launch({...(custom?{executablePath:custom}:{}),
   args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const inputs=Object.freeze({
@@ -23,6 +24,20 @@ async function inspect(id){
   const cfg=inputs[id],ctx=await browser.newContext({viewport:{width:667,height:320},deviceScaleFactor:1,
     isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const p=await ctx.newPage(), cdp=await ctx.newCDPSession(p);
+  if(checkAudio)await p.addInitScript(()=>{
+    const proto=(window.AudioContext??window.webkitAudioContext).prototype, create=proto.createOscillator;
+    window.feedbackTones=[];
+    // Wrap the parameter of the native, unchanged oscillator. No audio mocks,
+    // capture permission, AudioContext replacement, or app sound injection.
+    proto.createOscillator=function(...args){
+      const osc=create.apply(this,args), param=osc.frequency, call=param.setValueAtTime;
+      const notes=[];window.feedbackTones.push(notes);
+      param.setValueAtTime=function(value,time){
+        notes.push(value);return call.call(this,value,time);
+      };
+      return osc;
+    };
+  });
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
   const errors=[],outside=[],bad=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -46,15 +61,17 @@ async function inspect(id){
         .replace(install,testDriver+install);
       return route.fulfill({contentType:'text/javascript',body:source});
     });
-    const uri='?view=3d&race=1&dpr=1'+
-      '&seasonSeed='+cfg.grid+'&launchSeed='+cfg.launch+'&cam='+cfg.cam;
+    const uri='?view=3d&race=1&dpr=1&catalog=20'+
+      '&seasonSeed='+cfg.grid+'&launchSeed='+cfg.launch+'&cam='+cfg.cam+(feedbackOff?'&feedback=0':'');
     await p.goto(base+uri,{waitUntil:'domcontentloaded'});
     const offer=p.locator('#race-augment-overlay');
     const candidate=offer.locator('[data-card-id="'+id+'"].card');
     await candidate.waitFor({timeout:60_000});
     await p.waitForFunction(()=>__agp3d.snapshot().firstFrameMs!==null);
     await p.evaluate(()=>window.__ownedEffectFixture.attach());
-    const shell=p.locator('.ag06-owned-cards');
+    const shell=p.locator('.ag06-owned-cards'), notice=p.locator('.ag07-augment-notice');
+    if(feedbackOff)assert.equal(await notice.count(),0);
+    else assert.equal(await notice.isVisible(),false);
     const badge=shell.locator('li[data-card-id="'+id+'"]');
     const snap=()=>p.evaluate(()=>__agp3d.snapshot());
     const engine=()=>p.evaluate(async id=>{
@@ -113,6 +130,11 @@ async function inspect(id){
     assert.equal(await shell.locator('li').count(),0,'preview did not grant a card');
     await offer.locator('#confirm').tap();
     await step(2,true);
+    if(checkAudio){
+      const initial=(await snap()).ag07.audio;
+      if(!initial.enabled&&!initial.starting)await p.locator('#ag07-sound').tap();
+      await p.waitForFunction(()=>__agp3d.snapshot().ag07.audio.enabled);
+    }
     await badge.waitFor();
     assert.equal(await badge.getAttribute('data-ag07-effect'),'committed');
     assert.equal((await snap()).ag06.owned[0].acquiredLap,1);
@@ -124,6 +146,7 @@ async function inspect(id){
     assert.equal((await status()).signal,'none');
     await seek(go);
     assert.equal((await status()).signal,'none');
+    assert.equal(await notice.isVisible(),false,'no pre-GO toast');
     const before=await layout();
     assert.equal(before.overlaps,false);assert.equal(before.sameTarget,true);assert.ok(before.box.width>=24);
     let from,duration;
@@ -159,6 +182,10 @@ async function inspect(id){
       const armed=await engine();
       assert.equal(armed.active.armed,true);
       assert.equal((await status()).state,'ready');
+      if(!feedbackOff){
+        assert.equal(await notice.isVisible(),true);
+        assert.match(await notice.innerText(),/파워 뱅크.*충전 완료/s);
+      }
       assert.equal((await status()).meter.fill,'scaleX(1)');
       await place(1099.8,32);await step(1);
       const scheduled=await engine();
@@ -173,9 +200,35 @@ async function inspect(id){
     assert.equal(on.active.durationTicks,duration);
     assert.equal(live.state,'active');assert.notEqual(live.signal,'none');
     assert.equal(live.meter.kind,'timer');assert.match(live.label,new RegExp(Math.ceil(duration/60)+'초 남음'));
+    if(!feedbackOff){
+      const expected={C06:/리스타트.*가속 \+20%/s,R05:/집중 주행.*그립 \+15%/s,
+        L04:/한계 돌파.*가속 \+35%.*그립 −8%/s,L05:/파워 뱅크.*가속 \+35%.*최고속도 \+15%/s}[id];
+      assert.equal(await notice.isVisible(),true);
+      assert.match(await notice.innerText(),expected);
+      assert.equal(await badge.locator('.ag07-owned-seconds').textContent(),Math.ceil(duration/60)+'초');
+      const correct=await notice.evaluate(n=>{
+        const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+        const r=n.getBoundingClientRect();
+        const blocks=[...document.querySelectorAll('#pads button,#view3d-lights,#view3d-rear-mirror,.ag06-timing,.ag06-speed-shell,.ag06-rank')];
+        const active=blocks.filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+        return {notice:r.toJSON(),animation:getComputedStyle(n).animationName,pointer:getComputedStyle(n).pointerEvents,
+          overlaps:active.filter(e=>overlaps(r,e.getBoundingClientRect())).map(e=>[e.id,e.className,e.getBoundingClientRect().toJSON()])};
+      });
+      assert.deepEqual([correct.notice.height<=50,correct.overlaps,correct.animation,correct.pointer],[true,[],'none','none'],
+        'toast leaves controls, lights, rear mirror and telemetry clear: '+JSON.stringify(correct));
+      if(checkAudio&&id!=='L05'){
+        const pair={C06:[540,734],R05:[720,554],L04:[440,659]}[id];
+        const traces=await p.evaluate(()=>window.feedbackTones);
+        const cueOscillator=traces.find(notes=>notes.includes(880));
+        assert.ok(cueOscillator,'native race oscillator carries the existing red-light signal');
+        assert.deepEqual(cueOscillator.slice(-2),pair,'the existing race cue oscillator received this power cue: '+JSON.stringify(traces));
+      }
+      if(process.env.AGP_HUD_SHOTS)await p.screenshot({path:process.env.AGP_HUD_SHOTS+'-notice-'+id+'.png'});
+    }
     if(cfg.cam==='cockpit'){
       const pause=p.locator('#view3d-pause'), menu=p.locator('#ag06-pause-menu');
       await pause.tap();
+      assert.equal(await notice.isVisible(),false,'pause immediately clears notices');
       await menu.locator('[data-ag06-action="owned"]').tap();
       const detail=menu.locator('.ag06-owned-full-card[data-card-id="'+id+'"]:visible');
       await detail.waitFor();
@@ -189,6 +242,8 @@ async function inspect(id){
     if(process.env.AGP_HUD_SHOTS)await p.screenshot({path:process.env.AGP_HUD_SHOTS+'-'+id+'.png'});
     const whileActive=await layout();
     assert.deepEqual(whileActive,before,'indicators cannot move owned box or control areas');
+    await seek(from+64);
+    assert.equal(await notice.isVisible(),false,'single notice expires in the configured window');
     await seek(from+duration-1);
     const last=await engine(),lastBadge=await status();
     assert.equal(last.active.active,true);assert.equal(last.active.remainingTicks,0);
@@ -199,7 +254,7 @@ async function inspect(id){
     assert.equal((await status()).meter?.kind??null,id==='L05'?'charge':null);
     if(id==='C06')assert.equal((await engine()).c06.activations.at(-1).appliedTicks,240);
     assert.deepEqual([errors,outside,bad],[[],[],[]]);
-    console.log(JSON.stringify({id,stage4:true,camera:cfg.cam,viewport:[667,320],safe:[59,59,21],go,from,duration,
+    console.log(JSON.stringify({id,feedbackOff,checkAudio,stage4:true,camera:cfg.cam,viewport:[667,320],safe:[59,59,21],go,from,duration,
       firstInactive:from+duration,touchAndNoOverlap:before.sameTarget&&!before.overlaps,badge:before.box}));
   } finally{await ctx.close();}
 }
