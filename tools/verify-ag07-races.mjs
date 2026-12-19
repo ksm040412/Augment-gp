@@ -113,10 +113,10 @@ export function createReplay(course, scenario) {
   return {drive,params,setup,launch};
 }
 
-export function chooseReplayCard(offer){
+export function chooseReplayCard(offer,catalog=TRIAL_AUGMENTS){
   assert.ok(offer && offer.recovery===null && offer.candidates.length===3,'An exact strict three-card offer is required');
   assert.equal(new Set(offer.candidates).size,3);
-  assert.ok(offer.candidates.every(id=>TRIAL_AUGMENTS[id]?.tier===offer.tier),'Offer mixed tiers or included an unapproved card');
+  assert.ok(offer.candidates.every(id=>catalog[id]?.tier===offer.tier),'Offer mixed tiers or included an unapproved card');
   const pick=offer.candidates.includes('L05')?'L05':offer.candidates.find(id=>id!=='L03');
   assert.ok(pick);
   // No phantom L05; no override of native picks; no reroll. L03 is avoided so

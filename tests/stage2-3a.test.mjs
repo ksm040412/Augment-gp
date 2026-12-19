@@ -809,7 +809,7 @@ test('[2-3a] 파일 규칙: contact.js 는 sim 안 순수 계산, race-loop 불�
   assert.doesNotMatch(code, /Math\.random|Date\.now|performance|window|document|requestAnimationFrame|THREE/);
   assert.doesNotMatch(src, /결승선 전|출발 대기/);
   assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./params.js', './session.js', './track.js']);
-  assert.deepEqual([...read('js/sim/race-loop.js').matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./ai.js', './clock.js', './drivers.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존 */);
+  assert.deepEqual([...read('js/sim/race-loop.js').matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존 */);
   for (const f of ['js/main.js', 'js/sim/race-loop.js', 'js/ui/view3d.js']) assert.doesNotMatch(read(f), /contacts:\s*false/, f);
   const L1 = createRaceLoop(track);
   assert.equal(L1.race.contacts, true);

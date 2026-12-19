@@ -870,8 +870,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation){
-    stage4Active=AG07&&!AG07_PRACTICE&&isStage4Harbor(track)&&PARAMS.get('stage4')==='1';
-    document.title=stage4Active?'Augment GP · AG07 · 4단계 시험':'Augment GP · AG07';
+    const stage4Option=PARAMS.get('stage4');
+    stage4Active=AG07&&!AG07_PRACTICE&&isStage4Harbor(track)&&(stage4Option===null||stage4Option==='1');
+    document.title='Augment GP · AG07';
     try{
       const launch=await import('./ag07-launch.js');
       ag07Launch=launch.ag07LaunchPlan(PARAMS);
