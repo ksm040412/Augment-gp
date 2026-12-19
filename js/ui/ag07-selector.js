@@ -1,4 +1,5 @@
 import { AG07_COURSES } from './ag07-courses.js';
+import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
 import { buildTrack } from '../sim/track.js';
 
 const grid=document.querySelector('#ag07-course-grid');
@@ -6,10 +7,24 @@ const NS='http://www.w3.org/2000/svg';
 const el=(tag,cn,text)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(text)n.textContent=text;return n;};
 const menuOptions=key=>document.querySelector('input[name='+key+']:checked')?.value;
 const links=[];
+const params=new URLSearchParams(location.search);
+const cameraControls=[...document.querySelectorAll('input[name=camera]')];
+const incomingCamera=params.get('cam');
+let explicitCamera=cameraControls.some(node=>node.value===incomingCamera)?incomingCamera:null;
+const initialCamera=resolveAG07Preferences(new URLSearchParams(),readAG07Preferences()).camera;
+for(const control of cameraControls){
+  control.checked=control.value===(explicitCamera??initialCamera);
+  control.addEventListener('change',()=>{
+    if(!control.checked)return;
+    explicitCamera=control.value;
+    saveAG07Preference('camera',explicitCamera);
+    updateLinks();
+  });
+}
 function updateLinks(){
   for(const [a,c] of links) {
     const q=new URLSearchParams({view:'3d',race:'1',art:'ag07',track:c.id});
-    if(menuOptions('camera')==='cockpit')q.set('cam','cockpit');
+    if(explicitCamera)q.set('cam',explicitCamera);
     const diff=menuOptions('difficulty');
     if(diff==='easy'||diff==='hard')q.set('diff',diff);
     a.href='./?'+q;
@@ -54,5 +69,5 @@ async function courseTable(){
   }
   grid.replaceChildren(...nodes);grid.setAttribute('aria-busy','false');updateLinks();
 }
-for(const control of document.querySelectorAll('.controls input'))control.addEventListener('change',updateLinks);
+for(const control of document.querySelectorAll('input[name=difficulty]'))control.addEventListener('change',updateLinks);
 courseTable();

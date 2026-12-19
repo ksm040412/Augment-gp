@@ -2,7 +2,7 @@
 // composited speed cue and a quick native audio toggle.
 export { ag07Ahead } from './ag07-ahead.js';
 export const AG07_SETTINGS = Object.freeze([
-  {key:'ag07Sound',title:'경기 사운드',icon:'sound',initial:false},
+  {key:'ag07Sound',title:'경기 사운드',icon:'sound',initial:true},
   {key:'ag07SoundTest',title:'오디오 확인',icon:'sound',action:'소리 테스트',
     hint:'누르면 확인음이 나고 경기 사운드가 켜집니다. 들리지 않으면 미디어 음량과 블루투스 출력을 확인하세요.'},
   {key:'ag07Volume',title:'사운드 크기',icon:'sound',initial:'normal',
@@ -42,11 +42,11 @@ export function mountAG07Hud(root,driveBar,{practice,catalog30=false,onAudio}) {
   sound.addEventListener('click',event=>{if(event.isTrusted)onAudio(event);});
   driveBar.append(sound);
   let prior=-1;
-  function update({managed=true,audible=false,starting=false,retry=false,active=false,enabled=true,speed=0}={}){
+  function update({managed=true,audible=false,starting=false,waiting=false,retry=false,active=false,enabled=true,speed=0}={}){
     sound.hidden=!managed;
     const on=String(audible&&!retry);
     if(sound.getAttribute('aria-pressed')!==on)sound.setAttribute('aria-pressed',on);
-    const label=starting?'경기 사운드 연결 중':retry?'경기 사운드 다시 연결':audible?'경기 사운드 끄기':'경기 사운드 켜기';
+    const label=starting?'경기 사운드 연결 중':waiting?'경기 사운드 시작':retry?'경기 사운드 다시 연결':audible?'경기 사운드 끄기':'경기 사운드 켜기';
     if(sound.getAttribute('aria-label')!==label){
       sound.setAttribute('aria-label',label);
       sound.title=label;
