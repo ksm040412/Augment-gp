@@ -74,6 +74,9 @@ try{
       assert.equal(s.raceSelection,null);
       assert.equal(s.opponentAugments,null);
       assert.equal(s.artDetail.landscape.courseScenery,'ready');
+      if(course.id==='glass-gate')assert.deepEqual(s.artDetail.landscape.brakingDistance,{
+        course:'glass-gate',zones:5,boards:14,draws:2,triangles:504,extraFramePasses:0,
+      });
       assert.equal(s.artDetail.landscape.draws,1);
       const scenery=[...localRequests].filter(x=>x.includes('/art/ag07/courses/'));
       assert.equal(scenery.filter(x=>x.endsWith('/'+course.id+'.glb')).length,1);

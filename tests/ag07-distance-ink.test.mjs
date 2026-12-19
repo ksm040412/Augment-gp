@@ -55,7 +55,7 @@ test('All ten board plans use two batches and no extra pass; legacy Harbor signs
       atlases.add(atlas);
     }
     assert.equal(Object.keys(AG07_BRAKING_PLAN).length,10);
-    assert.equal(total,151);
+    assert.equal(total,153);
     assert.equal(atlases.size,1,'reuse the atlas for the same renderer');
     const harborBoardDef=stock['harbor-ring'].brakeBoards;
     assert.equal(ag07LegacyDistanceBoards('harbor-ring',harborBoardDef),harborBoardDef);
