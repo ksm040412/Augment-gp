@@ -15,6 +15,7 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
+import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
@@ -106,7 +107,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
   const comparison=PARAMS.get('catalog')==='20'||(!PARAMS.has('catalog')&&PARAMS.get('stage4')==='1');
-  const leaveHref=AG07?(comparison?'./ag07.html?catalog=20':'./ag07.html'):backTo2d;
+  const chooserParams=new URLSearchParams();
+  if(comparison)chooserParams.set('catalog','20');
+  if(PARAMS.get('evolution')==='0')chooserParams.set('evolution','0');
+  const chooserQuery=chooserParams.toString();
+  const leaveHref=AG07?'./ag07.html'+(chooserQuery?'?'+chooserQuery:''):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -196,7 +201,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,evolutionActive=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
   let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
@@ -297,7 +302,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
       ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
-        ...(catalog30Active?{catalogSize:ag07CatalogSize}:{}),
+        ...(catalog30Active?{catalogSize:ag07CatalogSize,evolution:evolutionActive}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
         ...(damageTrial?{damage:Object.fromEntries(drive.race.cars.map(c=>[c.id,damageOf(drive.race,c.id)]))}:{}),
         launch:ag07LaunchSignal?.status()??null,
@@ -676,6 +681,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const notice=augmentNotice?.update(augmentFeedbackView(drive.race,drive.carId),{
       live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
       now:virtualNow,motion:ag06State.ag07Motion,
+      cards:evolutionActive?currentAG06Cards():null,tick:drive.race.tick,
     });
     // 파손 단계 상승 알림은 증강 발동 알림보다 소리 우선(같은 프레임이면 파손 소리 하나만). 글자 알림은 서로 다른 자리라 둘 다 보인다.
     const damageCue=damageHud?.update({live:live&&r.lights?.phase==='go',now:virtualNow,shown:showsHud(scene.view)})??null;
@@ -935,7 +941,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,ag07PrefsApi.readAG07Preferences());
     rearRequested=ag07Prefs.rearView;
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
-    stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; ag07Practice=catalog.practice;
+    stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
     document.title='Augment GP · AG07';
     try{
@@ -949,7 +955,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    // Render progress only when the actual loaded simulator supports evolution.
+    evolutionActive=evolutionActive&&augmentRuntime.isEvolutionRace?.(drive.race)===true;
     if(RACE&&ag07Presentation&&TRACK_ID==='harbor-ring'&&PARAMS.get('stewards')==='trial')
       sportingTrial=enableSportingReview(drive.race,{finishReview:PARAMS.get('damage')==='1'});
     // 차량 파손 시험판(기본 꺼짐): &damage=1 일 때만. 공식 기본 적용은 독립 검토 및 사용자 승인 전까지 보류.
@@ -969,7 +977,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize});
+          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,
+          evolution:evolutionActive});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));

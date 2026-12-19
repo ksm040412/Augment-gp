@@ -8,7 +8,7 @@ const safe=(x,f=0)=>Number.isFinite(x)?x:f;
 const AUGMENT_CUE=Object.freeze({
   accel:[540,734,.101,.057], grip:[720,554,.108,.057],
   charge:[505,677,.125,.067], legendary:[440,659,.154,.065],
-  other:[560,560,.086,.049],
+  other:[560,560,.086,.049], evolution:[523.25,1046.5,.19,.06],
 });
 function smooth(lo,hi,x){
   const t=clamp((x-lo)/(hi-lo));

@@ -20,5 +20,8 @@ export function ag07CatalogRoute({params,track,course,ag07Ready,ag07Route}){
   const practice=alternate&&!catalog30;
   // Only the already validated Harbor brand grants L05 in the expanded deck.
   const catalogSize=catalog30?sizes[2]-(isStage4Harbor(track)?0:1):stage4?sizes[1]:practice?0:sizes[0];
-  return {catalog30,stage4,practice,catalogSize};
+  // Only a loaded, exact expanded AG07 course may evolve. A comparison
+  // switch opts out of evolution alone, keeping the same card pool and seeds.
+  const evolution=catalog30&&params.get('evolution')!=='0';
+  return {catalog30,stage4,practice,catalogSize,evolution};
 }

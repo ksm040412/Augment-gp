@@ -1,4 +1,5 @@
 // Player-only receipt feedback. No input, game pause, camera, or visual world effects.
+import { createEvolutionNotices } from './ag07-evolution-view.js';
 import { trialCard } from '../sim/augment-catalog.js';
 
 const TIER=Object.freeze({common:'일반',rare:'희귀',legendary:'전설'});
@@ -41,6 +42,7 @@ export function createAugmentNoticeState(){
 }
 
 export function mountAG07AugmentFeedback(root){
+  const takeEvolution=createEvolutionNotices();
   const doc=root.ownerDocument, panel=doc.createElement('aside'), state=createAugmentNoticeState();
   panel.className='ag07-augment-notice';panel.hidden=true;
   panel.setAttribute('aria-label','최근 증강 발동');panel.setAttribute('aria-live','off');
@@ -65,19 +67,20 @@ export function mountAG07AugmentFeedback(root){
     panel.hidden=true;
     shownUntil=0;visible=[];
   }
-  return {clear,update(view,{live=false,now=0,motion=true}={}){
+  return {clear,update(view,{live=false,now=0,motion=true,cards,tick}={}){
     if(!live||!view){clear(view);return null;}
     if(now>=shownUntil){panel.hidden=true;visible=[];}
-    const batch=state.take(view,{live});
+    const evolved=takeEvolution(cards,tick,live), regular=state.take(view,{live});
+    const batch=[...evolved,...regular.filter(x=>!evolved.some(e=>e.id===x.id))];
     if(!batch.length)return null;
-    const newest=batch.at(-1).sequence;
+    const newest=evolved[0]?.sequence??batch.at(-1).sequence;
     const previous=visible.filter(x=>!batch.some(e=>e.id===x.id));
     visible=[...batch,...previous].slice(0,4);
     const nodes=visible.map(event=>{
       const item=doc.createElement('p'), name=doc.createElement('strong'), caption=doc.createElement('span');
       const label=doc.createElement('small');
       item.dataset.tier=event.tier;item.dataset.effect=event.sound;
-      label.textContent=TIER[event.tier];name.textContent=event.name;caption.textContent=event.detail;
+      label.textContent=event.kind==='evolution'?'진화 완료':TIER[event.tier];name.textContent=event.name;caption.textContent=event.detail;
       item.title=TIER[event.tier]+' '+event.name+' · '+event.detail;
       item.append(label,name,caption);return item;
     });
@@ -85,9 +88,9 @@ export function mountAG07AugmentFeedback(root){
     panel.dataset.animation=motion?String(variant^=1):'off';
     panel.hidden=!fit();
     shownUntil=now+LIFETIME_MS;
-    if(now-lastCue<CUE_SPACING)return null;
+    if(!evolved.length&&now-lastCue<CUE_SPACING)return null;
     lastCue=now;
-    const main=batch.find(e=>e.sound==='charge')??batch.find(e=>e.sound==='legendary')??batch[0];
+    const main=evolved[0]??batch.find(e=>e.sound==='charge')??batch.find(e=>e.sound==='legendary')??batch[0];
     return {kind:'augment',type:main.sound,token:newest};
   }};
 }

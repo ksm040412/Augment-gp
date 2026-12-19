@@ -1,6 +1,8 @@
 // 3-3b presentation of the same horizontal 3-3a panel, scoped above the real
 // 3D canvas (no second renderer, sample rank, preloaded selections or examples).
 import { CATALOG30_AUGMENTS, STAGE4_AUGMENTS, trialCard } from '../sim/augment-catalog.js';
+import { evolutionPreview } from '../sim/evolution.js';
+import { evolutionDetails, evolutionLabel } from './ag07-evolution-view.js';
 import { art } from '../../trial-ui/art.js';
 
 const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
@@ -64,7 +66,7 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false}) {
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -84,6 +86,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     :host([hidden]){display:none!important}
     .scene{background:transparent}
     .scene:after{background:linear-gradient(#070e18e9,#080e167b 24%,#080d1687 55%,#080f17df 92%)}
+    .card .evo-choice{position:absolute;top:7%;left:50%;transform:translateX(-50%);padding:2px 4px;border-radius:2px;background:#10242ded;color:#98f7df;font:750 clamp(8px,3.6cqw,12px)/1.1 system-ui;white-space:nowrap;pointer-events:none}.card .evo-choice[data-off]{color:#b3bec8;background:#16232b}
     .brand{font-style:italic}.app{overflow:clip}
     .load-error .detail{margin-top:14px}
     @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}}
@@ -125,10 +128,12 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   };
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=trialCard(id),b=lines[id],card=el('choices').children[i].querySelector('.card');
-    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc);
+    const evo=evolution?evolutionPreview(id,view.offer.lap):null, evoText=evolution?evolutionLabel(evo,true):'';
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:''));
     card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
       span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),span('category',c.tags.join(' · ')),span('cardtitle',c.name),
       span('effect',span('',b[0]),node('strong','',null,b[1])),
+      ...(evolution?[node('span','evo-choice',evo?.available?null:{'data-off':''},evoText)]:[]),
       ...(motion==='entry'&&c.tier==='legendary'?[node('span','legendary-shine',{'aria-hidden':'true'})]:[]));
     if(motion&&!reduce.matches){
       card.classList.remove('cycle','card-entry');void card.offsetWidth;
@@ -185,6 +190,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
     el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
       node('div','head',null,badge(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
+      ...(evolution&&evolutionPreview(id,view.offer.lap)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evolutionPreview(id,view.offer.lap)))]:[]),
       node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>trialCard(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),
       node('div','end',null,button('detail-back','detail','카드로 돌아가기')));
     el('detail-back').focus({preventScroll:true});

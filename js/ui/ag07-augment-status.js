@@ -60,7 +60,7 @@ export function ag07AugmentStatus(card,row,{finished=false,committed}={}) {
         progressValue:p.armed?100:Math.min(99,Math.floor(100*bound(p.chargeMps,required)/required))};
     }
   }
-  if(card.id==='R03'){
+  if(card.id==='R03'&&!row.evolution?.evolved){
     const idx=card.effects.findIndex(e=>e.mechanic==='clean-lap');
     const p=stepsAt(row,idx), max=card.effects[idx]?.maxSteps;
     if(Number.isSafeInteger(max)&&max>0&&Number.isSafeInteger(p?.steps)&&p.steps>=0){

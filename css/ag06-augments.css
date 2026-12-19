@@ -103,3 +103,12 @@
 .ag06-owned-cards>[data-ag07-effect=committed][data-state=passive]>.ag07-owned-signal{
   display:block;position:absolute;top:14%;left:15%;width:6px;height:2px;background:#b6cad9;pointer-events:none;
 }
+
+/* Separate left evolution rail and upper-left diamond; timer/charge keep their original slots. */
+.ag07-evo-rail{position:absolute;left:5%;top:23%;bottom:23%;width:2px;background:#314858;overflow:hidden;pointer-events:none}
+.ag07-evo-rail i{display:block;height:100%;background:#8df5d7;transform-origin:bottom}
+.ag07-evo-mark{position:absolute;left:7%;top:4%;font:800 clamp(7px,.8vw,11px)/1 system-ui;color:#9effdc;text-shadow:0 1px 1px #081a21;pointer-events:none}
+.ag07-evo-mark[hidden]{display:none}
+.ag07-evo-detail{margin:5px 0 1px;padding-inline-start:5px;border-inline-start:2px solid #3b8d87;color:#b8e8db;font-size:11px;line-height:1.4}
+.ag07-augment-notice p[data-effect=evolution]{border-color:#88f9cd;background:#0b292c}
+.ag07-augment-notice p[data-effect=evolution] small{color:#88f9cd}

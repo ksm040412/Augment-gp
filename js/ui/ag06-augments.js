@@ -5,6 +5,7 @@ import * as catalog from '../sim/augment-catalog.js';
 import { augmentationView } from '../sim/augment.js';
 import { augmentFeedbackView } from '../sim/augment-feedback.js';
 import { TRIAL_SELECTION_LAPS } from '../sim/augment-selection.js';
+import { evolutionLabel, evolutionDetails, progressText } from './ag07-evolution-view.js';
 import { DT } from '../sim/params.js';
 import { ag07AugmentStatus, NO_AUGMENT_STATUS } from './ag07-augment-status.js';
 
@@ -126,14 +127,16 @@ function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committe
   const card=cardFor(id), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
   return Object.freeze({
-    id, name:card.name, tier:card.tier, tierLabel:rarity.label, description:card.desc,
+    id, name:row?.evolution?.evolved?row.evolution.name:card.name, tier:card.tier, tierLabel:rarity.label,
+    description:row?.evolution?.evolved?row.evolution.reward:card.desc,
+    ...(row?.evolution?{evolution:row.evolution}:{}),
     acquiredLap:receipt && (finished||receipt.tick===row?.acquiredTick) ? receipt.lap : null,
-    trigger:triggers[id]??null, iconUrl:knownIcon(id),
+    trigger:row?.evolution?.evolved?null:(triggers[id]??null), iconUrl:knownIcon(id),
     ...(authoritative?{authoritative:true,...ag07AugmentStatus(card,row,{finished,committed})}
       :status(card,row,tick,finished,sessionLap)),
   });
 }
-const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText,c.remainingSeconds].join(':')).join('|');
+const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText,c.remainingSeconds,c.evolution?.evolvedTick,progressText(c.evolution)].join(':')).join('|');
 
 /** Returns only the requested live player's held cards, in acquisition order.
  * Same tick snapshot is shared across HUD/menu. Closed results may explicitly
@@ -229,16 +232,29 @@ export function createAG06OwnedHud(host) {
             seconds=make(doc,'span','ag07-owned-seconds');
             seconds.setAttribute('aria-hidden','true');seconds.hidden=true;n.append(seconds);
           }
+          let evoMark=null,evoFill=null;
+          if(card.evolution?.available){
+            const track=make(doc,'span','ag07-evo-rail');track.setAttribute('aria-hidden','true');
+            evoFill=make(doc,'i','');track.append(evoFill);
+            evoMark=make(doc,'span','ag07-evo-mark','◆');evoMark.setAttribute('aria-hidden','true');evoMark.hidden=true;
+            n.append(track,evoMark);
+          }
           n.dataset.cardId=card.id;n.classList.add('ag06-owned-enter');
           if(item)item.host.replaceWith(n);else root.append(n);
-          item=slots[i]={id:card.id,authoritative:!!card.authoritative,host:n,...prog,seconds,value:null,label:null};
+          item=slots[i]={id:card.id,authoritative:!!card.authoritative,host:n,...prog,seconds,evoMark,evoFill,evoPct:null,value:null,label:null};
         }
         data(item.host,'ag07Effect',card.authoritative?'committed':null);
         if(item.seconds){
           show(item.seconds,card.remainingSeconds>0);
           if(card.remainingSeconds>0)set(item.seconds,card.remainingSeconds+'초');
         }
-        const label=`${card.name} · ${card.tierLabel}${card.stateText?` · ${card.stateText}`:''}`;
+        const e=card.evolution;
+        if(e?.available&&item.evoMark){
+          show(item.evoMark,e.evolved);data(item.host,'evolution',e.evolved?'complete':'tracking');
+          const pct=Math.min(100,Math.max(0,Math.floor(100*e.current/e.required)));
+          if(pct!==item.evoPct){item.evoPct=pct;item.evoFill.style.transform='scaleY('+pct/100+')';}
+        }
+        const label=[card.name,card.tierLabel,card.stateText,evolutionLabel(e)].filter(Boolean).join(' · ');
         if(item.label!==label){
           item.label=label;item.host.setAttribute('aria-label',label);
           if(item.host.title!==label)item.host.title=label;
@@ -268,7 +284,9 @@ function detailRow(doc,card) {
   prog.root.setAttribute('role','progressbar');
   prog.root.setAttribute('aria-valuemin','0');prog.root.setAttribute('aria-valuemax','100');
   host.prepend(header,desc,condition,live);
-  return {id:card.id,host,stamp,live,...prog,value:null};
+  const evo=card.evolution?make(doc,'p','ag07-evo-detail'):null;
+  if(evo)host.append(evo);
+  return {id:card.id,host,stamp,live,title,desc,condition,evo,...prog,value:null};
 }
 
 export function createAG06OwnedDetails(container) {
@@ -290,6 +308,9 @@ export function createAG06OwnedDetails(container) {
         }
         set(item.stamp,card.acquiredLap!==null?`${card.acquiredLap}랩 획득`:'');
         show(item.stamp,card.acquiredLap!==null);
+        set(item.title,card.name);set(item.desc,card.description);
+        show(item.condition,Boolean(card.trigger));
+        if(item.evo){set(item.evo,evolutionDetails(card.evolution));data(item.host,'evolution',card.evolution?.evolved?'complete':null);}
         set(item.live,card.stateText??'');
         show(item.live,Boolean(card.stateText));
         if(card.progressKind&&item.kind!==card.progressKind){
