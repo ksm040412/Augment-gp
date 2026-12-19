@@ -5,6 +5,7 @@ import * as THREE from '../../../vendor/three/three.module.js';
 import { poseAt, wrapS } from '../../sim/track.js';
 import { offsetPointAt } from './track-geometry.js';
 import { AG07_BRAKING_PLAN } from './ag07-board-plan.js';
+import { paintAG07DistanceInk } from './ag07-distance-ink.js';
 
 export const AG07_BOARD_SPEC=Object.freeze({width:2.18,height:1.21,bottom:1.47,thickness:.124,
   legs:0.62,postWidth:.115,depth:.14,yaw:.092});
@@ -28,12 +29,11 @@ function texture(renderer){
     paper.addColorStop(0,'#fffdf3');paper.addColorStop(1,'#e5eae4');
     g.fillStyle=paper;g.fillRect(x+7,8,W-14,H-16);
     g.fillStyle='#00aaa8';g.fillRect(x+12,12,5,H-24);
-    g.fillStyle='#22323a';g.fillRect(x+22,214,W-44,2);
+    g.fillStyle='#22323a';g.fillRect(x+24,215,W-48,2);
+    paintAG07DistanceInk(g,labels[i],x);
     g.textAlign='center';g.textBaseline='alphabetic';
-    g.font='900 130px system-ui,sans-serif';
-    g.fillText(String(labels[i]),x+131,171,207);
-    g.font='850 22px system-ui,sans-serif';
-    g.fillText('m',x+130,244,25);
+    g.font='850 19px system-ui,sans-serif';
+    g.fillText('m',x+131,238,24);
   }
   const t=new THREE.CanvasTexture(c);
   t.name='AG07 150 / 100 / 50 m sign faces';
