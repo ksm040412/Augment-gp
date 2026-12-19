@@ -6,12 +6,24 @@ import { TRIAL_AUGMENTS, STAGE4_AUGMENTS, CATALOG30_AUGMENTS, trialCatalog, plan
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
 import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { DT } from './params.js';
-import { initC06, c06Active, settleC06, cancelC06 } from './stage4-restart.js';
+import * as c06Runtime from './stage4-restart.js';
+const { initC06, c06Active, settleC06, cancelC06, evolveC06Window } = c06Runtime;
 import { feedbackScope, captureFeedback, noteFeedback, publishFeedback } from './augment-feedback.js';
 
 import { catalog30NeedsRank, catalog30NeedsSettledRank, catalog30Progress, commitCatalog30Effect,
   initCatalog30Effect, projectCatalog30Effect } from './catalog30-effects.js';
 
+import {createEvolution,evolutionView,needsEvolutionMotion,settleEvolution,evolvedProjection} from './evolution.js';
+const evolutionRaces=new WeakSet();
+export const isEvolutionRace=race=>evolutionRaces.has(race);
+export function enableEvolution(race){
+  if(!isCatalog30Race(race)||race.tick!==0||races.has(race))throw new RangeError('Evolution requires a fresh 30-card selection race');
+  // A browser can combine this entry with the previous cached C06 module.
+  // Never enable a partial evolution ruleset in that comparison-safe race.
+  if(typeof evolveC06Window!=='function')return false;
+  evolutionRaces.add(race);
+  return true;
+}
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
   vmax: 3000, engineAccel: 5000, grip: 3000, brakeDecel: 3000,
@@ -134,6 +146,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   const runtime = prior ?? runtimeOf(race);
   const card = {
     data, acquiredTick: race.tick,
+    ...(isEvolutionRace(race)&&trial?{evolution:createEvolution(id,car,race)}:{}),
     progress: data.effects.map(effect => {
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
@@ -250,9 +263,20 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     const totals = [0, 0, 0, 0];
     let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0, catalog30;
     const feedback=witness?.carId===car.id?[]:null;
-    for (const { data, progress } of cards) {
+    for (const { data, progress, evolution } of cards) {
       const evidence=feedback&&captureFeedback(data.id);
       if(evidence)feedback.push(evidence);
+      if(!locked&&needsEvolutionMotion(evolution))motion??={};
+      if(evolution?.evolvedTick!=null){
+        const replacement=evolvedProjection(data.id,car,tick,progress[0]);
+        if(replacement){
+          for(const [stat,bp,kind] of replacement){
+            const index=STATS.indexOf(stat); totals[index]+=bp;
+            if(evidence)noteFeedback(evidence,index,bp,kind,progress[0],tick);
+          }
+          continue;
+        }
+      }
       for (const [i, effect] of data.effects.entries()) {
       const at = progress[i];
       let factor = 1;
@@ -260,9 +284,9 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       if (effect.kind === 'strict-restart') {
         c06At = at;
         if (!locked && c06Active(at,tick)) {
-          c06Bp = effect.engineAccel;
+          c06Bp = at.windowBp ?? effect.engineAccel;
           totals[ENGINE_INDEX] += c06Bp;
-          if(evidence)noteFeedback(evidence,ENGINE_INDEX,c06Bp,effect,at,tick);
+          if(evidence)noteFeedback(evidence,ENGINE_INDEX,c06Bp,effect,at,tick,{durationTicks:at.until-at.from});
         }
         if (!locked) {
           motion ??= {};
@@ -317,7 +341,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     // session.params remains the non-augmented baseline (including existing tuning);
     // it is never assigned here, or handed to callers as writable augmented state.
     return { lap:session.lap, started:session.started, s:session.s, surface:session.surface,
-      recoveries:session.recoveries, contacts:car.contact.count, ghost:!!car.ghost, spinning:car.spin.active,
+      recoveries:session.recoveries, contacts:car.contact.count, hadContact:car.contact.active.length>0, ghost:!!car.ghost, spinning:car.spin.active,
       params:effectiveParams(session.params,totals,drag), motion, chaseTarget, catalog30,
       ...(feedback?{feedback,feedbackTotals:totals}:null) };
   });
@@ -326,18 +350,26 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
 
 function observe(cards, event, tick) {
   if (!cards) return;
-  for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
+  for (const { data, progress, evolution } of cards) for (const [i, effect] of data.effects.entries()) {
     if (effect.trigger !== event) continue;
     const at = progress[i];
-    if (effect.kind === 'timed') setTimer(at, tick + 1, effect.durationTicks);
+    if (effect.kind === 'timed') {
+      if(data.id==='R01'&&evolution?.evolvedTick!=null){at.evolvedPass=true;setTimer(at,tick+1,300);}
+      else setTimer(at, tick + 1, effect.durationTicks);
+    }
     if (effect.kind === 'growth') at.steps = Math.min(effect.maxSteps, at.steps + 1);
   }
 }
 
-function finishAugmentCar(runtime, carId) {
+function finishAugmentCar(runtime, carId, evolution) {
   const cards = runtime.cars.get(carId);
   if (!cards) return;
   runtime.summary.set(carId, Object.freeze(cards.map(c => c.data.id)));
+  if(evolution){
+    runtime.evolutionSummary??=new Map();
+    runtime.evolutionSummary.set(carId, Object.freeze(cards.filter(c=>c.evolution?.available)
+      .map(c=>Object.freeze(evolutionView(c.evolution)))));
+  }
   runtime.cars.delete(carId);
   runtime.draws.delete(carId);
 }
@@ -390,7 +422,12 @@ export function settleAugmentStep(race, step) {
       if (row?.motion?.c06) for (const {data,progress} of runtime.cars.get(car.id)??[]) {
         if (data === STAGE4_AUGMENTS.C06) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
       }
-      finishAugmentCar(runtime, car.id);
+      // Finish is itself a checkpoint-qualified lap event. Archive a detached
+      // result before deleting this car's mutable ledger; never alter its finishing tick.
+      const evolution=isEvolutionRace(race);
+      if(evolution&&row&&!locked)for(const card of runtime.cars.get(car.id)??[])
+        settleEvolution(card.evolution,car,race,race.tick,row,passers.get(car.id));
+      finishAugmentCar(runtime, car.id, evolution);
       if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
       continue;
     }
@@ -405,19 +442,24 @@ export function settleAugmentStep(race, step) {
       if (at.from>0&&race.tick>=at.from&&race.tick<at.until&&
           (effect.mechanic!=='launch'||row.lap===0)&&(effect.kind!=='strict-restart'||row.motion?.c06?.advanced)){
         at.activeTick=race.tick;
+        if(isEvolutionRace(race))at.activeDurationTicks=at.evolvedPass?300:(at.windowTicks??effect.durationTicks);
         at.activeRemainingTicks=at.until-race.tick-1;
       }
     }
     if (car.session.lap > row.lap) observe(cards,'lap-complete',race.tick);
     if (passes) observe(cards,'overtake',race.tick);
-    if (!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
-      if (effect.kind==='strict-restart') settleC06(progress[k],car,race,race.tick,row);
+    if (!locked) for (const {data,progress,evolution} of cards) for (const [k,effect] of data.effects.entries()) {
+      if (effect.kind==='strict-restart') settleC06(progress[k],car,race,race.tick,row,{evolved:evolution?.evolvedTick!=null});
       if (effect.kind==='trial') commitTrialEffect(effect,progress[k],car,race,race.tick,row,passes);
       if (effect.kind==='catalog30') {
         const at=progress[k];
         commitCatalog30Effect(effect,at,car,race,race.tick,row,row.catalog30?.get(at),
           passes,received?.get(car.id),catalog30NeedsSettledRank(effect.mechanic)?()=>settledRank(car.id):null);
       }
+    }
+    if(!locked && isEvolutionRace(race))for(const card of cards){
+      settleEvolution(card.evolution,car,race,race.tick,row,passes);
+      if(card.data.id==='C06'&&card.evolution?.evolvedTick===race.tick)evolveC06Window(card.progress[0],race.tick);
     }
     if(row.feedback&&row.feedbackMoved)publishFeedback(race,race.tick,row,cards,STATS,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS);
     else if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
@@ -447,14 +489,15 @@ export function augmentationView(race, carId) {
   const runtime = races.get(race);
   const cards = runtime?.cars.get(carId) ?? [], stage4=isStage4Race(race);
   return {
-    cards: cards.map(({ data, acquiredTick, progress }) => ({
+    cards: cards.map(({ data, acquiredTick, progress, evolution }) => ({
       id: data.id, acquiredTick,
+      ...(evolution?{evolution:evolutionView(evolution)}:{}),
       progress: progress.map((at,i) => {
         const {from,until,steps,special,activeTick,activeRemainingTicks}=at;
         return {
         kind: data.effects[i].kind, startsAt: from, remainingTicks: stage4&&activeTick===race.tick
           ? activeRemainingTicks : Math.max(0, until - Math.max(from, race.tick + 1)), steps,
-        ...(stage4&&data.effects[i].durationTicks?{durationTicks:data.effects[i].durationTicks,active:activeTick===race.tick,
+        ...(stage4&&data.effects[i].durationTicks?{durationTicks:activeTick===race.tick&&at.activeDurationTicks!==undefined?at.activeDurationTicks:(at.evolvedPass?300:(at.windowTicks??data.effects[i].durationTicks)),active:activeTick===race.tick,
           queued:from===race.tick+1&&until>from}:{}),
         ...(data.effects[i].mechanic==='power-bank' ? {chargeMps:special.chargeMps,armed:special.armed} : {}),
         ...(data.effects[i].kind==='catalog30'?catalog30Progress(data.effects[i],at,race.tick):{}),
@@ -462,6 +505,7 @@ export function augmentationView(race, carId) {
       }),
     })),
     rules: cards.flatMap(c => c.data.effects.filter(e => e.kind === 'rule').map(e => ({ cardId: c.data.id, key: e.key, value: e.value }))),
+    ...(isEvolutionRace(race)?{finishedEvolutions:(runtime?.evolutionSummary?.get(carId)??[]).map(e=>({...e}))}:{}),
     finishedIds: [...(runtime?.summary.get(carId) ?? [])],
   };
 }

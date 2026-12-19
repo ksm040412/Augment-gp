@@ -41,7 +41,7 @@ function invalidate(row,car,race){
   return null;
 }
 
-export function settleC06(at,car,race,tick,row,{terminal=false}={}){
+export function settleC06(at,car,race,tick,row,{terminal=false,evolved=false}={}){
   const st=at.special,s=car.session,m=row.motion?.c06;
   if(m?.advanced) {
     st.observedTicks++;
@@ -53,7 +53,7 @@ export function settleC06(at,car,race,tick,row,{terminal=false}={}){
   // neither triggering window. The in-flight bonus keeps its ordinary expiry.
   if(row.lap!==s.lap){drop(st,'lap-crossing');return;}
   const lap=row.lap+1;
-  if(st.lastLap===lap)return;
+  if(st.lastLap===lap && (!evolved||st.usesThisLap>=2))return;
   const reason=invalidate(row,car,race);
   const crosses=m?.advanced&&m.beforeSpeed>=km100&&m.afterSpeed<km100;
   if(reason) {
@@ -81,7 +81,10 @@ export function settleC06(at,car,race,tick,row,{terminal=false}={}){
       st.unboostedRejections++;
     } else {
       at.from=tick+1;
-      at.until=at.from+definition.durationTicks;
+      at.windowTicks=evolved?300:definition.durationTicks;
+      at.windowBp=evolved?2500:definition.engineAccel;
+      at.until=at.from+at.windowTicks;
+      st.usesThisLap=st.lastLap===lap?st.usesThisLap+1:1;
       st.lastLap=lap;
       st.activations.push({lap,armed:st.pending.tick,tick,from:at.from,until:at.until,appliedTicks:0,
         speed:m.afterSpeed,forward:m.afterForward,throttle:m.throttle,usedUnboostedProbe:!!m.withoutSelf});
@@ -90,4 +93,14 @@ export function settleC06(at,car,race,tick,row,{terminal=false}={}){
     }
   }
   if(m.afterSpeed>=km100)drop(st,'above-threshold-without-qualifying-gain');
+}
+
+// If a real base pulse overlaps the evolution line, replace its still-live
+// effect starting NEXT tick. It remains one trigger with one original start.
+export function evolveC06Window(at,tick){
+  if(at.until<=tick+1||at.windowBp!==definition.engineAccel)return;
+  const live=at.special.activations.at(-1);
+  live.originalUntil=at.until; live.upgradedTick=tick;
+  at.windowTicks=300; at.windowBp=2500; at.until=at.from+at.windowTicks;
+  live.until=at.until;
 }
