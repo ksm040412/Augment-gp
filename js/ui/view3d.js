@@ -11,7 +11,8 @@
 // 어느 단계에서 실패해도 빈 화면으로 두지 않고 이유와 '2D 화면으로' 버튼을 보여 준다.
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
 import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_RACE_LABEL } from '../version.js';
-import { buildTrack, isStage4Harbor } from '../sim/track.js';
+import { buildTrack } from '../sim/track.js';
+import { ag07CatalogRoute } from './ag07-catalog-route.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
@@ -187,7 +188,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false;
+  let ag07Practice=AG07_PRACTICE;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
   let ag06PauseRelease=null;
@@ -284,8 +286,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   window.__agp3d = Object.freeze({ // 자동 검사용 읽기 전용 창구
     snapshot: () => ({
       version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
-      ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:AG07_PRACTICE,sceneryReady:ag07SceneReady,
-        ...(stage4Active?{stage4:true}:{}),
+      ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
+        ...(stage4Active||catalog30Active?{stage4:true}:{}),
+        ...(catalog30Active?{catalogSize:30}:{}),
         launch:ag07LaunchSignal?.status()??null,
         audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
       ...(ag06Ui?{ag06:{menuOpen:ag06MenuOpen(),page:ag06Ui.menu.page?.()??null,settings:{...ag06State},owned:currentAG06Cards()}}:{}),
@@ -461,7 +464,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const tick=drive.race.tick;
     if(tick!==ag06CardsTick){
       ag06CardsTick=tick;
-      ag06Cards=ag06Api.readAG06Owned({drive,includeFinished:true,authoritative:stage4Active});
+      ag06Cards=ag06Api.readAG06Owned({drive,includeFinished:true,authoritative:stage4Active||catalog30Active});
     }
     return ag06Cards;
   }
@@ -870,8 +873,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation){
-    const stage4Option=PARAMS.get('stage4');
-    stage4Active=AG07&&!AG07_PRACTICE&&isStage4Harbor(track)&&(stage4Option===null||stage4Option==='1');
+    const catalog=ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
+    stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; ag07Practice=catalog.practice;
     document.title='Augment GP · AG07';
     try{
       const launch=await import('./ag07-launch.js');
@@ -882,14 +885,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
   if (DRIVE) {
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
-      selectAugments: !AG07_PRACTICE,
+      selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !AG07_PRACTICE, lights:ag07Launch?.lights, stage4:stage4Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
     if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active});
+          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));
@@ -908,7 +911,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     setupDriveInput();
     if (RACE) {
       raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll,
-        showAugmentResults: !!ag07Presentation && !AG07_PRACTICE });
+        showAugmentResults: !!ag07Presentation && !ag07Practice });
       minimap = createRaceMinimap(track, drive.race);
       rearSlot = el('div', { id: 'view3d-rear-mirror', hidden: true }, el('span', { textContent: '후방' }));
       rearSlot.setAttribute('role', 'img');
@@ -973,12 +976,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
       onResume:resumeAG06,onSetting:setAG06Setting,
       onRestart:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.reload();},
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
-      ...(AG07?{menuOptions:{backToCourses:true,practice:AG07_PRACTICE,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+      ...(AG07?{menuOptions:{backToCourses:true,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
     if(ag07Presentation){
       ag07Hud=ag07Presentation.mountAG07Hud(root,document.getElementById('view3d-drive'),
-        {practice:AG07_PRACTICE,onAudio:event=>{
+        {practice:ag07Practice,catalog30:catalog30Active,onAudio:event=>{
           if(!inputBlocked()&&!selectionHeld()&&!raceEnded())setAG07Sound(!ag06State.ag07Sound||!!ag07Audio?.status().needsGesture,event);
         }});
       if(!ag07SceneReady)root.dataset.ag07Scenery='fallback';

@@ -6,8 +6,8 @@ import { AG06_RARITIES, makeAG06OwnedIcon } from './ag06-augments.js';
 
 const EMPTY = Object.freeze([]);
 
-export function raceResultAugmentRows(result, playerId, stage4 = false) {
-  const catalog=trialCatalog(stage4);
+export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false) {
+  const catalog=trialCatalog(stage4,catalog30);
   if (!Array.isArray(result?.entries)) return EMPTY;
   const rows = result.entries.map(({ carId, rank, augments }) => {
     const player = carId === playerId;

@@ -1,6 +1,6 @@
 // 3-2 pure trial offers and prospective receipts. Not imported by the actual race or UI.
 import { trialCatalog, planGridContract } from './augment-catalog.js';
-import { isStage4Harbor, powerZonesForTrack } from './track.js';
+import { isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 
 const SCHEMA = 'agp-trial-selection-v1', U32 = 2 ** 32;
@@ -57,8 +57,9 @@ export function trialTierOrder(seed) {
 }
 
 // raceId identifies the selection lifecycle; only seed sets the deterministic draws.
-export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4}={}) {
+export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog30}={}) {
   if(stage4!==undefined&&typeof stage4!=='boolean')throw new TypeError('Invalid Stage 4 selector option');
+  if(catalog30!==undefined&&(typeof catalog30!=='boolean'||(catalog30&&stage4)))throw new TypeError('Invalid Catalog 30 selector option');
   if(!ID(raceId)) throw new TypeError('Invalid trial race ID');
   if(!validSeed(seed)) throw new RangeError('Invalid trial selection seed');
   if(!Array.isArray(carIds)||!carIds.length||carIds.length>8) throw new TypeError('Invalid trial car IDs');
@@ -68,8 +69,8 @@ export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4}={}) {
     id, rngState:selectionSeed(seed,'car:'+id), remainingRerolls:TRIAL_REROLLS,
     owned:Object.freeze([]), history:Object.freeze([]), offer:null,
   })])));
-  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4?stage4TierOrder(seed):trialTierOrder(seed),cars,
-    ...(stage4?{stage4:true}:{})});
+  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4||catalog30?stage4TierOrder(seed):trialTierOrder(seed),cars,
+    ...(stage4?{stage4:true}:catalog30?{catalog30:true}:{})});
 }
 
 const reject = (state,error,extra={}) => Object.freeze({ok:false,state,error,...extra});
@@ -104,8 +105,9 @@ function contextData(raw, state, lap) {
   if (typeof preStart!=='boolean'||(lap!==1&&preStart)) return null;
   if ((initialOrder!==undefined||order!==undefined)&&(!validGrid(initialOrder,state.cars)||!validGrid(order,state.cars))) return null;
   if(state.stage4&&!isStage4Harbor(track))return null;
-  const zones=powerZonesForTrack(track);
-  return Object.freeze({preStart,
+  if(state.catalog30&&!isCatalog30Track(track))return null;
+  const zones=state.catalog30&&!isStage4Harbor(track)?null:powerZonesForTrack(track);
+  return Object.freeze({preStart,...(state.catalog30?{track}:{}),
     initialOrder:initialOrder===undefined?null:Object.freeze([...initialOrder]),
     order:order===undefined?null:Object.freeze([...order]),
     cornerZones:zones});
@@ -123,7 +125,7 @@ function eligible(id,car,lap,context) {
   return true;
 }
 
-const catalog=state=>trialCatalog(state.stage4);
+const catalog=state=>trialCatalog(state.stage4,state.catalog30);
 function poolFor(state,car,tier,lap,context) {
   return Object.values(catalog(state))
     .filter(c=>c.tier===tier&&!car.owned.includes(c.id)&&eligible(c.id,car,lap,context))
@@ -218,6 +220,7 @@ export function confirmTrialOffer(state,req) {
   if (['C02','L03','L05'].includes(req.cardId)&&req.context===undefined) return reject(state,'fresh-context-required');
   const context=req.context===undefined?offer.context:contextData(req.context,state,offer.lap);
   if(!context) return reject(state,'invalid-context');
+  if(state.catalog30&&context.track!==offer.context.track)return reject(state,'course-changed');
   if(!eligible(req.cardId,car,offer.lap,context)) return reject(state,'card-no-longer-eligible');
   if(req.cardId==='L03'&&context.initialOrder.some((id,i)=>id!==offer.context.initialOrder?.[i])) {
     return reject(state,'initial-grid-changed');
@@ -239,7 +242,7 @@ export function confirmTrialOffer(state,req) {
 export function trialSelectionView(state,carId) {
   if(!object(state)||state.schema!==SCHEMA||!Object.hasOwn(state.cars,carId)) return null;
   const car=state.cars[carId],o=car.offer;
-  return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,
+  return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,...(state.catalog30?{catalog30:true}:{}),
     nextLap:TRIAL_SELECTION_LAPS[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
     offer:o?Object.freeze({id:o.id,tier:o.tier,lap:o.lap,revision:o.revision,candidates:o.candidates,recovery:o.recovery,
       rerollLocks:Object.freeze(o.candidates.map((_,i)=>!car.remainingRerolls?'reroll-budget-exhausted':

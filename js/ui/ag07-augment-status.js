@@ -18,9 +18,18 @@ export function ag07AugmentStatus(card,row,{finished=false}={}) {
     if(Number.isSafeInteger(p.durationTicks)&&p.durationTicks>0&&Number.isSafeInteger(p.remainingTicks)&&
       p.remainingTicks>=0&&p.remainingTicks<=p.durationTicks&&(!timer||p.remainingTicks>timer.remainingTicks))timer=p;
   }
+  if(card.id==='R21'){
+    const p=row.progress[0];
+    if(Number.isSafeInteger(p?.growthBp)&&Number.isSafeInteger(p?.maxBp)&&p.maxBp>0){
+      const n=bound(p.growthBp,p.maxBp);
+      return {active,state:n===p.maxBp?'grown':'growth',stateText:`가속 +${n/100}% / 최대 +${p.maxBp/100}%`,
+        progressKind:'growth',progressValue:Math.floor(100*n/p.maxBp)};
+    }
+  }
   if(active){
     const secs=timer?Math.ceil(timer.remainingTicks*DT):0;
-    return {active:true,state:'active',stateText:secs?`발동 중 · ${secs}초 남음`:'발동 중',
+    const phase=timer?.phase==='penalty'?'불이익':timer?.phase==='boost'?'강화':'발동 중';
+    return {active:true,state:'active',stateText:secs?`${phase} · ${secs}초 남음`:phase,
       progressKind:timer?'timer':null,progressValue:timer?Math.ceil(100*timer.remainingTicks/timer.durationTicks):null};
   }
   if(card.id==='L05'){

@@ -3,11 +3,14 @@
 import assert from 'node:assert/strict';
 
 export function stage2TrackOnly(source) {
-  const marker = 'selectAugments: !AG07_PRACTICE,';
+  const marker = 'selectAugments: !ag07Practice,';
   assert.equal(source.split(marker).length, 2, 'official 3D selector marker must occur exactly once');
-  const opponents = 'selectOpponentAugments: !!ag07Presentation && !AG07_PRACTICE,';
+  const opponents = 'selectOpponentAugments: !!ag07Presentation && !ag07Practice,';
   assert.equal(source.split(opponents).length, 2, 'official AI selector marker must occur exactly once');
-  return source.replace(marker, 'selectAugments: false,').replace(opponents,'selectOpponentAugments: false,');
+  const catalog = 'stage4:stage4Active, catalog30:catalog30Active })';
+  assert.equal(source.split(catalog).length, 2, 'race loop receives both catalog modes');
+  return source.replace(marker, 'selectAugments: false,').replace(opponents,'selectOpponentAugments: false,')
+    .replace(catalog,'stage4:false, catalog30:false })');
 }
 
 export function installStage2TrackOnly(page) {

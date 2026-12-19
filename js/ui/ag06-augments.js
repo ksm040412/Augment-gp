@@ -15,7 +15,8 @@ export const AG06_RARITIES=Object.freeze({
 });
 const cardFor=id=>typeof id==='string'&&(catalog.trialCard?.(id)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
 const toIcon=id=>{
-  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':'ag07/stage4-icons';
+  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
+    Object.hasOwn(catalog.STAGE4_AUGMENTS,id)?'ag07/stage4-icons':'ag07/catalog30-icons';
   return new URL(`../../art/${group}/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
 };
 const iconURLs=new Map();
@@ -62,12 +63,20 @@ const triggers=Object.freeze({
   C05:'잔디에서 기본 효과 · 정상적으로 노면에 복귀하면 추가 발동',
   C06:'해당 랩의 첫 정상 제동으로 100km/h 미만이 된 뒤 실제로 재가속하면',
   C07:'장착 후 상시',
+  C09:'실제 속도가 120km/h 미만일 때',
+  C12:'실제 속도가 180km/h 이상일 때',
+  C16:'실제 속도가 140km/h 미만일 때',
   R01:'정상 추월이 공식 확정되면',
   R02:'현재 순위에 따라 · 선두에서는 보너스 없음',
   R03:'장착 후 이탈 없이 한 랩을 완료하면',
   R04:'8·9·10랩에 각각 발동',
   R05:'장착한 랩부터 매 랩 첫 15초',
   R06:'같은 랩 바로 뒤 차량이 10m 이내면',
+  R07:'같은 랩의 바로 앞차를 15m 이내에서 2초간 추격한 뒤 정상 추월을 확정하면',
+  R08:'정상 추월을 당하면 · 같은 상대는 랩당 한 번',
+  R19:'2·3위 또는 결승 랩을 제외한 선두 랩 완료 후',
+  R21:'장착 후 각자 유효 랩을 마칠 때마다',
+  R22:'9랩 종료 시 앞차의 같은 결승선 통과 기록과 1초 이내면',
   L01:'장착 후 상시',
   L02:'같은 랩 바로 앞차가 20m 이내일 때 · 정상 추월 시 종료',
   L03:'첫 출발 전 최초 8번 칸에서 장착할 때 한 번',
@@ -75,6 +84,8 @@ const triggers=Object.freeze({
   L05:'지정 제동 구간에서 충전한 뒤 지정 코너 출구를 통과하면',
   L06:'장착 랩에 따른 가속 불이익 후 9·10랩에 보상',
   L07:'기본 보너스 · 벽 접촉 또는 이탈 시 그 랩의 가속 효과만 교체',
+  L08:'장착 후 상시',
+  L09:'장착 후 실제 주행 틱 기준 · 30초 강화와 15초 불이익 반복',
 });
 const timedIDs=new Set(['C02','C05','R01','L05']);
 const NO_STATE=NO_AUGMENT_STATUS;
