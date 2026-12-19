@@ -92,3 +92,74 @@ test('separate sporting classification changes adjusted placing, not stored time
  assert.equal(p.entries[0].carId,g.front.id);
  assert.equal(getRaceResult(g.r),p);
 });
+
+// Use fixed input tapes, not guesses keyed to the moment the collision happens.
+// The old build loses its decision for every lift/brake case below, although
+// contact physics is effectively unchanged and the severe threshold is met.
+function pedalTrace(f,{enabled=true,swap=false}={}){
+ const g=make(enabled,swap);setup(g);
+ for(let tick=1;tick<=140;tick++){
+  g.rear.driver.setInput(f(tick));
+  stepRace(g.r);
+ }
+ const first=g.r.contact.log.find(e=>e.type==='start'&&e.impulse>0&&
+   (e.a===g.rear.id&&e.b===g.front.id||e.b===g.rear.id&&e.a===g.front.id));
+ return {g,first,review:sportingReviewOf(g.r,g.rear.id)};
+}
+const throttle={throttle:1}, coast={}, brake={brake:1};
+
+test('committed severe approach survives last 1/3/5/10/20 coast ticks, a dropout or an ineffectual brake tap',()=>{
+ const traces=[
+  ['continuous',()=>throttle,55,55],
+  ['one-frame dropout',t=>t===50?coast:throttle,55,54],
+  ['early one-frame dropout',t=>t===6?coast:throttle,55,54],
+  ...[[1,55,55],[3,53,55],[5,51,55],[10,46,55],[20,37,56]].map(([duration,from,hit])=>
+    ['last '+duration+' coast',t=>t>=from?coast:throttle,hit,from-1]),
+  ['one-frame brake',t=>t===55?brake:throttle,55,54],
+  ['three-frame brake',t=>t>=53?brake:throttle,55,52],
+ ];
+ for(const swap of [false,true])for(const [name,tape,hit,warnings] of traces){
+  const {g,first,review}=pedalTrace(tape,{swap});
+  const ref=pedalTrace(tape,{swap,enabled:false});
+  assert.equal(first?.tick,hit,name);
+  assert.ok(first.impulse*2/1.10>=18,name);
+  assert.deepEqual(phys(g.r),phys(ref.g.r),name);
+  assert.deepEqual(g.r.contact.log,ref.g.r.contact.log,name);
+  assert.deepEqual(review?.decisions.map(({warningTicks,seconds,reason})=>[warningTicks,seconds,reason]),
+    [[warnings,1,'evidenced-severe-rear-impact']],name);
+  assert.equal(sportingReviewOf(g.r,g.front.id),null,name);
+ }
+});
+
+test('coasting cannot earn evidence and meaningful sustained mitigation is not a late-brake loophole',()=>{
+ const allCoast=pedalTrace(()=>coast), loneThrottle=pedalTrace(t=>t===1?throttle:coast);
+ for(const item of [allCoast,loneThrottle]){
+  assert.ok(item.first.impulse*2/1.10>=18);
+  assert.equal(item.review,null);
+ }
+ const stops=pedalTrace(t=>t<20?throttle:t<100?brake:coast);
+ assert.equal(stops.first,undefined);
+ assert.equal(stops.review,null);
+ for(const from of [26,30,34]){
+  const slowed=pedalTrace(t=>t<from?throttle:brake);
+  assert.ok(slowed.first.impulse*2/1.10>=9&&slowed.first.impulse*2/1.10<18);
+  assert.equal(slowed.review,null,'meaningful mitigation from '+from);
+ }
+ const severe=pedalTrace(t=>t<36?throttle:brake);
+ assert.ok(severe.first.impulse*2/1.10>=18);
+ assert.equal(severe.review?.seconds,1,'braking that leaves a severe approach does not erase it');
+});
+
+test('leaving the same-lane approach breaks the evidence; a new coast-only encounter cannot inherit it',()=>{
+ const g=make(true);setup(g);step(g.r,30);
+ assert.equal(g.r.contact.log.some(e=>e.type==='start'),false);
+ g.rear.driver.setInput(coast);
+ const frontS=g.front.session.s;
+ const speed=Math.hypot(g.front.session.car.vx,g.front.session.car.vy);
+ // Identical counterpart ID, but a clear lateral interruption in the original approach.
+ place(g.front,g.r,frontS,speed,2.6);step(g.r,1);
+ place(g.front,g.r,g.front.session.s,speed);
+ const hits=impacts(g,90);
+ assert.ok(hits.some(e=>e.impulse*2/1.10>=18));
+ assert.equal(sportingReviewOf(g.r,g.rear.id),null);
+});

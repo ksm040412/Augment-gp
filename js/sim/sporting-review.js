@@ -56,13 +56,24 @@ export function observeSportingStep(race,tick,frames,augment,locked){
     const key=pairKey(r.id,b.id), last=st.threats.get(key);
     const space=g.forward-CONTACT.length;
     const sudden = b.brake>=.75&&g.closing<5&&space<16 ? tick+q.suddenTicks : (last?.sudden??0);
-    const pressing=r.throttle>=.65&&r.brake<=.02&&!r.touching&&!b.touching;
-    const risk=pressing&&r.speed>=q.minSpeed&&b.speed>3&&g.closing>=6&&space>=-.6&&space/g.closing<=q.lookTime;
+    const pressing=r.throttle>=.65&&r.brake<=.02;
+    const risk=!r.touching&&!b.touching&&r.speed>=q.minSpeed&&b.speed>3&&g.closing>=6&&space>=-.6&&space/g.closing<=q.lookTime;
     if(!risk&&sudden<=tick)continue;
-    const adequate=last?.count>0&&last.adequate||
-      (risk&&space>g.closing*q.reactionTime+(g.closing**2)/(2*r.decel*.85)+1);
-    const count=risk&&sudden<=tick?(last?.count??0)+1:0;
-    const p={count,adequate,sudden};
+    const uninterrupted=risk&&sudden<=tick;
+    const priorBrake=last?.braking;
+    const braking=uninterrupted&&r.brake>.02 ? {
+      ticks:(priorBrake?.ticks??0)+1, speed:priorBrake?.speed??r.speed, closing:priorBrake?.closing??g.closing,
+    } : null;
+    // Require observed mitigation, not a pedal edge: sustained braking reduced
+    // both rear speed and closing speed, and took the approach out of the severe band.
+    const mitigated=braking&&braking.ticks>=12&&braking.speed-r.speed>=5&&
+      braking.closing-g.closing>=5&&g.closing<=.70*braking.closing&&g.closing<q.strongClosing;
+    // Lift-off/brief brake cannot erase earlier evidence while the same physical
+    // approach persists, but neither can count as risky acceleration on its own.
+    const count=uninterrupted&&!mitigated?(last?.count??0)+Number(pressing):0;
+    const adequate=count>0&&(last?.count>0&&last.adequate||
+      (pressing&&space>g.closing*q.reactionTime+(g.closing**2)/(2*r.decel*.85)+1));
+    const p={count,adequate,sudden,braking};
     next.set(key,p);
     if(count>=q.evidenceTicks&&adequate)proof.set(key,{...g,count});
   }
