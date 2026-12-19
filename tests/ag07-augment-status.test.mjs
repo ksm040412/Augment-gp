@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ag07AugmentStatus, NO_AUGMENT_STATUS } from '../js/ui/ag07-augment-status.js';
+import * as catalog from '../js/sim/augment-catalog.js';
 import { TRIAL_AUGMENTS } from '../js/sim/augment-catalog.js';
-import { readAG06Owned, recordAG06Receipt } from '../js/ui/ag06-augments.js';
+import { makeAG06OwnedIcon, readAG06Owned, recordAG06Receipt } from '../js/ui/ag06-augments.js';
 import { createRaceLoop } from '../js/sim/race-loop.js';
 import { buildTrack } from '../js/sim/track.js';
 import { streamSeed } from '../js/sim/rng.js';
@@ -95,4 +96,26 @@ test('live owner selection cache remains distinct for Stage 4 visual opt-in and 
   assert.strictEqual(readAG06Owned({drive,authoritative:true}),stage4);
   assert.deepEqual(stage4.map(c=>[c.id,c.acquiredLap]),[[id,1]]);
   assert.deepEqual(readAG06Owned({drive:createRaceLoop(t),authoritative:true}),[]);
+});
+
+test('Stage 4 assets are separate from the exact 17 legacy icons and use local SVGs', {skip:!catalog.STAGE4_AUGMENTS},()=>{
+  const images = new URL('../art/ag07/stage4-icons/',import.meta.url);
+  const ids=['C06','R05','L04'], names=ids.map(id=>'augment-'+id.toLowerCase()+'.svg').sort();
+  assert.deepEqual(readdirSync(images).sort(),names);
+  const doc={createElement:tag=>({tag})}; // the actual shared HUD/results icon builder
+  const svg=new Set();
+  for(const id of ids){
+    assert.ok(!Object.hasOwn(TRIAL_AUGMENTS,id));
+    const img=makeAG06OwnedIcon(doc,{id}), file=new URL('augment-'+id.toLowerCase()+'.svg',images);
+    assert.equal(img.src,file.href);
+    const body=readFileSync(file,'utf8').replace('xmlns="http://www.w3.org/2000/svg"','');
+    assert.match(body,/<svg\b[^>]*>/);
+    assert.doesNotMatch(body,/https?:\/\/|<script\b|<foreignObject\b|(?:href|src)\s*=|\bon[a-z]+\s*=/i);
+    svg.add(body);
+  }
+  assert.equal(svg.size,3);
+  for(const id of Object.keys(TRIAL_AUGMENTS)){
+    const img=makeAG06OwnedIcon(doc,{id});
+    assert.equal(img.src,new URL('../art/ag06/icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href);
+  }
 });

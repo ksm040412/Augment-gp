@@ -14,7 +14,10 @@ export const AG06_RARITIES=Object.freeze({
   legendary:Object.freeze({label:'전설',cuts:3}),
 });
 const cardFor=id=>typeof id==='string'&&(catalog.trialCard?.(id)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
-const toIcon=id=>new URL(`../../art/ag06/icons/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
+const toIcon=id=>{
+  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':'ag07/stage4-icons';
+  return new URL(`../../art/${group}/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
+};
 const iconURLs=new Map();
 function knownIcon(id) {
   if(!cardFor(id))return null;
