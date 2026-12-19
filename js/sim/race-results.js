@@ -1,5 +1,6 @@
 // 2-4 한 경기만 다룬다. 정식 완주 순서는 race.js, 점수표는 PRD 2쪽.
 import { goTickOf, stepRace } from './race.js';
+import { sportingReviewOf } from './sporting-review.js';
 import { DT } from './params.js';
 import { endRaceAugments, finishedAugmentIds } from './augment.js';
 import { endOpponentAugments } from './opponent-augments.js';
@@ -17,9 +18,16 @@ export function getRaceResult(race) {
   const cars = race.finishOrder.map(id => race.byId[id]);
   if (cars.some(c => !c?.finished || !Number.isFinite(c.finishTime))) return null;
   const startDelay = race.lights ? goTickOf(race.lights) * DT : 0;
-  const entries = cars.map((c, i) => {
+  const classified=cars.map((car,order)=>({car,order,steward:sportingReviewOf(race,car.id)}));
+  if(classified.some(x=>x.steward?.seconds>0))
+    classified.sort((a,b)=>(a.car.finishTime+(a.steward?.seconds??0))-(b.car.finishTime+(b.steward?.seconds??0))||a.order-b.order);
+  const entries = classified.map(({car:c,steward}, i) => {
     const entry = { carId: c.id, rank: i + 1, points: RACE_POINTS[i], finishTime: c.finishTime,
       elapsedTime: Math.max(0, c.finishTime - startDelay), bestLap: c.session.bestLap };
+    if(steward){
+      entry.sportingReview=steward;
+      entry.adjustedElapsedTime=entry.elapsedTime+steward.seconds;
+    }
     const augments = finishedAugmentIds(race, c.id);
     if (augments) entry.augments = augments;
     return Object.freeze(entry);

@@ -16,6 +16,7 @@ import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
+import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
@@ -188,7 +189,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null,sportingTrial=false;
   let ag07Practice=AG07_PRACTICE;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
@@ -290,6 +291,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:30}:{}),
+        ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
         launch:ag07LaunchSignal?.status()??null,
         audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
       ...(ag06Ui?{ag06:{menuOpen:ag06MenuOpen(),page:ag06Ui.menu.page?.()??null,settings:{...ag06State},owned:currentAG06Cards()}}:{}),
@@ -936,6 +938,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
       selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    if(RACE&&ag07Presentation&&TRACK_ID==='harbor-ring'&&PARAMS.get('stewards')==='trial')
+      sportingTrial=enableSportingReview(drive.race);
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');

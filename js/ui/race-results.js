@@ -122,7 +122,12 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
         }
         if (v.result) {
           rows.replaceChildren(...v.result.entries.map(r => {
-            const time = el('td', {}, el('span', { textContent: timeLabel(r.elapsedTime) }));
+            const time = el('td', {}, el('span', { textContent: timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
+            if (r.sportingReview){
+              const penalty=r.sportingReview.seconds;
+              time.append(el('small',{className:'race-results-penalty',textContent:penalty?
+                `주행 기록 ${timeLabel(r.elapsedTime)} · 추돌 페널티 +${penalty}초`:'위험 추돌 경고 · 시간 가산 없음'}));
+            }
             if (Number.isFinite(r.bestLap)) time.append(el('small', { textContent: `최고 랩 ${timeLabel(r.bestLap)}` }));
             const tr = el('tr', {}, el('th', { scope: 'row', textContent: String(r.rank) }),
               el('td', { textContent: r.carId === player ? '내 차' : teamOf(r.carId)?.name ?? r.carId }),
