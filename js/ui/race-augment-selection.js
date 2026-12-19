@@ -64,7 +64,7 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0}) {
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -156,7 +156,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   }
   function show(v){
     view=v;offerId=v.offer?.id??null;selected=null;ready=true;lastRollAt=-Infinity;
-    el('track').textContent=selection.trackName+(catalog30?' · 증강 30종 시험':stage4?' · 4단계 시험':'');
+    el('track').textContent=selection.trackName+(catalog30?(catalogSize>0?' · 증강 '+catalogSize+'종':' · 확장 증강'):stage4?' · 4단계 시험':'');
     if(!v.offer){
       el('choices').replaceChildren(node('div','load-error',null,
         node('p','',null,'유효한 증강 후보를 열 수 없어요. 주행은 이어지지 않습니다.'),button('reset','detail','경기 다시 시작')));

@@ -1,5 +1,6 @@
 import { AG07_COURSES } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
+import { ag07CatalogRoute } from './ag07-catalog-route.js';
 import { buildTrack } from '../sim/track.js';
 
 const grid=document.querySelector('#ag07-course-grid');
@@ -8,6 +9,13 @@ const el=(tag,cn,text)=>{const n=document.createElement(tag);if(cn)n.className=c
 const menuOptions=key=>document.querySelector('input[name='+key+']:checked')?.value;
 const links=[];
 const params=new URLSearchParams(location.search);
+const catalogNote=document.querySelector('#ag07-catalog-note');
+const catalogControls=[...document.querySelectorAll('input[name=catalog]')];
+const initialCatalog=params.get('catalog')==='20'?'comparison':'expanded';
+for(const control of catalogControls){
+  control.checked=control.value===initialCatalog;
+  control.addEventListener('change',updateLinks);
+}
 const cameraControls=[...document.querySelectorAll('input[name=camera]')];
 const incomingCamera=params.get('cam');
 let explicitCamera=cameraControls.some(node=>node.value===incomingCamera)?incomingCamera:null;
@@ -22,12 +30,25 @@ for(const control of cameraControls){
   });
 }
 function updateLinks(){
-  for(const [a,c] of links) {
+  const comparison=menuOptions('catalog')==='comparison';
+  catalogNote.textContent=(comparison
+    ?'기존 비교: 하버 링은 증강 20종, 다른 9개 서킷은 증강 없는 연습입니다.'
+    :'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
+    +' 시즌 점수에는 연결되지 않습니다.';
+  for(const {a,c,t,availability} of links){
     const q=new URLSearchParams({view:'3d',race:'1',art:'ag07',track:c.id});
     if(explicitCamera)q.set('cam',explicitCamera);
+    if(comparison)q.set('catalog','20');
+    // Copy only deliberate supported overrides written in the chooser URL.
+    for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']]]){
+      const value=params.get(key);
+      if(allowed.includes(value))q.set(key,value);
+    }
     const diff=menuOptions('difficulty');
     if(diff==='easy'||diff==='hard')q.set('diff',diff);
     a.href='./?'+q;
+    const route=ag07CatalogRoute({params:q,track:t,course:c.id,ag07Ready:!!t,ag07Route:true});
+    availability.textContent=!t?'코스 자료 확인 필요':route.practice?'연습 · 증강 없음':'증강 '+route.catalogSize+'종';
   }
 }
 function map(t){
@@ -50,10 +71,13 @@ function card(c,t){
   const a=el('a','course');a.setAttribute('aria-label',c.ko+' 경기 열기');
   a.style.setProperty('--accent',c.accent);
   const tBits=el('div','');
+  const availability=el('span','availability');
+  availability.id='ag07-deck-'+c.id;
+  a.setAttribute('aria-describedby',availability.id);
   tBits.append(el('span','badge',String(c.order).padStart(2,'0')+' · '+c.label),el('h2','',c.ko),el('span','latin',c.en),
-    el('span','meta',(t?(t.length/1000).toFixed(2)+' km · ':'')+c.tag));
+    el('span','meta',(t?(t.length/1000).toFixed(2)+' km · ':'')+c.tag),availability);
   const art=el('div','');art.append(map(t),el('div','arrow','▶'));
-  a.append(tBits,art);links.push([a,c]);return a;
+  a.append(tBits,art);links.push({a,c,t,availability});return a;
 }
 async function courseTable(){
   const definitions={};

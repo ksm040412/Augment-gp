@@ -22,7 +22,7 @@ p.on('request',r=>requests.push(r.url()));
 const cdp=await context.newCDPSession(p);
 await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
 const scenario='?view=3d&race=1&seasonSeed=2718&launchSeed=11&dpr=1';
-const practice='?view=3d&race=1&track=aero-field&launchSeed=11&dpr=1';
+const practice='?view=3d&race=1&track=aero-field&catalog=20&launchSeed=11&dpr=1';
 const snap=()=>p.evaluate(()=>__agp3d.snapshot());
 const counts=()=>p.evaluate(()=>window.qaAudioContexts);
 const saved=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),AG07_PREFS_KEY);
@@ -40,6 +40,7 @@ try {
   const fresh=await open(scenario);
   assert.equal(fresh.raceSelection.offer.lap,1);
   assert.equal(fresh.ag07.stage4,true);
+  assert.equal(fresh.ag07.catalogSize,30);
   assert.equal(fresh.view,'cockpit');
   assert.equal(fresh.car.pillar.opacity,.25);
   assert.equal((fresh.rearMirror?.frames??0),0);
@@ -48,7 +49,7 @@ try {
   assert.equal(await saved(),null);
   await p.evaluate(()=>document.querySelector('#view3d-canvas').dispatchEvent(new MouseEvent('click',{bubbles:true,composed:true})));
   assert.equal(await counts(),0);
-  const card=p.locator('#race-augment-overlay .card[data-card-id="C06"]');
+  const card=p.locator('#race-augment-overlay .card:not([data-card-id="L03"])').first();
   await card.tap();
   await p.waitForFunction(()=>__agp3d.snapshot().ag07.audio.enabled);
   assert.equal(await counts(),1);

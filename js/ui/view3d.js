@@ -99,7 +99,8 @@ function probeWebGL() {
 export async function startView3d({ backTo2d = './' } = {}) {
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
-  const leaveHref=AG07?'./ag07.html':backTo2d;
+  const comparison=PARAMS.get('catalog')==='20'||(!PARAMS.has('catalog')&&PARAMS.get('stage4')==='1');
+  const leaveHref=AG07?(comparison?'./ag07.html?catalog=20':'./ag07.html'):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -190,7 +191,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
   let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null,sportingTrial=false;
-  let ag07Practice=AG07_PRACTICE;
+  let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
@@ -290,7 +291,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       version: VERSION, label: LABEL, scene: SCENE, view: scene && scene.view ? scene.view : null, ...st, msgShown: !msg.hidden, msgTitle: msgTitle.textContent, msgBody: msgBody.textContent, infoOpen,
       ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
-        ...(catalog30Active?{catalogSize:30}:{}),
+        ...(catalog30Active?{catalogSize:ag07CatalogSize}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
         launch:ag07LaunchSignal?.status()??null,
         audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
@@ -925,6 +926,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     rearRequested=ag07Prefs.rearView;
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; ag07Practice=catalog.practice;
+    ag07CatalogSize=catalog.catalogSize;
     document.title='Augment GP · AG07';
     try{
       const launch=await import('./ag07-launch.js');
@@ -950,7 +952,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active});
+          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));
@@ -1042,7 +1044,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     });
     if(ag07Presentation){
       ag07Hud=ag07Presentation.mountAG07Hud(root,document.getElementById('view3d-drive'),
-        {practice:ag07Practice,catalog30:catalog30Active,onAudio:event=>{
+        {practice:ag07Practice,catalogSize:ag07CatalogSize,onAudio:event=>{
           if(!inputBlocked()&&!selectionHeld()&&!raceEnded())setAG07Sound(!ag06State.ag07Sound||!ag07Audio?.status().enabled||!!ag07Audio?.status().needsGesture,event);
         }});
       if(!ag07SceneReady)root.dataset.ag07Scenery='fallback';

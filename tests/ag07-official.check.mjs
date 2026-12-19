@@ -41,8 +41,8 @@ try{
  console.log('picker 10 distinct canonical silhouettes; camera/difficulty links; no season routing');
  for(const course of AG07_COURSES){
    localRequests.clear();
-   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59&cam=tcam&rear=0':
-     '?view=3d&race=1&art=ag07&track='+course.id+'&dpr=1&launchSeed=59&cam=tcam&rear=0';
+   const query=course.id==='harbor-ring'?'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59&cam=tcam&rear=0&catalog=20':
+     '?view=3d&race=1&art=ag07&track='+course.id+'&dpr=1&launchSeed=59&cam=tcam&rear=0&catalog=20';
    const s=await open(p,query);
    const reference=buildTrack((course.id==='harbor-ring'?old:newer)[course.id]);
    assert.equal(s.art,'ag07');
@@ -90,7 +90,7 @@ try{
  const cdp=await mob.context().newCDPSession(mob);
  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
  const mErrors=[];mob.on('pageerror',e=>mErrors.push(e.stack??e.message));
- const fresh=await open(mob,'?view=3d&race=1&art=ag07&track=aero-field&cam=cockpit&dpr=1');
+ const fresh=await open(mob,'?view=3d&race=1&art=ag07&track=aero-field&catalog=20&cam=cockpit&dpr=1');
  const read=()=>mob.evaluate(()=>__agp3d.snapshot());
  assert.equal(fresh.view,'cockpit');assert.equal(fresh.ag07.audio.enabled,false);
  assert.ok(await mob.locator('#ag07-sound').isVisible());

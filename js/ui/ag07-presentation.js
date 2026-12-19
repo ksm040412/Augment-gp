@@ -21,7 +21,7 @@ export function acquireAG07Styles() {
   });
 }
 
-export function mountAG07Hud(root,driveBar,{practice,catalog30=false,onAudio}) {
+export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
   root.classList.add('ag07');
   const aura=document.createElement('div');
   aura.className='ag07-pace-ribbons';
@@ -30,7 +30,7 @@ export function mountAG07Hud(root,driveBar,{practice,catalog30=false,onAudio}) {
   root.append(aura);
   const raceType=document.createElement('span');
   raceType.className='ag07-race-type';
-  raceType.textContent=practice?'연습 · 증강 없음':catalog30?'증강 30종 · 검토판':'AG07';
+  raceType.textContent=practice?'연습 · 증강 없음':catalogSize>0?'증강 '+catalogSize+'종':'AG07';
   const mapHeader=root.querySelector('.race-minimap__header');
   if(mapHeader){mapHeader.removeAttribute('aria-hidden');mapHeader.replaceChildren(raceType);}
   const sound=document.createElement('button');

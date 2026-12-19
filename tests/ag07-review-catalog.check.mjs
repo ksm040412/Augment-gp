@@ -8,10 +8,12 @@ const base='http://127.0.0.1:'+server.address().port+BASE;
 const browser=await chromium.launch({...(process.env.AGP_CHROMIUM&&{executablePath:process.env.AGP_CHROMIUM}),
  args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const scenarios=[
- ['Harbor expansion','&catalog=30','harbor-ring',true,false],
+ ['Harbor expansion','','harbor-ring',true,false],
+ ['Harbor twenty comparison','&catalog=20','harbor-ring',false,false],
  ['Harbor sporting trial','&catalog=30&stewards=trial','harbor-ring',true,false],
- ['Aero expansion','&catalog=30&track=aero-field','aero-field',true,false],
- ['Aero practice','&track=aero-field','aero-field',false,true],
+ ['Aero expansion','&track=aero-field','aero-field',true,false],
+ ['Aero stewards excluded','&track=aero-field&stewards=trial','aero-field',true,false],
+ ['Aero practice','&track=aero-field&catalog=20','aero-field',false,true],
  ['Harbor rollback','&catalog=30&stage4=0&cam=tcam&rear=0&sound=0','harbor-ring',false,false],
 ];
 const selected=process.argv.slice(2);
@@ -33,7 +35,10 @@ try{
      assert.equal(s.art,'ag07');
      assert.equal(s.ag07.course,id);
      assert.equal(s.ag07.practice,practice);
-     assert.equal(s.ag07.catalogSize,expanded?30:undefined);
+     assert.equal(s.ag07.catalogSize,expanded?(id==='harbor-ring'?30:29):undefined);
+     assert.equal(s.ag07.stage4,practice||label==='Harbor rollback'?undefined:true);
+     const deck=expanded?(id==='harbor-ring'?30:29):label==='Harbor twenty comparison'?20:17;
+     assert.equal(await page.locator('.ag07-race-type').textContent(),practice?'연습 · 증강 없음':'증강 '+deck+'종');
      assert.equal(s.ag07.sportingTrial===true,label==='Harbor sporting trial');
      assert.equal(s.view,label==='Harbor rollback'?'tcam':'cockpit');
      if(practice){
@@ -42,9 +47,14 @@ try{
        const first=s.raceSelection.offer;
        assert.equal(first.candidates.length,3);
        assert.equal(s.opponentAugments.receipts.length,7);
+       if(id!=='harbor-ring'){
+         assert.ok(!first.candidates.includes('L05'));
+         assert.ok(s.opponentAugments.receipts.every(x=>x.cardId!=='L05'));
+       }
        assert.deepEqual(s.raceSelection.tierOrder,s.opponentAugments.tierOrder);
        const ui=page.locator('#race-augment-overlay');
        if(expanded){
+         assert.equal(await ui.locator('#track').textContent(),s.track.name+' · 증강 '+deck+'종');
          const b=ui.locator('.roll:not([disabled])').first();
          await b.tap();
          const after=(await snap()).raceSelection.offer;

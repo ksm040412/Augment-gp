@@ -61,7 +61,7 @@ async function inspect(id){
         .replace(install,testDriver+install);
       return route.fulfill({contentType:'text/javascript',body:source});
     });
-    const uri='?view=3d&race=1&dpr=1'+
+    const uri='?view=3d&race=1&dpr=1&catalog=20'+
       '&seasonSeed='+cfg.grid+'&launchSeed='+cfg.launch+'&cam='+cfg.cam+(feedbackOff?'&feedback=0':'');
     await p.goto(base+uri,{waitUntil:'domcontentloaded'});
     const offer=p.locator('#race-augment-overlay');
