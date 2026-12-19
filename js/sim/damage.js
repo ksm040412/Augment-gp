@@ -20,11 +20,13 @@ export const DAMAGE_STAGES = Object.freeze([
 // 부위 → 성능 항목과 비율(1 = 단계 감소율 그대로). 같은 항목 합계는 maxLoss 로 묶는다.
 export const DAMAGE_EFFECTS = Object.freeze({
   frontWing: Object.freeze({ grip: 1 }),                       // 코너링 그립
-  rearWing: Object.freeze({ yawGripMargin: 1 }),               // 고속 코너 그립·안정성 (그립 한계 회전, 고속에서만 작동)
+  // 고속 코너 그립·안정성: 물리에 '고속 전용 그립' 수치가 없어 근사한다(한계: 저속 코너 그립도 조금 준다).
+  // yawGripMargin = 고속 회전 한계(사람이 한계까지 몰 때), grip 절반 = AI·일반 주행에서도 느껴지는 몫, spinDamp = 충돌 뒤 자세 회복(안정성)
+  rearWing: Object.freeze({ yawGripMargin: 0.5, grip: 0.5, spinDamp: 1 }),
   sidepod: Object.freeze({ vmax: 1 }),                         // 최고속도
   suspension: Object.freeze({ steerRise: 1, maxYaw: 1, grip: 0.5 }), // 조향 반응·회전, 코너링 일부
 });
-export const DAMAGE_STAT_LABELS = Object.freeze({ grip: '코너링 그립', yawGripMargin: '고속 코너 그립', vmax: '최고속도', steerRise: '조향 반응', maxYaw: '회전 한계' });
+export const DAMAGE_STAT_LABELS = Object.freeze({ grip: '코너링 그립', yawGripMargin: '고속 코너 그립', vmax: '최고속도', steerRise: '조향 반응', maxYaw: '회전 한계', spinDamp: '자세 안정성' });
 
 export const DAMAGE_TRIAL = Object.freeze({
   // 충돌: 법선 접근 속도(m/s) = 충격량 × 2 / (1 + 반발). 이보다 느린 접촉은 파손 없음(가벼운 접촉)
