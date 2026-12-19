@@ -170,6 +170,7 @@ export function clampInsideWall(session) {
 export function moveSession(session, frame, params = session.params, observation = null) {
   const { track, car } = session;
   session.pending = null;
+  session.wallHit = null; // 파손 시험판용 관측(이번 계산의 벽 법선 속도). 물리에는 쓰지 않는다
   session.tick += 1;
   session.time = session.tick * DT;
   session.lastSeq = frame.seq ?? session.lastSeq;
@@ -203,6 +204,7 @@ export function moveSession(session, frame, params = session.params, observation
     car.y -= ny * push;
     const vn = car.vx * nx + car.vy * ny;
     if (vn > 0) {
+      session.wallHit = { vn, nx, ny, tick: session.tick };
       // 바깥 방향 속도는 없애고 조금 튕기며, 남은 속도도 줄인다
       car.vx -= nx * vn * (1 + params.wallBounce);
       car.vy -= ny * vn * (1 + params.wallBounce);
