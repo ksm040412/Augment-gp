@@ -9,7 +9,7 @@ const base = `http://127.0.0.1:${server.address().port}${BASE}`;
 const custom = process.env.AGP_CHROMIUM;
 const browser = await chromium.launch(custom ? { executablePath: custom, args: ['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'] } : {});
 
-async function checkRoute(query, size, is3d) {
+async function checkRoute(query, size, is3d, { course = '하버 링', practice = false } = {}) {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   try {
     const page = await ctx.newPage();
@@ -21,7 +21,8 @@ async function checkRoute(query, size, is3d) {
       // 테스트 러너에만 race 참조를 노출한다. 배포 코드에는 결승 지름길이 없다.
       if (is3d) {
         assert.ok(source.includes('  let drive = null;'));
-        source = stage2TrackOnly(source).replace('  let drive = null;', '  let drive = null; window.__finishFixture = () => drive?.race;');
+        source = (practice ? source : stage2TrackOnly(source))
+          .replace('  let drive = null;', '  let drive = null; window.__finishFixture = () => drive?.race;');
       } else source += '\nwindow.__finishFixture = () => race;\n';
       await route.fulfill({ response, body: source });
     });
@@ -32,6 +33,13 @@ async function checkRoute(query, size, is3d) {
     const dialog = page.getByRole('dialog', { name: '경기 결과' });
     await open.waitFor({ state: 'hidden' });
     assert.equal((await read()).phase, 'racing');
+    if (practice) {
+      const snap = await page.evaluate(() => window.__agp3d.snapshot());
+      assert.equal(snap.ag07.course, 'aero-field');
+      assert.equal(snap.ag07.practice, true);
+      assert.equal(snap.raceSelection, null);
+      assert.equal(await page.locator('#race-augment-overlay').count(), 0);
+    }
     await page.evaluate(async () => {
       const { poseAt, project } = await import(new URL('./js/sim/track.js', location.href).href);
       const race = window.__finishFixture(), t = race.track;
@@ -51,6 +59,8 @@ async function checkRoute(query, size, is3d) {
       requestAnimationFrame(noteFrame);
     });
     await dialog.waitFor({ timeout: 40000 });
+    assert.equal(await dialog.locator('.race-results-course').innerText(), course + ' · 결승');
+    assert.equal(await dialog.getByRole('table', { name: course + ' 경기 결과', exact: true }).count(), 1);
     const stats = await page.evaluate(() => {
       const r = window.__finishFixture(), player = r.byId['car-0'];
       const container = document.querySelector('#race-results'), controls = [...container.querySelectorAll('button:not([hidden])')];
@@ -77,7 +87,9 @@ async function checkRoute(query, size, is3d) {
       if (i === 0) await dialog.getByRole('button', {name:'닫기'}).tap();
       else await page.keyboard.press('Escape');
       assert.equal(await dialog.isVisible(), false);
-      await open.tap();
+      await page.waitForFunction(() => document.activeElement?.id === 'race-results-open');
+      if (i === 0) await open.tap();
+      else await open.press('Enter');
       assert.equal(await dialog.locator('tbody tr').count(), 8);
       assert.deepEqual((await read()).result, first);
     }
@@ -85,8 +97,11 @@ async function checkRoute(query, size, is3d) {
     assert.ok(await dialog.isVisible());
     assert.deepEqual((await read()).result, first);
     await page.setViewportSize(size);
-    await dialog.getByRole('button', { name:'다시 경기' }).tap();
-    await page.waitForFunction(is3d => !!window.__finishFixture?.() && !!(is3d ? window.__agp3d : window.__agp)?.snapshot().raceResult, is3d, { timeout: 40000 });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
+      dialog.getByRole('button', { name:'다시 경기' }).tap(),
+    ]);
+    await page.waitForFunction(is3d => !!window.__finishFixture?.() && !!(is3d ? window.__agp3d : window.__agp)?.snapshot().raceResult, is3d, { timeout: 60000 });
     assert.equal((await read()).phase, 'racing');
     assert.equal((await read()).result, null);
     assert.deepEqual(errors, []);
@@ -108,6 +123,8 @@ async function checkSolo(query, is3d) {
 try {
   await checkRoute('', { width: 568, height: 320 }, false);
   await checkRoute('?view=3d&race=1&dpr=1', { width:844, height:390 }, true);
+  await checkRoute('?view=3d&race=1&track=aero-field&dpr=1', { width:667, height:320 }, true,
+    { course:'에어로 필드', practice:true });
   await checkSolo('?solo=1', false);
   await checkSolo('?view=3d&drive=1&dpr=1', true);
 } finally { await browser.close(); server.close(); }
