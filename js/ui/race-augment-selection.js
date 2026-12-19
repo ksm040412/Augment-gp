@@ -24,7 +24,7 @@ const lines={
   L07:['벽 접촉·이탈 랩 가속 −10%','정상 가속 +12% 외 3종'],
 };
 const extraIcons=Object.freeze(Object.fromEntries(['C06','R05','L04'].map(id=>[id,
-  new URL('../../art/ag06/icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
+  new URL('../../art/ag07/stage4-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
 const cardIcon=id=>Object.hasOwn(art,id)?art[id]:extraIcons[id];
 const SVG='http://www.w3.org/2000/svg';
 const two=n=>String(n).padStart(2,'0');
