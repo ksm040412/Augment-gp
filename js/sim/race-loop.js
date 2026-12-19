@@ -36,6 +36,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const timer = createFrameTimer(clock);
   let input = ZERO;
   let pendingRecover = false;
+  let throttleTap = false, throttleTapUsed = 0;
   let lastFrame = null;
   // 차마다 마지막 두 계산 자세·조향 상태·굴린 누적 거리 (그리기 전용)
   const poses = new Map(race.cars.map((c) => { const p = poseOfCar(c.session.car); return [c.id, { prev: p, cur: p, prevSteer: c.session.car.steer, curSteer: c.session.car.steer, prevRoll: 0, curRoll: 0 }]; }));
@@ -44,8 +45,14 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const tap = createTapLatch(); // 짧은 조향 탭 보존 (v0.2.47): 두 계산 사이에 누르고 뗀 조향을 다음 계산 한 번에 싣는다
   function onStep(tick) {
     let drive = input, recover = pendingRecover;
-    if (!script) drive = { ...input, steer: tap.take(input.steer) };
-    else tap.clear();
+    if (!script) {
+      // A genuine touch released before any 60Hz sample may supply exactly
+      // one tick. Held input wins, and braking/recovery can never queue gas.
+      const pulse=throttleTap&&!input.throttle&&!input.brake&&!recover&&!session.locked;
+      drive = { ...input, steer: tap.take(input.steer), throttle:pulse?1:input.throttle };
+      if(pulse)throttleTapUsed++;
+    } else tap.clear();
+    throttleTap=false;
     if (script) {
       if (scriptAt >= script.length) {
         if (scriptStop) return;
@@ -95,15 +102,22 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     get input() { return { ...input }; },
     // 복구 요청 (일회성). 출발 잠금 중이면 받지 않는다 (2D 와 같음)
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },
-    clearPending() { pendingRecover = false; },
+    clearPending() { pendingRecover = false; throttleTap=false; },
+    queueThrottleTap() {
+      if (session.locked||entry.finished||selection?.held||pendingRecover||script) return false;
+      throttleTap=true;
+      return true;
+    },
+    clearThrottleTap() { throttleTap=false; },
+    get throttleTapUsed() { return throttleTapUsed; },
     get pendingRecover() { return pendingRecover; },
     frame(now, active, stopAtFinish = false) {
       active=active&&!selection?.held;
-      if (!active) freeze(); // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
+      if (!active) { throttleTap=false; freeze(); } // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
       return timer.frame(now, active, stopAtFinish ? stepUntilFinish : onStep);
     },
-    hide() { timer.hide(); freeze(); },
-    show() { timer.show(); freeze(); },
+    hide() { throttleTap=false; timer.hide(); freeze(); },
+    show() { throttleTap=false; timer.show(); freeze(); },
     // 내 차 그리기용 (drive-loop.js 와 같은 모양)
     // ghost (2-3a): 지금 다른 차와 충돌하지 않는 차인가 (복구 고스트 또는 완주). 그리기 쪽은 반투명으로만 보여 준다
     poses() { const q = poses.get(carId); return { prev: q.prev, cur: q.cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer: q.prevSteer, curSteer: q.curSteer, prevRoll: q.prevRoll, curRoll: q.curRoll, ghost: noContact(entry) }; },

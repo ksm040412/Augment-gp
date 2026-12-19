@@ -249,6 +249,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let input = { steer: 0, throttle: 0, brake: 0 };
   const touch = createPointerTracker();
   const keys = createKeyState();
+  const throttlePresses = new Map(); // AG07 manual touch only, keyed by physical pointer
   let touchBind = null; // 터치 버튼 연결 (진단: 활성 포인터·터치 수·최근 해제)
   let stepsTotal = 0;
   function driveInfo() {
@@ -261,7 +262,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       locked: !!drive.session.locked,
       race: RACE ? raceSnapshot() : null,
       dash: { shown: !dash.hidden, view: dash.dataset.view || null, speed: dashSpeed.textContent, pos: dashPos.hidden ? null : dashPos.textContent, lap: dashLap.textContent, rev: !dashRev.hidden, paused: !dashPause.hidden, auto: !dashAuto.hidden },
-      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, tapPending: drive.tapPending, tapUsed: drive.tapUsed, tapApplied: drive.tapApplied, scriptLeft: drive.scriptLeft,
+      autoAccel, paused, portrait, pointers: touch.count(), touchDiag: touchBind ? touchBind.diag() : null, pendingRecover: drive.pendingRecover, tapPending: drive.tapPending, tapUsed: drive.tapUsed, tapApplied: drive.tapApplied, ...(ag07Presentation?{throttleTapUsed:drive.throttleTapUsed}:{}), scriptLeft: drive.scriptLeft,
       alpha: q.alpha, prev: { ...q.prev }, cur: { ...q.cur }, steerPrev: q.prevSteer, steerCur: q.curSteer, steps: stepsTotal, // prev·cur·alpha: 그린 자세 확인용 (마지막 두 계산 자세)
     };
   }
@@ -390,6 +391,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
     input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
     // Draw pressed pads during preparation but never seed the short-tap latch
     // or feed controls to a paused vehicle. GO publishes this live held set.
+    if (blocked || input.brake || autoAccel || keys.pressed().has('throttle')) {
+      throttlePresses.clear();
+      drive.clearThrottleTap?.();
+    }
     if (!preparing()) {
       drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
       if (blocked) drive.clearTap();
@@ -425,6 +430,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function clearAll() {
     ag07Audio?.setActive(false);
     ag07Audio?.cancelTest?.();
+    throttlePresses.clear();
     drive.clearPending();
     drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
     if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
@@ -675,7 +681,32 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function setupDriveInput() {
     blockPageGestures();
-    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => { if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) drive.clearTap(); }); // 취소·해제 안전망으로 지운 조향 손가락은 정상 탭이 아니다 (v0.2.47). 페달 취소는 이미 뗀 조향 탭을 지우지 않는다 (v0.2.49 독립 검토 P3)
+    const accelPad=ag07Presentation?pads?.querySelector('[data-control="throttle"]'):null;
+    const liveManual=()=>!autoAccel&&!paused&&!portrait&&!document.hidden&&!ag06MenuOpen()&&
+      !inputBlocked()&&!selectionHeld()&&!preparing()&&!raceEnded()&&!drive.session.locked&&
+      !touch.pressed().has('brake')&&!keys.pressed().has('brake')&&!keys.pressed().has('throttle');
+    const insideAccel=(x,y)=>{
+      const r=accelPad.getBoundingClientRect();
+      return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
+    };
+    accelPad?.addEventListener('pointermove',ev=>{
+      const start=throttlePresses.get(ev.pointerId);
+      if(start!==undefined&&(start!==drive.race.tick||!insideAccel(ev.clientX,ev.clientY)))throttlePresses.delete(ev.pointerId);
+    },{passive:true});
+    if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => {
+      if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) drive.clearTap();
+      if (!accelPad || ev.control!=='throttle' || ev.pointerType!=='touch') return;
+      if (ev.type==='down') {
+        if (ev.trusted&&liveManual()) throttlePresses.set(ev.pointerId,drive.race.tick);
+        return;
+      }
+      const start=throttlePresses.get(ev.pointerId);
+      throttlePresses.delete(ev.pointerId);
+      // Release before a committed tick, not a cancelled, moved-out or old
+      // phase gesture. Other held touches continue to supply normal gas.
+      if (ev.type!=='up'||!ev.trusted||start!==drive.race.tick||!liveManual()||touch.pressed().has('throttle'))return;
+      if (insideAccel(ev.x,ev.y))drive.queueThrottleTap();
+    });
     bindKeyboard(keys, refreshInput, togglePause);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)

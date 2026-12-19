@@ -15,7 +15,8 @@ import { KEYMAP } from './key-state.js';
 export function bindTouchButtons(root, tracker, onChange, onPointer = () => {}) {
   const els = [...root.querySelectorAll('[data-control]')];
   const info = { touches: null, lastRelease: null, synced: 0, touchEvents: 0 };
-  const emit = (type, e, control) => onPointer({ type, pointerId: e.pointerId, pointerType: e.pointerType, control });
+  const emit = (type, e, control) => onPointer({ type, pointerId: e.pointerId, pointerType: e.pointerType, control,
+    trusted: e.isTrusted, x: e.clientX, y: e.clientY });
 
   const release = (type) => (e) => {
     const control = tracker.controlOf(e.pointerId);
