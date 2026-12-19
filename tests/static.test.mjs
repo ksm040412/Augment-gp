@@ -20,7 +20,7 @@ test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () =>
   for (const f of shipped) {
     // SVG namespace is an identifier for createElementNS, not a downloaded resource.
     let source = read(f);
-    if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector)\.js$/.test(f)) {
+    if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector|ag07-damage-hud)\.js$/.test(f)) {
       source = source.replace(/const (?:SVG|NS)\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '');
     }
     if (f === 'css/ag06-hud.css' || f === 'css/ag07-race.css') {
