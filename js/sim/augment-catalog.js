@@ -1,3 +1,4 @@
+import { STAGE4_C06 } from './stage4-restart.js';
 // PRD v1.9 §6 / docs/AUGMENTS.md, Stage 3 trial only: 6 common, 5 rare, 6 legendary.
 // Values are the documented trial design, not retuned or selected automatically.
 const frozen = value => {
@@ -50,6 +51,22 @@ export const TRIAL_AUGMENTS = frozen(Object.fromEntries([
     active:{vmax:1000,grip:1000,brakeDecel:1000,engineAccel:1200},failed:{engineAccel:-1000},
   })]),
 ].map(c => [c.id,c])));
+// Authoritative opt-in Harbor trial. Normal games still use the original 17.
+export const STAGE4_AUGMENTS = frozen(Object.fromEntries([
+  ...Object.values(TRIAL_AUGMENTS),
+  {...STAGE4_C06,name:'리스타트',tier:'common',stage:4,tags:['가속'],
+   desc:'매 랩 처음 실제 제동으로 100km/h 미만 감속 후 재가속하면 4초간 가속 +20%. 정지 출발 제외.'},
+  {id:'R05',name:'집중 주행',tier:'rare',stage:4,tags:['코너'],
+   desc:'장착한 랩부터 매 랩 첫 15초간 그립 +15%.',
+   effects:[trial('lap-window',{durationTicks:900,stats:{grip:1500}})]},
+  {id:'L04',name:'한계 돌파',tier:'legendary',stage:4,tags:['가속','도박'],
+   desc:'장착한 랩부터 매 랩 첫 10초간 가속 +35%, 그립 −8%.',
+   effects:[trial('lap-window',{durationTicks:600,stats:{engineAccel:3500,grip:-800}})]},
+].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(c=>[c.id,c])));
+
+
+export const trialCard = id => typeof id==='string'&&Object.hasOwn(STAGE4_AUGMENTS,id)?STAGE4_AUGMENTS[id]:null;
+export const trialCatalog = stage4 => stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
 
 // L03 explicitly has no ordinary grant path: a future caller must commit both
 // returned outputs in the same selection transaction, or commit neither.

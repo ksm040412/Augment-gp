@@ -35,6 +35,7 @@ export function projectTrialEffect(effect,at,car,race,tick,rank) {
   switch(mechanic) {
     case 'launch': return {stat:lap===1 && tick>=st.openingTick && tick<st.openingTick+effect.durationTicks
       ? {engineAccel:effect.engineAccel} : null};
+    case 'lap-window': return {stat:timed(at,tick)?effect.stats:null};
     case 'grass-kit': return {drag:effect.offTrackDragScale,stat:timed(at,tick)?{engineAccel:effect.engineAccel}:null};
     case 'underdog': return {stat:{vmax:Math.min(effect.maxBp,rank.index*effect.perPlace)}};
     case 'clean-lap': return {stat:{vmax:at.steps*effect.perLap}};
@@ -92,6 +93,10 @@ export function commitTrialEffect(effect,at,car,race,tick,row,ownPasses) {
   const crossed=s.lap!==row.lap || (!row.started && s.started);
   const grass=row.surface==='grass' || motion?.surface==='grass' || s.surface==='grass';
   switch(effect.mechanic) {
+    case 'lap-window':
+      // First S/F credit is on logical lap 1 and must not restart the GO window.
+      if(s.lap===row.lap+1&&s.lapTimes.length===s.lap&&s.recoveries===row.recoveries)refresh(at,tick,effect.durationTicks);
+      break;
     case 'launch':
       if (s.lap>0) at.until=Math.min(at.until,tick+1);
       break;

@@ -1,6 +1,6 @@
 // Nightly final-results presentation. Never read active effects, offer candidates,
 // selection RNG, or opponent state: use only IDs archived in the settled result.
-import { TRIAL_AUGMENTS } from '../sim/augment-catalog.js';
+import { trialCard } from '../sim/augment-catalog.js';
 import { teamOf } from '../sim/teams.js';
 import { AG06_RARITIES, makeAG06OwnedIcon } from './ag06-augments.js';
 
@@ -13,8 +13,10 @@ export function raceResultAugmentRows(result, playerId) {
     const seen = new Set();
     const cards = [];
     for (const id of Array.isArray(augments) ? augments : EMPTY) {
-      if (typeof id !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS, id) || seen.has(id)) continue;
-      const { name, tier } = TRIAL_AUGMENTS[id];
+      if(seen.has(id))continue;
+      const card=trialCard(id);
+      if(!card)continue;
+      const { name, tier } = card;
       seen.add(id);
       cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label }));
     }

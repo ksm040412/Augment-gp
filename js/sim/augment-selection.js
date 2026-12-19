@@ -1,6 +1,6 @@
 // 3-2 pure trial offers and prospective receipts. Not imported by the actual race or UI.
-import { TRIAL_AUGMENTS, planGridContract } from './augment-catalog.js';
-import { powerZonesForTrack } from './track.js';
+import { trialCatalog, planGridContract } from './augment-catalog.js';
+import { isStage4Harbor, powerZonesForTrack } from './track.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 
 const SCHEMA = 'agp-trial-selection-v1', U32 = 2 ** 32;
@@ -16,15 +16,23 @@ const object = v => v!==null && typeof v==='object' && !Array.isArray(v);
 // 45%/55% = 9/20, 11/20; combine exact integer weights with a common
 // 12 * 100 * 20^4 denominator. 12 is lcm of the equally likely K placements.
 const LEGENDARY_COUNT = [15,45,30,8,2], POSITIONS = [1,4,6,4,1];
-const weighted = [];
+const weighted = [], stage4Weighted=[];
 for (const a of TIERS) for (const b of TIERS) for (const c of TIERS) for (const d of TIERS) {
-  if (a===b&&b===c&&c===d) continue;
   const tiers=Object.freeze([a,b,c,d]);
   const k=tiers.filter(t=>t==='legendary').length, ordinary=tiers.filter(t=>t==='common').length;
   const weight=LEGENDARY_COUNT[k]*(12/POSITIONS[k])*20**k*9**ordinary*11**(4-k-ordinary);
-  weighted.push({tiers,weight});
+  stage4Weighted.push(Object.freeze({tiers,weight}));
+  if(!(a===b&&b===c&&c===d))weighted.push({tiers,weight});
 }
 const totalWeight = weighted.reduce((sum,e)=>sum+e.weight,0);
+export const STAGE4_WEIGHTS=Object.freeze(stage4Weighted);
+const stage4Total=stage4Weighted.reduce((s,e)=>s+e.weight,0);
+export function stage4TierOrder(seed){
+  if(!validSeed(seed))throw new RangeError('Invalid Stage 4 selection seed');
+  let word=drawIndex(createRng(selectionSeed(seed,'tiers')),stage4Total);
+  for(const {tiers,weight} of stage4Weighted){if(word<weight)return tiers;word-=weight;}
+  throw new Error('Invalid Stage 4 tier order');
+}
 export const TRIAL_TIER_SEQUENCES = Object.freeze(weighted.map(e=>e.tiers));
 
 function drawIndex(rng, length) {
@@ -49,7 +57,8 @@ export function trialTierOrder(seed) {
 }
 
 // raceId identifies the selection lifecycle; only seed sets the deterministic draws.
-export function createTrialSelection({raceId,seed,carIds=CAR_IDS}={}) {
+export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4}={}) {
+  if(stage4!==undefined&&typeof stage4!=='boolean')throw new TypeError('Invalid Stage 4 selector option');
   if(!ID(raceId)) throw new TypeError('Invalid trial race ID');
   if(!validSeed(seed)) throw new RangeError('Invalid trial selection seed');
   if(!Array.isArray(carIds)||!carIds.length||carIds.length>8) throw new TypeError('Invalid trial car IDs');
@@ -59,7 +68,8 @@ export function createTrialSelection({raceId,seed,carIds=CAR_IDS}={}) {
     id, rngState:selectionSeed(seed,'car:'+id), remainingRerolls:TRIAL_REROLLS,
     owned:Object.freeze([]), history:Object.freeze([]), offer:null,
   })])));
-  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:trialTierOrder(seed),cars});
+  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4?stage4TierOrder(seed):trialTierOrder(seed),cars,
+    ...(stage4?{stage4:true}:{})});
 }
 
 const reject = (state,error,extra={}) => Object.freeze({ok:false,state,error,...extra});
@@ -93,6 +103,7 @@ function contextData(raw, state, lap) {
   const {preStart=false,initialOrder,order,track}=raw??{};
   if (typeof preStart!=='boolean'||(lap!==1&&preStart)) return null;
   if ((initialOrder!==undefined||order!==undefined)&&(!validGrid(initialOrder,state.cars)||!validGrid(order,state.cars))) return null;
+  if(state.stage4&&!isStage4Harbor(track))return null;
   const zones=powerZonesForTrack(track);
   return Object.freeze({preStart,
     initialOrder:initialOrder===undefined?null:Object.freeze([...initialOrder]),
@@ -112,8 +123,9 @@ function eligible(id,car,lap,context) {
   return true;
 }
 
-function poolFor(car,tier,lap,context) {
-  return Object.values(TRIAL_AUGMENTS)
+const catalog=state=>trialCatalog(state.stage4);
+function poolFor(state,car,tier,lap,context) {
+  return Object.values(catalog(state))
     .filter(c=>c.tier===tier&&!car.owned.includes(c.id)&&eligible(c.id,car,lap,context))
     .map(c=>c.id);
 }
@@ -134,7 +146,7 @@ function prepareOffer(state,req) {
   const context=contextData(req.context,state,req.lap);
   if(!context) return {bad:'invalid-context'};
   const tier=state.tierOrder[index];
-  return {car,context,tier,pool:poolFor(car,tier,req.lap,context)};
+  return {car,context,tier,pool:poolFor(state,car,tier,req.lap,context)};
 }
 
 function takeCards(rng,pool,count) {
@@ -159,7 +171,7 @@ export function restoreTrialOffer(state,req) {
   if(bad) return reject(state,bad);
   if(req.policy!==TRIAL_RECOVERY_POLICIES.poolOtherTiers) return reject(state,'recovery-policy-required');
   if(pool.length>=3) return reject(state,'recovery-not-needed');
-  const other=TIERS.filter(t=>t!==tier).flatMap(t=>poolFor(car,t,req.lap,context));
+  const other=TIERS.filter(t=>t!==tier).flatMap(t=>poolFor(state,car,t,req.lap,context));
   const recovery=Object.freeze({policy:req.policy,scheduledAvailable:pool.length,totalEligible:pool.length+other.length,
     required:3,releaseGate:'failed'});
   if(recovery.totalEligible===0) return reject(state,'recovery-pool-empty',{tier,recovery});
@@ -170,9 +182,10 @@ export function restoreTrialOffer(state,req) {
   return success(state,{...car,offer,rngState:rng.state},{offer});
 }
 
-function replacementPool(car,offer,index) {
-  const tier=TRIAL_AUGMENTS[offer.candidates[index]].tier;
-  return poolFor(car,tier,offer.lap,offer.context)
+function replacementPool(state,car,offer,index) {
+  const tier=catalog(state)[offer.candidates[index]].tier;
+  // The approved canonical context is immutable; rerolls use the saved offer context.
+  return poolFor(state,car,tier,offer.lap,offer.context)
     .filter(id=>!offer.candidates.includes(id)&&!offer.discarded.includes(id));
 }
 
@@ -184,7 +197,7 @@ export function rerollTrialOffer(state,req) {
   }
   if(offer.candidates[req.index]!==req.expectedCardId) return reject(state,'stale-candidate');
   if(!car.remainingRerolls) return reject(state,'reroll-budget-exhausted');
-  const pool=replacementPool(car,offer,req.index);
+  const pool=replacementPool(state,car,offer,req.index);
   if(!pool.length) return reject(state,'reroll-pool-exhausted',{available:0});
   const rng=createRng(car.rngState), candidates=[...offer.candidates];
   const old=candidates[req.index], choice=pool[drawIndex(rng,pool.length)];
@@ -213,7 +226,7 @@ export function confirmTrialOffer(state,req) {
   const plan=req.cardId==='L03'?gridPlan(car,offer.lap,context):null;
   const remainingRerolls=plan?plan.remainingRerolls:car.remainingRerolls;
   const receipt=Object.freeze({
-    raceId:state.raceId,carId:car.id,lap:offer.lap,tier:TRIAL_AUGMENTS[req.cardId].tier,scheduledTier:offer.tier,
+    raceId:state.raceId,carId:car.id,lap:offer.lap,tier:catalog(state)[req.cardId].tier,scheduledTier:offer.tier,
     offerId:offer.id,cardId:req.cardId,recovery:offer.recovery,
     spentRerolls:car.remainingRerolls-remainingRerolls,remainingRerolls,gridPlan:plan,
     cornerZones:req.cardId==='L05'?context.cornerZones:null,
@@ -230,5 +243,5 @@ export function trialSelectionView(state,carId) {
     nextLap:TRIAL_SELECTION_LAPS[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
     offer:o?Object.freeze({id:o.id,tier:o.tier,lap:o.lap,revision:o.revision,candidates:o.candidates,recovery:o.recovery,
       rerollLocks:Object.freeze(o.candidates.map((_,i)=>!car.remainingRerolls?'reroll-budget-exhausted':
-        replacementPool(car,o,i).length?null:'reroll-pool-exhausted'))}):null});
+        replacementPool(state,car,o,i).length?null:'reroll-pool-exhausted'))}):null});
 }

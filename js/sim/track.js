@@ -8,6 +8,20 @@ const SAMPLE_STEP = 2; // m (제안)
 // generic selector can borrow coordinates by course name or from a different track.
 const l05ZonesByTrack = new WeakMap();
 export const powerZonesForTrack = track => l05ZonesByTrack.get(track) ?? null;
+// The browser also checks the loaded course key. This opt-in is pinned to
+// the approved Harbor geometry and both L05 windows, not a display name or
+// merely well-formed test windows. Fingerprint of normalized game data (not
+// an authentication boundary); intentional geometry/zone edits need review.
+const approvedStage4Tracks=new WeakSet();
+const HARBOR_STAGE4_FINGERPRINT=0xf6221f70fa914f71n;
+export const isStage4Harbor = track => approvedStage4Tracks.has(track);
+function matchesStage4Harbor(def,zones) {
+  if(def.name!=='하버 링'||zones?.length!==2)return false;
+  const normalized=JSON.stringify([def.controlPoints,def.grass,def.checkpoints,zones.map(z=>[z.id,z.brakeStart,z.brakeEnd,z.exitS])]);
+  let f=14695981039346656037n;
+  for(let i=0;i<normalized.length;i++)f=BigInt.asUintN(64,(f^BigInt(normalized.charCodeAt(i)))*1099511628211n);
+  return f===HARBOR_STAGE4_FINGERPRINT;
+}
 
 function validatePowerZones(input, length) {
   if (!Array.isArray(input) || !input.length) return null;
@@ -97,6 +111,7 @@ export function buildTrack(def) {
   });
   const l05Zones = validatePowerZones(def.l05PowerZones,length);
   if (l05Zones) l05ZonesByTrack.set(track,l05Zones);
+  if (matchesStage4Harbor(def,l05Zones)) approvedStage4Tracks.add(track);
   return track;
 }
 

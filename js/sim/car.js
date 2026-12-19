@@ -5,6 +5,8 @@ export function createCar({ x, y, heading }) {
   return { x, y, heading, vx: 0, vy: 0, steer: 0, reverseHold: 0, yaw: 0 };
 }
 
+export const FORWARD_STOP_SPEED = 0.3; // existing longitudinal stopped/reverse branch
+
 export function forwardSpeed(car) {
   return car.vx * Math.cos(car.heading) + car.vy * Math.sin(car.heading);
 }
@@ -21,6 +23,22 @@ function approach(v, target, maxDelta) {
 // input: { steer -1~1, throttle 0~1, brake 0~1 }, surface: 'asphalt' | 'grass'
 export function stepCar(car, input, P, surface, dt, observation = null) {
   const grass = surface === 'grass';
+  // Offline opt-in only. Shadow one car step only when a pending new C06
+  // episode overlaps its own bonus from the previous lap; never give that
+  // bonus credit for turning a dip into a physically positive gain.
+  const restart = observation?.c06;
+  if (restart) {
+    restart.advanced = true;
+    restart.beforeSpeed = speedOf(car);
+    restart.beforeForward = forwardSpeed(car);
+    restart.throttle = input.throttle;
+    restart.brake = input.brake;
+    if (restart.counterfactualEngineAccel !== undefined && input.throttle > 0 && input.brake === 0) {
+      const reference = { ...car };
+      stepCar(reference, input, { ...P, engineAccel: restart.counterfactualEngineAccel }, surface, dt);
+      restart.withoutSelf = { speed: speedOf(reference), forward: forwardSpeed(reference) };
+    }
+  }
 
   // 1) 조향: 누른 시간에 따라 부드럽게
   const target = Math.max(-1, Math.min(1, input.steer));
@@ -33,7 +51,7 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
   let u = car.vx * hx + car.vy * hy;
   let w = -car.vx * hy + car.vy * hx;
   let a = 0;
-  const STOP = 0.3;
+  const STOP = FORWARD_STOP_SPEED;
 
   if (input.brake > 0) {
     // 가속과 브레이크를 함께 누르면 제동 우선 [PRD 3쪽]
@@ -70,9 +88,14 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
   const reversing = input.brake > 0 && car.reverseHold >= P.reverseDelay;
   if (u > 0 && uNew < 0 && !(reversing && u <= STOP)) uNew = 0;
   if (u < 0 && uNew > 0 && !(input.throttle > 0 && input.brake === 0)) uNew = 0;
-  if (observation && Object.hasOwn(observation,'serviceBrake') && !grass && input.brake>0 && u>STOP) {
+  if ((restart || (observation && Object.hasOwn(observation,'serviceBrake'))) && !grass && input.brake>0 && u>STOP) {
     // Only service-brake longitudinal loss, before slip, grass, wall and car impulses.
-    observation.serviceBrake = u - Math.max(0,uNew);
+    const loss = u - Math.max(0,uNew);
+    if (Object.hasOwn(observation,'serviceBrake')) observation.serviceBrake = loss;
+    if (restart) {
+      restart.serviceBrake = loss;
+      restart.afterServiceBrakeSpeed = Math.hypot(Math.max(0,uNew),w);
+    }
   }
   u = Math.max(-P.reverseMax, uNew);
 
@@ -108,4 +131,8 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
   car.vy = u2 * hy + w2 * hx;
   car.x += car.vx * dt;
   car.y += car.vy * dt;
+  if (restart) {
+    restart.afterSpeed = speedOf(car);
+    restart.afterForward = forwardSpeed(car);
+  }
 }

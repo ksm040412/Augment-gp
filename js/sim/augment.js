@@ -2,9 +2,11 @@
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { goTickOf, gridSlotStart, PLAYER_ID } from './race.js';
 import { createSession } from './session.js';
-import { TRIAL_AUGMENTS, planGridContract } from './augment-catalog.js';
+import { TRIAL_AUGMENTS, STAGE4_AUGMENTS, trialCatalog, planGridContract } from './augment-catalog.js';
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
-import { deltaS, powerZonesForTrack } from './track.js';
+import { deltaS, isStage4Harbor, powerZonesForTrack } from './track.js';
+import { DT } from './params.js';
+import { initC06, c06Active, settleC06, cancelC06 } from './stage4-restart.js';
 
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
@@ -12,10 +14,19 @@ export const AUGMENT_STAT_CAPS = Object.freeze({
 });
 export const AUGMENT_STAT_FLOOR = -2000;
 const STATS = Object.keys(AUGMENT_STAT_CAPS);
+const ENGINE_INDEX = STATS.indexOf('engineAccel');
 const TYPES = new Set(['stat', 'conditional', 'timed', 'growth', 'rule']);
 const EVENTS = new Set(['lap-complete', 'overtake']);
 const U32 = 2 ** 32;
-const races = new WeakMap();
+const races = new WeakMap(), stage4Races = new WeakSet();
+export const isStage4Race = race => stage4Races.has(race);
+export function enableHarborStage4(race) {
+  if(!isStage4Harbor(race.track)||race.tick!==0||race.laps!==10||!race.lights||race.cars.length!==8
+    ||!race.cars.at(-1).isPlayer||races.has(race)||stage4Races.has(race)) {
+    throw new RangeError('Stage 4 requires the official initial 8-car Harbor grid and L05 zones');
+  }
+  stage4Races.add(race);
+}
 
 const validId = id => typeof id === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(id);
 const int = (n, lo, hi) => Number.isSafeInteger(n) && n >= lo && n <= hi;
@@ -77,9 +88,22 @@ export function grantAugment(race, carId, definition) {
   return installAugment(race,carId,definition);
 }
 
-function installAugment(race, carId, definition, gridPrepared = false) {
+const stage4Only = id=>Object.hasOwn(STAGE4_AUGMENTS,id)&&!Object.hasOwn(TRIAL_AUGMENTS,id);
+function validStage4Acquisition(race,s) {
+  const lap=s.lap+1;
+  return lap===1 ? race.tick===0&&!!race.lights :
+    [3,5,7].includes(lap)&&s.started&&s.lapTimes.length===s.lap&&s.lastCp===0&&s.nextCp===1
+      &&s.lapStart>race.tick*DT-DT&&s.lapStart<=race.tick*DT;
+}
+
+function installAugment(race, carId, definition, gridPrepared = false, stage4Transaction = false) {
   const car = raceCar(race, carId);
-  const trial = definition && Object.hasOwn(TRIAL_AUGMENTS,definition.id) ? TRIAL_AUGMENTS[definition.id] : null;
+  const id=definition?.id;
+  const stage4=isStage4Race(race);
+  const isNew=stage4Only(id)&&(stage4||definition===STAGE4_AUGMENTS[id]);
+  if(isNew&&(!stage4Transaction||!stage4||!validStage4Acquisition(race,car.session)))return false;
+  const catalog=trialCatalog(stage4);
+  const trial = Object.hasOwn(catalog,id) ? catalog[id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
   const data = trial ?? definitionData(definition);
   if (data.id === 'L03' && !gridPrepared) return false; // never through ordinary grant
@@ -98,9 +122,11 @@ function installAugment(race, carId, definition, gridPrepared = false) {
     progress: data.effects.map(effect => {
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
+      if (effect.kind === 'strict-restart') at.special = initC06(race,carId);
       if (effect.kind === 'trial') {
         at.special = initTrialState(effect,car.session,openingTick,zones);
         if (effect.mechanic === 'launch') setTimer(at,openingTick,effect.durationTicks);
+        if (effect.mechanic === 'lap-window') setTimer(at,race.tick===0?openingTick:race.tick+1,effect.durationTicks);
       }
       return at;
     }),
@@ -112,8 +138,9 @@ function installAugment(race, carId, definition, gridPrepared = false) {
 
 // Explicit Stage 3 trial acquisition by stable vehicle ID.
 export function grantTrialAugment(race, carId, cardId) {
-  if (typeof cardId !== 'string' || !Object.hasOwn(TRIAL_AUGMENTS,cardId)) throw new RangeError('Unknown trial card ID');
-  return grantAugment(race,carId,TRIAL_AUGMENTS[cardId]);
+  const catalog=trialCatalog(isStage4Race(race));
+  if (typeof cardId !== 'string' || !Object.hasOwn(catalog,cardId)) throw new RangeError('Unknown trial card ID');
+  return installAugment(race,carId,catalog[cardId],false,true);
 }
 
 // L03 has its own tick-zero transaction. Validate and prepare the entire new
@@ -204,11 +231,23 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     if (!cards || car.finished) return null;
     const { session } = car;
     const totals = [0, 0, 0, 0];
-    let drag = 1, motion = null, chaseTarget = null;
+    let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0;
     for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
       const at = progress[i];
       let factor = 1;
       if (effect.kind === 'rule') continue;
+      if (effect.kind === 'strict-restart') {
+        c06At = at;
+        if (!locked && c06Active(at,tick)) {
+          c06Bp = effect.engineAccel;
+          totals[ENGINE_INDEX] += c06Bp;
+        }
+        if (!locked) {
+          motion ??= {};
+          motion.c06 = { serviceBrake:0, priorContact:car.contact.active.length>0, priorPush:session.pushAhead };
+        }
+        continue;
+      }
       if (effect.kind === 'trial') {
         const rank = needsTrialRank(effect.mechanic) ? rankOf(car.id) : null;
         const current = projectTrialEffect(effect,at,car,race,tick,rank);
@@ -228,6 +267,10 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       if (effect.kind === 'timed' && !(tick >= at.from && tick < at.until)) continue;
       if (effect.kind === 'growth') factor = at.steps;
       totals[STATS.indexOf(effect.stat)] += factor * effect.bp;
+    }
+    if (motion?.c06 && c06Bp && c06At.special.pending) {
+      const prior = bound(totals[ENGINE_INDEX]-c06Bp,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS.engineAccel);
+      motion.c06.counterfactualEngineAccel = session.params.engineAccel * (1 + prior / BP);
     }
     // session.params remains the non-augmented baseline (including existing tuning);
     // it is never assigned here, or handed to callers as writable augmented state.
@@ -274,6 +317,7 @@ export function captureAugmentMotion(race, step) {
 export function settleAugmentStep(race, step) {
   if (!step) return;
   const { runtime, rows, overtakeFrom, locked } = step;
+  const stage4=isStage4Race(race);
   const passers = new Map();
   if (runtime.cars.size) for (let i=overtakeFrom;i<race.overtakes.log.length;i++) {
     const pass=race.overtakes.log[i];
@@ -282,15 +326,31 @@ export function settleAugmentStep(race, step) {
   }
   for (const [i, car] of race.cars.entries()) {
     if (car.finished) {
+      const row = rows[i];
+      if (row?.motion?.c06) for (const {data,progress} of runtime.cars.get(car.id)??[]) {
+        if (data === STAGE4_AUGMENTS.C06) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
+      }
       finishAugmentCar(runtime, car.id);
       continue;
     }
     const row = rows[i];
     if (!row) continue;
     const cards = runtime.cars.get(car.id), passes = passers.get(car.id);
+    // Record whether this exact committed step used the current time window
+    // BEFORE new receipts/trigger refreshes start a following window.
+    if (stage4&&!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
+      if (!effect.durationTicks) continue;
+      const at=progress[k];
+      if (at.from>0&&race.tick>=at.from&&race.tick<at.until&&
+          (effect.mechanic!=='launch'||row.lap===0)&&(effect.kind!=='strict-restart'||row.motion?.c06?.advanced)){
+        at.activeTick=race.tick;
+        at.activeRemainingTicks=at.until-race.tick-1;
+      }
+    }
     if (car.session.lap > row.lap) observe(cards,'lap-complete',race.tick);
     if (passes) observe(cards,'overtake',race.tick);
     if (!locked) for (const {data,progress} of cards) for (const [k,effect] of data.effects.entries()) {
+      if (effect.kind==='strict-restart') settleC06(progress[k],car,race,race.tick,row);
       if (effect.kind==='trial') commitTrialEffect(effect,progress[k],car,race,race.tick,row,passes);
     }
   }
@@ -300,6 +360,9 @@ export function settleAugmentStep(race, step) {
 // Terminal incomplete/abandoned runs get no fabricated standings; clear only working state.
 export function endRaceAugments(race) {
   const runtime = runtimeOf(race);
+  for (const cards of runtime.cars.values()) for (const {data,progress} of cards) {
+    if (data === STAGE4_AUGMENTS.C06) cancelC06(progress[0]);
+  }
   runtime.cars.clear();
   runtime.draws.clear();
   runtime.ended = true;
@@ -313,12 +376,15 @@ export function finishedAugmentIds(race, carId) {
 export function augmentationView(race, carId) {
   raceCar(race, carId);
   const runtime = races.get(race);
-  const cards = runtime?.cars.get(carId) ?? [];
+  const cards = runtime?.cars.get(carId) ?? [], stage4=isStage4Race(race);
   return {
     cards: cards.map(({ data, acquiredTick, progress }) => ({
       id: data.id, acquiredTick,
-      progress: progress.map(({ from, until, steps, special }, i) => ({
-        kind: data.effects[i].kind, startsAt: from, remainingTicks: Math.max(0, until - Math.max(from, race.tick + 1)), steps,
+      progress: progress.map(({ from, until, steps, special, activeTick, activeRemainingTicks }, i) => ({
+        kind: data.effects[i].kind, startsAt: from, remainingTicks: stage4&&activeTick===race.tick
+          ? activeRemainingTicks : Math.max(0, until - Math.max(from, race.tick + 1)), steps,
+        ...(stage4&&data.effects[i].durationTicks?{durationTicks:data.effects[i].durationTicks,active:activeTick===race.tick,
+          queued:from===race.tick+1&&until>from}:{}),
         ...(data.effects[i].mechanic==='power-bank' ? {chargeMps:special.chargeMps,armed:special.armed} : {}),
       })),
     })),
