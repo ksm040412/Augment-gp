@@ -121,6 +121,10 @@ export function enableDamage(race, options = {}) {
 }
 const newCar = () => ({ parts: zero(), lastHit: -1e9, lastStruck: -1e9, lastWall: -1e9, hits: 0 });
 export const damageEnabled = (race) => states.has(race);
+export function damageRuleIdentity(race) {
+  const cfg = states.get(race)?.cfg;
+  return cfg ? JSON.stringify(Object.entries(cfg).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
+}
 
 export function damageOf(race, carId) {
   const st = states.get(race);
@@ -137,6 +141,31 @@ export function damageOf(race, carId) {
 }
 export const damageLog = (race) => states.get(race)?.log ?? [];
 export const damageNotices = (race) => states.get(race)?.notices ?? [];
+// Internal trial recovery boundary. Positive raw damage counts even below the performance threshold.
+export function repairableDamage(race, carId) {
+  const st = states.get(race);
+  const parts = st?.cars.get(carId)?.parts;
+  if (st?.archive || !parts) return null;
+  let part = null;
+  for (const p of DAMAGE_PARTS) if (parts[p] > (part ? parts[part] : 0)) part = p;
+  return part;
+}
+export function predictDamageReduction(race, carId, amount) {
+  const st = states.get(race);
+  const part = repairableDamage(race, carId);
+  if (!part || !Number.isFinite(amount) || amount <= 0) return null;
+  const parts = st.cars.get(carId).parts;
+  const before = parts[part], after = Math.min(before, round1(Math.max(0, before - amount)));
+  return { part, before, after, lossBefore: performanceOf(parts, st.cfg),
+    lossAfter: performanceOf({ ...parts, [part]: after }, st.cfg) };
+}
+export function reduceDamage(race, carId, amount) {
+  const repair = predictDamageReduction(race, carId, amount);
+  if (!repair || repair.before === repair.after) return null;
+  states.get(race).cars.get(carId).parts[repair.part] = repair.after;
+  return repair;
+}
+
 
 // 증강까지 반영한 차 수치(params)에 파손 계수를 곱한다. 파손이 없거나 꺼져 있으면 그대로 돌려준다(같은 객체).
 // 같은 (수치, 파손 계수) 조합은 같은 객체를 돌려준다 → AI 속도표가 계산마다 다시 만들어지지 않는다.

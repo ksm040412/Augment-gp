@@ -9,6 +9,11 @@ export const REVIEW_TRIAL = Object.freeze({
   finishReview:false, separationTicks:120, repeatTicks:3600, firstSeconds:1, chargeSeconds:2, maxSeconds:6,
 });
 const active = new WeakMap();
+// The optional repair decision uses the identical review geometry/evidence,
+// but never files a time penalty (even a zero-second warning) in the real ledger.
+const repairObservers = new WeakMap();
+const newLedger = config => ({config, threats:new Map(), bendThreats:new Map(), lastHit:new Map(), byCar:new Map()});
+const REPAIR_REVIEW = Object.freeze({...REVIEW_TRIAL,finishReview:true});
 const pairKey=(rear,lead)=>rear+':'+lead;
 const eligible=c=>!c.finished&&!c.ghost&&!c.spin.active&&c.session.started&&c.session.surface==='asphalt';
 
@@ -17,7 +22,7 @@ export function enableSportingReview(race, options=REVIEW_TRIAL){
   const config={...REVIEW_TRIAL,...options};
   if(![config.firstSeconds,config.chargeSeconds].every(x=>Number.isFinite(x)&&x>=0&&x<=config.maxSeconds))
     throw new RangeError('Invalid experimental sporting time');
-  active.set(race,{config,threats:new Map(),bendThreats:new Map(),lastHit:new Map(),byCar:new Map()});
+  active.set(race,newLedger(config));
   return true;
 }
 export function sportingReviewOf(race,carId){
@@ -60,7 +65,17 @@ function approach(g,r,b,tick,q,last){
 }
 
 export function observeSportingStep(race,tick,frames,augment,locked){
-  const st=active.get(race);
+  return observe(race,tick,frames,augment,locked,active.get(race));
+}
+export function observeRepairFault(race,tick,frames,augment,locked,realWitness){
+  // Both consumers may reuse the same witness when the actual review is exactly
+  // the same. Never replace or turn on the actual review for recovery.
+  if(realWitness && Object.keys(REPAIR_REVIEW).every(k=>realWitness.st.config[k]===REPAIR_REVIEW[k])) return realWitness;
+  let st=repairObservers.get(race);
+  if(!st){st=newLedger(REPAIR_REVIEW); repairObservers.set(race,st);}
+  return observe(race,tick,frames,augment,locked,st);
+}
+function observe(race,tick,frames,augment,locked,st){
   if(!st||locked)return null;
   const {config:q}=st;
   const cars=race.cars.map((e,i)=>{
@@ -105,8 +120,12 @@ export function observeSportingStep(race,tick,frames,augment,locked){
   return {st,cars:new Map(cars.map(c=>[c.id,c])),proof,finishProof,offset:race.contact.log.length};
 }
 
-export function settleSportingStep(race,tick,witness){
-  if(!witness)return;
+// Returns only cars with strong evidence for the current, non-chain incident.
+// The independent observer retains only the history used for deduplication;
+// it cannot create official decisions or accumulate seconds.
+export function settleSportingStep(race,tick,witness,observeOnly=false){
+  if(!witness)return null;
+  let severe=null;
   const {st,cars,proof,finishProof,offset}=witness, q=st.config;
   const starts=race.contact.log.slice(offset).filter(e=>e.type==='start'&&e.tick===tick);
   for(const h of starts){
@@ -129,6 +148,8 @@ export function settleSportingStep(race,tick,witness){
     const row=st.byCar.get(rear.id)??{seconds:0,decisions:[]};
     const repeated=prior!==undefined&&tick-prior<=q.repeatTicks;
     const strong=g.count>=q.strongTicks&&g.closing>=q.strongClosing&&measured>=q.strongClosing;
+    if(strong){(severe??=new Set()).add(rear.id);}
+    if(observeOnly){st.lastHit.set(rear.id,tick);continue;}
     const seconds=Math.min(repeated?q.chargeSeconds:strong?q.firstSeconds:0,q.maxSeconds-row.seconds);
     row.seconds+=seconds;
     row.decisions.push(Object.freeze({tick,opponentId:lead.id,seconds,
@@ -137,4 +158,5 @@ export function settleSportingStep(race,tick,witness){
     st.byCar.set(rear.id,row);
     st.lastHit.set(rear.id,tick);
   }
+  return severe;
 }

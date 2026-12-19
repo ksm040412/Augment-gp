@@ -18,6 +18,7 @@ import { createRaceLoop } from '../sim/race-loop.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
+import { repairChooserHref } from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
@@ -111,7 +112,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   if(comparison)chooserParams.set('catalog','20');
   if(PARAMS.get('evolution')==='0')chooserParams.set('evolution','0');
   const chooserQuery=chooserParams.toString();
-  const leaveHref=AG07?'./ag07.html'+(chooserQuery?'?'+chooserQuery:''):backTo2d;
+  const leaveHref=AG07?repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -210,6 +211,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
   let raceResults = null;
   let selectionView=null,selectionBoundary=null,wasSelectionHeld=false;
+  let repairApi=null; // private repair trial, never enabled by a damage preset alone
   const selectionHeld=()=>!!drive?.selection?.held;
   const preparing=()=>!!preparation?.holding;
   let preparationFocused=true;
@@ -304,6 +306,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:ag07CatalogSize,evolution:evolutionActive}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
+        ...(repairApi?{recovery:repairApi.readRepair(drive.race,drive.carId),recoveryMode:repairApi.readRepairMode(drive.race)}:{}),
         ...(damageTrial?{damage:Object.fromEntries(drive.race.cars.map(c=>[c.id,damageOf(drive.race,c.id)]))}:{}),
         launch:ag07LaunchSignal?.status()??null,
         audio:ag07Audio?.status()??{enabled:false,playing:false,unavailable:true}}}:{}),
@@ -963,6 +966,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
     // 차량 파손 시험판(기본 꺼짐): &damage=1 일 때만. 공식 기본 적용은 독립 검토 및 사용자 승인 전까지 보류.
     if(RACE&&ag07Presentation&&PARAMS.get('damage')==='1'){
       damageTrial=enableDamage(drive.race,damageTrialOptions(PARAMS.get('damageprofile')));
+      const rawMode=PARAMS.get('recovery'),mode=rawMode==='clean'?'auto':rawMode;
+      if(damageTrial&&catalog30Active&&['both','auto','emergency'].includes(mode)){
+        const recovery=await import('../sim/damage-recovery.js');
+        if(recovery.enableDamageRecovery(drive.race,{mode,trackLength:drive.race.track.length}))repairApi=recovery;
+      }
       // 검증 경로(&damagetest=…): 시작부터 내 차에 파손을 넣는다. 일반 주소에서는 쓰지 않는다.
       const preset=damageTrial?DAMAGE_TEST_PRESETS[PARAMS.get('damagetest')]:null;
       if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
@@ -1007,7 +1015,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if(damageTrial){
         try{
           const {mountAG07DamageHud}=await import('./ag07-damage-hud.js');
-          damageHud=mountAG07DamageHud({root,race:drive.race,carId:drive.carId});
+          damageHud=mountAG07DamageHud({root,race:drive.race,carId:drive.carId,repairApi});
         }catch(error){console.warn('파손 HUD를 열지 못했습니다. 경기는 그대로 진행합니다.',error);}
       }
       proximity = createRaceProximityHUD(root, drive.race);

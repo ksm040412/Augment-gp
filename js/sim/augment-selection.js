@@ -210,6 +210,28 @@ export function rerollTrialOffer(state,req) {
     {offer:next,replaced:Object.freeze({index:req.index,from:old,to:choice})});
 }
 
+// Stage a service debit, not a replacement: keep the offer (including discarded
+// slots, revision, tier and candidate RNG) identical. Callers publish this state
+// only when the corresponding physical repair committed in the same JS turn.
+export function reserveServiceReroll(state,req,service) {
+  const {bad,car,offer}=getOffer(state,req);
+  if(bad)return reject(state,bad);
+  if(offer.lap===1)return reject(state,'repair-lap');
+  const laps=car.emergencyLaps??[];
+  if(laps.includes(offer.lap))return reject(state,'repair-stage-used');
+  if(laps.length>=2)return reject(state,'repair-limit');
+  if(!car.remainingRerolls)return reject(state,'reroll-budget-exhausted');
+  if(!object(service)||!Number.isSafeInteger(service.tick)||service.tick<0||
+     typeof service.part!=='string'||!Number.isFinite(service.before)||!Number.isFinite(service.after)||
+     service.before>100||service.before<=service.after||service.after<0)return reject(state,'invalid-service');
+  const receipt=Object.freeze({kind:'emergency',raceId:state.raceId,carId:car.id,lap:offer.lap,
+    offerId:offer.id,tick:service.tick,part:service.part,before:service.before,after:service.after,
+    remainingRerollsBefore:car.remainingRerolls,remainingRerollsAfter:car.remainingRerolls-1});
+  return success(state,{...car,emergencyLaps:Object.freeze([...laps,offer.lap]),
+    serviceReceipts:Object.freeze([...(car.serviceReceipts??[]),receipt]),
+    remainingRerolls:receipt.remainingRerollsAfter},{offer,receipt});
+}
+
 // The selected ID and optional grid plan are an immutable prospective receipt.
 // Only this isolated selection record changes, never physical cars or race state.
 export function confirmTrialOffer(state,req) {

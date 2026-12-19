@@ -4,12 +4,19 @@ import { PLAYER_ID, raceStandings } from './race.js';
 import { grantTrialAugment, grantTrialGridContract, isCatalog30Race, isStage4Race } from './augment.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView } from './augment-selection.js';
 
+import {emergencySelectionView,transactEmergency} from './repair-trade.js';
+import {registerRepairBudget} from './repair-budget.js';
+
 let lifecycle = 0;
 export function createRaceSelection(race,seed=race.seed) {
   const originalOrder = Object.freeze(race.cars.map(c=>c.id));
   const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
   const entry = race.byId[scope.carId];
   let state=createTrialSelection({raceId:scope.raceId,seed,...(isCatalog30Race(race)?{catalog30:true}:{stage4:isStage4Race(race)})});
+  registerRepairBudget(race,scope.carId,()=>state.cars[scope.carId]);
+  // Changing only the repair decision invalidates stale equip intents without
+  // rotating/reordering the three candidates or consuming candidate RNG.
+  const actionToken=offer=>offer&&state.cars[scope.carId].emergencyLaps?.includes(offer.lap)?offer.id+':serviced':null;
   let selectionError=null, stopTick=null;
   const context=()=>({track:race.track,preStart:race.tick===0&&!!race.lights,
     initialOrder:originalOrder,order:race.cars.map(c=>c.id)});
@@ -31,7 +38,7 @@ export function createRaceSelection(race,seed=race.seed) {
     snapshot(){
       const view=stateView(),rows=raceStandings(race),i=rows.findIndex(r=>r.id===scope.carId);
       const ahead=i>0?rows[i-1]:null;
-      return Object.freeze({...view,stopTick,error:selectionError,position:rows[i].position,totalLaps:race.laps,
+      return Object.freeze({...view,actionToken:actionToken(view.offer),emergencyRepair:emergencySelectionView(race,state,scope.carId),stopTick,error:selectionError,position:rows[i].position,totalLaps:race.laps,
         gapMetres:ahead?Math.max(0,ahead.progress-rows[i].progress):null});
     },
     // session.lap and lapTimes are appended together only after the game has
@@ -54,9 +61,18 @@ export function createRaceSelection(race,seed=race.seed) {
       state=x.state;
       return Object.freeze({ok:true,replaced:x.replaced});
     },
-    confirm({offerId,cardId}={}){
+    emergencyRepair({offerId}={}){
+      const offer=state.cars[scope.carId].offer;
+      if(!offer)return refuse('no-offer');
+      const x=transactEmergency(race,state,{...scope,lap:offer.lap,offerId});
+      if(!x.ok)return refuse(x.error);
+      state=x.state;
+      return Object.freeze({ok:true,receipt:x.receipt});
+    },
+    confirm({offerId,cardId,actionToken:seenToken}={}){
       const view=stateView(),offer=view.offer;
       if(!offer)return refuse('no-offer');
+      if(actionToken(offer)!==(seenToken??null))return refuse('stale-decision');
       const current=context();
       const x=confirmTrialOffer(state,{...scope,lap:offer.lap,offerId,cardId,context:current});
       if(!x.ok)return refuse(x.error);

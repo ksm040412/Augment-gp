@@ -12,11 +12,11 @@ const pct = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('ko-KR', {
 const STAGE_LABEL = Object.freeze({ ok: '정상', minor: '경미', moderate: '중간', severe: '심각' });
 
 // 순수: 파손 상태 → 화면 글자. damage 는 damageOf() 결과.
-export function damageHudState(damage) {
-  if (!damage || !damage.damaged) return { hidden: true, parts: [], effects: [], key: 'none' };
+export function damageHudState(damage, showResidual=false) {
+  if (!damage || (!damage.damaged && !(showResidual && DAMAGE_PARTS.some(p=>damage.parts[p]>0)))) return { hidden: true, parts: [], effects: [], key: 'none' };
   const parts = DAMAGE_PARTS.map((p) => ({ part: p, label: DAMAGE_PART_LABELS[p], short: SHORT[p], stage: damage.stages[p], stageLabel: STAGE_LABEL[damage.stages[p]], mark: STAGE_MARK[damage.stages[p]], value: damage.parts[p] }));
   const effects = STAT_ORDER.filter((k) => damage.performance[k] !== undefined).map((k) => ({ stat: k, label: STAT_LABEL[k], pct: damage.performance[k], text: STAT_LABEL[k] + ' ' + pct(damage.performance[k]) }));
-  return { hidden: false, parts, effects, key: parts.map((x) => x.stage).join(',') + '|' + effects.map((e) => e.pct).join(',') };
+  return { hidden: false, parts, effects, key: parts.map((x) => x.value).join(',') + '|' + effects.map((e) => e.pct).join(',') };
 }
 // 순수: 단계 상승 알림 글자. 예) '프론트 윙 손상 · 코너링 그립 −6%'
 export function damageNoticeText(n) {
@@ -47,7 +47,7 @@ function silhouette(doc) {
   return svg;
 }
 
-export function mountAG07DamageHud({ root, race, carId }) {
+export function mountAG07DamageHud({ root, race, carId, repairApi=null }) {
   const doc = root.ownerDocument;
   const panel = doc.createElement('aside');
   panel.className = 'ag07-damage';
@@ -60,9 +60,17 @@ export function mountAG07DamageHud({ root, race, carId }) {
   notice.className = 'ag07-damage-notice';
   notice.hidden = true;
   notice.setAttribute('role', 'status');
-  panel.append(car, list, notice);
+  const meter=doc.createElement('div'), meterLabel=doc.createElement('span'), bar=doc.createElement('progress');
+  meter.className='ag07-clean-meter';meter.hidden=true;bar.max=100;bar.setAttribute('aria-label','클린 주행 복구 진행률');meter.append(meterLabel,bar);
+  panel.append(car, list, meter, notice);
   root.append(panel);
   let key = '', noticeCursor = 0, noticeUntil = 0, lastCue = -Infinity, cueSeq = 0, detailKey = '';
+  const readRepair=()=>repairApi?.readRepair(race,carId)??null;
+  const mode=repairApi?.readRepairMode(race);
+  const basic=mode==='auto'||mode==='both',emergency=mode==='emergency'||mode==='both';
+  let repairAt=-1,repairView=null,meterKey='',lastEvent=null,noticeSource='';
+  const cleanReason = why=>why==='severe-wall'?'단독 벽 충돌':'중대 충돌';
+  const fmt=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:1});
   const nodes = new Map([...car.querySelectorAll('[data-part]')].map((n) => [n, n.dataset.part]));
 
   function place() {
@@ -93,7 +101,7 @@ export function mountAG07DamageHud({ root, race, carId }) {
 
   function render(state) {
     for (const [n, part] of nodes) n.dataset.stage = state.parts.find((x) => x.part === part)?.stage ?? 'ok';
-    const rows = state.parts.filter((x) => x.stage !== 'ok').map((x) => {
+    const rows = state.parts.filter((x) => x.value > 0).map((x) => {
       const row = doc.createElement('span');
       row.dataset.stage = x.stage;
       row.textContent = `${x.mark} ${x.short} ${x.stageLabel}`;
@@ -102,7 +110,7 @@ export function mountAG07DamageHud({ root, race, carId }) {
     });
     const fx = doc.createElement('small');
     fx.textContent = state.effects.map((e) => e.text).join(' · ');
-    const worst = ['severe', 'moderate', 'minor'].find((st) => state.parts.some((x) => x.stage === st));
+    const worst = ['severe', 'moderate', 'minor'].find((st) => state.parts.some((x) => x.stage === st))??'ok';
     const badge = doc.createElement('b');
     badge.className = 'ag07-damage-badge';
     badge.dataset.stage = worst;
@@ -113,8 +121,27 @@ export function mountAG07DamageHud({ root, race, carId }) {
 
   // 매 프레임: 파손 상태가 바뀔 때만 DOM 을 고친다. live 가 아니면(정지·선택·결과) 새 알림 소리를 내지 않는다.
   function update({ live = true, now = 0, shown = true } = {}) {
-    const state = damageHudState(damageOf(race, carId));
-    const wantHidden = state.hidden || !shown;
+    if(repairApi && (repairAt!==race.tick||!live)){repairAt=race.tick;repairView=readRepair();}
+    const state = damageHudState(damageOf(race, carId), !!repairView);
+    const target=repairView?.target,percent=Math.floor(100*Math.max(0,Math.min(1,repairView?.fraction??0)));
+    const event=repairView?.history?.at(-1);
+    const eventKey=event?[event.tick,event.type,event.part,event.before,event.after,event.reason].join('|'):null;
+    const fresh=eventKey&&eventKey!==lastEvent&&race.tick-event.tick<=8;
+    lastEvent=eventKey;
+    const meterNow=basic&&target&&!state.hidden?target+':'+percent:'';
+    if(meterKey!==meterNow){meterKey=meterNow;meter.hidden=!meterNow;
+      if(meterNow){meterLabel.textContent=SHORT[target]+' 복구 '+percent+'%';bar.value=percent;}}
+    let repairCue=null;
+    if(fresh && live && (event.type==='auto'||event.type==='reset')){
+      notice.textContent=event.type==='reset'?cleanReason(event.reason)+' · 복구 진행도 초기화':
+        DAMAGE_PART_LABELS[event.part]+' 복구 · '+fmt(event.before)+' → '+fmt(event.after);
+      notice.dataset.stage=event.type==='reset'?'reset':'repair';notice.hidden=false;
+      noticeUntil=now+1350;noticeSource='repair';
+      if(event.type==='auto')repairCue={kind:'augment',type:'repair',token:'repair:'+eventKey};
+    }
+    const toastOnly=state.hidden && live && now<noticeUntil && noticeSource==='repair';
+    const wantHidden = (!toastOnly&&state.hidden) || !shown;
+    if(panel.dataset.toast!==String(!!toastOnly))panel.dataset.toast=String(!!toastOnly);
     if (state.key !== key) { key = state.key; if (!state.hidden) render(state); }
     if (panel.hidden !== wantHidden) { panel.hidden = wantHidden; place(); }
     // 단계 상승 알림: 내 차만, 같은 부위 같은 단계는 한 번(damage.js 가 단계 상승 때만 기록)
@@ -124,14 +151,16 @@ export function mountAG07DamageHud({ root, race, carId }) {
     let cue = null;
     if (mine.length && live) {
       const n = mine.at(-1);
-      notice.textContent = damageNoticeText(n);
+      noticeSource='damage';notice.textContent = damageNoticeText(n)+(fresh&&event.type==='reset'?' · 복구 진행도 초기화':'');
       notice.dataset.stage = n.stage;
       notice.hidden = false;
       noticeUntil = now + 2400;
       if (now - lastCue > 1500) { lastCue = now; cue = { kind: 'augment', type: 'other', token: 'damage:' + (++cueSeq) }; }
     }
-    if (!notice.hidden && now >= noticeUntil) notice.hidden = true;
-    return cue;
+    if(!notice.hidden&&(!live||now>=noticeUntil))notice.hidden=true;
+    const repairToast=!notice.hidden&&(noticeSource==='repair'||notice.textContent.includes('복구 진행도 초기화'));
+    if(panel.dataset.repairToast!==String(repairToast))panel.dataset.repairToast=String(repairToast);
+    return cue ?? repairCue;
   }
 
   // 일시정지 메뉴 첫 화면에 부위별 상세(상태·손실). 모든 경로에서 읽기 전용이다.
@@ -140,7 +169,8 @@ export function mountAG07DamageHud({ root, race, carId }) {
     const home = root.querySelector('#ag06-pause-menu .ag06-menu-page-home');
     if (!home) return;
     const damage = damageOf(race, carId);
-    const k = JSON.stringify(damage?.parts ?? null);
+    const rv=readRepair(),distance=Number.isFinite(rv?.remainingMeters)?Math.ceil(rv.remainingMeters):null;
+    const k=JSON.stringify([damage?.parts??null,rv?.target,distance,rv?.emergencyUses,rv?.lastReset]);
     if (detail && detail.isConnected && k === detailKey) return;
     detailKey = k;
     if (!detail || !detail.isConnected) {
@@ -148,7 +178,7 @@ export function mountAG07DamageHud({ root, race, carId }) {
       detail.className = 'ag07-damage-detail';
       home.append(detail);
     }
-    const state = damageHudState(damage);
+    const state = damageHudState(damage,!!rv);
     const title = doc.createElement('h3');
     title.textContent = '차량 상태';
     const rows = DAMAGE_PARTS.map((p) => {
@@ -164,7 +194,14 @@ export function mountAG07DamageHud({ root, race, carId }) {
     const fx = doc.createElement('p');
     fx.className = 'ag07-damage-effects';
     fx.textContent = state.effects.length ? '현재 손실: ' + state.effects.map((e) => e.text).join(' · ') : '현재 손실 없음';
-    detail.replaceChildren(title, ...rows, fx);
+    const extra=[];
+    if(rv){
+      const add=text=>{const p=doc.createElement('p');p.textContent=text;extra.push(p);};
+      if(basic&&rv.target&&distance!==null)add('클린 주행 복구: '+DAMAGE_PART_LABELS[rv.target]+' · '+fmt(rv.meters)+'m 진행 · '+distance+'m 남음');
+      if(rv.lastReset?.reason)add('최근 진행도 초기화: '+cleanReason(rv.lastReset.reason));
+      if(emergency)add('긴급 정비 사용: '+rv.emergencyUses+' / 2회');
+    }
+    detail.replaceChildren(title, ...rows, fx,...extra);
   }
   return { update, syncDetail, place, node: panel };
 }

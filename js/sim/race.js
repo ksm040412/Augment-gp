@@ -8,8 +8,10 @@
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
 import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
-import { observeSportingStep, settleSportingStep } from './sporting-review.js';
+import { observeSportingStep, settleSportingStep, observeRepairFault } from './sporting-review.js';
 import { damagedParams, observeDamageStep, settleDamageStep, endRaceDamage } from './damage.js';
+import { observeRepairDriving, settleRepairDriving } from './repair-driving.js';
+import { endRaceRepair } from './damage-recovery.js';
 import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
@@ -185,10 +187,13 @@ export function stepRace(race) {
   // 2-3a: 8대 모두 움직인 뒤(입력 → 차 물리 → 벽) 차끼리 충돌을 한 번에 풀고, 그 최종 위치로 진행 거리·체크포인트·랩을 정한다.
   // 잠금 중이면 차가 움직이지 않으므로 충돌 계산도 없다. 접촉이 없는 차는 2-3a 이전과 같은 계산이다.
   const steward = observeSportingStep(race,tick,frames,augment,locked);
+  const clean = observeRepairDriving(race, locked, validProgress);
+  const fault = clean ? observeRepairFault(race,tick,frames,augment,locked,steward) : null;
   const wreck = observeDamageStep(race, locked);
   const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion); });
   if (race.contacts) resolveContacts(race, tick, moved);
-  settleSportingStep(race,tick,steward);
+  const inReview = settleSportingStep(race,tick,steward);
+  const severe = fault === steward ? inReview : settleSportingStep(race,tick,fault,true);
   settleDamageStep(race, tick, wreck);
   captureAugmentMotion(race, augment);
   // 정산에서 pending을 비우므로 위치 보정 여부, 실제 물리 이동과 복구 횟수를 미리 읽는다.
@@ -218,6 +223,7 @@ export function stepRace(race) {
       return { id: c.id, lap: s.lap, progress: validProgress(race, c), motion: m.motion };
     }));
   }
+  settleRepairDriving(race, clean, passMotion, severe, validProgress);
   settleAugmentStep(race, augment);
   settleOpponentAugments(race, opponentLapEdges, raceStandings);
   return race;
@@ -237,7 +243,7 @@ function recordFinishes(race, tick) {
   }
   now.sort((a, b) => a.finishTime - b.finishTime || a.slot - b.slot);
   for (const c of now) race.finishOrder.push(c.id);
-  if (race.finishOrder.length === race.cars.length) endRaceDamage(race);
+  if (race.finishOrder.length === race.cars.length) { endRaceRepair(race); endRaceDamage(race); }
 }
 
 // 유효 코스 진행 거리(m, 결승선 = 0, 출발 칸은 음수). 2-1c 순위에 쓴다.
