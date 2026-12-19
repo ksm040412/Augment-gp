@@ -13,8 +13,10 @@ const scenarios=[
  ['Aero practice','&track=aero-field','aero-field',false,true],
  ['Harbor rollback','&catalog=30&stage4=0&cam=tcam&rear=0&sound=0','harbor-ring',false,false],
 ];
+const selected=process.argv.slice(2);
+assert.ok(selected.every(name=>scenarios.some(([label])=>label===name)));
 try{
- for(const [label,query,id,expanded,practice] of scenarios){
+ for(const [label,query,id,expanded,practice] of scenarios.filter(([label])=>!selected.length||selected.includes(label))){
    const context=await browser.newContext({viewport:{width:667,height:320},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
    const page=await context.newPage(),c=await context.newCDPSession(page);
    await c.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
@@ -23,13 +25,15 @@ try{
    page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))external.push(r.url());});
    try{
      await page.goto(base+'?view=3d&race=1&dpr=1&seasonSeed=9&launchSeed=59'+query,{waitUntil:'commit',timeout:70000});
-     await page.waitForFunction(()=>{const a=window.__agp3d?.snapshot();return a?.status==='running'&&a.firstFrameMs!==null},null,{timeout:70000});
+     await page.waitForFunction(()=>{const a=window.__agp3d?.snapshot();return a?.status==='failed'||(a?.status==='running'&&a.firstFrameMs!==null)},null,{timeout:70000});
      const snap=()=>page.evaluate(()=>__agp3d.snapshot());
      const s=await snap();
+     assert.equal(s.status,'running',JSON.stringify({label,state:s.status,reason:s.reason,errors}));
      assert.equal(s.art,'ag07');
      assert.equal(s.ag07.course,id);
      assert.equal(s.ag07.practice,practice);
      assert.equal(s.ag07.catalogSize,expanded?30:undefined);
+     assert.equal(s.view,label==='Harbor rollback'?'tcam':'cockpit');
      if(practice){
        assert.equal(s.raceSelection,null);assert.equal(s.opponentAugments,null);
      }else{

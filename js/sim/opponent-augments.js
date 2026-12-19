@@ -7,7 +7,8 @@ import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOff
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { TEAMS } from './teams.js';
 import { goTickOf } from './race.js';
-const CATALOG30_ONLY_GO=['C09','C12','C16','R19','L08','L09'];
+const D_AT_GO=new Set(['L08','L09']);
+const FIRST_EFFECT_UNKNOWN=new Set(['C06','C09','C12','C16','R07','R08','R19','R21','R22']);
 
 const sessions = new WeakMap();
 let lifecycle = 0;
@@ -74,8 +75,8 @@ function acquire(runtime, race, vehicle, lap, rank) {
   choose.state=random.state;
   const effectTick=cardId==='R05'||cardId==='L04'
     ? augmentationView(race,carId).cards.find(c=>c.id===cardId).progress[0].startsAt
-        : ['C06','R07','R08','R21','R22'].includes(cardId)?null
-      : CATALOG30_ONLY_GO.includes(cardId)&&race.tick===0 ? goTickOf(race.lights)+1 : race.tick+1;
+        : FIRST_EFFECT_UNKNOWN.has(cardId)?null
+      : D_AT_GO.has(cardId)&&race.tick===0 ? goTickOf(race.lights)+1 : race.tick+1;
   const receipt=Object.freeze({...selected.receipt, tick:race.tick, effectTick,
     rank, preferred, initialCandidates:initial, candidates:offer.candidates, reroll,
     spentRerolls:selected.receipt.spentRerolls+(reroll?1:0)});

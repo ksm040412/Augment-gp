@@ -100,10 +100,12 @@ function run(track,{seed=9,diff='normal',launchSeed=59}={}){
 }
 
 const flags=process.argv.slice(2);
+const idsSelected=flags.filter(a=>!a.startsWith('--'));
+assert.ok(idsSelected.every(id=>Object.hasOwn(defs,id))&&flags.every(a=>!a.startsWith('--')||['--hard','--race-only'].includes(a)));
 for(const [id,def] of Object.entries(defs)){
- if(flags.some(a=>a!=='--hard')&&!flags.includes(id))continue;
+ if(idsSelected.length&&!idsSelected.includes(id))continue;
  const track=buildTrack(def);
- const result={id,l05:!!powerZonesForTrack(track),...verifyOffers(track,id)};
+ const result={id,l05:!!powerZonesForTrack(track),...(flags.includes('--race-only')?{}:verifyOffers(track,id))};
  result.race=run(track,flags.includes('--hard')?{seed:2718,diff:'hard',launchSeed:86}:undefined);
  console.log(JSON.stringify(result));
 }

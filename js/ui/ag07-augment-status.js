@@ -1,6 +1,7 @@
 // AG07 4-1b: translate detached, committed simulator values, never project a
 // condition ourselves or tick a second clock. Unknown presentation is idle.
 import { DT } from '../sim/params.js';
+import { describeApplied } from './ag07-augment-feedback.js';
 
 export const NO_AUGMENT_STATUS=Object.freeze({
   active:false,state:'idle',stateText:null,progressKind:null,progressValue:null,
@@ -8,7 +9,7 @@ export const NO_AUGMENT_STATUS=Object.freeze({
 const bound=(v,hi)=>Math.max(0,Math.min(v,hi));
 const stepsAt=(row,i)=>row?.progress?.[i];
 
-export function ag07AugmentStatus(card,row,{finished=false}={}) {
+export function ag07AugmentStatus(card,row,{finished=false,committed}={}) {
   if(finished||!Array.isArray(row?.progress)||!Array.isArray(card?.effects))return NO_AUGMENT_STATUS;
   let timer=null, active=false;
   for(const [i] of card.effects.entries()){
@@ -22,8 +23,24 @@ export function ag07AugmentStatus(card,row,{finished=false}={}) {
     const p=row.progress[0];
     if(Number.isSafeInteger(p?.growthBp)&&Number.isSafeInteger(p?.maxBp)&&p.maxBp>0){
       const n=bound(p.growthBp,p.maxBp);
-      return {active,state:n===p.maxBp?'grown':'growth',stateText:`가속 +${n/100}% / 최대 +${p.maxBp/100}%`,
+      return {active:committed===undefined?active:committed?.active===true,state:n===p.maxBp?'grown':'growth',
+        stateText:`누적 가속 +${n/100}% / 최대 +${p.maxBp/100}%`,
         progressKind:'growth',progressValue:Math.floor(100*n/p.maxBp)};
+    }
+  }
+  // Prefer the simulator's same-tick margin after applying the shared caps.
+  if(committed!==undefined){
+    active=committed?.active===true;
+    timer=active&&committed.durationTicks?committed:null;
+    if(active){
+      const remainingSeconds=timer?Math.ceil(timer.remainingTicks*DT):null;
+      const applied=describeApplied(committed.delta);
+      const state=committed.benefit?'active':'penalty';
+      return {active:committed.benefit,state,
+        stateText:(state==='active'?'발동 중':'불이익 적용')+' · '+applied+
+          (remainingSeconds?' · '+remainingSeconds+'초 남음':''),
+        remainingSeconds,progressKind:timer?'timer':null,
+        progressValue:timer?Math.ceil(100*timer.remainingTicks/timer.durationTicks):null};
     }
   }
   if(active){
@@ -52,5 +69,6 @@ export function ag07AugmentStatus(card,row,{finished=false}={}) {
         progressKind:'growth',progressValue:Math.round(100*n/max)};
     }
   }
+  if(committed?.passive)return {...NO_AUGMENT_STATUS,state:'passive',stateText:'상시 적용'};
   return NO_AUGMENT_STATUS;
 }

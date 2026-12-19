@@ -66,7 +66,7 @@ try{
   const shot=async tag=>{if(process.env.AGP_OWNED_SHOTS)await p.screenshot({path:process.env.AGP_OWNED_SHOTS+'-'+tag+'.png'});};
   const snap=()=>p.evaluate(()=>__agp3d.snapshot());
   const advance=(n,draw=false)=>p.evaluate(([count,wantDraw])=>{for(let i=0;i<count;i++)__hudQA.frame(wantDraw&&i===count-1);},[n,draw]);
-  await p.goto(base+'?view=3d&race=1&dpr=1&launchSeed=59&stage4=0');
+  await p.goto(base+'?view=3d&race=1&dpr=1&launchSeed=59&stage4=0&cam=tcam');
   await offer.locator('.card').first().waitFor();
   await p.evaluate(()=>window.__hudAttach());
   await p.evaluate(frames=>__agp3d.playInputs(frames),plan);

@@ -12,11 +12,11 @@
 // 기존 2D 게임과 경기 계산은 건드리지 않는다.
 import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_RACE_LABEL } from '../version.js';
 import { buildTrack } from '../sim/track.js';
-import { ag07CatalogRoute } from './ag07-catalog-route.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
+import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
 import { createRaceResumeCountdown } from './race-resume-countdown.js';
@@ -29,7 +29,6 @@ import { bindTapButton } from '../input/tap-button.js';
 import { createKeyState } from '../input/key-state.js';
 import { combineInputs, applyAutoAccel } from '../input/combine.js';
 import { bindTouchButtons, bindKeyboard, bindSafetyClear, blockPageGestures, isGameKey } from '../input/dom-bindings.js';
-import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
 import { showsHud, dashState, lightsState } from './hud3d.js';
 import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 
@@ -189,9 +188,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,augmentNotice=null;
   let ag07Practice=AG07_PRACTICE;
-  let ag07EnableGeneration=0,ag07Prefs=null;
+  let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
   let ag06PauseRelease=null;
@@ -436,6 +435,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function clearAll() {
     ag07Audio?.setActive(false);
     ag07Audio?.cancelTest?.();
+    if(augmentNotice)augmentNotice.clear(augmentFeedbackView(drive.race,drive.carId));
     throttlePresses.clear();
     drive.clearPending();
     drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
@@ -491,7 +491,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     root.dataset.ag06Density=ag06State.hudSize;
   }
   function rememberAG07(key,value){
-    if(ag07Prefs)saveAG07Preference(key,value);
+    if(ag07Prefs)ag07PrefsApi.saveAG07Preference(key,value);
   }
   function syncAG07Setting(patch){
     ag06State={...ag06State,...patch};
@@ -663,7 +663,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const audible=live&&audioOn&&audioStatus?.enabled&&audioStatus.context==='running'&&
       !audioStatus.muted&&audioStatus.volume>0;
     const red=ag07LaunchSignal?.take(r,{audible});
-    const cue=red??ag07Cue;
+    const notice=augmentNotice?.update(augmentFeedbackView(drive.race,drive.carId),{
+      live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
+      now:virtualNow,motion:ag06State.ag07Motion,
+    });
+    const cue=red??ag07Cue??(audible?notice:null);
     ag07Cue=null;
     if(!ag07Audio)return;
     if(!live||!audioOn){ag07Audio.setActive(false);return;}
@@ -874,14 +878,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const artAt = performance.now();
     const loaders = {
       ag07: async () => {
-        const [layer,presentation,pack]=await Promise.all([import('./ag06-entry.js'),
-          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js')]);
+        const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js'),
+          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
         const release=await layer.acquireAG06Styles();
         let removeAG07=()=>{};
         try{
           removeAG07=await presentation.acquireAG07Styles();
           const art=await pack.loadAG07Pack(TRACK_ID);
-          ag06Api=layer;ag07Presentation=presentation;ag07SceneReady=art.sceneryReady;
+          ag06Api=layer;ag07Presentation=presentation;ag07SceneReady=art.sceneryReady;ag07PrefsApi=prefsApi;ag07CatalogApi=catalogApi;
           return art;
         }catch(e){removeAG07();release();throw e;}
       },
@@ -915,9 +919,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation){
-    ag07Prefs=resolveAG07Preferences(PARAMS,readAG07Preferences());
+    ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,ag07PrefsApi.readAG07Preferences());
     rearRequested=ag07Prefs.rearView;
-    const catalog=ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
+    const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; ag07Practice=catalog.practice;
     document.title='Augment GP · AG07';
     try{
@@ -932,6 +936,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
       selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
+      try {
+        const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root);
+      } catch { /* Optional HUD feedback must not stop the actual race. */ }
+    }
     if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
@@ -1142,6 +1152,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function stop(status) {
     ag07Audio?.setActive(false);
     ag07Audio?.cancelTest?.();
+    if(augmentNotice)augmentNotice.clear(augmentFeedbackView(drive.race,drive.carId));
     st.status = status;
     interruptPreparation();
     syncSelection();

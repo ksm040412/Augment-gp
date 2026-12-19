@@ -7,6 +7,7 @@ import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, pr
 import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { DT } from './params.js';
 import { initC06, c06Active, settleC06, cancelC06 } from './stage4-restart.js';
+import { feedbackScope, captureFeedback, noteFeedback, publishFeedback } from './augment-feedback.js';
 
 import { catalog30NeedsRank, catalog30NeedsSettledRank, catalog30Progress, commitCatalog30Effect,
   initCatalog30Effect, projectCatalog30Effect } from './catalog30-effects.js';
@@ -233,6 +234,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
   const runtime = races.get(race);
   if (!runtime) return null;
   if (!runtime.cars.size) return runtime.ended ? null : { runtime, rows: [], overtakeFrom: 0 };
+  const witness=locked?null:feedbackScope(race);
   let ranks;
   const rankOf = id => {
     if (!ranks) {
@@ -247,7 +249,11 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     const { session } = car;
     const totals = [0, 0, 0, 0];
     let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0, catalog30;
-    for (const { data, progress } of cards) for (const [i, effect] of data.effects.entries()) {
+    const feedback=witness?.carId===car.id?[]:null;
+    for (const { data, progress } of cards) {
+      const evidence=feedback&&captureFeedback(data.id);
+      if(evidence)feedback.push(evidence);
+      for (const [i, effect] of data.effects.entries()) {
       const at = progress[i];
       let factor = 1;
       if (effect.kind === 'rule') continue;
@@ -256,6 +262,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
         if (!locked && c06Active(at,tick)) {
           c06Bp = effect.engineAccel;
           totals[ENGINE_INDEX] += c06Bp;
+          if(evidence)noteFeedback(evidence,ENGINE_INDEX,c06Bp,effect,at,tick);
         }
         if (!locked) {
           motion ??= {};
@@ -266,7 +273,11 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       if (effect.kind === 'trial') {
         const rank = needsTrialRank(effect.mechanic) ? rankOf(car.id) : null;
         const current = projectTrialEffect(effect,at,car,race,tick,rank);
-        if (current.stat) for (const [stat,bp] of Object.entries(current.stat)) totals[STATS.indexOf(stat)] += bp;
+        if (current.stat) for (const [stat,bp] of Object.entries(current.stat)) {
+          const index=STATS.indexOf(stat);
+          totals[index] += bp;
+          if(evidence)noteFeedback(evidence,index,bp,effect,at,tick);
+        }
         if (current.drag) drag = Math.min(drag,current.drag);
         if (effect.mechanic === 'chase') chaseTarget = current.target;
         if (!locked && needsTrialMotion(effect.mechanic)) {
@@ -280,7 +291,11 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
           const rank=catalog30NeedsRank(effect.mechanic)?rankOf(car.id):null;
           const current=projectCatalog30Effect(effect,at,car,race,tick,rank);
           (catalog30??=new Map()).set(at,current);
-          if(current?.stats)for(const [stat,bp] of Object.entries(current.stats))totals[STATS.indexOf(stat)]+=bp;
+          if(current?.stats)for(const [stat,bp] of Object.entries(current.stats)){
+            const index=STATS.indexOf(stat);
+            totals[index]+=bp;
+            if(evidence)noteFeedback(evidence,index,bp,effect,at,tick,current);
+          }
         }
         continue;
       }
@@ -290,7 +305,10 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       }
       if (effect.kind === 'timed' && !(tick >= at.from && tick < at.until)) continue;
       if (effect.kind === 'growth') factor = at.steps;
-      totals[STATS.indexOf(effect.stat)] += factor * effect.bp;
+      const index=STATS.indexOf(effect.stat), bp=factor*effect.bp;
+      totals[index] += bp;
+      if(evidence)noteFeedback(evidence,index,bp,effect,at,tick);
+      }
     }
     if (motion?.c06 && c06Bp && c06At.special.pending) {
       const prior = bound(totals[ENGINE_INDEX]-c06Bp,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS.engineAccel);
@@ -300,7 +318,8 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     // it is never assigned here, or handed to callers as writable augmented state.
     return { lap:session.lap, started:session.started, s:session.s, surface:session.surface,
       recoveries:session.recoveries, contacts:car.contact.count, ghost:!!car.ghost, spinning:car.spin.active,
-      params:effectiveParams(session.params,totals,drag), motion, chaseTarget, catalog30 };
+      params:effectiveParams(session.params,totals,drag), motion, chaseTarget, catalog30,
+      ...(feedback?{feedback,feedbackTotals:totals}:null) };
   });
   return { runtime, rows, locked, overtakeFrom: race.overtakes.log.length };
 }
@@ -327,9 +346,11 @@ function finishAugmentCar(runtime, carId) {
 export function captureAugmentMotion(race, step) {
   if (!step) return;
   for (const [i,row] of step.rows.entries()) {
-    if (!row?.motion) continue;
+    if (!row?.motion&&!row?.feedback) continue;
     const car=race.cars[i],s=car.session,p=s.pending;
     if (!p) continue;
+    if(row.feedback)row.feedbackMoved=true;
+    if(!row.motion)continue;
     Object.assign(row.motion,{
       moved:true, s:p.sMove, surface:Math.abs(p.p.lateral)<=p.p.halfWidth?'asphalt':'grass',
       touched:p.touched || car.contact.count!==row.contacts || car.contact.active.length>0, wall:s.wallContact===0,
@@ -343,20 +364,22 @@ export function settleAugmentStep(race, step) {
   const { runtime, rows, overtakeFrom, locked } = step;
   const stage4=isStage4Race(race);
   const catalog30=isCatalog30Race(race);
-  const passers = new Map(), received=catalog30?new Map():null;
+  const passers = new Map();
+  let received;
   let postRanks, postIndices;
-  const settledRank=id=>{
+  const settledRank=catalog30?id=>{
     if(!postRanks){
       postRanks=raceStandings(race);
       postIndices=new Map(postRanks.map((row,i)=>[row.id,i]));
     }
     return {rows:postRanks,index:postIndices.get(id)};
-  };
+  }:null;
   if (runtime.cars.size) for (let i=overtakeFrom;i<race.overtakes.log.length;i++) {
     const pass=race.overtakes.log[i];
     if (!passers.has(pass.passerId)) passers.set(pass.passerId,[]);
     passers.get(pass.passerId).push(pass);
-    if(received){
+    if(catalog30){
+      received??=new Map();
       if(!received.has(pass.passedId))received.set(pass.passedId,[]);
       received.get(pass.passedId).push(pass);
     }
@@ -368,6 +391,7 @@ export function settleAugmentStep(race, step) {
         if (data === STAGE4_AUGMENTS.C06) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
       }
       finishAugmentCar(runtime, car.id);
+      if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
       continue;
     }
     const row = rows[i];
@@ -392,9 +416,11 @@ export function settleAugmentStep(race, step) {
       if (effect.kind==='catalog30') {
         const at=progress[k];
         commitCatalog30Effect(effect,at,car,race,race.tick,row,row.catalog30?.get(at),
-          passes,received.get(car.id),catalog30NeedsSettledRank(effect.mechanic)?()=>settledRank(car.id):null);
+          passes,received?.get(car.id),catalog30NeedsSettledRank(effect.mechanic)?()=>settledRank(car.id):null);
       }
     }
+    if(row.feedback&&row.feedbackMoved)publishFeedback(race,race.tick,row,cards,STATS,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS);
+    else if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
   }
   if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
 }
@@ -408,6 +434,7 @@ export function endRaceAugments(race) {
   runtime.cars.clear();
   runtime.draws.clear();
   runtime.ended = true;
+  if(feedbackScope(race))publishFeedback(race,race.tick,null,null);
 }
 
 export function finishedAugmentIds(race, carId) {

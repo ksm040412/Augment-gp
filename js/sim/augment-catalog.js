@@ -79,25 +79,25 @@ export const CATALOG30_AUGMENTS = frozen(Object.fromEntries([
   d('C16','저중심','common',['코너'],7,'140km/h 미만에서 그립 +9%.','speed',{
     belowKmh:140,stats:{grip:900},
   }),
-  d('R07','슬립 탈출','rare',['추월','가속'],6,'바로 앞차 15m 이내에서 2초 추격 후 정상 추월하면 5초간 최고속도 +10%, 가속 +15%.','slip-pass',{
+  d('R07','슬립 탈출','rare',['추월'],6,'바로 앞차 15m 이내에서 2초 추격 후 정상 추월하면 5초간 최고속도 +10%, 가속 +15%.','slip-pass',{
     range:15,chaseTicks:120,durationTicks:300,stats:{vmax:1000,engineAccel:1500},
   }),
-  d('R08','맞불','rare',['추월','가속'],6,'정상 추월을 당하면 4초간 가속 +22%. 같은 상대에게는 랩당 한 번.','counter-pass',{
+  d('R08','맞불','rare',['방어'],6,'정상 추월을 당하면 4초간 가속 +22%. 같은 상대에게는 랩당 한 번.','counter-pass',{
     durationTicks:240,stats:{engineAccel:2200},
   }),
-  d('R19','정상 정복','rare',['코너','성장'],8,'2·3위에서 그립 +5%. 장착 후 결승 랩을 제외한 한 랩을 선두로 마치면 그립 +12%로 교체.','lead-lap',{
+  d('R19','정상 정복','rare',['방어','성장'],8,'2·3위에서 그립 +5%. 장착 후 결승 랩을 제외한 한 랩을 선두로 마치면 그립 +12%로 교체.','lead-lap',{
     chasingGrip:500,leadGrip:1200,
   }),
   d('R21','후반 성장','rare',['가속','성장'],8,'장착 후 완료한 랩당 가속 +3/3/4/5%p (1·3·5·7랩 장착 순), 최대 +15%.','late-growth',{
     perLap:{1:300,3:300,5:400,7:500},maxBp:1500,
   }),
-  d('R22','체크메이트','rare',['추월','엔진'],8,'9랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 10랩 동안 최고속도 +10%, 가속 +12%.','checkmate',{
+  d('R22','체크메이트','rare',['추월'],8,'9랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 10랩 동안 최고속도 +10%, 가속 +12%.','checkmate',{
     gateLap:9,seconds:1,stats:{vmax:1000,engineAccel:1200},
   }),
-  d('L08','등가교환','legendary',['엔진','가속','도박'],7,'최고속도 +15%, 가속 +18%, 제동력 −20%.','exchange',{
+  d('L08','등가교환','legendary',['엔진','제동'],7,'최고속도 +15%, 가속 +18%, 제동력 −20%.','exchange',{
     stats:{vmax:1500,engineAccel:1800,brakeDecel:-2000},
   }),
-  d('L09','시간 대출','legendary',['엔진','가속','도박'],7,'주행 30초간 최고속도 +18%, 가속 +30%, 다음 15초간 둘 다 −15%. 이 주기를 반복.','time-loan',{
+  d('L09','시간 대출','legendary',['가속','도박'],7,'주행 30초간 최고속도 +18%, 가속 +30%, 다음 15초간 둘 다 −15%. 이 주기를 반복.','time-loan',{
     boostTicks:1800,penaltyTicks:900,boost:{vmax:1800,engineAccel:3000},penalty:{vmax:-1500,engineAccel:-1500},
   }),
 ].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(c=>[c.id,c])));

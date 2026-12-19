@@ -15,9 +15,10 @@ await context.addInitScript(()=>{
   const Original=window.AudioContext;
   if(Original)window.AudioContext=class extends Original{constructor(...a){super(...a);window.qaAudioContexts++;}};
 });
-const p=await context.newPage(),errors=[];
+const p=await context.newPage(),errors=[],requests=[];
 p.setDefaultTimeout(30_000);
 p.on('pageerror',e=>errors.push(e.message));
+p.on('request',r=>requests.push(r.url()));
 const cdp=await context.newCDPSession(p);
 await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,right:59,bottom:21}});
 const scenario='?view=3d&race=1&seasonSeed=2718&launchSeed=11&dpr=1';
@@ -138,6 +139,7 @@ try {
   assert.match(await course.getAttribute('href'),/&cam=cockpit/);
   assert.equal((await saved()).camera,'cockpit');
 
+  requests.length=0;
   const ag06=await open(scenario+'&art=ag06&rear=1&sound=1');
   assert.equal(ag06.view,'tcam');
   assert.equal(ag06.ag07,undefined);
@@ -145,6 +147,7 @@ try {
   const solo=await open('?view=3d&drive=1&dpr=1');
   assert.equal(solo.view,'tcam');
   assert.equal(solo.ag07,undefined);
+  assert.ok(!requests.some(u=>u.includes('/js/ui/ag07-preferences.js')),'legacy routes do not request AG07 preferences');
   await p.route('**/js/render/3d/ag07-pack.js',route=>route.abort());
   const fallback=await open(scenario);
   assert.equal(fallback.art,'ag06');
