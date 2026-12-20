@@ -65,6 +65,11 @@ async function check(evolutionOnly=false,impossibleOnly=false){
  assert.equal(start.view,'cockpit');assert.equal(start.settings.rearView,true);assert.equal(start.settings.ag07Sound,true);
  assert.deepEqual(start.s?.completed,[]);assert.equal(start.e,true);
  if(impossibleOnly){
+   await card('L01').tap();await o.locator('#detail').tap();
+   const engineDetail=await o.locator('#dialog').innerText();
+   assert.match(engineDetail,/고속 영역/);
+   assert.doesNotMatch(engineDetail,/마지막 스퍼트/);
+   await o.locator('#detail-back').tap();
    for(const [lap,id] of [[1,'L01'],[3,'C04']]){
      assert.equal((await snapshot()).sel.offer.lap,lap);
      await card(id).tap();await confirm.tap();await runUntil('selection',14000);

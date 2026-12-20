@@ -221,6 +221,22 @@ function pickAndOpen(r,selector,cardId){
  }
 }
 const has=(p,id)=>p.progress.some(m=>m.id===id);
+test('Harbor seed 9 Twin Turbo only lists selectable engine ingredients, not Rare Final Sprint',()=>{
+ const {selector}=previewRace(9);
+ const {offer}=selector.snapshot();
+ const p=selector.synergyPreview('L01'),engine=p.progress.find(x=>x.id==='engine');
+ assert.ok(offer.candidates.includes('L01'));
+ assert.deepEqual([engine.have,engine.need],[1,3]);
+ assert.deepEqual(engine.missing,['C01/L08']);
+ assert.ok(!JSON.stringify(p).includes('R04'));
+ assert.deepEqual(Object.keys(p).sort(),['completes','progress']);
+});
+test('a listed alternative must fit alongside the other missing recipe slots',()=>{
+ const p=previewRaceSynergy(fixture([]),P,'L05',[['C03','C16','C04'],['C16']]);
+ const corner=p.progress.find(x=>x.id==='corner-master');
+ // C03 is eligible on its own but occupies the only pick that could supply C04.
+ assert.deepEqual(corner.missing,['C16','C04']);
+});
 test('seed 9 hides impossible lap-5 gambling/redzone, follows real L01/C04/L04, and offers no progress on the final pick',()=>{
  const {r,selector:s}=previewRace(9);
  pickAndOpen(r,s,'L01');pickAndOpen(r,s,'C04');
@@ -239,7 +255,7 @@ test('the final pick still advertises immediate completions despite zero future 
 });
 test('seed 19 honest future rare ingredient stays visible and then immediately completes Redzone',()=>{
  const {r,selector:s}=previewRace(19);
- assert.ok(has(s.synergyPreview('L04'),'redzone'));
+ assert.deepEqual(s.synergyPreview('L04').progress.find(x=>x.id==='redzone').missing,['R05']);
  pickAndOpen(r,s,'L04');
  assert.ok(s.synergyPreview('R05').completes.some(m=>m.id==='redzone'));
 });
