@@ -1,0 +1,52 @@
+// Software Chromium against the repository's Pages-subpath test server.
+// This is an admission and actual input smoke test, not a performance result.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {startServer,BASE} from '../tools/serve.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE;
+const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+try {
+  const errors=[];
+  async function makePage(){
+    const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    p.on('pageerror',error=>errors.push(error.message));p.setDefaultTimeout(150000);
+    return p;
+  }
+  const hub=base+'ai-lab.html';
+  async function open(p,policy,label){
+    await p.goto(hub,{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>document.querySelector('#circuit')?.options.length===10);
+    assert.equal(await p.locator('form').evaluate(n=>n.scrollWidth),await p.locator('form').evaluate(n=>n.clientWidth));
+    await p.getByRole('button',{name:label,exact:true}).click();
+    await p.waitForURL(u=>u.searchParams.get('ai')===policy);
+    await p.waitForFunction(()=>{const s=window.__agp3d?.snapshot?.();return s?.firstFrameMs!=null||s?.reason;},null,{timeout:160000});
+    const st=await p.evaluate(()=>__agp3d.snapshot());
+    assert.equal(st.reason,null,st.detail);assert.equal(st.drive.race.aiPolicy,policy);
+    assert.equal(st.view,'cockpit');assert.equal(st.ag07.catalogSize,32);
+    assert.equal(st.raceSelection.offer.candidates.length,3);
+    const cars=st.drive.race.cars;
+    assert.equal(cars.filter(c=>c.control==='human').length,1);
+    assert.equal(cars.filter(c=>c.control==='ai').length,7);
+    assert.equal(cars.filter(c=>c.aiPolicy===policy).length,policy==='legacy'?0:7);
+    assert.equal(await p.locator('#view3d-checkpoint-status').count(),0);
+    const query=new URL(p.url()).searchParams;query.delete('ai');
+    return {query:query.toString(),grid:cars.map(c=>[c.id,c.slot]),cards:st.raceSelection.offer.candidates,launch:st.ag07.launch};
+  }
+  const before=await makePage(),legacy=await open(before,'legacy','기존 AI로 달리기');
+  console.log('Legacy: actual 3D, grid and first offer loaded.');
+  await before.context().close();
+  const p=await makePage(),trial=await open(p,'competition-v1','경쟁 AI로 달리기');
+  console.log('Trial: actual 3D and seven versioned competing drivers loaded.');
+  assert.deepEqual(trial,legacy,'race settings, actual grid, cards and signals match');
+  const overlay=p.locator('#race-augment-overlay');
+  await overlay.locator('.card[data-card-id]').first().tap();
+  await overlay.locator('#confirm').tap();
+  await overlay.waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>__agp3d.snapshot().raceSelection.owned.length),1);
+  assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('augment-gp.championship.'))),false);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: both real 3D races launch identically except for seven rival drivers; touch equips actual card; no season or lap key.');
+} finally {
+  await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));
+}
