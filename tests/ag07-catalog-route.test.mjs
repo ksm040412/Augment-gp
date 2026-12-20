@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildTrack,isCatalog30Track,isStage4Harbor,powerZonesForTrack} from '../js/sim/track.js';
+import {isExtendedEvolutionRace} from '../js/sim/augment.js';
+import {enableSynergies,synergyRaceView} from '../js/sim/synergy-runtime.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {ag07CatalogRoute} from '../js/ui/ag07-catalog-route.js';
@@ -58,11 +60,13 @@ test('default route starts the eight-car engine with real 3-card player offers a
   let harborL05=false;
   for(const [id,track] of tracks){
     for(const selectionSeed of [1,2,3,7,9,19,59,79,2718,33333]){
-      const {catalog30,stage4,evolution,practice:ordinaryPractice}=route(id,track);
-      const drive=createRaceLoop(track,{selectionSeed,catalog30,stage4,evolution,
+      const {catalog30,stage4,evolution,extendedEvolution,synergy,practice:ordinaryPractice}=route(id,track);
+      const drive=createRaceLoop(track,{selectionSeed,catalog30,stage4,evolution,extendedEvolution,enableSynergy:synergy?enableSynergies:null,
         selectAugments:!ordinaryPractice,selectOpponentAugments:!ordinaryPractice});
       const player=drive.selection.snapshot(),ai=opponentAugmentReport(drive.race);
       assert.equal(drive.race.cars.length,8);
+      assert.equal(isExtendedEvolutionRace(drive.race),true,id);
+      assert.ok(drive.race.cars.every(car=>synergyRaceView(drive.race,car.id)?.finished===false),id);
       assert.equal(drive.race.tick,0);
       assert.equal(player.offer.lap,1);
       assert.equal(new Set(player.offer.candidates).size,3,id);
