@@ -206,7 +206,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
   let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,evolutionActive=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
-  let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0;
+  let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0,legendaryTrial=null,legendaryPicker=null;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
@@ -314,6 +314,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:ag07CatalogSize,evolution:evolutionActive}:{}),
+        ...(legendaryTrial?{legendaryTrial}:{}),
         ...(extendedEvolution?{extendedEvolution:true}:{}),
         ...(synergyApi?{synergy:currentCombos()}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
@@ -986,6 +987,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
+    if(RACE&&augmentRuntime.legendaryTrialOf)
+      legendaryTrial=ag07RaceOptions.ag07LegendaryTrial?.(PARAMS,catalog30Active)??null;
+    if(legendaryTrial){
+      // A mixed cache must not feed new IDs to a previous picker or deck.
+      // Treat the explicit query as a request, not proof that the build supports it.
+      try{
+        const [deck,picker]=await Promise.all([import('../sim/augment-catalog.js'),import('./race-augment-selection.js')]);
+        if(deck.trialCard?.('L12','candidate')&&picker.supportsLegendaryTrial===true)legendaryPicker=picker;
+        else legendaryTrial=null;
+      }catch{legendaryTrial=null;}
+    }
     extendedEvolution=evolutionActive&&(catalog.extendedEvolution??(evolutionOption==='extended'));
     if(RACE&&catalog30Active&&(catalog.synergy??(synergyOption==='1'))){
       try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
@@ -1008,7 +1020,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, enableSynergy:synergyApi?.enableSynergies }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, enableSynergy:synergyApi?.enableSynergies }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    if(legendaryTrial){
+      legendaryTrial=augmentRuntime.legendaryTrialOf?.(drive.race)??null;
+      if(legendaryTrial==='candidate'||legendaryTrial==='reference')ag07CatalogSize+=2;
+    }
     if(synergyApi&&!synergyApi.synergyRaceView?.(drive.race,drive.carId)){synergyApi=null;comboUi=null;}
     if(extendedEvolution)extendedEvolution=augmentRuntime.isExtendedEvolutionRace?.(drive.race)===true;
     // Render progress only when the actual loaded simulator supports evolution.
@@ -1044,14 +1060,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
-        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices());
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial);
       } catch { /* Optional HUD feedback must not stop the actual race. */ }
     }
     if(drive.selection){
       try{
-        const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
+        const {createRaceAugmentSelectionView}=legendaryPicker??await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,
+          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,legendaryTrial,
           evolution:evolutionActive,extendedTrack:extendedEvolution?track:null,comboUi,
           comboPreview:synergyApi?id=>drive.selection.synergyPreview?.(id):null});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});

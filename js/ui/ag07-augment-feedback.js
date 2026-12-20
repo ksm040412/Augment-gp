@@ -11,7 +11,7 @@ const CUE_SPACING=170, FRESH_TICKS=8;
 export const cueKind=(event,tier)=>event.kind==='charge'?'charge':tier==='legendary'?'legendary':
   event.delta?.[1]>0?'accel':event.delta?.[2]>0?'grip':'other';
 
-export function createAugmentNoticeState(){
+export function createAugmentNoticeState(legendaryTrial=null){
   let cursor=0,previousTick=null;
   const lastShown=new Map();
   return {
@@ -26,8 +26,8 @@ export function createAugmentNoticeState(){
       if(!live)return [];
       const chosen=new Map();
       for(const event of events){
-        const status=view.states.find(x=>x.id===event.id), card=trialCard(event.id);
-        if(!card||!status||(event.kind==='charge'?!status.ready:!status.benefit))continue;
+        const status=view.states.find(x=>x.id===event.id), card=trialCard(event.id,legendaryTrial);
+        if(!card||!status||(card.id==='L13'&&event.kind!=='charge')||(event.kind==='charge'?!status.ready:!status.benefit))continue;
         const id=event.id+':'+event.kind;
         // Only presentation is throttled, never the committed active border or boost.
         const interval=event.id==='L02'?480:event.kind==='charge'?30:120;
@@ -37,7 +37,7 @@ export function createAugmentNoticeState(){
       if(!chosen.size)return [];
       return [...chosen.values()].map(e=>{
         lastShown.set(e.id+':'+e.kind,e.tick);
-        return {...e,detail:e.kind==='charge'?'충전 완료':describeApplied(e.delta),sound:cueKind(e,e.tier)};
+        return {...e,detail:e.kind==='charge'?(e.id==='L13'?'최대 중첩 달성':'충전 완료'):describeApplied(e.delta),sound:cueKind(e,e.tier)};
       });
     },
     discard(view){if(view)cursor=view.cursor;previousTick=null;},
@@ -86,9 +86,9 @@ export function noticeQueue(){
   };
 }
 
-export function mountAG07AugmentFeedback(root,takeCombos=null){
+export function mountAG07AugmentFeedback(root,takeCombos=null,legendaryTrial=null){
   const takeEvolution=createEvolutionNotices(),queue=noticeQueue(),current=new Map(),activeCombos=new Map();
-  const doc=root.ownerDocument,panel=doc.createElement('aside'),state=createAugmentNoticeState();
+  const doc=root.ownerDocument,panel=doc.createElement('aside'),state=createAugmentNoticeState(legendaryTrial);
   panel.className='ag07-augment-notice ag07-notice-deck';panel.hidden=true;
   panel.setAttribute('aria-label','최근 증강 발동');panel.setAttribute('aria-live','off');root.append(panel);
   let lastCue=-Infinity,cues=[];
@@ -117,7 +117,7 @@ export function mountAG07AugmentFeedback(root,takeCombos=null){
     if(event.kind==='synergy')marker.textContent='시너지 완성';
     if(event.kind==='evolution')marker.textContent='증강 진화';
     if(event.kind==='synergy-active')marker.textContent='활성';
-    if(event.kind==='charge')marker.textContent='충전 완료';
+    if(event.kind==='charge')marker.textContent=event.id==='L13'?'최대 중첩':'충전 완료';
     marker.hidden=!marker.textContent;
     item.append(title,caption,marker,rail);
     panel.append(item);

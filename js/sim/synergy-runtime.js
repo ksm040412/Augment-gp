@@ -2,7 +2,7 @@
 // Every matching receipt goes through the existing ingredient ledger, never a draw,
 // temporary card, evolved name, replayed input or mutable UI model.
 import {SYNERGY_RECIPES,createSynergyState,recordSynergyReceipt,synergyView,previewSynergyChoice} from './augment-synergy.js';
-import {CATALOG30_AUGMENTS} from './augment-catalog.js';
+import {trialCatalog} from './augment-catalog.js';
 import {isCatalog30Race,augmentationView,AUGMENT_STAT_CAPS,AUGMENT_STAT_FLOOR} from './augment.js';
 import {isStage4Harbor,deltaS} from './track.js';
 import {speedOf} from './car.js';
@@ -39,7 +39,7 @@ const on=(at,tick)=>at?.from>0&&at.from<=tick&&tick<at.until;
 const initial=()=>({entries:new Map(),mask:0,lastTick:-1,finished:false});
 export function enableSynergies(race){
  if(!isCatalog30Race(race)||race.tick!==0||race.synergyTrial||race.cars.some(c=>augmentationView(race,c.id).cards.length))return false;
- const cardIds=Object.keys(CATALOG30_AUGMENTS).filter(id=>id!=='L05'||isStage4Harbor(race.track));
+ const cardIds=Object.keys(trialCatalog(false,true,race.legendaryTrial)).filter(id=>id!=='L05'||isStage4Harbor(race.track));
  const rt={cars:new Map(race.cars.map(c=>[c.id,initial()])),archive:new Map(),cardIds,
   cornerCourse:evolutionCorners(race.track).length>0,register(carId,raceId){
     const st=this.cars.get(carId);if(!st||st.ledger)return;

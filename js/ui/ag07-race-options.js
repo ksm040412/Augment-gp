@@ -15,6 +15,14 @@ export function ag07StartReactionEnabled(params,{ag07Ready=false,catalog30=false
   return ag07Ready&&(option==='1'||option===null&&catalog30);
 }
 
+const LEGENDARY_TRIAL_MODES=new Set(['balance','candidate','reference']);
+
+// Explicit experiment links only, never implied by the normal expanded route.
+export function ag07LegendaryTrial(params,catalog30){
+  const mode=params.get('legendary');
+  return catalog30&&LEGENDARY_TRIAL_MODES.has(mode)?mode:null;
+}
+
 // Analysis options aren't persisted settings. Carry only known explicit
 // overrides into and out of course selection; omit them for the new defaults.
 export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
@@ -22,4 +30,6 @@ export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
   if(evolution==='0'||!comparison&&['1','base','extended'].includes(evolution))dest.set('evolution',evolution);
   if(!comparison&&['0','1'].includes(synergy))dest.set('synergy',synergy);
   if(['0','1'].includes(start))dest.set('start',start);
+  const legendary=ag07LegendaryTrial(source,!comparison);
+  if(legendary)dest.set('legendary',legendary);
 }

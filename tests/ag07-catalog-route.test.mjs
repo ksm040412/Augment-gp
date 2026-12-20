@@ -114,3 +114,45 @@ test('approved ordinary AG07 route enables pure reaction by default across all t
   assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=1'),{ag07Ready:true,catalog30:false}),true);
   assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=1'),{ag07Ready:false,catalog30:true}),false);
 });
+
+test('Legendary experiment is explicit, scoped to the validated deck and kept only on expanded links',async()=>{
+  const {ag07LegendaryTrial}=await import('../js/ui/ag07-race-options.js');
+  for(const mode of ['balance','candidate','reference']){
+    const params=new URLSearchParams({legendary:mode}),expanded=new URLSearchParams(),old=new URLSearchParams();
+    assert.equal(ag07LegendaryTrial(params,true),mode);
+    assert.equal(ag07LegendaryTrial(params,false),null);
+    carryAG07RaceOptions(params,expanded);
+    carryAG07RaceOptions(params,old,{comparison:true});
+    assert.equal(expanded.get('legendary'),mode);
+    assert.equal(old.has('legendary'),false);
+  }
+  for(const value of [null,'0','1','Candidate','unknown']){
+    const params=value===null?new URLSearchParams():new URLSearchParams({legendary:value});
+    assert.equal(ag07LegendaryTrial(params,true),null);
+  }
+});
+
+test('Both Legendary trial marks are distinct, local and self-contained',()=>{
+  const load=id=>readFileSync(new URL('../art/ag07/legendary-trial-icons/augment-'+id+'.svg',import.meta.url),'utf8');
+  assert.notEqual(load('l12'),load('l13'));
+  for(const id of ['l12','l13']){
+    const svg=load(id).replace('xmlns="http://www.w3.org/2000/svg"','');
+    assert.match(svg,/viewBox="0 0 32 32"/);
+    assert.doesNotMatch(svg,/<script|<foreignObject|https?:|\b(?:href|src)=/i);
+  }
+});
+
+test('experimental release links admit exactly the same eight-car courses as the default',async()=>{
+  const {ag07LegendaryTrial}=await import('../js/ui/ag07-race-options.js');
+  for(const [course,track] of [['harbor-ring',harbor],...Object.entries(practice).map(([id,def])=>[id,buildTrack(def)])]){
+    for(const mode of ['balance','reference','candidate']){
+      const query='legendary='+mode, catalog=route(course,track,query);
+      const legendaryTrial=ag07LegendaryTrial(new URLSearchParams(query),catalog.catalog30);
+      const d=createRaceLoop(track,{catalog30:catalog.catalog30,legendaryTrial,selectionSeed:10,
+        selectAugments:true,selectOpponentAugments:true,evolution:true,extendedEvolution:true,enableSynergy:enableSynergies});
+      assert.equal(d.race.legendaryTrial,mode,course);
+      assert.equal(d.selection.snapshot().offer.candidates.length,3,course);
+      assert.equal(opponentAugmentReport(d.race).receipts.length,7,course);
+    }
+  }
+});

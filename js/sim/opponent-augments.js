@@ -2,6 +2,8 @@
 // Each vehicle uses the existing 3-2 offer transaction. Only the tie draw
 // has a new stream; grid, driver RNG and the human's offers are untouched.
 import { augmentationView, grantTrialAugment, isCatalog30Race, isStage4Race } from './augment.js';
+import * as selectorApi from './augment-selection.js';
+export const legendarySelectorReady=selectorApi.legendaryOfferVersion===1;
 import { trialCatalog } from './augment-catalog.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer } from './augment-selection.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
@@ -10,7 +12,7 @@ import { goTickOf } from './race.js';
 import {emergencySelectionView,transactEmergency,shouldEmergency} from './repair-trade.js';
 import {registerRepairBudget} from './repair-budget.js';
 const D_AT_GO=new Set(['L08','L09']);
-const FIRST_EFFECT_UNKNOWN=new Set(['C06','C09','C12','C16','R07','R08','R19','R21','R22']);
+const FIRST_EFFECT_UNKNOWN=new Set(['C06','C09','C12','C16','R07','R08','R19','R21','R22','L12','L13']);
 
 const sessions = new WeakMap();
 let lifecycle = 0;
@@ -106,14 +108,14 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
   }
   const ids = race.cars.map(c=>c.id);
   const catalog30=isCatalog30Race(race), stage4=isStage4Race(race);
-  const state = createTrialSelection({seed,raceId,carIds:ids,...(catalog30?{catalog30:true}:{stage4})});
+  const state = createTrialSelection({seed,raceId,carIds:ids,legendaryTrial:race.legendaryTrial,...(catalog30?{catalog30:true}:{stage4})});
   const vehicles = [...race.cars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).filter(c=>!c.isPlayer).map(c=>{
     const team=TEAMS.find(t=>t.carId===c.id);
     return {carId:c.id,preferred:team ? preferences[team.id]??null : null,
       choose:createRng(streamSeed(seed,'ai-augment-policy-v1:'+c.id)), history:[], failed:false,
       beforeLap:0,beforeTimes:0,beforeRecoveries:0};
   });
-  const runtime={state,catalog:trialCatalog(stage4,catalog30),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
+  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
   sessions.set(race,runtime);
   for(const v of vehicles)race.synergyTrial?.register(v.carId,state.raceId);
   for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);

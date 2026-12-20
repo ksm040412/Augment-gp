@@ -1,5 +1,6 @@
 // 3-2 pure trial offers and prospective receipts. Not imported by the actual race or UI.
 import { trialCatalog, planGridContract } from './augment-catalog.js';
+import * as catalogVersion from './augment-catalog.js';
 import { isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 
@@ -57,7 +58,9 @@ export function trialTierOrder(seed) {
 }
 
 // raceId identifies the selection lifecycle; only seed sets the deterministic draws.
-export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog30}={}) {
+export const legendaryOfferVersion=1;
+export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog30,legendaryTrial=null}={}) {
+  if(legendaryTrial!==null&&(!catalog30||!catalogVersion.isLegendaryTrial?.(legendaryTrial)))throw new TypeError('Invalid legendary experiment');
   if(stage4!==undefined&&typeof stage4!=='boolean')throw new TypeError('Invalid Stage 4 selector option');
   if(catalog30!==undefined&&(typeof catalog30!=='boolean'||(catalog30&&stage4)))throw new TypeError('Invalid Catalog 30 selector option');
   if(!ID(raceId)) throw new TypeError('Invalid trial race ID');
@@ -70,7 +73,7 @@ export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog3
     owned:Object.freeze([]), history:Object.freeze([]), offer:null,
   })])));
   return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4||catalog30?stage4TierOrder(seed):trialTierOrder(seed),cars,
-    ...(stage4?{stage4:true}:catalog30?{catalog30:true}:{})});
+    ...(legendaryTrial?{legendaryTrial}:{}),...(stage4?{stage4:true}:catalog30?{catalog30:true}:{})});
 }
 
 const reject = (state,error,extra={}) => Object.freeze({ok:false,state,error,...extra});
@@ -125,7 +128,7 @@ function eligible(id,car,lap,context) {
   return true;
 }
 
-const catalog=state=>trialCatalog(state.stage4,state.catalog30);
+const catalog=state=>trialCatalog(state.stage4,state.catalog30,state.legendaryTrial);
 function poolFor(state,car,tier,lap,context) {
   return Object.values(catalog(state))
     .filter(c=>c.tier===tier&&!car.owned.includes(c.id)&&eligible(c.id,car,lap,context))
@@ -275,7 +278,7 @@ export function confirmTrialOffer(state,req) {
 export function trialSelectionView(state,carId) {
   if(!object(state)||state.schema!==SCHEMA||!Object.hasOwn(state.cars,carId)) return null;
   const car=state.cars[carId],o=car.offer;
-  return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,...(state.catalog30?{catalog30:true}:{}),
+  return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,...(state.legendaryTrial?{legendaryTrial:state.legendaryTrial}:{}),...(state.catalog30?{catalog30:true}:{}),
     nextLap:TRIAL_SELECTION_LAPS[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
     offer:o?Object.freeze({id:o.id,tier:o.tier,lap:o.lap,revision:o.revision,candidates:o.candidates,recovery:o.recovery,
       rerollLocks:Object.freeze(o.candidates.map((_,i)=>!car.remainingRerolls?'reroll-budget-exhausted':

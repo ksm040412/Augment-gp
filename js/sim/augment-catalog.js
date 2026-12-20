@@ -102,9 +102,35 @@ export const CATALOG30_AUGMENTS = frozen(Object.fromEntries([
   }),
 ].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(c=>[c.id,c])));
 
-export const trialCard = id => typeof id==='string'&&Object.hasOwn(CATALOG30_AUGMENTS,id)?CATALOG30_AUGMENTS[id]:null;
-export const trialCatalog = (stage4,catalog30) => catalog30===true?CATALOG30_AUGMENTS:stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
-
+// Review-only catalogs, never global switches. The immutable official data is
+// reused by identity for every unchanged card. Balance has the same pool and
+// order as official; reference vs candidate uses the same two added IDs.
+const revise=(id,desc,effects)=>({...CATALOG30_AUGMENTS[id],desc,effects});
+const e0=id=>CATALOG30_AUGMENTS[id].effects[0];
+const revised=frozen({...CATALOG30_AUGMENTS,
+  L01:revise('L01','최고속도 +18%, 그립 −5%',[stat('vmax',1800),stat('grip',-500)]),
+  L04:revise('L04','장착한 랩부터 매 랩 첫 12초간 가속 +35%, 그립 −8%.',[{...e0('L04'),durationTicks:720}]),
+  L05:revise('L05','지정 코너 제동 120km/h 충전 후 지정 출구에서 4.5초간 가속 +35%, 최고속도 +15%. 평상시 페널티 없음.',
+    [{...e0('L05'),durationTicks:270}]),
+  L06:revise('L06','1·3·5·7랩 장착 시 8랩까지 가속 −5/−7/−10/−15%. 9·10랩 가속 +40%, 최고속도 +20%, 그립 +15%.',
+    [{...e0('L06'),rewards:{9:{...e0('L06').rewards[9],engineAccel:4000},10:{...e0('L06').rewards[10],engineAccel:4000}}}]),
+  L08:revise('L08','최고속도 +15%, 가속 +18%, 제동력 −15%.',[{...e0('L08'),stats:{...e0('L08').stats,brakeDecel:-1500}}]),
+  L09:revise('L09','주행 32초간 최고속도 +18%, 가속 +30%, 다음 13초간 둘 다 −15%. 이 주기를 반복.',
+    [{...e0('L09'),boostTicks:1920,penaltyTicks:780}]),
+});
+const expanded=(base,accelPerRank,maxStacks)=>frozen({...base,
+  L12:d('L12','불사조','legendary',['추월'],8,
+    `선두보다 한 순위 낮을 때마다 최고속도 +2%, 가속 +${accelPerRank/100}%. 8위 최대 +14% / +${accelPerRank*7/100}%.`,
+    'phoenix',{vmaxPerRank:200,accelPerRank}),
+  L13:d('L13','무한 동력','legendary',['엔진','성장'],8,
+    `180km/h 이상 누적 1초마다 최고속도 +3%, 최대 ${maxStacks}중첩(+${maxStacks*3}%). 150~180km/h 미만은 유지, 150km/h 미만 또는 실제 제동 시 초기화.`,
+    'turbine',{gainMps:180/3.6,resetMps:150/3.6,ticksPerStack:60,perStack:300,maxStacks}),
+});
+const experiments=frozen({balance:revised,candidate:expanded(revised,400,7),reference:expanded(CATALOG30_AUGMENTS,500,6)});
+export const isLegendaryTrial=mode=>typeof mode==='string'&&Object.hasOwn(experiments,mode);
+export const trialCatalog=(stage4,catalog30,mode)=>catalog30===true?
+  (isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS):stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
+export const trialCard=(id,mode)=>{const deck=trialCatalog(false,true,mode);return typeof id==='string'&&Object.hasOwn(deck,id)?deck[id]:null;};
 
 // L03 explicitly has no ordinary grant path: a future caller must commit both
 // returned outputs in the same selection transaction, or commit neither.
