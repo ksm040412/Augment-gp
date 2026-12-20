@@ -9,6 +9,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE;
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const sims=[[667,320,59,21],[844,390,47,21],[1194,834,0,0],[1366,768,0,0]];
+const completionRow='.ag07-augment-notice:not([hidden]) p[data-event="synergy"]';
 const shots=process.env.AGP_SYNERGY_SHOTS;if(shots)mkdirSync(shots,{recursive:true});
 async function check(evolutionOnly=false,impossibleOnly=false){
  const page=await browser.newPage({viewport:{width:667,height:320},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -40,7 +41,7 @@ async function check(evolutionOnly=false,impossibleOnly=false){
     draw:()=>!sampled||draw,
     run(n,until){stop();for(let i=0;i<n;i++){draw=i===n-1;loop(performance.now());stop();
       if(until==='selection'&&drive.selection.held||until==='finish'&&raceResults.snapshot().phase==='complete'||
-         until==='notice'&&root.querySelector('.ag07-augment-notice:not([hidden]) p[data-effect=synergy]'))break;
+         until==='notice'&&[...root.querySelectorAll('${completionRow} .notice-title')].some(n=>n.textContent==='레드존'))break;
     }draw=false;},
    };})();`;
   return route.fulfill({contentType:'text/javascript',body:src.replace(draw,'    if(!window.__synQa||window.__synQa.draw())scene.frame(dt,rearViewFrame(now));').replace(at,hook+at)});
@@ -120,19 +121,42 @@ async function check(evolutionOnly=false,impossibleOnly=false){
   assert.equal((await snapshot()).tick,lap3.tick);
  }
  if(process.env.AGP_UI_LAYOUT_ONLY==='1'){console.log('PASS 4 real lap-3 card, detail, return and effect bounds');await page.close();return;}
- await size(sims[0]);await confirm.tap();
+ await size(sims[0]);
+ // Count actual new Redzone completion rows, not every frame of one visible row or a later activation.
+ const track=await page.evaluateHandle(()=>{
+  const deck=document.querySelector('.ag07-augment-notice'), rows=new Set();
+  const observer=new MutationObserver(records=>{
+   for(const record of records)for(const node of record.addedNodes)
+    if(node.matches?.('p[data-event="synergy"]')&&node.querySelector('.notice-title')?.textContent==='레드존')rows.add(node);
+  });
+  observer.observe(deck,{childList:true});
+  return {rows,observer,soundStart:window.__synergyCues};
+ });
+ await confirm.tap();
  const ready=await snapshot();assert.equal(ready.prep.remainingMs,2000);
  assert.equal(ready.s.completed.some(x=>x.id==='redzone'),true);
- await run(105);assert.equal((await snapshot()).tick,lap3.tick);await run(60,'notice');
- const notice=page.locator('.ag07-augment-notice:not([hidden]) p[data-effect=synergy]');
- assert.match(await notice.innerText(),/조합 완성.*레드존/s);assert.ok((await snapshot()).tick>lap3.tick);
+ await run(105);assert.equal((await snapshot()).tick,lap3.tick);
+ // At 60 Hz this budget covers the remaining preparation, GO banner and a queued milestone ahead of us.
+ await run(480,'notice');
+ const notice=page.locator(completionRow).filter({has:page.locator('.notice-title',{hasText:'레드존'})});
+ assert.equal(await notice.count(),1,'Redzone completion must actually appear within the sampled window');
+ assert.equal(await notice.locator('.notice-title').innerText(),'레드존');
+ assert.equal(await notice.locator('.notice-status').innerText(),'시너지 완성');
+ assert.ok((await snapshot()).tick>lap3.tick);
  for(const dim of sims){
   await size(dim);await run(1);const n=await notice.boundingBox();assert.ok(n&&n.y+n.height<dim[1]*.5,'forward view '+dim);
   assert.equal(await page.locator('.ag07-combo-link').count(),2);await shot('on-track-'+dim[0]);
  }
  assert.equal((await snapshot()).s.completed.find(x=>x.id==='redzone').active,true,'actual authoritative redzone applied');
- const cue=await page.evaluate(()=>({n:__synergyCues,a:__agp3d.snapshot().ag07.audio}));
- if(cue.a.enabled)assert.equal(cue.n,1,'one (not many) sound on actual race bus');
+ // Follow the entire 2 s notice and its audio queue, not just the first displayed frame.
+ await run(180);
+ const cue=await track.evaluate(({rows,observer,soundStart})=>{
+   observer.disconnect();return {visible:rows.size,n:window.__synergyCues-soundStart,a:__agp3d.snapshot().ag07.audio};
+ });
+ await track.dispose();
+ assert.equal(cue.visible,1,'exactly one completion notice for the committed pair');
+ assert.equal(cue.a.enabled,true,'exercise the enabled production audio bus');
+ assert.equal(cue.n,1,'exactly one audible synergy cue during the completion window');
  console.log('Real lap3 commit; signals',JSON.stringify({name:'redzone',cue,route:q}));
  await size(sims[0]);await run(1);const pause=page.locator('#view3d-pause');await pause.tap();
  await page.locator('#ag06-pause-menu [data-ag06-action=owned]').tap();
