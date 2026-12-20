@@ -88,8 +88,21 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .scene{background:transparent}
     .scene:after{background:linear-gradient(#070e18e9,#080e167b 24%,#080d1687 55%,#080f17df 92%)}
     .card .evo-choice{position:absolute;top:7%;left:50%;transform:translateX(-50%);padding:2px 4px;border-radius:2px;background:#10242ded;color:#98f7df;font:750 clamp(8px,3.6cqw,12px)/1.1 system-ui;white-space:nowrap;pointer-events:none}.card .evo-choice[data-off]{color:#b3bec8;background:#16232b}
-    .category.combo{display:block;font-family:var(--font);letter-spacing:-.03em;color:#b6e6ec;overflow:hidden;text-overflow:ellipsis}
-    .category.combo .ag07-synergy-icon{width:1.45em;height:1.45em;margin-inline-end:.24em;vertical-align:-.3em;pointer-events:none}.combo-details .ag07-synergy-icon{width:20px;height:20px;margin-inline-end:5px;vertical-align:middle}
+    /* Reserve separate bands for evolution requirements, artwork and the combo
+       summary. Inline image baselines used to enlarge a combo row into the title. */
+    .card:has(.evo-choice) .pic{top:16%;left:50%;width:auto;height:26%;max-width:56%;object-fit:contain;transform:translateX(-50%)}
+    .card .evo-choice{top:3.5%}
+    .card .category.combo{display:flex;align-items:center;justify-content:center;gap:.24em;line-height:1;max-height:11%;font-family:var(--font);letter-spacing:-.03em;color:#b6e6ec;overflow:hidden}
+    .category.combo .combo-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .category.combo .ag07-synergy-icon{flex:none;width:1.18em;height:1.18em;pointer-events:none}
+    @media(orientation:landscape) and (min-height:366px) and (max-height:435px){
+      .card .cardtitle{top:55%;font-size:clamp(14px,2vw,17px);line-height:1.1}
+    }
+    @media(orientation:landscape) and (max-height:365px){
+      .card:has(.evo-choice) .pic{top:17.5%;height:19.5%}
+      .card .evo-choice{font-size:8px;line-height:1;padding:1px 3px}
+    }
+    .combo-details .ag07-synergy-icon{width:20px;height:20px;margin-inline-end:5px;vertical-align:middle}
     .category.combo[data-ready]{font-weight:850;color:#77fff0;text-shadow:0 1px 2px #101b24}
     .combo-details summary{cursor:pointer;padding:10px 2px;min-height:44px;box-sizing:border-box;font-weight:750}
     .dialog.combo-sheet{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(92svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(590px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px))}
@@ -154,7 +167,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=trialCard(id),b=lines[id],card=el('choices').children[i].querySelector('.card');
     const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
-    const category=span('category'+(combo?' combo':''),combo?.compact??c.tags.join(' · '));
+    const category=span('category'+(combo?' combo':''),combo?span('combo-label',combo.compact):c.tags.join(' · '));
     const comboIcon=combo&&comboUi?.synergyGlyph?.(document,combo.iconId);if(comboIcon)category.prepend(comboIcon);
     if(combo?.ready)category.dataset.ready='';
     card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact:''));

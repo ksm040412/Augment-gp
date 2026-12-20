@@ -3,25 +3,26 @@ import { createEvolutionNotices } from './ag07-evolution-view.js';
 import {makeAG06OwnedIcon} from './ag06-augments.js';
 import {SYNERGY_BADGES,synergyGlyph} from './ag07-synergy-icons.js';
 import { trialCard } from '../sim/augment-catalog.js';
+import {describeApplied} from './ag07-applied-label.js';
+export {describeApplied};
 
 const TIER=Object.freeze({common:'일반',rare:'희귀',legendary:'전설'});
-const LABELS=['최고속도','가속','그립','제동'];
-const ORDER=[1,2,0,3], CUE_SPACING=170, FRESH_TICKS=8;
-const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
-export const describeApplied=delta=>ORDER.filter(i=>delta?.[i]).map(i=>{
-  const bp=delta[i]; return LABELS[i]+' '+(bp>0?'+':'−')+number.format(Math.abs(bp)/100)+'%';
-}).join(' · ');
+const CUE_SPACING=170, FRESH_TICKS=8;
 export const cueKind=(event,tier)=>event.kind==='charge'?'charge':tier==='legendary'?'legendary':
   event.delta?.[1]>0?'accel':event.delta?.[2]>0?'grip':'other';
 
 export function createAugmentNoticeState(){
-  let cursor=0;
+  let cursor=0,previousTick=null;
   const lastShown=new Map();
   return {
     take(view,{live}={}){
       if(!view)return [];
-      const events=view.events.filter(e=>e.sequence>cursor&&view.tick-e.tick<=FRESH_TICKS);
-      cursor=view.cursor;
+      // If a live frame spans several physics ticks, do not discard a committed
+      // edge between samples while its benefit is still present. A first/returning
+      // observer still consumes stale background records silently.
+      const events=view.events.filter(e=>e.sequence>cursor&&(view.tick-e.tick<=FRESH_TICKS||
+        (previousTick!==null&&e.tick>previousTick&&e.tick<=view.tick)));
+      cursor=view.cursor;previousTick=live?view.tick:null;
       if(!live)return [];
       const chosen=new Map();
       for(const event of events){
@@ -31,38 +32,54 @@ export function createAugmentNoticeState(){
         // Only presentation is throttled, never the committed active border or boost.
         const interval=event.id==='L02'?480:event.kind==='charge'?30:120;
         if(event.tick-(lastShown.get(id)??-Infinity)<interval)continue;
-        chosen.set(event.id,{...event,tier:card.tier,name:card.name});
+        chosen.set(id,{...event,tier:card.tier,name:card.name});
       }
       if(!chosen.size)return [];
-      return [...chosen.values()].slice(0,4).map(e=>{
+      return [...chosen.values()].map(e=>{
         lastShown.set(e.id+':'+e.kind,e.tick);
         return {...e,detail:e.kind==='charge'?'충전 완료':describeApplied(e.delta),sound:cueKind(e,e.tier)};
       });
     },
-    discard(view){if(view)cursor=view.cursor;},
+    discard(view){if(view)cursor=view.cursor;previousTick=null;},
   };
 }
 
 const priority={evolution:0,synergy:1,'synergy-active':2,charge:3,effect:4};
 const lifetime={evolution:2500,synergy:2000,'synergy-active':1500,charge:1500,effect:1500};
+const milestone=e=>e.kind==='evolution'||e.kind==='synergy';
+const channel=e=>e.kind+':'+e.id;
 export function noticeQueue(){
   let pending=[],displayed=[];
   return {
     clear(){pending=[];displayed=[];},
+    suspend(){
+      // A picker/pause must not replay sound or a card which was already presented.
+      // A completed, unseen milestone is a race fact, unlike an expired boost.
+      pending=pending.filter(x=>milestone(x.event)&&!x.presented);
+      displayed=[];
+    },
     next(events,now,limit,eligible){
       displayed=displayed.filter(x=>now<x.until&&eligible(x.event));
+      pending=pending.filter(x=>eligible(x.event));
       for(const event of events){
-        if(displayed.some(x=>x.event.id===event.id)||pending.some(x=>x.event.id===event.id))continue;
-        pending.push({event,since:now});
+        if(!eligible(event))continue;
+        const key=channel(event);
+        if(displayed.some(x=>channel(x.event)===key)||pending.some(x=>channel(x.event)===key))continue;
+        pending.push({event});
       }
-      pending=pending.filter(x=>now-x.since<=1600&&eligible(x.event))
-        .sort((a,b)=>priority[a.event.kind]-priority[b.event.kind]).slice(0,5);
-      if(displayed.length>limit)displayed.length=limit;
+      // A reaction prompt or a viewport change is not an acknowledgement. Shelve
+      // occupied slots, including their remaining readable time, without replaying cues.
+      if(displayed.length>limit)pending.unshift(...displayed.splice(limit).map(x=>({
+        event:x.event,remaining:x.until-now,presented:true
+      })));
+      // Bounded by real equipped cards/recipes; at most one current event per kind and ID.
+      // A 1.6s absolute cutoff used to discard a new synergy behind a 2.5s evolution.
+      pending.sort((a,b)=>priority[a.event.kind]-priority[b.event.kind]);
       const opened=[];
       while(displayed.length<limit&&pending.length){
-        const {event}=pending.shift();
-        const slot={event,until:now+lifetime[event.kind]};
-        displayed.push(slot);opened.push(event);
+        const {event,remaining,presented}=pending.shift();
+        displayed.push({event,until:now+(remaining??lifetime[event.kind])});
+        if(!presented)opened.push(event);
       }
       return {displayed,opened};
     },
@@ -74,7 +91,7 @@ export function mountAG07AugmentFeedback(root,takeCombos=null){
   const doc=root.ownerDocument,panel=doc.createElement('aside'),state=createAugmentNoticeState();
   panel.className='ag07-augment-notice ag07-notice-deck';panel.hidden=true;
   panel.setAttribute('aria-label','최근 증강 발동');panel.setAttribute('aria-live','off');root.append(panel);
-  let lastCue=-Infinity;
+  let lastCue=-Infinity,cues=[];
   function fit(){
     const w=doc.documentElement.clientWidth;
     const rank=root.querySelector('.ag06-rank'), time=root.querySelector('.ag06-timing');
@@ -106,16 +123,19 @@ export function mountAG07AugmentFeedback(root,takeCombos=null){
     panel.append(item);
     return {item,marker,rail,caption};
   }
-  function clear(view){state.discard(view);queue.clear();panel.hidden=true;panel.replaceChildren();current.clear();}
+  function clear(view){
+    state.discard(view);takeEvolution(null,view?.tick,false);queue.suspend();cues=[];panel.hidden=true;
+    if(current.size){panel.replaceChildren();current.clear();}
+  }
   return {clear,update(view,{live=false,now=0,motion=true,cards,tick,combos,defer=false}={}){
-    if(!live||!view){clear(view);activeCombos.clear();return null;}
+    if(!live||!view){clear(view);return null;}
     const evolved=takeEvolution(cards,tick,live).map(event=>({...event,
       name:(trialCard(event.id)?.name??event.id)+' → '+event.name}));
-    const regular=state.take(view,{live}).filter(x=>!evolved.some(e=>e.id===x.id));
+    const regular=state.take(view,{live});
     const complete=takeCombos?.(combos,tick,live)??[];
     const active=[];
     for(const e of combos?.completed??[]){
-      const prev=activeCombos.get(e.id),rising=e.active&&!prev?.active;
+      const prev=activeCombos.get(e.id),rising=e.active&&prev?.active===false;
       const emit=rising&&tick-e.completedTick>30&&tick-(prev?.last??-Infinity)>=480;
       activeCombos.set(e.id,{active:e.active,last:emit?tick:prev?.last});
       if(emit)active.push({id:'active:'+e.id,recipeId:e.id,sequence:'active:'+e.id+':'+tick,
@@ -149,9 +169,12 @@ export function mountAG07AugmentFeedback(root,takeCombos=null){
     }
     if(!current.size)panel.hidden=true;
     else if(panel.hidden)panel.hidden=!fit();
-    const cue=opened.opened[0];
-    if(!cue||panel.hidden||now-lastCue<CUE_SPACING)return null;
-    lastCue=now;
+    // Two notices can open on one desktop frame. Sound them in order rather
+    // than permanently dropping the second; never sound a no-longer-visible event.
+    cues.push(...opened.opened);
+    cues=cues.filter(e=>wanted.has(e.sequence));
+    if(!cues.length||panel.hidden||now-lastCue<CUE_SPACING)return null;
+    const cue=cues.shift();lastCue=now;
     return {kind:'augment',type:cue.sound,token:cue.sequence};
   }};
 }

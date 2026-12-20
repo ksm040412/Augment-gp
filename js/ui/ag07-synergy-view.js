@@ -36,12 +36,16 @@ export function choiceDetails(doc,view){
 // Once per actual completion, including after selection's 2-second frozen preparation.
 // Late observers/background resumes may inspect details, not replay obsolete presentation.
 export function createComboNotices(){
-  const seen=new Set();
+  const seen=new Set(),primed=new Set();
   return (view,tick,live)=>{
     if(!live||!Number.isSafeInteger(tick)||view?.finished)return [];
     return list(view?.completed).filter(x=>{
-      if(!Number.isSafeInteger(x.completedTick)||x.completedTick>tick||seen.has(x.id)||tick-x.completedTick<12)return false;
-      seen.add(x.id);return tick-x.completedTick<=26;
+      if(!Number.isSafeInteger(x.completedTick)||x.completedTick>tick||seen.has(x.id))return false;
+      const age=tick-x.completedTick;
+      // An actually observed receipt must survive a slow frame that skips the
+      // 12–26 tick opening window. A first-time, late observer still stays silent.
+      if(age<12){primed.add(x.id);return false;}
+      seen.add(x.id);return primed.delete(x.id)||age<=26;
     }).sort(priority).map(x=>({id:'combo:'+x.id,name:x.label,detail:x.effect,kind:'synergy',sound:'synergy',type:x.type,
       sequence:'combo:'+x.id+':'+x.completedTick}));
   };
