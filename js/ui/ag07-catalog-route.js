@@ -1,6 +1,8 @@
 import { CATALOG30_AUGMENTS,STAGE4_AUGMENTS,TRIAL_AUGMENTS } from '../sim/augment-catalog.js';
 import { isCatalog30Track,isStage4Harbor } from '../sim/track.js';
 
+import {ag07FeatureRoute} from './ag07-race-options.js';
+
 const HARBOR='harbor-ring';
 const sizes=[TRIAL_AUGMENTS,STAGE4_AUGMENTS,CATALOG30_AUGMENTS].map(deck=>Object.keys(deck).length);
 
@@ -23,5 +25,5 @@ export function ag07CatalogRoute({params,track,course,ag07Ready,ag07Route}){
   // Only a loaded, exact expanded AG07 course may evolve. A comparison
   // switch opts out of evolution alone, keeping the same card pool and seeds.
   const evolution=catalog30&&params.get('evolution')!=='0';
-  return {catalog30,stage4,practice,catalogSize,evolution};
+  return {catalog30,stage4,practice,catalogSize,evolution,...ag07FeatureRoute(params,catalog30)};
 }

@@ -27,3 +27,11 @@ test('evolution presentation never overwrites the real active timer or emits the
   const timer=ag07AugmentStatus(c,row,{committed:{active:true,benefit:true,delta:[0,2500,0,0],durationTicks:300,remainingTicks:181}});
   assert.equal(timer.remainingSeconds,4);assert.equal(timer.progressKind,'timer');
 });
+
+test('an evolution crossed between two visible samples is announced once, even if the render frame was slow',()=>{
+ const take=createEvolutionNotices(),e={...state,evolved:true,evolvedTick:30};
+ assert.deepEqual(take([card()],24,true),[]);
+ assert.equal(take([card(e)],45,true)[0].kind,'evolution');assert.deepEqual(take([card(e)],46,true),[]);
+ const resumed=createEvolutionNotices();resumed([card()],24,true);resumed(null,24,false);
+ assert.deepEqual(resumed([card(e)],80,true),[]);
+});

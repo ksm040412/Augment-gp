@@ -34,3 +34,11 @@ test('L05 charge UI reads committed overcharge threshold, or original 120 km/h i
  assert.match(ag07AugmentStatus(card,row({requiredChargeMps:96/3.6})).stateText,/48 \/ 96/);
  assert.match(ag07AugmentStatus(card,row()).stateText,/48 \/ 120/);
 });
+
+test('receipt observed during its grace window survives a slow display frame; a new late observer does not replay',()=>{
+ const take=createComboNotices(),view={completed:[red]};
+ assert.deepEqual(take(view,red.completedTick+2,true),[]);
+ assert.equal(take(view,red.completedTick+42,true)[0].sequence,'combo:redzone:321');
+ assert.deepEqual(take(view,red.completedTick+43,true),[]);
+ assert.deepEqual(createComboNotices()(view,red.completedTick+42,true),[]);
+});

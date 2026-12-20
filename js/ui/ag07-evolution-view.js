@@ -20,9 +20,10 @@ export function evolutionDetails(e){
 // opened a selection can notify after GO: no simulation ticks elapsed in the picker.
 // Old events observed on a late frame are consumed silently instead of replayed.
 export function createEvolutionNotices(){
-  const shown=new Set();
+  const shown=new Set();let lastLiveTick=null;
   return function take(cards,tick,live){
-    if(!live||!Number.isInteger(tick))return [];
+    if(!live||!Number.isInteger(tick)){lastLiveTick=null;return [];}
+    const previous=lastLiveTick;lastLiveTick=tick;
     const out=[];
     for(const c of cards??[]){
       const e=c.evolution;
@@ -30,7 +31,7 @@ export function createEvolutionNotices(){
       const key=c.id+':'+e.evolvedTick;
       if(shown.has(key))continue;
       shown.add(key);
-      if(tick-e.evolvedTick>10)continue;
+      if(tick-e.evolvedTick>10&&(previous===null||e.evolvedTick<=previous))continue;
       out.push({id:c.id,tier:c.tier,name:e.name,detail:e.reward,sound:'evolution',kind:'evolution',sequence:'evo:'+key});
     }
     return out;

@@ -183,6 +183,10 @@ export function stepRace(race) {
     return f;
   });
   race.cars.forEach((c) => c.driver.commit());
+  const start=race.launchReaction?.active?race.launchReaction:null;
+  if(start)race.cars.forEach((c,k)=>{
+    frames[k]=start.step(c,tick,frames[k]);
+  });
   const opponentLapEdges = locked ? null : captureOpponentAugmentStep(race);
   // 2-3a: 8대 모두 움직인 뒤(입력 → 차 물리 → 벽) 차끼리 충돌을 한 번에 풀고, 그 최종 위치로 진행 거리·체크포인트·랩을 정한다.
   // 잠금 중이면 차가 움직이지 않으므로 충돌 계산도 없다. 접촉이 없는 차는 2-3a 이전과 같은 계산이다.

@@ -15,9 +15,11 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
+import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
+import * as ag07RaceOptions from './ag07-race-options.js';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
@@ -110,9 +112,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const comparison=PARAMS.get('catalog')==='20'||(!PARAMS.has('catalog')&&PARAMS.get('stage4')==='1');
   const chooserParams=new URLSearchParams();
   if(comparison)chooserParams.set('catalog','20');
-  if(PARAMS.get('evolution')==='0')chooserParams.set('evolution','0');
-  if(!comparison&&PARAMS.get('synergy')==='1')chooserParams.set('synergy','1');
-  if(!comparison&&PARAMS.get('evolution')==='extended')chooserParams.set('evolution','extended');
+  const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
+  ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
   const leaveHref=AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
@@ -296,7 +297,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function raceSnapshot() {
     const r = drive.raceInfo();
     const drawn = scene && scene.stats ? scene.stats().rivals : null;
-    return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
+    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
         ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], yaw: c.session.car.yaw || 0, spinning: c.spin.active, spins: c.spin.count })),
@@ -429,7 +430,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       drive.clearThrottleTap?.();
     }
     if (!preparing()) {
-      drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
+      drive.setInput({ ...input, autoAccel, manualThrottle:pressed.some(x=>x.has('throttle')), atMs:drive.race?.launchReaction?.active?(frameStepForTest===null?performance.now():virtualNow):undefined, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
       if (blocked) drive.clearTap();
     }
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
@@ -465,6 +466,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ag07Audio?.cancelTest?.();
     if(augmentNotice)augmentNotice.clear(augmentFeedbackView(drive.race,drive.carId));
     throttlePresses.clear();
+    drive.clearStartInput?.();
     drive.clearPending();
     drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
     if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
@@ -701,6 +703,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
       now:virtualNow,motion:ag06State.ag07Motion,
       cards:evolutionActive?currentAG06Cards():null,tick:drive.race.tick,combos:currentCombos(),
+      defer:!!root.dataset.ag07StartGrade,
     });
     // 파손 단계 상승 알림은 증강 발동 알림보다 소리 우선(같은 프레임이면 파손 소리 하나만). 글자 알림은 서로 다른 자리라 둘 다 보인다.
     const damageCue=damageHud?.update({live:live&&r.lights?.phase==='go',now:virtualNow,shown:showsHud(scene.view)})??null;
@@ -737,6 +740,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         byId:drive.race.byId,carId:drive.carId});
       ag06Ui.hud.update(stats);
       ag06Ui.owned.update(currentAG06Cards());
+      comboUi?.syncComboStrip?.(ag06Ui.hud.ownedNode,currentCombos());
     }
     const pos = d.pos ?? null;
     if (pos !== dashText.pos) { dashPos.hidden = pos === null; dashPos.textContent = pos || ''; dashText.pos = pos; }
@@ -751,6 +755,22 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 2-2c 출발 신호: 경기 계산의 신호 상태(lightsAt)만 읽어 불 개수를 맞춘다. 바뀔 때만 고친다
   let litShown = -1;
   function updateLights(r) {
+    const result=drive?.race?.launchReaction?.view(drive.carId);
+    const allowed=r.lights?.phase==='go'&&!paused&&!document.hidden&&!portrait&&!ag06MenuOpen();
+    const phase=allowed&&result&&(result.awaitRelease?'release':result.tick==null&&autoAccel?'waiting':
+      result.tick!=null&&r.tick>=result.tick&&r.tick-result.tick<REACTION_HZ*1.5?'measured':null);
+    if(phase){
+      if(root.dataset.ag07StartGrade!==phase){
+        root.dataset.ag07StartGrade=phase;
+        lightsBox.querySelector('.ag07-start-call')?.remove();
+        const label=phase==='release'?'가속을 놓고 다시 누르세요':phase==='waiting'?'가속을 눌러 출발하세요':
+          'REACTION TIME '+formatReactionTime(result.delayTicks);
+        const note=el('strong',{className:'ag07-start-call',textContent:label});
+        note.setAttribute('role','status');lightsBox.removeAttribute('aria-hidden');lightsBox.append(note);lightsBox.hidden=false;
+      }
+      litShown=-2;return;
+    }
+    if(root.dataset.ag07StartGrade){delete root.dataset.ag07StartGrade;lightsBox.setAttribute('aria-hidden','true');lightsBox.querySelector('.ag07-start-call')?.remove();}
     const L = lightsState(r);
     const lit = L.shown ? L.lit : -1;
     if (lit === litShown) return;
@@ -782,6 +802,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if(start!==undefined&&(start!==drive.race.tick||!insideAccel(ev.clientX,ev.clientY)))throttlePresses.delete(ev.pointerId);
     },{passive:true});
     if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => {
+      const cancelledStartGas=ev.control==='throttle'&&
+        (ev.type==='cancel'||ev.type==='sync'||ev.type==='up'&&accelPad&&!insideAccel(ev.x,ev.y));
+      if(cancelledStartGas&&!touch.pressed().has('throttle')&&!keys.pressed().has('throttle'))drive.clearStartInput?.();
       if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) drive.clearTap();
       if (!accelPad || ev.control!=='throttle' || ev.pointerType!=='touch') return;
       if (ev.type==='down') {
@@ -795,7 +818,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if (ev.type!=='up'||!ev.trusted||start!==drive.race.tick||!liveManual()||touch.pressed().has('throttle'))return;
       if (insideAccel(ev.x,ev.y))drive.queueThrottleTap();
     });
-    bindKeyboard(keys, refreshInput, togglePause);
+    bindKeyboard(keys, refreshInput, togglePause,{ignoreRepeat:action=>action==='throttle'&&
+      drive.race?.launchReaction?.view(drive.carId)?.tick===null});
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
     // 터치·펜은 손을 뗄 때 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환).
@@ -962,8 +986,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
-    extendedEvolution=evolutionActive&&PARAMS.get('evolution')==='extended';
-    if(RACE&&catalog30Active&&PARAMS.get('synergy')==='1'){
+    extendedEvolution=evolutionActive&&(catalog.extendedEvolution??(evolutionOption==='extended'));
+    if(RACE&&catalog30Active&&(catalog.synergy??(synergyOption==='1'))){
       try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
       catch(error){synergyApi=null;comboUi=null;console.warn('시너지 시험 모듈을 열지 못해 기본 증강 경기로 진행합니다.',error);}
     }
@@ -975,7 +999,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
   }
   if (DRIVE) {
+    // Cached older route code can still support deliberate opt-in without
+    // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
+    const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
+      ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+      startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
@@ -1046,7 +1075,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
-          return {combos:record?.finished===true?record.completed:[],
+          return {combos:record?.finished===true?record.completed:[],iconForSynergy:comboUi?.synergyIconUrl,
             evolutions:augmentRuntime.augmentationView(drive.race,carId).finishedEvolutions??[]};
         } });
       minimap = createRaceMinimap(track, drive.race);

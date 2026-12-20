@@ -1,7 +1,7 @@
 // AG07 4-1b: translate detached, committed simulator values, never project a
 // condition ourselves or tick a second clock. Unknown presentation is idle.
 import { DT } from '../sim/params.js';
-import { describeApplied } from './ag07-augment-feedback.js';
+import { describeApplied } from './ag07-applied-label.js';
 
 export const NO_AUGMENT_STATUS=Object.freeze({
   active:false,state:'idle',stateText:null,progressKind:null,progressValue:null,
