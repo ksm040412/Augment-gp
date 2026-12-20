@@ -1,6 +1,10 @@
 // Actual software Chromium + WebGL2 at the game's Pages subpath. No control swaps:
 // the test pilot sends digital human inputs to car-0; all eight cars, choices,
 // race time and results are computed by the shipping 60 Hz simulator.
+// AGP_CHECKPOINT_STORAGE_EDGES_ONLY=1 checks storage/read faults and the round
+// intro promotion on a real lap-3 record, without re-running the full finish.
+// AGP_CHECKPOINT_RESTART_EDGE_ONLY=1 checks only the restart and intro controls
+// using the actual pre-grid equip receipt as its starting record.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
@@ -107,6 +111,114 @@ async function corruption(storage,raceUrl){
  assert.deepEqual(await oops.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.results,key),initialScore);
  await bad.close();console.log('PASS damaged checkpoint fails closed, cancelling restart preserves the original and grants no score.');
 }
+// Storage faults only. No result/physics/UI stubs, and successful writes use
+// native, real origin storage. Modes survive reload in the affected tab.
+async function faultHooks(ctx) {
+ await ctx.addInitScript(prefix=>{
+  const read=Storage.prototype.getItem,write=Storage.prototype.setItem;
+  const mode=()=>read.call(sessionStorage,'agp-checkpoint-qa-fault');
+  const relevant=(that,k)=>that===localStorage&&typeof k==='string'&&k.startsWith(prefix);
+  const writes=[];
+  Storage.prototype.getItem=function(k){
+   if(relevant(this,k)&&mode()==='read')throw new DOMException('checkpoint read blocked','SecurityError');
+   return read.call(this,k);
+  };
+  Storage.prototype.setItem=function(k,v){
+   if(relevant(this,k)){writes.push(k);if(mode()==='write')throw new DOMException('checkpoint write blocked','QuotaExceededError');}
+   return write.call(this,k,v);
+  };
+  window.__storageFaultQA={writeAttempts:()=>writes.length,local:key=>read.call(localStorage,key),
+   set:value=>write.call(sessionStorage,'agp-checkpoint-qa-fault',value)};
+ },prefix);
+}
+const fault=(p,value)=>p.evaluate(v=>__storageFaultQA.set(v),value);
+const entry=storage=>storage.origins.flatMap(x=>x.localStorage).find(x=>x.name.startsWith(prefix));
+async function openIntro(p){
+ await p.goto(hub);
+ await p.getByRole('button',{name:/이어하기/}).first().click();
+ await button(p,'1전 경기 소개').click();
+}
+async function storageEdges(storage,raceUrl,lap3){
+ const original=entry(storage);
+ assert.ok(original);assert.equal(JSON.parse(original.value).payload.lap,3);
+ // P2: only getItem for the existing durable lap key is blocked; setItem
+ // remains permitted. No invented session record can outrank that unread slot.
+ const readCtx=await context(storage);await faultHooks(readCtx);
+ const r=await pageIn(readCtx);
+ await r.goto(hub);await fault(r,'read');await r.goto(raceUrl);
+ await r.getByText('랩 저장을 열 수 없습니다.',{exact:true}).waitFor({timeout:90000});
+ assert.equal(await r.evaluate(k=>__storageFaultQA.local(k),original.name),original.value);
+ assert.equal(await r.evaluate(()=>__storageFaultQA.writeAttempts()),0);
+ assert.equal(await r.evaluate(k=>sessionStorage.getItem(k),original.name),null);
+ const retry=button(r,'다시 시도');await retry.waitFor();
+ assert.equal(await button(r,'이 경기 처음부터').count(),0,'restart must not be offered when durable state is unknown');
+ await fault(r,'');
+ await Promise.all([r.waitForEvent('framenavigated',{predicate:f=>f===r.mainFrame()}),retry.click()]);
+ await r.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});
+ assert.deepEqual(await attach(r),lap3,'retry with read permission restores the exact original lap 3');
+ assert.equal(await r.evaluate(k=>__storageFaultQA.local(k),original.name),original.value);
+ console.log('PASS P2: readable sessionStorage + unreadable durable checkpoint stops boot, writes nothing; visible Retry restores unchanged lap 3.');
+ // A live writer with previously verified bytes can stage new progress safely
+ // during read loss, then promote through the explicit in-race retry.
+ await fault(r,'read');await equip(r,3);
+ const liveRetry=button(r,'저장 다시 시도');await liveRetry.waitFor();
+ const bufferedRaw=await r.evaluate(k=>sessionStorage.getItem(k),original.name),buffered=JSON.parse(bufferedRaw);
+ assert.deepEqual(buffered.payload.rows.at(-1),['e',lap3.selection.offer.candidates[0]]);
+ assert.equal(await r.evaluate(k=>__storageFaultQA.local(k),original.name),original.value);
+ await fault(r,'');await liveRetry.click();
+ await r.waitForFunction(({name,before,cards})=>{
+   const raw=localStorage.getItem(name);
+   const cp=raw&&JSON.parse(raw);
+   return cp?.sequence>before&&JSON.stringify(cp.payload?.rows.at(-1))===JSON.stringify(['e',cards]);
+ },{name:original.name,before:JSON.parse(original.value).sequence,cards:lap3.selection.offer.candidates[0]},{timeout:15000});
+ await liveRetry.waitFor({state:'hidden'});
+ await readCtx.close();
+ console.log('PASS live read loss: completed lap-3 equip buffers in same tab, visible HUD retry stores it after read access returns.');
+ await restartEdge(storage,raceUrl,3);
+}
+async function restartEdge(storage,raceUrl,expectedLap){
+ const original=entry(storage);assert.ok(original);
+ // P3: create the marker with the real restart transaction on an admitted,
+ // existing checkpoint. Stay in the hub to model an interruption immediately
+ // after restart was saved and before the new race boot can initialize lap 1.
+ const writeCtx=await context(storage);await faultHooks(writeCtx);
+ const w=await pageIn(writeCtx);await w.goto(hub);
+ const atRestart=await w.evaluate(k=>__storageFaultQA.local(k),original.name);
+ assert.equal(JSON.parse(atRestart).payload.lap,expectedLap);
+ await fault(w,'write');
+ const reset=await w.evaluate(async url=>{
+   const [race,checkpoints]=await Promise.all([import('./js/ui/championship-race.js'),import('./js/ui/championship-checkpoint.js')]);
+   const admission=race.admitChampionshipRace(new URL(url).searchParams);
+   if(admission.kind!=='race'||!race.isCurrentChampionshipAdmission(admission))throw Error('race checkpoint fixture is no longer admitted');
+   const writer=checkpoints.openChampionshipCheckpoint(admission,{stillCurrent:()=>race.isCurrentChampionshipAdmission(admission)});
+   if(writer.initial.kind!=='checkpoint')throw Error('missing original game checkpoint');
+   return writer.restart();
+ },raceUrl);
+ assert.ok(reset.ok&&reset.temporary);
+ const raw=await w.evaluate(k=>sessionStorage.getItem(k),original.name),restart=JSON.parse(raw);
+ assert.equal(restart.payload,null);
+ assert.ok(restart.sequence>JSON.parse(atRestart).sequence);
+ assert.equal(await w.evaluate(k=>__storageFaultQA.local(k),original.name),atRestart);
+ await openIntro(w);await button(w,'경기 시작').waitFor();
+ const promote=button(w,'랩 저장 기기에 보관');await promote.waitFor();
+ await promote.click();
+ await w.getByText('랩 체크포인트를 저장하지 못했습니다. 이전에 저장된 지점은 변경하지 않았습니다.',{exact:true}).waitFor();
+ assert.equal(await w.evaluate(k=>sessionStorage.getItem(k),original.name),raw);
+ assert.equal(await w.evaluate(k=>__storageFaultQA.local(k),original.name),atRestart);
+ await fault(w,'');await promote.click();
+ await w.waitForFunction(({key,raw})=>localStorage.getItem(key)===raw,{key:original.name,raw},{timeout:15000});
+ await w.getByText('랩 상태를 기기에 보관했습니다.',{exact:true}).waitFor();
+ await promote.waitFor({state:'hidden'});
+ const promoted=await writeCtx.storageState();await writeCtx.close();
+ const clean=await context(promoted),fresh=await pageIn(clean);await openIntro(fresh);
+ assert.equal(await fresh.evaluate(k=>sessionStorage.getItem(k),original.name),null);
+ await button(fresh,'경기 시작').click();
+ const lap1=await attach(fresh);assert.equal(lap1.tick,0);assert.equal(lap1.selection.offer.lap,1);assert.deepEqual(lap1.selection.owned,[]);
+ const scores=await fresh.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.results,key);
+ assert.equal(scores.length,0);
+ await clean.close();
+ console.log('PASS P3: real storage restart survives denied promotion; visible intro control stores marker; fresh-tab race starts at lap 1 without reviving old progress or scoring.');
+}
 let p;
 try{
  const a=await context();p=await pageIn(a);await p.goto(hub);
@@ -115,6 +227,15 @@ try{
  await attach(p);await equip(p,1);
  if(process.env.AGP_CHECKPOINT_CORRUPT_ONLY==='1'){
    await written(p,0);await settleSave(p);await corruption(await a.storageState(),raceUrl);await a.close();assert.deepEqual(errors,[]);
+ }else if(process.env.AGP_CHECKPOINT_RESTART_EDGE_ONLY==='1'){
+   const before=await state(p);assert.equal(before.selection.owned.length,1);await settleSave(p);
+   const stored=await a.storageState();await a.close();
+   await restartEdge(stored,raceUrl,1);
+ }else{
+ if(process.env.AGP_CHECKPOINT_STORAGE_EDGES_ONLY==='1'){
+   await go(p,x=>x.held);const lap3=await state(p);assert.equal(lap3.selection.offer.lap,3);
+   await settleSave(p);const storage=await a.storageState();await a.close();
+   await storageEdges(storage,raceUrl,lap3);
  }else{
  await go(p,x=>x.lap===1,1);const at2=await state(p);assert.ok(!at2.held);await settleSave(p);
  await written(p,0);const storageAt2=await a.storageState();
@@ -144,6 +265,7 @@ try{
  await p.goto(raceUrl);await button(p,'다음 경기 소개').waitFor();assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.results,key),official);
  console.log('PASS actual 8×10, four cards per driver, 39 points; stale completed-round link cannot credit again.');
  await corruption(storageAt2,raceUrl);
+ }
  }
  assert.deepEqual(errors,[]);console.log('Software Chromium only; QA-generated player inputs and virtual display time; not physical Safari or an FPS test.');
 }catch(e){console.error('Checkpoint browser QA failure:',String(e).slice(0,600),await p?.evaluate(()=>({url:location.href,body:document.body.innerText.slice(-600),offer:window.__agp3d?.snapshot?.().raceSelection?.offer?.lap,tick:window.__agp3d?.snapshot?.().drive?.tick})).catch(()=>null),errors);throw e;}
