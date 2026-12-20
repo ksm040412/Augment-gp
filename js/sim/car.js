@@ -21,7 +21,7 @@ function approach(v, target, maxDelta) {
 }
 
 // input: { steer -1~1, throttle 0~1, brake 0~1 }, surface: 'asphalt' | 'grass'
-export function stepCar(car, input, P, surface, dt, observation = null) {
+export function stepCar(car, input, P, surface, dt, observation = null, wake = null) {
   const grass = surface === 'grass';
   // Offline opt-in only. Shadow one car step only when a pending new C06
   // episode overlaps its own bonus from the previous lap; never give that
@@ -35,7 +35,7 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
     restart.brake = input.brake;
     if (restart.counterfactualEngineAccel !== undefined && input.throttle > 0 && input.brake === 0) {
       const reference = { ...car };
-      stepCar(reference, input, { ...P, engineAccel: restart.counterfactualEngineAccel }, surface, dt);
+      stepCar(reference, input, { ...P, engineAccel: restart.counterfactualEngineAccel }, surface, dt, null, wake ? { reduction:wake.reduction } : null);
       restart.withoutSelf = { speed: speedOf(reference), forward: forwardSpeed(reference) };
     }
   }
@@ -74,6 +74,22 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
     } else {
       a = -Math.sign(u) * (P.rollDrag + P.airDrag * u * u);
     }
+  }
+  // Trial only. Under power the existing opposing term is throttle*engineAccel*r²;
+  // under coast there is explicit aero drag airDrag*u². Never scale rolling
+  // resistance, brake, grip, engine stats or vmax. The last 4% of effective
+  // vmax tapers the powered benefit to zero; no abrupt speed clamp or free
+  // overspeed after a temporary augment expires. Units here are m/s².
+  if (wake && wake.reduction > 0 && !grass && u > STOP && input.brake === 0) {
+    let relief;
+    if (input.throttle > 0) {
+      const r = u / P.vmax;
+      relief = input.throttle * P.engineAccel * r*r * wake.reduction *
+        Math.min(1, Math.max(0, (1-r)/.04));
+      relief = Math.min(relief, Math.max(0, (P.vmax-u)/dt-a));
+    } else relief = P.airDrag * u*u * wake.reduction;
+    a += relief;
+    wake.deltaAccel = relief;
   }
   if (grass) {
     // 고속(90km/h 초과)은 급감속 그대로. 저속 저항은 속도에 비례해 0에서 시작한다

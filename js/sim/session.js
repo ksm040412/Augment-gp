@@ -1,7 +1,7 @@
 // 단독 주행 세션: 차 1대 + 코스. 표면 판정, 벽, 체크포인트·랩, 막힘 복구.
 // 화면·DOM·시계 없이 입력 프레임만으로 진행한다 → 같은 입력이면 같은 결과 (PRD 11쪽).
 import { DT, DEFAULT_CAR, CAR_SIZE, RECOVERY, PUSH } from './params.js';
-import { createCar, stepCar, speedOf, forwardSpeed } from './car.js';
+import { createCar, stepCar, speedOf, forwardSpeed } from './car.js?slip=1';
 import { project, poseAt, deltaS, wrapS } from './track.js';
 import { normalizeTuning, paramsWithTuning, TUNING_DEFAULT } from './tuning.js';
 
@@ -167,7 +167,7 @@ export function clampInsideWall(session) {
 // 한 번 계산의 앞부분: 입력·복구·잠금 → 차 물리 → 벽. 진행 거리·체크포인트는 아직 반영하지 않는다(settleSession).
 // 경기(race.js)는 8대 모두 moveSession → 차끼리 충돌(contact.js) → 8대 모두 settleSession 순서로 부른다.
 // 차가 움직였으면 true (잠금·복구 명령으로 끝났으면 false).
-export function moveSession(session, frame, params = session.params, observation = null) {
+export function moveSession(session, frame, params = session.params, observation = null, wake = null) {
   const { track, car } = session;
   session.pending = null;
   session.wallHit = null; // 파손 시험판용 관측(이번 계산의 벽 법선 속도). 물리에는 쓰지 않는다
@@ -187,7 +187,7 @@ export function moveSession(session, frame, params = session.params, observation
   // 출발 전 잠금: 누르고 있는 값은 held 에 남겨 두고(신호가 꺼지는 순간부터 적용 — 제안) 차는 그대로 둔다
   if (session.locked) return false;
 
-  stepCar(car, drive, params, session.surface, DT, observation);
+  stepCar(car, drive, params, session.surface, DT, observation, wake);
 
   // 위치 → 중심선 투영
   const sPrev = session.s;

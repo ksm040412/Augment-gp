@@ -7,10 +7,11 @@
 //   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
 import { createFixedClock, createFrameTimer } from './clock.js';
 import { createStartReaction,inputTick } from './start-reaction.js';
+import { protectCheckpointRace } from './slipstream.js';
 import { makeLapCheckpointControl } from './lap-checkpoint.js';
 import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
-import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
+import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js?slip=1';
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
 import { isTrialAiPolicy } from './ai-policy.js?v=3';
@@ -30,13 +31,14 @@ const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.
 export const legendaryRetestLoopVersion=1;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, aiPolicy = 'legacy', aiDifficulty = 'normal' } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, aiPolicy = 'legacy', aiDifficulty = 'normal', slipstream = 0 } = {}) {
   if(aiPolicy!=='legacy'&&!isTrialAiPolicy(aiPolicy))throw new RangeError('Unknown AI policy version');
   if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
   if((stage4||catalog30)&&(!selectAugments||!selectOpponentAugments||hz!==60))throw new RangeError('Stage 4 requires both selectors at 60Hz');
-  const race = createRace(track, { seed, order, lights });
+  if (slipstream !== 0 && hz !== 60) throw new Error('Slipstream trial requires 60Hz');
+  const race = createRace(track, { seed, order, lights, slipstream });
   if(stage4===true)augmentRuntime.enableHarborStage4(race);
   const baseReady=playerSelectionApi.legendarySelectorReady&&opponentSelectionApi.legendarySelectorReady;
   const retestReady=playerSelectionApi.legendaryRetestSelectorReady&&opponentSelectionApi.legendaryRetestSelectorReady&&
@@ -129,6 +131,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       // claim on that save protocol, even if a caller bypasses the URL gate.
       if(aiPolicy!=='legacy')throw new Error('Trial AI cannot use championship lap checkpoints');
       if(checkpoint||race.tick!==0||!selection||!selectOpponentAugments||hz!==60)throw new Error('랩 체크포인트 시작 경계 오류');
+      protectCheckpointRace(race);
       const settings={track:track.id??track.name,length:track.length,carId,paces,styles,hz,seed:race.seed,selectionSeed,
         grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,
         stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction};

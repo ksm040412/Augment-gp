@@ -7,12 +7,13 @@
 // 기본 AI 운전자는 js/sim/ai.js(2-2a). 경기를 만들 때 운전자를 주지 않으면 테스트용 정지 운전자다.
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
 import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
-import { createSession, moveSession, settleSession, sessionView } from './session.js';
+import { createSession, moveSession, settleSession, sessionView } from './session.js?slip=1';
 import { observeSportingStep, settleSportingStep, observeRepairFault } from './sporting-review.js';
 import { damagedParams, observeDamageStep, settleDamageStep, endRaceDamage } from './damage.js';
 import { observeRepairDriving, settleRepairDriving } from './repair-driving.js';
 import { endRaceRepair } from './damage-recovery.js';
 import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
+import { enableSlipstream, prepareSlipstream } from './slipstream.js';
 import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
@@ -77,7 +78,7 @@ export function gridOrder(order = RIVAL_IDS) {
 // laps: 완주에 필요한 랩 수 (기본 RACE_LAPS = 10). 검사에서만 줄여 쓴다.
 // contacts: 차량 간 충돌(2-3a, 기본 true = PRD 규칙). false 는 검사 전용으로 2-2 이전처럼 겹쳐 지나가고 AI 앞차 감속도 없다
 //   (겹쳐 지나가는 순위·랩·제어권 계산만 따로 검사할 때). 게임 화면(main.js·race-loop.js)은 쓰지 않는다.
-export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS, laps = RACE_LAPS, contacts = true } = {}) {
+export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = RIVAL_IDS, drivers = {}, startLights = true, lights = START_LIGHTS, laps = RACE_LAPS, contacts = true, slipstream = 0 } = {}) {
   if (!Number.isSafeInteger(laps) || laps < 1) throw new Error(`경기 랩 수 오류: ${String(laps)}`);
   const slots = gridOrder(order);
   const cars = slots.map((id, k) => {
@@ -114,6 +115,7 @@ export function createRace(track, { seed = 1, carParams = DEFAULT_CAR, order = R
   };
   // 2-3a 차량 충돌 상태 (접촉 기록·복구 고스트). 차마다 ghost·contact 칸도 여기서 만든다
   race.contact = createContactState(race);
+  if (slipstream !== 0) enableSlipstream(race, slipstream);
   for (const c of cars) c.startBehind = deltaS(track, c.session.s, 0);
   for (const c of cars) c.session.locked = lockedAt(race, 1);
   for (const c of cars) setDriver(race, c.id, drivers[c.id] || createStationaryDriver(c.id), { log: false });
@@ -194,7 +196,8 @@ export function stepRace(race) {
   const clean = observeRepairDriving(race, locked, validProgress);
   const fault = clean ? observeRepairFault(race,tick,frames,augment,locked,steward) : null;
   const wreck = observeDamageStep(race, locked);
-  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion); });
+  if (race.slipstream) prepareSlipstream(race,frames,locked);
+  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion, race.slipstream?.byId[c.id]); });
   if (race.contacts) resolveContacts(race, tick, moved);
   const inReview = settleSportingStep(race,tick,steward);
   const severe = fault === steward ? inReview : settleSportingStep(race,tick,fault,true);
