@@ -13,6 +13,7 @@ import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
+import { isTrialAiPolicy } from './ai-policy.js';
 import * as playerSelectionApi from './race-selection.js';
 import * as opponentSelectionApi from './opponent-augments.js';
 import { createRaceSelection } from './race-selection.js';
@@ -30,7 +31,7 @@ export const legendaryRetestLoopVersion=1;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
 export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, aiPolicy = 'legacy', aiDifficulty = 'normal' } = {}) {
-  if(aiPolicy!=='legacy'&&aiPolicy!=='competition-v1')throw new RangeError('Unknown AI policy version');
+  if(aiPolicy!=='legacy'&&!isTrialAiPolicy(aiPolicy))throw new RangeError('Unknown AI policy version');
   if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');

@@ -165,6 +165,43 @@ function competitionSettings(carId, difficulty, cfg, base) {
       (difficulty === 'easy' ? 0.98 : difficulty === 'hard' ? 1.012 : 1)) }) };
 }
 
+// Internal benchmark arms. The runner may vary one timing/guard at a time;
+// even the sweep minima retain settled-lane, moving rear-car and width checks.
+export const COMPETITION_V2_POLICIES = Object.freeze({
+  B: 'competition-v2', C: 'competition-v2-personality', D: 'competition-v2-blend',
+});
+const TACTICS = Object.freeze({ retryTicks: 150, returnBeforeRetry: true, strictCorridor: true, exitPrep: false });
+function competitionGatesFor(raw) {
+  if (!raw) return TACTICS;
+  const retry = Number.isSafeInteger(raw.retryTicks) ? raw.retryTicks : TACTICS.retryTicks;
+  return Object.freeze({ retryTicks: Math.max(60, Math.min(240, retry)),
+    returnBeforeRetry: raw.returnBeforeRetry !== false, strictCorridor: raw.strictCorridor !== false,
+    exitPrep: raw.exitPrep === true });
+}
+function v2Settings(arm, carId, difficulty, cfg, base, gates) {
+  const v1 = competitionSettings(carId, difficulty, cfg, base);
+  if (arm === 'C') {
+    // Exact personality/skill-only ablation: reproduce V1's steering, target
+    // braking margin and decision thresholds, with every V1 tactic disabled.
+    const { formationTicks, late, ...style } = v1.style;
+    return { style: Object.freeze(style), cfg: v1.cfg };
+  }
+  // Keep the baseline speed profile (same grip and braking plan) and let
+  // character show through small commitment/steering choices, not lap targets.
+  const mix = (a, b) => a + (b - a) * 0.25;
+  const style = arm === 'B' ? { ...base } : {
+    press: mix(base.press, v1.style.press),
+    corner: mix(base.corner, v1.style.corner),
+    defenseClose: mix(base.defenseClose, v1.style.defenseClose),
+  };
+  Object.assign(style, { formationTicks: v1.style.formationTicks, late: false,
+    gates: competitionGatesFor(gates) });
+  return { style: Object.freeze(style), cfg }; // unchanged physical/target params
+}
+function fail(tr, reason) {
+  if (tr) tr.reasons.add(reason);
+}
+
 export const BASE_PLAN = Object.freeze({ mode: 'line', lane: 0, target: null, side: 0, dir: 0, dirTick: -1e9, modeTick: 0, held: null, press: 0, tuck: null, wait: null, stall: 0, crawl: false, backup: 0, crawlX: 0, jam: 0, dodge: false });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -486,7 +523,7 @@ export function lowerLead(a, b, P, cfg = AI_BASIC) {
 // 2-3b-1 추월 계획 한 걸음 (순수): 이번 계산의 목표 라인과 다음 추월 상태를 정한다.
 //   P: 차 수치, v: 자기 차 상태, traffic: 주변 차 요약(없으면 null → 기본 라인 그대로), lead: 같은 줄 바로 앞차(2-3a 와 같은 값),
 //   plan: 지금 상태, tick: 계산 순번, pace: 내 속도 계수. 돌려주는 plan 은 commit 때 운전자가 저장한다.
-export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null) {
+export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null, trace = null) {
   if (!traffic) return plan;
   let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
@@ -494,6 +531,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   let exitRetry = plan.exitRetry || 0;
   let cornerReady = null;
   const trial = style?.formationTicks > 0;
+  const gates = trial ? style.gates ?? TACTICS : null;
   let matchedTicks = 0;
   let retryTarget = trial && tick < (plan.retryUntil || 0) ? plan.retryTarget : null;
   let retryUntil = retryTarget ? plan.retryUntil : 0;
@@ -544,7 +582,14 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   //   앞차 감속 상한(aiDecide 3)과 같은 식) 때문에 이번에 가속을 떼야 하거나 앞차에 다가가는 중이면 press +1, 아니면 −1(0 아래로 안 감). 지켜보는 차가 바뀌면 0
   let blk = lead && lead.space <= pc.scan && u >= pc.minSpeed ? find(lead.id) : null;
   const slow = (c) => c.speed < freeTarget(track, P, { s: v.s + c.ds }, Math.max(0, c.speed), cfg, pace, lane) - pc.want;
-  if (blk && !slow(blk)) blk = null;
+  if (trace) {
+    trace.target = blk?.id ?? lead?.id ?? null;
+    trace.opportunity = !!blk && blk.aligned && blk.ds > 0;
+    if (!lead) fail(trace, 'no-lead');
+    else if (u < pc.minSpeed) fail(trace, 'low-speed');
+    else if (lead.space > pc.scan) fail(trace, 'outside-range');
+  }
+  if (blk && !slow(blk)) { fail(trace, 'leader-not-slower'); blk = null; }
   if (blk) {
     // 줄 맨 앞 차 찾기: 같은 방향·같은 줄(옆 거리 차 laneWidth 안)에서 바로 앞 빈 거리 scan 안 차를 차례로 따라간다
     const len = blk.ds - blk.space;
@@ -555,8 +600,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       if (!next) break;
       head = next;
     }
-    if (head !== blk && !slow(head)) blk = null;
-    if (blk && (blk.speed <= pc.stopSpeed || head.speed <= pc.stopSpeed)) blk = null; // 줄 맨 앞이 멈춘 차면 보통 추월이 아니라 멈춘 차 우회(아래)로
+    if (head !== blk && !slow(head)) { fail(trace, 'queue-head-not-slower'); blk = null; }
+    if (blk && (blk.speed <= pc.stopSpeed || head.speed <= pc.stopSpeed)) { fail(trace, 'stationary-obstacle'); blk = null; } // 줄 맨 앞이 멈춘 차면 보통 추월이 아니라 멈춘 차 우회(아래)로
   }
   if (!blk) { held = null; press = 0; }
   else {
@@ -571,6 +616,11 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
         Math.abs((plan.frontSpeed ?? blk.speed) - blk.speed) < 1.0 / steps &&
         P.engineAccel * (1 - (u / P.vmax) ** 2) > 1.0) {
       matchedTicks = Math.min(style.formationTicks, (plan.matchedTicks || 0) + 1);
+    }
+    if (trace) {
+      trace.eligible = true;
+      if (P.engineAccel * (1 - (u / P.vmax) ** 2) <= 1) fail(trace, 'insufficient-gain');
+      else if (held !== blk.id || Math.abs((plan.frontSpeed ?? blk.speed) - blk.speed) >= 1 / steps) fail(trace, 'unstable-approach');
     }
     if (blk.id !== held) { held = blk.id; press = 0; }
     const sustained = trial && matchedTicks >= style.formationTicks * (style.late && v.lap >= 7 ? 0.70 : 1);
@@ -697,12 +747,12 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   // 일반 직선 추월과 별개인 출구 계획(제안): 같은 라인을 유지하고, 다시 시도하기 전에 한 코너를 비운다.
   const kAt = s => track.curvature[poseAt(track, s).index];
   const bendNow = kAt(v.s);
-  const exitOpen = (x, t) => open(x, t) && traffic.every(c => {
+  const exitOpen = (x, t, frontTime = 1.6) => open(x, t) && traffic.every(c => {
     if (c.id === t.id) return true;
     const f = occupied(c, pc);
     const closeLat = c.lateral > Math.min(v.lateral, x) - f.lat - 1.6 && c.lateral < Math.max(v.lateral, x) + f.lat + 1.6;
     return !closeLat || c.ds < -pc.clearBack - Math.max(0, c.speed - u) * 2 ||
-      c.ds > Math.max(t.ds, 0) + pc.clearFront + Math.max(0, u - c.speed) * 1.6;
+      c.ds > Math.max(t.ds, 0) + pc.clearFront + Math.max(0, u - c.speed) * frontTime;
   });
   // 현재 속도에서 정지하는 거리 대신 실제 코너 목표 속도까지의 거리.
   // 이미 코너·제동에 들어갔거나, 한 번 자리잡을 시간도 없으면 방어하지 않는다.
@@ -743,10 +793,12 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     const t = find(tactic.id);
     const prep = mode === 'stage';
     if (!t || spinning || still || !t.aligned || t.speed <= pc.stopSpeed || u < 20 ||
-        (prep ? tick - modeTick > 5 * steps || t.ds > 26 || t.ds < -pc.done || !open(tactic.lane, t) :
+        (prep ? tick - modeTick > (tactic.lookahead ? 2.0 : 5) * steps || t.ds > 26 || t.ds < -pc.done ||
+          !(tactic.lookahead ? exitOpen(tactic.lane, t) : open(tactic.lane, t)) :
           tick - modeTick >= defendFor || t.ds >= -pc.sideLen || !exitOpen(tactic.lane, t))) {
       mode = 'back'; modeTick = tick;
     } else if (prep && u - t.speed > pc.close && t.ds > 0 && Math.abs(tactic.lane - t.lateral) >= pc.laneWidth &&
+               (!tactic.lookahead || Math.abs(v.lateral - t.lateral) >= pc.sideRoom) &&
                curveAhead(track, v.s, brakeLook + passRun(t)).kMax <= pc.startCurv) {
       mode = 'pass'; target = t.id; side = Math.sign(tactic.lane - t.lateral); modeTick = tick;
     }
@@ -757,7 +809,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     const attempted = find(plan.target);
     if (attempted && attempted.ds > -pc.done) {
       retryTarget = attempted.id;
-      retryUntil = tick + 150;
+      retryUntil = tick + gates.retryTicks;
     }
   }
   if ((mode === 'line' || mode === 'stage') && tick >= exitRetry && u >= 22 && u < 48 &&
@@ -803,9 +855,24 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
           if (n >= time * steps) {
             mode = 'pass'; target = f.id; side = sd; modeTick = tick;
             exit = Object.freeze({ lane: x, side: sd, kind: covered ? 'cutback' : 'inside' });
-          } else cornerReady = Object.freeze({ id: f.id, side: sd, ticks: n });
-        }
+          } else {
+            fail(trace, 'corner-observation');
+            cornerReady = Object.freeze({ id: f.id, side: sd, ticks: n });
+          }
+        } else fail(trace, 'exit-gain');
+      } else if (trace) {
+        if (!canShift) fail(trace, 'shift-time');
+        if (Math.abs(x) > limit) fail(trace, 'corridor-width');
+        else if (!exitOpen(x, f)) fail(trace, 'exit-blocked');
+        if (laneSpeed + cfg.brakeBand < u) fail(trace, 'anticipated-brake');
+        else if (laneSpeed - f.speed < 1.1 || freeTarget(track, P, { s:v.s+36 }, u, cfg, pace, x) <= f.speed + 3)
+          fail(trace, 'exit-gain');
       }
+    } else if (trace && f && f.aligned && f.ds >= 11 && f.ds <= 26 && k > pc.startCurv) {
+      if (u < f.speed + 2.1) fail(trace, 'approach-speed');
+      if (Math.abs(kAt(v.s + 36)) >= k * 0.6 || inside * kAt(v.s + 24) <= -0.002 ||
+          curveAhead(track, v.s + 42, Math.max(40, brakeLook - 42)).kMax > 0.012)
+        fail(trace, 'corner-exit-geometry');
     }
   }
   if (mode === 'line' && u >= 25 && tick - dirTick > 3 * steps && Math.abs(v.lateral) < 1.5 &&
@@ -859,20 +926,85 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     }
   }
   if (defendRetry && tick >= defendRetry) defendRetry = 0;
+  // Internal exit-preparation arm, disabled in B/C/D. This only claims a
+  // measured empty lane on an opening bend; the ordinary straight/clearance
+  // gate still controls when the staging decision can turn into an overtake.
+  if (gates?.exitPrep && mode === 'line' && blk && matchedTicks >= style.formationTicks &&
+      !spinning && !wait && !tuck && !backup && !still && tick >= exitRetry && blk.id !== retryTarget &&
+      tick - dirTick > 3 * steps && u >= 25 && u < 48 && Math.abs(v.lateral) < 1.5 &&
+      blk.ds >= 14 && blk.ds <= 26 && blk.aligned && blk.speed >= 20 &&
+      Math.abs(blk.rel || 0) < 0.22) {
+    const k = Math.abs(bendNow);
+    if (k > pc.startCurv && k < 0.028 && Math.abs(kAt(v.s + 24)) < k * 0.76 &&
+        Math.sign(bendNow) * kAt(v.s + 24) >= -0.001 &&
+        curveAhead(track, v.s + 28, 85).kMax <= pc.startCurv) {
+      const accel = P.engineAccel * Math.max(0, 1 - (u / P.vmax) ** 2);
+      let best = null;
+      for (const sd of [1, -1]) {
+        const x = blk.lateral + sd * (pc.offset + 0.4);
+        const shiftTime = 0.45 + Math.abs(x - v.lateral) / pc.rate;
+        const free = blk.ds - pc.sideLen - 1.6;
+        // Assume the leader doesn't accelerate and we can deliver all
+        // available power; reject if even this upper closing distance is
+        // unsafe before the wheels have cleared the other car's lane.
+        const closing = Math.max(0, u - blk.speed) * shiftTime + 0.5 * accel * shiftTime ** 2;
+        if (free <= closing) { fail(trace, 'shift-time'); continue; }
+        if (!exitOpen(x, blk)) { fail(trace, Math.abs(x) > limit ? 'corridor-width' : 'exit-blocked'); continue; }
+        const now = freeTarget(track, P, v, u, cfg, pace, x);
+        const ahead = freeTarget(track, P, { s:u * 0.65 + v.s }, u, cfg, pace, x);
+        if (now < u || ahead < blk.speed + 2) {
+          fail(trace, now < u ? 'anticipated-brake' : 'exit-gain');
+          continue;
+        }
+        const score = ahead - Math.abs(x - v.lateral) * 0.6;
+        if (!best || score > best.score) best = { x, score };
+      }
+      if (best) {
+        mode = 'stage'; modeTick = tick;
+        tactic = Object.freeze({ id: blk.id, lane: best.x, lookahead: true });
+        fail(trace, 'exit-prepared');
+      }
+    } else fail(trace, 'corner-exit-geometry');
+  }
   // 2) 추월 시작: 막힌 상태가 press 초 이어졌고, 직선·완만한 곳, 빈 줄이 있을 때만
+  const settledReturn = gates?.returnBeforeRetry === false && mode === 'back' && !wait && !tuck && !backup &&
+    v.surface === 'asphalt' && v.started && tick - modeTick >= (pc.backDelay + 0.2) * steps &&
+    Math.abs(v.lateral - lane) <= 0.24 && Math.abs(v.steer || 0) <= 0.18 &&
+    Math.abs(v.yaw || 0) < 0.12 && Math.abs(bendNow) < pc.startCurv * 0.8;
   if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && !spinning &&
-      (!trial || mode === 'line')) {
+      (!trial || mode === 'line' || settledReturn)) {
     // 추월을 끝낼 직선이 남았는지: 앞차 앞 done m 까지 가는 동안 달릴 거리(지금 다가가는 속도, 최소 passGain) + 제동 거리
     const run = blk ? passRun(blk) : 0;
     const decisionTime = (style?.press ?? pc.press) * (trial && style.late && v.lap >= 7 ? 0.8 : 1);
-    const bend = blk && blk.id !== retryTarget && press >= decisionTime * steps ? curveAhead(track, v.s, brakeLook + run) : null;
+    const enough = blk && blk.id !== retryTarget && press >= decisionTime * steps;
+    const bend = enough ? curveAhead(track, v.s, brakeLook + run) : null;
+    if (trace && blk) {
+      if (blk.id === retryTarget) fail(trace, 'same-target-retry');
+      else if (!enough) fail(trace, 'closing-window');
+      else if (bend.kMax > pc.startCurv) fail(trace, 'corner-entry');
+    }
     if (bend && bend.kMax <= pc.startCurv) {
       const { inside } = bend;
       let best = null;
       for (const sd of [1, -1]) {
         const x = blk.lateral + sd * pc.offset;
-        if (Math.abs(x) > limit || !laneFree(x, blk) ||
-            (style && (trial || press < pc.press * steps) && !exitOpen(x, blk))) continue;
+        if (Math.abs(x) > limit) { fail(trace, 'corridor-width'); continue; }
+        if (!laneFree(x, blk)) { fail(trace, 'side-occupied'); continue; }
+        if (settledReturn && sd * (v.lateral - blk.lateral) < -0.5) {
+          const shift = 0.5 + Math.abs(x - v.lateral) / pc.rate;
+          const availableDrive = P.engineAccel * Math.max(0, 1 - (u / P.vmax) ** 2);
+          const closing = Math.max(0, u - blk.speed) * shift + 0.5 * availableDrive * shift ** 2;
+          if (blk.ds - pc.sideLen - 1.6 < closing) { fail(trace, 'shift-time'); continue; }
+        }
+        const frontTime = gates?.strictCorridor === false && press >= pc.press * steps ? 1.3 : 1.6;
+        if (style && (trial || press < pc.press * steps) && !exitOpen(x, blk, frontTime)) {
+          if (trace) {
+            const rear = traffic.some(c => c.ds < 0 && Math.abs(c.lateral - x) < pc.laneWidth &&
+              c.speed > u && -c.space < (c.speed - u) * pc.dodgeRear);
+            fail(trace, rear ? 'rear-approach' : 'exit-blocked');
+          }
+          continue;
+        }
         // 덜 옮기는 쪽, 같으면 다음 굽은 곳 안쪽(1m 가산), 그래도 같으면 + 쪽
         const score = Math.abs(x - v.lateral) - (sd === inside ? 1 : 0);
         if (!best || score < best.score) best = { sd, score };
@@ -937,6 +1069,24 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
+  if (trace) {
+    trace.target = target ?? tactic?.id ?? trace.target;
+    trace.attempted = mode === 'pass' && !crawl && !dodge &&
+      (plan.mode !== 'pass' || plan.target !== target);
+    if (plan.mode === 'pass' && !plan.crawl && !plan.dodge && mode !== 'pass') {
+      const t = find(plan.target);
+      if (t && t.ds < -pc.done) fail(trace, 'completion');
+      else fail(trace, 'abort');
+    }
+    trace.hold = mode === 'back' ? 'lane-return' :
+      retryTarget && retryTarget === trace.target ? 'same-target-retry' : null;
+    trace.reason = trace.attempted ? 'attempt' : spinning ? 'spin' : mode === 'pass' ? 'already-passing' :
+      mode === 'defend' ? 'defending' : mode === 'stage' ? 'preparing' :
+      trace.hold ?? ['stationary-obstacle','corner-entry','rear-approach','side-occupied','corridor-width',
+        'exit-blocked','queue-head-not-slower','leader-not-slower','anticipated-brake','shift-time',
+        'insufficient-gain','unstable-approach','approach-speed','closing-window','exit-gain',
+        'corner-exit-geometry','corner-observation','low-speed','outside-range','no-lead'].find(x => trace.reasons.has(x)) ?? 'clear';
+  }
   return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge,
     ...(retryTarget ? { retryTarget, retryUntil } : {}),
     ...(trial && blk ? { frontSpeed: blk.speed, matchedTicks } : {}), tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
@@ -945,15 +1095,23 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
 //   peek: 경기가 넘겨 준 자기 차 상태(view.state)·앞차(lead)·주변 차(traffic)로 이번 조작을 정한다(상태는 바꾸지 않음).
 //   판단 기억은 입력 순번과 추월 상태(plan), 라인 복귀 비율(blend)이고, commit 때만 바꾼다 (경기가 입력 검사에 실패하면 그대로 남는다).
-export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1, pass = AI_PASS, style = null, aiPolicy = null, difficulty = 'normal' } = {}) {
+export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI_BASIC, pace = 1, pass = AI_PASS, style = null, aiPolicy = null, difficulty = 'normal', competitionArm = null, competitionGates = null, onAiDecision = null } = {}) {
   if (!(Number.isFinite(pace) && pace > 0.5 && pace < 1.5)) throw new Error(`AI 속도 계수 오류: ${pace}`);
   let behavior = typeof style === 'string' && Object.hasOwn(AI_STYLES, style) ? AI_STYLES[style] : null;
-  const trial = aiPolicy === 'competition-v1';
-  if (trial) {
+  const v1 = aiPolicy === 'competition-v1';
+  const arm = aiPolicy === COMPETITION_V2_POLICIES.B ? (Object.hasOwn(COMPETITION_V2_POLICIES, competitionArm) ? competitionArm : 'B') :
+    aiPolicy === COMPETITION_V2_POLICIES.C ? 'C' : aiPolicy === COMPETITION_V2_POLICIES.D ? 'D' : null;
+  if (v1) {
     const settings = competitionSettings(carId, difficulty, cfg, behavior || AI_STYLES.balanced);
     cfg = settings.cfg;
     behavior = settings.style;
+  } else if (arm) {
+    const settings = v2Settings(arm, carId, difficulty, cfg, behavior || AI_STYLES.balanced, competitionGates);
+    cfg = settings.cfg;
+    behavior = settings.style;
   }
+  const report = typeof onAiDecision === 'function' ? onAiDecision : null;
+  let nextDiagnostic = null;
   racingProfile(track, carParams, cfg, pace);
   // 주변이 비어도 급하게 레이싱 라인으로 꺾지 않는다. peek 반복은 기억을 바꾸지 않는다.
   let blend = 1, nextBlend = 1;
@@ -962,7 +1120,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
   const crawlCfg = Object.freeze({ ...cfg, lookBase: pass.crawlLook, lookPerSpeed: 0 });
   const driver = {
     type: 'ai',
-    ...(trial ? { policy: 'competition-v1' } : {}),
+    ...(v1 ? { policy: 'competition-v1' } : arm ? { policy: COMPETITION_V2_POLICIES[arm], competitionArm: arm } : {}),
     carId,
     pace,
     get plan() { return plan; },
@@ -970,7 +1128,12 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), P, cfg);
       nextBlend = 0;
-      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior) : plan;
+      const trace = report && { reasons: new Set(), target: null, opportunity: false, eligible: false };
+      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior, trace) : plan;
+      if (trace) nextDiagnostic = Object.freeze({ tick, carId, target: trace.target,
+        reason: trace.reason ?? 'no-lead', flags: Object.freeze([...trace.reasons]), mode: pending.mode,
+        opportunity: trace.opportunity, eligible: trace.eligible, hold: trace.hold ?? null,
+        attempted: !!trace.attempted, lane: pending.lane });
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
       let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, P, cfg, pass) : lead;
       if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), P, cfg);
@@ -1038,7 +1201,14 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       nextBlend = freedom;
       return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, P, state, cfg, pace, near, pending.lane, Infinity, freedom) });
     },
-    commit() { seq += 1; plan = pending; blend = nextBlend; },
+    commit() {
+      seq += 1; plan = pending; blend = nextBlend;
+      if (nextDiagnostic) {
+        const event = nextDiagnostic;
+        nextDiagnostic = null;
+        report(event);
+      }
+    },
     release() {},
   };
   driver.next = (view) => { const f = driver.peek(view); driver.commit(); return f; };
