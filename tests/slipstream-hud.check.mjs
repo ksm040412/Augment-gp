@@ -20,8 +20,8 @@ try{
     assert.equal(src.split(draw).length,2);
     const injection=`window.__wakeQa=(()=>{
       const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;};
-      let sampled=false,sampleDraw=false;
-      return {draw:()=>!sampled||sampleDraw, async attach(){
+      let sampled=false,firstPaint=false;
+      return {draw(){if(firstPaint||sampled)return false;firstPaint=true;return true;}, async attach(){
         stop();sampled=true;frameStepForTest=1000/60;
         const [{setDriver},{createAiDriver}]=await Promise.all([import('../sim/race.js'),import('../sim/ai.js')]);
         setDriver(drive.race,drive.carId,createAiDriver(drive.carId,drive.race.track,{pace:1}),{log:false});
@@ -41,8 +41,12 @@ try{
       '    if(!window.__wakeQa||window.__wakeQa.draw())scene.frame(dt,rearViewFrame(now));').replace(at,injection+at)});
   });
   const root='http://127.0.0.1:'+server.address().port+BASE;
-  await page.goto(root+'?view=3d&race=1&track=harbor-ring&round=3&diff=normal&seasonSeed=43921&launchSeed=59&slipstream=1',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__wakeQa&&__agp3d.snapshot().firstFrameMs!==null,null,{timeout:120000});
+  await page.goto(root+'?view=3d&race=1&track=harbor-ring&round=3&diff=normal&seasonSeed=43921&launchSeed=59&slipstream=1&dpr=1',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__wakeQa&&__agp3d.snapshot().firstFrameMs!==null||window.__agp3d?.snapshot?.().reason,null,{timeout:120000})
+    .catch(async error=>{console.error('Boot state:',await page.evaluate(()=>({hook:!!window.__wakeQa,s:window.__agp3d?.snapshot?.(),body:document.body.innerText.slice(0,500)})),errors);throw error;});
+  const boot=await page.evaluate(()=>__agp3d.snapshot());
+  assert.equal(boot.reason,null,boot.detail);
+  console.log('HUD: actual AG07 scene loaded, trial option admitted');
   await page.evaluate(()=>__wakeQa.attach());
   const overlay=page.locator('#race-augment-overlay');
   let active=false;
@@ -50,9 +54,11 @@ try{
     if(await overlay.isVisible()){
       await page.keyboard.press('Digit1');
       await overlay.locator('#confirm').click();
+      console.log('HUD: actual card equipped');
     }
     active=await page.evaluate(()=>__wakeQa.sample(1500));
   }
+  console.log('HUD: sampled committed ticks, active:',active);
   assert.equal(active,true,'found genuine positive relief during AG07 race');
   const cdp=await page.context().newCDPSession(page);
   for(const [width,height,inset] of [[667,320,45],[844,390,35],[1194,834,0],[1366,768,0]]){

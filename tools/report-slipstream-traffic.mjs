@@ -17,11 +17,13 @@ for(const file of names)for(const r of read(file)){
  const arm=r.arm==='A'?'A':'C'; assert.equal(r.policy,arm==='A'?'legacy':'competition-v3-hold');
  base.set(key(r.caseId,'natural',arm),{...r,arm,fixture:'natural',source:file});
 }
-for(const name of process.argv.slice(2))for(const r of read(name)){
- assert.ok(known.includes(r.caseId)&&fixtureOrder.includes(r.fixture));assert.equal(r.vehicleLaps,80);assert.equal(r.points,39);
+const sources=process.argv.slice(2),strict=sources.includes('--strict');
+for(const name of sources.filter(x=>x!=='--strict'))for(const r of read(name)){
+ assert.ok(known.includes(r.caseId)&&fixtureOrder.includes(r.fixture));assert.ok(['A','B','C','D'].includes(r.arm));assert.equal(r.slipstream,['B','D'].includes(r.arm)?.15:0);assert.equal(r.policy,['A','B'].includes(r.arm)?'legacy':'competition-v3-hold');assert.equal(r.playerPicks.length,r.fixture==='natural'?4:0);assert.equal(r.aiReceipts,r.fixture==='natural'?28:0);assert.equal(r.vehicleLaps,80);assert.equal(r.points,39);
  const k=key(r.caseId,r.fixture,r.arm);assert.ok(!rows.has(k),'duplicate '+k);rows.set(k,{...r,source:'new'});
  if(base.has(k)){const prev=base.get(k);match(prev,r);for(const m of ['ticks','standings','confirmed','rapid','attempts','trainSec','longestFollowSec','offRoadEntries','spins','stops','damageEvents','emergencyRepairs','playerPicks'])assert.deepEqual(prev[m],r[m],'OFF drift '+r.caseId+' '+m);}
 }
+if(strict){for(const c of ['harbor43921','meridian59371','aero90613'])for(const a of 'BD')assert.ok(rows.has(key(c,'natural',a)),c+' '+a);for(const a of 'CD')assert.ok(rows.has(key('aero328751','natural',a)));assert.ok(rows.has(key('meridian59371','natural','C')));for(const f of fixtureOrder.slice(1))for(const a of 'AB')assert.ok(rows.has(key('harbor43921',f,a)));}
 let reused=0, natural=[];
 for(const c of known){
  if(!['B','D'].some(a=>rows.has(key(c,'natural',a))))continue;
@@ -72,3 +74,22 @@ print('- 바람=양의 항력 감소 요청이 있는 시간, 실제 양의 효�
 print('- 대상 노출은 실제 양의 힘 AND 같은 유효한 선행차의 연속 틱이다. 그 차량을 노출 중 또는 종료 뒤 5초 안에 물리적으로 앞선 후 30틱 공식 확인된 경우를 최대 한 번 귀속한다(현재/마지막 동일 쌍 노출). 비율은 관측 연관이지 슬립스트림이 그 추월을 유발했다는 인과 추정이 아니다.');
 print('- 3대 연결은 뒤차와 그 바로 앞의 효과 대상이 동시에 각자의 앞차에서 양의 힘을 얻은 차량·초다. 상대속도는 대상이 실제 잡히고 양의 효과가 적용된 틱의 물리 속력 차(뒤−앞). 추월 유지 시간은 두 차량의 공식 순서를 다시 뒤집은 기록까지이며 그렇지 않으면 먼저 완주한 차 시점으로 우측 검열. 전체 순위 유지 시간/최종 순위 유지 약속이 아니다.');
 print('- 원자료는 SLIPSTREAM-RACES.jsonl(직접 실행) 및 AI-V2-A.jsonl, AI-V3-{A,A-controls,D,D-meridian,D-salt-aero,D-lumen-ridge}.jsonl(보관 OFF). 각 파일의 ticks·선택·정산·차량별 성능·사고·복구·표본 시간을 재확인할 수 있다. Node 벽시계에는 공용 실행환경의 다른 작업이 섞이므로 물리기기 FPS나 성능 합격으로 바꾸지 않았다.');
+print('');
+print('## 선별 결과와 재현');
+print('');
+for(const [before,after] of [['A','B'],['C','D']]){
+ const conditions=['harbor43921','meridian59371','aero90613'].filter(k=>rows.has(key(k,'natural',before))&&rows.has(key(k,'natural',after)));
+ if(!conditions.length)continue;
+ const bs=conditions.map(k=>rows.get(key(k,'natural',before))),as=conditions.map(k=>rows.get(key(k,'natural',after)));
+ print('- 고정 1차 '+conditions.length+'코스 '+before+'→'+after+' (단일 시드씩): 평균 줄주행 '+q(total(bs,'trainSec')/bs.length)+'→'+q(total(as,'trainSec')/as.length)+'초, 평균 최장 추종 '+q(total(bs,'longestFollowSec')/bs.length)+'→'+q(total(as,'longestFollowSec')/as.length)+'초. 빠른 재추월을 제외한 확정 추월 합 '+total(bs,'notQuicklyReversed')+'→'+total(as,'notQuicklyReversed')+', 5초 이내 역방향 합 '+total(bs,'rapid')+'→'+total(as,'rapid')+'.');
+}
+const mc=rows.get(key('meridian59371','natural','C')),md=rows.get(key('meridian59371','natural','D'));
+if(mc?.wake&&md?.wake)print('- 메리디언 특정 car-5→car-6 연속 추종: '+q(mc.focus56LongestSeconds)+'→'+q(md.focus56LongestSeconds)+'초. ON 최장 구간 중 car-5의 양의 효과(대상이 꼭 car-6이라는 의미는 아님)는 '+q(md.focus56BoostSec)+'초. 당시의 효과 상태를 경기 전체 최장 추종(쌍이 바뀔 수 있음)과 구분한다.');
+const ho=rows.get(key('aero328751','natural','C')),ht=rows.get(key('aero328751','natural','D'));
+if(ho&&ht)print('- 사전 지정 미사용 328751: v3-D 단일 확인 C→D의 줄주행 '+q(ho.trainSec)+'→'+q(ht.trainSec)+'초, 최장 추종 '+q(ho.longestFollowSec)+'→'+q(ht.longestFollowSec)+'초, 빠른 재추월 제외 '+ho.notQuicklyReversed+'→'+ht.notQuicklyReversed+'. 독립 시드 1개이지 전 코스 일반화 증거가 아니다.');
+for(const f of ['hunt','all','packhunt']){const x=rows.get(key('harbor43921',f,'A')),y=rows.get(key('harbor43921',f,'B'));if(!x||!y)continue;
+ const line=(r)=>r.completedByCar?Object.values(r.completedByCar).reduce((a,ss)=>a+(ss.find(e=>e.id==='hunting-season')?.activeTicks??0),0):r.completedSynergies.find(e=>e.id==='hunting-season')?.activeTicks??0;
+ print('- 하버 지정 '+f+': '+(f==='all'?'':('사냥의시간 실제 활성 합 '+line(x)+'→'+line(y)+' 차량·틱, '))+'5초 이내 재추월 '+x.rapid+'→'+y.rapid+', 차량 접촉 '+x.contacts+'→'+y.contacts+' (최대 충격 '+q(x.peakContactImpulse)+'→'+q(y.peakContactImpulse)+'), 스핀 '+x.spins+'→'+y.spins+', 파손 '+x.damageEvents+'→'+y.damageEvents+'.');}
+print('- 단계별로 S2만 실제 경기에 선별했다. 접촉 없음만으로 채택하지 않는다. 장기 추종·줄주행·빠르지 않은 추월·접촉이 함께 개선되는 근거가 없어 공식 채택 및 AI 변경(E)은 보류한다. 미실행 조건인 솔트·루멘·코퍼를 통과로 기록하지 않는다. 다음 단계는 양의 상대속도 확보 직후 추월 차선을 잡는 타이밍과 비교군의 실제 입력을 특정 상대별로 대조하는 것이다.');
+print('');
+print('재현: `node tools/slipstream-traffic.mjs B harbor43921 natural .15` (A/B/C/D, 쉼표로 코스·fixture 지정 가능). 표 재계산: `node tools/report-slipstream-traffic.mjs --strict SLIPSTREAM-RACES.jsonl`. 대상 노출 단계와 확정 추월 행은 실제 60Hz 관측이며 iOS 체감·프레임 성능이나 사람의 공격적인 추월 성공률을 뜻하지 않는다.');

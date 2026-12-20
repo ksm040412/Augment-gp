@@ -1,6 +1,7 @@
 // Software Chromium against the repository's Pages-subpath test server.
 // This is an admission and actual input smoke test, not a performance result.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
@@ -9,8 +10,17 @@ const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,arg
 try {
   const errors=[];
   async function makePage(){
-    const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-    p.on('pageerror',error=>errors.push(error.message));p.setDefaultTimeout(150000);
+    const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+    p.on('pageerror',error=>errors.push(error.message));p.setDefaultTimeout(120000);
+    // Software renderer: paint the first real world frame but avoid spamming
+    // a second GPU pass while we verify only admission/overlay/real inputs.
+    await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
+      const code=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
+      const line='    scene.frame(dt, rearViewFrame(now));';
+      assert.equal(code.split(line).length,2);
+      return route.fulfill({contentType:'text/javascript',body:code.replace(line,
+        '    if(!globalThis.__labPainted){scene.frame(dt,rearViewFrame(now));globalThis.__labPainted=true;}')});
+    });
     return p;
   }
   const hub=base+'ai-lab.html';
@@ -25,6 +35,7 @@ try {
     if(!await button.isVisible())await p.locator('details:not([open]) > summary').click();
     await p.getByRole('button',{name:label,exact:true}).click();
     await p.waitForURL(u=>u.searchParams.get('ai')===policy);
+    assert.equal(new URL(p.url()).searchParams.get('slipstream'),draft?'1':'0');
     await p.waitForFunction(()=>{const s=window.__agp3d?.snapshot?.();return s?.firstFrameMs!=null||s?.reason;},null,{timeout:160000});
     const st=await p.evaluate(()=>__agp3d.snapshot());
     assert.equal(st.reason,null,st.detail);assert.equal(st.drive.race.aiPolicy,policy);
@@ -50,8 +61,8 @@ try {
   console.log('Trial: actual 3D and seven versioned competing drivers loaded.');
   assert.deepEqual(trial,legacy,'race settings, actual grid, cards and signals match');
   const overlay=p.locator('#race-augment-overlay');
-  await overlay.locator('.card[data-card-id]').first().tap();
-  await overlay.locator('#confirm').tap();
+  await p.keyboard.press('Digit1');
+  await overlay.locator('#confirm').click();
   await overlay.waitFor({state:'hidden'});
   assert.equal(await p.evaluate(()=>__agp3d.snapshot().raceSelection.owned.length),1);
   assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('augment-gp.championship.'))),false);
@@ -66,7 +77,7 @@ try {
     await q.context().close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS: both real 3D races launch identically except for seven rival drivers; touch equips actual card; no season or lap key.');
+  console.log('PASS: both real 3D races launch identically except for seven rival drivers; keyboard choice equips actual card; no season or lap key.');
 } finally {
   await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));
 }
