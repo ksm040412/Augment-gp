@@ -7,13 +7,13 @@ import { resolveAg07AiPolicy } from '../js/ui/ag07-ai-route.js';
 test('review presets set seed, track and difficulty without submitting; review buttons opt in explicitly',async()=>{
   const html=readFileSync(new URL('../ai-lab.html',import.meta.url),'utf8');
   assert.match(html, /<form action="\.\/index.html" method="get">/);
-  assert.match(html, /name="seasonSeed"[^>]+value="43921"/);
+  assert.match(html, /name="seasonSeed"[^>]+value="30871"/);
   assert.doesNotMatch(html, /name="ai"[^>]*type="hidden"/);
   for(const policy of ['competition-v2','competition-v3-release','competition-v3-hold']){
     assert.ok(html.includes('name="ai" value="'+policy+'"'));
     assert.equal(resolveAg07AiPolicy(new URLSearchParams({ai:policy}),{ag07Ready:true}),policy);
   }
-  const values={circuit:'harbor-ring',difficulty:'normal','season-seed':'43921','launch-seed':'59',round:'3','comparison-preset':'harbor'};
+  const values={circuit:'glass-gate',difficulty:'normal','season-seed':'30871','launch-seed':'59',round:'3','comparison-preset':'glass'};
   const fields=Object.fromEntries(Object.entries(values).map(([id,value])=>[id,{
     value, options:[], handlers:new Map(),
     replaceChildren(...opts){this.options=opts;},

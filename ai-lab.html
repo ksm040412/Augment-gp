@@ -5,40 +5,34 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="같은 조건으로 기존 AI와 경쟁 AI를 비교하는 Augment GP 시험장">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./css/ag07-ai-lab.css?v=3">
-  <script type="module" src="./js/ui/ag07-ai-lab.js?v=4"></script>
+  <link rel="stylesheet" href="./css/ag07-ai-lab.css?v=4">
+  <script type="module" src="./js/ui/ag07-ai-lab.js?v=5"></script>
   <title>Augment GP · AI 비교 시험장</title>
 </head>
 <body>
   <main>
     <header>
       <p class="brand">AUGMENT GP <span>AG07</span></p>
-      <h1>슬립스트림 · AI 시험장</h1>
+      <h1>AI v4 · 추월 시험장</h1>
       <p>같은 시드에서 슬립스트림과 AI만 바꿔 추격·추월을 비교해 보세요.</p>
     </header>
     <form action="./index.html" method="get">
       <input type="hidden" name="view" value="3d">
       <input type="hidden" name="race" value="1">
       <div class="settings">
-        <label for="circuit">서킷<select id="circuit" name="track"><option value="harbor-ring">하버 링</option></select></label>
+        <label for="circuit">서킷<select id="circuit" name="track"><option value="glass-gate">글라스 게이트</option></select></label>
         <label for="difficulty">난이도<select id="difficulty" name="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
         <label for="camera">시점<select id="camera" name="cam"><option value="cockpit">콕핏</option><option value="tcam">T-Cam</option></select></label>
         <label for="round">진행 계수 기준 라운드<select id="round" name="round"><option value="1">1전</option><option value="2">2전</option><option value="3" selected>3~10전 수준</option></select></label>
-        <label for="season-seed">그리드·증강 시드<input id="season-seed" name="seasonSeed" type="number" min="0" max="4294967295" step="1" value="43921" required></label>
+        <label for="season-seed">그리드·증강 시드<input id="season-seed" name="seasonSeed" type="number" min="0" max="4294967295" step="1" value="30871" required></label>
         <label for="launch-seed">출발 시드<input id="launch-seed" name="launchSeed" type="number" min="0" max="4294967295" step="1" value="59" required></label>
-        <label for="drafting">슬립스트림<select id="drafting" name="slipstream"><option value="0">OFF</option><option value="1">ON · 시험 15%</option></select></label>
         <label for="trial-auto">자동 가속<select id="trial-auto" name="trialAuto"><option value="0">끔</option><option value="1">켬 · 첫 출발은 수동</option></select></label>
       </div>
-      <div class="actions">
-        <button name="ai" value="legacy">기존 AI로 달리기</button>
-        <button name="ai" value="competition-v3-hold">v3 라인 유지로 달리기</button>
-      </div>
-      <details>
-        <summary>다른 비교 모드와 검수 조건</summary>
         <label class="preset" for="comparison-preset">검수 조건
           <select id="comparison-preset">
             <option value="">직접 설정</option>
-            <option value="harbor" selected>하버 링 · 보통 · 43921</option>
+            <option value="glass" selected>글라스 게이트 · 보통 · 30871</option>
+            <option value="harbor">하버 링 · 보통 · 43921</option>
             <option value="meridian">메리디언 GP · 보통 · 59371</option>
             <option value="salt">솔트 런 · 어려움 · 81729</option>
             <option value="aero">에어로 필드 · 어려움 · 90613</option>
@@ -46,7 +40,17 @@
             <option value="copper">코퍼 웍스 · 보통 · 68143</option>
           </select>
         </label>
+      <div class="actions" aria-label="기본 비교">
+        <button name="ai" value="legacy" data-slipstream="0">기존 AI로 달리기</button>
+        <button name="ai" value="legacy" data-slipstream="1">기존 AI + 슬립스트림</button>
+        <button name="ai" value="competition-v4" data-slipstream="1">AI v4 + 슬립스트림</button>
+        <button name="ai" value="competition-v4" data-slipstream="0">AI v4 단독</button>
+      </div>
+      <details>
+        <summary>이전 AI v1~v3 비교</summary>
+        <label for="drafting">슬립스트림<select id="drafting" name="slipstream"><option value="0">OFF</option><option value="1">ON · 시험 15%</option></select></label>
         <div class="actions extra">
+          <button name="ai" value="competition-v3-hold">v3 라인 유지로 달리기</button>
           <button name="ai" value="competition-v2">v2 전술만</button>
           <button name="ai" value="competition-v3-release">v3 복귀 고착 해소</button>
           <button name="ai" value="competition-v1">경쟁 AI v1</button>

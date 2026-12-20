@@ -14,13 +14,13 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop } from '../sim/race-loop.js?v=slipstream-1';
+import { createRaceLoop } from '../sim/race-loop.js?v=slipstream-ai4';
 import { mountSlipstreamHud, resolveSlipstreamTrial, slipstreamTrialAuto } from './ag07-slipstream.js';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
-import { ag07AiTrialLabel, resolveAg07AiPolicy } from './ag07-ai-route.js?v=3';
+import { ag07AiTrialLabel, resolveAg07AiPolicy } from './ag07-ai-route.js?v=4';
 import * as ag07RaceOptions from './ag07-race-options.js?v=0.2.72';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';

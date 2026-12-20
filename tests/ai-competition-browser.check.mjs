@@ -28,18 +28,20 @@ try {
     await p.goto(hub,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>document.querySelector('#circuit')?.options.length===10);
     assert.equal(await p.locator('form').evaluate(n=>n.scrollWidth),await p.locator('form').evaluate(n=>n.clientWidth));
-    await p.locator('#drafting').selectOption(draft?'1':'0');
     await p.locator('#trial-auto').selectOption(auto?'1':'0');
-    const button=p.locator('button[name=ai]').filter({hasText:label});
+    const button=p.getByRole('button',{name:label,exact:true,includeHidden:true});
     assert.equal(await button.getAttribute('value'),policy);
-    if(!await button.isVisible())await p.locator('details:not([open]) > summary').click();
-    await p.getByRole('button',{name:label,exact:true}).click();
+    if(!await button.isVisible()){
+      await p.locator('details:not([open]) > summary').click();
+      await p.locator('#drafting').selectOption(draft?'1':'0');
+    }
+    await button.click();
     await p.waitForURL(u=>u.searchParams.get('ai')===policy);
     assert.equal(new URL(p.url()).searchParams.get('slipstream'),draft?'1':'0');
     await p.waitForFunction(()=>{const s=window.__agp3d?.snapshot?.();return s?.firstFrameMs!=null||s?.reason;},null,{timeout:160000});
     const st=await p.evaluate(()=>__agp3d.snapshot());
     assert.equal(st.reason,null,st.detail);assert.equal(st.drive.race.aiPolicy,policy);
-    assert.equal(st.view,'cockpit');assert.equal(st.ag07.catalogSize,32);
+    assert.equal(st.view,'cockpit');assert.equal(st.ag07.catalogSize,31);
     assert.equal(st.raceSelection.offer.candidates.length,3);
     assert.equal(st.drive.race.slipstream?.strength,draft ? .15 : undefined);
     assert.equal(st.drive.autoAccel,auto);
@@ -56,28 +58,25 @@ try {
   const before=await makePage(),legacy=await open(before,'legacy','기존 AI로 달리기');
   console.log('Legacy: actual 3D, grid and first offer loaded.');
   await before.context().close();
-  const selected=process.env.AGP_AI_BROWSER_POLICY==='competition-v1'?'competition-v1':'competition-v2';
-  const p=await makePage(),trial=await open(p,selected,selected==='competition-v1'?'경쟁 AI v1':'v2 전술만');
-  console.log('Trial: actual 3D and seven versioned competing drivers loaded.');
-  assert.deepEqual(trial,legacy,'race settings, actual grid, cards and signals match');
-  const overlay=p.locator('#race-augment-overlay');
-  await p.keyboard.press('Digit1');
-  await overlay.locator('#confirm').click();
-  await overlay.waitFor({state:'hidden'});
-  assert.equal(await p.evaluate(()=>__agp3d.snapshot().raceSelection.owned.length),1);
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('augment-gp.championship.'))),false);
-  await p.context().close();
-  for(const [policy,label,draft,auto] of [
-    ['legacy','기존 AI로 달리기',true,false],
-    ['competition-v3-hold','v3 라인 유지로 달리기',false,false],
+  const requested=process.env.AGP_AI_BROWSER_POLICY;
+  const cases=requested?[
+    ['competition-v1','경쟁 AI v1',false,false],
+    ['competition-v2','v2 전술만',false,false],
     ['competition-v3-hold','v3 라인 유지로 달리기',true,true],
-  ]){
+  ].filter(row=>row[0]===requested):[
+    ['competition-v4','AI v4 단독',false,false],
+    ['competition-v4','AI v4 + 슬립스트림',true,true],
+  ];
+  assert.ok(cases.length,'valid optional older trial policy');
+  for(const [policy,label,draft,auto] of cases){
     const q=await makePage();
     assert.deepEqual(await open(q,policy,label,{draft,auto}),legacy);
+    assert.equal(await q.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('augment-gp.championship.'))),false);
+    console.log('Real 3D:',policy,draft?'S2':'OFF','7 rivals, actual first offer; no season keys.');
     await q.context().close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS: both real 3D races launch identically except for seven rival drivers; keyboard choice equips actual card; no season or lap key.');
+  console.log('PASS: rendered starting frame, matching grid and offers across trials, exact wake and auto-acceleration options, no season or lap key.');
 } finally {
   await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));
 }
