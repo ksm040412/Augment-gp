@@ -158,3 +158,38 @@
 
 #view3d[data-ag07-start-grade] #view3d-lights{max-width:min(74vw,310px);white-space:normal;text-align:center}
 #view3d .ag07-start-call{font-variant-numeric:tabular-nums}
+
+/* Keep the existing pedal buttons and pointer targets; only add pedal art. */
+#view3d.ag06.ag07 #pads .right button::after {
+  inset:6px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  padding-bottom:7px;
+  background:var(--ag07-pedal) center calc(50% - 7px) / auto 63% no-repeat;
+  font-size:clamp(10px,1.33vw,12px);
+}
+#view3d.ag06.ag07 #pads button[data-control="brake"] {
+  --ag07-pedal:url("../art/ag07/ui/pedal-brake.svg");
+}
+#view3d.ag06.ag07 #pads button[data-control="throttle"] {
+  --ag07-pedal:url("../art/ag07/ui/pedal-accelerator.svg");
+}
+#view3d.ag06.ag07[data-ag06-auto="on"] #pads button[data-control="throttle"]::after {
+  content:"ACCEL · AUTO";
+  line-height:1;
+  white-space:nowrap;
+}
+
+/* Larger touch targets on roomy landscape tablets, never on compact phones.
+   Keep the existing outer safe-area anchor and reserve the extra center space. */
+@media (any-pointer:coarse) and (orientation:landscape) and (min-width:950px) and (min-height:600px) {
+  #view3d.ag06.ag07 {
+    --ag07-steer-w:120px;
+    --ag06-bottom-room:calc(100vw - var(--ag06-pad-l) - var(--ag06-pad-r) - var(--ag06-pad-w)*2 - var(--ag07-steer-w)*2 - 28px);
+  }
+  #view3d.ag06.ag07 #pads .left button {
+    width:var(--ag07-steer-w);
+    height:116px;
+  }
+}
