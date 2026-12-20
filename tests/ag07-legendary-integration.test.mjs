@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ag07CatalogRoute} from '../js/ui/ag07-catalog-route.js';
-import {ag07LegendaryPreset,ag07LegendaryTrial,ag07LegendaryOverrides,ag07StartReactionEnabled,carryAG07RaceOptions} from '../js/ui/ag07-race-options.js';
+import {ag07OfficialLegendaryPreset,ag07LegendaryPreset,ag07LegendaryTrial,ag07LegendaryOverrides,ag07StartReactionEnabled,carryAG07RaceOptions} from '../js/ui/ag07-race-options.js';
 import {ag07DamagePlan} from '../js/ui/ag07-repair-route.js';
 import {courseTrack,paramsFor,raceSetup} from '../tools/find-synergy-seeds.mjs';
 import {createRaceLoop} from '../js/sim/race-loop.js';
@@ -20,8 +20,8 @@ function launchRace({course=harbor,seasonSeed=10,query='',ag07Ready=true}={}){
  const track=courseTrack(course),params=paramsFor(course,seasonSeed);
  for(const [key,value] of new URLSearchParams(query))params.set(key,value);
  const flags=ag07CatalogRoute({params,track,course,ag07Ready,ag07Route:true});
- const preset=ag07LegendaryPreset(params,flags.catalog30);
- const mode=preset?'candidate':ag07LegendaryTrial(params,flags.catalog30),overrides=ag07LegendaryOverrides(params,mode);
+ const preset=ag07OfficialLegendaryPreset(params,flags.catalog30);
+ const mode=preset?'candidate':ag07LegendaryTrial(params,flags.catalog30),overrides=ag07LegendaryOverrides(params,mode,preset);
  const {grid,setup,launch,seed}=raceSetup(params);
  const d=createRaceLoop(track,{order:grid.order,lights:launch.lights,selectionSeed:seed,
    selectAugments:!flags.practice,selectOpponentAugments:!flags.practice,stage4:flags.stage4,catalog30:flags.catalog30,
@@ -38,7 +38,7 @@ function launchRace({course=harbor,seasonSeed=10,query='',ag07Ready=true}={}){
 const rules=(mode=null,overrides=null)=>[trialCard('L04',mode,overrides).effects[0],trialCard('L08',mode,overrides).effects[0]];
 const numbers=(...[l04,l08])=>[l04.stats.engineAccel,l04.stats.grip,l04.durationTicks,l08.stats.brakeDecel];
 
-test('one pinned URL, never activated by normal or old paths',()=>{
+test('explicit integrated and legacy cached entry retain their original route semantics',()=>{
  for(const q of ['legendary=integrated','legendary=integrated&l04=b&l08=15']){
   const p=new URLSearchParams(q);
   assert.equal(ag07LegendaryPreset(p,true),'integrated');
@@ -82,7 +82,7 @@ test('pinned values preserve official and earlier comparator definitions, and ex
 test('all 10 circuits admit integrated AI selection with default start, damage, recovery and evolution',()=>{
  assert.equal(Object.keys(IMPLEMENTED_SYNERGIES).length,14);
  for(const course of courses){
-  const {d,mode,overrides,preset,seed,damage,flags}=launchRace({course,query:'legendary=integrated'});
+  const {d,mode,overrides,preset,seed,damage,flags}=launchRace({course});
   assert.equal(seed,59);assert.equal(preset,'integrated');assert.equal(legendaryTrialOf(d.race),mode);
   assert.deepEqual(legendaryOverridesOf(d.race),overrides);
   assert.ok(d.race.launchReaction?.active);assert.ok(isExtendedEvolutionRace(d.race));assert.ok(flags.synergy);
@@ -94,7 +94,7 @@ test('all 10 circuits admit integrated AI selection with default start, damage, 
   assert.equal(eligible.length,course===harbor?32:31);assert.ok([...offer.candidates,...receipts.map(x=>x.cardId)].every(id=>eligible.includes(id)),course);
   assert.equal(d.confirmSelection({offerId:offer.id,cardId:offer.candidates[0]}).ok,true);
  }
- const {d}=launchRace();
+ const {d}=launchRace({query:'legendary=0'});
  assert.equal(legendaryTrialOf(d.race),null);assert.equal(legendaryOverridesOf(d.race),null);
  assert.ok(d.race.launchReaction?.active);assert.equal(readRepairMode(d.race),'both');
 });
@@ -102,7 +102,7 @@ test('all 10 circuits admit integrated AI selection with default start, damage, 
 test('natural Harbor seeds still offer the selected cards, without forcing a deck or re-rolling',()=>{
  for(const [seed,want] of [[10,['L12','L13']],[156,['L04']],[16,['L08']]]){
   for(const cardId of want){
-   const {d}=launchRace({seasonSeed:seed,query:'legendary=integrated'});
+   const {d}=launchRace({seasonSeed:seed});
    const offer=d.selection.snapshot().offer;
    assert.equal(offer.lap,1);
    assert.ok(offer.candidates.includes(cardId),[seed,cardId,offer.candidates].join('/'));
@@ -110,4 +110,30 @@ test('natural Harbor seeds still offer the selected cards, without forcing a dec
    assert.ok(d.selection.snapshot().owned.includes(cardId));assert.equal(d.selection.snapshot().remainingRerolls,4);
   }
  }
+});
+
+test('release defaults and comparisons are isolated, including links through the chooser',()=>{
+ for(const [query,expected] of [
+  ['', 'integrated'],['l04=b&l08=15','integrated'],['legendary=integrated&l04=b&l08=15','integrated'],
+  ['legendary=0',null],['legendary=reference',null],['legendary=balance',null],['legendary=candidate',null],
+  ['legendary=typo',null],['legendary=integrated&legendary=0',null],
+ ]){
+  const p=new URLSearchParams(query);
+  assert.equal(ag07OfficialLegendaryPreset(p,true),expected,query);
+  assert.equal(ag07OfficialLegendaryPreset(p,false),null,query);
+  const a=new URLSearchParams();carryAG07RaceOptions(p,a);
+  assert.equal(ag07OfficialLegendaryPreset(a,true),expected,query);
+ }
+ assert.equal(String((()=>{const a=new URLSearchParams();carryAG07RaceOptions(new URLSearchParams('legendary=0'),a);return a;})()),'legendary=0');
+ for(const [query,expect] of [
+  ['', [4000,-800,600,-1700]],['legendary=0',[3500,-800,600,-2000]],
+  ['legendary=candidate',[3500,-800,720,-1500]],['legendary=candidate&l04=b&l08=20',[3500,-800,720,-2000]],
+  ['legendary=integrated&l04=b&l08=15',[4000,-800,600,-1700]],
+ ]){
+  const {mode,overrides}=launchRace({query});
+  assert.deepEqual(numbers(...rules(mode,overrides)),expect,query);
+ }
+ assert.equal(launchRace({query:'catalog=20'}).mode,null);
+ assert.equal(launchRace({query:'stage4=0'}).mode,null);
+ assert.equal(launchRace({ag07Ready:false}).mode,null);
 });

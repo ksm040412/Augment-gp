@@ -205,7 +205,7 @@ for (const file of ['js/render/3d/test-scene.js', 'vendor/three/three.module.js'
 
 // ===== 5b. 첫 3D 파일(view3d.js) 자체를 못 받음 → boot.js 안내 (Codex 3D-0 검토 P1)
 {
-  const route = { match: '**/js/ui/view3d.js', handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
+  const route = { match: /\/js\/ui\/view3d\.js(?:\?.*)?$/, handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
   const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
   await page.waitForSelector('.boot-error', { timeout: 8000 });
   const text = await page.textContent('.boot-error');

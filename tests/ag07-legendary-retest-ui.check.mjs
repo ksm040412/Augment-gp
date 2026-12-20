@@ -11,7 +11,7 @@ try{
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1});
  page.setDefaultTimeout(210000);page.setDefaultNavigationTimeout(150000);
  const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('Page error',error.message);});
- await page.route('**/js/ui/view3d.js',route=>{
+ await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
   const src=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
   const at="  if (document.hidden) st.status = 'hidden';",draw='    scene.frame(dt, rearViewFrame(now));';
   assert.equal(src.split(at).length,2);assert.equal(src.split(draw).length,2);

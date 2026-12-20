@@ -150,7 +150,7 @@ async function installHarness(p){
       setDriver(drive.race,'car-0',createAiDriver('car-0',drive.race.track),{log:false});
     };
   });
-  await p.route(base+'js/ui/view3d.js',async route=>{
+  await p.route(url=>url.href.startsWith(base)&&url.pathname.endsWith('/js/ui/view3d.js'),async route=>{
     const response=await route.fetch();
     const source=await response.text();
     const needle='  let drive = null;';

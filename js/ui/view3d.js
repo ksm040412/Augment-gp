@@ -19,7 +19,7 @@ import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
-import * as ag07RaceOptions from './ag07-race-options.js';
+import * as ag07RaceOptions from './ag07-race-options.js?v=0.2.72';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
@@ -989,7 +989,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
-    if(RACE)legendaryPreset=ag07RaceOptions.ag07LegendaryPreset?.(PARAMS,catalog30Active)??null;
+    if(RACE)legendaryPreset=(ag07RaceOptions.ag07OfficialLegendaryPreset??ag07RaceOptions.ag07LegendaryPreset)?.(PARAMS,catalog30Active)??null;
     if(RACE&&augmentRuntime.legendaryTrialOf)
       legendaryTrial=legendaryPreset?'candidate':(ag07RaceOptions.ag07LegendaryTrial?.(PARAMS,catalog30Active)??null);
     if(legendaryTrial){
@@ -1003,7 +1003,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
     if(legendaryTrial&&augmentRuntime.legendaryOverridesOf&&legendaryPicker?.legendaryRetestPickerVersion===1&&
         ag06Api?.readAG06Owned?.legendaryRetestVersion===1)
-      legendaryOverrides=ag07RaceOptions.ag07LegendaryOverrides?.(PARAMS,legendaryTrial)??null;
+      legendaryOverrides=ag07RaceOptions.ag07LegendaryOverrides?.(PARAMS,legendaryTrial,legendaryPreset)??null;
     extendedEvolution=evolutionActive&&(catalog.extendedEvolution??(evolutionOption==='extended'));
     if(RACE&&catalog30Active&&(catalog.synergy??(synergyOption==='1'))){
       try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
@@ -1012,7 +1012,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Do not start a retest under a partial bundle with stale magnitudes.
       if(legendaryOverrides&&synergyApi?.legendaryRetestSynergyVersion!==1)legendaryOverrides=null;
     }
-    // Never silently substitute the old B/−15 candidate on an integrated link.
+    // Never silently substitute the old B/−15 candidate for integrated rules.
     if(legendaryPreset&&(!legendaryTrial||!legendaryOverrides)){
       legendaryTrial=null;legendaryOverrides=null;legendaryPreset=null;
     }

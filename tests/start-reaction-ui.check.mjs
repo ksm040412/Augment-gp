@@ -15,7 +15,7 @@ try{
  const at="  if (document.hidden) st.status = 'hidden';",draw='    scene.frame(dt, rearViewFrame(now));';
  assert.equal(source.split(at).length,2);
  assert.equal(source.split(draw).length,2);
- await page.route('**/js/ui/view3d.js',route=>route.fulfill({contentType:'application/javascript',body:source.replace(draw,'    if(!window.__startQa?.sample)scene.frame(dt, rearViewFrame(now));').replace(at,`
+ await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>route.fulfill({contentType:'application/javascript',body:source.replace(draw,'    if(!window.__startQa?.sample)scene.frame(dt, rearViewFrame(now));').replace(at,`
   window.__startQa={
     sample:true,
     run(n){

@@ -18,10 +18,17 @@ export function ag07StartReactionEnabled(params,{ag07Ready=false,catalog30=false
 const LEGENDARY_TRIAL_MODES=new Set(['balance','candidate','reference']);
 const INTEGRATED_FACTORS=Object.freeze({l04:'c',l08:'17'});
 
-// Only the review link opts in. Do not reinterpret older comparison URLs.
+// This compatibility export remains opt-in for cached older entry modules.
 export function ag07LegendaryPreset(params,catalog30){
   const values=params.getAll('legendary');
   return catalog30&&values.length===1&&values[0]==='integrated'?'integrated':null;
+}
+
+// New entry modules opt into the release default. An explicit value (including
+// 0, older comparisons, and malformed/duplicate options) never enables it.
+export function ag07OfficialLegendaryPreset(params,catalog30){
+  if(!catalog30)return null;
+  return !params.has('legendary')?'integrated':ag07LegendaryPreset(params,catalog30);
 }
 
 // Legacy trial resolver is intentionally separate. A cached older view must
@@ -33,9 +40,9 @@ export function ag07LegendaryTrial(params,catalog30){
 
 // Factor controls are meaningful only in the common 32/31-card experiment.
 const LEGENDARY_FACTORS={l04:new Set(['a','b','c']),l08:new Set(['20','17','15'])};
-export function ag07LegendaryOverrides(params,mode){
+export function ag07LegendaryOverrides(params,mode,preset=null){
   if(mode!=='candidate')return null;
-  if(ag07LegendaryPreset(params,true))return INTEGRATED_FACTORS;
+  if(preset==='integrated'||ag07LegendaryPreset(params,true))return INTEGRATED_FACTORS;
   const choices={};
   for(const [key,valid] of Object.entries(LEGENDARY_FACTORS)){
     const values=params.getAll(key);
@@ -54,5 +61,6 @@ export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
   const legendary=ag07LegendaryTrial(source,!comparison);
   const preset=ag07LegendaryPreset(source,!comparison);
   if(preset||legendary)dest.set('legendary',preset??legendary);
+  else if(!comparison&&source.has('legendary'))dest.set('legendary','0');
   if(!preset)for(const [key,value] of Object.entries(ag07LegendaryOverrides(source,legendary)??{}))dest.set(key,value);
 }

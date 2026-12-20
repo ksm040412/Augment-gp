@@ -18,7 +18,7 @@ try{
   let requests=0;page.on('response',r=>{if(++requests%40===0||r.status()>=400)console.log('Loaded resources',requests,r.status(),r.url().split('/').pop());});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(120000);page.setDefaultNavigationTimeout(120000);
   const shot=async name=>{if(output)await page.screenshot({path:output+'/'+name+'.png',timeout:90000});};
-  await page.route('**/js/ui/view3d.js',route=>{
+  await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
    const src=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
    const at="  if (document.hidden) st.status = 'hidden';",draw='    scene.frame(dt, rearViewFrame(now));';
    assert.equal(src.split(at).length,2);assert.equal(src.split(draw).length,2);

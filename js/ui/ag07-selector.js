@@ -1,7 +1,7 @@
 import { AG07_COURSES } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
 import { ag07CatalogRoute } from './ag07-catalog-route.js';
-import * as raceOptions from './ag07-race-options.js';
+import * as raceOptions from './ag07-race-options.js?v=0.2.72';
 import { carryRepairTrial } from './ag07-repair-route.js';
 import { buildTrack } from '../sim/track.js';
 
@@ -35,17 +35,17 @@ function updateLinks(){
   const comparison=menuOptions('catalog')==='comparison';
   const evolutionOff=params.get('evolution')==='0';
   const features=raceOptions.ag07FeatureRoute(params,!comparison);
-  const preset=raceOptions.ag07LegendaryPreset?.(params,!comparison);
+  const preset=(raceOptions.ag07OfficialLegendaryPreset??raceOptions.ag07LegendaryPreset)?.(params,!comparison);
   const legendary=preset?'candidate':raceOptions.ag07LegendaryTrial?.(params,!comparison);
   const newCards=legendary==='candidate'||legendary==='reference';
-  const factors=raceOptions.ag07LegendaryOverrides?.(params,legendary);
+  const factors=raceOptions.ag07LegendaryOverrides?.(params,legendary,preset);
   const factorLabels=[factors?.l04&&'한계 돌파 '+factors.l04.toUpperCase()+'안',factors?.l08&&'등가교환 제동 −'+factors.l08+'%'].filter(Boolean);
   catalogNote.textContent=(comparison
     ?'기존 비교: 하버 링은 증강 20종, 다른 9개 서킷은 증강 없는 연습입니다.'
-    :newCards?(preset?'전설 통합 후보: ':'전설 시험: ')+'하버 링 32종, 파워 뱅크를 제외한 다른 9개 서킷 31종.':legendary?'전설 수치만 비교: 하버 링 30종, 다른 9개 서킷 29종.':'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
+    :newCards?(preset?'정규 전설 개편: ':'전설 시험: ')+'하버 링 32종, 파워 뱅크를 제외한 다른 9개 서킷 31종.':legendary?'전설 수치만 비교: 하버 링 30종, 다른 9개 서킷 29종.':'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
     +(comparison?'':evolutionOff?' 진화 끔 · 비교 주행.':features.extendedEvolution?' 확장 진화 적용: 코스별 조건을 카드에서 확인하세요.':' 기존 진화 5종만 사용합니다.')
     +(comparison?'':features.synergy?' 시너지가 켜져 있습니다.':' 시너지 끔 · 비교 주행.')
-    +(factorLabels.length?' 수치 비교: '+factorLabels.join(' · ')+'.':'')
+    +(factorLabels.length?(preset?' 적용 수치: ':' 수치 비교: ')+factorLabels.join(' · ')+'.':'')
     +(params.get('start')==='1'?' 스타트 반응 시험 중.':'')+' 시즌 점수에는 연결되지 않습니다.';
   for(const {a,c,t,availability} of links){
     const q=new URLSearchParams({view:'3d',race:'1',art:'ag07',track:c.id});

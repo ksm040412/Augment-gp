@@ -44,7 +44,7 @@ function showLoadError(what, err, { to2d = false } = {}) {
 }
 
 if (VIEW === '3d') {
-  import('./ui/view3d.js')
+  import('./ui/view3d.js?v=0.2.72')
     .then((m) => m.startView3d({ backTo2d: backTo2dHref() }))
     .catch((e) => showLoadError('3D 시험 화면', e, { to2d: true }));
 } else {

@@ -44,7 +44,7 @@ try{
   for(const view of ['tcam','cockpit']){
     const page=await browser.newPage({viewport:{width:844,height:390}}), errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/js/ui/view3d.js',async route=>{
+    await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
       const response=await route.fetch(),source=await response.text(),marker='    ({ lerpPose }';
       assert.ok(source.includes(marker));
       await route.fulfill({response,body:stage2TrackOnly(source).replace(marker,'    drive.playInputs([]); window.__contactReplayDrive=()=>drive;\n'+marker)});
