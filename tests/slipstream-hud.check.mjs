@@ -35,7 +35,11 @@ try{
       }, paint(view){
         stop();scene.setView(view);labelViews();updateDash();
         scene.frame(0,rearViewFrame(performance.now()));
-      }};
+      }, beginCapture(){
+        stop();
+        const paint=now=>{scene.frame(0,rearViewFrame(now));raf=requestAnimationFrame(paint);};
+        raf=requestAnimationFrame(paint);
+      }, endCapture:stop};
     })();`;
     return route.fulfill({contentType:'text/javascript',body:src.replace(draw,
       '    if(!window.__wakeQa||window.__wakeQa.draw())scene.frame(dt,rearViewFrame(now));').replace(at,injection+at)});
@@ -80,7 +84,13 @@ try{
       assert.equal(state.shown,true);assert.equal(state.inside,true);assert.equal(state.viewport,true);
       assert.deepEqual(state.overlap,[]);assert.ok(state.wake.deltaAccel>0);
       assert.equal(state.value,Math.round(state.wake.level*100));
-      if(out&&width===844)await page.screenshot({path:out+'/'+view+'.png'});
+      console.log('HUD viewport verified:',width,height,view,'gauge',state.value);
+      if(out&&width===844){
+        await page.evaluate(()=>__wakeQa.beginCapture());
+        try{await page.screenshot({path:out+'/'+view+'.png',timeout:25000});}
+        catch(error){console.warn('Optional screenshot was not captured:',String(error.message??error));}
+        finally{await page.evaluate(()=>__wakeQa.endCapture());}
+      }
     }
   }
   assert.deepEqual(errors,[]);
