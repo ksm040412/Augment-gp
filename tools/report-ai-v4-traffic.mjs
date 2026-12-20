@@ -42,15 +42,17 @@ print('A 공식 AI/OFF, B 공식/S2, C v3-D/OFF, D v3-D/S2, E v4/S2, F v4/OFF. S
 print('');
 print('## 실제 10랩 자연 경기');
 print('');
-line('코스/시드','군','줄주행/최장 추종 s','시도/클리어','공식/빠른/비빠른','동일 쌍 재등장','순서 유지 평균 s¹','AI 평균/베스트 비행랩 s','접촉/최대 충격','스핀/정차/파손','원자료');
-line('---','---','---:','---:','---:','---:','---:','---:','---:','---:','---');
+line('코스/시드','군','줄주행/최장 추종 s','시도/클리어','공식/빠른/비빠른','동일 쌍 재등장','순서 유지 평균 s¹','AI 평균/베스트 비행랩 s','접촉/최대 충격','스핀/정차/파손','Node 틱 p50/p95 ms²','원자료');
+line('---','---','---:','---:','---:','---:','---:','---:','---:','---:','---:','---');
 const natural=[];
 for(const c of tracks)for(const a of Object.keys(arms)){
  const r=get(c,'natural',a);assert.ok(r,c+'/'+a);natural.push(r);
- line(c,a,n(r.trainSec,3)+' / '+n(r.longestFollowSec,3),r.attempts+' / '+r.cleared,[r.confirmed,r.rapid,r.notQuicklyReversed].join(' / '),r.repeatedPairPasses,n(r.officialLeadHold?.meanSec),n(r.meanRivalFlyingLap,3)+' / '+n(r.bestRivalLap,3),r.contacts+' / '+n(r.peakContactImpulse,3),[r.spins,r.stops,r.damageEvents].join(' / '),r.source);
+ line(c,a,n(r.trainSec,3)+' / '+n(r.longestFollowSec,3),r.attempts+' / '+r.cleared,[r.confirmed,r.rapid,r.notQuicklyReversed].join(' / '),r.repeatedPairPasses,n(r.officialLeadHold?.meanSec),n(r.meanRivalFlyingLap,3)+' / '+n(r.bestRivalLap,3),r.contacts+' / '+n(r.peakContactImpulse,3),[r.spins,r.stops,r.damageEvents].join(' / '),n(r.nodeStepMsP50,3)+' / '+n(r.nodeStepMsP95,3),r.source);
 }
 print('');
 print('¹ 공식 추월 후 두 차의 순서가 다시 뒤집어지거나 먼저 완주한 시점까지의 시간(우측 검열 포함). 선두 유지 시간 또는 전체 순위 유지 시간이 아니다. 기존 원자료에 없는 값은 —. 시도/클리어는 플래너가 pass에 진입/7m 앞선 경우이며, 공식 추월은 경기 판정에서 별도로 얻었다. 빠른=같은 두 차량 반대 방향 300틱 이내. 효과 구간 수를 추월 기회 수로 세지 않는다.');
+print('');
+print('² Node 물리 16틱마다 한 틱의 벽시계 표본. 후방 카메라나 그래픽 렌더링을 포함하지 않으며 CPU 공유/병렬 부하가 서로 다르다. 과거와 현재의 p95 차이를 AI 알고리즘 CPU 비용 또는 iOS FPS 차이로 단정하지 않는다.');
 print('');
 print('## 1차 관문: 3개 조건의 동등 가중 평균');
 print('');
@@ -66,14 +68,30 @@ for(const a of ['B','D','E','F']){
  print('- '+a+' 대 A, 최악 코스: 줄주행 '+worst('train').c+' '+n(worst('train').train)+'초, 최장 추종 '+worst('follow').c+' '+n(worst('follow').follow)+'초, 비빠른 추월 '+worst('stable').c+' '+worst('stable').stable+'회(모두 후보−A).');
 }
 print('');
+print('절대 초 평균의 비율은 오래 걸린 글라스에 민감하다. 세 코스별 A 대비 변화율을 같은 비중으로 다시 평균한 값은 E 줄주행 '+n(tracks.reduce((z,c)=>z+100*(get(c,'natural','E').trainSec/get(c,'natural','A').trainSec-1),0)/3,1)+'%, 최장 추종 '+n(tracks.reduce((z,c)=>z+100*(get(c,'natural','E').longestFollowSec/get(c,'natural','A').longestFollowSec-1),0)/3,1)+'%다. 각 코스 한 시드이므로 신뢰구간이나 일반화 근거가 아니다.');
+print('');
+print('## 기류를 실제 추월에 썼는가');
+print('');
+line('코스','군','양의 추가 가속 차량·s','pass와 양의 추가 가속의 교집합 차량·s','연관된 공식 추월/분절된 효과 구간','선제 1대 추월 채택 틱³','최장 추종 쌍');
+line('---','---','---:','---:','---:','---:','---');
+for(const c of tracks)for(const a of ['B','D','E','F']){
+ const r=get(c,'natural',a),w=r.wake;
+ line(c,a,n(w?.appliedCarSec,2),n(r.actualWakePassCarSec,2),w?.positiveEpisodes?w.linkedPassEpisodes+' / '+w.positiveEpisodes:'—',r.predictiveCounterVersion===1&&'EF'.includes(a)?r.predictiveSingle:'—',r.longestPair?r.longestPair.car+' → '+r.longestPair.front:'—');
+}
+print('');
+print('³ 실제 드라이버가 채택한 predictive-single 플래그가 관측된 틱이다. 기록하지 않은 플래그를 0으로 표시하지 않았다. 효과 분절은 물리 추가 가속이 양수인 동일 대상 연속 틱이며 각각 독립 추월 기회가 아니다. 연관된 추월은 같은 선행차에 대해 효과 중·종료 후 5초 이내 물리 순서가 바뀌고 공식 확정된 경우다. 실제 추월 원인이 슬립스트림이었다는 인과 증거가 아니다.');
+print('');
 print('## 하버 43921 L02 보유 대수: 슬립스트림 OFF → ON');
 print('');
 print('번호는 그리드가 아닌 차량 고유 ID. 지정 장착은 나머지 카드를 받지 않고 유효한 랩에 실제 장착 함수를 사용한다. 비교 시 한 차량의 효과·코드·그리드·시드를 변경하지 않았다. 사냥의시간은 1/3/5랩 L02/R02/R01 장착이며 L02 단독 효과와 합산하지 않는다. 전원 보유는 스트레스 조건이지 자연 분포가 아니다.');
 print('');
-line('보유','OFF→ON','줄주행 s','최장 추종 s','공식/빠른/비빠른','순서 유지 평균 s','접촉/반복/최대 충격','스핀/파손','보유차 완주 시간 변화 s²');
+line('보유','OFF→ON','줄주행 s','최장 추종 s','공식/빠른/비빠른','순서 유지 평균 s','접촉/반복/최대 충격','스핀/파손','보유차 완주 시간 변화 s⁴');
 line('---','---','---:','---:','---:','---:','---:','---:','---');
 for(const [i,f] of fixtures.entries())for(const [off,on] of [['A','B'],['F','E']]){
- const b=get('harbor43921',f,off),x=get('harbor43921',f,on);if(!b||!x)continue;
+ const b=get('harbor43921',f,off),x=get('harbor43921',f,on);
+ if(off==='A')assert.ok(b&&x,'missing required L02 pair '+f);
+ else assert.equal(Boolean(b),Boolean(x),'unpaired v4 L02 '+f);
+ if(!b)continue;
  const ids=b.grants.filter(g=>g.id==='L02').map(g=>g.car).sort();
  const delta=ids.map(id=>{const base=b.standings.find(s=>s.id===id),r=x.standings.find(s=>s.id===id);return id.replace('car-','')+':'+n(r.elapsed-base.elapsed,3);}).join(' ');
  const fx=(r)=>[r.confirmed,r.rapid,r.notQuicklyReversed].join('/');
@@ -82,7 +100,16 @@ for(const [i,f] of fixtures.entries())for(const [off,on] of [['A','B'],['F','E']
  line(pretty[i],off+'→'+on,attr('trainSec'),attr('longestFollowSec'),fx(b)+'→'+fx(x),n(b.officialLeadHold?.meanSec)+'→'+n(x.officialLeadHold?.meanSec),contact(b)+'→'+contact(x),[b.spins,b.damageEvents].join('/')+'→'+[x.spins,x.damageEvents].join('/'),delta||'—');
 }
 print('');
-print('² 부호는 ON−OFF(초), 음수면 빠름. 평균 랩(첫 랩 포함), 비행랩, 실제 최고 속력, 시도·클리어·확정추월·검열된 순서 유지, 접촉 세기, 스핀과 파손을 신규 원자료의 carMetrics, wake.perCar, standings에서 차량별로 분리했다. 역사 자료에 없는 차량별 지표는 재구성하지 않는다.');
+print('⁴ 부호는 ON−OFF(초), 음수면 빠름. 평균 랩(첫 랩 포함), 비행랩, 실제 최고 속력, 시도·클리어·확정추월·검열된 순서 유지, 접촉 세기, 스핀과 파손을 신규 원자료의 carMetrics, wake.perCar, standings에서 차량별로 분리했다. 역사 자료에 없는 차량별 지표는 재구성하지 않는다.');
+print('');
+print('## 결론 및 정지 기준');
+print('');
+const ba=totals.A;
+const stable=a=>natural.filter(r=>r.arm===a).reduce((z,r)=>z+r.notQuicklyReversed,0);
+const trialGate=a=>totals[a].train<=ba.train*.85&&totals[a].follow<=ba.follow*.80&&stable(a)>=stable('A');
+if(['B','E','F'].some(trialGate))print('대표 조건의 수치상 관문을 넘긴 후보가 있다. 최악 코스와 안전·유지 시간까지 별도 검수하기 전 채택하지 않는다.');
+else print('대표 3경기에서 B·E·F 모두 줄주행 −15%, 최장 추종 −20%, 비빠른 추월 유지의 세 요청 지표를 동시에 충족하지 못했다. 추천 ① 기존 AI + 슬립스트림 OFF. v4와 슬립스트림은 단일 경기 비교용으로만 남기고 지역별 예외, 수치 보정, v5, 전체 코스 확대를 진행하지 않는다.');
+print('글라스에서 C/F와 D/E는 8대 공식 순위·시간, 줄주행, 최장 추종, 시도/클리어, 공식·빠른 추월이 한 쌍씩 같았다. 즉 이 구간의 안전한 추월 기회를 만들어 내지 못했다. 하버의 E는 A보다 줄주행과 최장 추종이 짧았지만 비빠른 추월 수가 감소했다. 지정 보유 비교는 L02 단일 카드 수치나 슬립스트림 중첩 수치 조정의 승인 근거가 아니다.');
 print('');
 print('## 재현 및 한계');
 print('');
