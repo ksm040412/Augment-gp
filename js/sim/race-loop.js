@@ -29,7 +29,8 @@ const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.
 export const legendaryRetestLoopVersion=1;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, aiPolicy = 'legacy', aiDifficulty = 'normal' } = {}) {
+  if(aiPolicy!=='legacy'&&aiPolicy!=='competition-v1')throw new RangeError('Unknown AI policy version');
   if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
@@ -49,7 +50,12 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });
-  for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1, style: styles?.[c.id] ?? null }), { log: false });
+  for (const c of race.cars) if (!c.isPlayer) {
+    const config={pace:paces[c.id]??1,style:styles?.[c.id]??null};
+    const driver=createAiDriver(c.id,track,aiPolicy==='legacy'?config:{...config,aiPolicy,difficulty:aiDifficulty});
+    if(aiPolicy!=='legacy'&&driver.policy!==aiPolicy)throw new Error('AI trial module does not match the requested policy');
+    setDriver(race,c.id,driver,{log:false});
+  }
   const start=startReaction && hz===60 && race.lights ? createStartReaction(race.cars,goTickOf(race.lights),startReaction.seed,startReaction.difficulty,styles,startReaction.ranges,startReaction.gridOrder) : null;
   if(start)race.launchReaction=start;
   let inputClock=null;
@@ -116,7 +122,11 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; q.prevRoll = q.curRoll; } };
 
   const api={
+    aiPolicy,
     enableLapCheckpoints(opts={}){
+      // Championship v1 replays the original AI. A standalone trial has no
+      // claim on that save protocol, even if a caller bypasses the URL gate.
+      if(aiPolicy!=='legacy')throw new Error('Trial AI cannot use championship lap checkpoints');
       if(checkpoint||race.tick!==0||!selection||!selectOpponentAugments||hz!==60)throw new Error('랩 체크포인트 시작 경계 오류');
       const settings={track:track.id??track.name,length:track.length,carId,paces,styles,hz,seed:race.seed,selectionSeed,
         grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,

@@ -14,11 +14,12 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop } from '../sim/race-loop.js?v=checkpoint-1';
+import { createRaceLoop } from '../sim/race-loop.js?v=ai-competition-1';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
+import { resolveAg07AiPolicy } from './ag07-ai-route.js';
 import * as ag07RaceOptions from './ag07-race-options.js?v=0.2.72';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
@@ -300,8 +301,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function raceSnapshot() {
     const r = drive.raceInfo();
     const drawn = scene && scene.stats ? scene.stats().rivals : null;
-    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
-      cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
+    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, aiPolicy:drive.aiPolicy??'legacy', paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
+      cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, ...(c.driver.policy?{aiPolicy:c.driver.policy}:{}), x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
         ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], yaw: c.session.car.yaw || 0, spinning: c.spin.active, spins: c.spin.count })),
       // 2-3a 접촉 기록 요약 (읽기만): 시작 횟수·최근 기록 10개
@@ -412,7 +413,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       `렌더링: ${s.bufferW ? `${s.bufferW}×${s.bufferH} px` : '미확인'} · DPR ${s.dpr ?? '미확인'} (기기 ${window.devicePixelRatio || 1}, 상한 ${MAX_DPR})`,
       `그리기 호출: ${s.calls ?? '미확인'} · 삼각형: ${s.triangles ?? '미확인'}`,
       ...(DRIVE && (MOCK_COUNT > 1 || perfRec || RACE) ? [`성능 시험: 차 ${RACE ? `${1 + (s.rivals ? s.rivals.count : 0)}대 (실제 AI ${s.rivals ? s.rivals.count : 0}대)` : `${s.mock ? s.mock.count + 1 : 1}대${MOCK_COUNT > 1 ? ' (모형 포함, 그림만)' : ''}`} · 해상도 상한 ${MAX_DPR}${MOCK_IGNORED ? ' · 경기 모드라 모형 차(&mock) 무시' : ''}`] : []),
-      ...(RACE && drive ? (() => { const r = drive.raceInfo(); return [`경기: ${setupLine(RACE_SETUP, RACE_PACES)}`, `순위: ${r.finished ? `완주 ${r.position}위` : `${r.position}위/${r.cars}`} · 완주 ${r.finishOrder.length}대 · 순번 ${r.tick}`]; })() : []),
+      ...(RACE && drive ? (() => { const r = drive.raceInfo(); return [`경기: ${setupLine(RACE_SETUP, RACE_PACES)}${drive.aiPolicy==='competition-v1'?' · AI 경쟁 시험':''}`, `순위: ${r.finished ? `완주 ${r.position}위` : `${r.position}위/${r.cars}`} · 완주 ${r.finishOrder.length}대 · 순번 ${r.tick}`]; })() : []),
       ...(perfRec ? [perfLine(perfRec.result())] : []),
       ...(s.geometry ? [`코스: ${s.track.name} ${Math.round(s.track.length)}m · 정점 ${s.geometry.vertices} · 삼각형 ${s.geometry.triangles}`, `카메라: ${scene.viewLabels[s.view]} (임시)`] : []),
       // 진단창 랩 = 완료한 랩 수('완료 0랩'). 계기판의 '랩 N'은 지금 달리는 랩이라 글자를 달리한다 (Codex v0.2.23 검토 P3)
@@ -1044,13 +1045,22 @@ export async function startView3d({ backTo2d = './' } = {}) {
     // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
-    const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+    const aiPolicy=resolveAg07AiPolicy(PARAMS,{ag07Ready:RACE&&!!ag07Presentation,practice:ag07Practice,seasonRoute:SEASON_ROUTE});
+    const raceOptions = RACE ? { aiPolicy, aiDifficulty:RACE_SETUP.difficulty, ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
       selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi?.enableSynergies } : null;
-    drive=RACE?createRaceLoop(track,raceOptions):createDriveLoop(track,{carId:PLAYER_CAR});
+    try {
+      drive=RACE?createRaceLoop(track,raceOptions):createDriveLoop(track,{carId:PLAYER_CAR});
+      if(aiPolicy==='competition-v1'&&drive.aiPolicy!==aiPolicy)throw new Error('AI trial entry module is stale');
+      if(drive.aiPolicy==='competition-v1')document.title='Augment GP · AI 경쟁 시험';
+    } catch(error) {
+      if(aiPolicy!=='competition-v1')throw error;
+      fail('ai-policy','AI 경쟁 시험을 열 수 없습니다.','새로고침 후 다시 시도하거나 비교 페이지에서 기존 AI를 선택해 주세요.',String(error.message??error));
+      return;
+    }
     if(legendaryPreset){
       const applied=augmentRuntime.legendaryOverridesOf?.(drive.race);
       if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'){
