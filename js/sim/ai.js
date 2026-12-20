@@ -577,7 +577,83 @@ function returnSweep(track, P, v, lane, traffic, room, limit, u, pc, cfg) {
   });
 }
 
-export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null, trace = null) {
+// V4 E/F: a bounded, observed-state prediction for passing ONE moving car.
+// No throttle overrides. The live laneLead cap, flank protection, steering
+// rate, abort, cooldown, and settled-offset recovery remain authoritative.
+function v4Observation(old, front, tick) {
+  if (!front || front.space <= 0 || front.space > AI_PASS.scan || !front.aligned) return null;
+  if (!old || old.id !== front.id) return { id: front.id, tick, speed: front.speed, accel: null };
+  const n = tick - old.tick;
+  if (n < 12) return old;
+  const a = (front.speed - old.speed) / (n * DT);
+  return { id: front.id, tick, speed: front.speed, accel: old.accel == null ? a : .5 * (a + old.accel) };
+}
+
+// Evaluate within 5.5s; never borrow the whole subsequent straight's wake.
+// The previous delivered acceleration is not a permanent engine bonus. Once
+// the wheel-centres separate, at most a short fading tail is credited.
+// Returns distances/times for tests; absence means no predicted safe finish.
+export function predictV4Pass(P, v, f, sight, wake, cfg, pc, lane, pace) {
+  if (!sight || sight.id !== f.id || !Number.isFinite(sight.accel) || sight.accel < -1.8) return null;
+  const u = v.forward, closing = u - f.speed;
+  const shift = .30 + Math.max(0, pc.sideRoom + .2 - Math.abs(v.lateral - f.lateral)) / pc.rate;
+  const brake = P.brakeDecel * cfg.brakeMargin;
+  // Contact still occupies our swept lane until lateral clearance is real.
+  if (f.space <= 1.2 + Math.max(0, closing) * shift +
+      Math.max(0, closing) ** 2 / (2 * brake)) return null;
+  const top = Math.min(P.vmax, P.vmax * pace);
+  const wakeA = wake?.targetId === f.id && Number.isFinite(wake.deltaAccel) ? Math.max(0, wake.deltaAccel) : 0;
+  const behind = Math.max(0, 1.5 - Math.abs(v.lateral - f.lateral));
+  const full = Math.min(shift, behind / pc.rate);
+  const waking = full + Math.min(.7, Math.abs(lane - v.lateral) / pc.rate);
+  const clear = f.ds + pc.done, h = .25;
+  // Extend only currently observed leader acceleration, not a future input.
+  // Do not credit a slowing leader; a slowing car may be entering a corner.
+  const otherAccel = Math.max(.25, sight.accel);
+  let ours = u, theirs = f.speed, ridden = 0, gain = 0;
+  for (let k = 1; k <= 22; k++) {
+    const t = k * h, mid = t - h/2;
+    const extra = mid <= full ? wakeA : wakeA * clamp((waking - mid) / Math.max(.001, waking-full), 0, 1);
+    const engine = Math.max(0, P.engineAccel * (1 - (ours / P.vmax) ** 2));
+    // While bodies still share a lane, do not assume free-track acceleration
+    // into the leader. Only use the speed safely reachable under the same cap.
+    let vmax = top;
+    if (mid < shift) {
+      const room = f.space - gain - cfg.followSpace;
+      vmax = Math.min(vmax,room > 0 ? Math.sqrt(theirs**2 + 2*brake*room) : Math.max(0,theirs-cfg.brakeBand));
+    }
+    const next = Math.min(ours + (engine + extra) * h, Math.max(ours, vmax));
+    const leadNext = theirs + otherAccel * h;
+    ridden += (ours + next)*.5*h;
+    gain += ((ours + next) - (theirs + leadNext))*.5*h;
+    ours = next; theirs = leadNext;
+    if (gain >= clear && t >= shift) return { time:t, run:ridden, terminal:ours, shift, waking };
+  }
+  return null;
+}
+
+// A slower bend is allowed AFTER completion only when the current effective
+// braking/grip can reach its corner speed. Sample each actual path segment;
+// test the candidate lane's width all the way through, not just its entrance.
+function v4Runway(track, P, v, cfg, pc, pace, lane, pred) {
+  const braking = P.brakeDecel * cfg.brakeMargin;
+  const scan = pred.run + pred.terminal**2 / (2*braking) + 8;
+  const step = track.length / track.count;
+  const i0 = poseAt(track, v.s).index;
+  const n = Math.ceil(scan / step) + 1;
+  for (let j=0; j<=n; j++) {
+    const i = (i0+j)%track.count, dist = Math.max(0,(j-1)*step);
+    const k = track.curvature[i] / Math.max(.2, 1-track.curvature[i]*lane);
+    if (dist <= pred.run + 8 && (Math.abs(lane) > track.hw[i]-pc.edge || Math.abs(k) > pc.startCurv)) return false;
+    if (!k) continue;
+    const corner = pace * Math.sqrt(P.grip * cfg.cornerMargin / Math.abs(k));
+    const stop = Math.max(0,(pred.terminal**2 - corner**2)/(2*braking));
+    if (stop > 0 && dist < pred.run+stop+4) return false;
+  }
+  return true;
+}
+
+export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null, trace = null, observedWake = null) {
   if (!traffic) return plan;
   let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
@@ -608,7 +684,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     if (Math.abs(c.ds) < pc.sideLen && c.lateral > lo && c.lateral < hi && Math.abs(c.lateral - v.lateral) > 0.5) return false;
     return true;
   });
-  const spinning = Math.abs(v.yaw || 0) > cfg.spinYaw;
+  const spinning = Math.abs(v.yaw || 0) > cfg.spinYaw || (style?.predictive && v.passAdmissionBlocked === true);
   const u = Math.max(0, v.forward);
   // 옆 거리 a ~ b 사이(± sideRoom)를 지나가는 길 앞에 가까운 느린 차가 있는가 (돌아가기·라인 옮기기 전 확인)
   const aheadBlocked = (a, b) => traffic.some((c) => c.aligned && c.space > 0 &&
@@ -642,6 +718,10 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (recoveryV3 === 'D' && preRecovery && plan.offsetHold)
     lead = laneLead(v, traffic, plan.offsetHold.lane, lead, P, cfg, pc);
   let blk = lead && lead.space <= pc.scan && u >= pc.minSpeed ? find(lead.id) : null;
+  // Do not use the slowest car at the head of the train as the target.
+  // Preserve this direct observation before the legacy queue-head veto.
+  const v4Front = style?.predictive && lead ? find(lead.id) : null;
+  const sight = style?.predictive ? v4Observation(plan.sight,v4Front,tick) : null;
   const slow = (c) => c.speed < freeTarget(track, P, { s: v.s + c.ds }, Math.max(0, c.speed), cfg, pace, lane) - pc.want;
   if (trace) {
     trace.target = blk?.id ?? lead?.id ?? null;
@@ -1070,6 +1150,41 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   const lookFromOffset = !!offsetHold && Math.abs(curvature) < pc.startCurv * 0.8 &&
     tick - offsetHold.startTick >= 12;
   const canSearch = !trial || mode === 'line' || settledReturn || lookFromOffset;
+  // Run the forward search at 5 Hz. Before the next sample all regular
+  // safety/abort decisions still run at the full 60Hz. Respect actual
+  // settled direction, and do not steer across an adjacent train member.
+  let predictiveTarget = mode === 'pass' ? plan.predictiveTarget ?? null : null;
+  if (style?.predictive && tick % 12 === 0 && canSearch && (mode === 'line' || lookFromOffset) &&
+      v.started && v.surface === 'asphalt' && u>=pc.minSpeed && !spinning && !wait && !still && !tuck && !backup &&
+      Math.abs(curvature)<=pc.startCurv && Math.abs(v.steer || 0) < .35 && sight?.accel != null &&
+      v4Front?.id !== retryTarget && v4Front.speed>pc.minSpeed*.7 && Math.abs(v4Front.rel||0)<.20) {
+    let best = null;
+    for (const sd of [1,-1]) {
+      const f = v4Front, x = f.lateral + sd*pc.offset;
+      if ((v.lateral - f.lateral)*sd < -.6 || !open(x,f)) continue;
+      const pred = predictV4Pass(P,v,f,sight,observedWake,cfg,pc,x,pace);
+      if (!pred || !v4Runway(track,P,v,cfg,pc,pace,x,pred)) continue;
+      // Reserve the proposed lane through nose clearance, not the centre
+      // lane past the rest of the pack. Allow a peer to stay on its OWN
+      // lane only if its observed footprint does not sweep across ours.
+      const occupiedExit = traffic.some(c => {
+        if (c.id===f.id) return false;
+        const drift = Math.sin(c.rel || 0)*Math.max(0,c.rate ?? c.speed)*Math.min(pred.time,1.5);
+        const min = Math.min(c.lateral,c.lateral+drift), max = Math.max(c.lateral,c.lateral+drift);
+        const margin = Math.max(pc.sideRoom,occupied(c,pc).lat + pc.bodyWidth/2 + .35);
+        if (min>=x+margin || max<=x-margin) return false;
+        if (c.ds<0) return -c.ds < pc.clearBack + Math.max(0,c.speed-u)*Math.min(pred.time,2.5);
+        return !c.aligned || c.ds + Math.max(0,c.speed)*pred.time - pred.run < pc.clearFront;
+      });
+      if (occupiedExit) continue;
+      const cost = Math.abs(x-v.lateral);
+      if (!best || cost<best.cost) best = { cost,sd };
+    }
+    if (best) {
+      mode='pass'; target=v4Front.id; side=best.sd; modeTick=tick;
+      predictiveTarget=target; fail(trace,'predictive-single');
+    }
+  }
   if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && !spinning &&
       (canSearch || trace && recovery)) {
     // 추월을 끝낼 직선이 남았는지: 앞차 앞 done m 까지 가는 동안 달릴 거리(지금 다가가는 속도, 최소 passGain) + 제동 거리
@@ -1198,6 +1313,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   }
   return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge,
     ...(retryTarget ? { retryTarget, retryUntil } : {}),
+    ...(sight ? {sight} : {}),
+    ...(predictiveTarget && mode==='pass' && target===predictiveTarget ? {predictiveTarget} : {}),
     ...(offsetHold && mode === 'back' ? { offsetHold } : {}),
     ...(trial && blk ? { frontSpeed: blk.speed, matchedTicks } : {}), tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
 }
@@ -1209,7 +1326,8 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
   if (!(Number.isFinite(pace) && pace > 0.5 && pace < 1.5)) throw new Error(`AI 속도 계수 오류: ${pace}`);
   let behavior = typeof style === 'string' && Object.hasOwn(AI_STYLES, style) ? AI_STYLES[style] : null;
   const v1 = aiPolicy === 'competition-v1';
-  const recoveryV3 = aiPolicy === COMPETITION_V3_POLICIES.C ? 'C' : aiPolicy === COMPETITION_V3_POLICIES.D ? 'D' : null;
+  const v4 = aiPolicy === 'competition-v4';
+  const recoveryV3 = v4 ? 'D' : aiPolicy === COMPETITION_V3_POLICIES.C ? 'C' : aiPolicy === COMPETITION_V3_POLICIES.D ? 'D' : null;
   const arm = aiPolicy === COMPETITION_V2_POLICIES.B ? (Object.hasOwn(COMPETITION_V2_POLICIES, competitionArm) ? competitionArm : 'B') :
     aiPolicy === COMPETITION_V2_POLICIES.C ? 'C' : aiPolicy === COMPETITION_V2_POLICIES.D ? 'D' : null;
   if (v1) {
@@ -1220,7 +1338,7 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
     const settings = v2Settings(arm ?? 'B', carId, difficulty, cfg, behavior || AI_STYLES.balanced,
       recoveryV3 ? null : competitionGates);
     cfg = settings.cfg;
-    behavior = recoveryV3 ? Object.freeze({ ...settings.style, recoveryV3 }) : settings.style;
+    behavior = recoveryV3 ? Object.freeze({ ...settings.style, recoveryV3, ...(v4 ? {predictive:true} : {}) }) : settings.style;
   }
   const report = typeof onAiDecision === 'function' ? onAiDecision : null;
   let nextDiagnostic = null;
@@ -1232,16 +1350,16 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
   const crawlCfg = Object.freeze({ ...cfg, lookBase: pass.crawlLook, lookPerSpeed: 0 });
   const driver = {
     type: 'ai',
-    ...(v1 ? { policy: 'competition-v1' } : recoveryV3 ? { policy: COMPETITION_V3_POLICIES[recoveryV3] } : arm ? { policy: COMPETITION_V2_POLICIES[arm], competitionArm: arm } : {}),
+    ...(v4 ? { policy: 'competition-v4' } : v1 ? { policy: 'competition-v1' } : recoveryV3 ? { policy: COMPETITION_V3_POLICIES[recoveryV3] } : arm ? { policy: COMPETITION_V2_POLICIES[arm], competitionArm: arm } : {}),
     carId,
     pace,
     get plan() { return plan; },
-    peek({ tick, state, lead = null, traffic = null, effectiveParams: P = carParams }) {
+    peek({ tick, state, lead = null, traffic = null, effectiveParams: P = carParams, observedWake = null }) {
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), P, cfg);
       nextBlend = 0;
       const trace = report && { reasons: new Set(), target: null, opportunity: false, eligible: false };
-      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior, trace) : plan;
+      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior, trace, observedWake) : plan;
       if (trace) nextDiagnostic = Object.freeze({ tick, carId, target: trace.target,
         reason: trace.reason ?? 'no-lead', flags: Object.freeze([...trace.reasons]), mode: pending.mode,
         opportunity: trace.opportunity, eligible: trace.eligible, hold: trace.hold ?? null,

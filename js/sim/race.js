@@ -177,6 +177,17 @@ export function stepRace(race) {
     const base = augment?.rows[k]?.params ?? c.session.params;
     const effectiveParams = damagedParams(race, c.id, base);
     if (augment?.rows[k]?.params || effectiveParams !== base) view.effectiveParams = effectiveParams;
+    // Only the trial planner observes aero relief delivered to its own car on
+    // the last completed tick. No opponent parameters, inputs or mutable rows.
+    if (c.driver.policy === 'competition-v4') {
+      // A spin remains active even during its small-yaw settling tail.
+      // This is the driver's own public race state, not an opponent's inputs.
+      view.state.passAdmissionBlocked = !!(c.ghost || c.spin.active);
+      if (race.slipstream) {
+        const w = race.slipstream.byId[c.id];
+        view.observedWake = { targetId: w.targetId, deltaAccel: w.deltaAccel };
+      }
+    }
     const f = c.driver.peek(view);
     checkFrame(f, c.id, tick);
     // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).

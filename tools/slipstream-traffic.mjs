@@ -3,19 +3,24 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {runRace} from './ai-competition-v2-benchmark.mjs';
+import {archivedDamage} from '../js/sim/damage.js';
 import {CASES as V3} from './ai-competition-v3-benchmark.mjs';
 import {enableCatalog30,enableEvolution,grantTrialAugment} from '../js/sim/augment.js';
 import {enableSynergies,synergyRaceView} from '../js/sim/synergy-runtime.js';
 export const CASES=Object.freeze({...V3,
+ glass30871:['glass-gate',30871,'normal','on','independent'],
  copper68143:['copper-works',68143,'normal','on','specified'],
  aero328751:['aero-field',328751,'hard','on','prespecified-holdout']});
 const round=n=>+n.toFixed(4),mean=ls=>ls.length?round(ls.reduce((s,x)=>s+x,0)/ls.length):null;
-const arms={A:['legacy',false],B:['legacy',true],C:['competition-v3-hold',false],D:['competition-v3-hold',true]};
-const fixtures=['natural','none','one','hunt','all','packhunt'];
+const arms={A:['legacy',false],B:['legacy',true],C:['competition-v3-hold',false],D:['competition-v3-hold',true],E:['competition-v4',true],F:['competition-v4',false]};
+// Stable ownership is by vehicle ID, independent of grid / current ranking.
+const holderMap={one:['car-0'],hunt:['car-0'],ai1:['car-3'],playerAi:['car-0','car-3'],ai2:['car-3','car-6']};
+const fixtures=['natural','none','all','packhunt',...Object.keys(holderMap)];
 export function runSlipTraffic(caseId,arm,fixture='natural',strength=.15){
  assert.ok(Object.hasOwn(arms,arm)&&Object.hasOwn(CASES,caseId)&&fixtures.includes(fixture));
  const [policy,on]=arms[arm],spec=[...CASES[caseId]],slipstream=on?strength:0;
  assert.ok([.1,.15,.2].includes(strength));if(fixture!=='natural')spec[3]='off';
+ const following=new Map();let longestPair=null,predictiveSingle=0,actualWakePassTicks=0;
  const grants=[],episodes=[],open=new Map(),last=new Map(),rankEnds=new Map(),retention=[],perCar={};
  let race=null,lastO=0,focus={now:0,max:0,boostTicksInLongest:0},focusBoost=0,focusStart=0,focusNow=0;
  let activeTicks=0,appliedTicks=0,linkedTicks=0,frontRearClosingSum=0,chainTicks=0,maxSpeed=0,followBrakeTicks=0,lowGasTicks=0,activeInPass=0,anyExposure=false;
@@ -25,13 +30,21 @@ export function runSlipTraffic(caseId,arm,fixture='natural',strength=.15){
   race.synergyTrial.receipt({raceId:'wake-fixture',carId:c.id,cardId:id,lap,offerId:'wake-fixture-'+lap});}
  function start(r){race=r;
   if(on)assert.ok(r.slipstream,'wake gate not installed');else assert.ok(!r.slipstream,'OFF leaked wake state');
-  if(!['one','hunt','all','packhunt'].includes(fixture))return;
+  if(fixture==='natural'||fixture==='none')return;
   enableCatalog30(r,'candidate',{l04:'c',l08:'17'});assert.ok(enableEvolution(r,true));assert.ok(enableSynergies(r));
-  for(const c of r.cars.filter(c=>fixture==='all'||fixture==='packhunt'||c.isPlayer)){r.synergyTrial.register(c.id,'wake-fixture');install(c,'L02');}
+  for(const c of r.cars.filter(c=>fixture==='all'||fixture==='packhunt'||holderMap[fixture]?.includes(c.id))){r.synergyTrial.register(c.id,'wake-fixture');install(c,'L02');}
  }
  function closeEpisode(id){let e=open.get(id);if(e){open.delete(id);last.set(pkey(id,e.source),e);}}
  function obs(r,frames,fronts){
   const all=r.cars,byId=r.byId;
+  for(const [i,c] of all.entries()){
+   const front=all[fronts[i]]?.id;
+   if(!front){following.delete(c.id);continue;}
+   const prev=following.get(c.id),begin=prev?.front===front?prev.begin:r.tick;
+   following.set(c.id,{front,begin});const ticks=r.tick-begin+1;
+   if(ticks>(longestPair?.ticks??0))longestPair={car:c.id,front,begin,end:r.tick,ticks};
+  }
+  if(frames)for(const d of frames.values())if(d.tick===r.tick&&d.flags?.includes('predictive-single'))predictiveSingle++;
   const focusFront=all[fronts[all.indexOf(byId['car-5'])]];
   if(!byId['car-5'].finished&&focusFront?.id==='car-6'){if(!focusNow){focusStart=r.tick;focusBoost=0;}focusNow++;if(r.slipstream?.byId['car-5']?.deltaAccel>0)focusBoost++;
    if(focusNow>focus.max)focus={start:focusStart,end:r.tick,max:focusNow,boostTicksInLongest:focusBoost};
@@ -45,7 +58,7 @@ export function runSlipTraffic(caseId,arm,fixture='natural',strength=.15){
    own.peakKph=Math.max(own.peakKph,speed*3.6);
    if(wake?.reduction>0){
     activeTicks++;anyExposure=true;own.positiveTicks++;own.deltaAccelSum+=wake.deltaAccel;own.peakDelta=Math.max(own.peakDelta,wake.deltaAccel);
-    if(wake.deltaAccel>0)appliedTicks++;
+    if(wake.deltaAccel>0){appliedTicks++;if(c.driver.plan?.mode==='pass')actualWakePassTicks++;}
     if(c.session.held.brake>.1)followBrakeTicks++;if(c.session.held.throttle<.5)lowGasTicks++;
     if(c.driver.plan?.mode==='pass')activeInPass++;
    }
@@ -77,7 +90,15 @@ export function runSlipTraffic(caseId,arm,fixture='natural',strength=.15){
  if(fixture==='all')assert.equal(grants.length,8);
  if(fixture==='one')assert.equal(grants.length,1);
  if(fixture==='hunt'){assert.equal(grants.length,3);assert.ok(synergyRaceView(race,'car-0')?.completed.some(e=>e.id==='hunting-season'),'related synergy not actually completed');}
- return {caseId,arm,policy,fixture,slipstream,...Object.fromEntries(('course seasonSeed launchSeed raceSeed round difficulty cards playerProxy grid ticks vehicleLaps points aiReceipts playerPicks trainSec longestFollowSec attempts cleared clearRate confirmed rapid notQuicklyReversed repeatedPairPasses contacts hardContacts severeContacts contactRepeat peakContactImpulse spins stops offRoadEntries recoveries damageEvents automaticRepairs emergencyRepairs meanRivalFlyingLap bestRivalLap standings nodeStepMsP50 nodeStepMsP95 wallSec').split(' ').map(k=>[k,raw[k]])),
+ // Capture all IDs: pass retention is the duration of the pair order, not holding overall rank.
+ const carMetrics=Object.fromEntries(race.cars.map(c=>{
+  const mine=retention.flatMap((e,i)=>e.car===c.id?[rights[i]]:[]), peaks=raw.contactEpisodes.filter(e=>e.pair.split('/').includes(c.id));
+  return [c.id,{meanLap:mean(c.session.lapTimes),meanFlyingLap:mean(c.session.lapTimes.slice(1)),passAttempts:raw.teams[c.id].attempts,
+   cleared:raw.teams[c.id].cleared,confirmed:mine.length,meanHoldSec:mean(mine),censored:retention.filter(e=>e.car===c.id&&!e.end).length,
+   contacts:peaks.length,peakImpulse:Math.max(0,...peaks.map(e=>e.peakImpulse)),spins:c.spin.count,damageHits:archivedDamage(race)?.cars?.[c.id]?.hits??null}];
+ }));
+ if(holderMap[fixture])assert.deepEqual(grants.filter(g=>g.id==='L02').map(g=>g.car).sort(),[...holderMap[fixture]].sort());
+ return {caseId,arm,policy,fixture,slipstream,carMetrics,longestPair,predictiveSingle,predictiveCounterVersion:1,actualWakePassCarSec:round(actualWakePassTicks/60),profiles:raw.profiles,meanAiDecisionUs:raw.meanAiDecisionUs,...Object.fromEntries(('course seasonSeed launchSeed raceSeed round difficulty cards playerProxy grid ticks vehicleLaps points aiReceipts playerPicks trainSec longestFollowSec attempts cleared clearRate confirmed rapid notQuicklyReversed repeatedPairPasses contacts hardContacts severeContacts contactRepeat peakContactImpulse spins stops offRoadEntries recoveries damageEvents automaticRepairs emergencyRepairs meanRivalFlyingLap bestRivalLap standings nodeStepMsP50 nodeStepMsP95 wallSec').split(' ').map(k=>[k,raw[k]])),
  focus56LongestSeconds:round(focus.max/60),focus56Start:focus.start??null,focus56End:focus.end??null,focus56BoostSec:round(focus.boostTicksInLongest/60),
  grants,...(fixture==='packhunt'?{completedByCar}:{}),completedSynergies:synergyRaceView(race,'car-0')?.completed.map(x=>({id:x.id,activeTicks:x.activeTicks}))??[],
  maxSpeedKph:round(maxSpeed),subjectFinishSec:subject.elapsed,subjectRank:subject.rank,
