@@ -296,7 +296,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function raceSnapshot() {
     const r = drive.raceInfo();
     const drawn = scene && scene.stats ? scene.stats().rivals : null;
-    return { ...r, setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
+    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
         ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], yaw: c.session.car.yaw || 0, spinning: c.spin.active, spins: c.spin.count })),
@@ -429,7 +429,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       drive.clearThrottleTap?.();
     }
     if (!preparing()) {
-      drive.setInput({ ...input, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
+      drive.setInput({ ...input, autoAccel, atMs:drive.race?.launchReaction?.active?(frameStepForTest===null?performance.now():virtualNow):undefined, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
       if (blocked) drive.clearTap();
     }
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
@@ -465,6 +465,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ag07Audio?.cancelTest?.();
     if(augmentNotice)augmentNotice.clear(augmentFeedbackView(drive.race,drive.carId));
     throttlePresses.clear();
+    drive.clearStartInput?.();
     drive.clearPending();
     drive.clearTap(); // 아직 계산에 안 실린 짧은 조향 탭도 버린다 (정지·재개·초기화 뒤 실리지 않게, v0.2.47)
     if (touchBind) touchBind.clear(); else touch.clearAll(); // 터치 기록 + 보조 안전망 기록 함께 (P1 입력 고착)
@@ -752,6 +753,16 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 2-2c 출발 신호: 경기 계산의 신호 상태(lightsAt)만 읽어 불 개수를 맞춘다. 바뀔 때만 고친다
   let litShown = -1;
   function updateLights(r) {
+    const result=drive?.race?.launchReaction?.view(drive.carId), label={early:'조기 출발',perfect:'PERFECT START',good:'GOOD START'}[result?.grade];
+    const shown=!!(label&&r.tick>=result.tick&&r.tick-result.tick<60&&!paused&&!document.hidden);
+    if(shown){
+      if(root.dataset.ag07StartGrade!==result.grade){
+        root.dataset.ag07StartGrade=result.grade;
+        const note=el('strong',{className:'ag07-start-call',textContent:label});lightsBox.append(note);lightsBox.hidden=false;
+      }
+      litShown=-2;return;
+    }
+    if(root.dataset.ag07StartGrade){delete root.dataset.ag07StartGrade;lightsBox.querySelector('.ag07-start-call')?.remove();}
     const L = lightsState(r);
     const lit = L.shown ? L.lit : -1;
     if (lit === litShown) return;
@@ -977,6 +988,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   if (DRIVE) {
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+      startReaction: ag07Presentation&&PARAMS.get('start')==='1'&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
