@@ -1,5 +1,7 @@
 // Read-only presentation for the opt-in race. Engine values, not a second recipe book.
 import { trialCard } from '../sim/augment-catalog.js';
+import {synergyGlyph} from './ag07-synergy-icons.js';
+export {synergyIconUrl,synergyGlyph,syncComboStrip} from './ag07-synergy-icons.js';
 const KIND=Object.freeze({family:'계열',special:'특수',ultimate:'궁극'});
 const order={ultimate:0,special:1,family:2};
 const priority=(a,b)=>(order[a.type]??9)-(order[b.type]??9);
@@ -11,11 +13,11 @@ export function choiceNotes(view){
     .sort((a,b)=>(a.need-a.have)-(b.need-b.have)||priority(a,b));
   const first=completes[0]??partial[0];
   if(!first)return null;
-  const compact=completes.length?'◆ '+first.label+' 완성'+(completes.length>1?' +'+(completes.length-1):''):
+  const compact=completes.length?first.label+' 완성'+(completes.length>1?' +'+(completes.length-1):''):
     first.label+' '+first.have+'/'+first.need;
-  return {compact,ready:!!completes.length,rows:[...completes.map(x=>({
-    title:KIND[x.type]+' · '+x.label+' 완성 가능',body:x.effect,materials:names(list(x.ingredients)),
-  })),...partial.map(x=>({title:KIND[x.type]+' · '+x.label+' '+x.have+'/'+x.need,
+  return {compact,iconId:first.id,ready:!!completes.length,rows:[...completes.map(x=>({
+    id:x.id,title:KIND[x.type]+' · '+x.label+' 완성 가능',body:x.effect,materials:names(list(x.ingredients)),
+  })),...partial.map(x=>({id:x.id,title:KIND[x.type]+' · '+x.label+' '+x.have+'/'+x.need,
     body:x.effect,materials:'추가 재료: '+list(x.missing).map(group=>String(group).split('/').map(id=>trialCard(id)?.name??id).join(' 또는 ')).join(' + '),
   }))]};
 }
@@ -26,7 +28,8 @@ export function choiceDetails(doc,view){
   const section=make('section','combo-details');section.append(make('h3','','선택 후 시너지'));
   for(const [i,row] of info.rows.entries()){
     const box=make('details','');box.open=i===0;
-    box.append(make('summary','',row.title),make('p','combo-effect',row.body),make('p','combo-materials',row.materials));section.append(box);
+    const summary=make('summary','',row.title),icon=synergyGlyph(doc,row.id);if(icon)summary.prepend(icon);
+    box.append(summary,make('p','combo-effect',row.body),make('p','combo-materials',row.materials));section.append(box);
   }
   return [section];
 }
@@ -55,6 +58,7 @@ export function syncComboDetails(host,view){
     const fx=doc.createElement('p'),cards=doc.createElement('p');
     title.textContent=x.label;status.textContent=KIND[x.type]+' · '+x.completedLap+'랩 완성 · '+(x.active?'효과 적용 중':'현재 효과 미발동');
     article.dataset.active=String(x.active===true);fx.textContent=x.effect;cards.textContent=names(list(x.ingredients));
+    const icon=synergyGlyph(doc,x.id);if(icon)title.prepend(icon);
     article.append(title,status,fx,cards);section.append(article);
   }
   if(!prior)host.prepend(section);

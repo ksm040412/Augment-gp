@@ -126,3 +126,25 @@
 .ag07-combo-panel [data-active=true] small{color:#88edde}
 .race-results-combos,.race-results-evolution{margin:4px 0 0;color:#8aebdf;font:650 11px/1.35 system-ui}
 .race-results-evolution{display:block;color:#c2f4cb}
+
+/* Real completed combinations only. A lit underline accompanies saturation so
+   active/inactive is not encoded solely in hue. No slot or tap surface added. */
+.ag07-combo-strip{display:flex;align-items:center;justify-content:center;gap:3px;pointer-events:none;line-height:0}
+.ag07-combo-strip>span{display:block;position:relative;opacity:.8;filter:saturate(.23)}
+.ag07-combo-strip>span[data-active=on]{opacity:1;filter:none}
+.ag07-combo-strip>span[data-active=on]::after{content:"";position:absolute;bottom:1px;left:32%;right:32%;height:2px;background:#f5fffd;border-radius:2px}
+.ag07-combo-strip img{display:block;width:clamp(19px,2.2vw,27px);height:auto;pointer-events:none}
+.ag07-combo-panel strong>.ag07-synergy-icon{width:22px;height:22px;margin-inline-end:5px;vertical-align:middle}
+.race-results-combos,.race-results-combo{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px}
+.race-results-combo{display:inline-flex;gap:3px;color:#e0f0f5}
+
+@media(max-height:505px){
+  /* Adding a vertical row above the compact cockpit dock would cover the
+     steering-wheel LCD: reuse the existing speed line without moving any pad. */
+  #view3d.ag06[data-ag06-view=cockpit] .ag06-speed-shell[data-has-synergy]{
+    display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"cards cards" "combos speed";align-items:center;gap:2px 3px}
+  #view3d.ag06[data-ag06-view=cockpit] .ag06-speed-shell[data-has-synergy]>.ag06-owned-dock{grid-area:cards}
+  #view3d.ag06[data-ag06-view=cockpit] .ag06-speed-shell[data-has-synergy]>.ag06-speed{grid-area:speed;min-width:0;width:100%}
+  #view3d.ag06[data-ag06-view=cockpit] .ag07-combo-strip{grid-area:combos;gap:1px}
+  #view3d.ag06[data-ag06-view=cockpit] .ag07-combo-strip img{width:16px}
+}

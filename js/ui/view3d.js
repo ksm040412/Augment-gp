@@ -737,6 +737,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         byId:drive.race.byId,carId:drive.carId});
       ag06Ui.hud.update(stats);
       ag06Ui.owned.update(currentAG06Cards());
+      comboUi?.syncComboStrip?.(ag06Ui.hud.ownedNode,currentCombos());
     }
     const pos = d.pos ?? null;
     if (pos !== dashText.pos) { dashPos.hidden = pos === null; dashPos.textContent = pos || ''; dashText.pos = pos; }
@@ -1046,7 +1047,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
-          return {combos:record?.finished===true?record.completed:[],
+          return {combos:record?.finished===true?record.completed:[],iconForSynergy:comboUi?.synergyIconUrl,
             evolutions:augmentRuntime.augmentationView(drive.race,carId).finishedEvolutions??[]};
         } });
       minimap = createRaceMinimap(track, drive.race);
