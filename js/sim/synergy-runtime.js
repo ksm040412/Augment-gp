@@ -55,7 +55,7 @@ export function enableSynergies(race){
        race.byId[receipt.carId].session.lap+1!==receipt.lap)return;
     const next=recordSynergyReceipt(st.ledger,receipt);
     if(!next.ok||next.state===st.ledger)return;
-    st.ledger=next.state;st.cached=null;st.previews=new Map();
+    st.ledger=next.state;st.cached=null;
     for(const m of chosen(this,synergyView(next.state,receipt.carId))){
       if(st.entries.has(m.id))continue;
       st.entries.set(m.id,{...desc(m),completedTick:race.tick,active:false,activeTicks:0,activations:0,
@@ -67,7 +67,8 @@ export function enableSynergies(race){
       if(m.id==='final-sprint')st.finalCorner={};
       if(m.id==='corner-master')st.bankCorner={};
     }
-  }, project:projectSynergies, settle:settleSynergies,
+  }, preview:(carId,candidateId,pools)=>previewRaceSynergy(race,carId,candidateId,pools),
+  project:projectSynergies, settle:settleSynergies,
   finish(carId){
     const st=this.cars.get(carId);if(!st)return;
     this.archive.set(carId,viewOf(st,true));this.cars.delete(carId);
@@ -99,9 +100,28 @@ function parts(def,held,pool){
  const best=fit(held,0,[],0,{n:-1}),possible=fit(pool,0,[],0,{n:-1}).n===def.slots.length;
  return {have:best.n,need:def.slots.length,viable:possible,missing:def.slots.flatMap((xs,i)=>best.used[i]?[]:[xs.filter(x=>pool.includes(x)&&!best.used.includes(x)).join('/')])};
 }
-export function previewRaceSynergy(race,carId,candidateId){
+// A recipe is reachable only if every required slot can be assigned a
+// distinct owned card or a distinct later pick. One rare slot cannot satisfy
+// two rare ingredients; the same card cannot fill multiple recipe slots.
+function canComplete(def,held,futurePools){
+ const slots=def.type==='family'?[def.members,def.members,def.members]:def.slots;
+ function match(i,usedIds,usedPicks){
+   if(i===slots.length)return true;
+   for(const id of slots[i]){
+     if(usedIds.includes(id))continue;
+     if(held.includes(id)){
+       if(match(i+1,[...usedIds,id],usedPicks))return true;
+     }else for(let j=0;j<futurePools.length;j++){
+       if(!(usedPicks&(1<<j))&&futurePools[j].includes(id)&&match(i+1,[...usedIds,id],usedPicks|(1<<j)))return true;
+     }
+   }
+   return false;
+ }
+ return match(0,[],0);
+}
+
+export function previewRaceSynergy(race,carId,candidateId,futurePools=[]){
  const rt=race.synergyTrial,st=lookup(race,carId);if(!st?.ledger)return null;
- if(st.previews?.has(candidateId))return st.previews.get(candidateId);
  const v=previewSynergyChoice(st.ledger,carId,candidateId);if(!v)return null;
  const futurePool=rt.cardIds.filter(id=>!['C02','L03'].includes(id)||v.owned.includes(id));
  const completes=chosen(rt,v).filter(x=>!st.entries.has(x.id)).map(desc), progress=[];
@@ -109,11 +129,11 @@ export function previewRaceSynergy(race,carId,candidateId){
    if(!available(rt,def.id)||def.blockedBy||st.entries.has(def.id)||completes.some(x=>x.id===def.id))continue;
    if(def.type==='family'&&v.familyCandidate||def.type==='ultimate'&&v.ultimateCandidate)continue;
    const known=v.owned.slice(0,-1),cur=parts(def,v.owned,futurePool);
-   if(!cur.viable||cur.have>=cur.need||cur.have<=parts(def,known,futurePool).have||cur.need-cur.have>4-v.owned.length)continue;
+   if(!cur.viable||cur.have>=cur.need||cur.have<=parts(def,known,futurePool).have||cur.need-cur.have>futurePools.length||
+      !canComplete(def,v.owned,futurePools))continue;
    progress.push(freeze({id:def.id,type:def.type,label:def.label,effect:IMPLEMENTED_SYNERGIES[def.id],have:cur.have,need:cur.need,missing:freeze(cur.missing)}));
  }
- const result=freeze({completes:freeze(completes),progress:freeze(progress)});
- (st.previews??=new Map()).set(candidateId,result);return result;
+ return freeze({completes:freeze(completes),progress:freeze(progress)});
 }
 // Fixed at lap start (or acquisition). A temporarily inactive downside is still
 // available later in that lap; never award the +5% alternative between windows.

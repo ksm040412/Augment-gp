@@ -1024,7 +1024,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
           confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,
           evolution:evolutionActive,extendedTrack:extendedEvolution?track:null,comboUi,
-          comboPreview:synergyApi?id=>synergyApi.previewRaceSynergy(drive.race,drive.carId,id):null});
+          comboPreview:synergyApi?id=>drive.selection.synergyPreview?.(id):null});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));

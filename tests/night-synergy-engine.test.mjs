@@ -8,6 +8,7 @@ import {createRace,setDriver,goTickOf,stepRace,raceStandings} from '../js/sim/ra
 import {createHumanDriver} from '../js/sim/drivers.js';
 import {enableCatalog30,enableEvolution,grantTrialAugment,grantTrialGridContract,augmentationView,prepareAugmentStep,endRaceAugments} from '../js/sim/augment.js';
 import {createRaceSelection} from '../js/sim/race-selection.js';
+import {courseTrack,paramsFor,raceSetup} from '../tools/find-synergy-seeds.mjs';
 import {installOpponentAugments,opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {enableSynergies,previewRaceSynergy,synergyRaceView,IMPLEMENTED_SYNERGIES} from '../js/sim/synergy-runtime.js';
 import {initTrialState,commitTrialEffect} from '../js/sim/augment-trial-effects.js';
@@ -189,7 +190,96 @@ test('catalog30 penalty sources: adding a new penalty-bearing card requires an e
 test('opt-in cannot attach halfway through a populated tick-zero grid; progress never recommends an opening-only card after the first pick',()=>{
  const stale=createRace(tr);enableCatalog30(stale);assert.ok(grantTrialAugment(stale,P,'L01'));
  assert.equal(enableSynergies(stale),false);assert.equal(synergyRaceView(stale,P),null);
- const r=fixture(['C07']);const projection=previewRaceSynergy(r,P,'C09').progress.find(p=>p.id==='acceleration');
+ const r=fixture(['C07']);const projection=previewRaceSynergy(r,P,'C09',[['C06']]).progress.find(p=>p.id==='acceleration');
  assert.deepEqual([projection.have,projection.need],[2,3]);
  assert.ok(!projection.missing.join('/').split('/').includes('C02'));assert.ok(projection.missing.join('/').includes('C06'));
+});
+
+
+// Authoritative selector with a positioned end-of-lap fixture. The Chromium
+// harness separately reaches these offers through original 60Hz driving.
+function previewRace(seed,course='harbor-ring',on=true){
+ const config=raceSetup(paramsFor(course,seed));
+ const r=createRace(courseTrack(course),{order:config.grid.order,lights:config.launch.lights,contacts:false});
+ enableCatalog30(r);if(on)assert.ok(enableSynergies(r));
+ for(const car of r.cars)setDriver(r,car.id,createHumanDriver(car.id),{log:false});
+ return {r,selector:createRaceSelection(r,config.seed)};
+}
+function pickAndOpen(r,selector,cardId){
+ const {offer,actionToken}=selector.snapshot();
+ assert.ok(offer.candidates.includes(cardId),JSON.stringify(offer.candidates));
+ assert.ok(selector.confirm({offerId:offer.id,cardId,actionToken}).ok);
+ while(r.tick<=goTickOf(r.lights))stepRace(r);
+ for(let lap=offer.lap-1;lap<=offer.lap;lap++){
+   const track=r.track,z=track.length-.2,p=poseAt(track,z),s=r.byId[P].session;
+   Object.assign(s.car,{x:p.x,y:p.y,heading:p.heading,vx:Math.cos(p.heading)*26,vy:Math.sin(p.heading)*26});
+   Object.assign(s,{s:z,index:p.index,lateral:0,surface:'asphalt',halfWidth:p.halfWidth,started:true,lap,
+    lapTimes:Array(lap).fill(39),lapStart:r.tick/60-39,lastCp:track.checkpoints.length-1,nextCp:0,
+    anchorS:track.checkpoints.at(-1),anchorDist:lap*track.length+track.checkpoints.at(-1),dist:lap*track.length+z,pushAhead:0});
+   stepRace(r);assert.equal(s.lap,lap+1);
+   selector.afterRaceStep(lap);
+ }
+}
+const has=(p,id)=>p.progress.some(m=>m.id===id);
+test('seed 9 hides impossible lap-5 gambling/redzone, follows real L01/C04/L04, and offers no progress on the final pick',()=>{
+ const {r,selector:s}=previewRace(9);
+ pickAndOpen(r,s,'L01');pickAndOpen(r,s,'C04');
+ assert.equal(s.snapshot().offer.lap,5);
+ const p=s.synergyPreview('L04');assert.ok(p);assert.equal(has(p,'gambling'),false);assert.equal(has(p,'redzone'),false);
+ assert.deepEqual(Object.keys(p).sort(),['completes','progress']);
+ assert.ok(!JSON.stringify(p).match(/tierOrder|futurePools|remainingTiers/));
+ pickAndOpen(r,s,'L04');
+ assert.equal(s.snapshot().offer.tier,'common');
+ for(const id of s.snapshot().offer.candidates)assert.deepEqual(s.synergyPreview(id).progress,[]);
+});
+test('the final pick still advertises immediate completions despite zero future slots',()=>{
+ const p=previewRaceSynergy(fixture(['L02','R01','C01']),P,'R02',[]);
+ assert.deepEqual(p.completes.map(x=>x.id),['overtaking','hunting-season']);
+ assert.deepEqual(p.progress,[]);
+});
+test('seed 19 honest future rare ingredient stays visible and then immediately completes Redzone',()=>{
+ const {r,selector:s}=previewRace(19);
+ assert.ok(has(s.synergyPreview('L04'),'redzone'));
+ pickAndOpen(r,s,'L04');
+ assert.ok(s.synergyPreview('R05').completes.some(m=>m.id==='redzone'));
+});
+test('two legendary ingredients require two distinct eligible legendary picks and unique cards',()=>{
+ const r=fixture([]);
+ for(const pools of [[['L01','L06'],['C01']],[['L01'],['L01']]])
+   assert.equal(has(previewRaceSynergy(r,P,'L04',pools),'gambling'),false);
+ assert.ok(has(previewRaceSynergy(r,P,'L04',[['L01','L06'],['L01']]),'gambling'));
+ assert.equal(has(previewRaceSynergy(r,P,'L04',[['L01'],[]]),'gambling'),false);
+});
+test('non-Harbor excludes both L05 recipes even when later grade could allow their other ingredients',()=>{
+ const {r,selector:s}=previewRace(10,'aero-field');
+ assert.equal(s.synergyPreview('L05'),null);
+ for(const id of s.snapshot().offer.candidates)for(const recipe of ['overcharge','corner-master'])
+   assert.equal(has(s.synergyPreview(id),recipe),false);
+ // Even an injected future-pool proof is not produced by a real selector:
+ // normal selector cannot offer L05 here, and the recipe remains unavailable.
+ const p=previewRaceSynergy(r,P,'C04',[['L05'],['C12']]);
+ assert.ok(!p.progress.some(x=>x.id==='overcharge'||x.id==='corner-master'));
+});
+test('a reroll invalidates offer-bound projections without touching the RNG, budget, or eligible replacements',()=>{
+ const a=previewRace(19).selector,b=previewRace(19,'harbor-ring',false).selector;
+ const old=a.snapshot().offer;
+ for(const id of old.candidates)assert.ok(a.synergyPreview(id));
+ assert.deepEqual(a.snapshot().offer.candidates,b.snapshot().offer.candidates);
+ let x;
+ for(const s of [a,b]){
+   const offer=s.snapshot().offer;
+   x=s.reroll({offerId:offer.id,index:0,expectedCardId:offer.candidates[0]});
+   assert.ok(x.ok);
+ }
+ assert.deepEqual(a.snapshot().offer.candidates,b.snapshot().offer.candidates);
+ assert.equal(a.snapshot().remainingRerolls,b.snapshot().remainingRerolls);
+ assert.equal(a.synergyPreview(old.candidates[0]),null);
+ for(const id of a.snapshot().offer.candidates)assert.ok(a.synergyPreview(id));
+});
+test('completed family and ultimate do not suggest replacements or count the same owned recipe twice',()=>{
+ const r=fixture(['L02','R01','R02']);
+ assert.deepEqual(synergyRaceView(r,P).completed.map(x=>x.id),['overtaking','hunting-season']);
+ const p=previewRaceSynergy(r,P,'L04',[['L06','R04','L01']]);
+ assert.ok(!p.progress.some(x=>x.type==='family'||x.type==='ultimate'));
+ assert.ok(!p.completes.some(x=>x.type==='family'||x.type==='ultimate'));
 });

@@ -10,7 +10,7 @@ const server=await startServer(0),base='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const sims=[[667,320,59,21],[844,390,47,21],[1194,834,0,0],[1366,768,0,0]];
 const shots=process.env.AGP_SYNERGY_SHOTS;if(shots)mkdirSync(shots,{recursive:true});
-async function check(evolutionOnly=false){
+async function check(evolutionOnly=false,impossibleOnly=false){
  const page=await browser.newPage({viewport:{width:667,height:320},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  page.setDefaultTimeout(30000);page.setDefaultNavigationTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -46,9 +46,9 @@ async function check(evolutionOnly=false){
   return route.fulfill({contentType:'text/javascript',body:src.replace(draw,'    if(!window.__synQa||window.__synQa.draw())scene.frame(dt,rearViewFrame(now));').replace(at,hook+at)});
  });
  const q='?view=3d&race=1&art=ag07&track=harbor-ring&seasonSeed=19&launchSeed=59&synergy=1&evolution=extended&dpr=1';
- await page.goto(base+(evolutionOnly?q.replace('seasonSeed=19','seasonSeed=1'):q),{waitUntil:'domcontentloaded'});
+ await page.goto(base+(evolutionOnly?q.replace('seasonSeed=19','seasonSeed=1'):impossibleOnly?q.replace('seasonSeed=19','seasonSeed=9'):q),{waitUntil:'domcontentloaded'});
  const o=page.locator('#race-augment-overlay'), card=id=>o.locator('.card[data-card-id='+id+']'),confirm=o.locator('#confirm');
- await card(evolutionOnly?'R02':'L04').waitFor();
+ await card(evolutionOnly?'R02':impossibleOnly?'L01':'L04').waitFor();
  await page.waitForFunction(()=>window.__synQa&&__agp3d.snapshot().firstFrameMs!==null);
  const snapshot=()=>page.evaluate(()=>{const s=__agp3d.snapshot();return {s:s.ag07.synergy,e:s.ag07.extendedEvolution,view:s.view,menu:s.ag06?.page,
    tick:s.drive.tick,sel:s.raceSelection,prep:s.raceResume,finish:s.raceResult,audio:s.ag07.audio,settings:s.ag06.settings};});
@@ -64,6 +64,25 @@ async function check(evolutionOnly=false){
  const start=await snapshot();
  assert.equal(start.view,'cockpit');assert.equal(start.settings.rearView,true);assert.equal(start.settings.ag07Sound,true);
  assert.deepEqual(start.s?.completed,[]);assert.equal(start.e,true);
+ if(impossibleOnly){
+   for(const [lap,id] of [[1,'L01'],[3,'C04']]){
+     assert.equal((await snapshot()).sel.offer.lap,lap);
+     await card(id).tap();await confirm.tap();await runUntil('selection',14000);
+   }
+   const lap5=await snapshot();assert.equal(lap5.sel.offer.lap,5);
+   assert.doesNotMatch(await card('L04').innerText(),/하이리스크|레드존/);
+   await card('L04').tap();await o.locator('#detail').tap();
+   assert.doesNotMatch(await o.locator('#dialog').innerText(),/하이리스크|레드존/);
+   await shot('seed9-lap5-preview');
+   await o.locator('#detail-back').tap();
+   assert.equal((await snapshot()).tick,lap5.tick);
+   await confirm.tap();await runUntil('selection',14000);
+   assert.equal((await snapshot()).sel.offer.lap,7);
+   assert.equal(await o.locator('.category.combo:not([data-ready])').count(),0);
+   assert.deepEqual(errors,[]);
+   console.log('PASS seed 9 actual L01/C04/L04: no impossible gambling/redzone on card or detail, no unfinishable progress at lap 7.');
+   await page.close();return;
+ }
  if(!evolutionOnly){
  await card('L04').tap();await confirm.tap();await runUntil('selection',14000);
  const lap3=await snapshot();assert.equal(lap3.sel.offer.lap,3);assert.deepEqual(lap3.s.completed,[]);
@@ -160,4 +179,4 @@ async function check(evolutionOnly=false){
  const neutral=await page.evaluate(()=>__agp3d.snapshot().drive.input);assert.equal(neutral.throttle,0);assert.equal(neutral.steer,0);
  assert.deepEqual(errors,[]);console.log('PASS natural evolved R02, actual touch/cancel and emulated viewport rotation; virtual-time AI driving, not human or iOS.');await page.close();
 }
-try{if(process.env.AGP_UI_EVOLUTION_ONLY!=='1')await check();if(process.env.AGP_UI_LAYOUT_ONLY!=='1')await check(true);}finally{await browser.close();server.close();}
+try{if(process.env.AGP_UI_PREVIEW_P2==='1')await check(false,true);else {if(process.env.AGP_UI_EVOLUTION_ONLY!=='1')await check();if(process.env.AGP_UI_LAYOUT_ONLY!=='1')await check(true);}}finally{await browser.close();server.close();}

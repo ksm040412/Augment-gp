@@ -132,6 +132,17 @@ function poolFor(state,car,tier,lap,context) {
     .map(c=>c.id);
 }
 
+// Actual eligibility for later picks, not predictions of the offer or its RNG.
+// Internal only: do not add these pools or a future schedule to preview output.
+export function futureTrialCandidatePools(state,carId,candidateId) {
+  const car=state.cars[carId],offer=car?.offer;
+  if(!offer?.candidates.includes(candidateId))return null;
+  const after={...car,owned:[...car.owned,candidateId]};
+  const context={...offer.context,preStart:false};
+  return TRIAL_SELECTION_LAPS.slice(car.history.length+1).map((lap,i)=>
+    poolFor(state,after,state.tierOrder[car.history.length+1+i],lap,context));
+}
+
 function makeOffer(state,car,lap,tier,revision,context,candidates,discarded=[],recovery=null) {
   return Object.freeze({id:JSON.stringify([state.raceId,car.id,lap,revision]),lap,tier,revision,context,recovery,
     candidates:Object.freeze(candidates),discarded:Object.freeze(discarded)});
