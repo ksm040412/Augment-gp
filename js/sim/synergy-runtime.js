@@ -85,53 +85,55 @@ export function synergyRaceView(race,carId){
  const st=lookup(race,carId);
  return st?(st.cached??=viewOf(st,false)):race.synergyTrial?.archive.get(carId)??null;
 }
-function parts(def,held,pool){
- if(def.type==='family'){
-   const found=def.members.filter(x=>held.includes(x)),available=def.members.filter(x=>pool.includes(x)&&!held.includes(x));
-   return {have:Math.min(3,found.length),need:3,missing:[available.join('/')],viable:found.length+available.length>=3};
+function ownedCount(slots,held,i=0,used=[]){
+ if(i===slots.length)return used.length;
+ let best=ownedCount(slots,held,i+1,used);
+ for(const id of slots[i])if(held.includes(id)&&!used.includes(id)){
+   best=Math.max(best,ownedCount(slots,held,i+1,[...used,id]));
  }
- // Currently all canonical required slots are disjoint. Enumerate assignments anyway, so
- // future overlapping alternative slots never promise two ingredients from one card.
- const fit=(cards,i,used,n,best)=>{
-   if(i===def.slots.length){if(n>best.n)Object.assign(best,{n,used:[...used]});return best;}
-   for(const id of def.slots[i])if(cards.includes(id)&&!used.includes(id))fit(cards,i+1,[...used,id],n+1,best);
-   return fit(cards,i+1,[...used,null],n,best);
- };
- const best=fit(held,0,[],0,{n:-1}),possible=fit(pool,0,[],0,{n:-1}).n===def.slots.length;
- return {have:best.n,need:def.slots.length,viable:possible,missing:def.slots.flatMap((xs,i)=>best.used[i]?[]:[xs.filter(x=>pool.includes(x)&&!best.used.includes(x)).join('/')])};
+ return best;
 }
-// A recipe is reachable only if every required slot can be assigned a
-// distinct owned card or a distinct later pick. One rare slot cannot satisfy
-// two rare ingredients; the same card cannot fill multiple recipe slots.
-function canComplete(def,held,futurePools){
- const slots=def.type==='family'?[def.members,def.members,def.members]:def.slots;
- function match(i,usedIds,usedPicks){
-   if(i===slots.length)return true;
+// Only advertise future materials that take part in a full assignment.
+// Each card ID and each later pick may be used at most once. Keep canonical
+// recipe order, not selection order, so this doesn't expose future slots.
+function reachableMissing(slots,held,futurePools,need){
+ const usable=slots.map(()=>new Set());
+ function match(i,usedIds,usedPicks,future){
+   if(i===slots.length){
+     if(future.length===need)for(const [slot,id] of future)usable[slot].add(id);
+     return;
+   }
    for(const id of slots[i]){
      if(usedIds.includes(id))continue;
      if(held.includes(id)){
-       if(match(i+1,[...usedIds,id],usedPicks))return true;
-     }else for(let j=0;j<futurePools.length;j++){
-       if(!(usedPicks&(1<<j))&&futurePools[j].includes(id)&&match(i+1,[...usedIds,id],usedPicks|(1<<j)))return true;
+       match(i+1,[...usedIds,id],usedPicks,future);
+     }else if(future.length<need)for(let j=0;j<futurePools.length;j++){
+       if(!(usedPicks&(1<<j))&&futurePools[j].includes(id)){
+         match(i+1,[...usedIds,id],usedPicks|(1<<j),[...future,[i,id]]);
+       }
      }
    }
-   return false;
  }
- return match(0,[],0);
+ match(0,[],0,[]);
+ return slots.map((ids,i)=>ids.filter(id=>usable[i].has(id))).filter(ids=>ids.length);
 }
 
 export function previewRaceSynergy(race,carId,candidateId,futurePools=[]){
  const rt=race.synergyTrial,st=lookup(race,carId);if(!st?.ledger)return null;
  const v=previewSynergyChoice(st.ledger,carId,candidateId);if(!v)return null;
- const futurePool=rt.cardIds.filter(id=>!['C02','L03'].includes(id)||v.owned.includes(id));
+ const pools=futurePools.map(pool=>pool.filter(id=>rt.cardIds.includes(id)&&!['C02','L03'].includes(id)));
  const completes=chosen(rt,v).filter(x=>!st.entries.has(x.id)).map(desc), progress=[];
  for(const def of SYNERGY_RECIPES){
    if(!available(rt,def.id)||def.blockedBy||st.entries.has(def.id)||completes.some(x=>x.id===def.id))continue;
    if(def.type==='family'&&v.familyCandidate||def.type==='ultimate'&&v.ultimateCandidate)continue;
-   const known=v.owned.slice(0,-1),cur=parts(def,v.owned,futurePool);
-   if(!cur.viable||cur.have>=cur.need||cur.have<=parts(def,known,futurePool).have||cur.need-cur.have>futurePools.length||
-      !canComplete(def,v.owned,futurePools))continue;
-   progress.push(freeze({id:def.id,type:def.type,label:def.label,effect:IMPLEMENTED_SYNERGIES[def.id],have:cur.have,need:cur.need,missing:freeze(cur.missing)}));
+   const slots=def.type==='family'?[def.members,def.members,def.members]:def.slots;
+   const need=slots.length,have=ownedCount(slots,v.owned);
+   if(have>=need||need-have>pools.length||have<=ownedCount(slots,v.owned.slice(0,-1)))continue;
+   const reachable=reachableMissing(slots,v.owned,pools,need-have);
+   if(!reachable.length)continue;
+   const missing=def.type==='family'?[def.members.filter(id=>reachable.some(ids=>ids.includes(id))).join('/')]:
+     reachable.map(ids=>ids.join('/'));
+   progress.push(freeze({id:def.id,type:def.type,label:def.label,effect:IMPLEMENTED_SYNERGIES[def.id],have,need,missing:freeze(missing)}));
  }
  return freeze({completes:freeze(completes),progress:freeze(progress)});
 }
