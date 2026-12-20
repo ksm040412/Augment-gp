@@ -18,6 +18,7 @@ try {
     await p.goto(hub,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>document.querySelector('#circuit')?.options.length===10);
     assert.equal(await p.locator('form').evaluate(n=>n.scrollWidth),await p.locator('form').evaluate(n=>n.clientWidth));
+    if(policy==='competition-v1')await p.locator('summary').click();
     await p.getByRole('button',{name:label,exact:true}).click();
     await p.waitForURL(u=>u.searchParams.get('ai')===policy);
     await p.waitForFunction(()=>{const s=window.__agp3d?.snapshot?.();return s?.firstFrameMs!=null||s?.reason;},null,{timeout:160000});
@@ -36,7 +37,8 @@ try {
   const before=await makePage(),legacy=await open(before,'legacy','기존 AI로 달리기');
   console.log('Legacy: actual 3D, grid and first offer loaded.');
   await before.context().close();
-  const p=await makePage(),trial=await open(p,'competition-v1','경쟁 AI로 달리기');
+  const selected=process.env.AGP_AI_BROWSER_POLICY==='competition-v1'?'competition-v1':'competition-v2';
+  const p=await makePage(),trial=await open(p,selected,selected==='competition-v1'?'경쟁 AI v1':'v2 전술만 달리기');
   console.log('Trial: actual 3D and seven versioned competing drivers loaded.');
   assert.deepEqual(trial,legacy,'race settings, actual grid, cards and signals match');
   const overlay=p.locator('#race-augment-overlay');

@@ -15,7 +15,7 @@ const read=(q,flags={})=>resolveAg07AiPolicy(params(q),{ag07Ready:true,...flags}
 const key='ai=competition-v1';
 test('only one exact, explicit version in an eligible standalone race changes the AI',()=>{
   assert.equal(read(key),'competition-v1');
-  for(const q of ['', 'ai=legacy','ai=1','ai=competition','ai=competition-v2','ai=','ai=COMPETITION-V1',
+  for(const q of ['', 'ai=legacy','ai=1','ai=competition','ai=competition-v99','ai=','ai=COMPETITION-V1',
     key+'&'+key,key+'&ai=legacy','ai=legacy&'+key])assert.equal(read(q),'legacy',q);
   assert.equal(read(key,{ag07Ready:false}),'legacy');
   assert.equal(resolveAg07AiPolicy(params(key)),'legacy');
