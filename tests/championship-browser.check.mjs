@@ -122,12 +122,18 @@ try {
  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.results.length===1,KEY,{timeout:10000});
  const one=await saved(page),round=one.state.results[0];
  assert.equal(round.result.entries.length,8);assert.equal(round.result.entries.reduce((a,e)=>a+e.points,0),39);assert.ok(round.result.entries.every(e=>e.augments.length===4));
- await page.locator('#race-results-open').tap();await btn(page,'챔피언십 순위').tap();
- await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');
+ // The finish controller normally opens the modal itself; its trigger is behind the backdrop.
+ const resultDialog=page.locator('dialog#race-results');
+ const autoOpened=await resultDialog.evaluate(d=>d.open);
+ if(!autoOpened)await page.locator('#race-results-open').tap();
+ console.log('PASS real result saved; dialog '+(autoOpened?'already open':'opened with results button'));
+ await page.locator('dialog#race-results[open]').waitFor();
+ await btn(resultDialog,'챔피언십 순위').tap();
+ await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');
  await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);
- await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);
+ await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);console.log('PASS refreshed result and archived builds for eight drivers');
  await btn(page,'다음 경기 소개').evaluate(n=>{n.click();n.click();});await btn(page,'경기 시작').waitFor();
- await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);
+ await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);console.log('PASS round 2 introduction and unchanged score on reload');
  await btn(page,'경기 시작').tap();await card.first().waitFor({timeout:120000});
  const nextUrl=page.url();assert.equal(new URL(nextUrl).searchParams.get('track'),'aero-field');
  assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
