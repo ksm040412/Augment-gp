@@ -76,12 +76,17 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌 키만,
   for (const f of shipped) {
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|indexedDB/, f);
-    if(f!=='js/ui/championship-storage.js') assert.doesNotMatch(s,/sessionStorage/,f);
+    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
     if(f==='js/ui/championship-storage.js'){
       assert.match(s,/CHAMPIONSHIP_KEY\s*=\s*['"]augment-gp\.championship\.v1['"]/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
       for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))
         assert.equal(m[1].trim(),'CHAMPIONSHIP_KEY',f);
+    }else if(f==='js/ui/championship-checkpoint.js'){
+      assert.match(s,/CHECKPOINT_KEY_PREFIX='augment-gp\.championship\.checkpoint\.v1\.'/);
+      assert.match(s,/CHECKPOINT_KEY_PREFIX\+encodeURIComponent\(b\.branch\)\+'\.'\+b\.round/);
+      assert.doesNotMatch(s,/\.clear\(/,f);
+      for(const m of s.matchAll(/\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)/g))assert.equal(m[1].trim(),'key',f);
     }else if(f==='js/ui/ag07-preferences.js'){
       assert.equal([...s.matchAll(/localStorage/g)].length,1,f);
       assert.match(s,/return globalThis\.localStorage/,f);
