@@ -1108,32 +1108,48 @@ export async function startView3d({ backTo2d = './' } = {}) {
           opponentSelection:!!opponentAugmentReport(drive.race),
         });
         if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
-        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=1');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=2');
         if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
         checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship)});
         if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
-        const checkpointStatus=el('p',{id:'view3d-checkpoint-status',hidden:true});
+        const checkpointStatus=el('div',{id:'view3d-checkpoint-status',hidden:true});
+        const checkpointMessage=el('span');
+        const checkpointRetry=el('button',{type:'button',textContent:'저장 다시 시도',hidden:true});
+        checkpointStatus.append(checkpointMessage,checkpointRetry);
+        let latestCheckpoint=null;
+        function saveCheckpoint(payload) {
+          latestCheckpoint=payload;
+          return checkpointStore.save(payload).then(result=>{
+            if(latestCheckpoint===payload)showCheckpoint(result);
+          });
+        }
+        checkpointRetry.addEventListener('click',async()=>{
+          if(!latestCheckpoint)return;
+          checkpointRetry.disabled=true;
+          try{await saveCheckpoint(latestCheckpoint);}finally{checkpointRetry.disabled=false;}
+        });
         checkpointStatus.setAttribute('role','status');
         root.append(checkpointStatus);
         function showCheckpoint(result) {
           root.dataset.checkpointState=result.ok?(result.temporary?'temporary':'saved'):'error';
-          const progressMessage=result.ok?(result.temporary?'이 탭에서만 랩 저장이 유지됩니다.':''):result.message;
-          if(checkpointStatus.textContent!==progressMessage)checkpointStatus.textContent=progressMessage;
+          const progressMessage=result.ok?(result.temporary?'이 탭에서만 랩 저장이 유지됩니다. 기기에 저장하려면 다시 시도하세요.':''):result.message;
+          if(checkpointMessage.textContent!==progressMessage)checkpointMessage.textContent=progressMessage;
+          checkpointRetry.hidden=!latestCheckpoint||!(result.temporary||['read-failed','unavailable'].includes(result.code));
           checkpointStatus.hidden=!progressMessage;
         }
         const checkpoint=drive.enableLapCheckpoints({
-          onCheckpoint(payload){void checkpointStore.save(payload).then(showCheckpoint);},
+          onCheckpoint(payload){void saveCheckpoint(payload);},
           onError(error){showCheckpoint({ok:false,message:String(error.message??error)});},
         });
         // Scorer is bound on the pristine admitted race. Replay mutates that
         // object before input, renderer or a result screen can use it.
         const saved=checkpointStore.initial;
-        if(!saved.ok&&saved.code!=='unavailable'){
-          showCheckpointFailure(saved.message);return;
+        if(!saved.ok){
+          showCheckpointFailure(saved.message,saved.code==='read-failed');return;
         }
         if(saved.kind==='checkpoint'){
           root.dataset.checkpointState='replaying';
-          checkpointStatus.textContent='저장된 랩 상태를 복원하는 중…';
+          checkpointMessage.textContent='저장된 랩 상태를 복원하는 중…';
           checkpointStatus.hidden=false;
           try{
             await checkpoint.restore(saved.payload,{yieldTask:()=>new Promise(resolve=>setTimeout(resolve,0))});
@@ -1141,16 +1157,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
           if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
-        }else if(saved.ok)void checkpointStore.save(checkpoint.snapshot()).then(showCheckpoint);
-        else showCheckpoint(saved);
+        }else void saveCheckpoint(checkpoint.snapshot());
         seasonFinish=async result=>{
           const outcome=await settle(result);
           if(outcome.ok&&outcome.checkpointSettled)await checkpointStore.finish();
           return outcome;
         };
-        function showCheckpointFailure(detail) {
+        function showCheckpointFailure(detail,readFailed=false) {
           fail('championship-checkpoint','랩 저장을 열 수 없습니다.',
-            '기존 시즌과 승점은 그대로입니다. 재시도하거나 이 경기만 처음부터 시작할 수 있습니다.',detail);
+            readFailed?'기존 시즌과 승점은 그대로입니다. 브라우저 저장 권한을 확인한 뒤 다시 시도하세요.':
+              '기존 시즌과 승점은 그대로입니다. 재시도하거나 이 경기만 처음부터 시작할 수 있습니다.',detail);
+          if(readFailed)return;
           const fresh=el('button',{type:'button',textContent:'이 경기 처음부터'});
           msg.querySelector('.row').append(fresh);
           fresh.addEventListener('click',async()=>{

@@ -8,7 +8,7 @@ import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from 
 import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js?v=3';
 import { championshipRaceHref } from './championship-race.js?v=3';
 
-import { hasChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=1';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=2';
 import { VERSION } from '../version.js';
 
 const NS='http://www.w3.org/2000/svg';
@@ -187,11 +187,22 @@ function season(){
 }
 function intro(){
   const s=current(),r=upcomingChampionshipRace(s);if(!r){final(s);return;}const c=course(r.trackId);
-  const resume=hasChampionshipCheckpoint(snapshot);
+  const lap=readChampionshipCheckpoint(snapshot);
+  const resume=lap.kind==='checkpoint';
+  const controls=actions(button(resume?'경기 이어하기':'경기 시작',()=>launch(s),true),button('시즌 일정',()=>go('season')));
+  const note=!lap.ok?lap.message:resume?'저장된 랩 시작 지점에서 경기를 이어갑니다.':'주행 중 종료하면 마지막으로 저장된 랩 시작 지점에서 이어갑니다.';
+  if(!lap.ok)controls.append(button('랩 저장 다시 확인',()=>{refresh();go('intro');}));
+  if(lap.temporary&&!snapshot.volatile)controls.append(button('랩 저장 기기에 보관',async()=>{
+    if(busy)return;busy=true;
+    try{
+      const result=await promoteChampionshipCheckpoint(snapshot);
+      refresh();go('intro');
+      notify(result.ok?'랩 상태를 기기에 보관했습니다.':result.message);
+    }finally{busy=false;}
+  }));
   main.append(top('RACE BRIEFING　 /　 ROUND '+pad(r.round),c.ko,c.hint,courseMap(c.id)),
     panel('경기 정보',group('stats',stat('코스',c.en),stat('레이스', '10랩 · 8대'),stat('난이도',DIFFICULTY_NAMES[r.difficulty])),txt('기본 출발은 8번 그리드입니다. 그리드 증강을 선택하면 출발 위치가 달라집니다.','note')),
-    txt(resume?'저장된 랩 시작 지점에서 경기를 이어갑니다.':'주행 중 종료하면 마지막으로 저장된 랩 시작 지점에서 이어갑니다.'),
-    actions(button(resume?'경기 이어하기':'경기 시작',()=>launch(s),true),button('시즌 일정',()=>go('season'))));
+    txt(note),controls);
 }
 async function launch(s){
   if(busy)return;busy=true;
