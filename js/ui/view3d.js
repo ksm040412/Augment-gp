@@ -41,7 +41,9 @@ import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
+export const CHAMPIONSHIP_ROUTE_VERSION = 1;
 const PARAMS = new URLSearchParams(location.search);
+const SEASON_ROUTE = PARAMS.has('season') || PARAMS.has('seasonRound');
 // 파손 시험판 검증 경로(&damage=1&damagetest=…): 시작부터 내 차에 넣는 파손(0~100). 일반 경기 주소에는 없다.
 const DAMAGE_TEST_PRESETS = Object.freeze({
   severe: { frontWing: 85, rearWing: 85, sidepod: 85, suspension: 85 },
@@ -115,8 +117,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
   ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
-  const leaveHref=AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
-  const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
+  let seasonApi=null, championship=null, seasonFinish=null;
+  const leaveHref=SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
+  const leaveText=SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
@@ -141,7 +144,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const msgTitle = el('p', { className: 'title' });
   const msgBody = el('p');
   const msgDetail = el('p', { className: 'detail' });
-  const msgBack = el('a', { className: 'btn', href: backTo2d, textContent: '← 2D 화면으로' });
+  const msgBack = el('a', { className: 'btn', href: SEASON_ROUTE?leaveHref:backTo2d, textContent: SEASON_ROUTE?'← '+leaveText:'← 2D 화면으로' });
   const retry = el('button', { type: 'button', textContent: '다시 시도' });
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
@@ -348,9 +351,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
     setTestHide: (o) => (scene && scene.setTestHide ? scene.setTestHide(o) : null), // 검사 전용: 내 차·핸들 숨기기 (화면 차이 비교)
     // 검사 전용 (실제 주행 모드): 화면 프레임마다 실제 경과 시간 대신 ms 만큼 지난 것으로 계산 (30·60FPS 흉내). null = 실제 시간
     // 목록을 주면 프레임마다 차례로 돌려 쓴다 (예: [1000 / 60, 1000 / 30] = 60·30FPS 간격이 번갈아 오는 기기 흉내)
-    setFrameStep: (ms) => { frameStepAt = 0; frameStepForTest = Array.isArray(ms) ? (ms.length && ms.every((v) => v > 0) ? [...ms] : null) : (ms > 0 ? ms : null); return frameStepForTest; },
+    setFrameStep: (ms) => { if(SEASON_ROUTE)return null; frameStepAt = 0; frameStepForTest = Array.isArray(ms) ? (ms.length && ms.every((v) => v > 0) ? [...ms] : null) : (ms > 0 ? ms : null); return frameStepForTest; },
     // 검사 전용: 계산 순번마다 정해 둔 입력을 차례로 넣는다 (같은 입력 재생). 끝나면 계산을 멈춘다
-    playInputs: (list) => (drive ? drive.playInputs(list) : null),
+    playInputs: (list) => (drive && !SEASON_ROUTE ? drive.playInputs(list) : null),
   });
 
   setInfoOpen(infoOpen);
@@ -378,7 +381,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     st.reason = reason;
     st.detail = detail || null;
     canvas.hidden = true;
-    showMsg(title, body, detail);
+    const seasonHelp=SEASON_ROUTE&&['no-webgl2','module','data','selection','init'].includes(reason);
+    showMsg(title, seasonHelp?'시즌 경기는 3D에서만 진행됩니다. 다시 시도하거나 시즌 일정으로 돌아가세요. 점수는 변경되지 않았습니다.':body, detail);
   }
 
   function renderInfo() {
@@ -902,6 +906,18 @@ export async function startView3d({ backTo2d = './' } = {}) {
     refreshInput();
   }
 
+  if(SEASON_ROUTE){
+    try {
+      seasonApi=await import('./championship-race.js?v=1');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==1)throw new Error('시즌 모듈 버전 불일치');
+      championship=seasonApi.admitChampionshipRace(PARAMS);
+      if(championship.kind==='archived'){ location.replace(championship.href); return; }
+      if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
+    } catch(error) {
+      fail('championship','시즌 경기를 열 수 없습니다.',String(error.message??error),'시즌 점수는 변경되지 않았습니다.');
+      return;
+    }
+  }
   // 1) WebGL 2 확인
   const probe = probeWebGL();
   Object.assign(st, probe);
@@ -1028,7 +1044,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
-    const raceOptions = RACE ? { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+    const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
@@ -1081,6 +1097,22 @@ export async function startView3d({ backTo2d = './' } = {}) {
       const preset=damageTrial&&Object.hasOwn(DAMAGE_TEST_PRESETS,damagePlan.fixture)?DAMAGE_TEST_PRESETS[damagePlan.fixture]:null;
       if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
     }
+    if(championship) {
+      try {
+        if(createRaceResultsView.championshipVersion!==1)throw new Error('시즌 결과 처리 모듈 버전 불일치');
+        seasonFinish=seasonApi.championshipFinisher(championship,{
+          race:drive.race, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
+          cardCount:ag07CatalogSize, legendary:legendaryPreset, synergy:!!synergyApi, extendedEvolution,
+          damage:damageTrial?damagePlan?.profile:null, recovery:repairApi?.readRepairMode(drive.race),
+          stewarding:!!sportingTrial, launchSeed:ag07Launch?.seed, selection:!!drive.selection,
+          opponentSelection:!!opponentAugmentReport(drive.race),
+        });
+      } catch(error) {
+        fail('championship-rules','정규 시즌 경기 규칙을 열지 못했습니다.',
+          '새로고침 후 다시 시도하세요. 이전 버전이나 연습 모드로 시즌 점수를 기록하지 않습니다.',String(error.message??error));
+        return;
+      }
+    }
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
@@ -1111,7 +1143,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
     if (RACE) {
-      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll,
+      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
@@ -1191,7 +1223,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       onResume:resumeAG06,onSetting:setAG06Setting,
       onRestart:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.reload();},
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
-      ...(AG07?{menuOptions:{backToCourses:true,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+      ...(AG07?{menuOptions:{backToCourses:!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
     if(ag07Presentation){

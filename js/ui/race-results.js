@@ -17,7 +17,7 @@ function timeLabel(seconds) {
   return `${m}:${s}.${String(ms % 1000).padStart(3, '0')}`;
 }
 
-export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false, readBuildArchive=null } = {}) {
+export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false, readBuildArchive=null, championshipFinish=null } = {}) {
   const state = createRaceFinish(race);
   const trackName = race.track.name;
   const course = (typeof trackName === 'string' && trackName.trim()) || '서킷';
@@ -91,7 +91,37 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   dialog.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); dialog.close(); }
   });
-  retry.addEventListener('click', () => location.reload()); // 같은 모드·난이도로 새 경기, 이전 기록에 누적하지 않음
+  let seasonResult=null, saving=false, outcome=null;
+  // Only the championship path installs this callback. The classification is read from the
+  // existing 60 Hz finish controller, independently of the player opening/closing this dialog.
+  const saveSeasonResult = async () => {
+    if (!seasonResult || saving || outcome?.ok) return;
+    saving=true;
+    retry.disabled=true; retry.textContent='결과 저장 중…';
+    try { outcome=await championshipFinish(seasonResult); }
+    catch { outcome={ok:false,retry:true,message:'결과를 저장하지 못했습니다. 이 화면에서 다시 시도하세요.'}; }
+    saving=false;
+    const note=document.getElementById('race-results-season-note')??el('p',{id:'race-results-season-note'});
+    note.setAttribute('role','status');
+    note.textContent=outcome.message;
+    if(!note.parentElement)summary.after(note);
+    let backup=dialog.querySelector('[data-season-backup]');
+    if(outcome.code && !backup){
+      const field=el('textarea',{readOnly:true,rows:2,value:outcome.code});
+      field.setAttribute('aria-label','복사할 시즌 저장 코드'); field.style.maxWidth='100%';
+      field.addEventListener('focus',()=>field.select());
+      backup=el('details',{},el('summary',{textContent:'백업용 시즌 저장 코드'}),field);
+      backup.dataset.seasonBackup='';note.after(backup);
+    } else if(!outcome.code)backup?.remove();
+    retry.disabled=false;
+    retry.textContent=outcome.ok?'챔피언십 순위':outcome.retry?'결과 저장 다시 시도':'저장된 시즌 보기';
+  };
+  retry.addEventListener('click', () => {
+    if(!championshipFinish){location.reload();return;}
+    if(outcome?.href){location.assign(outcome.href);return;}
+    if(outcome?.retry)void saveSeasonResult();
+    else if(!saving)location.assign('./season.html');
+  }); // 같은 모드·난이도로 새 경기, 이전 기록에 누적하지 않음
 
   let phase = 'racing', announced = -1, notified = false;
   return {
@@ -120,6 +150,10 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race),readBuildArchive,race.legendaryTrial,race.legendaryOverrides);
           switchView.hidden = !augmentRows.length;
         }
+        if (championshipFinish && !seasonResult) {
+          if (v.result) { seasonResult=v.result; void saveSeasonResult(); }
+          else retry.textContent='시즌 일정으로';
+        }
         if (v.result) {
           rows.replaceChildren(...v.result.entries.map(r => {
             const time = el('td', {}, el('span', { textContent: timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
@@ -143,3 +177,5 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
     },
   };
 }
+
+createRaceResultsView.championshipVersion=1;
