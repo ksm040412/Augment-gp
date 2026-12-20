@@ -19,7 +19,7 @@ import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
-import { carryAG07RaceOptions } from './ag07-race-options.js';
+import * as ag07RaceOptions from './ag07-race-options.js';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
@@ -113,7 +113,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const chooserParams=new URLSearchParams();
   if(comparison)chooserParams.set('catalog','20');
   const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
-  carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
+  ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
   const leaveHref=AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
@@ -999,8 +999,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
   }
   if (DRIVE) {
+    // Cached older route code can still support deliberate opt-in without
+    // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
+    const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
+      ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     drive = RACE ? createRaceLoop(track, { carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
-      startReaction: ag07Presentation&&PARAMS.get('start')==='1'&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
+      startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),

@@ -7,7 +7,7 @@ import {enableSynergies,synergyRaceView} from '../js/sim/synergy-runtime.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {ag07CatalogRoute} from '../js/ui/ag07-catalog-route.js';
-import {carryAG07RaceOptions} from '../js/ui/ag07-race-options.js';
+import {ag07StartReactionEnabled,carryAG07RaceOptions} from '../js/ui/ag07-race-options.js';
 
 const data=file=>JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url))).tracks;
 const practice=data('ag07-courses.json'),harbor=buildTrack(data('tracks.json')['harbor-ring']);
@@ -97,4 +97,20 @@ test('candidate defaults and explicit old/full comparisons remain separate acros
    carryAG07RaceOptions(raw,legacy,{comparison:true});
    assert.equal(String(legacy),'start=1');
  }
+});
+
+
+test('approved ordinary AG07 route enables pure reaction by default across all ten courses',()=>{
+  for(const [id,track] of [['harbor-ring',harbor],...Object.entries(practice).map(([id,x])=>[id,buildTrack(x)])]){
+    const defaults=route(id,track);
+    const options={ag07Ready:true,catalog30:defaults.catalog30};
+    assert.equal(ag07StartReactionEnabled(new URLSearchParams(),options),true,id);
+    assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=0'),options),false,id);
+    assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=1'),options),true,id);
+    assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=typo'),options),false,id);
+    assert.ok(defaults.synergy&&defaults.extendedEvolution,id);
+  }
+  assert.equal(ag07StartReactionEnabled(new URLSearchParams(),{ag07Ready:true,catalog30:false}),false);
+  assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=1'),{ag07Ready:true,catalog30:false}),true);
+  assert.equal(ag07StartReactionEnabled(new URLSearchParams('start=1'),{ag07Ready:false,catalog30:true}),false);
 });

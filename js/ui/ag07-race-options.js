@@ -8,6 +8,13 @@ export function ag07FeatureRoute(params,catalog30){
   };
 }
 
+// Approval applies to regular expanded AG07 races only. Comparison catalogs
+// retain old rules unless deliberately opted in; failures never enable it.
+export function ag07StartReactionEnabled(params,{ag07Ready=false,catalog30=false}={}){
+  const option=params.get('start');
+  return ag07Ready&&(option==='1'||option===null&&catalog30);
+}
+
 // Analysis options aren't persisted settings. Carry only known explicit
 // overrides into and out of course selection; omit them for the new defaults.
 export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
