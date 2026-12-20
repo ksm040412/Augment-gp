@@ -50,7 +50,8 @@ export function createStartReaction(cars,go,seed,difficulty,styles={},ranges=AI_
      const s=states.get(c.id);
      if(s.tick!==null)return frame;
      const req=frame.kind==='set'?frame:c.session.held;
-     const withGas=v=>v===req.throttle?frame:{...frame,kind:'set',steer:req.steer,brake:req.brake,recover:frame.recover??0,throttle:v};
+     const controls=(throttle,brake=req.brake)=>throttle===req.throttle&&brake===req.brake?frame:
+       {...frame,kind:'set',steer:req.steer,recover:frame.recover??0,throttle,brake};
      const ai=c.driver.type==='ai', elapsed=tick-1-go;
      let validPress=false;
      while(s.queue.length&&s.queue[0].tick<=tick){
@@ -62,13 +63,15 @@ export function createStartReaction(cars,go,seed,difficulty,styles={},ranges=AI_
      const eligible=ai?elapsed>=s.delay&&req.throttle>0:validPress;
      if(!eligible||req.brake){
        s.awaitRelease=!ai&&s.down;
-       return withGas(0);
+       // Brake also requests reverse at rest. Block both pedals until the
+       // valid launch edge without touching position, velocity or collision effects.
+       return controls(0,0);
      }
      s.tick=tick;s.delayTicks=elapsed;s.awaitRelease=false;
      if([...states.values()].every(other=>other.tick!==null))api.active=false;
      // A sampled press-and-release still receives one normal physics tick.
      // After that tick all inputs, including auto gas and brake, are untouched.
-     return ai?frame:withGas(req.throttle>0?req.throttle:1);
+     return ai?frame:controls(req.throttle>0?req.throttle:1);
    },
    view(id){
      const s=states.get(id);

@@ -94,3 +94,49 @@ test('all seven AI receive deterministic nonzero delays in the configured bounds
  assert.deepEqual(a,ag07LaunchPlan(new URLSearchParams('launchSeed=59&start=1')));
  assert.ok(a.holdTicks>=42&&a.holdTicks<=102);
 });
+test('waiting brake, combined pedals, and auto gas never build reverse or move the car',()=>{
+ for(const [label,command] of [
+   ['brake',{brake:1}],
+   ['combined',{throttle:1,brake:1}],
+   ['automatic',{autoAccel:true,brake:1,manualThrottle:false}],
+   ['automatic and manual combined',{autoAccel:true,brake:1,manualThrottle:true}],
+ ]){
+   const d=loop(),{x,y}=d.session.car;
+   d.setInput(command);run(d,go+120);
+   assert.equal(view(d).tick,null,label);assert.equal(speed(d),0,label);
+   assert.deepEqual([d.session.car.x,d.session.car.y,d.session.car.reverseHold],[x,y,0],label);
+   d.setInput({...command,brake:0});run(d,go+130);
+   assert.equal(view(d).tick,null,label+' brake release is not a new gas press');
+   d.clearStartInput(); // pointercancel/blur discards uncommitted press provenance.
+   d.setInput({autoAccel:command.autoAccel,throttle:command.autoAccel?1:0,manualThrottle:false});
+   run(d,go+131);assert.equal(speed(d),0,label);
+   d.setInput({autoAccel:command.autoAccel,manualThrottle:true,throttle:1});
+   run(d,go+132);assert.equal(view(d).delayTicks,131,label);assert.ok(speed(d)>0,label);
+ }
+});
+test('the wait guard leaves imparted motion intact instead of pinning or zeroing the vehicle',()=>{
+ const neutral=loop(),braking=loop();
+ for(const d of [neutral,braking]){
+   run(d,go+2);
+   const c=d.session.car;
+   // Model an impulse already imparted to the car; the ordinary subsequent physics must still run.
+   c.vx=2*Math.cos(c.heading);c.vy=2*Math.sin(c.heading);
+ }
+ const original={...braking.session.car};
+ braking.setInput({brake:1});
+ run(neutral,go+12);run(braking,go+12);
+ assert.deepEqual(braking.session.car,neutral.session.car);
+ assert.ok(Math.hypot(braking.session.car.x-original.x,braking.session.car.y-original.y)>0);
+ assert.ok(speed(braking)>0);assert.equal(view(braking).tick,null);
+});
+test('ordinary brake and reverse are restored immediately after valid launch',()=>{
+ const a=loop(),b=loop({startReaction:null});
+ for(const d of [a,b]){
+   run(d,go+11);d.setInput({throttle:1});run(d,go+40);
+   const v=speed(d);d.setInput({brake:1});run(d,go+44);
+   assert.ok(speed(d)<v);
+   run(d,go+240);
+   assert.ok(d.view().forward<0);assert.ok(d.session.car.reverseHold>0);
+ }
+ assert.deepEqual(a.session.car,b.session.car);
+});
