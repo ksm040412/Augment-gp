@@ -206,7 +206,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
   let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,evolutionActive=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
-  let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0,legendaryTrial=null,legendaryPicker=null;
+  let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0,legendaryTrial=null,legendaryPicker=null,legendaryOverrides=null;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
   let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
@@ -315,6 +315,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:ag07CatalogSize,evolution:evolutionActive}:{}),
         ...(legendaryTrial?{legendaryTrial}:{}),
+        ...(legendaryOverrides?{legendaryOverrides}:{}),
         ...(extendedEvolution?{extendedEvolution:true}:{}),
         ...(synergyApi?{synergy:currentCombos()}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
@@ -998,10 +999,16 @@ export async function startView3d({ backTo2d = './' } = {}) {
         else legendaryTrial=null;
       }catch{legendaryTrial=null;}
     }
+    if(legendaryTrial&&augmentRuntime.legendaryOverridesOf&&legendaryPicker?.legendaryRetestPickerVersion===1&&
+        ag06Api?.readAG06Owned?.legendaryRetestVersion===1)
+      legendaryOverrides=ag07RaceOptions.ag07LegendaryOverrides?.(PARAMS,legendaryTrial)??null;
     extendedEvolution=evolutionActive&&(catalog.extendedEvolution??(evolutionOption==='extended'));
     if(RACE&&catalog30Active&&(catalog.synergy??(synergyOption==='1'))){
       try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
       catch(error){synergyApi=null;comboUi=null;console.warn('시너지 시험 모듈을 열지 못해 기본 증강 경기로 진행합니다.',error);}
+      // An old synergy renderer/runtime may coexist with a new route in cache.
+      // Do not start a retest under a partial bundle with stale magnitudes.
+      if(legendaryOverrides&&synergyApi?.legendaryRetestSynergyVersion!==1)legendaryOverrides=null;
     }
     document.title='Augment GP · AG07';
     try{
@@ -1020,9 +1027,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, enableSynergy:synergyApi?.enableSynergies }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi?.enableSynergies }) : createDriveLoop(track, { carId: PLAYER_CAR });
     if(legendaryTrial){
       legendaryTrial=augmentRuntime.legendaryTrialOf?.(drive.race)??null;
+      legendaryOverrides=augmentRuntime.legendaryOverridesOf?.(drive.race)??null;
       if(legendaryTrial==='candidate'||legendaryTrial==='reference')ag07CatalogSize+=2;
     }
     if(synergyApi&&!synergyApi.synergyRaceView?.(drive.race,drive.carId)){synergyApi=null;comboUi=null;}
@@ -1060,14 +1068,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
-        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial);
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial,legendaryOverrides);
       } catch { /* Optional HUD feedback must not stop the actual race. */ }
     }
     if(drive.selection){
       try{
         const {createRaceAugmentSelectionView}=legendaryPicker??await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
-          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,legendaryTrial,
+          confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,legendaryTrial,legendaryOverrides,
           evolution:evolutionActive,extendedTrack:extendedEvolution?track:null,comboUi,
           comboPreview:synergyApi?id=>drive.selection.synergyPreview?.(id):null});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});

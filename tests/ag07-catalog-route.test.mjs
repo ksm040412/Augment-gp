@@ -156,3 +156,19 @@ test('experimental release links admit exactly the same eight-car courses as the
     }
   }
 });
+
+test('factor comparisons are opt-in on the same candidate pool and reach the course chooser',async()=>{
+  const {ag07LegendaryTrial,ag07LegendaryOverrides}=await import('../js/ui/ag07-race-options.js');
+  const source=new URLSearchParams('legendary=candidate&l04=c&l08=17');
+  const mode=ag07LegendaryTrial(source,true);
+  assert.deepEqual(ag07LegendaryOverrides(source,mode),{l04:'c',l08:'17'});
+  assert.equal(ag07LegendaryOverrides(source,ag07LegendaryTrial(source,false)),null);
+  const normal=new URLSearchParams(),legacy=new URLSearchParams();
+  carryAG07RaceOptions(source,normal);carryAG07RaceOptions(source,legacy,{comparison:true});
+  assert.equal(String(normal),'legendary=candidate&l04=c&l08=17');
+  assert.equal(String(legacy),'');
+  assert.equal(ag07LegendaryOverrides(new URLSearchParams('l04=b&l04=c&l08=-17'),mode),null);
+  assert.deepEqual(ag07LegendaryOverrides(new URLSearchParams('l04=X&l08=20'),mode),{l08:'20'});
+  for(const other of ['balance','reference',null])
+    assert.equal(ag07LegendaryOverrides(source,other),null);
+});

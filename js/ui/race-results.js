@@ -117,7 +117,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           : `완주 ${v.finished}/${v.total} · 모든 차가 완주하지 않아 점수를 부여하지 않았습니다.`;
         scroll.hidden = !v.result;
         if (switchView) {
-          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race),readBuildArchive,race.legendaryTrial);
+          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race),readBuildArchive,race.legendaryTrial,race.legendaryOverrides);
           switchView.hidden = !augmentRows.length;
         }
         if (v.result) {

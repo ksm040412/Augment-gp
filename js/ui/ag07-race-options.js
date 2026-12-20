@@ -23,6 +23,18 @@ export function ag07LegendaryTrial(params,catalog30){
   return catalog30&&LEGENDARY_TRIAL_MODES.has(mode)?mode:null;
 }
 
+// Factor controls are meaningful only in the common 32/31-card experiment.
+const LEGENDARY_FACTORS={l04:new Set(['a','b','c']),l08:new Set(['20','17','15'])};
+export function ag07LegendaryOverrides(params,mode){
+  if(mode!=='candidate')return null;
+  const choices={};
+  for(const [key,valid] of Object.entries(LEGENDARY_FACTORS)){
+    const values=params.getAll(key);
+    if(values.length===1&&valid.has(values[0]))choices[key]=values[0];
+  }
+  return Object.keys(choices).length?Object.freeze(choices):null;
+}
+
 // Analysis options aren't persisted settings. Carry only known explicit
 // overrides into and out of course selection; omit them for the new defaults.
 export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
@@ -32,4 +44,5 @@ export function carryAG07RaceOptions(source,dest,{comparison=false}={}){
   if(['0','1'].includes(start))dest.set('start',start);
   const legendary=ag07LegendaryTrial(source,!comparison);
   if(legendary)dest.set('legendary',legendary);
+  for(const [key,value] of Object.entries(ag07LegendaryOverrides(source,legendary)??{}))dest.set(key,value);
 }

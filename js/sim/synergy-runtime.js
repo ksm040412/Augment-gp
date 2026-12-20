@@ -39,7 +39,7 @@ const on=(at,tick)=>at?.from>0&&at.from<=tick&&tick<at.until;
 const initial=()=>({entries:new Map(),mask:0,lastTick:-1,finished:false});
 export function enableSynergies(race){
  if(!isCatalog30Race(race)||race.tick!==0||race.synergyTrial||race.cars.some(c=>augmentationView(race,c.id).cards.length))return false;
- const cardIds=Object.keys(trialCatalog(false,true,race.legendaryTrial)).filter(id=>id!=='L05'||isStage4Harbor(race.track));
+ const cardIds=Object.keys(trialCatalog(false,true,race.legendaryTrial,race.legendaryOverrides)).filter(id=>id!=='L05'||isStage4Harbor(race.track));
  const rt={cars:new Map(race.cars.map(c=>[c.id,initial()])),archive:new Map(),cardIds,
   cornerCourse:evolutionCorners(race.track).length>0,register(carId,raceId){
     const st=this.cars.get(carId);if(!st||st.ledger)return;
@@ -78,6 +78,8 @@ export function enableSynergies(race){
  Object.defineProperty(race,'synergyTrial',{value:rt});
  return true;
 }
+export const legendaryRetestSynergyVersion=1;
+Object.defineProperty(enableSynergies,'legendaryRetestVersion',{value:legendaryRetestSynergyVersion});
 function viewOf(st,finished) {
  return freeze({finished,completed:freeze([...st.entries.values()].map(x=>freeze({...x,active:!finished&&x.active})))});
 }
@@ -153,7 +155,8 @@ function hasLapDownside(cards,lap,mask){
 }
 function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  const mask=st.mask;if(!mask)return null;
- const {session:s}=car,lap=s.lap+1,window=id=>cards.find(x=>x.data.id===id)?.progress[0];
+ const {session:s}=car,lap=s.lap+1,owned=id=>cards.find(x=>x.data.id===id);
+ const l04=mask&(FLAGS['final-sprint']|FLAGS.redzone)?owned('L04'):null;
  const changes=[],add=(id,i,bp)=>{
    if(!bp)return;
    totals[i]+=bp;
@@ -161,7 +164,7 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
    if(same)same[2]+=bp;else changes.push([bit,i,bp]);
  };
  let gamblingFallback=null,gamblingRelief=null;
- let active=0,suppressL04=false,relieveL04=false,sprintReward=false;
+ let active=0,suppressL04=false,relieveL04=false,redzoneGripRelief=0,sprintReward=false;
  const kph=speedOf(s.car)*3.6;
  if(mask&FLAGS.engine&&kph>=250)add('engine',1,1500);
  if(mask&FLAGS.acceleration&&kph<150)add('acceleration',1,2000);
@@ -178,12 +181,17 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  }
  if(mask&FLAGS.comeback&&lap===10){const at=rankOf(car.id);add('comeback',0,Math.max(0,400-Math.min(700,at.index*100)));}
  if(mask&FLAGS['final-sprint']&&lap===10){
-   if(on(window('L04'),tick)){add('final-sprint',1,-3500);add('final-sprint',2,800);suppressL04=true;}
+   if(on(l04?.progress[0],tick)){
+     const effect=l04.data.effects[0];
+     for(const [key,bp] of Object.entries(effect.stats))add('final-sprint',stats.indexOf(key),-bp);
+     suppressL04=true;
+   }
    if(tick<st.sprintUntil){add('final-sprint',2,1000);add('final-sprint',3,1000);
      sprintReward=[2,3].some(i=>cmp(totals[i],i)!==cmp(totals[i]-1000,i));}
  }
- if(mask&FLAGS.redzone&&!suppressL04&&on(window('L04'),tick)&&on(window('R05'),tick)){
-   add('redzone',2,400);relieveL04=true;
+ if(mask&FLAGS.redzone&&!suppressL04&&on(l04?.progress[0],tick)&&on(owned('R05')?.progress[0],tick)){
+   redzoneGripRelief=Math.round(Math.max(0,-l04.data.effects[0].stats.grip)*.5);
+   add('redzone',2,redzoneGripRelief);relieveL04=redzoneGripRelief>0;
  }
  if(mask&FLAGS.gambling){
    gamblingFallback=st.gamblingLap===lap?st.gamblingFallback:!hasLapDownside(cards,lap,mask);
@@ -200,7 +208,7 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  if(mask&FLAGS['perfect-machine']&&st.perfect.protected)active|=FLAGS['perfect-machine'];
  // Stat passives/windows are lit only for a nonzero post-cap applied change, not paper gains.
  for(const [bit,i,bp] of changes)if(cmp(totals[i],i)!==cmp(totals[i]-bp,i))active|=bit;
- return {st,active,gamblingLap:lap,gamblingFallback,gamblingRelief,suppressL04,sprintReward,relieveL04,overcharge:!!(mask&FLAGS.overcharge),
+ return {st,active,gamblingLap:lap,gamblingFallback,gamblingRelief,suppressL04,sprintReward,relieveL04,redzoneGripRelief,overcharge:!!(mask&FLAGS.overcharge),
     observeBank:!!(mask&FLAGS['corner-master']),observeSprint:!!(mask&FLAGS['final-sprint'])&&lap===10&&!st.sprintUsed};
 }
 function settleSynergies(frame,car,race,row,passes,cards,rank){

@@ -15,7 +15,7 @@ export const AG06_RARITIES=Object.freeze({
   rare:Object.freeze({label:'희귀',cuts:2}),
   legendary:Object.freeze({label:'전설',cuts:3}),
 });
-const cardFor=(id,mode)=>typeof id==='string'&&(catalog.trialCard?.(id,mode)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
+const cardFor=(id,mode,overrides)=>typeof id==='string'&&(catalog.trialCard?.(id,mode,overrides)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
 const toIcon=id=>{
   const group=(id==='L12'||id==='L13')?'ag07/legendary-trial-icons':Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
     Object.hasOwn(catalog.STAGE4_AUGMENTS,id)?'ag07/stage4-icons':'ag07/catalog30-icons';
@@ -37,7 +37,7 @@ const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
 // If there is no matching receipt, never guess lap from slot, race length or s.
 export function recordAG06Receipt(drive,receipt) {
   const race=drive?.race, carId=drive?.carId;
-  const c=cardFor(receipt?.cardId,race?.legendaryTrial);
+  const c=cardFor(receipt?.cardId,race?.legendaryTrial,race?.legendaryOverrides);
   if(!race?.byId?.[carId]?.isPlayer||!c||receipt.carId!==carId||receipt.tier!==c.tier||
        !TRIAL_SELECTION_LAPS.includes(receipt.lap)||typeof receipt.offerId!=='string') return false;
   const view=drive.selection?.snapshot?.();
@@ -126,8 +126,8 @@ function status(card,row,tick,finished,sessionLap) {
   }
   return NO_STATE;
 }
-function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed,mode) {
-  const card=cardFor(id,mode), rarity=AG06_RARITIES[card?.tier];
+function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed,mode,overrides) {
+  const card=cardFor(id,mode,overrides), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
   let trigger=triggers[id]??null;
   if(mode){
@@ -166,7 +166,7 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   for(const row of rows){
     const id=row.id;
     if(picked.has(id)||cards.length>=4)continue;
-    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined,race.legendaryTrial);
+    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined,race.legendaryTrial,race.legendaryOverrides);
     if(info){cards.push(info);picked.add(id);}
   }
   const sig=signature(cards);
@@ -174,6 +174,8 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   snapshots[i]={carId,tick:race.tick,revision,finished:owner.finished,key:sig,cards:result};
   return result;
 }
+// Exported function property lets the 3D entry safely detect an old cached HUD.
+Object.defineProperty(readAG06Owned,'legendaryRetestVersion',{value:1});
 const make=(doc,tag,className='',text)=>{
   const n=doc.createElement(tag); if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;
 };

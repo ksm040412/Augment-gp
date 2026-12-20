@@ -128,9 +128,39 @@ const expanded=(base,accelPerRank,maxStacks)=>frozen({...base,
 });
 const experiments=frozen({balance:revised,candidate:expanded(revised,400,7),reference:expanded(CATALOG30_AUGMENTS,500,6)});
 export const isLegendaryTrial=mode=>typeof mode==='string'&&Object.hasOwn(experiments,mode);
-export const trialCatalog=(stage4,catalog30,mode)=>catalog30===true?
-  (isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS):stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
-export const trialCard=(id,mode)=>{const deck=trialCatalog(false,true,mode);return typeof id==='string'&&Object.hasOwn(deck,id)?deck[id]:null;};
+// Retest shares #121's candidate IDs, order, and all other definitions. A
+// single arm changes only the requested card, never the seed or offer pool.
+const {candidate}=experiments;
+const fast={...candidate.L04.effects[0],durationTicks:600,stats:{...candidate.L04.effects[0].stats,engineAccel:4000}};
+const retestL04=frozen({a:CATALOG30_AUGMENTS.L04,b:candidate.L04,
+  c:revise('L04','장착한 랩부터 매 랩 첫 10초간 가속 +40%, 그립 −8%.',[fast])});
+const retestL08=frozen({'20':CATALOG30_AUGMENTS.L08,'15':candidate.L08,
+  '17':revise('L08','최고속도 +15%, 가속 +18%, 제동력 −17%.',
+    [{...candidate.L08.effects[0],stats:{...candidate.L08.effects[0].stats,brakeDecel:-1700}}])});
+const retestDecks=frozen(Object.fromEntries(Object.entries(retestL04).flatMap(([a,L04])=>
+  Object.entries(retestL08).map(([b,L08])=>[a+b,a==='b'&&b==='15'?candidate:{...candidate,L04,L08}]))));
+const validChoice=(map,key)=>typeof key==='string'&&Object.hasOwn(map,key);
+export function normalizeLegendaryOverrides(mode,overrides){
+  if(overrides==null)return null;
+  if(mode!=='candidate'||typeof overrides!=='object'||Array.isArray(overrides)||
+     ![null,Object.prototype].includes(Object.getPrototypeOf(overrides))||
+     Object.keys(overrides).some(k=>k!=='l04'&&k!=='l08')||
+     Object.hasOwn(overrides,'l04')&&!validChoice(retestL04,overrides.l04)||
+     Object.hasOwn(overrides,'l08')&&!validChoice(retestL08,overrides.l08)){
+    throw new RangeError('Invalid legendary retest options');
+  }
+  const {l04,l08}=overrides;
+  return l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{})}):null;
+}
+export function trialCatalog(stage4,catalog30,mode,overrides){
+  if(catalog30!==true)return stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
+  if(mode==='candidate'&&overrides){
+    const arms=normalizeLegendaryOverrides(mode,overrides);
+    if(arms)return retestDecks[(arms.l04??'b')+(arms.l08??'15')];
+  }
+  return isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS;
+}
+export const trialCard=(id,mode,overrides)=>{const deck=trialCatalog(false,true,mode,overrides);return typeof id==='string'&&Object.hasOwn(deck,id)?deck[id]:null;};
 
 // L03 explicitly has no ordinary grant path: a future caller must commit both
 // returned outputs in the same selection transaction, or commit neither.

@@ -7,6 +7,7 @@ import { mountRepairOffer, repairSelectionCss } from './ag07-repair-selection.js
 import { art } from '../../trial-ui/art.js';
 
 export const supportsLegendaryTrial=true; // route preflight rejects stale selectors before offering trial IDs
+export const legendaryRetestPickerVersion=1;
 const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
 const fontUrl=new URL('../../trial-ui/assets/barlow-subset.ttf',import.meta.url);
 const tiers={
@@ -79,17 +80,17 @@ function icon(paths){
   const path=document.createElementNS(SVG,'path');path.setAttribute('d',paths);svg.append(path);
   return svg;
 }
-function badge(id,ghost=false,mode=null){
-  const c=trialCard(id,mode);
+function badge(id,ghost=false,mode=null,overrides=null){
+  const c=trialCard(id,mode,overrides);
   return node('span','slt'+(ghost?' ghost':''),{title:c.name},img('f',art['hud:'+c.tier]),img('g',cardIcon(id),c.name));
 }
 function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null}) {
-  const resolve=id=>trialCard(id,legendaryTrial);
-  const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial);
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null}) {
+  const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides);
+  const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides);
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
