@@ -18,6 +18,7 @@ import { createRaceLoop } from '../sim/race-loop.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
+import { carryAG07RaceOptions } from './ag07-race-options.js';
 import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
@@ -110,9 +111,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const comparison=PARAMS.get('catalog')==='20'||(!PARAMS.has('catalog')&&PARAMS.get('stage4')==='1');
   const chooserParams=new URLSearchParams();
   if(comparison)chooserParams.set('catalog','20');
-  if(PARAMS.get('evolution')==='0')chooserParams.set('evolution','0');
-  if(!comparison&&PARAMS.get('synergy')==='1')chooserParams.set('synergy','1');
-  if(!comparison&&PARAMS.get('evolution')==='extended')chooserParams.set('evolution','extended');
+  const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
+  carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
   const leaveHref=AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
@@ -962,8 +962,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
-    extendedEvolution=evolutionActive&&PARAMS.get('evolution')==='extended';
-    if(RACE&&catalog30Active&&PARAMS.get('synergy')==='1'){
+    extendedEvolution=evolutionActive&&(catalog.extendedEvolution??(evolutionOption==='extended'));
+    if(RACE&&catalog30Active&&(catalog.synergy??(synergyOption==='1'))){
       try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
       catch(error){synergyApi=null;comboUi=null;console.warn('시너지 시험 모듈을 열지 못해 기본 증강 경기로 진행합니다.',error);}
     }

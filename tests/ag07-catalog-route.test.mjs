@@ -5,10 +5,11 @@ import {buildTrack,isCatalog30Track,isStage4Harbor,powerZonesForTrack} from '../
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {ag07CatalogRoute} from '../js/ui/ag07-catalog-route.js';
+import {carryAG07RaceOptions} from '../js/ui/ag07-race-options.js';
 
 const data=file=>JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url))).tracks;
 const practice=data('ag07-courses.json'),harbor=buildTrack(data('tracks.json')['harbor-ring']);
-const expected=(catalog30,stage4,practice,catalogSize,evolution=catalog30)=>({catalog30,stage4,practice,catalogSize,evolution});
+const expected=(catalog30,stage4,practice,catalogSize,evolution=catalog30,extendedEvolution=evolution,synergy=catalog30)=>({catalog30,stage4,practice,catalogSize,evolution,extendedEvolution,synergy});
 function route(course,track,query='',ag07Ready=true,ag07Route=true){
   return ag07CatalogRoute({params:new URLSearchParams(query),track,course,ag07Ready,ag07Route});
 }
@@ -19,7 +20,7 @@ test('Harbor defaults to 30, keeps older links, and fails closed through support
     assert.deepEqual(route('harbor-ring',harbor,query),expected(true,false,false,30));
   }
   assert.deepEqual(route('harbor-ring',harbor,'evolution=0'),expected(true,false,false,30,false));
-  assert.deepEqual(route('harbor-ring',harbor,'evolution=1'),expected(true,false,false,30,true));
+  assert.deepEqual(route('harbor-ring',harbor,'evolution=1'),expected(true,false,false,30,true,false));
   for(const query of ['catalog=20','stage4=1','catalog=20&stage4=1','catalog=unknown','catalog=20&evolution=1']){
     assert.deepEqual(route('harbor-ring',harbor,query),expected(false,true,false,20));
   }
@@ -40,7 +41,7 @@ test('all nine exact courses default to 29 without L05; comparison/failure stays
       assert.deepEqual(route(id,track,query),expected(true,false,false,29),id);
     }
     assert.deepEqual(route(id,track,'evolution=0'),expected(true,false,false,29,false),id);
-    assert.deepEqual(route(id,track,'evolution=1'),expected(true,false,false,29,true),id);
+    assert.deepEqual(route(id,track,'evolution=1'),expected(true,false,false,29,true,false),id);
     for(const query of ['catalog=20','stage4=1','stage4=0','catalog=30&stage4=0','catalog=unknown','catalog=20&evolution=1']){
       assert.deepEqual(route(id,track,query),expected(false,false,true,0),id);
     }
@@ -73,4 +74,23 @@ test('default route starts the eight-car engine with real 3-card player offers a
     }
   }
   assert.equal(harborL05,true,'harbor legal L05 remains available');
+});
+
+test('candidate defaults and explicit old/full comparisons remain separate across all 10 course links',()=>{
+ for(const [id,track] of [['harbor-ring',harbor],...Object.entries(practice).map(([id,x])=>[id,buildTrack(x)])]){
+   const base=route(id,track);
+   assert.equal(base.synergy,true,id);assert.equal(base.extendedEvolution,true,id);
+   const raw=new URLSearchParams('evolution=base&synergy=0&start=1&seasonSeed=19');
+   const kept=new URLSearchParams();
+   carryAG07RaceOptions(raw,kept);
+   assert.equal(String(kept),'evolution=base&synergy=0&start=1');
+   const old=route(id,track,String(kept));
+   assert.equal(old.catalogSize,base.catalogSize);assert.equal(old.evolution,true);
+   assert.equal(old.extendedEvolution,false);assert.equal(old.synergy,false);
+   const noEvolution=route(id,track,'evolution=0');
+   assert.equal(noEvolution.evolution,false);assert.equal(noEvolution.synergy,true);
+   const legacy=new URLSearchParams();
+   carryAG07RaceOptions(raw,legacy,{comparison:true});
+   assert.equal(String(legacy),'start=1');
+ }
 });
