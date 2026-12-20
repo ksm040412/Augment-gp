@@ -53,7 +53,7 @@ export function admitChampionshipRace(params, { storage } = {}) {
 export function qualifyingChampionshipRuntime(admission, profile) {
   if (admission?.kind!=='race') return false;
   const {round}=admission, {race}=profile;
-  return profile.ag07===true && profile.trackId===round.trackId && profile.fullCatalog===true &&
+  return !race?.slipstream && profile.ag07===true && profile.trackId===round.trackId && profile.fullCatalog===true &&
     profile.cardCount===(round.trackId==='harbor-ring'?32:31) && profile.legendary==='integrated' &&
     profile.synergy===true && profile.extendedEvolution===true &&
     profile.damage==='guard' && profile.recovery==='both' && profile.stewarding===false &&

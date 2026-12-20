@@ -142,13 +142,13 @@ function timeDrivers(race,track){
  }
  return ()=>({aiDecisions:decisions,sampledDecisions:sampled,meanAiDecisionUs:sampled?round(wallMs*1000/sampled):null,meanCornerEntryKph:mean(entry),meanCornerExitKph:mean(exit),cornerEntries:entry.length,cornerExits:exit.length,clearStraightBrakeSamples:unopposedStraightBrake,clearStraightSamples:windowTicks});
 }
-export function runRace(caseId,arm,{traceLong=false,gates=null,caseSpec=CASES[caseId],policyOverride=null,onObservation=null}={}){
+export function runRace(caseId,arm,{traceLong=false,gates=null,caseSpec=CASES[caseId],policyOverride=null,onObservation=null,slipstream=0,onSetup=null}={}){
  const [course,seasonSeed,difficulty,cards,cohort]=caseSpec;
  const policy=policyOverride??(arm==='A'?'legacy':arm==='V1'?'competition-v1':'competition-v2');
  const track=courseTrack(course),params=paramsFor(course,seasonSeed);params.set('diff',difficulty);params.set('round','3');
  const {grid,setup,seed,launch}=raceSetup(params),paces=racePaces(setup),styles=raceStyles(),yes=cards==='on';
  const drive=createRaceLoop(track,{seed:1,order:grid.order,paces,styles,lights:launch.lights,startReaction:{seed:launch.seed,difficulty},
-    aiPolicy:arm==='V1'?policy:'legacy',aiDifficulty:difficulty,...(yes?{catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'},evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,selectAugments:true,selectOpponentAugments:true,selectionSeed:seed}:{})});
+    aiPolicy:arm==='V1'?policy:'legacy',aiDifficulty:difficulty,...(slipstream?{slipstream}:{}),...(yes?{catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'},evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,selectAugments:true,selectOpponentAugments:true,selectionSeed:seed}:{})});
  const race=drive.race,player=race.byId[PLAYER_ID],diag=!traceLong&&(arm==='A'||arm==='V1')?null:diagnostics(race);
  if(diag)for(const c of race.cars.filter(c=>!c.isPlayer)){
    const d=createAiDriver(c.id,track,{pace:paces[c.id],style:styles[c.id],aiPolicy:policy,difficulty,competitionArm:arm,competitionGates:gates,onAiDecision:d=>diag.accept(d)});
@@ -158,6 +158,7 @@ export function runRace(caseId,arm,{traceLong=false,gates=null,caseSpec=CASES[ca
  if(policy==='competition-v1')assert.ok(race.cars.filter(c=>!c.isPlayer).every(c=>c.driver.policy===policy),'candidate was not actually installed');
  setDriver(race,PLAYER_ID,createAiDriver(PLAYER_ID,track,{pace:1}),{log:false});assert.equal(player.slot,8);
  assert.ok(enableDamage(race,damageTrialOptions('guard')));assert.ok(enableDamageRecovery(race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}}));
+ onSetup?.(race);
  const mon=traffic(race,track,diag,traceLong,onObservation),timed=timeDrivers(race,track),go=goTickOf(race.lights),stepTime=[],picks=[];
  let frame=0;const reset=()=>{drive.hide();drive.show();frame=0;drive.frame(0,true,true);};reset();
  const start=performance.now();

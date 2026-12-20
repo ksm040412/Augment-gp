@@ -14,7 +14,8 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop } from '../sim/race-loop.js?v=ai-competition-3';
+import { createRaceLoop } from '../sim/race-loop.js?v=slipstream-1';
+import { mountSlipstreamHud, resolveSlipstreamTrial, slipstreamTrialAuto } from './ag07-slipstream.js';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
@@ -276,6 +277,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 60초 FPS 측정 (주행 시작 시각부터 고정 1000ms 구간, 구간마다 실제 그린 프레임 수. 정지·세로·안내창·탭 숨김이 걸친 구간은 뺀다, perf3d.js)
   const perfRec = DRIVE && PERF.perf ? createPerfMeter() : null;
   let portrait = window.innerHeight > window.innerWidth;
+  let slipstreamHud=null;
   let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
   let input = { steer: 0, throttle: 0, brake: 0 };
   const touch = createPointerTracker();
@@ -301,7 +303,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function raceSnapshot() {
     const r = drive.raceInfo();
     const drawn = scene && scene.stats ? scene.stats().rivals : null;
-    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, aiPolicy:drive.aiPolicy??'legacy', paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
+    return { ...r, ...(drive.race.launchReaction?{startReaction:drive.race.launchReaction.view(drive.carId)}:{}), setup: { ...RACE_SETUP }, aiPolicy:drive.aiPolicy??'legacy', ...(drive.race.slipstream?{slipstream:{strength:drive.race.slipstream.strength,...drive.race.slipstream.byId[drive.carId]}}:{}), paces: { ...RACE_PACES }, lightsShown: !lightsBox.hidden, lightsLit: lightDots.filter((d) => d.classList.contains('on')).length,
       cars: drive.race.cars.map((c) => ({ id: c.id, slot: c.slot, isPlayer: c.isPlayer, control: c.driver.type, pace: c.driver.pace ?? null, ...(c.driver.policy?{aiPolicy:c.driver.policy}:{}), x: c.session.car.x, y: c.session.car.y, heading: c.session.car.heading,
         dist: c.session.dist, tick: c.session.tick, lap: c.session.lap, nextCp: c.session.nextCp, finished: c.finished, recoveries: c.session.recoveries, surface: c.session.surface,
         ghost: !!c.ghost, contacts: c.contact.count, touching: [...c.contact.active], yaw: c.session.car.yaw || 0, spinning: c.spin.active, spins: c.spin.count })),
@@ -735,6 +737,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const raceNow = RACE ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
     if (RACE) updateLights(raceNow);
     if(ag07Hud)updateAG07(raceNow);
+    if(slipstreamHud)slipstreamHud.update(drive.race.slipstream?.byId[drive.carId],shown&&
+      !paused&&!portrait&&!document.hidden&&!selectionHeld()&&!preparing()&&!raceEnded()&&raceNow?.lights?.phase==='go');
     if (!shown) return;
     if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
     const view=drive.view();
@@ -909,7 +913,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=3');
+      seasonApi=await import('./championship-race.js?v=3-slipstream1');
       if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==3)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
@@ -961,7 +965,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const loaders = {
       ag07: async () => {
         const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js?v=checkpoint-1'),
-          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
+          import('./ag07-presentation.js?v=slipstream1'),import('../render/3d/ag07-pack.js'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
         const release=await layer.acquireAG06Styles();
         let removeAG07=()=>{};
         try{
@@ -1046,7 +1050,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     const aiPolicy=resolveAg07AiPolicy(PARAMS,{ag07Ready:RACE&&!!ag07Presentation,practice:ag07Practice,seasonRoute:SEASON_ROUTE});
-    const raceOptions = RACE ? { aiPolicy, aiDifficulty:RACE_SETUP.difficulty, ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+    const slipstream=resolveSlipstreamTrial(PARAMS,{ag07Ready:RACE&&!!ag07Presentation,practice:ag07Practice,seasonRoute:SEASON_ROUTE});
+    const raceOptions = RACE ? { aiPolicy, slipstream, aiDifficulty:RACE_SETUP.difficulty, ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
@@ -1055,8 +1060,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
     try {
       drive=RACE?createRaceLoop(track,raceOptions):createDriveLoop(track,{carId:PLAYER_CAR});
       if(aiPolicy!=='legacy'&&drive.aiPolicy!==aiPolicy)throw new Error('AI trial entry module is stale');
+      if(slipstream&&drive.race.slipstream?.strength!==slipstream)throw new Error('Slipstream trial entry module is stale');
       if(aiPolicy!=='legacy')document.title='Augment GP · '+ag07AiTrialLabel(aiPolicy);
     } catch(error) {
+      if(slipstream){
+        fail('slipstream','슬립스트림 시험을 열 수 없습니다.','새로고침 후 다시 시도하거나 시험장에서 슬립스트림을 꺼 주세요.',String(error.message??error));
+        return;
+      }
       if(aiPolicy==='legacy')throw error;
       fail('ai-policy','AI 경쟁 시험을 열 수 없습니다.','새로고침 후 다시 시도하거나 비교 페이지에서 기존 AI를 선택해 주세요.',String(error.message??error));
       return;
@@ -1330,6 +1340,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
           window.addEventListener(type,unlockAG07OnGesture,{capture:true,passive:true});
         }
       }
+    }
+    if(drive.race.slipstream)slipstreamHud=mountSlipstreamHud(ag06Ui.hud.speedNode);
+    if(slipstreamTrialAuto(PARAMS,!!ag07Presentation&&!ag07Practice&&!SEASON_ROUTE)){
+      autoAccel=ag06State.autoAccel=true;
+      autoBtn.setAttribute('aria-pressed','true');
+      ag06Ui.menu.update(ag06State,currentAG06Cards());
     }
     syncAG06Flags();
     proximity?.includeLayoutBoxes?.(ag06Ui.hud.layoutBoxes??[]);

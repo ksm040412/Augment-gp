@@ -14,7 +14,7 @@ export const AG07_VOLUME=Object.freeze({quiet:.35,normal:.65,loud:.9});
 export function acquireAG07Styles() {
   return new Promise((resolve,reject)=>{
     const el=document.createElement('link');
-    el.rel='stylesheet';el.href=new URL('../../css/ag07-race.css',import.meta.url).href;
+    el.rel='stylesheet';el.href=new URL('../../css/ag07-race.css?v=slipstream1',import.meta.url).href;
     el.addEventListener('load',()=>resolve(()=>el.remove()),{once:true});
     el.addEventListener('error',()=>{el.remove();reject(Error('AG07 styles not available'));},{once:true});
     document.head.append(el);

@@ -193,3 +193,19 @@
     height:116px;
   }
 }
+
+/* Stage 6 trial: a small telemetry row INSIDE the speed panel, never a touch control. */
+#view3d .ag07-slipstream {
+  display:flex; align-items:center; justify-content:center; gap:4px; max-width:100%;
+  margin-top:2px; color:#83f0e5; pointer-events:none; white-space:nowrap;
+  font:750 9px/1 system-ui,sans-serif; letter-spacing:.05em;
+}
+#view3d .ag07-slipstream[hidden] { display:none; }
+#view3d .ag07-slipstream svg { width:13px; height:9px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
+#view3d .ag07-slipstream meter { width:clamp(15px,3vw,30px); height:5px; accent-color:#00ccca; }
+#view3d .ag07-slipstream meter::-webkit-meter-bar { background:#254751; border:none; border-radius:1px; }
+#view3d .ag07-slipstream meter::-webkit-meter-optimum-value { background:#00ccca; }
+#view3d .ag07-slipstream meter::-moz-meter-bar { background:#00ccca; }
+@media (max-height:390px) {
+  #view3d .ag07-slipstream { font-size:8px; letter-spacing:.015em; margin-top:1px; }
+}

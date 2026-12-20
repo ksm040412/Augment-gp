@@ -1,0 +1,33 @@
+{
+  "method": "8 eligible aligned cars on a stationary-geometry straight, 250 km/h, 8m bumper gaps; Node main-thread CPU per 8-car snapshot, not frame time or device FPS.",
+  "iterationsPerSidePerPair": 20000,
+  "pairs": [
+    {
+      "onUs": 55.8389,
+      "offUs": 0,
+      "deltaUs": 55.8389
+    },
+    {
+      "onUs": 41.0824,
+      "offUs": 0,
+      "deltaUs": 41.0824
+    },
+    {
+      "onUs": 75.9313,
+      "offUs": 0,
+      "deltaUs": 75.9313
+    },
+    {
+      "onUs": 45.74435,
+      "offUs": 0,
+      "deltaUs": 45.74435
+    },
+    {
+      "onUs": 4.76435,
+      "offUs": 0,
+      "deltaUs": 4.76435
+    }
+  ],
+  "medianDeltaUs": 45.74435,
+  "runtime": "v24.24.0"
+}

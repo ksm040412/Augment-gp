@@ -1,0 +1,663 @@
+{
+  "base": "PR129 0db9807",
+  "units": "metres, seconds, km/h, m/s²; 60Hz fixed",
+  "method": "Synthetic straight; production race, car, track, contact solvers. Rolling, unaugmented equal cars at x=1250m. 6 or 7 other grid cars stationary far away. No teleport/reposition after initial setup.",
+  "acceleration": [
+    {
+      "kmh": 119.9,
+      "strength": 0,
+      "totalMS2": 8.066559,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 119.9,
+      "strength": 0.1,
+      "totalMS2": 8.066559,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 119.9,
+      "strength": 0.15,
+      "totalMS2": 8.066559,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 119.9,
+      "strength": 0.2,
+      "totalMS2": 8.066559,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 150,
+      "strength": 0,
+      "totalMS2": 7.2,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 150,
+      "strength": 0.1,
+      "totalMS2": 7.44,
+      "extraMS2": 0.24,
+      "level": 1
+    },
+    {
+      "kmh": 150,
+      "strength": 0.15,
+      "totalMS2": 7.56,
+      "extraMS2": 0.36,
+      "level": 1
+    },
+    {
+      "kmh": 150,
+      "strength": 0.2,
+      "totalMS2": 7.68,
+      "extraMS2": 0.48,
+      "level": 1
+    },
+    {
+      "kmh": 200,
+      "strength": 0,
+      "totalMS2": 5.333333,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 200,
+      "strength": 0.1,
+      "totalMS2": 5.76,
+      "extraMS2": 0.426667,
+      "level": 1
+    },
+    {
+      "kmh": 200,
+      "strength": 0.15,
+      "totalMS2": 5.973333,
+      "extraMS2": 0.64,
+      "level": 1
+    },
+    {
+      "kmh": 200,
+      "strength": 0.2,
+      "totalMS2": 6.186667,
+      "extraMS2": 0.853333,
+      "level": 1
+    },
+    {
+      "kmh": 250,
+      "strength": 0,
+      "totalMS2": 2.933333,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 250,
+      "strength": 0.1,
+      "totalMS2": 3.6,
+      "extraMS2": 0.666667,
+      "level": 1
+    },
+    {
+      "kmh": 250,
+      "strength": 0.15,
+      "totalMS2": 3.933333,
+      "extraMS2": 1,
+      "level": 1
+    },
+    {
+      "kmh": 250,
+      "strength": 0.2,
+      "totalMS2": 4.266667,
+      "extraMS2": 1.333333,
+      "level": 1
+    },
+    {
+      "kmh": 280,
+      "strength": 0,
+      "totalMS2": 1.237333,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 280,
+      "strength": 0.1,
+      "totalMS2": 2.0736,
+      "extraMS2": 0.836267,
+      "level": 1
+    },
+    {
+      "kmh": 280,
+      "strength": 0.15,
+      "totalMS2": 2.491733,
+      "extraMS2": 1.2544,
+      "level": 1
+    },
+    {
+      "kmh": 280,
+      "strength": 0.2,
+      "totalMS2": 2.909867,
+      "extraMS2": 1.672533,
+      "level": 1
+    },
+    {
+      "kmh": 299,
+      "strength": 0,
+      "totalMS2": 0.063893,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 299,
+      "strength": 0.1,
+      "totalMS2": 0.143361,
+      "extraMS2": 0.079468,
+      "level": 1
+    },
+    {
+      "kmh": 299,
+      "strength": 0.15,
+      "totalMS2": 0.183095,
+      "extraMS2": 0.119201,
+      "level": 1
+    },
+    {
+      "kmh": 299,
+      "strength": 0.2,
+      "totalMS2": 0.222828,
+      "extraMS2": 0.158935,
+      "level": 1
+    },
+    {
+      "kmh": 300,
+      "strength": 0,
+      "totalMS2": 0,
+      "extraMS2": 0,
+      "level": 0
+    },
+    {
+      "kmh": 300,
+      "strength": 0.1,
+      "totalMS2": 0,
+      "extraMS2": 0,
+      "level": 1
+    },
+    {
+      "kmh": 300,
+      "strength": 0.15,
+      "totalMS2": 0,
+      "extraMS2": 0,
+      "level": 1
+    },
+    {
+      "kmh": 300,
+      "strength": 0.2,
+      "totalMS2": 0,
+      "extraMS2": 0,
+      "level": 1
+    }
+  ],
+  "otherPedals": [
+    {
+      "pedal": "coast",
+      "kmh": 150,
+      "offMS2": -1.641667,
+      "s2MS2": -1.485417,
+      "deltaMS2": 0.15625
+    },
+    {
+      "pedal": "coast",
+      "kmh": 250,
+      "offMS2": -3.493519,
+      "s2MS2": -3.059491,
+      "deltaMS2": 0.434028
+    },
+    {
+      "pedal": "brake",
+      "kmh": 150,
+      "offMS2": -20.5,
+      "s2MS2": -20.5,
+      "deltaMS2": 0
+    },
+    {
+      "pedal": "brake",
+      "kmh": 250,
+      "offMS2": -20.5,
+      "s2MS2": -20.5,
+      "deltaMS2": 0
+    }
+  ],
+  "chase200": [
+    {
+      "strength": 0,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 264.39233,
+          "gapM": 22,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 288.295388,
+          "gapM": 22,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 288.295388,
+      "leaderMaxKmh": 288.295388,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.1,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 268.078448,
+          "gapM": 19.630171,
+          "level": 0.611881,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 295.855496,
+          "gapM": 10.955,
+          "level": 1,
+          "activeTicks": 600,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 295.855496,
+      "leaderMaxKmh": 288.295388,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.15,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 270.501202,
+          "gapM": 18.254498,
+          "level": 0.719555,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 298.190026,
+          "gapM": 4.475045,
+          "level": 0.97421,
+          "activeTicks": 600,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 298.190026,
+      "leaderMaxKmh": 288.295388,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.2,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 273.356506,
+          "gapM": 16.737712,
+          "level": 0.825946,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 291.906059,
+          "gapM": 0.119671,
+          "level": 0.00156,
+          "activeTicks": 589,
+          "contacts": 1,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 298.456748,
+      "leaderMaxKmh": 292.935782,
+      "contactCount": 1,
+      "firstContactSeconds": 9.6
+    }
+  ],
+  "nearCap": [
+    {
+      "strength": 0,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 298.414397,
+          "gapM": 12,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 299.499143,
+          "gapM": 12,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 299.999995,
+          "gapM": 12,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 299.999995,
+      "leaderMaxKmh": 299.999995,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.1,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 299.310393,
+          "gapM": 10.94101,
+          "level": 0.599407,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 299.908488,
+          "gapM": 10.046013,
+          "level": 0.599407,
+          "activeTicks": 600,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 300,
+          "gapM": 9.506895,
+          "level": 0.599407,
+          "activeTicks": 3600,
+          "contacts": 0,
+          "atCap": true
+        }
+      ],
+      "followerMaxKmh": 300,
+      "leaderMaxKmh": 299.999995,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.15,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 299.546573,
+          "gapM": 10.567299,
+          "level": 0.599407,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 299.961065,
+          "gapM": 9.495854,
+          "level": 0.599407,
+          "activeTicks": 600,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 300,
+          "gapM": 8.915999,
+          "level": 0.599407,
+          "activeTicks": 3600,
+          "contacts": 0,
+          "atCap": true
+        }
+      ],
+      "followerMaxKmh": 300,
+      "leaderMaxKmh": 299.999995,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    {
+      "strength": 0.2,
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 299.702296,
+          "gapM": 10.265794,
+          "level": 0.599407,
+          "activeTicks": 300,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 299.983469,
+          "gapM": 9.095204,
+          "level": 0.599407,
+          "activeTicks": 600,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 300,
+          "gapM": 8.501327,
+          "level": 0.599407,
+          "activeTicks": 3600,
+          "contacts": 0,
+          "atCap": true
+        }
+      ],
+      "followerMaxKmh": 300,
+      "leaderMaxKmh": 299.999995,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    }
+  ],
+  "solo": {
+    "s0": {
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 242.899255,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 280.736116,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 299.999807,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 299.999807,
+      "leaderMaxKmh": 0,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    "s3": {
+      "samples": [
+        {
+          "s": 5,
+          "vKmh": 242.899255,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 10,
+          "vKmh": 280.736116,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        },
+        {
+          "s": 60,
+          "vKmh": 299.999807,
+          "gapM": null,
+          "level": 0,
+          "activeTicks": 0,
+          "contacts": 0,
+          "atCap": false
+        }
+      ],
+      "followerMaxKmh": 299.999807,
+      "leaderMaxKmh": 0,
+      "contactCount": 0,
+      "firstContactSeconds": null
+    },
+    "identical": true,
+    "exactPositionVelocityProgressTicks": 3600
+  },
+  "trainChase": [
+    {
+      "strength": 0,
+      "samples": [
+        {
+          "s": 5,
+          "rearToMiddleGapM": 22,
+          "middleToFrontGapM": 22,
+          "speedsKmh": [
+            264.39233,
+            264.39233,
+            264.39233
+          ],
+          "dragReductions": [
+            0,
+            0,
+            0
+          ],
+          "contactStarts": 0
+        },
+        {
+          "s": 10,
+          "rearToMiddleGapM": 22,
+          "middleToFrontGapM": 22,
+          "speedsKmh": [
+            288.295388,
+            288.295388,
+            288.295388
+          ],
+          "dragReductions": [
+            0,
+            0,
+            0
+          ],
+          "contactStarts": 0
+        }
+      ]
+    },
+    {
+      "strength": 0.15,
+      "samples": [
+        {
+          "s": 5,
+          "rearToMiddleGapM": 22.520863,
+          "middleToFrontGapM": 18.254498,
+          "speedsKmh": [
+            268.855975,
+            270.501202,
+            264.39233
+          ],
+          "dragReductions": [
+            0.056263,
+            0.107933,
+            0
+          ],
+          "contactStarts": 0
+        },
+        {
+          "s": 10,
+          "rearToMiddleGapM": 29.795523,
+          "middleToFrontGapM": 4.475045,
+          "speedsKmh": [
+            291.759176,
+            298.190026,
+            288.295388
+          ],
+          "dragReductions": [
+            0.000076,
+            0.146132,
+            0
+          ],
+          "contactStarts": 0
+        }
+      ]
+    }
+  ],
+  "train": {
+    "ticks": 120,
+    "permutedStatesExact": true,
+    "records": [
+      {
+        "id": "car-0",
+        "level": 1,
+        "target": "car-1",
+        "reduction": 0.15
+      },
+      {
+        "id": "car-1",
+        "level": 1,
+        "target": "car-2",
+        "reduction": 0.15
+      },
+      {
+        "id": "car-2",
+        "level": 0,
+        "target": null,
+        "reduction": 0
+      }
+    ]
+  }
+}

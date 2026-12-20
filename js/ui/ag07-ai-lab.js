@@ -11,6 +11,7 @@ const presets={
   salt:['salt-run','hard',81729],
   aero:['aero-field','hard',90613],
   lumen:['lumen-city','hard',288713009],
+  copper:['copper-works','normal',68143],
 };
 const preset=document.getElementById('comparison-preset');
 if(preset){
