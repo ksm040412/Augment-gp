@@ -411,3 +411,15 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   to { opacity: 1; transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { #view3d-resume-countdown .digit { animation: none; } }
+
+/* Visible only when season checkpoint storage requires attention. */
+#view3d-checkpoint-status:not([hidden]) {
+  position: fixed; z-index: 8; pointer-events: none; left: 50%;
+  top: calc(max(8px, env(safe-area-inset-top)) + 46px);
+  transform: translateX(-50%); box-sizing: border-box; width: max-content;
+  max-width: min(72vw, 34rem); margin: 0; padding: 5px 10px;
+  border: 1px solid #947649; border-radius: 6px; background: #171f27;
+  color: #fae2ac; font: 600 .75rem/1.4 system-ui, sans-serif; text-align: center;
+}
+
+#view3d-checkpoint-status button:not([hidden]) { pointer-events: auto; margin-inline-start: .5em; }

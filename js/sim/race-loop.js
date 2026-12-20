@@ -7,6 +7,7 @@
 //   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
 import { createFixedClock, createFrameTimer } from './clock.js';
 import { createStartReaction,inputTick } from './start-reaction.js';
+import { makeLapCheckpointControl } from './lap-checkpoint.js';
 import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
@@ -54,7 +55,13 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   let inputClock=null;
   const entry = race.byId[carId];
   const session = entry.session;
-  const selection = selectAugments ? createRaceSelection(race,selectionSeed) : null;
+  let checkpoint=null;
+  const rawSelection = selectAugments ? createRaceSelection(race,selectionSeed) : null;
+  // Keep real scope-bound methods/getters. Only successful decisions enter the journal.
+  const selection=rawSelection&&Object.create(rawSelection,{
+    reroll:{value(action){const outcome=rawSelection.reroll(action);if(outcome.ok)checkpoint?.decision(['r',action.index,outcome.replaced.from]);return outcome;}},
+    emergencyRepair:{value(action){const outcome=rawSelection.emergencyRepair(action);if(outcome.ok)checkpoint?.decision(['m']);return outcome;}}
+  });
   if (selectOpponentAugments) installOpponentAugments(race,{seed:selectionSeed,raceId:selection?.raceId});
   const clock = createFixedClock({ hz });
   const timer = createFrameTimer(clock);
@@ -83,10 +90,14 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
         drive = ZERO; recover = false;
       } else { drive = script[scriptAt++]; recover = !!drive.recover; }
     }
-    if(script&&start?.active)start.input(carId,race.tick+1,drive.throttle,drive.brake);
+    if(script&&start?.active){start.input(carId,race.tick+1,drive.throttle,drive.brake);checkpoint?.edge(race.tick+1,drive.throttle,drive.brake);}
+    return commitFrame(tick,drive,recover);
+  }
+  function commitFrame(tick,drive,recover){
     pendingRecover = false;
     human.setInput({ steer: drive.steer, throttle: drive.throttle, brake: drive.brake, recover: recover ? 1 : 0 });
     lastFrame = human.peek({ carId, tick });
+    checkpoint?.frame(lastFrame);
     const before = new Map(race.cars.map((c) => [c.id, c.session.recoveries]));
     for (const c of race.cars) { const q = poses.get(c.id); q.prev = poseOfCar(c.session.car); q.prevSteer = c.session.car.steer; }
     const previousLap=session.lap;
@@ -97,12 +108,24 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       if (c.session.recoveries !== before.get(c.id)) { q.prev = q.cur; q.prevSteer = q.curSteer; } // 복구: 굴린 거리도 쌓지 않는다
       else q.curRoll += rolled(q.prev, q.cur);
     }
-    if(selection?.afterRaceStep(previousLap)===false){freeze();return false;}
+    const held=selection?.afterRaceStep(previousLap)===false;
+    if(session.lap===previousLap+1&&!entry.finished)checkpoint?.boundary(held?'offer':'lap');
+    if(held){freeze();return false;}
   }
   const stepUntilFinish = (tick) => { if (!entry.finished) return onStep(tick); };
   const freeze = () => { for (const q of poses.values()) { q.prev = q.cur; q.prevSteer = q.curSteer; q.prevRoll = q.curRoll; } };
 
-  return {
+  const api={
+    enableLapCheckpoints(opts={}){
+      if(checkpoint||race.tick!==0||!selection||!selectOpponentAugments||hz!==60)throw new Error('랩 체크포인트 시작 경계 오류');
+      const settings={track:track.id??track.name,length:track.length,carId,paces,styles,hz,seed:race.seed,selectionSeed,
+        grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,
+        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction};
+      checkpoint=makeLapCheckpointControl(api,settings,opts,
+        f=>clock.advance(clock.stepMs,tick=>commitFrame(tick,f,f.recover)),
+        ()=>{input=ZERO;tap.clear();throttleTap=false;pendingRecover=false;inputClock=null;script=null;freeze();timer.show();});
+      return checkpoint.public;
+    },
     carId,
     race,
     session,
@@ -114,15 +137,20 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
         const q=poses.get(c.id);q.cur=poseOfCar(c.session.car);q.curSteer=c.session.car.steer;
       }
       timer.show();freeze(); // restore the exact rendered pose, no accumulated real time
+      checkpoint?.decision(['e',action.cardId]);
       return confirmed;
     },
     clock,
     // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
     setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false, autoAccel=false, manualThrottle=autoAccel?false:throttle>0, atMs } = {}) {
+      if(checkpoint?.replaying||checkpoint?.failed)return;
       input = { steer, throttle, brake }; tap.set(steer, steerHeld);
-      if(start?.active&&!selection?.held&&!script)start.input(carId,inputTick(race.tick,clock.alpha,atMs,inputClock),manualThrottle,brake);
+      if(start?.active&&!selection?.held&&!script){
+        const t=inputTick(race.tick,clock.alpha,atMs,inputClock);
+        start.input(carId,t,manualThrottle,brake);checkpoint?.edge(t,manualThrottle,brake);
+      }
     },
-    clearStartInput(){start?.clear(carId);inputClock=null;},
+    clearStartInput(){if(checkpoint?.replaying)return;if(start?.active){start.clear(carId);checkpoint?.clear();}inputClock=null;},
     // 짧은 조향 탭 기억 지우기: 입력 취소·정지·재개·초기화 때 (정상 탭이 아님)
     clearTap() { tap.clear(); },
     get tapPending() { return tap.pending; },
@@ -141,12 +169,12 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     get throttleTapUsed() { return throttleTapUsed; },
     get pendingRecover() { return pendingRecover; },
     frame(now, active, stopAtFinish = false) {
-      active=active&&!selection?.held;
+      active=active&&!selection?.held&&!checkpoint?.replaying&&!checkpoint?.failed;
       if (!active) { throttleTap=false; freeze(); } // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
       inputClock=active?now:null;
       return timer.frame(now, active, stopAtFinish ? stepUntilFinish : onStep);
     },
-    hide() { inputClock=null;start?.clear(carId);throttleTap=false; timer.hide(); freeze(); },
+    hide() { inputClock=null;if(!checkpoint?.replaying&&start?.active){start.clear(carId);checkpoint?.clear();}throttleTap=false; timer.hide(); freeze(); },
     show() { inputClock=null;throttleTap=false; timer.show(); freeze(); },
     // 내 차 그리기용 (drive-loop.js 와 같은 모양)
     // ghost (2-3a): 지금 다른 차와 충돌하지 않는 차인가 (복구 고스트 또는 완주). 그리기 쪽은 반투명으로만 보여 준다
@@ -165,4 +193,5 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     playInputs(list, { stopAtEnd = true } = {}) { script = list ? list.map((f) => ({ ...f })) : null; scriptAt = 0; scriptStop = stopAtEnd; return script ? script.length : 0; },
     get scriptLeft() { return script ? script.length - scriptAt : 0; },
   };
+  return api;
 }

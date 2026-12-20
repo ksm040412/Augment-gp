@@ -40,6 +40,18 @@ try {
   await p.waitForFunction(()=>window.__agp3d?.snapshot().reason==='championship-rules');
   assert.equal(await savedRounds(),0);
   console.log('PASS: stale result view fails closed; no season points assigned');
+  await p.unrouteAll();
+  const saveBytes=()=>p.evaluate(()=>({
+    season:localStorage.getItem('augment-gp.championship.v1'),
+    laps:Object.keys(localStorage).filter(k=>k.startsWith('augment-gp.championship.checkpoint.'))
+      .sort().map(k=>[k,localStorage.getItem(k)]),
+  }));
+  const beforeSingle=await saveBytes();
+  await p.goto(base+'?view=3d&race=1&track=harbor-ring&seasonSeed=93&launchSeed=59');
+  await p.waitForFunction(()=>window.__agp3d?.snapshot().raceSelection?.offer?.candidates?.length===3);
+  assert.equal(await p.locator('#view3d-checkpoint-status').count(),0);
+  assert.deepEqual(await saveBytes(),beforeSingle);
+  console.log('PASS: actual single race offer stays outside the season and lap stores');
   assert.deepEqual(errors,[]);
 }finally{
   await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));

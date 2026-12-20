@@ -1,0 +1,13 @@
+{"round":1,"course":"harbor-ring","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":2,"course":"aero-field","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":3,"course":"ridge-park","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":4,"course":"copper-works","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"checkpoint":"salt-run","lap":9,"tick":21989,"rows":21588,"bytes":776208,"restoreMs":48951,"yields":45,"largestYieldGapMs":3107,"sameNextTicks":600}
+{"round":5,"course":"salt-run","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4,"restore":{"lap":9,"tick":21989,"rows":21588,"bytes":776208,"restoreMs":48951,"yields":45,"largestYieldGapMs":3107,"sameNextTicks":600},"peakBytes":867474,"rerolled":true}
+{"round":6,"course":"crescent-bay","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":7,"course":"red-quarry","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":8,"course":"lumen-city","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"round":9,"course":"glass-gate","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4}
+{"checkpoint":"meridian-gp","lap":9,"tick":30919,"rows":30551,"bytes":1171045,"restoreMs":32164,"yields":64,"largestYieldGapMs":1997,"sameNextTicks":600}
+{"round":10,"course":"meridian-gp","finishers":8,"laps":80,"points":39,"aiChoices":28,"playerChoices":4,"restore":{"lap":9,"tick":30919,"rows":30551,"bytes":1171045,"restoreMs":32164,"yields":64,"largestYieldGapMs":1997,"sameNextTicks":600},"peakBytes":1322121,"rerolled":true}
+{"seed":59371,"races":10,"finishers":80,"vehicleLaps":800,"points":390,"playerChoices":40,"aiChoices":280,"idempotentSettlements":10,"verifiedLateRestores":2,"winner":"car-1"}
