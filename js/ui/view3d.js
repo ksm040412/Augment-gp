@@ -14,7 +14,7 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop } from '../sim/race-loop.js';
+import { createRaceLoop } from '../sim/race-loop.js?v=checkpoint-1';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
@@ -25,7 +25,7 @@ import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions }
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js';
-import { createRaceResumeCountdown } from './race-resume-countdown.js';
+import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
 import { parseRaceSetup, raceGridSettings, raceCardSeed, racePaces, raceStyles, setupLine } from './race-setup.js';
@@ -41,7 +41,7 @@ import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
-export const CHAMPIONSHIP_ROUTE_VERSION = 2;
+export const CHAMPIONSHIP_ROUTE_VERSION = 3;
 const PARAMS = new URLSearchParams(location.search);
 const SEASON_ROUTE = PARAMS.has('season') || PARAMS.has('seasonRound');
 // 파손 시험판 검증 경로(&damage=1&damagetest=…): 시작부터 내 차에 넣는 파손(0~100). 일반 경기 주소에는 없다.
@@ -117,7 +117,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
   ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
-  let seasonApi=null, championship=null, seasonFinish=null;
+  let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
   const leaveHref=SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
@@ -908,8 +908,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=2');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==2)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=3');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==3)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
@@ -959,7 +959,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const artAt = performance.now();
     const loaders = {
       ag07: async () => {
-        const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js'),
+        const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js?v=checkpoint-1'),
           import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
         const release=await layer.acquireAG06Styles();
         let removeAG07=()=>{};
@@ -971,7 +971,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         }catch(e){removeAG07();release();throw e;}
       },
       ag06: async () => {
-        const layer=await import('./ag06-entry.js');
+        const layer=await import('./ag06-entry.js?v=checkpoint-1');
         const release=await layer.acquireAG06Styles();
         try {
           const art=await (await import('../render/3d/ag05-pack.js')).loadAG05({approvedGloves:true});
@@ -1100,13 +1100,66 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if(championship) {
       try {
         if(createRaceResultsView.championshipVersion!==1)throw new Error('시즌 결과 처리 모듈 버전 불일치');
-        seasonFinish=seasonApi.championshipFinisher(championship,{
+        const settle=seasonApi.championshipFinisher(championship,{
           race:drive.race, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
           cardCount:ag07CatalogSize, legendary:legendaryPreset, synergy:!!synergyApi, extendedEvolution,
           damage:damageTrial?damagePlan?.profile:null, recovery:repairApi?.readRepairMode(drive.race),
           stewarding:!!sportingTrial, launchSeed:ag07Launch?.seed, selection:!!drive.selection,
           opponentSelection:!!opponentAugmentReport(drive.race),
         });
+        if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=1');
+        if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
+        checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship)});
+        if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
+        const checkpointStatus=el('p',{id:'view3d-checkpoint-status',hidden:true});
+        checkpointStatus.setAttribute('role','status');
+        root.append(checkpointStatus);
+        function showCheckpoint(result) {
+          root.dataset.checkpointState=result.ok?(result.temporary?'temporary':'saved'):'error';
+          const progressMessage=result.ok?(result.temporary?'이 탭에서만 랩 저장이 유지됩니다.':''):result.message;
+          if(checkpointStatus.textContent!==progressMessage)checkpointStatus.textContent=progressMessage;
+          checkpointStatus.hidden=!progressMessage;
+        }
+        const checkpoint=drive.enableLapCheckpoints({
+          onCheckpoint(payload){void checkpointStore.save(payload).then(showCheckpoint);},
+          onError(error){showCheckpoint({ok:false,message:String(error.message??error)});},
+        });
+        // Scorer is bound on the pristine admitted race. Replay mutates that
+        // object before input, renderer or a result screen can use it.
+        const saved=checkpointStore.initial;
+        if(!saved.ok&&saved.code!=='unavailable'){
+          showCheckpointFailure(saved.message);return;
+        }
+        if(saved.kind==='checkpoint'){
+          root.dataset.checkpointState='replaying';
+          checkpointStatus.textContent='저장된 랩 상태를 복원하는 중…';
+          checkpointStatus.hidden=false;
+          try{
+            await checkpoint.restore(saved.payload,{yieldTask:()=>new Promise(resolve=>setTimeout(resolve,0))});
+          }catch(error){checkpointStatus.hidden=true;showCheckpointFailure(String(error.message??error));return;}
+          root.dataset.checkpointRestored='true';
+          showCheckpoint({ok:true,temporary:saved.temporary});
+          if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
+        }else if(saved.ok)void checkpointStore.save(checkpoint.snapshot()).then(showCheckpoint);
+        else showCheckpoint(saved);
+        seasonFinish=async result=>{
+          const outcome=await settle(result);
+          if(outcome.ok&&outcome.checkpointSettled)await checkpointStore.finish();
+          return outcome;
+        };
+        function showCheckpointFailure(detail) {
+          fail('championship-checkpoint','랩 저장을 열 수 없습니다.',
+            '기존 시즌과 승점은 그대로입니다. 재시도하거나 이 경기만 처음부터 시작할 수 있습니다.',detail);
+          const fresh=el('button',{type:'button',textContent:'이 경기 처음부터'});
+          msg.querySelector('.row').append(fresh);
+          fresh.addEventListener('click',async()=>{
+            if(!confirm('이 경기의 랩 저장만 지우고 처음부터 시작할까요? 이전 경기 기록은 유지됩니다.'))return;
+            fresh.disabled=true;
+            const reset=await checkpointStore.restart();
+            if(reset.ok)location.reload();else{msgDetail.textContent=reset.message;fresh.disabled=false;}
+          });
+        }
       } catch(error) {
         fail('championship-rules','정규 시즌 경기 규칙을 열지 못했습니다.',
           '새로고침 후 다시 시도하세요. 이전 버전이나 연습 모드로 시즌 점수를 기록하지 않습니다.',String(error.message??error));
@@ -1142,6 +1195,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ({ lerpSteer } = await import('../render/3d/cockpit-wheel.js'));
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
+    if(resumedLap!==null){
+      clearAll();
+      preparation.restore(resumedLap,performance.now());
+      preparation.interrupt(); // renderer loading time cannot spend the safety countdown
+      renderPreparation();
+    }
     if (RACE) {
       raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
         showAugmentResults: !!ag07Presentation && !ag07Practice,
@@ -1221,7 +1280,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
       root,visual:{dash,minimapNode:minimap.node,rearSlot,pauseBtn,recoverBtn,viewBtn,autoBtn,rearToggle,camBtn,infoToggle,lightsBox,
         trackName:track.name==='하버 링'?'HARBOR RING':track.name},
       onResume:resumeAG06,onSetting:setAG06Setting,
-      onRestart:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.reload();},
+      onRestart:()=>{
+        if(!ag06MenuOpen()||!paused||selectionHeld()||inputBlocked())return false;
+        if(!checkpointStore){location.reload();return;}
+        return checkpointStore.restart().then(result=>{if(!result.ok)return false;location.reload();});
+      },
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
       ...(AG07?{menuOptions:{backToCourses:!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),

@@ -375,7 +375,9 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
       attempted.add(p);
       try{
         const outcome=p==='restart'?onRestart?.():onReturn?.();
-        if(outcome===false){attempted.delete(p);note.textContent='지금은 이 동작을 할 수 없습니다.';}
+        const report=v=>{if(v===false){attempted.delete(p);note.textContent='지금은 이 동작을 할 수 없습니다.';}};
+        if(outcome&&typeof outcome.then==='function')Promise.resolve(outcome).then(report,()=>report(false));
+        else report(outcome);
       }catch{
         attempted.delete(p);note.textContent='전환하지 못했습니다.';
       }
