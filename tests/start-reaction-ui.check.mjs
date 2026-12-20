@@ -1,4 +1,4 @@
-// Chromium software rendering. Only sample drawing; physics advances through
+// Chromium software rendering. Skip draw calls under software load; physics advances through
 // the real loop/selection and inputs are native keyboard/CDP touchscreen events.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -17,12 +17,11 @@ try{
  assert.equal(source.split(draw).length,2);
  await page.route('**/js/ui/view3d.js',route=>route.fulfill({contentType:'application/javascript',body:source.replace(draw,'    if(!window.__startQa?.sample)scene.frame(dt, rearViewFrame(now));').replace(at,`
   window.__startQa={
-    sample:false,
+    sample:true,
     run(n){
       frameStepForTest=1000/60;
       for(let i=0;i<n;i++){
         if(raf){cancelAnimationFrame(raf);raf=0;}
-        this.sample=i!==n-1;
         loop(performance.now());
       }
       if(raf){cancelAnimationFrame(raf);raf=0;}

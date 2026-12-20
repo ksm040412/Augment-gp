@@ -4,7 +4,7 @@ import {streamSeed,createRng,nextFloat} from './rng.js';
 
 export const REACTION_HZ=60;
 export const AI_REACTION_TICKS=Object.freeze({
- easy:Object.freeze([18,30]),normal:Object.freeze([12,21]),hard:Object.freeze([9,16]),
+ easy:Object.freeze([18,30]),normal:Object.freeze([14,19]),hard:Object.freeze([9,14]),
 });
 export function gridReaction(seed,id,difficulty,style,ranges=AI_REACTION_TICKS){
  const [lo,hi]=ranges[difficulty]??ranges.normal;
