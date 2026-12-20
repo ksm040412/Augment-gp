@@ -9,6 +9,7 @@ import { createHumanDriver } from '../js/sim/drivers.js';
 import { createAiDriver } from '../js/sim/ai.js';
 import { getRaceResult } from '../js/sim/race-results.js';
 import { enableSportingReview, sportingReviewOf } from '../js/sim/sporting-review.js';
+import { enableDamageRecovery } from '../js/sim/damage-recovery.js';
 import { enableDamage,damagedParams } from '../js/sim/damage.js';
 import { DEFAULT_CAR } from '../js/sim/params.js';
 import { forwardSpeed } from '../js/sim/car.js';
@@ -17,11 +18,12 @@ import { createTestDriver } from '../tests/helpers/driver.mjs';
 
 const track=buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json',import.meta.url))).tracks['harbor-ring']);
 const rnd=x=>+x.toFixed(3);
-export function finalLapTrial({style='clean',review=true,trigger=2070,trace=false,damageOptions={}}={}) {
+export function finalLapTrial({style='clean',review=true,trigger=2070,trace=false,damageOptions={},recovery=false,stewards=true,defensivePolicy=null}={}) {
   const {race}=createRaceLoop(track);
   setDriver(race,'car-0',createAiDriver('car-0',track,{}));
-  enableSportingReview(race,{finishReview:review});
+  if(stewards)enableSportingReview(race,{finishReview:review});
   enableDamage(race,damageOptions);
+  if(recovery&&!enableDamageRecovery(race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}}))throw Error('Invalid recovery setup');
   const pilots=new Map();
   const pilot=c=>{const p=damagedParams(race,c.id,DEFAULT_CAR); if(!pilots.has(p))pilots.set(p,createTestDriver(track,p));return pilots.get(p)(c.session);};
   let pair=null,branch=null,hit=null,finishTurn=null,branchPts=null,firstPairGain=null,confounds=[];
@@ -53,6 +55,8 @@ export function finalLapTrial({style='clean',review=true,trigger=2070,trace=fals
       else if(!hit&&gap>0&&gap<120) {
         const v=speed(rear), u=speed(lead), allowed=Math.sqrt(u*u+2*DEFAULT_CAR.brakeDecel*.80*Math.max(0,gap-CONTACT.length-2))-0.8;
         if(style==='ram') ri={steer:ri.steer,throttle:1,brake:0};
+        else if(defensivePolicy){const space=gap-CONTACT.length;ri=defensivePolicy({track,rear,lead,guide:ri,
+          gap:space,together:!lead.ghost&&space> -2&&space<80,fwd:v,lfwd:u,Pa:damagedParams(race,rear.id,DEFAULT_CAR)});}
         else ri=target(ri,v,allowed);
       }
             if(trace&&branch&&!hit&&i%30===0)console.error('row',i,rnd(rear.session.s),rnd(gap),rnd(speed(rear)),rnd(speed(lead)),ri.throttle,ri.brake);

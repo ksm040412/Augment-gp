@@ -41,7 +41,7 @@ export function createAugmentNoticeState(){
   };
 }
 
-export function mountAG07AugmentFeedback(root){
+export function mountAG07AugmentFeedback(root,takeCombos=null){
   const takeEvolution=createEvolutionNotices();
   const doc=root.ownerDocument, panel=doc.createElement('aside'), state=createAugmentNoticeState();
   panel.className='ag07-augment-notice';panel.hidden=true;
@@ -67,30 +67,31 @@ export function mountAG07AugmentFeedback(root){
     panel.hidden=true;
     shownUntil=0;visible=[];
   }
-  return {clear,update(view,{live=false,now=0,motion=true,cards,tick}={}){
+  return {clear,update(view,{live=false,now=0,motion=true,cards,tick,combos}={}){
     if(!live||!view){clear(view);return null;}
     if(now>=shownUntil){panel.hidden=true;visible=[];}
     const evolved=takeEvolution(cards,tick,live), regular=state.take(view,{live});
-    const batch=[...evolved,...regular.filter(x=>!evolved.some(e=>e.id===x.id))];
+    const completed=takeCombos?.(combos,tick,live)??[];
+    const batch=[...completed,...evolved,...regular.filter(x=>!evolved.some(e=>e.id===x.id))];
     if(!batch.length)return null;
-    const newest=evolved[0]?.sequence??batch.at(-1).sequence;
+    const newest=completed[0]?.sequence??evolved[0]?.sequence??batch.at(-1).sequence;
     const previous=visible.filter(x=>!batch.some(e=>e.id===x.id));
     visible=[...batch,...previous].slice(0,4);
     const nodes=visible.map(event=>{
       const item=doc.createElement('p'), name=doc.createElement('strong'), caption=doc.createElement('span');
       const label=doc.createElement('small');
-      item.dataset.tier=event.tier;item.dataset.effect=event.sound;
-      label.textContent=event.kind==='evolution'?'진화 완료':TIER[event.tier];name.textContent=event.name;caption.textContent=event.detail;
-      item.title=TIER[event.tier]+' '+event.name+' · '+event.detail;
+      if(event.tier)item.dataset.tier=event.tier;item.dataset.effect=event.sound;
+      label.textContent=event.kind==='synergy'?'조합 완성':event.kind==='evolution'?'진화 완료':TIER[event.tier];name.textContent=event.name;caption.textContent=event.detail;
+      item.title=(event.kind==='synergy'?'시너지':TIER[event.tier])+' '+event.name+' · '+event.detail;
       item.append(label,name,caption);return item;
     });
     panel.replaceChildren(...nodes);
     panel.dataset.animation=motion?String(variant^=1):'off';
     panel.hidden=!fit();
     shownUntil=now+LIFETIME_MS;
-    if(!evolved.length&&now-lastCue<CUE_SPACING)return null;
+    if(!completed.length&&!evolved.length&&now-lastCue<CUE_SPACING)return null;
     lastCue=now;
-    const main=evolved[0]??batch.find(e=>e.sound==='charge')??batch.find(e=>e.sound==='legendary')??batch[0];
+    const main=completed[0]??evolved[0]??batch.find(e=>e.sound==='charge')??batch.find(e=>e.sound==='legendary')??batch[0];
     return {kind:'augment',type:main.sound,token:newest};
   }};
 }

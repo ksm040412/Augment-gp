@@ -36,12 +36,14 @@ function updateLinks(){
   catalogNote.textContent=(comparison
     ?'기존 비교: 하버 링은 증강 20종, 다른 9개 서킷은 증강 없는 연습입니다.'
     :'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
-    +(comparison?'':evolutionOff?' 진화 끔 · 비교 주행.':' 지원되는 증강 5종은 조건 달성 시 진화합니다.')+' 시즌 점수에는 연결되지 않습니다.';
+    +(comparison?'':evolutionOff?' 진화 끔 · 비교 주행.':params.get('evolution')==='extended'?' 확장 진화 시험: 코스별 조건을 카드에서 확인하세요.':' 지원되는 증강 5종은 조건 달성 시 진화합니다.')+(params.get('synergy')==='1'&&!comparison?' 시너지 시험이 켜져 있습니다.':'')+' 시즌 점수에는 연결되지 않습니다.';
   for(const {a,c,t,availability} of links){
     const q=new URLSearchParams({view:'3d',race:'1',art:'ag07',track:c.id});
     if(explicitCamera)q.set('cam',explicitCamera);
     if(comparison)q.set('catalog','20');
     if(evolutionOff)q.set('evolution','0');
+    if(!comparison&&params.get('evolution')==='extended')q.set('evolution','extended');
+    if(!comparison&&params.get('synergy')==='1')q.set('synergy','1');
     // Copy only deliberate supported overrides written in the chooser URL.
     for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']]]){
       const value=params.get(key);

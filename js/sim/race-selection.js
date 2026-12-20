@@ -4,6 +4,8 @@ import { PLAYER_ID, raceStandings } from './race.js';
 import { grantTrialAugment, grantTrialGridContract, isCatalog30Race, isStage4Race } from './augment.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView } from './augment-selection.js';
 
+import * as selectionPreviewApi from './augment-selection.js';
+
 import {emergencySelectionView,transactEmergency} from './repair-trade.js';
 import {registerRepairBudget} from './repair-budget.js';
 
@@ -11,6 +13,7 @@ let lifecycle = 0;
 export function createRaceSelection(race,seed=race.seed) {
   const originalOrder = Object.freeze(race.cars.map(c=>c.id));
   const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
+  race.synergyTrial?.register(scope.carId,scope.raceId);
   const entry = race.byId[scope.carId];
   let state=createTrialSelection({raceId:scope.raceId,seed,...(isCatalog30Race(race)?{catalog30:true}:{stage4:isStage4Race(race)})});
   registerRepairBudget(race,scope.carId,()=>state.cars[scope.carId]);
@@ -18,6 +21,7 @@ export function createRaceSelection(race,seed=race.seed) {
   // rotating/reordering the three candidates or consuming candidate RNG.
   const actionToken=offer=>offer&&state.cars[scope.carId].emergencyLaps?.includes(offer.lap)?offer.id+':serviced':null;
   let selectionError=null, stopTick=null;
+  let previewOffer=null, previews=new Map();
   const context=()=>({track:race.track,preStart:race.tick===0&&!!race.lights,
     initialOrder:originalOrder,order:race.cars.map(c=>c.id)});
   const stateView=()=>trialSelectionView(state,scope.carId);
@@ -35,6 +39,15 @@ export function createRaceSelection(race,seed=race.seed) {
     get raceId(){return scope.raceId;},
     get held(){return held();},
     get trackName(){return race.track.name;},
+    synergyPreview(candidateId){
+      const preview=race.synergyTrial?.preview;
+      const offer=state.cars[scope.carId].offer;
+      if(!preview||!offer?.candidates.includes(candidateId))return null;
+      if(previewOffer!==offer){previewOffer=offer;previews=new Map();}
+      if(!previews.has(candidateId))
+        previews.set(candidateId,preview(scope.carId,candidateId,selectionPreviewApi.futureTrialCandidatePools?.(state,scope.carId,candidateId)));
+      return previews.get(candidateId);
+    },
     snapshot(){
       const view=stateView(),rows=raceStandings(race),i=rows.findIndex(r=>r.id===scope.carId);
       const ahead=i>0?rows[i-1]:null;
@@ -81,6 +94,7 @@ export function createRaceSelection(race,seed=race.seed) {
         :grantTrialAugment(race,scope.carId,cardId);
       if(!granted)return refuse('grant-rejected');
       state=x.state; // publish owned + budget only after the exact same card applies
+      race.synergyTrial?.receipt(x.receipt);
       stopTick=null;
       return Object.freeze({ok:true,receipt:x.receipt,gridChanged:cardId==='L03'});
     },
