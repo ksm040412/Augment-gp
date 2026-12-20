@@ -5,8 +5,8 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js';
-import { championshipRaceHref } from './championship-race.js';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js?v=2';
+import { championshipRaceHref } from './championship-race.js?v=2';
 
 import { VERSION } from '../version.js';
 
@@ -62,6 +62,7 @@ const current=()=>archiveView??snapshot.state;
 const refresh=()=>{snapshot=readChampionship();};
 const go=(next,opts={})=>{view=next;Object.assign(navState,opts);render(true);};
 const navState={set round(value){round=value;},set tab(value){tab=value;},set archive(value){archiveView=value;}};
+const manageCopies=()=>{refresh();go('copies');};
 const rootHome=()=>{archiveView=null;pending=null;refresh();go('home');};
 const shortLandscape=window.matchMedia('(max-width:929px) and (max-height:450px) and (orientation:landscape)');
 let arrangeHome=null;
@@ -128,7 +129,8 @@ function home(){
   garage.append(img,caption);
   const primary=group('paddock-grid',intro,garage), mobileAtlas=group('compact-atlas');
   const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','메인 메뉴');
-  const tools=actions(button('저장 코드',()=>go('codes')));tools.classList.add('save-actions');
+  const tools=actions(button('저장 코드',()=>{refresh();go('codes');}));
+  if(snapshot.recovery)tools.append(button('저장본 선택 및 복구',manageCopies));tools.classList.add('save-actions');
   if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));
   arrangeHome=()=>{
     const focused=main.contains(document.activeElement)?document.activeElement:null;
@@ -240,15 +242,47 @@ function settings(){
 }
 function archiveList(){
   const list=el('ol','schedule');(snapshot.archive??[]).slice().reverse().forEach(s=>{
-    const w=championshipStandings(s)[0];const row=el('li');row.append(el('strong','',DIFFICULTY_NAMES[s.difficulty]+' · 챔피언 '+team(w.carId)),el('small','','시드 '+s.seed),button('결산 보기',()=>go('final',{archive:s,tab:'points'})));list.append(row);
+    const w=championshipStandings(s)[0];const row=el('li');row.append(el('strong','',DIFFICULTY_NAMES[s.difficulty]+' · 챔피언 '+team(w.carId)),el('small','','시드 '+s.seed),button('결산 보기',()=>go('final',{archive:s,tab:'points'})));const codes=el('details');codes.append(el('summary','','저장 코드'),exportPanel(s,'완료 기록 내보내기','완료 시즌 저장 코드'));row.append(codes);list.append(row);
   });main.append(heading('ARCHIVE','완료 시즌 기록'),panel('시즌별 결산',list),actions(button('메인 메뉴',rootHome)));
 }
+function exportPanel(state,title,aria){
+  const value=exportChampionshipCode(state),out=el('textarea');out.readOnly=true;out.value=value;out.rows=2;out.setAttribute('aria-label',aria);
+  return panel(title,out,button('코드 복사',async()=>{try{await navigator.clipboard.writeText(value);notify('시즌 코드를 복사했습니다.');}
+    catch{out.focus();out.select();notify('시즌 코드가 선택되었습니다. 기기의 복사 기능을 사용하세요.');}}));
+}
+function copyManager(){
+  const recovery=snapshot.recovery;
+  main.append(heading('SAVE MANAGEMENT','저장본 선택 및 복구','원하는 저장본으로 이어하거나 코드로 내보내세요. 영구 저장 시 다른 시즌과 완료 기록도 함께 남습니다.'));
+  if(!recovery)main.append(txt(snapshot.ok?'별도로 보관된 다른 저장본이 없습니다.':snapshot.error,'note'));
+  const run=async(choice,promote=false)=>{
+    if(busy)return;busy=true;
+    try{
+      const result=await chooseChampionshipCopy(choice.key,recovery.token,{promote});refresh();
+      if(!result.ok){go('copies');notify(result.error);return;}
+      if(!eqCopy(snapshot.state,choice.state)){go('copies');notify('선택한 기록이 변경되었습니다. 저장본을 다시 확인하세요.');return;}
+      archiveView=null;go(promote?'copies':choice.state.results.length===10?'final':'season');
+      if(promote)notify('영구 저장했습니다. 다른 기록도 그대로 보관했습니다.');
+    }finally{busy=false;}
+  };
+  for(const c of recovery?.choices??[]){
+    const src=c.which==='temporary'?'이 탭 임시':'기기 영구',s=c.state;
+    const row=panel(src+' · '+DIFFICULTY_NAMES[s.difficulty]+' · '+s.results.length+'/10전 완료',
+      txt('시드 '+s.seed+' · '+s.id+(c.active?' · 현재 선택됨':'')));
+    const group=actions(button(s.results.length===10?'이 기록의 결산 보기':'이 기록으로 이어하기',()=>{if(s.results.length===10)go('final',{archive:s,tab:'points'});else run(c);}));
+    if(c.which==='temporary'){
+      const retry=button('기기에 영구 저장',()=>run(c,true));retry.disabled=!recovery.canPromote;group.append(retry);
+      if(retry.disabled)row.append(txt('영구 저장소가 차단되어 있습니다. 권한을 복구한 뒤 아래에서 다시 확인하세요.','note'));
+    }
+    const details=el('details');details.append(el('summary','','이 기록의 저장 코드'),exportPanel(s,'기록 내보내기',src+' 저장 코드'));
+    row.append(group,details);main.append(row);
+  }
+  main.append(actions(button('저장 권한 다시 확인',manageCopies),button('메인 메뉴',rootHome)));
+}
+const eqCopy=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function codes(){
   main.append(heading('TRANSFER　 /　 LOCAL SAVE','시즌 저장 코드','경기 사이 기록을 다른 기기로 옮길 수 있습니다. 진행 중인 랩의 위치나 입력은 포함하지 않습니다.'));
-  if(snapshot.state){
-    const value=exportChampionshipCode(snapshot.state),out=el('textarea');out.readOnly=true;out.value=value;out.rows=2;out.setAttribute('aria-label','내 시즌 저장 코드');
-    main.append(panel('현재 시즌 내보내기',out,button('코드 복사',async()=>{try{await navigator.clipboard.writeText(value);notify('시즌 코드를 복사했습니다.');}catch{out.focus();out.select();notify('시즌 코드가 선택되었습니다. 기기의 복사 기능을 사용하세요.');}})));
-  }
+  if(snapshot.recovery)main.append(actions(button('다른 저장본 선택·내보내기',manageCopies)));
+  if(snapshot.state)main.append(exportPanel(snapshot.state,'현재 시즌 내보내기','내 시즌 저장 코드'));
   const incoming=el('textarea');incoming.rows=2;incoming.autocapitalize='off';incoming.spellcheck=false;incoming.setAttribute('aria-label','가져올 시즌 코드');
   main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim());go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('메인 메뉴',rootHome)));
 }
@@ -265,12 +299,13 @@ function render(focus){
   const route=new URL(location.href);
   if(view==='result'&&s){route.searchParams.set('result',String(round));route.searchParams.set('id',s.id);route.hash='';}
   else{route.searchParams.delete('result');if(s&&['season','intro','final'].includes(view))route.searchParams.set('id',s.id);else route.searchParams.delete('id');
-    route.hash=['season','intro','settings','codes','final','archive','new'].includes(view)?view:'';}
+    route.hash=['season','intro','settings','codes','copies','final','archive','new'].includes(view)?view:'';}
   if(route.href!==location.href)history.replaceState(null,'',route);
   if(!snapshot.ok)main.append(txt(snapshot.error||'시즌 저장소를 읽을 수 없습니다.','warning'));
   else if(snapshot.volatile)main.append(txt(snapshot.warning||'이 탭에만 임시 저장됩니다. 종료 전에 저장 코드를 보관하세요.','warning'));
+  if(view==='home'&&snapshot.recovery?.hasTemporary&&snapshot.recovery.choices.some(c=>c.which==='durable'))main.append(txt('두 저장본이 있습니다. 이어하기는 '+(snapshot.volatile?'이 탭의 임시 시즌':'기기의 영구 시즌')+'을 엽니다. 저장본 선택 및 복구에서 다른 기록을 열거나 내보내세요.','warning'));
   switch(view){
-    case 'new':newSeason();break;case 'confirm':case 'import':confirmReplacement(view==='import');break;case 'season':season();break;case 'intro':intro();break;case 'result':roundResult(s);break;case 'final':final(s);break;case 'settings':settings();break;case 'archive':archiveList();break;case 'codes':codes();break;default:home();
+    case 'new':newSeason();break;case 'confirm':case 'import':confirmReplacement(view==='import');break;case 'season':season();break;case 'intro':intro();break;case 'result':roundResult(s);break;case 'final':final(s);break;case 'settings':settings();break;case 'archive':archiveList();break;case 'copies':copyManager();break;case 'codes':codes();break;default:home();
   }
   if(focus){const title=main.querySelector('h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true});}window.scrollTo(0,0);}
 }
@@ -279,7 +314,7 @@ function render(focus){
 function loadRoute(){
   const route=new URL(location.href),id=route.searchParams.get('id');
   round=Number(route.searchParams.get('result'));tab='calendar';pending=null;archiveView=null;
-  view=round?'result':['season','intro','settings','codes','final','archive','new'].includes(route.hash.slice(1))?route.hash.slice(1):'home';
+  view=round?'result':['season','intro','settings','codes','copies','final','archive','new'].includes(route.hash.slice(1))?route.hash.slice(1):'home';
   let stale=false;
   if(id&&id!==snapshot.state?.id&&['result','final','season','intro'].includes(view)){
     archiveView=(view==='result'||view==='final')?(snapshot.archive??[]).find(x=>x.id===id)??null:null;

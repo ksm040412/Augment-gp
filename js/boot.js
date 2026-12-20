@@ -49,9 +49,9 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
 if (CHAMPIONSHIP && (VIEW !== '3d' || params.get('race') !== '1')) {
   showLoadError('시즌 경기', new Error('시즌 메뉴에서 지원되는 3D 경기로 다시 들어가세요.'), { toSeason: true });
 } else if (VIEW === '3d') {
-  import('./ui/view3d.js?v=0.2.73')
+  import('./ui/view3d.js?v=0.2.73-season2')
     .then((m) => {
-      if (CHAMPIONSHIP && m.CHAMPIONSHIP_ROUTE_VERSION !== 1) throw new Error('이전 버전의 경기 파일이 섞였습니다. 시즌 점수는 변경되지 않았습니다.');
+      if (CHAMPIONSHIP && m.CHAMPIONSHIP_ROUTE_VERSION !== 2) throw new Error('이전 버전의 경기 파일이 섞였습니다. 시즌 점수는 변경되지 않았습니다.');
       return m.startView3d({ backTo2d: backTo2dHref() });
     })
     .catch((e) => showLoadError(CHAMPIONSHIP ? '시즌 경기' : '3D 시험 화면', e, { to2d: !CHAMPIONSHIP, toSeason: CHAMPIONSHIP }));

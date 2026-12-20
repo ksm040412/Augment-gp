@@ -1,9 +1,9 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode } from './championship-storage.js';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode } from './championship-storage.js?v=2';
 import { getRaceResult } from '../sim/race-results.js';
 
-export const CHAMPIONSHIP_RACE_VERSION = 1;
+export const CHAMPIONSHIP_RACE_VERSION = 2;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
 const allowed = new Set([...routeFields, 'cam']);

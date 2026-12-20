@@ -41,7 +41,7 @@ import { perfOptions, mockSlots, createPerfMeter, perfLine } from './perf3d.js';
 const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
-export const CHAMPIONSHIP_ROUTE_VERSION = 1;
+export const CHAMPIONSHIP_ROUTE_VERSION = 2;
 const PARAMS = new URLSearchParams(location.search);
 const SEASON_ROUTE = PARAMS.has('season') || PARAMS.has('seasonRound');
 // 파손 시험판 검증 경로(&damage=1&damagetest=…): 시작부터 내 차에 넣는 파손(0~100). 일반 경기 주소에는 없다.
@@ -908,8 +908,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=1');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==1)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=2');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==2)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
