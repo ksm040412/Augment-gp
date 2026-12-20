@@ -44,7 +44,7 @@ async function inspect(id){
   p.on('request',r=>{if(!/^(?:data:|blob:)/.test(r.url())&&!r.url().startsWith(base))outside.push(r.url());});
   p.on('response',r=>{if(r.status()>=400)bad.push([r.status(),r.url()]);});
   try {
-    await p.route('**/js/ui/view3d.js',route=>{
+    await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
       let source=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
       const frame='    scene.frame(dt, rearViewFrame(now));';
       const install="  if (document.hidden) st.status = 'hidden';";

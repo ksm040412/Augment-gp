@@ -64,7 +64,7 @@ try {
   const ctx=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const p=await ctx.newPage(), cdp=await ctx.newCDPSession(p);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/js/ui/view3d.js',async route=>{
+  await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(),body=await response.text(),marker='    ({ lerpPose }';
     assert.ok(body.includes(marker));
     await route.fulfill({response,body:stage2TrackOnly(body).replace(marker,'    drive.playInputs([]); window.__proximityFixture = () => drive;\n'+marker)});

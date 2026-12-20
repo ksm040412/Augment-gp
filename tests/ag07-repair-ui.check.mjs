@@ -21,7 +21,7 @@ try{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  const cdp=await p.context().newCDPSession(p);
  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:59,right:59,top:0,bottom:21}});
- await p.route('**/js/ui/view3d.js',route=>{
+ await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
    const src=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
    const at="  if (document.hidden) st.status = 'hidden';", draw='    scene.frame(dt, rearViewFrame(now));';
    assert.equal(src.split(at).length,2);assert.equal(src.split(draw).length,2);

@@ -14,7 +14,7 @@ export function stage2TrackOnly(source) {
 }
 
 export function installStage2TrackOnly(page) {
-  return page.route('**/js/ui/view3d.js', async route => {
+  return page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/, async route => {
     const response = await route.fetch();
     await route.fulfill({response,body:stage2TrackOnly(await response.text())});
   });

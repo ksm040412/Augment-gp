@@ -27,7 +27,7 @@ try{
    for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel'])
      window.addEventListener(type,e=>qaTouch.push({type,control:e.target?.closest?.('[data-control]')?.dataset.control,trust:e.isTrusted}),true);
  });
- await p.route('**/js/ui/view3d.js',async route=>{
+ await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
    const res=await route.fetch(), source=await res.text(), mark='    scene.frame(dt, rearViewFrame(now));';
    assert.equal(source.split(mark).length,2);
    await route.fulfill({response:res,body:source.replace(mark,'    if (!window.qaSkipDraw) scene.frame(dt, rearViewFrame(now));')});

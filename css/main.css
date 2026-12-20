@@ -366,6 +366,7 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   display: block; font-size: 12px; font-weight: 650; color: #eef6fb;
   word-break: keep-all; overflow-wrap: anywhere;
 }
+.race-results-augment-rule { display: block; margin-top: 2px; color: #c4d6e2; font-size: 10px; line-height: 1.25; }
 .race-results-augment-empty { margin: 0; color: #c4d6e2; font-size: 12px; }
 .race-results-augment-scrollhint { display: none; }
 @media (max-height: 450px) {

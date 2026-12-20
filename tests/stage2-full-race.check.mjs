@@ -48,7 +48,7 @@ try{
  for(const [hz,view,mirror] of [[60,'tcam',false],[30,'cockpit',true]]){
   const p=await browser.newPage({viewport:{width:844,height:390}}), errors=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/js/ui/view3d.js',async route=>{
+  await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const res=await route.fetch(), body=await res.text(), marker='    ({ lerpPose }';
     assert.ok(body.includes(marker));
     await route.fulfill({response:res,body:stage2TrackOnly(body).replace(marker,'    drive.playInputs([]); window.__stage2Drive = () => drive;\n'+marker)});

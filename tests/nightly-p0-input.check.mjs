@@ -70,7 +70,7 @@ try{
     await route.fulfill({response,body});
   });
   console.log('booting official AG07');
-  await p.route('**/js/ui/view3d.js',async route=>{
+  await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(),source=await response.text(),line='scene.frame(dt, rearViewFrame(now));';
     assert.equal(source.split(line).length,2);
     await route.fulfill({response,body:source.replace(line,'if(st.frames<3||st.frames%120===0||window.qaDraw){'+line+'}')});

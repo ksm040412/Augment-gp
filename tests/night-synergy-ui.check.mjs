@@ -28,7 +28,7 @@ async function check(evolutionOnly=false,impossibleOnly=false){
   proto.createOscillator=function(...args){const osc=create.apply(this,args),f=osc.frequency,set=f.setValueAtTime;
    f.setValueAtTime=function(v,t){if(v===698.46)__synergyCues++;return set.call(f,v,t);};return osc;};
  });
- await page.route('**/js/ui/view3d.js',route=>{
+ await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>{
   const src=readFileSync(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
   const at="  if (document.hidden) st.status = 'hidden';",draw='    scene.frame(dt, rearViewFrame(now));';
   assert.equal(src.split(at).length,2);assert.equal(src.split(draw).length,2);

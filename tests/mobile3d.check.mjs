@@ -168,7 +168,7 @@ for (const [w, h, dpr] of SIZES) {
 
 // ===== 3. 작은 화면의 오류 화면: 버튼이 화면 안, 누를 수 있고, 2D 복귀
 const FAILS = [
-  ['view3d.js 로딩 실패', { route: { match: '**/js/ui/view3d.js', handler: (r) => r.fulfill({ status: 404, body: 'x' }) } }, '.boot-error'],
+  ['view3d.js 로딩 실패', { route: { match: /\/js\/ui\/view3d\.js(?:\?.*)?$/, handler: (r) => r.fulfill({ status: 404, body: 'x' }) } }, '.boot-error'],
   ['three.core.js 로딩 실패', { route: { match: '**/vendor/three/three.core.js', handler: (r) => r.fulfill({ status: 404, body: 'x' }) } }, '#view3d-msg'],
   ['WebGL 2 미지원', { init: () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; } }, '#view3d-msg'],
 ];

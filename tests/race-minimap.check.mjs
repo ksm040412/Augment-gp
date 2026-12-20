@@ -141,7 +141,7 @@ try {
 
   const finishCtx=await browser.newContext({viewport:{width:844,height:390}});
   const f=await finishCtx.newPage();
-  await f.route('**/js/ui/view3d.js',async route=>{
+  await f.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch();
     let body=await response.text();
     assert.ok(body.includes('  let drive = null;'));

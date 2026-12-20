@@ -43,7 +43,7 @@ try{
   p.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))outside.push(r.url());});
   // Advance the official loop deterministically. Only heavy draw calls are
   // thinned between checkpoints; real input, selection, physics and DOM are intact.
-  await p.route('**/js/ui/view3d.js',async route=>{
+  await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(), source=await response.text();
     const render='    scene.frame(dt, rearViewFrame(now));';
     const locate='  if (document.hidden) st.status';

@@ -17,7 +17,7 @@ try{
       param.setValueAtTime=function(value,time){if(value===1046.5)window.__evoNotes.push(value);return set.call(this,value,time);};return osc;
     };
   });
-  await p.route('**/js/ui/view3d.js',async route=>{
+  await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch();let body=await response.text();
     const render='    scene.frame(dt, rearViewFrame(now));',install='  if (document.hidden) st.status';
     assert.equal(body.split(render).length,2);assert.equal(body.split(install).length,2);

@@ -15,7 +15,7 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
-    await page.route(`**/js/${is3d ? 'ui/view3d.js' : 'main.js'}`, async route => {
+    await page.route(url=>url.pathname.endsWith(is3d?'/js/ui/view3d.js':'/js/main.js'), async route => {
       const response = await route.fetch();
       let source = await response.text();
       // 테스트 러너에만 race 참조를 노출한다. 배포 코드에는 결승 지름길이 없다.

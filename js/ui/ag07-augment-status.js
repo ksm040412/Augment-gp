@@ -11,6 +11,28 @@ const stepsAt=(row,i)=>row?.progress?.[i];
 
 export function ag07AugmentStatus(card,row,{finished=false,committed}={}) {
   if(finished||!Array.isArray(row?.progress)||!Array.isArray(card?.effects))return NO_AUGMENT_STATUS;
+  // These two cards expose their last committed SIM tick, including the
+  // marginal contribution after shared caps. Never derive rank from a grid,
+  // use HUD speed, or run a second clock when the race is paused.
+  if(card.id==='L12'||card.id==='L13'){
+    const p=stepsAt(row,0),applied=p?.actualBp;
+    if(!Number.isSafeInteger(applied?.vmax)||!Number.isSafeInteger(applied?.engineAccel))return NO_AUGMENT_STATUS;
+    const active=applied.vmax>0||applied.engineAccel>0;
+    const cap=p.nominalBp&&(p.nominalBp.vmax>applied.vmax||p.nominalBp.engineAccel>applied.engineAccel)?' · 상한 적용':'';
+    if(card.id==='L12'){
+      if(!Number.isSafeInteger(p.rank)||p.rank<1||p.rank>8)return NO_AUGMENT_STATUS;
+      return {active,state:active?'active':'idle',
+        stateText:`현재 ${p.rank}위 · 최고속도 +${applied.vmax/100}% · 가속 +${applied.engineAccel/100}%`+cap,
+        progressKind:null,progressValue:null};
+    }
+    const {stacks,maxStacks,chargeTicks,ticksPerStack}=p;
+    if(![stacks,maxStacks,chargeTicks,ticksPerStack].every(Number.isSafeInteger)||
+      maxStacks<1||stacks<0||stacks>maxStacks||ticksPerStack<1||chargeTicks<0||chargeTicks>ticksPerStack)return NO_AUGMENT_STATUS;
+    const max=stacks===maxStacks, pct=max?100:Math.min(99,Math.floor(100*chargeTicks/ticksPerStack));
+    return {active,state:active?'active':max?'grown':'charging',stackLabel:stacks+'/'+maxStacks,
+      stateText:`${stacks}/${maxStacks}중첩 · 최고속도 +${applied.vmax/100}%`+cap+
+        (max?' · 최대 중첩':` · 다음 중첩 ${pct}%`),progressKind:'stack',progressValue:pct};
+  }
   let timer=null, active=false;
   for(const [i] of card.effects.entries()){
     const p=row.progress[i];

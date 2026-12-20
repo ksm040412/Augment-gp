@@ -95,7 +95,7 @@ try{
  const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
  const p=await context.newPage(), cdp=await context.newCDPSession(p);
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/js/ui/view3d.js',async route=>{
+ await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
    // 스냅샷 재현용으로 충돌 없는 실제 경기 위치를 검사 요청에만 노출한다. 저장소의 앱 코드는 건드리지 않는다.
    const response=await route.fetch(),body=await response.text(),marker='    ({ lerpPose }';
    assert.ok(body.includes(marker));

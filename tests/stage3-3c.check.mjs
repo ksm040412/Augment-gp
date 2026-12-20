@@ -146,7 +146,7 @@ try{
       const cdp=await p.context().newCDPSession(p);
       await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:47,right:47,bottom:21}});
     }
-    await p.route('**/js/ui/view3d.js',async route=>{
+    await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
       const response=await route.fetch(), source=await response.text();
       const render='    scene.frame(dt, rearViewFrame(now));';
       const locate='  if (document.hidden) st.status';

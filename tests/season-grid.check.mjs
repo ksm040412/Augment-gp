@@ -82,7 +82,7 @@ try {
         return type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl' ? null : get.call(this,type,...args);
       };
     });
-    else await fallback.route('**/js/ui/view3d.js',route=>route.abort('failed'));
+    else await fallback.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>route.abort('failed'));
     await fallback.goto(base+'?view=3d&race=1&art=classic&seasonSeed=42&round=2&diff=hard');
     await fallback.locator(fail === 'webgl' ? '#view3d-msg a' : '.boot-error a').click();
     assert.equal(fallback.url(),base+'?seasonSeed=42&round=2&diff=hard');
