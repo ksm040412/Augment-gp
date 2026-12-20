@@ -19,9 +19,9 @@ const plan=seed=>ag07LaunchPlan(new URLSearchParams('launchSeed='+seed));
 const clocked=lights=>createRaceLoop(harbor,{lights}).race;
 const sha=p=>createHash('sha256').update(read(p)).digest('hex');
 
-test('approved V10 and cockpit data are exact apart from two additive cues',()=>{
+test('approved V10 and cockpit data are exact apart from three additive cues',()=>{
   let audio=read('js/ui/ag07-audio.js').toString('utf8');
-  for(const cue of [' evolution:[523.25,1046.5,.19,.06],', ', repair:[391.995,587.33,.115,.053]']){
+  for(const cue of [' evolution:[523.25,1046.5,.19,.06],', ', synergy:[698.46,1046.5,.15,.052]', ', repair:[391.995,587.33,.115,.053]']){
     assert.equal(audio.split(cue).length,2);
     audio=audio.replace(cue,'');
   }

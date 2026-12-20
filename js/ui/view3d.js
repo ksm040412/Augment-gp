@@ -111,6 +111,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const chooserParams=new URLSearchParams();
   if(comparison)chooserParams.set('catalog','20');
   if(PARAMS.get('evolution')==='0')chooserParams.set('evolution','0');
+  if(!comparison&&PARAMS.get('synergy')==='1')chooserParams.set('synergy','1');
+  if(!comparison&&PARAMS.get('evolution')==='extended')chooserParams.set('evolution','extended');
   const chooserQuery=chooserParams.toString();
   const leaveHref=AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=AG07?'서킷 선택으로':'2D 화면으로';
@@ -211,6 +213,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
   let raceResults = null;
   let selectionView=null,selectionBoundary=null,wasSelectionHeld=false;
+  let synergyApi=null,comboUi=null,extendedEvolution=false,comboTick=-1,comboState=null;
+  const currentCombos=()=>{
+    if(!synergyApi||!drive?.race)return null;
+    if(comboTick!==drive.race.tick){comboTick=drive.race.tick;comboState=synergyApi.synergyRaceView(drive.race,drive.carId);}
+    return comboState;
+  };
   let repairApi=null; // present only when this race actually enabled recovery
   const selectionHeld=()=>!!drive?.selection?.held;
   const preparing=()=>!!preparation?.holding;
@@ -305,6 +313,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(ag07Presentation?{ag07:{course:TRACK_ID,practice:ag07Practice,sceneryReady:ag07SceneReady,
         ...(stage4Active||catalog30Active?{stage4:true}:{}),
         ...(catalog30Active?{catalogSize:ag07CatalogSize,evolution:evolutionActive}:{}),
+        ...(extendedEvolution?{extendedEvolution:true}:{}),
+        ...(synergyApi?{synergy:currentCombos()}:{}),
         ...(sportingTrial?{sportingTrial:true,stewarding:sportingReviewOf(drive.race,drive.carId)}:{}),
         ...(repairApi?{recovery:repairApi.readRepair(drive.race,drive.carId),recoveryMode:repairApi.readRepairMode(drive.race)}:{}),
         ...(damageTrial?{damage:Object.fromEntries(drive.race.cars.map(c=>[c.id,damageOf(drive.race,c.id)]))}:{}),
@@ -445,7 +455,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function confirmAugment(action) {
     const x=drive.confirmSelection(action);
-    if(x?.ok&&ag06Api){ag06Api.recordAG06Receipt(drive,x.receipt);ag06CardsTick=-1;}
+    if(x?.ok&&ag06Api){ag06Api.recordAG06Receipt(drive,x.receipt);ag06CardsTick=-1;comboTick=-1;}
     if(x?.ok&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
     return x;
   }
@@ -485,6 +495,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if(tick!==ag06CardsTick){
       ag06CardsTick=tick;
       ag06Cards=ag06Api.readAG06Owned({drive,includeFinished:true,authoritative:stage4Active||catalog30Active});
+      const combos=currentCombos()?.completed;
+      if(combos?.length)ag06Cards=ag06Cards.map(c=>{
+        const member=combos.filter(x=>x.ingredients.includes(c.id));
+        return member.length?{...c,comboLabels:member.map(x=>x.label).join(' · '),comboActive:member.some(x=>x.active)}:c;
+      });
     }
     return ag06Cards;
   }
@@ -497,6 +512,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     selectionBoundary?.transition();
     const restoreFocus=st.status==='running'&&!portrait&&!inputBlocked()&&!selectionHeld()&&!document.hidden&&!raceEnded();
     ag06Ui.menu.setOpen(canOpen,{settings:ag06State,cards:currentAG06Cards(),trigger:pauseBtn,returnFocus:restoreFocus});
+    if(canOpen&&synergyApi)comboUi.syncComboDetails(root.querySelector('.ag06-menu-page-owned'),currentCombos());
     root.toggleAttribute('data-ag06-menu',canOpen);
     rearDirty=true;
     proximity?.invalidateLayout();
@@ -684,7 +700,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const notice=augmentNotice?.update(augmentFeedbackView(drive.race,drive.carId),{
       live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
       now:virtualNow,motion:ag06State.ag07Motion,
-      cards:evolutionActive?currentAG06Cards():null,tick:drive.race.tick,
+      cards:evolutionActive?currentAG06Cards():null,tick:drive.race.tick,combos:currentCombos(),
     });
     // 파손 단계 상승 알림은 증강 발동 알림보다 소리 우선(같은 프레임이면 파손 소리 하나만). 글자 알림은 서로 다른 자리라 둘 다 보인다.
     const damageCue=damageHud?.update({live:live&&r.lights?.phase==='go',now:virtualNow,shown:showsHud(scene.view)})??null;
@@ -946,6 +962,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const catalog=ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
     stage4Active=catalog.stage4; catalog30Active=catalog.catalog30; evolutionActive=catalog.evolution===true; ag07Practice=catalog.practice;
     ag07CatalogSize=catalog.catalogSize;
+    extendedEvolution=evolutionActive&&PARAMS.get('evolution')==='extended';
+    if(RACE&&catalog30Active&&PARAMS.get('synergy')==='1'){
+      try{[synergyApi,comboUi]=await Promise.all([import('../sim/synergy-runtime.js'),import('./ag07-synergy-view.js')]);}
+      catch(error){synergyApi=null;comboUi=null;console.warn('시너지 시험 모듈을 열지 못해 기본 증강 경기로 진행합니다.',error);}
+    }
     document.title='Augment GP · AG07';
     try{
       const launch=await import('./ag07-launch.js');
@@ -958,19 +979,34 @@ export async function startView3d({ backTo2d = './' } = {}) {
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive }) : createDriveLoop(track, { carId: PLAYER_CAR });
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, enableSynergy:synergyApi?.enableSynergies }) : createDriveLoop(track, { carId: PLAYER_CAR });
+    if(synergyApi&&!synergyApi.synergyRaceView?.(drive.race,drive.carId)){synergyApi=null;comboUi=null;}
+    if(extendedEvolution)extendedEvolution=augmentRuntime.isExtendedEvolutionRace?.(drive.race)===true;
     // Render progress only when the actual loaded simulator supports evolution.
     evolutionActive=evolutionActive&&augmentRuntime.isEvolutionRace?.(drive.race)===true;
     if(RACE&&ag07Presentation&&TRACK_ID==='harbor-ring'&&PARAMS.get('stewards')==='trial')
       sportingTrial=enableSportingReview(drive.race,{finishReview:PARAMS.get('damage')==='1'});
     // The old trial module may briefly coexist in browser caches. Fail closed rather than aborting a race.
-    const damagePlan=repairRoutes.ag07DamagePlan?.(PARAMS,{race:RACE,ag07Ready:!!ag07Presentation,catalog30:catalog30Active});
+    const damagePlan=repairRoutes.ag07DamagePlan?.(PARAMS,{race:RACE,ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
+      ?? (RACE&&ag07Presentation&&PARAMS.get('damage')==='1' ? {
+        enabled:true,profile:PARAMS.get('damageprofile'),
+        recovery:catalog30Active&&['auto','clean','emergency','both'].includes(PARAMS.get('recovery'))
+          ? (PARAMS.get('recovery')==='clean'?'auto':PARAMS.get('recovery')) : 'off',
+        fixture:PARAMS.get('damagetest'),
+      } : null);
     if(damagePlan?.enabled){
       damageTrial=enableDamage(drive.race,damageTrialOptions(damagePlan.profile));
       const mode=damagePlan.recovery;
       if(damageTrial&&mode!=='off'){
-        const recovery=await import('../sim/damage-recovery.js');
-        if(recovery.enableDamageRecovery(drive.race,{mode,trackLength:drive.race.track.length}))repairApi=recovery;
+        try {
+          const recovery=await import('../sim/damage-recovery.js');
+          // Explicit balance keeps the candidate at 5 even with a cached #114 runtime.
+          if(recovery.enableDamageRecovery?.(drive.race,{mode,trackLength:drive.race.track.length,balance:{autoAmount:5}}))
+            repairApi=recovery;
+        } catch(error) {
+          // A missing presentation/runtime module must not block 3D admission.
+          console.warn('AG07 recovery unavailable; keeping damage-only race',error);
+        }
       }
       // 검증 경로(&damagetest=…): 시작부터 내 차에 파손을 넣는다. 일반 주소에서는 쓰지 않는다.
       const preset=damageTrial&&Object.hasOwn(DAMAGE_TEST_PRESETS,damagePlan.fixture)?DAMAGE_TEST_PRESETS[damagePlan.fixture]:null;
@@ -979,7 +1015,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
-        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root);
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices());
       } catch { /* Optional HUD feedback must not stop the actual race. */ }
     }
     if(drive.selection){
@@ -987,7 +1023,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
         const {createRaceAugmentSelectionView}=await import('./race-augment-selection.js');
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
           confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,
-          evolution:evolutionActive});
+          evolution:evolutionActive,extendedTrack:extendedEvolution?track:null,comboUi,
+          comboPreview:synergyApi?id=>synergyApi.previewRaceSynergy(drive.race,drive.carId,id):null});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
         fail('selection','증강 선택 화면을 열지 못했습니다.','다시 시도해 주세요. 2D 게임에는 이 단계가 적용되지 않습니다.',String(e));
@@ -1006,7 +1043,12 @@ export async function startView3d({ backTo2d = './' } = {}) {
     setupDriveInput();
     if (RACE) {
       raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll,
-        showAugmentResults: !!ag07Presentation && !ag07Practice });
+        showAugmentResults: !!ag07Presentation && !ag07Practice,
+        readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
+          const record=synergyApi?.synergyRaceView(drive.race,carId);
+          return {combos:record?.finished===true?record.completed:[],
+            evolutions:augmentRuntime.augmentationView(drive.race,carId).finishedEvolutions??[]};
+        } });
       minimap = createRaceMinimap(track, drive.race);
       rearSlot = el('div', { id: 'view3d-rear-mirror', hidden: true }, el('span', { textContent: '후방' }));
       rearSlot.setAttribute('role', 'img');

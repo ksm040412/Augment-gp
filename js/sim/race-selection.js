@@ -11,6 +11,7 @@ let lifecycle = 0;
 export function createRaceSelection(race,seed=race.seed) {
   const originalOrder = Object.freeze(race.cars.map(c=>c.id));
   const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
+  race.synergyTrial?.register(scope.carId,scope.raceId);
   const entry = race.byId[scope.carId];
   let state=createTrialSelection({raceId:scope.raceId,seed,...(isCatalog30Race(race)?{catalog30:true}:{stage4:isStage4Race(race)})});
   registerRepairBudget(race,scope.carId,()=>state.cars[scope.carId]);
@@ -81,6 +82,7 @@ export function createRaceSelection(race,seed=race.seed) {
         :grantTrialAugment(race,scope.carId,cardId);
       if(!granted)return refuse('grant-rejected');
       state=x.state; // publish owned + budget only after the exact same card applies
+      race.synergyTrial?.receipt(x.receipt);
       stopTick=null;
       return Object.freeze({ok:true,receipt:x.receipt,gridChanged:cardId==='L03'});
     },

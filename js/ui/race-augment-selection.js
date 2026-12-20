@@ -67,7 +67,7 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null}) {
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -88,6 +88,20 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .scene{background:transparent}
     .scene:after{background:linear-gradient(#070e18e9,#080e167b 24%,#080d1687 55%,#080f17df 92%)}
     .card .evo-choice{position:absolute;top:7%;left:50%;transform:translateX(-50%);padding:2px 4px;border-radius:2px;background:#10242ded;color:#98f7df;font:750 clamp(8px,3.6cqw,12px)/1.1 system-ui;white-space:nowrap;pointer-events:none}.card .evo-choice[data-off]{color:#b3bec8;background:#16232b}
+    .category.combo{display:block;font-family:var(--font);letter-spacing:-.03em;color:#b6e6ec;overflow:hidden;text-overflow:ellipsis}
+    .category.combo[data-ready]{font-weight:850;color:#77fff0;text-shadow:0 1px 2px #101b24}
+    .combo-details summary{cursor:pointer;padding:10px 2px;min-height:44px;box-sizing:border-box;font-weight:750}
+    .dialog.combo-sheet{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(92svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(590px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px))}
+    .combo-detail-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-color:#628e9d #183044}
+    .dialog.combo-sheet>.end{margin-top:5px;padding-top:4px;border-top:1px solid #526d794d}.combo-details .combo-materials{font-size:.86em;color:#9be1d7}
+    .combo-details details{border-top:1px solid #5b79824f}.combo-details details:last-child{border-bottom:1px solid #5b79824f}
+    @media (orientation:landscape) and (max-height:390px){
+      .dialog.combo-sheet{padding:8px 12px;max-height:calc(100svh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 8px)}
+      .dialog.combo-sheet .label{font-size:10px;margin:0}.dialog.combo-sheet .head{margin:1px 0 4px;gap:8px}
+      .dialog.combo-sheet .head .slt{width:28px}.dialog.combo-sheet .head h2{font-size:17px}
+      .dialog.combo-sheet p{font-size:12px;margin:2px 0;line-height:1.3}.dialog.combo-sheet h3{margin:5px 0 1px;font-size:12px}
+      .dialog.combo-sheet summary{padding:8px 0}.dialog.combo-sheet>.end button{min-height:44px}
+    }
     .brand{font-style:italic}.app{overflow:clip}
     .load-error .detail{margin-top:14px}
     @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}}
@@ -124,7 +138,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   const memo=e=>{if(pointer(e))lastPointer={x:e.clientX,y:e.clientY,end:performance.now()+210};};
   const echo=e=>pointer(e)&&lastPointer&&performance.now()<lastPointer.end&&Math.hypot(e.clientX-lastPointer.x,e.clientY-lastPointer.y)<=24;
   const hideDetails=(e)=>{
-    detailsOpen=false;repairUI?.clear();el('details').hidden=true;el('app').inert=false;memo(e);
+    detailsOpen=false;el('dialog').classList.remove('combo-sheet');repairUI?.clear();el('details').hidden=true;el('app').inert=false;memo(e);
     focusBeforeDetails?.focus({preventScroll:true});focusBeforeDetails=null;
   };
   const repairUI=mountRepairOffer({node,button,controls:sh.querySelector('.controls'),nav:sh.querySelector('.nav'),
@@ -134,12 +148,16 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     closeSheet:hideDetails,repaint(){view=selection.snapshot();paintState();if(el('repair-offer').hidden)el('choices').querySelector('.card')?.focus({preventScroll:true});},
     say:text=>{el('notice').textContent=text;}
   });
+  const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:undefined):null;
+  const comboFor=id=>comboUi?.choiceNotes(comboPreview?.(id));
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=trialCard(id),b=lines[id],card=el('choices').children[i].querySelector('.card');
-    const evo=evolution?evolutionPreview(id,view.offer.lap):null, evoText=evolution?evolutionLabel(evo,true):'';
-    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:''));
+    const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
+    const category=span('category'+(combo?' combo':''),combo?.compact??c.tags.join(' · '));
+    if(combo?.ready)category.dataset.ready='';
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact:''));
     card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
-      span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),span('category',c.tags.join(' · ')),span('cardtitle',c.name),
+      span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),category,span('cardtitle',c.name),
       span('effect',span('',b[0]),node('strong','',null,b[1])),
       ...(evolution?[node('span','evo-choice',evo?.available?null:{'data-off':''},evoText)]:[]),
       ...(motion==='entry'&&c.tier==='legendary'?[node('span','legendary-shine',{'aria-hidden':'true'})]:[]));
@@ -199,9 +217,14 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
     el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
       node('div','head',null,badge(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
-      ...(evolution&&evolutionPreview(id,view.offer.lap)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evolutionPreview(id,view.offer.lap)))]:[]),
+      ...(evoFor(id)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evoFor(id)))]:[]),
+      ...(comboUi?.choiceDetails(document,comboPreview?.(id))??[]),
       node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>trialCard(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),
       node('div','end',null,button('detail-back','detail','카드로 돌아가기')));
+    if(el('dialog').querySelector('.combo-details')){
+      const box=el('dialog'), end=box.lastElementChild, body=node('div','combo-detail-body',{'data-scroll':''},...Array.from(box.children).slice(0,-1));
+      box.classList.add('combo-sheet');box.replaceChildren(body,end);
+    }
     el('detail-back').focus({preventScroll:true});
   }
   el('choices').addEventListener('click',e=>{

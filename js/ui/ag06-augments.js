@@ -110,11 +110,12 @@ function status(card,row,tick,finished,sessionLap) {
       return {active:false,state:'queued',stateText:'발동 준비',progressKind:'timer',progressValue:100};
     }
   }
-  if(card.id==='L05'&&Number.isFinite(p.chargeMps)&&e.chargeMps>0){
-    const pct=p.armed?100:Math.min(99,Math.floor(clamp(p.chargeMps/e.chargeMps)*100));
-    const kmh=p.armed?Math.round(e.chargeMps*3.6):Math.min(Math.round(e.chargeMps*3.6)-1,Math.floor(Math.max(0,p.chargeMps*3.6)));
+  const required=p.requiredChargeMps??e.chargeMps;
+  if(card.id==='L05'&&Number.isFinite(p.chargeMps)&&required>0){
+    const pct=p.armed?100:Math.min(99,Math.floor(clamp(p.chargeMps/required)*100));
+    const kmh=p.armed?Math.round(required*3.6):Math.min(Math.round(required*3.6)-1,Math.floor(Math.max(0,p.chargeMps*3.6)));
     return {active:false,state:p.armed?'ready':'charging',stateText:p.armed?
-      '충전 완료 · 지정 출구 대기':`충전 ${kmh} / ${Math.round(e.chargeMps*3.6)} km/h`,progressKind:'charge',progressValue:pct};
+      '충전 완료 · 지정 출구 대기':`충전 ${kmh} / ${Math.round(required*3.6)} km/h`,progressKind:'charge',progressValue:pct};
   }
   if(card.id==='R03'&&Number.isInteger(p.steps)&&Number.isInteger(e.maxSteps)&&e.maxSteps>0){
     const n=clamp(p.steps,0,e.maxSteps);
@@ -254,7 +255,11 @@ export function createAG06OwnedHud(host) {
           const pct=Math.min(100,Math.max(0,Math.floor(100*e.current/e.required)));
           if(pct!==item.evoPct){item.evoPct=pct;item.evoFill.style.transform='scaleY('+pct/100+')';}
         }
-        const label=[card.name,card.tierLabel,card.stateText,evolutionLabel(e)].filter(Boolean).join(' · ');
+        if(card.comboLabels){
+          if(!item.link){item.link=make(doc,'span','ag07-combo-link','∞');item.link.setAttribute('aria-hidden','true');item.host.append(item.link);}
+          data(item.link,'active',card.comboActive?'yes':'no');
+        }else if(item.link){item.link.remove();item.link=null;}
+        const label=[card.name,card.tierLabel,card.stateText,evolutionLabel(e),card.comboLabels?'시너지 · '+card.comboLabels:''].filter(Boolean).join(' · ');
         if(item.label!==label){
           item.label=label;item.host.setAttribute('aria-label',label);
           if(item.host.title!==label)item.host.title=label;

@@ -17,7 +17,7 @@ function timeLabel(seconds) {
   return `${m}:${s}.${String(ms % 1000).padStart(3, '0')}`;
 }
 
-export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false } = {}) {
+export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false, readBuildArchive=null } = {}) {
   const state = createRaceFinish(race);
   const trackName = race.track.name;
   const course = (typeof trackName === 'string' && trackName.trim()) || '서킷';
@@ -117,7 +117,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           : `완주 ${v.finished}/${v.total} · 모든 차가 완주하지 않아 점수를 부여하지 않았습니다.`;
         scroll.hidden = !v.result;
         if (switchView) {
-          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race));
+          augmentRows = raceResultAugmentRows(v.result, player, isStage4Race(race), isCatalog30Race(race),readBuildArchive);
           switchView.hidden = !augmentRows.length;
         }
         if (v.result) {

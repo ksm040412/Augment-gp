@@ -1,7 +1,8 @@
 // Experimental evolution: a receipt-local record; never changes identity, offer RNG,
 // confirmed pass detection, checkpoint credit, or base catalog definitions.
 import { speedOf, forwardSpeed } from './car.js';
-import { deltaS } from './track.js';
+import { deltaS, isCatalog30Track } from './track.js';
+import { evolutionCorners, observeCornerPassage, precisionCorners } from './evolution-corners.js';
 const specs={
  C06:['재점화',[3,3,2,2],'랩','장착 뒤 정상 랩 완료','랩당 첫 2회 실제 재가속 시 5초간 가속 +25%'],
  R03:['완벽한 궤적',[3,3,2,2],'랩','연속 무이탈·무접촉 랩','최고속도 +8% · 그립 +10%'],
@@ -14,17 +15,49 @@ const specs={
  R02:['반란의 주역',null,'','장착 순위 대비 상승 또는 선두 근접 수비','선두 수비 구간 검증 전'],
  R06:['철벽',null,'회','지정 코너 근접 수비','수비 구간 검증 전'],
 };
-export function evolutionPreview(id,acquiredLap){
+const NIGHT_RANK=[3,3,2,1], NIGHT_GUARD=[5,4,3,2], NIGHT_CORNERS=[12,10,8,5];
+export function evolutionPreview(id,acquiredLap,context=null){
  const entry=Object.hasOwn(specs,id)?specs[id]:null;
  if(!entry||![1,3,5,7].includes(acquiredLap))return null;
  const [name,requirements,unit,description,reward]=entry;
+ if(context?.extended&&isCatalog30Track(context.track)){
+   const k=(acquiredLap-1)/2,rank=context.rank,n=evolutionCorners(context.track).length,hasGates=n>0;
+   let data;
+   if(id==='R02'&&Number.isInteger(rank)&&rank>=1&&rank<=8){
+     if(rank>1){
+       const goal=Math.max(1,rank-NIGHT_RANK[k]);
+       data={required:rank-goal,unit:'계단',grantRank:rank,goalRank:goal,description:'장착 '+rank+'위 → '+goal+'위 이내로 정상 랩 완료'};
+     }else if(hasGates)data={required:NIGHT_GUARD[k],unit:'회',grantRank:1,description:'선두 장착 · 지정 코너 근접 수비'};
+     if(data)data.reward='기존 순위별 최고속도 유지 · 가속 +15%';
+   }
+   if(id==='R06'&&hasGates)data={required:NIGHT_GUARD[k],unit:'회',description:'지정 코너 12m 이내 근접 수비',reward:'기존 10m 조건에서 제동력 +20% · 그립 +15% · 가속 +10%'};
+   if(id==='C05'&&hasGates){
+     const required=acquiredLap===7?Math.min(4,n*3):[8,7,5,4][k];
+     if(required<=n*(11-acquiredLap))data={required,unit:'회',description:'지정 코너에서 실제 타이어로 연석 사용 후 무이탈 탈출',
+       reward:'이탈 추가 감속 −75% · 연석 통과 후 2초 가속 +10%'};
+   }
+   if(id==='C04'&&precisionCorners(context.track).length){
+     const zones=precisionCorners(context.track).length,required=acquiredLap===7?Math.min(4,zones*3):[10,8,6,4][k];
+     data={required,unit:'회',description:'지정 구간에서 실제 100km/h 감속 후 무이탈 탈출',
+       reward:'제동력 +20% · 정밀 제동 코너 탈출 후 2초 가속 +10%'};
+   }
+   if(id==='C03'&&hasGates){
+     // AUGMENTS.md's explicit late-acquisition proposal counts opportunities
+     // through lap 9. Never advertise an impossible target on a one-gate course.
+     const required=acquiredLap===7?Math.min(NIGHT_CORNERS[k],n*3):NIGHT_CORNERS[k];
+     if(required<=n*(11-acquiredLap))data={required,unit:'회',description:'지정 코너 정방향 무이탈 통과',reward:'그립 +12% · 최고속도 감소 제거'};
+     else return {id,name,acquiredLap,available:false,required:null,unit:'회',description,reward:'남은 지정 코너가 진화 요구량보다 적음'};
+   }
+   if(data)return {id,name,acquiredLap,available:true,...data};
+ }
  return {id,name,acquiredLap,available:!!requirements,required:requirements?.[(acquiredLap-1)/2]??null,unit,description,reward};
 }
-export function createEvolution(id,car,race){
- const p=evolutionPreview(id,car.session.lap+1);
+export function createEvolution(id,car,race,context=null){
+ const p=evolutionPreview(id,car.session.lap+1,context);
  if(!p)return null;
  const s=car.session;
  return {...p,raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,
+   ...(p.available&&['C03','C04','C05','R06','R02'].includes(id)?{cornerState:{}}:{}),
    dirty:s.surface==='grass',seen:p.id==='C07'||p.id==='R01'?new Set():null};
 }
 export function evolutionView(e){
@@ -33,9 +66,9 @@ export function evolutionView(e){
  return {id,name,acquiredLap,available,required,unit,description,reward,evolvedTick,evolved:evolvedTick!==null,
    current:id==='C01'?e.raw/60:e.raw};
 }
-export const needsEvolutionMotion=e=>e?.available&&e.evolvedTick===null&&['C06','R03','C01'].includes(e.id);
-export function settleEvolution(e,car,race,tick,row,passes){
- if(!e?.available||e.evolvedTick!==null||tick<=e.lastTick)return;
+export const needsEvolutionMotion=e=>e?.available&&(['C04','C05'].includes(e.id)||e.evolvedTick===null&&['C06','R03','C01','C03','R02','R06'].includes(e.id));
+export function settleEvolution(e,car,race,tick,row,passes,standingsFn){
+ if(!e?.available||(e.evolvedTick!==null&&!['C04','C05'].includes(e.id))||tick<=e.lastTick)return;
  e.lastTick=tick;
  const s=car.session,m=row.motion;
  const crossed=row.started&&s.lap===row.lap+1&&s.lapTimes.length===s.lap&&s.nextCp===1&&s.lastCp===0;
@@ -52,6 +85,22 @@ export function settleEvolution(e,car,race,tick,row,passes){
  }else if(e.id==='C01'){
    if(row.started&&s.started&&m?.moved&&!m.touched&&!m.wall&&!row.ghost&&!car.ghost&&s.recoveries===row.recoveries&&
       forwardSpeed(s.car)>0&&deltaS(race.track,row.s,m.s)>0&&speedOf(s.car)>=280/3.6)e.raw++;
+ }else if(e.id==='R02'&&e.goalRank){
+   if(crossed && e.covered && !row.ghost&&!car.ghost && !row.spinning&&!car.spin.active &&
+      s.recoveries===row.recoveries&&m?.moved&&!m.touched&&!m.wall&&deltaS(race.track,row.s,m.s)>0){
+     const rank=standingsFn().find(r=>r.id===car.id)?.position;
+     if(rank)e.raw=Math.max(0,Math.min(e.required,e.grantRank-rank));
+   }
+   if(crossed||(!row.started&&s.started))e.covered=true;
+ }else if(e.id==='C04'||e.id==='C05'){
+   const passage=observeCornerPassage(e.cornerState,car,race,row,standingsFn,{defence:false,precision:e.id==='C04',curb:e.id==='C05'});
+   if(passage?.precise||passage?.curb){
+     if(e.evolvedTick===null)e.raw++;
+     if(e.raw>=e.required){e.pulseFrom=tick+1;e.pulseUntil=tick+121;}
+   }
+ }else if(e.cornerState){
+   const pass=observeCornerPassage(e.cornerState,car,race,row,standingsFn,{defence:e.id!=='C03',allowIncidental:e.id==='C03'});
+   if(pass&&(e.id==='C03'||pass.defended))e.raw++;
  }else if(e.id==='C07'||e.id==='R01'){
    if(e.id==='C07'&&crossed)e.seen.clear();
    for(const p of passes??[]){
@@ -61,16 +110,34 @@ export function settleEvolution(e,car,race,tick,row,passes){
    }
  }
  const target=e.required*(e.id==='C01'?60:1);
- if(e.raw>=target){e.raw=target;e.evolvedTick=tick;}
+ if(e.evolvedTick===null&&e.raw>=target){e.raw=target;e.evolvedTick=tick;}
+}
+
+// Upgrade the base predicate rather than maintaining another proximity/rank test.
+// Initial base projections are fresh ephemeral values from projectTrialEffect.
+export function evolvedTrialEffect(id,current){
+ if(id==='R02')return {stat:{...current.stat,engineAccel:1500}};
+ if(id==='R06'&&current.stat)return {stat:{brakeDecel:2000,grip:1500,engineAccel:1000}};
+ return current;
 }
 
 // Replacement contributions use the ordinary per-stat accumulator and its caps.
 // Return null when the original implementation still owns the contribution.
 const stat={kind:'stat'},conditional={kind:'conditional'},pass={kind:'timed',durationTicks:300};
-export function evolvedProjection(id,car,tick,at){
+const exitBonus={kind:'timed',durationTicks:120};
+export function evolvedWindow(e,tick){
+ if(e?.evolvedTick==null||!['C04','C05'].includes(e.id))return null;
+ const from=e.pulseFrom??0,until=e.pulseUntil??0;
+ return {kind:'timed',startsAt:from,durationTicks:120,remainingTicks:Math.max(0,until-Math.max(from,tick+1)),active:tick>=from&&tick<until,queued:from===tick+1};
+}
+export function evolvedProjection(id,car,tick,at,e){
  switch(id){
    case 'R03':return [['vmax',800,stat],['grip',1000,stat]];
-   case 'C07':return [['engineAccel',1500,stat]];
+   case 'C05':return tick>=e.pulseFrom&&tick<e.pulseUntil?[['engineAccel',1000,exitBonus]]:[];
+  case 'C04':return tick>=e.pulseFrom&&tick<e.pulseUntil?
+    [['brakeDecel',2000,stat],['engineAccel',1000,exitBonus]]:[['brakeDecel',2000,stat]];
+  case 'C03':return [['grip',1200,stat]];
+  case 'C07':return [['engineAccel',1500,stat]];
    case 'C01':return speedOf(car.session.car)>=250/3.6
      ? [['vmax',800,stat],['engineAccel',1000,conditional]] : [['vmax',800,stat]];
    case 'R01':return at.evolvedPass
