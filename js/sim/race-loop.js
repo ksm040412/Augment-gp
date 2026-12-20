@@ -13,7 +13,7 @@ import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
-import { isTrialAiPolicy } from './ai-policy.js';
+import { isTrialAiPolicy } from './ai-policy.js?v=3';
 import * as playerSelectionApi from './race-selection.js';
 import * as opponentSelectionApi from './opponent-augments.js';
 import { createRaceSelection } from './race-selection.js';
