@@ -1154,6 +1154,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
           try{
             await checkpoint.restore(saved.payload,{yieldTask:()=>new Promise(resolve=>setTimeout(resolve,0))});
           }catch(error){checkpointStatus.hidden=true;showCheckpointFailure(String(error.message??error));return;}
+          // Only a successfully replayed boundary is eligible for a manual
+          // retry. Restoring it must not itself start a new storage transaction.
+          if(saved.temporary)latestCheckpoint=saved.payload;
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
           if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);

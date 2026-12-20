@@ -5,6 +5,8 @@
 // intro promotion on a real lap-3 record, without re-running the full finish.
 // AGP_CHECKPOINT_RESTART_EDGE_ONLY=1 checks only the restart and intro controls
 // using the actual pre-grid equip receipt as its starting record.
+// AGP_CHECKPOINT_RESTORED_RETRY_ONLY=1 checks manual HUD retry after reload
+// of a temporary checkpoint from an actual pre-grid selection.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
@@ -176,6 +178,39 @@ async function storageEdges(storage,raceUrl,lap3){
  console.log('PASS live read loss: completed lap-3 equip buffers in same tab, visible HUD retry stores it after read access returns.');
  await restartEdge(storage,raceUrl,3);
 }
+// Create the temporary checkpoint via real selection, reload the affected
+// tab, then save through the in-race HUD (not the round-intro control).
+async function restoredRetryEdge(p,raceUrl){
+ const keyName=await p.evaluate(prefix=>Object.keys(localStorage).find(k=>k.startsWith(prefix)),prefix);
+ assert.ok(keyName);
+ const durable=await p.evaluate(k=>localStorage.getItem(k),keyName);
+ assert.deepEqual(JSON.parse(durable).payload.rows,[],'initial durable checkpoint predates the equip');
+ await fault(p,'write');
+ await equip(p,1);
+ await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k))?.payload?.rows?.at(-1)?.[0]==='e',keyName);
+ const temporary=await p.evaluate(k=>sessionStorage.getItem(k),keyName);
+ const equipped=await state(p);
+ assert.equal(equipped.selection.owned.length,1);
+ assert.equal(await p.evaluate(k=>localStorage.getItem(k),keyName),durable);
+ await p.reload({waitUntil:'commit',timeout:120000});assert.equal(p.url(),raceUrl);
+ await p.waitForSelector('[data-checkpoint-restored="true"][data-checkpoint-state="temporary"]',{state:'attached',timeout:120000});
+ assert.deepEqual(await attach(p),equipped);
+ assert.equal(await p.evaluate(()=>__storageFaultQA.writeAttempts()),0,'restore alone must not attempt to write');
+ const retry=button(p,'저장 다시 시도');await retry.waitFor({timeout:5000});
+ await fault(p,'');await retry.click();
+ await p.waitForFunction(({k,raw})=>{
+   const after=JSON.parse(localStorage.getItem(k)),before=JSON.parse(raw);
+   return after?.sequence>before.sequence&&JSON.stringify(after.payload)===JSON.stringify(before.payload);
+ },{k:keyName,raw:temporary},{timeout:15000});
+ await retry.waitFor({state:'hidden'});
+ assert.deepEqual(await state(p),equipped,'retry persists the boundary without advancing the race');
+ const clean=await context(await p.context().storageState()),fresh=await pageIn(clean);
+ await fresh.goto(raceUrl);
+ await fresh.waitForSelector('[data-checkpoint-restored="true"][data-checkpoint-state="saved"]',{state:'attached',timeout:120000});
+ assert.deepEqual(await attach(fresh),equipped,'a new tab restores the durable copy without sessionStorage');
+ await clean.close();
+ console.log('PASS restored temporary checkpoint: write denied during actual equip, reload, HUD retry saves identical payload, fresh tab restores it.');
+}
 async function restartEdge(storage,raceUrl,expectedLap){
  const original=entry(storage);assert.ok(original);
  // P3: create the marker with the real restart transaction on an admitted,
@@ -221,10 +256,18 @@ async function restartEdge(storage,raceUrl,expectedLap){
 }
 let p;
 try{
- const a=await context();p=await pageIn(a);await p.goto(hub);
+ const a=await context();
+ const restoredRetryOnly=process.env.AGP_CHECKPOINT_RESTORED_RETRY_ONLY==='1';
+ if(restoredRetryOnly)await faultHooks(a);
+ p=await pageIn(a);await p.goto(hub);
  await p.getByRole('button',{name:/새 시즌/}).click();await button(p,'시즌 생성').click();
  await button(p,'1전 경기 소개').click();await button(p,'경기 시작').click();await p.waitForURL('**/*seasonRound=1*');const raceUrl=p.url();
- await attach(p);await equip(p,1);
+ await attach(p);
+ if(restoredRetryOnly){
+   await p.waitForFunction(prefix=>Object.keys(localStorage).some(k=>k.startsWith(prefix)),prefix);
+   await settleSave(p);await restoredRetryEdge(p,raceUrl);await a.close();
+ }else{
+ await equip(p,1);
  if(process.env.AGP_CHECKPOINT_CORRUPT_ONLY==='1'){
    await written(p,0);await settleSave(p);await corruption(await a.storageState(),raceUrl);await a.close();assert.deepEqual(errors,[]);
  }else if(process.env.AGP_CHECKPOINT_RESTART_EDGE_ONLY==='1'){
@@ -265,6 +308,7 @@ try{
  await p.goto(raceUrl);await button(p,'다음 경기 소개').waitFor();assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.results,key),official);
  console.log('PASS actual 8×10, four cards per driver, 39 points; stale completed-round link cannot credit again.');
  await corruption(storageAt2,raceUrl);
+ }
  }
  }
  assert.deepEqual(errors,[]);console.log('Software Chromium only; QA-generated player inputs and virtual display time; not physical Safari or an FPS test.');
