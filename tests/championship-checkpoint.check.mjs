@@ -55,7 +55,9 @@ window.__checkpointQA=(()=>{
        if(bits&16)drive.requestRecover();
      }
      loop(performance.now());stop();
-     if(drive.race.tick-before>1)throw Error('non-unit sampled physics advance');
+     // After the human crosses the line the real results controller can settle
+     // the remaining opponents in a batch; those are not player-input samples.
+     if(drive.race.tick-before>1&&(record||script||!drive.race.byId[drive.carId].finished))throw Error('non-unit sampled physics advance');
      if(record&&drive.race.tick!==before)record.push(bits);
      if(stopLap!==null&&drive.session.lap>=stopLap)break;
    }}finally{pumping=false;}
@@ -135,7 +137,7 @@ try{
  assert.equal(next.selection.remaining,rolled.selection.remaining-1);assert.notDeepEqual(next.selection.offer.candidates,rolled.selection.offer.candidates);
  console.log('PASS fresh context + normal Continue, lap-2 resume; zero skipped ticks; same lap-3 offer, closed-tab reroll and next RNG draw.');
  p=fresh;await a.close();await b.close();
- for(const lap of [3,5,7]){await equip(p,lap);await go(p,x=>lap===7?x.phase==='complete':x.held);}
+ for(const lap of [3,5,7]){await equip(p,lap);const result=await go(p,x=>lap===7?x.phase==='complete':x.held);console.log('Continued from actual lap',lap,'selection to tick',result.tick,result.phase);}
  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.results.length===1,key,{timeout:30000});
  const official=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.results,key),entries=official[0].result.entries;
  assert.equal(entries.length,8);assert.ok(entries.every(e=>e.augments.length===4));assert.equal(entries.reduce((a,e)=>a+e.points,0),39);
