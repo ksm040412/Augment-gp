@@ -1,0 +1,495 @@
+{
+  "method": "test-only observed decisions / normal race inputs preserved; sampled every physics tick of the longest official-follow metric window",
+  "car": "car-1",
+  "front": "car-4",
+  "first": 471,
+  "last": 33410,
+  "counts": {
+    "ticks": 32940,
+    "fullGas": 17860,
+    "candidateSideOpen": 32930,
+    "plannerRunPlusBrakeLookFits": 172,
+    "returnCorridorBlocked": 3231,
+    "actualBackWithReturnBlocked": 2465,
+    "wakeApplied": 4433,
+    "candidateExitOpen": 23959,
+    "passRunCapped400": 2105,
+    "positiveSpeedDifference": 15622,
+    "positiveSpeedDifferenceOver1": 8259,
+    "capChangesPedal": 13244,
+    "braking": 5226,
+    "capChangesPedalWithWake": 264
+  },
+  "modes": {
+    "back": 2628,
+    "line": 30261,
+    "pass": 51
+  },
+  "reasons": {
+    "lane-return": 2628,
+    "closing-window": 17904,
+    "leader-not-slower": 6624,
+    "unstable-approach": 637,
+    "corner-entry": 3734,
+    "low-speed": 508,
+    "exit-blocked": 47,
+    "approach-speed": 624,
+    "queue-head-not-slower": 183,
+    "attempt": 2,
+    "already-passing": 49
+  },
+  "flags": {
+    "no-lead": 1,
+    "low-speed": 612,
+    "unstable-approach": 687,
+    "closing-window": 20931,
+    "leader-not-slower": 7238,
+    "corner-entry": 3924,
+    "corner-exit-geometry": 813,
+    "exit-blocked": 47,
+    "anticipated-brake": 1,
+    "approach-speed": 711,
+    "exit-gain": 14,
+    "queue-head-not-slower": 183,
+    "corner-observation": 6,
+    "abort": 2
+  },
+  "stats": {
+    "centerGapM": {
+      "samples": 32940,
+      "min": 7.53005,
+      "mean": 10.33033,
+      "max": 39.88134
+    },
+    "bumperGapM": {
+      "samples": 32940,
+      "min": 2.63005,
+      "mean": 5.43033,
+      "max": 34.98134
+    },
+    "closingMps": {
+      "samples": 32940,
+      "min": -7.94042,
+      "mean": -0.02559,
+      "max": 8.20944
+    },
+    "ownForwardMps": {
+      "samples": 32940,
+      "min": 14.42534,
+      "mean": 46.81021,
+      "max": 74.48883
+    },
+    "frontForwardMps": {
+      "samples": 32940,
+      "min": 15.61641,
+      "mean": 46.8358,
+      "max": 76.67908
+    },
+    "engineFreeAccelMps2": {
+      "samples": 32940,
+      "min": 2.50832,
+      "mean": 7.34336,
+      "max": 10.18936
+    },
+    "availableFullThrottleMinusUsedMps2": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 3.45881,
+      "max": 10.18813
+    },
+    "nearSafetyCapMps": {
+      "samples": 32940,
+      "min": 17.06269,
+      "mean": 47.56453,
+      "max": 81.98902
+    },
+    "freeLineTargetMps": {
+      "samples": 32940,
+      "min": 26.93632,
+      "mean": 54.1951,
+      "max": 95
+    },
+    "racingProfileShare": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0,
+      "max": 0
+    },
+    "actualThrottle": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.5422,
+      "max": 1
+    },
+    "actualBrake": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.15865,
+      "max": 1
+    },
+    "noLeadThrottle": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.94259,
+      "max": 1
+    },
+    "noLeadBrake": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.00386,
+      "max": 1
+    },
+    "headwayLostThrottle": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.40039,
+      "max": 1
+    },
+    "wakeMps2": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 0.05773,
+      "max": 0.98251
+    },
+    "leftUsableM": {
+      "samples": 32940,
+      "min": 3.04776,
+      "mean": 5.3194,
+      "max": 6.74536
+    },
+    "rightUsableM": {
+      "samples": 32940,
+      "min": 3.57755,
+      "mean": 5.50052,
+      "max": 7.63955
+    },
+    "straightRemainingM": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 30.16023,
+      "max": 377.76352
+    },
+    "stopDistanceM": {
+      "samples": 32940,
+      "min": 5.97103,
+      "mean": 65.09668,
+      "max": 159.21335
+    },
+    "toNextCornerBrakeM": {
+      "samples": 32940,
+      "min": 0,
+      "mean": 1.28125,
+      "max": 57.37755
+    },
+    "plannerPassDistanceM": {
+      "samples": 32940,
+      "min": 78.167,
+      "mean": 261.50507,
+      "max": 400
+    },
+    "actualLeadSafetyRoomM": {
+      "samples": 32940,
+      "min": 2.63005,
+      "mean": 5.43033,
+      "max": 34.98134
+    }
+  },
+  "perDriverDuringWindow": {
+    "car-4": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 8.15256,
+      "meanUncommandedPoweredAccelerationMps2": 4.03685,
+      "meanThrottle": 0.52368,
+      "meanBrake": 0.18464
+    },
+    "car-1": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.34336,
+      "meanUncommandedPoweredAccelerationMps2": 3.45881,
+      "meanThrottle": 0.5422,
+      "meanBrake": 0.15865
+    },
+    "car-2": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 6.99428,
+      "meanUncommandedPoweredAccelerationMps2": 3.39654,
+      "meanThrottle": 0.53317,
+      "meanBrake": 0.14225
+    },
+    "car-5": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.39223,
+      "meanUncommandedPoweredAccelerationMps2": 3.65896,
+      "meanThrottle": 0.5161,
+      "meanBrake": 0.15132
+    },
+    "car-7": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.12958,
+      "meanUncommandedPoweredAccelerationMps2": 3.31908,
+      "meanThrottle": 0.54701,
+      "meanBrake": 0.15213
+    },
+    "car-6": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.21778,
+      "meanUncommandedPoweredAccelerationMps2": 3.58442,
+      "meanThrottle": 0.52133,
+      "meanBrake": 0.15723
+    },
+    "car-3": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.65261,
+      "meanUncommandedPoweredAccelerationMps2": 3.68955,
+      "meanThrottle": 0.53121,
+      "meanBrake": 0.16669
+    },
+    "car-0": {
+      "regularDecisions": 32940,
+      "meanPoweredAccelerationMps2": 7.04074,
+      "meanUncommandedPoweredAccelerationMps2": 3.34435,
+      "meanThrottle": 0.53687,
+      "meanBrake": 0.14559
+    }
+  },
+  "fullRace": {
+    "caseId": "glass30871",
+    "arm": "B",
+    "policy": "legacy",
+    "fixture": "natural",
+    "slipstream": 0.15,
+    "course": "glass-gate",
+    "seasonSeed": 30871,
+    "launchSeed": 59,
+    "raceSeed": 1,
+    "round": 3,
+    "difficulty": "normal",
+    "cards": "on",
+    "playerProxy": "legacy pace=1",
+    "grid": [
+      "car-4",
+      "car-1",
+      "car-2",
+      "car-5",
+      "car-7",
+      "car-6",
+      "car-3"
+    ],
+    "ticks": 47008,
+    "vehicleLaps": 80,
+    "points": 39,
+    "aiReceipts": 28,
+    "playerPicks": [
+      "C16",
+      "R03",
+      "L07",
+      "R08"
+    ],
+    "trainSec": 775.433,
+    "longestFollowSec": 549,
+    "attempts": 6,
+    "cleared": 0,
+    "clearRate": 0,
+    "confirmed": 14,
+    "rapid": 2,
+    "notQuicklyReversed": 12,
+    "repeatedPairPasses": 6,
+    "contacts": 0,
+    "hardContacts": 0,
+    "severeContacts": 0,
+    "contactRepeat": 0,
+    "peakContactImpulse": 0,
+    "spins": 0,
+    "stops": 0,
+    "offRoadEntries": 0,
+    "recoveries": 0,
+    "damageEvents": 0,
+    "automaticRepairs": 0,
+    "emergencyRepairs": 0,
+    "meanRivalFlyingLap": 76.067,
+    "bestRivalLap": 72.462,
+    "standings": [
+      {
+        "id": "car-0",
+        "rank": 1,
+        "elapsed": 718.821,
+        "best": 65.856,
+        "cards": [
+          "C16",
+          "R03",
+          "L07",
+          "R08"
+        ]
+      },
+      {
+        "id": "car-4",
+        "rank": 2,
+        "elapsed": 757.568,
+        "best": 72.703,
+        "cards": [
+          "C07",
+          "R21",
+          "L08",
+          "R06"
+        ]
+      },
+      {
+        "id": "car-1",
+        "rank": 3,
+        "elapsed": 758.629,
+        "best": 72.614,
+        "cards": [
+          "C01",
+          "R01",
+          "L02",
+          "R04"
+        ]
+      },
+      {
+        "id": "car-2",
+        "rank": 4,
+        "elapsed": 759.933,
+        "best": 72.702,
+        "cards": [
+          "C02",
+          "R22",
+          "L02",
+          "R01"
+        ]
+      },
+      {
+        "id": "car-5",
+        "rank": 5,
+        "elapsed": 761.344,
+        "best": 72.834,
+        "cards": [
+          "C01",
+          "R07",
+          "L12",
+          "R01"
+        ]
+      },
+      {
+        "id": "car-6",
+        "rank": 6,
+        "elapsed": 777.148,
+        "best": 75.559,
+        "cards": [
+          "C02",
+          "R21",
+          "L04",
+          "R19"
+        ]
+      },
+      {
+        "id": "car-7",
+        "rank": 7,
+        "elapsed": 777.293,
+        "best": 72.484,
+        "cards": [
+          "C05",
+          "R19",
+          "L07",
+          "R08"
+        ]
+      },
+      {
+        "id": "car-3",
+        "rank": 8,
+        "elapsed": 777.45,
+        "best": 72.462,
+        "cards": [
+          "C12",
+          "R02",
+          "L08",
+          "R22"
+        ]
+      }
+    ],
+    "nodeStepMsP50": 0.411,
+    "nodeStepMsP95": 17.112,
+    "wallSec": 182.899,
+    "focus56LongestSeconds": 0,
+    "focus56Start": null,
+    "focus56End": null,
+    "focus56BoostSec": 0,
+    "grants": [],
+    "completedSynergies": [
+      {
+        "id": "perfect-machine",
+        "activeTicks": 0
+      }
+    ],
+    "maxSpeedKph": 279.0375,
+    "subjectFinishSec": 718.821,
+    "subjectRank": 1,
+    "wake": {
+      "envelopeCarSec": 387.7333,
+      "appliedCarSec": 352.9333,
+      "linkedCarSec": 352.9333,
+      "positiveEpisodes": 929,
+      "linkedPassEpisodes": 1,
+      "conversion": 0.0011,
+      "tripleLinkedCarSec": 129.2167,
+      "meanClosingMps": -0.8299,
+      "brakeCarSec": 34.8,
+      "lowThrottleCarSec": 61.0167,
+      "passModeCarSec": 6.3833,
+      "perCar": {
+        "car-4": {
+          "peakKph": 277.7039,
+          "wakeSec": 0,
+          "meanDeltaAccel": null,
+          "peakDelta": 0
+        },
+        "car-1": {
+          "peakKph": 268.1598,
+          "wakeSec": 83.1,
+          "meanDeltaAccel": 0.3822,
+          "peakDelta": 0.9825
+        },
+        "car-2": {
+          "peakKph": 257.1651,
+          "wakeSec": 71.4167,
+          "meanDeltaAccel": 0.388,
+          "peakDelta": 0.8104
+        },
+        "car-5": {
+          "peakKph": 269.4138,
+          "wakeSec": 10.95,
+          "meanDeltaAccel": 0.3076,
+          "peakDelta": 0.6397
+        },
+        "car-7": {
+          "peakKph": 268.4861,
+          "wakeSec": 62.65,
+          "meanDeltaAccel": 0.378,
+          "peakDelta": 0.987
+        },
+        "car-6": {
+          "peakKph": 260.5117,
+          "wakeSec": 5.5167,
+          "meanDeltaAccel": 0.2109,
+          "peakDelta": 0.4025
+        },
+        "car-3": {
+          "peakKph": 278.915,
+          "wakeSec": 94.4333,
+          "meanDeltaAccel": 0.3434,
+          "peakDelta": 1.0314
+        },
+        "car-0": {
+          "peakKph": 279.0375,
+          "wakeSec": 59.6667,
+          "meanDeltaAccel": 0.3026,
+          "peakDelta": 0.9679
+        }
+      }
+    },
+    "officialLeadHold": {
+      "meanSec": 312.375,
+      "reverseObserved": 6,
+      "censoredAtFinish": 8
+    }
+  }
+}
