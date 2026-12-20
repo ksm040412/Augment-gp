@@ -3,6 +3,8 @@ import { createRng, nextFloat, streamSeed } from './rng.js';
 import { goTickOf, gridSlotStart, raceStandings, PLAYER_ID } from './race.js';
 import { createSession } from './session.js';
 import { TRIAL_AUGMENTS, STAGE4_AUGMENTS, CATALOG30_AUGMENTS, trialCatalog, planGridContract } from './augment-catalog.js';
+import * as catalogVersion from './augment-catalog.js';
+import * as effectVersion from './catalog30-effects.js';
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
 import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { DT } from './params.js';
@@ -40,11 +42,22 @@ const U32 = 2 ** 32;
 const races = new WeakMap(), stage4Races = new WeakSet(), catalog30Races = new WeakSet();
 export const isStage4Race = race => stage4Races.has(race)||catalog30Races.has(race);
 export const isCatalog30Race = race => catalog30Races.has(race);
-export function enableCatalog30(race) {
+export const legendaryTrialOf=race=>race?.legendaryTrial??null;
+export const legendaryOverridesOf=race=>race?.legendaryOverrides??null;
+export function enableCatalog30(race,legendaryTrial=null,legendaryOverrides=null) {
+  // Mixed caches retain the complete official deck, never a partly applied arm.
+  if((legendaryOverrides!==null&&!catalogVersion.normalizeLegendaryOverrides)||
+     (legendaryTrial!==null&&(!catalogVersion.isLegendaryTrial||effectVersion.legendaryRuleVersion!==1))){
+    legendaryTrial=null;legendaryOverrides=null;
+  }
+  const overrides=legendaryOverrides===null?null:catalogVersion.normalizeLegendaryOverrides(legendaryTrial,legendaryOverrides);
+  if(legendaryTrial!==null&&!catalogVersion.isLegendaryTrial(legendaryTrial))throw new RangeError('Invalid legendary experiment');
   if(!isCatalog30Track(race.track)||race.tick!==0||race.laps!==10||!race.lights||race.cars.length!==8
     ||!race.cars.at(-1).isPlayer||races.has(race)||isStage4Race(race)) {
     throw new RangeError('Catalog 30 requires an approved initial 8-car track');
   }
+  if(legendaryTrial!==null)Object.defineProperty(race,'legendaryTrial',{value:legendaryTrial});
+  if(overrides)Object.defineProperty(race,'legendaryOverrides',{value:overrides});
   catalog30Races.add(race);
 }
 export function enableHarborStage4(race) {
@@ -132,7 +145,8 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   if(catalog30Only(id)&&(!catalog30||!stage4Transaction||!validStage4Acquisition(race,car.session)))return false;
   const isNew=stage4Only(id)&&(stage4||definition===STAGE4_AUGMENTS[id]);
   if(isNew&&(!stage4Transaction||!stage4||!validStage4Acquisition(race,car.session)))return false;
-  const catalog=trialCatalog(stage4,catalog30);
+  const catalog=trialCatalog(stage4,catalog30,legendaryTrialOf(race),legendaryOverridesOf(race));
+  if((id==='L12'||id==='L13')&&(!Object.hasOwn(catalog,id)||!stage4Transaction||!validStage4Acquisition(race,car.session)))return false;
   const trial = Object.hasOwn(catalog,id) ? catalog[id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
   const data = trial ?? definitionData(definition);
@@ -173,7 +187,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
 
 // Explicit Stage 3 trial acquisition by stable vehicle ID.
 export function grantTrialAugment(race, carId, cardId) {
-  const catalog=trialCatalog(isStage4Race(race),isCatalog30Race(race));
+  const catalog=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race));
   if (typeof cardId !== 'string' || !Object.hasOwn(catalog,cardId)) throw new RangeError('Unknown trial card ID');
   return installAugment(race,carId,catalog[cardId],false,true);
 }
@@ -330,6 +344,7 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
       if (effect.kind === 'catalog30') {
         if(!locked){
           const rank=catalog30NeedsRank(effect.mechanic)?rankOf(car.id):null;
+          if(effect.mechanic==='phoenix'||effect.mechanic==='turbine')motion??={};
           const current=projectCatalog30Effect(effect,at,car,race,tick,rank);
           (catalog30??=new Map()).set(at,current);
           if(current?.stats)for(const [stat,bp] of Object.entries(current.stats)){
@@ -353,10 +368,21 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     }
     const synergy=combo?.mask?race.synergyTrial.project(combo,race,car,tick,cards,totals,rankOf,negatives):null;
     if(synergy?.observeSprint||synergy?.observeBank)motion??={};
+    // Book marginal card contributions after the common cap (before damage).
+    // Keep this opt-in bench/HUD witness independent of local control ownership.
+    if(catalog30&&race.legendaryTrial)for(const current of catalog30.values()){
+      if(!current?.legendary)continue;
+      const actual={vmax:0,engineAccel:0};
+      for(const [k,v] of Object.entries(current.stats??{})){
+        const total=totals[STATS.indexOf(k)],cap=AUGMENT_STAT_CAPS[k];
+        actual[k]=bound(total,AUGMENT_STAT_FLOOR,cap)-bound(total-v,AUGMENT_STAT_FLOOR,cap);
+      }
+      current.actualBp=actual;
+    }
     // Do not report a displaced portion of L04 as an independently working effect.
     if(feedback&&(synergy?.suppressL04||synergy?.relieveL04)){
       const f=feedback.find(f=>f.id==='L04');
-      if(f){if(synergy.suppressL04){f.reactive.fill(0);f.timer=null;}else f.reactive[2]+=400;}
+      if(f){if(synergy.suppressL04){f.reactive.fill(0);f.timer=null;}else f.reactive[2]+=synergy.redzoneGripRelief??400;}
     }
     if(feedback&&synergy?.gamblingRelief)for(const [id,i,relief] of synergy.gamblingRelief){
       const f=feedback.find(x=>x.id===id);

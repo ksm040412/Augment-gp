@@ -5,7 +5,10 @@ export {synergyIconUrl,synergyGlyph,syncComboStrip} from './ag07-synergy-icons.j
 const KIND=Object.freeze({family:'계열',special:'특수',ultimate:'궁극'});
 const order={ultimate:0,special:1,family:2};
 const priority=(a,b)=>(order[a.type]??9)-(order[b.type]??9);
-const names=ids=>ids.map(id=>trialCard(id)?.name??id).join(' · ');
+// Resolve labels only AFTER receiving IDs filtered by the race's recipe view;
+// this presentation lookup never supplies ingredients or enables a recipe.
+const nameOf=id=>(trialCard(id)??trialCard(id,'candidate'))?.name??id;
+const names=ids=>ids.map(nameOf).join(' · ');
 const list=v=>Array.isArray(v)?v:[];
 export function choiceNotes(view){
   const completes=[...list(view?.completes)].sort(priority);
@@ -18,7 +21,7 @@ export function choiceNotes(view){
   return {compact,iconId:first.id,ready:!!completes.length,rows:[...completes.map(x=>({
     id:x.id,title:KIND[x.type]+' · '+x.label+' 완성 가능',body:x.effect,materials:names(list(x.ingredients)),
   })),...partial.map(x=>({id:x.id,title:KIND[x.type]+' · '+x.label+' '+x.have+'/'+x.need,
-    body:x.effect,materials:'추가 재료: '+list(x.missing).map(group=>String(group).split('/').map(id=>trialCard(id)?.name??id).join(' 또는 ')).join(' + '),
+    body:x.effect,materials:'추가 재료: '+list(x.missing).map(group=>String(group).split('/').map(nameOf).join(' 또는 ')).join(' + '),
   }))]};
 }
 export function choiceDetails(doc,view){

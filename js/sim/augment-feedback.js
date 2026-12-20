@@ -3,7 +3,7 @@
 const scopes=new WeakMap(), EMPTY=Object.freeze([]);
 export function enableAugmentFeedback(race,carId){
   if(race?.tick!==0||!race.byId?.[carId]?.isPlayer||scopes.has(race))return false;
-  scopes.set(race,{carId,tick:0,states:EMPTY,events:EMPTY,next:0});
+  scopes.set(race,{carId,tick:0,states:EMPTY,events:EMPTY,next:0,turbineCue:false});
   return true;
 }
 export const feedbackScope=race=>scopes.get(race);
@@ -39,7 +39,8 @@ export function publishFeedback(race,tick,row,cards,stats,floor,caps){
     const id=source.id, card=cards[i], before=x.states.find(q=>q.id===id);
     // C06 can put a planned stat into the step without a real forward update
     // (e.g. a short-circuit stop/recover). Nothing is shown for that step.
-    const reactive=id==='C06'&&!row.motion?.c06?.advanced?null:source.reactive;
+    const turbine=id==='L13'?card.progress[0].special:null;
+    const reactive=(id==='C06'&&!row.motion?.c06?.advanced)||(turbine&&!turbine.actualBp)?null:source.reactive;
     const delta=stats.map((key,j)=>bounded(totals[j],floor,caps[key])-
       bounded(totals[j]-(reactive?.[j]??0),floor,caps[key]));
     const active=delta.some(n=>n!==0), benefit=delta.some(n=>n>0);
@@ -47,12 +48,15 @@ export function publishFeedback(race,tick,row,cards,stats,floor,caps){
       bounded(totals[j]-source.passive[j],floor,caps[key]));
     const timer=active&&source.timer&&delta.some((n,k)=>n&&(source.timer.mask&(1<<k)))?source.timer:null;
     const power=card.data.effects.findIndex(e=>e.mechanic==='power-bank');
-    const ready=power!==-1&&card.progress[power].special.armed===true;
+    const ready=(power!==-1&&card.progress[power].special.armed===true)||
+      !!(turbine&&turbine.stacks===card.data.effects[0].maxStacks&&benefit);
     const state=Object.freeze({id,active,benefit,passive,ready,delta:Object.freeze(delta),
       remainingTicks:timer?.remaining??null,durationTicks:timer?.duration??null});
     states.push(state);
-    if(ready&&!before?.ready)events.push(Object.freeze({sequence:++x.next,tick,id,kind:'charge'}));
-    if(benefit&&!before?.benefit)events.push(Object.freeze({sequence:++x.next,tick,id,kind:'effect',delta:state.delta}));
+    const cue=turbine?ready&&!x.turbineCue:ready&&!before?.ready;
+    if(turbine)x.turbineCue=turbine.stacks===card.data.effects[0].maxStacks&&(x.turbineCue||cue);
+    if(cue)events.push(Object.freeze({sequence:++x.next,tick,id,kind:'charge'}));
+    if(!turbine&&benefit&&!before?.benefit)events.push(Object.freeze({sequence:++x.next,tick,id,kind:'effect',delta:state.delta}));
   }
   x.tick=tick;
   x.states=Object.freeze(states);

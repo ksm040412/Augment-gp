@@ -6,8 +6,18 @@ import { AG06_RARITIES, makeAG06OwnedIcon } from './ag06-augments.js';
 
 const EMPTY = Object.freeze([]);
 
-export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null) {
-  const catalog=trialCatalog(stage4,catalog30);
+function trialRuleLabel(card,mode,overrides) {
+  if(mode!=='candidate')return null;
+  const e=card.effects[0];
+  if(card.id==='L04'&&['a','b','c'].includes(overrides?.l04))
+    return (e.durationTicks/60)+'초 · 가속 +'+(e.stats.engineAccel/100)+'%';
+  if(card.id==='L08'&&['20','17','15'].includes(overrides?.l08))
+    return '제동력 −'+(Math.abs(e.stats.brakeDecel)/100)+'%';
+  return null;
+}
+
+export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null) {
+  const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides);
   if (!Array.isArray(result?.entries)) return EMPTY;
   const rows = result.entries.map(({ carId, rank, augments }) => {
     const player = carId === playerId;
@@ -20,8 +30,8 @@ export function raceResultAugmentRows(result, playerId, stage4 = false, catalog3
       const card=catalog[id];
       const { name, tier } = card;
       seen.add(id);
-      const evo=evolved.find(x=>x.id===id);
-      cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label, ...(evo?{evolvedName:evo.name}:{}) }));
+      const evo=evolved.find(x=>x.id===id),rule=trialRuleLabel(card,legendaryTrial,legendaryOverrides);
+      cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label, ...(evo?{evolvedName:evo.name}:{}),...(rule?{rule,description:card.desc}:{}) }));
     }
     return Object.freeze({ carId, rank, player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards),
       ...(archive?{combos:Object.freeze((archive.combos??[]).filter(x=>typeof x.label==='string'&&x.ingredients?.length&&x.ingredients.every(id=>seen.has(id))).map(x=>Object.freeze({label:x.label,lap:x.completedLap,...(archive.iconForSynergy?.(x.id)?{iconUrl:archive.iconForSynergy(x.id)}:{})})))}:{}) });
@@ -56,6 +66,7 @@ export function makeRaceResultAugmentList(doc, rows) {
         const text = el('span', 'race-results-augment-label');
         text.append(el('span', 'race-results-augment-tier', card.tierLabel), el('span', 'race-results-augment-name', card.name));
         if(card.evolvedName)text.append(el('small','race-results-evolution','◆ '+card.evolvedName));
+        if(card.rule){chip.title=card.description;text.append(el('small','race-results-augment-rule',card.rule));}
         const icon = makeAG06OwnedIcon(doc, card);
         icon.loading = 'lazy';
         chip.append(icon, text);

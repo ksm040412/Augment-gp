@@ -15,15 +15,15 @@ export const AG06_RARITIES=Object.freeze({
   rare:Object.freeze({label:'희귀',cuts:2}),
   legendary:Object.freeze({label:'전설',cuts:3}),
 });
-const cardFor=id=>typeof id==='string'&&(catalog.trialCard?.(id)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
+const cardFor=(id,mode,overrides)=>typeof id==='string'&&(catalog.trialCard?.(id,mode,overrides)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
 const toIcon=id=>{
-  const group=Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
+  const group=(id==='L12'||id==='L13')?'ag07/legendary-trial-icons':Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
     Object.hasOwn(catalog.STAGE4_AUGMENTS,id)?'ag07/stage4-icons':'ag07/catalog30-icons';
   return new URL(`../../art/${group}/augment-${id.toLowerCase()}.svg`,import.meta.url).href;
 };
 const iconURLs=new Map();
 function knownIcon(id) {
-  if(!cardFor(id))return null;
+  if(id!=='L12'&&id!=='L13'&&!cardFor(id))return null;
   if(!iconURLs.has(id))iconURLs.set(id,toIcon(id));
   return iconURLs.get(id);
 }
@@ -37,7 +37,7 @@ const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
 // If there is no matching receipt, never guess lap from slot, race length or s.
 export function recordAG06Receipt(drive,receipt) {
   const race=drive?.race, carId=drive?.carId;
-  const c=cardFor(receipt?.cardId);
+  const c=cardFor(receipt?.cardId,race?.legendaryTrial,race?.legendaryOverrides);
   if(!race?.byId?.[carId]?.isPlayer||!c||receipt.carId!==carId||receipt.tier!==c.tier||
        !TRIAL_SELECTION_LAPS.includes(receipt.lap)||typeof receipt.offerId!=='string') return false;
   const view=drive.selection?.snapshot?.();
@@ -79,6 +79,8 @@ const triggers=Object.freeze({
   R19:'2·3위 또는 결승 랩을 제외한 선두 랩 완료 후',
   R21:'장착 후 각자 유효 랩을 마칠 때마다',
   R22:'9랩 종료 시 앞차의 같은 결승선 통과 기록과 1초 이내면',
+  L12:'출발 후 현재 공식 순위에 따라 · 선두에서는 보너스 없음',
+  L13:'180km/h 이상에서 누적 · 실제 제동 또는 150km/h 미만에서 초기화',
   L01:'장착 후 상시',
   L02:'같은 랩 바로 앞차가 20m 이내일 때 · 정상 추월 시 종료',
   L03:'첫 출발 전 최초 8번 칸에서 장착할 때 한 번',
@@ -124,15 +126,21 @@ function status(card,row,tick,finished,sessionLap) {
   }
   return NO_STATE;
 }
-function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed) {
-  const card=cardFor(id), rarity=AG06_RARITIES[card?.tier];
+function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed,mode,overrides) {
+  const card=cardFor(id,mode,overrides), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
+  let trigger=triggers[id]??null;
+  if(mode){
+    const effect=card.effects[0];
+    if(id==='L04')trigger='장착한 랩부터 매 랩 첫 '+(effect.durationTicks*DT)+'초';
+    if(id==='L09')trigger='장착 후 실제 주행 틱 기준 · '+(effect.boostTicks*DT)+'초 강화와 '+(effect.penaltyTicks*DT)+'초 불이익 반복';
+  }
   return Object.freeze({
     id, name:row?.evolution?.evolved?row.evolution.name:card.name, tier:card.tier, tierLabel:rarity.label,
     description:row?.evolution?.evolved?row.evolution.reward:card.desc,
     ...(row?.evolution?{evolution:row.evolution}:{}),
     acquiredLap:receipt && (finished||receipt.tick===row?.acquiredTick) ? receipt.lap : null,
-    trigger:row?.evolution?.evolved?null:(triggers[id]??null), iconUrl:knownIcon(id),
+    trigger:row?.evolution?.evolved?null:trigger, iconUrl:knownIcon(id),
     ...(authoritative?{authoritative:true,...ag07AugmentStatus(card,row,{finished,committed})}
       :status(card,row,tick,finished,sessionLap)),
   });
@@ -158,7 +166,7 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   for(const row of rows){
     const id=row.id;
     if(picked.has(id)||cards.length>=4)continue;
-    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined);
+    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined,race.legendaryTrial,race.legendaryOverrides);
     if(info){cards.push(info);picked.add(id);}
   }
   const sig=signature(cards);
@@ -166,6 +174,8 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   snapshots[i]={carId,tick:race.tick,revision,finished:owner.finished,key:sig,cards:result};
   return result;
 }
+// Exported function property lets the 3D entry safely detect an old cached HUD.
+Object.defineProperty(readAG06Owned,'legendaryRetestVersion',{value:1});
 const make=(doc,tag,className='',text)=>{
   const n=doc.createElement(tag); if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;
 };
@@ -246,8 +256,8 @@ export function createAG06OwnedHud(host) {
         }
         data(item.host,'ag07Effect',card.authoritative?'committed':null);
         if(item.seconds){
-          show(item.seconds,card.remainingSeconds>0);
-          if(card.remainingSeconds>0)set(item.seconds,card.remainingSeconds+'초');
+          const mark=card.stackLabel??(card.remainingSeconds>0?card.remainingSeconds+'초':null);
+          show(item.seconds,Boolean(mark));if(mark)set(item.seconds,mark);
         }
         const e=card.evolution;
         if(e?.available&&item.evoMark){
@@ -320,7 +330,7 @@ export function createAG06OwnedDetails(container) {
         show(item.live,Boolean(card.stateText));
         if(card.progressKind&&item.kind!==card.progressKind){
           item.kind=card.progressKind;
-          item.root.setAttribute('aria-label',item.kind==='timer'?'남은 발동 시간':item.kind==='charge'?'충전량':'성장 진행');
+          item.root.setAttribute('aria-label',item.kind==='timer'?'남은 발동 시간':item.kind==='charge'?'충전량':item.kind==='stack'?'다음 중첩까지의 진행도':'성장 진행');
         }
         paintProgress(item,card,true);
       }

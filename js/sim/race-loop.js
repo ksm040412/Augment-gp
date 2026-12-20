@@ -12,6 +12,8 @@ import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
+import * as playerSelectionApi from './race-selection.js';
+import * as opponentSelectionApi from './opponent-augments.js';
 import { createRaceSelection } from './race-selection.js';
 import * as augmentRuntime from './augment.js';
 import { installOpponentAugments } from './opponent-augments.js';
@@ -23,13 +25,24 @@ const noContact = (c) => !!(c.ghost || c.finished);
 // 그리기 전용 (2-2d 바퀴 굴림): 한 계산 동안 차 앞 방향으로 움직인 거리 (m, 후진이면 음수). drive-loop.js 와 같다
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
+export const legendaryRetestLoopVersion=1;
+
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null } = {}) {
+  if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
+  if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
   if((stage4||catalog30)&&(!selectAugments||!selectOpponentAugments||hz!==60))throw new RangeError('Stage 4 requires both selectors at 60Hz');
   const race = createRace(track, { seed, order, lights });
   if(stage4===true)augmentRuntime.enableHarborStage4(race);
-  if(catalog30)augmentRuntime.enableCatalog30(race);
+  const baseReady=playerSelectionApi.legendarySelectorReady&&opponentSelectionApi.legendarySelectorReady;
+  const retestReady=playerSelectionApi.legendaryRetestSelectorReady&&opponentSelectionApi.legendaryRetestSelectorReady&&
+    typeof augmentRuntime.legendaryOverridesOf==='function'&&
+    (typeof enableSynergy!=='function'||enableSynergy.legendaryRetestVersion===1);
+  // Stale consumers must not label an old effect as the requested test arm.
+  if(catalog30)augmentRuntime.enableCatalog30(race,
+    baseReady&&(legendaryOverrides===null||retestReady)?legendaryTrial:null,
+    baseReady&&retestReady?legendaryOverrides:null);
   if(evolution===true)augmentRuntime.enableEvolution?.(race,extendedEvolution); // safe with an earlier cached augmentation module
   if(catalog30 && typeof enableSynergy==='function')enableSynergy(race);
   if (!race.byId[carId] || !race.byId[carId].isPlayer) throw new Error(`플레이어 차량 ID 오류: ${carId}`);

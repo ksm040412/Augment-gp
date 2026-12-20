@@ -6,6 +6,8 @@ import { evolutionDetails, evolutionLabel } from './ag07-evolution-view.js';
 import { mountRepairOffer, repairSelectionCss } from './ag07-repair-selection.js';
 import { art } from '../../trial-ui/art.js';
 
+export const supportsLegendaryTrial=true; // route preflight rejects stale selectors before offering trial IDs
+export const legendaryRetestPickerVersion=1;
 const cssUrl=new URL('../../trial-ui/style.css',import.meta.url);
 const fontUrl=new URL('../../trial-ui/assets/barlow-subset.ttf',import.meta.url);
 const tiers={
@@ -34,11 +36,30 @@ const lines={
   L05:['제동 120km/h 충전 · 4초','가속 +35% · 속도 +15%'],L06:['8랩까지 가속 5~15% 감소','9·10랩 가속 +35% 외 2종'],
   L07:['벽 접촉·이탈 랩 가속 −10%','정상 가속 +12% 외 3종'],
 };
+// Only the explicitly enabled lab reads its own mechanics for the compact
+// face; ordinary and legacy decks retain their accepted card copy.
+export function selectionEffectLines(card,mode=null){
+  if(!mode)return lines[card.id];
+  const e=card.effects[0],pct=bp=>(bp<0?'−':'+')+(Math.abs(bp)/100)+'%';
+  switch(card.id){
+    case 'L01':return ['그립 '+pct(card.effects.find(x=>x.stat==='grip').bp),'최고속도 '+pct(card.effects.find(x=>x.stat==='vmax').bp)];
+    case 'L04':return ['매 랩 첫 '+(e.durationTicks/60)+'초 · 그립 '+pct(e.stats.grip),'가속 '+pct(e.stats.engineAccel)];
+    case 'L05':return ['제동 '+Math.round(e.chargeMps*3.6)+'km/h 충전 · '+(e.durationTicks/60)+'초','가속 '+pct(e.engineAccel)+' · 속도 '+pct(e.vmax)];
+    case 'L06':return [lines.L06[0],'9·10랩 가속 '+pct(e.rewards[9].engineAccel)+' 외 2종'];
+    case 'L08':return ['제동력 '+pct(e.stats.brakeDecel),'가속 '+pct(e.stats.engineAccel)+' · 속도 '+pct(e.stats.vmax)];
+    case 'L09':return [(e.boostTicks/60)+'초 강화 · '+(e.penaltyTicks/60)+'초 불이익 반복','가속 '+pct(e.boost.engineAccel)+' · 속도 '+pct(e.boost.vmax)];
+    case 'L12':return ['순위 한 칸 뒤처질 때마다','속도 '+pct(e.vmaxPerRank)+' · 가속 '+pct(e.accelPerRank)];
+    case 'L13':return [Math.round(e.gainMps*3.6)+'km/h 이상 '+(e.ticksPerStack/60)+'초마다','속도 '+pct(e.perStack)+' · 최대 '+pct(e.perStack*e.maxStacks)];
+    default:return lines[card.id];
+  }
+}
 const extraIcons=Object.freeze(Object.fromEntries(['C06','R05','L04'].map(id=>[id,
   new URL('../../art/ag07/stage4-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
 const dIcons=Object.freeze(Object.fromEntries(Object.keys(CATALOG30_AUGMENTS).filter(id=>!Object.hasOwn(STAGE4_AUGMENTS,id)).map(id=>[id,
   new URL('../../art/ag07/catalog30-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
-const cardIcon=id=>Object.hasOwn(art,id)?art[id]:extraIcons[id]??dIcons[id];
+const legendaryIcons=Object.freeze(Object.fromEntries(['L12','L13'].map(id=>[id,
+  new URL('../../art/ag07/legendary-trial-icons/augment-'+id.toLowerCase()+'.svg',import.meta.url).href])));
+const cardIcon=id=>Object.hasOwn(art,id)?art[id]:extraIcons[id]??dIcons[id]??legendaryIcons[id];
 const SVG='http://www.w3.org/2000/svg';
 const two=n=>String(n).padStart(2,'0');
 const lockText={'reroll-pool-exhausted':'교체 후보 없음','reroll-budget-exhausted':'횟수 소진'};
@@ -59,15 +80,17 @@ function icon(paths){
   const path=document.createElementNS(SVG,'path');path.setAttribute('d',paths);svg.append(path);
   return svg;
 }
-function badge(id,ghost=false){
-  const c=trialCard(id);
+function badge(id,ghost=false,mode=null,overrides=null){
+  const c=trialCard(id,mode,overrides);
   return node('span','slt'+(ghost?' ghost':''),{title:c.name},img('f',art['hud:'+c.tier]),img('g',cardIcon(id),c.name));
 }
 function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null}) {
+  const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides);
+  const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides);
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -165,7 +188,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:undefined):null;
   const comboFor=id=>comboUi?.choiceNotes(comboPreview?.(id));
   function paintCard(i,motion){
-    const id=view.offer.candidates[i],c=trialCard(id),b=lines[id],card=el('choices').children[i].querySelector('.card');
+    const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial),card=el('choices').children[i].querySelector('.card');
     const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
     const category=span('category'+(combo?' combo':''),combo?span('combo-label',combo.compact):c.tags.join(' · '));
     const comboIcon=combo&&comboUi?.synergyGlyph?.(document,combo.iconId);if(comboIcon)category.prepend(comboIcon);
@@ -183,17 +206,17 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     }
   }
   function paintState(){
-    const c=view.offer?.candidates[selected],pc=c?trialCard(c):null;
+    const c=view.offer?.candidates[selected],pc=c?resolve(c):null;
     el('remaining').replaceChildren(String(view.remainingRerolls),node('small','',null,' / 4'));
     el('steps').replaceChildren(...Array.from({length:4},(_,i)=>node('i',i<view.remainingRerolls?'on':'')));
-    el('slots').replaceChildren(...Array.from({length:4},(_,i)=>view.owned[i]?badge(view.owned[i]):(i===view.owned.length&&c)?badge(c,true):
+    el('slots').replaceChildren(...Array.from({length:4},(_,i)=>view.owned[i]?slot(view.owned[i]):(i===view.owned.length&&c)?slot(c,true):
       span('slt vacant '+(i===view.owned.length?'next':''),i===view.owned.length?'＋':two(i+1))));
     el('preview').replaceChildren(...(pc?[
       node('strong','',null,pc.name+' ',node('small','',null,'미리보기')),
       span('','확정하면 '+(view.owned.length+1)+'번 슬롯에 장착돼요.'),
     ]:[node('strong','',null,'카드 한 장을 선택하세요'),span('','리롤은 누른 카드만 바꿔요.')]));
     for(const [i,row] of Array.from(el('choices').querySelectorAll('.choice')).entries()){
-      const off=view.offer.rerollLocks[i],b=row.querySelector('.roll'),c=trialCard(view.offer.candidates[i]);
+      const off=view.offer.rerollLocks[i],b=row.querySelector('.roll'),c=resolve(view.offer.candidates[i]);
       row.querySelector('.card').setAttribute('aria-pressed',String(selected===i));
       b.disabled=!!off;b.querySelector('.roll-label').textContent=lockText[off]??'리롤';
       b.setAttribute('aria-label',(i+1)+'번 '+c.name+' · '+(lockText[off]??'리롤'));
@@ -228,13 +251,13 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   function pick(i){if(!open||!ready||detailsOpen||!view.offer?.candidates[i])return;selected=i;paintState();}
   function chooseDetail(e){
     if(!open||!ready||detailsOpen||selected===null||echo(e))return;
-    const id=view.offer.candidates[selected],c=trialCard(id);detailsOpen=true;memo(e);
+    const id=view.offer.candidates[selected],c=resolve(id);detailsOpen=true;memo(e);
     focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
     el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
-      node('div','head',null,badge(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
+      node('div','head',null,slot(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
       ...(evoFor(id)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evoFor(id)))]:[]),
       ...(comboUi?.choiceDetails(document,comboPreview?.(id))??[]),
-      node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>trialCard(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),
+      node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>resolve(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),
       node('div','end',null,button('detail-back','detail','카드로 돌아가기')));
     if(el('dialog').querySelector('.combo-details')){
       const box=el('dialog'), end=box.lastElementChild, body=node('div','combo-detail-body',{'data-scroll':''},...Array.from(box.children).slice(0,-1));
@@ -252,7 +275,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!x.ok){el('notice').textContent=lockText[x.error]??'교체할 수 없어요.';return;}
     lastRollAt=performance.now();view=selection.snapshot();offerId=view.offer.id;
     paintCard(i,'reroll');paintState();
-    el('notice').textContent=(i+1)+'번 후보가 '+trialCard(x.replaced.to).name+'으로 바뀌었어요.';
+    el('notice').textContent=(i+1)+'번 후보가 '+resolve(x.replaced.to).name+'으로 바뀌었어요.';
   });
   el('detail').addEventListener('click',chooseDetail);
   el('details').addEventListener('click',e=>{
