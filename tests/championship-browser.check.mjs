@@ -1,0 +1,153 @@
+// Optional developer QA (not a runtime dependency). Start a local Pages-subpath server,
+// use software Chromium. All lap/finish/offer data come from the actual fixed-step race.
+// AGP_CHROMIUM may point to a system browser; AGP_QA_SHOTS may name an output folder.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { startServer, BASE } from '../tools/serve.mjs';
+
+const {chromium}=createRequire(import.meta.url)('playwright');
+const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE,hub=base+'season.html';
+const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+const KEY='augment-gp.championship.v1', sizes=[[667,320],[844,390],[1194,834],[1366,768]], errors=[];
+const ctx=await browser.newContext({hasTouch:true,viewport:{width:844,height:390},deviceScaleFactor:1,reducedMotion:'reduce'});
+// Test input only: choose the season seed; do not intercept any grid, AI or card RNG.
+await ctx.addInitScript(()=>{
+ if(!location.pathname.endsWith('/season.html'))return;
+ const native=crypto.getRandomValues.bind(crypto);
+ Object.defineProperty(crypto,'getRandomValues',{value(buf){if(buf instanceof Uint32Array&&buf.length===1){buf[0]=93;return buf;}return native(buf);}});
+});
+const page=await ctx.newPage(), btn=(p,name)=>p.getByRole('button',{name,exact:true});
+page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(25000);
+const saved=(p)=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
+const waitText=(p,frag)=>p.getByText(frag,{exact:false}).first().waitFor();
+const pagesize=(p,w,h)=>p.setViewportSize({width:w,height:h});
+const dir=process.env.AGP_QA_SHOTS;if(dir)await mkdir(dir,{recursive:true});
+const shot=async(p,name)=>{if(dir)try{await p.screenshot({path:join(dir,name+'.png'),timeout:8000});}catch{console.warn('Optional screenshot skipped:',name);}};
+const accessibility=async(p,label)=>{
+ if(process.env.AGP_QA_RACE_ONLY==='1')return;
+ for(const [w,h] of sizes){
+  await pagesize(p,w,h);
+  const bad=await p.evaluate(()=>{
+   const fail=[];if(document.documentElement.scrollWidth>innerWidth+1)fail.push('horizontal overflow');
+   const live=[...document.querySelectorAll('main button:not([disabled]),main a[href],main select')].filter(n=>n.getClientRects().length);
+   for(const node of live){
+    const r=node.getBoundingClientRect();if(!r.width||r.height<43.5||r.left < -.6||r.right>innerWidth+.6)fail.push(node.innerText||node.tagName);
+    for(const prev of live.slice(0,live.indexOf(node))){const b=prev.getBoundingClientRect();
+     if(r.left<b.right-.5&&r.right>b.left+.5&&r.top<b.bottom-.5&&r.bottom>b.top+.5)fail.push('overlap '+node.innerText);}
+   }
+   return fail;
+  });assert.deepEqual(bad,[],label+' '+w+'x'+h);
+  await shot(p,label+'-'+w);
+ }await pagesize(p,844,390);
+};
+const view3d=/\/js\/ui\/view3d\.js(?:\?.*)?$/u;
+async function installDriver(p){
+ const src=await readFile(new URL('../js/ui/view3d.js',import.meta.url),'utf8');
+ const at="  if (document.hidden) st.status = 'hidden';",draw='    scene.frame(dt, rearViewFrame(now));';
+ assert.equal(src.split(at).length,2);assert.equal(src.split(draw).length,2);
+ await p.route(view3d,r=>r.fulfill({contentType:'text/javascript',body:src.replace(draw,'    if (st.firstFrameMs === null) scene.frame(dt, rearViewFrame(now));').replace('if (drive) updateDash();', 'if (drive && !window.__champQA?.pumping) updateDash();').replace('if (minimap) minimap.update(', 'if (minimap && !window.__champQA?.pumping) minimap.update(').replace(at,`
+ window.__champQA=(()=>{
+  const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;};
+  let pumping=false;
+  return {get pumping(){return pumping;},
+   async attach(){
+    const [{setDriver},{createAiDriver}]=await Promise.all([import('../sim/race.js'),import('../sim/ai.js')]);
+    stop();frameStepForTest=1000/60;
+    setDriver(drive.race,drive.carId,createAiDriver(drive.carId,drive.race.track,{pace:1}),{log:false});},
+   run(n){
+    stop();pumping=true;
+    try{for(let i=0;i<n;i++){loop(performance.now());stop();
+     if(drive.selection?.held||raceResults.snapshot().phase==='complete')break;}}
+    finally{pumping=false;}
+    return {held:drive.selection?.held,tick:drive.race.tick,phase:raceResults.snapshot().phase};},
+  };
+ })();`+at)}));
+}
+async function storageEdges(){
+ for(const scenario of ['corrupt','blocked','tab']){
+  const c=await browser.newContext({viewport:{width:667,height:320}});
+  try{
+   await c.addInitScript(({scenario,key})=>{
+    if(scenario==='corrupt')localStorage.setItem(key,'{broken');
+    else {const old=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+     if(k===key&&(scenario==='blocked'||this===localStorage))throw new DOMException('blocked','QuotaExceededError');return old.call(this,k,v);
+    };}
+   },{scenario,key:KEY});
+   const p=await c.newPage();await p.goto(hub);
+   if(scenario==='corrupt'){
+    await waitText(p,'손상된 시즌');assert.ok(await p.getByRole('button',{name:/이어하기/}).isDisabled());
+    await p.getByRole('button',{name:/새 시즌/}).click();await btn(p,'시즌 생성').click();await btn(p,'취소').click();
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),KEY),'{broken');
+   }else{
+    await p.getByRole('button',{name:/새 시즌/}).click();await btn(p,'시즌 생성').click();
+    if(scenario==='blocked'){await waitText(p,'저장하지 못했습니다');assert.equal(await saved(p),null);}
+    else {await waitText(p,'이 탭에서만');await p.reload();await btn(p,'1전 경기 소개').waitFor();assert.equal(await saved(p),null);}
+   }console.log('PASS storage '+scenario);
+  }finally{await c.close();}
+ }
+}
+try {
+ await page.goto(hub);await waitText(page,'저장된 시즌 없음');await accessibility(page,'home');
+ const start=page.getByRole('button',{name:/새 시즌/});await start.focus();await page.keyboard.press('Enter');
+ await page.getByLabel('시즌 난이도').selectOption('normal');
+ await btn(page,'시즌 생성').evaluate(n=>{n.click();n.click();});await btn(page,'1전 경기 소개').waitFor();
+ const opening=await saved(page);assert.equal(opening.state.results.length,0);
+ assert.equal(await page.locator('.schedule li').count(),10);await accessibility(page,'schedule');
+ await btn(page,'챔피언십 순위').tap();assert.equal(await page.locator('tbody tr').count(),8);
+ await btn(page,'1전 경기 소개').tap();await page.locator('.course-map svg').waitFor();await accessibility(page,'intro');
+ await page.reload();await btn(page,'경기 시작').waitFor();const sp=await ctx.newPage();await sp.goto(hub);
+ await sp.getByRole('link',{name:/단일 경기/}).click();await sp.waitForURL('**/ag07.html');
+ assert.deepEqual(await saved(sp),opening);await sp.close();console.log('PASS home, calendar, standings, keyboard/touch, intro refresh, single selector');
+ await installDriver(page);await btn(page,'경기 시작').tap();await page.waitForURL('**/*seasonRound=1*');
+ const raceUrl=page.url(),offer=page.locator('#race-augment-overlay'),card=offer.locator('.card[data-card-id]'),confirm=offer.locator('#confirm');
+ // This checks the real first frame, including the renderer, BEFORE pumping virtual display time.
+ await page.waitForFunction(()=>document.querySelector('#race-augment-overlay')?.shadowRoot?.querySelector('.card')||document.body.dataset.bootError||window.__agp3d?.snapshot?.()?.status==='failed',null,{timeout:120000});
+ await card.first().waitFor({timeout:150000});await page.waitForFunction(()=>window.__champQA&&window.__agp3d?.snapshot()?.firstFrameMs!=null,null,{timeout:120000});
+ assert.equal(await card.count(),3);
+ await page.evaluate(()=>__champQA.attach());
+ console.log('PASS season race admitted, 3 actual cards and renderer first frame; season seed',opening.state.seed,'launch',new URL(raceUrl).searchParams.get('launchSeed'));
+ for(const expected of [1,3,5,7]){
+  const s=await page.evaluate(()=>({lap:__agp3d.snapshot().raceSelection?.offer?.lap,tick:__agp3d.snapshot().drive.tick}));
+  assert.equal(s.lap,expected);assert.equal(await card.count(),3);const chosen=await card.first().getAttribute('data-card-id');
+  // The game RAF has been stopped for fixed-step replay; trigger the real card/confirm handlers
+  // without asking Playwright to wait for animation stability. Menu navigation above uses touch.
+  await card.first().evaluate(n=>n.click());assert.ok(await confirm.isEnabled());
+  await confirm.evaluate(n=>n.click());let x;
+  if(expected!==1)assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceResume.remainingMs),2000);
+  for(let i=0;i<50;i++){x=await page.evaluate(()=>__champQA.run(700));if(x.held||x.phase==='complete')break;}
+  assert.ok(expected===7?x.phase==='complete':x.held,'missing next event '+JSON.stringify(x));console.log('real choice lap '+expected+' '+chosen+' → tick '+x.tick+' / '+x.phase);
+ }
+ await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.results.length===1,KEY,{timeout:10000});
+ const one=await saved(page),round=one.state.results[0];
+ assert.equal(round.result.entries.length,8);assert.equal(round.result.entries.reduce((a,e)=>a+e.points,0),39);assert.ok(round.result.entries.every(e=>e.augments.length===4));
+ // The finish controller normally opens the modal itself; its trigger is behind the backdrop.
+ const resultDialog=page.locator('dialog#race-results');
+ const autoOpened=await resultDialog.evaluate(d=>d.open);
+ if(!autoOpened)await page.locator('#race-results-open').tap();
+ console.log('PASS real result saved; dialog '+(autoOpened?'already open':'opened with results button'));
+ await page.locator('dialog#race-results[open]').waitFor();
+ await btn(resultDialog,'챔피언십 순위').tap();
+ await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');
+ await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);
+ await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);console.log('PASS refreshed result and archived builds for eight drivers');
+ await btn(page,'다음 경기 소개').evaluate(n=>{n.click();n.click();});await btn(page,'경기 시작').waitFor();
+ await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);console.log('PASS round 2 introduction and unchanged score on reload');
+ await btn(page,'경기 시작').tap();await card.first().waitFor({timeout:120000});
+ const nextUrl=page.url();assert.equal(new URL(nextUrl).searchParams.get('track'),'aero-field');
+ assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
+ await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);
+ await page.goto(nextUrl+'&race=1');await waitText(page,'시즌 경기를 열 수 없습니다');assert.deepEqual(await saved(page),one);
+ await page.unroute(view3d);await page.route(view3d,r=>r.fulfill({contentType:'text/javascript',body:'export function startView3d(){ throw Error("old runtime was executed"); }'}));
+ await page.goto(nextUrl);await waitText(page,'이전 버전');assert.deepEqual(await saved(page),one);
+ console.log('PASS stale first-round URL idempotent; invalid and mixed-cache season route fail closed');
+ await storageEdges();assert.deepEqual(errors,[]);console.log('PASS software Chromium; not physical iPhone/iPad Safari or real-time FPS');
+}catch(error){
+ const diagnostic=await page.evaluate(()=>({url:location.href,text:document.body.innerText.slice(-1100),
+   state:window.__agp3d?.snapshot?.()?.status,reason:window.__agp3d?.snapshot?.()?.msgBody,hidden:document.hidden,
+   offer:window.__agp3d?.snapshot?.()?.raceSelection?.offer?.lap,
+   nodes:document.querySelector('#race-augment-overlay')?.shadowRoot?.querySelector('.card')?.getBoundingClientRect()?.toJSON(),
+   qa:!!window.__champQA})).catch(()=>null);
+ console.error('Browser state',JSON.stringify(diagnostic),'errors:',errors,error);throw error;
+}finally{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

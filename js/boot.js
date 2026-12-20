@@ -3,10 +3,13 @@
 // - ?view=3d → 3D-0 호환성 시험 화면 (PRD 14쪽). 기존 경기 계산과 연결하지 않는다.
 const params = new URLSearchParams(location.search);
 const VIEW = params.get('view');
+// A season launch must never fall silently back to an unofficial 2D race.
+const CHAMPIONSHIP = params.has('season') || params.has('seasonRound');
 
 // 실제 3D 경기에서 돌아올 때만 시즌과 경기 설정을 보존한다. 화면 옵션은 들고 가지 않는다.
 // 3D 모듈 자체가 로드되지 않아도 같은 주소를 쓸 수 있도록 이곳에서 정한다.
 function backTo2dHref() {
+  if (CHAMPIONSHIP) return './season.html';
   if (params.get('race') !== '1' || params.get('scene') === 'straight') return './';
   const query = new URLSearchParams();
   for (const key of ['seasonSeed', 'round', 'diff']) if (params.has(key)) query.set(key, params.get(key));
@@ -16,7 +19,7 @@ function backTo2dHref() {
 
 // 모듈 파일을 못 받았을 때 빈 화면으로 두지 않는다.
 // 3D 시험 화면이면 '2D 화면으로'(주소에서 ?view=3d 를 뺀 같은 하위 경로)와 '다시 시도'를 함께 보여 준다.
-function showLoadError(what, err, { to2d = false } = {}) {
+function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   const box = document.createElement('div');
   box.className = 'boot-error';
   box.setAttribute('role', 'alert');
@@ -26,11 +29,11 @@ function showLoadError(what, err, { to2d = false } = {}) {
   add('p', 'detail', `원인: ${String((err && err.message) || err)}`);
   const row = document.createElement('div');
   row.className = 'row';
-  if (to2d) {
+  if (to2d || toSeason) {
     const back = document.createElement('a');
     back.className = 'btn';
     back.href = backTo2dHref();
-    back.textContent = '← 2D 화면으로';
+    back.textContent = toSeason ? '시즌 메뉴로' : '← 2D 화면으로';
     row.append(back);
   }
   const retry = document.createElement('button');
@@ -43,10 +46,15 @@ function showLoadError(what, err, { to2d = false } = {}) {
   document.body.append(box);
 }
 
-if (VIEW === '3d') {
-  import('./ui/view3d.js?v=0.2.72')
-    .then((m) => m.startView3d({ backTo2d: backTo2dHref() }))
-    .catch((e) => showLoadError('3D 시험 화면', e, { to2d: true }));
+if (CHAMPIONSHIP && (VIEW !== '3d' || params.get('race') !== '1')) {
+  showLoadError('시즌 경기', new Error('시즌 메뉴에서 지원되는 3D 경기로 다시 들어가세요.'), { toSeason: true });
+} else if (VIEW === '3d') {
+  import('./ui/view3d.js?v=0.2.73-season2')
+    .then((m) => {
+      if (CHAMPIONSHIP && m.CHAMPIONSHIP_ROUTE_VERSION !== 2) throw new Error('이전 버전의 경기 파일이 섞였습니다. 시즌 점수는 변경되지 않았습니다.');
+      return m.startView3d({ backTo2d: backTo2dHref() });
+    })
+    .catch((e) => showLoadError(CHAMPIONSHIP ? '시즌 경기' : '3D 시험 화면', e, { to2d: !CHAMPIONSHIP, toSeason: CHAMPIONSHIP }));
 } else {
   import('./main.js').catch((e) => showLoadError('게임', e));
 }
