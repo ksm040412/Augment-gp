@@ -66,8 +66,10 @@ async function check(evolutionOnly=false,impossibleOnly=false){
  assert.deepEqual(start.s?.completed,[]);assert.equal(start.e,true);
  if(impossibleOnly){
    await card('L01').tap();await o.locator('#detail').tap();
-   const engineDetail=await o.locator('#dialog').innerText();
+   const engineDetail=await o.locator('#dialog').textContent();
    assert.match(engineDetail,/고속 영역/);
+   assert.match(engineDetail,/고회전 엔진/);
+   assert.match(engineDetail,/등가교환/);
    assert.doesNotMatch(engineDetail,/마지막 스퍼트/);
    await o.locator('#detail-back').tap();
    for(const [lap,id] of [[1,'L01'],[3,'C04']]){
