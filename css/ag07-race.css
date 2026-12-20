@@ -154,4 +154,7 @@
 /* Reuse the signal footprint only after lights-out. No new hit target. */
 #view3d[data-ag07-start-grade] #view3d-lights .dot{display:none}
 #view3d .ag07-start-call{pointer-events:none;color:#79f2dc;font:bold clamp(11px,1.7vw,18px)/1.2 system-ui;letter-spacing:.06em}
-#view3d[data-ag07-start-grade=early] .ag07-start-call{color:#ffbb76}
+#view3d[data-ag07-start-grade=release] .ag07-start-call{color:#ffbb76}
+
+#view3d[data-ag07-start-grade] #view3d-lights{max-width:min(74vw,310px);white-space:normal;text-align:center}
+#view3d .ag07-start-call{font-variant-numeric:tabular-nums}

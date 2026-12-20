@@ -98,12 +98,13 @@ export function isGameKey(e) {
   return true;
 }
 
-export function bindKeyboard(keys, onChange, onPause) {
+export function bindKeyboard(keys, onChange, onPause, {ignoreRepeat=()=>false}={}) {
   window.addEventListener('keydown', (e) => {
     if (!isGameKey(e)) return;
     if (e.code === 'Escape') { onPause(); e.preventDefault(); return; }
     if (e.code in KEYMAP) {
       e.preventDefault();
+      if (e.repeat && ignoreRepeat(KEYMAP[e.code])) return;
       if (keys.keyDown(e.code)) onChange();
     }
   });

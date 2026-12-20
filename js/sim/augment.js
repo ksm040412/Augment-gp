@@ -370,7 +370,6 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     // it is never assigned here, or handed to callers as writable augmented state.
     return { lap:session.lap, started:session.started, s:session.s, surface:session.surface,
       recoveries:session.recoveries, contacts:car.contact.count, hadContact:car.contact.active.length>0, ghost:!!car.ghost, spinning:car.spin.active,
-      ...(race.launchReaction?.active?{startRawAccel:totals[ENGINE_INDEX]}:{}),
       params:effectiveParams(session.params,totals,drag), motion, chaseTarget, catalog30, ...(synergy?{synergy}:{}),
       ...(feedback?{feedback,feedbackTotals:totals}:null) };
   });

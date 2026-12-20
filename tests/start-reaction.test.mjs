@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {START_TRIAL,gradeAt,gridReaction,inputTick,withStartBonus} from '../js/sim/start-reaction.js';
+import {AI_REACTION_TICKS,gridReaction,inputTick,formatReactionTime} from '../js/sim/start-reaction.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
-import {setDriver} from '../js/sim/race.js';
-import {createStationaryDriver} from '../js/sim/drivers.js';
 import {grantTrialAugment} from '../js/sim/augment.js';
 import {speedOf} from '../js/sim/car.js';
 import {ag07LaunchPlan} from '../js/ui/ag07-launch.js';
@@ -13,61 +11,86 @@ const P='car-0',t=courseTrack('harbor-ring'),step=1000/60,lights={count:5,firstT
 function loop(extra={}){const d=createRaceLoop(t,{lights,startReaction:{seed:59,difficulty:'normal'},...extra});d.race.contacts=false;d.frame(0,true);return d;}
 function run(d,to){while(d.race.tick<to)d.frame((d.race.tick+1)*step,true);}
 const view=d=>d.race.launchReaction.view(P),speed=d=>speedOf(d.session.car);
-test('strict 60Hz windows and normal base; no movement on red or time penalty',()=>{
- for(const [delay,grade] of [[-1,'early'],[0,'perfect'],[9,'perfect'],[11,'perfect'],[12,'good'],[20,'good'],[21,'normal']]){
-  const d=loop();run(d,go+Math.min(0,delay));assert.equal(speed(d),0);run(d,go+delay);
-  d.setInput({throttle:1});run(d,Math.max(go+1,go+delay+1));
-  assert.equal(view(d).grade,grade);assert.equal(d.race.byId[P].finishTime,null);
- }
+test('hold before GO stays still indefinitely; real release and new press are required',()=>{
+ const d=loop();
+ d.setInput({throttle:1});run(d,go);assert.equal(speed(d),0);
+ run(d,go+300);assert.equal(speed(d),0);assert.equal(view(d).awaitRelease,true);
+ d.setInput({throttle:1});run(d,go+320);assert.equal(speed(d),0);
+ d.setInput({});run(d,go+321);assert.equal(view(d).awaitRelease,false);
+ d.setInput({throttle:1});run(d,go+322);
+ assert.ok(speed(d)>0);assert.deepEqual(view(d),{tick:go+322,delayTicks:321,awaitRelease:false});
 });
-test('twitch immediately before GO cannot turn early held gas into free boost; real earlier release still eligible',()=>{
- for(const [release,expected] of [[1,'normal'],[6,'perfect']]){
-  const d=loop();d.setInput({throttle:1});run(d,go-release);d.setInput({});run(d,go);d.setInput({throttle:1});
-  run(d,go+1);assert.equal(view(d).grade,expected);
-  const prior=view(d);d.setInput({});d.setInput({throttle:1});run(d,go+90);assert.deepEqual(view(d),prior);
- }
+test('first valid tap is a normal tick; held gas plus brake or brake-only release is never a start',()=>{
+ const d=loop();run(d,go+9);
+ d.setInput({throttle:1,brake:1,manualThrottle:true});run(d,go+10);
+ d.setInput({throttle:1,brake:0,manualThrottle:true});run(d,go+11);assert.equal(speed(d),0);
+ d.setInput({});run(d,go+12);
+ d.setInput({throttle:1});d.setInput({});run(d,go+13);
+ assert.equal(view(d).delayTicks,12);assert.ok(speed(d)>0);
+ assert.equal(formatReactionTime(11),'0.183s');assert.equal(formatReactionTime(0),'0.000s');
 });
-test('auto starts with identical original physics; stale selection, pause/cancel, same-tick flapping cannot award early',()=>{
- const a=loop(),b=loop({startReaction:null});for(const d of [a,b]){d.setInput({throttle:1,autoAccel:true});run(d,go+120);}
- assert.equal(view(a).grade,'auto');assert.equal(speed(a),speed(b));assert.deepEqual(a.session.car,b.session.car);
- const d=loop();d.setInput({throttle:1});run(d,go-1);d.clearStartInput();d.setInput({});
- run(d,go+2);assert.equal(view(d).grade,null);d.setInput({throttle:1});d.setInput({});run(d,go+3);assert.equal(view(d).grade,null);
- d.setInput({throttle:1});run(d,go+4);assert.equal(view(d).grade,'perfect');
+test('auto gas cannot initiate a start, applies after first manual touch, and preserves brake',()=>{
+ const d=loop(),auto={throttle:1,autoAccel:true};
+ d.setInput(auto);run(d,go+25);assert.equal(speed(d),0);assert.equal(view(d).tick,null);
+ d.setInput({...auto,manualThrottle:true});run(d,go+26);
+ assert.equal(view(d).delayTicks,25);assert.ok(speed(d)>0);
+ const first=speed(d);d.setInput(auto);run(d,go+29);assert.ok(speed(d)>first);
+ const prior=speed(d);d.setInput({autoAccel:true,brake:1,throttle:0});run(d,go+32);
+ assert.ok(speed(d)<prior);
+});
+test('red release, safety clear and held augment selection cannot leak a stale press',()=>{
+ const cleared=loop();cleared.setInput({throttle:1});run(cleared,go-1);cleared.clearStartInput();
+ cleared.setInput({});run(cleared,go+2);assert.equal(view(cleared).awaitRelease,false);assert.equal(speed(cleared),0);
+ const fresh=loop();fresh.setInput({throttle:1});run(fresh,go-2);fresh.setInput({});run(fresh,go);
+ fresh.setInput({throttle:1});run(fresh,go+1);assert.equal(view(fresh).delayTicks,0);
  const pick=loop({selectAugments:true,selectOpponentAugments:true,catalog30:true});
  pick.setInput({throttle:1});pick.frame(30,true);assert.equal(pick.race.tick,0);
- const s=pick.selection.snapshot(); const result=pick.confirmSelection({offerId:s.offer.id,cardId:s.offer.candidates.find(x=>x!=='L03'),actionToken:s.actionToken});
- assert.ok(result.ok);pick.setInput({});pick.frame(0,true);run(pick,go+1);assert.equal(view(pick).grade,null);
+ const s=pick.selection.snapshot();
+ assert.ok(pick.confirmSelection({offerId:s.offer.id,cardId:s.offer.candidates.find(x=>x!=='L03'),actionToken:s.actionToken}).ok);
+ pick.setInput({});pick.frame(0,true);run(pick,go+1);assert.equal(view(pick).tick,null);
 });
-test('wall-timestamped genuine input yields identical first gas and grade across 30 vs 60Hz including between-frame edges',()=>{
- for(const delay of [0.2,8.3,10.9,11.9,12,17.2,19.9,20,21.1]){
-  const one=fps=>{const d=loop();let sent=false;const at=(go+delay)*step;
-   for(let i=1;i<=fps*3;i++){const now=i*1000/fps;
-    if(!sent&&at<=now+1e-8){d.setInput({throttle:1,atMs:at});sent=true;}
-    d.frame(now,true);}
-   return [view(d),d.session.car.x,d.session.car.y,speed(d)];
+test('cancel before a new press is committed cannot leave one tick of ghost throttle',()=>{
+ const d=loop();run(d,go+10);
+ d.setInput({throttle:1});d.clearStartInput();d.setInput({});
+ run(d,go+11);assert.equal(view(d).tick,null);assert.equal(speed(d),0);
+ d.setInput({throttle:1});run(d,go+12);assert.equal(view(d).delayTicks,11);
+});
+test('same timestamped input gets identical first gas, delay and pose at 30/60 Hz',()=>{
+ for(const delay of [0,.2,8.3,10.9,11.9,12,17.2,20,21.1,47]){
+  const one=fps=>{
+    const d=loop();let sent=false;const at=(go+delay)*step;
+    for(let i=1;i<=fps*3;i++){
+      const now=i*1000/fps;
+      if(!sent&&at<=now+1e-8){d.setInput({throttle:1,atMs:at});sent=true;}
+      d.frame(now,true);
+    }
+    return [view(d),d.session.car.x,d.session.car.y,speed(d)];
   };
   assert.deepEqual(one(30),one(60),'reaction '+delay);
  }
  assert.equal(inputTick(40,0,1e8,0),45);
 });
-test('engine bonus additive, no second multiplier or cap bypass; measured actual C02 and clean post-window baseline',()=>{
- const a=loop(),b=loop({startReaction:null});for(const d of [a,b]){assert.ok(grantTrialAugment(d.race,P,'C02'));run(d,go);d.setInput({throttle:1});run(d,go+1);}
- assert.ok(Math.abs(speed(a)/speed(b)-1.5/1.4)<1e-8);
- const base={engineAccel:10},x={engineAccel:14.9};
- assert.equal(withStartBonus(base,x,4900,1000,5000,-2000).engineAccel,15);
- assert.equal(withStartBonus(base,x,4900,0,5000,-2000),x);
- run(a,go+61);assert.equal(a.race.launchReaction.bonus(P),0);
+test('C02 and unaugmented motion are identical to legacy when first valid throttle is at the same tick',()=>{
+ for(const c02 of [false,true]){
+   const a=loop(),b=loop({startReaction:null});
+   for(const d of [a,b]){
+     if(c02)assert.ok(grantTrialAugment(d.race,P,'C02'));
+     run(d,go+11);d.setInput({throttle:1});run(d,go+220);
+   }
+   assert.deepEqual(a.session.car,b.session.car);
+ }
 });
-test('per-car AI delays depend on independent seed, style and difficulty; actual seven cars launch under same bounds',()=>{
- const d=loop({styles:raceStyles()});run(d,go+45);
- const rows=d.race.cars.filter(c=>c.id!==P).map(c=>{
-  const s=d.race.launchReaction.view(c.id);
-  assert.equal(s.delayTicks,gridReaction(59,c.id,'normal',raceStyles()[c.id]));
-  assert.equal(s.grade,gradeAt(s.delayTicks));return s;
- });
- assert.ok(new Set(rows.map(x=>x.grade)).size>1);
- assert.ok(gridReaction(59,'car-1','easy','reserved')>gridReaction(59,'car-1','hard','attack'));
+test('all seven AI receive deterministic nonzero delays in the configured bounds; signal is unchanged',()=>{
+ for(const [difficulty,[lo,hi]] of Object.entries(AI_REACTION_TICKS)){
+   const d=loop({styles:raceStyles(),startReaction:{seed:59,difficulty}});run(d,go+55);
+   const rows=d.race.cars.filter(c=>c.id!==P).map(c=>{
+     const delay=d.race.launchReaction.view(c.id).delayTicks;
+     assert.equal(delay,gridReaction(59,c.id,difficulty,raceStyles()[c.id]));
+     assert.ok(delay>=lo&&delay<=hi);return delay;
+   });
+   assert.ok(new Set(rows).size>1);
+ }
  const a=ag07LaunchPlan(new URLSearchParams('launchSeed=59'));
- const b=ag07LaunchPlan(new URLSearchParams('launchSeed=59&start=1'));assert.deepEqual(a,b);
+ assert.deepEqual(a,ag07LaunchPlan(new URLSearchParams('launchSeed=59&start=1')));
  assert.ok(a.holdTicks>=42&&a.holdTicks<=102);
 });

@@ -15,6 +15,7 @@ import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
 import { createRaceLoop } from '../sim/race-loop.js';
+import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
@@ -429,7 +430,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       drive.clearThrottleTap?.();
     }
     if (!preparing()) {
-      drive.setInput({ ...input, autoAccel, atMs:drive.race?.launchReaction?.active?(frameStepForTest===null?performance.now():virtualNow):undefined, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
+      drive.setInput({ ...input, autoAccel, manualThrottle:pressed.some(x=>x.has('throttle')), atMs:drive.race?.launchReaction?.active?(frameStepForTest===null?performance.now():virtualNow):undefined, steerHeld: pressed.some((x) => x.has('left') || x.has('right')) }); // v0.2.47
       if (blocked) drive.clearTap();
     }
     if (pads) for (const b of pads.querySelectorAll('[data-control]')) b.classList.toggle('on', pressed.some((x) => x.has(b.dataset.control)));
@@ -754,16 +755,22 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 2-2c 출발 신호: 경기 계산의 신호 상태(lightsAt)만 읽어 불 개수를 맞춘다. 바뀔 때만 고친다
   let litShown = -1;
   function updateLights(r) {
-    const result=drive?.race?.launchReaction?.view(drive.carId), label={early:'조기 출발',perfect:'PERFECT START',good:'GOOD START'}[result?.grade];
-    const shown=!!(label&&r.tick>=result.tick&&r.tick-result.tick<60&&!paused&&!document.hidden);
-    if(shown){
-      if(root.dataset.ag07StartGrade!==result.grade){
-        root.dataset.ag07StartGrade=result.grade;
-        const note=el('strong',{className:'ag07-start-call',textContent:label});lightsBox.append(note);lightsBox.hidden=false;
+    const result=drive?.race?.launchReaction?.view(drive.carId);
+    const allowed=r.lights?.phase==='go'&&!paused&&!document.hidden&&!portrait&&!ag06MenuOpen();
+    const phase=allowed&&result&&(result.awaitRelease?'release':result.tick==null&&autoAccel?'waiting':
+      result.tick!=null&&r.tick>=result.tick&&r.tick-result.tick<REACTION_HZ*1.5?'measured':null);
+    if(phase){
+      if(root.dataset.ag07StartGrade!==phase){
+        root.dataset.ag07StartGrade=phase;
+        lightsBox.querySelector('.ag07-start-call')?.remove();
+        const label=phase==='release'?'가속을 놓고 다시 누르세요':phase==='waiting'?'가속을 눌러 출발하세요':
+          'REACTION TIME '+formatReactionTime(result.delayTicks);
+        const note=el('strong',{className:'ag07-start-call',textContent:label});
+        note.setAttribute('role','status');lightsBox.removeAttribute('aria-hidden');lightsBox.append(note);lightsBox.hidden=false;
       }
       litShown=-2;return;
     }
-    if(root.dataset.ag07StartGrade){delete root.dataset.ag07StartGrade;lightsBox.querySelector('.ag07-start-call')?.remove();}
+    if(root.dataset.ag07StartGrade){delete root.dataset.ag07StartGrade;lightsBox.setAttribute('aria-hidden','true');lightsBox.querySelector('.ag07-start-call')?.remove();}
     const L = lightsState(r);
     const lit = L.shown ? L.lit : -1;
     if (lit === litShown) return;
@@ -795,6 +802,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if(start!==undefined&&(start!==drive.race.tick||!insideAccel(ev.clientX,ev.clientY)))throttlePresses.delete(ev.pointerId);
     },{passive:true});
     if (pads) touchBind = bindTouchButtons(pads, touch, refreshInput, (ev) => {
+      const cancelledStartGas=ev.control==='throttle'&&
+        (ev.type==='cancel'||ev.type==='sync'||ev.type==='up'&&accelPad&&!insideAccel(ev.x,ev.y));
+      if(cancelledStartGas&&!touch.pressed().has('throttle')&&!keys.pressed().has('throttle'))drive.clearStartInput?.();
       if ((ev.type === 'cancel' || ev.type === 'sync') && (ev.control === 'left' || ev.control === 'right')) drive.clearTap();
       if (!accelPad || ev.control!=='throttle' || ev.pointerType!=='touch') return;
       if (ev.type==='down') {
@@ -808,7 +818,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if (ev.type!=='up'||!ev.trusted||start!==drive.race.tick||!liveManual()||touch.pressed().has('throttle'))return;
       if (insideAccel(ev.x,ev.y))drive.queueThrottleTap();
     });
-    bindKeyboard(keys, refreshInput, togglePause);
+    bindKeyboard(keys, refreshInput, togglePause,{ignoreRepeat:action=>action==='throttle'&&
+      drive.race?.launchReaction?.view(drive.carId)?.tick===null});
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && isGameKey(e)) requestRecover(); }); // 복구 키 (2D 와 같음, 제안)
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && isGameKey(e)) { e.preventDefault(); toggleOnboard(); } }); // 시점 키 C (2D 카메라 키와 같은 글자, 제안)
     // 터치·펜은 손을 뗄 때 바꾼다: 다른 손가락이 조작 버튼을 누르고 있으면 브라우저가 click 을 만들지 않기 때문 (멀티터치 중 전환).

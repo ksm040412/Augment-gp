@@ -36,7 +36,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });
   for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1, style: styles?.[c.id] ?? null }), { log: false });
-  const start=startReaction && hz===60 && race.lights ? createStartReaction(race.cars,goTickOf(race.lights),startReaction.seed,startReaction.difficulty,styles,startReaction.policy) : null;
+  const start=startReaction && hz===60 && race.lights ? createStartReaction(race.cars,goTickOf(race.lights),startReaction.seed,startReaction.difficulty,styles,startReaction.ranges,startReaction.gridOrder) : null;
   if(start)race.launchReaction=start;
   let inputClock=null;
   const entry = race.byId[carId];
@@ -63,7 +63,6 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       drive = { ...input, steer: tap.take(input.steer), throttle:pulse?1:input.throttle };
       if(pulse)throttleTapUsed++;
     } else tap.clear();
-    if(start?.active)start.shortPulse=!script&&throttleTap&&!input.throttle&&!input.brake&&!recover&&!session.locked;
     throttleTap=false;
     if (script) {
       if (scriptAt >= script.length) {
@@ -71,7 +70,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
         drive = ZERO; recover = false;
       } else { drive = script[scriptAt++]; recover = !!drive.recover; }
     }
-    if(script&&start?.active)start.input(carId,race.tick+1,drive.throttle&&!drive.brake);
+    if(script&&start?.active)start.input(carId,race.tick+1,drive.throttle,drive.brake);
     pendingRecover = false;
     human.setInput({ steer: drive.steer, throttle: drive.throttle, brake: drive.brake, recover: recover ? 1 : 0 });
     lastFrame = human.peek({ carId, tick });
@@ -106,9 +105,9 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     },
     clock,
     // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
-    setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false, autoAccel=false, atMs } = {}) {
+    setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false, autoAccel=false, manualThrottle=autoAccel?false:throttle>0, atMs } = {}) {
       input = { steer, throttle, brake }; tap.set(steer, steerHeld);
-      if(start?.active&&!selection?.held&&!script)start.input(carId,inputTick(race.tick,clock.alpha,atMs,inputClock),throttle&&!brake,autoAccel);
+      if(start?.active&&!selection?.held&&!script)start.input(carId,inputTick(race.tick,clock.alpha,atMs,inputClock),manualThrottle,brake);
     },
     clearStartInput(){start?.clear(carId);inputClock=null;},
     // 짧은 조향 탭 기억 지우기: 입력 취소·정지·재개·초기화 때 (정상 탭이 아님)

@@ -17,8 +17,7 @@ import { deltaS } from './track.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
 import { createOvertakeState, OVERTAKE_EPS, recordOvertakes } from './overtake.js';
-import { withStartBonus } from './start-reaction.js';
-import { AUGMENT_STAT_CAPS, AUGMENT_STAT_FLOOR, prepareAugmentStep, captureAugmentMotion, settleAugmentStep } from './augment.js';
+import { prepareAugmentStep, captureAugmentMotion, settleAugmentStep } from './augment.js';
 import { captureOpponentAugmentStep, settleOpponentAugments } from './opponent-augments.js';
 
 export const RACE_CARS = 8;
@@ -186,7 +185,7 @@ export function stepRace(race) {
   race.cars.forEach((c) => c.driver.commit());
   const start=race.launchReaction?.active?race.launchReaction:null;
   if(start)race.cars.forEach((c,k)=>{
-    frames[k]=start.step(c,tick,frames[k],c.driver.type==='human'&&c.isPlayer&&start.shortPulse);
+    frames[k]=start.step(c,tick,frames[k]);
   });
   const opponentLapEdges = locked ? null : captureOpponentAugmentStep(race);
   // 2-3a: 8대 모두 움직인 뒤(입력 → 차 물리 → 벽) 차끼리 충돌을 한 번에 풀고, 그 최종 위치로 진행 거리·체크포인트·랩을 정한다.
@@ -195,16 +194,7 @@ export function stepRace(race) {
   const clean = observeRepairDriving(race, locked, validProgress);
   const fault = clean ? observeRepairFault(race,tick,frames,augment,locked,steward) : null;
   const wreck = observeDamageStep(race, locked);
-  const moved = race.cars.map((c,k)=>{
-    c.session.locked=locked;
-    const row=augment?.rows[k],base=c.session.params,bp=start?.bonus(c.id);
-    let effective=row?.params??base;
-    if(bp){
-      effective=withStartBonus(base,effective,row?.startRawAccel,bp,AUGMENT_STAT_CAPS.engineAccel,AUGMENT_STAT_FLOOR);
-      if(row?.feedbackTotals)row.feedbackTotals[1]+=bp;
-    }
-    return moveSession(c.session,frames[k],damagedParams(race,c.id,effective),row?.motion);
-  });
+  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion); });
   if (race.contacts) resolveContacts(race, tick, moved);
   const inReview = settleSportingStep(race,tick,steward);
   const severe = fault === steward ? inReview : settleSportingStep(race,tick,fault,true);
