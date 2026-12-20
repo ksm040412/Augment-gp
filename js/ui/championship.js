@@ -63,7 +63,7 @@ const refresh=()=>{snapshot=readChampionship();};
 const go=(next,opts={})=>{view=next;Object.assign(navState,opts);render(true);};
 const navState={set round(value){round=value;},set tab(value){tab=value;},set archive(value){archiveView=value;}};
 const rootHome=()=>{archiveView=null;pending=null;refresh();go('home');};
-const shortLandscape=window.matchMedia('(max-width:1050px) and (max-height:450px) and (orientation:landscape)');
+const shortLandscape=window.matchMedia('(max-width:929px) and (max-height:450px) and (orientation:landscape)');
 let arrangeHome=null;
 shortLandscape.addEventListener('change',()=>arrangeHome?.());
 // Preview state lives only in this menu. No timeline control can advance a round or write a save.
@@ -122,7 +122,7 @@ function home(){
     el('h1','','시즌 챔피언십'),txt('Season championship','english-title'),
     txt(first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
   const garage=el('figure','garage-stage'),img=el('img','garage-image');
-  img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=900;img.height=600;
+  img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=780;img.height=520;
   img.addEventListener('error',()=>{img.hidden=true;garage.classList.add('no-image');},{once:true});
   const caption=el('figcaption','garage-caption');caption.append(el('b','','AUGMENT GP'),el('i','','/'),el('span','','FORMULA GARAGE'));
   garage.append(img,caption);

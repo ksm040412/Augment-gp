@@ -10,8 +10,8 @@ let browser;
 const seasonKey='augment-gp.championship.v1';
 try{
  browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox']});
- for(const [width,height] of [[667,320],[844,390],[1194,834],[1536,864]]){
-  const mobile=width<1000,c=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+ for(const [width,height] of [[667,320],[844,390],[930,400],[1024,420],[1024,472],[1194,834],[1536,864]]){
+  const mobile=width<=1194,c=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
   const p=await c.newPage(), errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(address);
@@ -40,7 +40,17 @@ try{
   assert.equal(await p.getByRole('button',{name:/이어하기/}).isDisabled(),true);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document horizontal overflow');
   assert.ok(await buttons.evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().height>=44)));
-  if(mobile){
+  assert.equal(await p.locator('.garage-image').evaluate(i=>getComputedStyle(i).objectFit),'contain','full vehicle image must not be cropped');
+  if(width>=930){
+    await p.evaluate(()=>window.scrollTo(0,0));
+    const layout=await p.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+      return {rail:box('.season-rail'),sheet:box('.round-sheet'),deck:box('.action-deck'),garage:box('.garage-stage'),viewport:innerHeight};
+    });
+    assert.ok(layout.rail.right<=layout.garage.left && layout.rail.bottom<=layout.sheet.top && layout.sheet.bottom<=layout.deck.top,'reference order on landscape/tablet: timeline and track left of garage; actions below');
+    assert.ok(layout.deck.bottom<=layout.viewport,JSON.stringify(layout));
+  }
+  if(width<930){
     await p.evaluate(()=>window.scrollTo(0,0));
     const deck=p.locator('.action-deck');
     assert.ok(await deck.evaluate(d=>d.getBoundingClientRect().top+44<=innerHeight),'primary controls must be reachable in the first viewport');
