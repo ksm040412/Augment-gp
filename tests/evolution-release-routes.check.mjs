@@ -10,7 +10,7 @@ try{
   const ctx=await browser.newContext({viewport:{width:800,height:450}});
   const page=await ctx.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const open=async(query,{art='ag07',evolution,catalog}={})=>{
+  const open=async(query,{art='ag07',evolution,catalog,damage=!!catalog}={})=>{
     await page.goto(base+query,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>{
       const s=window.__agp3d?.snapshot();
@@ -19,13 +19,27 @@ try{
     const s=await page.evaluate(()=>window.__agp3d.snapshot());
     assert.equal(s.status,'running',JSON.stringify(s));assert.equal(s.art,art);
     assert.equal(s.version,'0.2.71');assert.equal(s.ag07?.evolution,evolution);
-    assert.equal(s.ag07?.catalogSize,catalog);assert.equal(s.ag07?.damage,undefined);
+    assert.equal(s.ag07?.catalogSize,catalog);assert.equal(!!s.ag07?.damage,damage);
+    if(damage){
+      assert.equal(Object.keys(s.ag07.damage).length,8);
+      assert.ok(Object.values(s.ag07.damage).every(c=>!c.damaged&&Object.values(c.parts).every(x=>x===0)));
+      assert.equal(s.ag07.recoveryMode,'both');
+      assert.equal(await page.locator('.ag07-damage').isVisible(),false);
+    }else assert.equal(s.ag07?.recoveryMode,undefined);
+    assert.equal(s.ag07?.sportingTrial,undefined);
     assert.equal(await page.locator('.evo-choice').count(),evolution?3:0);
     return s;
   };
   const common='?view=3d&race=1&dpr=1&seasonSeed=6&launchSeed=59';
   const normal=await open(common,{evolution:true,catalog:30});
-  await open(common+'&track=aero-field',{evolution:true,catalog:29});
+  const dmgOff=await open(common+'&damage=0',{evolution:true,catalog:30,damage:false});
+  assert.deepEqual(dmgOff.raceSelection.offer.candidates,normal.raceSelection.offer.candidates);
+  assert.deepEqual(dmgOff.opponentAugments.receipts,normal.opponentAugments.receipts);
+  const back=page.locator('a[href="./ag07.html?damage=0"]'); assert.equal(await back.count(),1);
+  await page.goto(new URL(await back.getAttribute('href'),base).href);
+  await page.locator('#ag07-course-grid a.course').last().waitFor();
+  assert.ok(await page.locator('#ag07-course-grid a.course').evaluateAll(as=>as.length===10&&as.every(a=>new URL(a.href).searchParams.get('damage')==='0')));
+  await open(common+'&track=aero-field&damagetest=severe',{evolution:true,catalog:29});
   const rollback=await open(common+'&evolution=0',{evolution:false,catalog:30});
   assert.deepEqual(rollback.raceSelection.offer.candidates,normal.raceSelection.offer.candidates);
   assert.deepEqual(rollback.opponentAugments.receipts,normal.opponentAugments.receipts);

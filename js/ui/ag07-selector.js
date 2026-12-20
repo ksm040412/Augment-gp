@@ -43,11 +43,11 @@ function updateLinks(){
     if(comparison)q.set('catalog','20');
     if(evolutionOff)q.set('evolution','0');
     // Copy only deliberate supported overrides written in the chooser URL.
-    for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']],['damage',['0','1']],['damageprofile',['control','guard','soft','candidate']],['stewards',['trial']]]){
+    for(const [key,allowed] of [['rear',['0','1','15','20']],['sound',['0','1']]]){
       const value=params.get(key);
       if(allowed.includes(value))q.set(key,value);
     }
-    if(!comparison)carryRepairTrial(params,q);
+    carryRepairTrial(params,q);
     const diff=menuOptions('difficulty');
     if(diff==='easy'||diff==='hard')q.set('diff',diff);
     a.href='./?'+q;

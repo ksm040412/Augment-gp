@@ -46,6 +46,7 @@ try{
  const snapshot=()=>p.evaluate(()=>{const s=__agp3d.snapshot();return {tick:s.drive.tick,selection:s.raceSelection,r:s.ag07.recovery,countdown:s.raceResume};});
  const run=(n,flag=false)=>p.evaluate(([n,flag])=>__qaRepair.run(n,flag),[n,flag]);
  assert.equal(await repair.isVisible(),false,'no service before start');
+ const gridState=await snapshot();
  await overlay.locator('.card').first().tap();await confirm.tap();
  await run(1100);
  const ins=await snapshot();
@@ -106,5 +107,14 @@ try{
  await repair.tap();assert.equal(await overlay.locator('#repair-apply').isDisabled(),true);await p.keyboard.press('Escape');
  await confirm.tap();const prep=await snapshot();assert.equal(prep.countdown.remainingMs,2000);
  await run(100);assert.equal((await snapshot()).tick,firstTick);await run(30);assert.ok((await snapshot()).tick>firstTick);
- assert.deepEqual(errors,[]);console.log('lap 3 confirmed; one repair and one reroll, same three cards, full 2 s hold. Browser only.');
+ await p.locator('#view3d-pause').click();
+ await p.locator('[data-ag06-action=restart]').click();
+ await Promise.all([p.waitForEvent('domcontentloaded'),p.locator('[data-ag06-action=restart-confirm]').click()]);
+ await overlay.locator('.card').first().waitFor();
+ const fresh=await snapshot();
+ assert.equal(fresh.selection.offer.lap,1);assert.equal(fresh.tick,0);
+ assert.equal(fresh.selection.remainingRerolls,gridState.selection.remainingRerolls);
+ assert.deepEqual(fresh.r.parts,gridState.r.parts);assert.equal(fresh.r.emergencyUses,0);
+ assert.equal(fresh.r.meters,0);assert.deepEqual(fresh.r.history,[]);
+ assert.deepEqual(errors,[]);console.log('lap 3 confirmed; one repair and one reroll, same three cards, full 2 s hold, actual restart resets all recovery state. Browser only.');
 }finally{await browser.close();server.close();}
