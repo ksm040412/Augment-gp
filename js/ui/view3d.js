@@ -702,6 +702,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       live:live&&r.lights?.phase==='go'&&showsHud(scene.view),
       now:virtualNow,motion:ag06State.ag07Motion,
       cards:evolutionActive?currentAG06Cards():null,tick:drive.race.tick,combos:currentCombos(),
+      defer:!!root.dataset.ag07StartGrade,
     });
     // 파손 단계 상승 알림은 증강 발동 알림보다 소리 우선(같은 프레임이면 파손 소리 하나만). 글자 알림은 서로 다른 자리라 둘 다 보인다.
     const damageCue=damageHud?.update({live:live&&r.lights?.phase==='go',now:virtualNow,shown:showsHud(scene.view)})??null;
