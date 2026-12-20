@@ -66,7 +66,7 @@ function staticClosure(entry) {
     seen.add(f);
     const src = read(f);
     for (const m of src.matchAll(/(?:^|\n)\s*(?:import|export)\s[^;]*?from\s*['"](\.[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g)) {
-      const next = normalize(join(dirname(f), m[1] || m[2]));
+      const next = normalize(join(dirname(f), (m[1] || m[2]).split(/[?#]/,1)[0]));
       assert.ok(existsSync(join(ROOT, next)), `${f} → ${next} 없음`);
       stack.push(next);
     }
@@ -83,9 +83,9 @@ test('[3D-0] 기본 2D 화면(main.js)의 불러오기 범위에 Three.js·3D �
 test('[3D-0] 첫 진입 파일(boot.js)은 정적으로 아무것도 불러오지 않고, ?view=3d 일 때만 3D 화면을 동적으로 불러온다', () => {
   const src = read('js/boot.js');
   assert.deepEqual(staticClosure('js/boot.js'), ['js/boot.js']);
-  assert.match(src, /VIEW === '3d'[\s\S]*import\('\.\/ui\/view3d\.js'\)/);
+  assert.match(src, /VIEW === '3d'[\s\S]*import\('\.\/ui\/view3d\.js(?:\?[^']+)?'\)/);
   assert.match(src, /import\('\.\/main\.js'\)/);
-  assert.match(read('index.html'), /<script type="module" src="\.\/js\/boot\.js"><\/script>/);
+  assert.match(read('index.html'), /<script type="module" src="\.\/js\/boot\.js(?:\?[^"]+)?"><\/script>/);
 });
 
 test('[3D-0] Three.js 는 3D 장면 파일만 불러오고, 3D 화면 흐름은 WebGL 2 확인 뒤 동적으로 불러온다', () => {

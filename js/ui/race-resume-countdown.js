@@ -9,13 +9,19 @@ export function createRaceResumeCountdown() {
     started = goStarted = label = null;
     remainingMs = lap === null ? 0 : RACE_PREP_MS;
   };
+  function begin(nextLap,now){
+    if(lap!==null)return false;
+    lap=nextLap;started=now;goStarted=null;label='2';remainingMs=RACE_PREP_MS;
+    return true;
+  }
   return {
     get holding() { return lap !== null; },
     get label() { return label; },
     start(nextLap, now) {
-      if (lap !== null || ![3, 5, 7].includes(nextLap)) return false;
-      lap = nextLap; started = now; goStarted = null; label = '2'; remainingMs = RACE_PREP_MS;
-      return true;
+      return [3,5,7].includes(nextLap)&&begin(nextLap,now);
+    },
+    restore(nextLap,now) {
+      return Number.isInteger(nextLap)&&nextLap>=1&&nextLap<=10&&begin(nextLap,now);
     },
     interrupt,
     advance(now, available) {

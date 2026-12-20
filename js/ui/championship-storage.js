@@ -10,15 +10,36 @@ const messages={
 };
 const fail=code=>({ok:false,state:null,archive:[],code,error:messages[code]});
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const empty=()=>({version:FORMAT,state:null,archive:[],retained:[]});
-const allStates=x=>[x?.state,...(x?.archive??[]),...(x?.retained??[])].filter(Boolean);
-const covered=(a,b)=>allStates(b).every(s=>allStates(a).some(t=>eq(s,t)));
-const success=(x,volatile=false)=>({ok:true,state:x.state,error:null,
+// Lineage is envelope metadata: portable AGP5-1 season codes and official results stay unchanged.
+// V1/V2 saves with no metadata get distinct stable labels per source + slot. Migration is read-only
+// until the next normal write, which persists the labels before any slot is reordered.
+const branchShape=()=>({state:null,archive:[],retained:[]});
+const empty=()=>({version:FORMAT,state:null,archive:[],retained:[],branches:branchShape()});
+const newBranch=()=>'b-'+(globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)));
+const validBranch=b=>typeof b==='string'&&/^[A-Za-z0-9_.:-]{1,160}$/.test(b);
+function normalizeBranches(x,loc){
+  if(!Object.hasOwn(x,'branches')){
+    const legacy=(state,slot)=>'old-'+loc+'-'+slot+'-'+state.id;
+    return {state:legacy(x.state,'s'),archive:x.archive.map((v,i)=>legacy(v,'a'+i)),retained:(x.retained??[]).map((v,i)=>legacy(v,'r'+i))};
+  }
+  const b=x.branches;
+  if(!b||!validBranch(b.state)||!Array.isArray(b.archive)||!Array.isArray(b.retained)||
+    b.archive.length!==x.archive.length||b.retained.length!==(x.retained?.length??0))throw Error('branch metadata');
+  const ids=[b.state,...b.archive,...b.retained];if(!ids.every(validBranch)||new Set(ids).size!==ids.length)throw Error('branch metadata');
+  return {state:b.state,archive:[...b.archive],retained:[...b.retained]};
+}
+function records(x){
+  if(!x?.state)return [];
+  return [{state:x.state,branchId:x.branches.state},...['archive','retained'].flatMap(k=>x[k].map((state,i)=>({state,branchId:x.branches[k][i]})))];
+}
+const sameRecord=(a,b)=>a.branchId===b.branchId&&eq(a.state,b.state);
+const covered=(a,b)=>records(b).every(s=>records(a).some(t=>sameRecord(s,t)));
+const success=(x,volatile=false)=>({ok:true,state:x.state,branchId:x.branches.state,error:null,
   archive:x.state?.results.length===10?[...x.archive,x.state]:x.archive,
   volatile, ...(volatile?{warning:'이 탭에서만 유지됩니다. 닫기 전에 저장 코드를 내보내세요.'}:{})});
 function browserStorage(){try{return globalThis.localStorage;}catch{return null;}}
 function tabStorage(){try{return globalThis.sessionStorage;}catch{return null;}}
-function contents(store) {
+function contents(store,loc='device') {
   if (!store) return fail('unavailable');
   let raw;
   try {raw=store.getItem(CHAMPIONSHIP_KEY);}catch{return fail('unavailable');}
@@ -32,7 +53,7 @@ function contents(store) {
        (x.version===MULTI_SLOT_FORMAT && (!Array.isArray(x.retained)||!x.retained.every(validateChampionship))) ||
        (x.version===FORMAT && 'retained' in x) ||
        ('durableBase' in x && typeof x.durableBase!=='string' && x.durableBase!==null)) return fail('corrupt');
-    const data={version:x.version,state:restoreChampionship(x.state),archive:x.archive.map(restoreChampionship),promoted:typeof x.promoted==='string'?x.promoted:null,retained:(x.retained??[]).map(restoreChampionship)};
+    const data={version:x.version,branches:normalizeBranches(x,loc),state:restoreChampionship(x.state),archive:x.archive.map(restoreChampionship),promoted:typeof x.promoted==='string'?x.promoted:null,retained:(x.retained??[]).map(restoreChampionship)};
     return {ok:true,raw,data,base:x.durableBase,prefer:x.prefer,revision:typeof x.revision==='string'?x.revision:null};
   } catch {return fail('corrupt');}
 }
@@ -40,8 +61,8 @@ function contents(store) {
 // On divergence both snapshots remain addressable. An explicit per-tab choice never changes
 // another tab's active season. Promoting/switching retained records uses the same Web Lock as scoring.
 function source(explicit) {
-  if(explicit!==undefined){const r=contents(explicit);return {...r,store:explicit,volatile:false};}
-  const durable=browserStorage(), tab=tabStorage(), main=contents(durable), tmp=contents(tab);
+  if(explicit!==undefined){const r=contents(explicit,explicit&&explicit===tabStorage()?'tab':'device');return {...r,store:explicit,volatile:false};}
+  const durable=browserStorage(), tab=tabStorage(), main=contents(durable), tmp=contents(tab,'tab');
   const transferred=!!tmp.revision && main.data?.promoted===tmp.revision;
   const hasTmp=!!tmp.data?.state && !transferred && (!main.ok || !covered(main.data,tmp.data));
   const selectTmp=hasTmp && (main.code==='unavailable' || (main.ok && (tmp.prefer===true || (tmp.prefer!==false && tmp.base===main.raw))) || (main.code==='corrupt' && tmp.prefer===true));
@@ -55,10 +76,10 @@ function copies(r){
   const choices=[];
   function add(src,which){
     if(!src.ok||!src.data.state)return;
-    const put=(state,slot,active=false)=>choices.push({key:which+':'+slot,which,state,active});
-    put(src.data.state,'current',(which==='temporary')===r.volatile);
-    src.data.retained.forEach((s,i)=>put(s,'retained-'+i));
-    src.data.archive.forEach((s,i)=>put(s,'archive-'+i));
+    const put=(state,branchId,slot,active=false)=>choices.push({key:which+':'+slot,which,state,branchId,active});
+    put(src.data.state,src.data.branches.state,'current',(which==='temporary')===r.volatile);
+    src.data.retained.forEach((s,i)=>put(s,src.data.branches.retained[i],'retained-'+i));
+    src.data.archive.forEach((s,i)=>put(s,src.data.branches.archive[i],'archive-'+i));
   }
   add(r.main,'durable');if(r.hasTmp)add(r.tmp,'temporary');
   return {choices,hasTemporary:r.hasTmp,canPromote:r.hasTmp&&r.main.ok,
@@ -69,11 +90,14 @@ export function readChampionship(storage) {
   const r=source(storage), options=copies(r);
   const result=r.ok?success(r.data,r.volatile):r;
   if(options)result.recovery=options;
+  // Include retained and tab-only records without changing which branch is active.
+  result.records=r.ok?records(r.data):[];
+  for(const item of options?.choices??[])if(!result.records.some(v=>sameRecord(v,item)))result.records.push({state:item.state,branchId:item.branchId});
   return result;
 }
 function write(store,data,volatile,base,prefer){
   try{
-    const payload={version:data.retained?.length?MULTI_SLOT_FORMAT:FORMAT,state:data.state,archive:data.archive};
+    const payload={version:data.retained?.length?MULTI_SLOT_FORMAT:FORMAT,state:data.state,archive:data.archive,branches:data.branches};
     if(data.retained?.length)payload.retained=data.retained;
     if(data.promoted)payload.promoted=data.promoted;
     if(volatile){if(typeof globalThis.crypto?.randomUUID==='function')payload.revision=globalThis.crypto.randomUUID();payload.durableBase=base??null;if(typeof prefer==='boolean')payload.prefer=prefer;}
@@ -83,12 +107,15 @@ function write(store,data,volatile,base,prefer){
 }
 // Merge complete, canonical snapshots without silently choosing between divergent histories
 // sharing a season ID. Completed histories retain their normal archive entry where unambiguous.
-function gather(active,sources){
-  const data={version:FORMAT,state:active,archive:[],retained:[]};
-  for(const s of sources.flatMap(allStates)){
-    if(allStates(data).some(v=>eq(v,s)))continue;
-    if(s.results.length===10 && s.id!==active.id && !data.archive.some(a=>a.id===s.id))data.archive.push(s);
-    else data.retained.push(s);
+function gather(choice,sources){
+  const data={version:FORMAT,state:choice.state,archive:[],retained:[],branches:{...branchShape(),state:choice.branchId}};
+  for(const item of sources.flatMap(records)){
+    if(records(data).some(v=>sameRecord(v,item)))continue;
+    // A current writer creates a distinct branch for every quota fork before it is written.
+    // Never silently relabel already published URLs/checkpoints in a malformed collection.
+    if(records(data).some(v=>v.branchId===item.branchId))return null;
+    const s=item.state,k=s.results.length===10&&s.id!==choice.state.id&&!data.archive.some(a=>a.id===s.id)?'archive':'retained';
+    data[k].push(s);data.branches[k].push(item.branchId);
   }
   return data;
 }
@@ -101,7 +128,7 @@ export async function chooseChampionshipCopy(key,token,{promote=false}={}){
     const temporary=choice.which==='temporary', from=temporary?r.tmp:r.main;
     if(promote){
       if(!temporary||!r.main.ok||!r.tmp.ok)return fail('unavailable');
-      const data=gather(choice.state,[r.main.data,r.tmp.data]);data.promoted=r.tmp.revision;
+      const data=gather(choice,[r.main.data,r.tmp.data]);if(!data)return fail('conflict');data.promoted=r.tmp.revision;
       const result=write(r.durable,data,false);
       if(result.ok){
         // Removal is optional: a matching tab copy is already covered by the durable record.
@@ -117,7 +144,7 @@ export async function chooseChampionshipCopy(key,token,{promote=false}={}){
       }
       return readChampionship();
     }
-    const data=gather(choice.state,[from.data]);data.promoted=from.data.promoted;
+    const data=gather(choice,[from.data]);if(!data)return fail('conflict');data.promoted=from.data.promoted;
     const selected=write(temporary?r.tab:r.durable,data,temporary,temporary&&r.main.ok?r.main.raw:from.base,temporary);
     if(selected.ok&&!temporary&&r.hasTmp&&r.volatile){
       const flag=write(r.tab,r.tmp.data,true,r.tmp.base,false);if(!flag.ok)return flag;
@@ -131,6 +158,7 @@ export function saveChampionship(proposal,options={}) {
   const next=restoreChampionship(proposal), r=source(options.storage);
   if(!r.ok && !(r.code==='corrupt' && options.overwriteCorrupt===true && options.overwrite===true))return r;
   const prev=r.ok?r.data:empty(), current=prev.state;
+  if(Object.hasOwn(options,'expectedBranchId')&&options.expectedBranchId!==prev.branches.state)return fail('conflict');
   if(current && eq(current,next))return success(prev,r.volatile);
   if(Object.hasOwn(options,'expectedState')){
     const e=options.expectedState;
@@ -147,15 +175,17 @@ export function saveChampionship(proposal,options={}) {
   }else if(current.seed!==next.seed || current.difficulty!==next.difficulty ||
     next.results.length!==current.results.length+1 || !eq(next.results.slice(0,-1),current.results))return fail('conflict');
 
-  const archive=[...prev.archive];
-  if(current && current.results.length===10 && current.id!==next.id)archive.push(current);
-  const data={version:FORMAT,state:next,archive,retained:prev.retained??[],promoted:prev.promoted}, result=write(r.store,data,r.volatile,r.base,
+  const archive=[...prev.archive],branches={state:current&&current.id===next.id&&!importSave?prev.branches.state:newBranch(),
+    retained:[...prev.branches.retained],archive:[...prev.branches.archive]};
+  if(current && current.results.length===10 && current.id!==next.id){archive.push(current);branches.archive.push(prev.branches.state);}
+  const data={version:FORMAT,state:next,archive,retained:prev.retained??[],promoted:prev.promoted,branches}, result=write(r.store,data,r.volatile,r.base,
     r.main?.code==='unavailable'?true:r.prefer);
   if(result.ok || r.volatile || options.storage!==undefined || !r.tab)return result;
   // Do not shadow corrupt contents or silently discard any previous tab-only finals.
-  const tab=contents(r.tab);
+  const tab=contents(r.tab,'tab');
   if(!tab.ok || (tab.data.state && !covered(r.data,tab.data)))return result;
-  return write(r.tab,data,true,r.raw);
+  // Durable history is still present and can advance independently. A fork must not share its checkpoint/settlement ownership.
+  return write(r.tab,{...data,branches:{...data.branches,state:newBranch()}},true,r.raw);
 }
 // Cooperating tabs serialize both the optimistic check and the write where Web Locks exist.
 // Otherwise same-round replay remains harmless; cross-tab simultaneous overwrite isn't guaranteed.

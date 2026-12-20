@@ -1,23 +1,32 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode } from './championship-storage.js?v=2';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode } from './championship-storage.js?v=3';
 import { getRaceResult } from '../sim/race-results.js';
 
-export const CHAMPIONSHIP_RACE_VERSION = 2;
+export const CHAMPIONSHIP_RACE_VERSION = 3;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
-const allowed = new Set([...routeFields, 'cam']);
+const allowed = new Set([...routeFields, 'cam','branch']);
 
 function paramsFor(id, round) {
   return new URLSearchParams({view:'3d', race:'1', season:id, seasonRound:String(round.round),
     round:String(round.round), diff:round.difficulty, track:round.trackId,
     seasonSeed:String(round.seasonSeed), launchSeed:String(round.launchSeed)});
 }
-export function championshipRaceHref(state) {
+export function championshipRaceHref(state, branchId) {
   const round = upcomingChampionshipRace(state);
-  return round ? './?' + paramsFor(state.id, round) : null;
+  if(!round)return null;
+  const params=paramsFor(state.id,round);
+  if(branchId)params.set('branch',branchId);
+  return './?' + params;
 }
-const savedHref = (state, round) => HUB + '?' + new URLSearchParams({result:String(round),id:state.id});
+const savedHref = (state, round, branchId) => HUB + '?' + new URLSearchParams({result:String(round),id:state.id,
+  ...(branchId?{branch:branchId}:{})});
+export function isCurrentChampionshipAdmission(admission) {
+  const latest=readChampionship(admission.storage);
+  return latest.ok && latest.branchId===admission.branchId &&
+    JSON.stringify(latest.state)===JSON.stringify(admission.state);
+}
 export function admitChampionshipRace(params, { storage } = {}) {
   if (!params.has('season') && !params.has('seasonRound')) return {kind:'single'};
   if ([...params.keys()].some(k=>!allowed.has(k)||params.getAll(k).length!==1) ||
@@ -27,13 +36,16 @@ export function admitChampionshipRace(params, { storage } = {}) {
   if (!loaded.ok || !loaded.state || params.get('season')!==loaded.state.id)
     return {kind:'rejected',reason:'이 브라우저에서 해당 시즌 저장을 찾을 수 없습니다.'};
   const state = loaded.state;
+  if(params.has('branch') ? params.get('branch')!==loaded.branchId :
+      loaded.records?.some(c=>c.state.id===state.id&&c.branchId!==loaded.branchId))
+    return {kind:'rejected',reason:'이 주소는 현재 선택한 시즌 저장본에 속하지 않습니다. 시즌 일정에서 다시 입장해 주세요.'};
   const number = Number(params.get('seasonRound'));
   if (Number.isInteger(number) && number>=1 && number<=state.results.length)
-    return {kind:'archived',href:savedHref(state,number)};
+    return {kind:'archived',href:savedHref(state,number,loaded.branchId)};
   const round = upcomingChampionshipRace(state);
   if (!round || [...paramsFor(state.id,round)].some(([k,v])=>params.get(k)!==v))
     return {kind:'rejected',reason:'저장된 다음 경기와 주소가 다릅니다. 시즌 일정에서 다시 입장해 주세요.'};
-  return {kind:'race',state,round,storage};
+  return {kind:'race',state,round,storage,branchId:loaded.branchId,volatile:loaded.volatile};
 }
 
 // Existing single races deliberately degrade if legacy scripts are cached. A championship must
@@ -56,7 +68,7 @@ export function qualifyingChampionshipRuntime(admission, profile) {
 // finish, partial/limited settling, or forged score sheet is a season event.
 export function championshipFinisher(admission, profile) {
   if (!qualifyingChampionshipRuntime(admission,profile)) throw new Error('정규 시즌 경기 구성 확인 실패');
-  const {race}=profile, {state,round,storage}=admission;
+  const {race}=profile, {state,round,storage,branchId}=admission;
   let pending=null, committed=null, inFlight=null;
   async function persist(result) {
     if (!pending) {
@@ -67,15 +79,15 @@ export function championshipFinisher(admission, profile) {
       catch { return {ok:false,retry:false,message:'공식 경기 기록을 검증하지 못해 점수를 부여하지 않았습니다.'}; }
     }
     let saved;
-    try { saved=await saveChampionshipLocked(pending,{storage,expectedState:state}); } catch { saved={ok:false}; }
+    try { saved=await saveChampionshipLocked(pending,{storage,expectedState:state,...(branchId?{expectedBranchId:branchId}:{})}); } catch { saved={ok:false}; }
     if (saved.ok) {
-      committed={ok:true,href:savedHref(state,round.round),message:saved.volatile?'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.':'시즌에 경기 결과를 반영했습니다.'};
+      committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),message:saved.volatile?'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.':'시즌에 경기 결과를 반영했습니다.'};
       return committed;
     }
     const latest=readChampionship(storage);
-    if (latest.ok && (!latest.state || latest.state.id!==state.id || latest.state.results.length!==state.results.length)) {
-      const same=latest.state?.id===state.id && latest.state.results.length>=round.round;
-      return {ok:false,retry:false,href:same?savedHref(state,round.round):HUB,message:same
+    if (latest.ok && (!latest.state || latest.state.id!==state.id || latest.branchId!==branchId || latest.state.results.length!==state.results.length)) {
+      const same=latest.state?.id===state.id && latest.branchId===branchId && latest.state.results.length>=round.round;
+      return {ok:false,retry:false,href:same?savedHref(state,round.round,branchId):HUB,message:same
         ? '다른 탭에서 이 경기를 먼저 저장했습니다. 그 기록을 유지합니다.' : '시즌 저장이 바뀌어 이 결과를 덮어쓰지 않았습니다.'};
     }
     if (saved.code==='conflict' || saved.code==='corrupt' || latest.code==='corrupt')
