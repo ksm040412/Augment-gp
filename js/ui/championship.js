@@ -8,6 +8,8 @@ import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from 
 import { readChampionship, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js';
 import { championshipRaceHref } from './championship-race.js';
 
+import { VERSION } from '../version.js';
+
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
 const el=(tag,cls='',value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
@@ -35,7 +37,7 @@ const table=(caption,columns,rows)=>{const t=el('table'),h=el('thead'),tr=el('tr
 
 const geometry=new Map();
 let definitions;
-function courseMap(id){
+function courseMap(id,onGeometry){
   const host=group('course-map',txt('코스 지도 불러오는 중'));
   definitions??=Promise.all([fetch('./data/tracks.json').then(r=>{if(!r.ok)throw Error();return r.json();}),fetch('./data/ag07-courses.json').then(r=>{if(!r.ok)throw Error();return r.json();})])
     .then(([harbor,others])=>({...others.tracks,'harbor-ring':harbor.tracks['harbor-ring']})).catch(e=>{definitions=null;throw e;});
@@ -45,8 +47,9 @@ function courseMap(id){
       const tr=buildTrack(defs[id]);let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
       for(let i=0;i<tr.count;i++){x0=Math.min(x0,tr.xs[i]);x1=Math.max(x1,tr.xs[i]);y0=Math.min(y0,tr.ys[i]);y1=Math.max(y1,tr.ys[i]);}
       const k=Math.min(172/Math.max(1,x1-x0),82/Math.max(1,y1-y0)), coord=i=>[(96+(tr.xs[i]-(x1+x0)/2)*k).toFixed(2),(49+(tr.ys[i]-(y1+y0)/2)*k).toFixed(2)];
-      const pts=[];for(let i=0;i<tr.count;i+=5)pts.push(coord(i).join(','));geo={d:'M'+pts.join('L')+'Z',start:coord(0)};geometry.set(id,geo);
+      const pts=[];for(let i=0;i<tr.count;i+=5)pts.push(coord(i).join(','));geo={d:'M'+pts.join('L')+'Z',start:coord(0),length:tr.length};geometry.set(id,geo);
     }
+    onGeometry?.(geo);
     const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 192 98');svg.setAttribute('role','img');svg.setAttribute('aria-label',course(id).ko+' 서킷 모양과 출발선');
     for(const cls of ['outer','inner']){const p=document.createElementNS(NS,'path');p.setAttribute('class',cls);p.setAttribute('d',geo.d);svg.append(p);}
     const flag=document.createElementNS(NS,'circle');flag.setAttribute('cx',geo.start[0]);flag.setAttribute('cy',geo.start[1]);flag.setAttribute('r','3.8');svg.append(flag);host.replaceChildren(svg);
@@ -60,17 +63,84 @@ const refresh=()=>{snapshot=readChampionship();};
 const go=(next,opts={})=>{view=next;Object.assign(navState,opts);render(true);};
 const navState={set round(value){round=value;},set tab(value){tab=value;},set archive(value){archiveView=value;}};
 const rootHome=()=>{archiveView=null;pending=null;refresh();go('home');};
-const cardButton=(name,desc,fn,primary=false)=>{const b=button('',fn,primary);b.className='menu-link'+(primary?' primary':'');b.append(el('b','',name),el('small','',desc));return b;};
+const shortLandscape=window.matchMedia('(max-width:1050px) and (max-height:450px) and (orientation:landscape)');
+let arrangeHome=null;
+shortLandscape.addEventListener('change',()=>arrangeHome?.());
+// Preview state lives only in this menu. No timeline control can advance a round or write a save.
+function roundMenu(snapshotState){
+  const schedule=CHAMPIONSHIP_SCHEDULE,completed=snapshotState?.results.length??0;
+  const rail=el('nav','season-rail'),sheet=el('section','round-sheet');
+  rail.setAttribute('aria-label','시즌 10전 서킷 미리보기');
+  sheet.id='preview-round';sheet.setAttribute('aria-label','선택한 라운드 정보');sheet.setAttribute('aria-live','polite');
+  const buttons=[],stateAt=i=>i<completed?'완료':i===completed?(snapshotState?'다음 경기':'개막전'):'예정';
+  const preview=i=>{
+    const id=schedule[i],c=course(id),result=snapshotState?.results[i]?.result?.entries.find(e=>e.carId==='car-0');
+    buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+    const name=el('h2','sheet-name',c.ko),en=el('span','sheet-en',c.en),topline=group('sheet-kicker',el('b','','ROUND '+pad(i+1)),el('span','sheet-status',stateAt(i)+(result?' · P'+result.rank:'')));
+    const metric=el('span','track-length'),facts=group('track-facts',metric,el('span','',c.tag));
+    const map=courseMap(id,geo=>{metric.textContent=(geo.length/1000).toFixed(2)+' km';});
+    const plate=group('round-plate',topline,name,en,facts);
+    const artwork=el('div','round-art');artwork.setAttribute('aria-hidden','true');
+    if(id==='harbor-ring'){
+      artwork.classList.add('harbor-art');
+    }else{
+      artwork.classList.add('atlas-art');artwork.style.setProperty('--track-accent',c.accent);
+      artwork.append(el('span','atlas-code','AG / '+pad(i+1)),el('i','atlas-cross'));
+    }
+    sheet.replaceChildren(artwork,plate,map);
+  };
+  schedule.forEach((id,i)=>{
+    const c=course(id),b=button('',()=>preview(i));
+    b.className='round-stop'+(i===0?' opener':i===schedule.length-1?' finale':'')+(i<completed?' finished':'');
+    b.setAttribute('aria-controls',sheet.id);b.setAttribute('aria-label',pad(i+1)+'전 '+c.ko+' · '+stateAt(i)+' · 미리보기');
+    if(snapshotState&&i===completed)b.setAttribute('aria-current','step');
+    const node=el('i','stop-dot');node.setAttribute('aria-hidden','true');
+    b.append(el('span','stop-number',pad(i+1)),node);
+    if(i===0){const route=courseMap(id);route.classList.add('stop-route');route.setAttribute('aria-hidden','true');b.append(route);}
+    if(i===0||i===schedule.length-1)b.append(el('span','stop-name',c.en));
+    rail.append(b);buttons.push(b);
+  });
+  preview(Math.min(completed,schedule.length-1));
+  return {rail,sheet};
+}
 function home(){
-  const s=snapshot.state,n=s?.results.length??0,archive=snapshot.archive??[];
-  const cta=cardButton('새 시즌','난이도를 정하고 하버 링에서 시작',()=>go('new'),!s);
-  const cont=cardButton(n===10?'시즌 결산':'이어하기',s?(n===10?'10전 공식 기록 보기':(n+1)+'전 · '+course(CHAMPIONSHIP_SCHEDULE[n]).ko):'저장된 시즌 없음',()=>go(n===10?'final':'season'),!!s);
-  cont.disabled=!s;
-  const single=link('','./ag07.html');single.className='menu-link';single.append(el('b','','단일 경기'),el('small','','서킷 자유 선택 · 시즌 점수에 미반영'));
-  main.append(top('SINGLE PLAYER　 /　 01–10','시즌 챔피언십','하버 링에서 메리디언 GP까지. 10전의 승점을 모아 챔피언에 도전하세요.',courseMap(CHAMPIONSHIP_SCHEDULE[0])),
-    group('grid',cta,cont,single,cardButton('설정','시점 · 후방 카메라 · 사운드',()=>go('settings'))));
-  const tools=actions(button('저장 코드',()=>go('codes')));
-  if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));main.append(tools);
+  const s=snapshot.state,n=s?.results.length??0,archive=snapshot.archive??[],{rail,sheet}=roundMenu(s);
+  const cta=button('',()=>go('new'));cta.className='menu-link deck-action primary';
+  const cont=button('',()=>go(n===10?'final':'season'));cont.className='menu-link deck-action';cont.disabled=!s;
+  const single=link('','./ag07.html');single.className='menu-link deck-action';
+  const settingsBtn=button('',()=>go('settings'));settingsBtn.className='menu-link deck-action';
+  const label=(control,name,en,desc)=>{
+    control.append(el('b','action-title',name),el('span','action-en',en),el('small','action-detail',desc));
+  };
+  label(cta,'새 시즌','New season','난이도를 정하고 하버 링에서 시작');
+  const level=el('span','difficulty-hint','AI · '+DIFFICULTY_NAMES[difficulty]);level.title='새 시즌 기본 난이도 · 시작 전에 변경할 수 있습니다.';cta.append(level);
+  label(cont,n===10?'시즌 결산':'이어하기',n===10?'Season results':'Continue',s?(n===10?'10전 공식 기록 보기':(n+1)+'전 · '+course(CHAMPIONSHIP_SCHEDULE[n]).ko):'저장된 시즌 없음');
+  label(single,'단일 경기','Single race','서킷 자유 선택 · 시즌 점수 미반영');
+  label(settingsBtn,'설정','Settings','시점 · 후방 카메라 · 사운드');
+  const first=course(CHAMPIONSHIP_SCHEDULE[0]),last=course(CHAMPIONSHIP_SCHEDULE.at(-1));
+  const intro=group('paddock-copy',txt('SINGLE PLAYER　/　01–10 ROUNDS','series-label'),
+    el('h1','','시즌 챔피언십'),txt('Season championship','english-title'),
+    txt(first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
+  const garage=el('figure','garage-stage'),img=el('img','garage-image');
+  img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=900;img.height=600;
+  img.addEventListener('error',()=>{img.hidden=true;garage.classList.add('no-image');},{once:true});
+  const caption=el('figcaption','garage-caption');caption.append(el('b','','AUGMENT GP'),el('i','','/'),el('span','','FORMULA GARAGE'));
+  garage.append(img,caption);
+  const primary=group('paddock-grid',intro,garage), mobileAtlas=group('compact-atlas');
+  const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','메인 메뉴');
+  const tools=actions(button('저장 코드',()=>go('codes')));tools.classList.add('save-actions');
+  if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));
+  arrangeHome=()=>{
+    const focused=main.contains(document.activeElement)?document.activeElement:null;
+    primary.classList.toggle('compact-hero',shortLandscape.matches);
+    if(shortLandscape.matches){
+      mobileAtlas.append(rail,sheet);main.append(primary,deck,mobileAtlas,tools);
+    }else{
+      primary.append(rail,sheet);mobileAtlas.remove();main.append(primary,deck,tools);
+    }
+    if(focused?.isConnected&&focused!==document.activeElement)focused.focus({preventScroll:true});
+  };
+  arrangeHome();
 }
 function newSeason(){
   main.append(heading('NEW SEASON　 /　 DRIVER SETUP','새 시즌','한 시즌은 10경기이며, 매 경기 8대가 10랩을 달립니다.'),
@@ -183,9 +253,13 @@ function codes(){
   main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim());go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('메인 메뉴',rootHome)));
 }
 function render(focus){
-  main.replaceChildren();notify('');const s=current();
+  arrangeHome=null;main.replaceChildren();notify('');const s=current();
   if(!s&&['season','intro','final','result'].includes(view))view='home';
   if(!pending&&(view==='confirm'||view==='import'))view='home';
+  document.body.dataset.view=view;
+  document.querySelector('#build-number').textContent='v'+VERSION;
+  document.querySelector('#mast-rounds').textContent=s?(pad(s.results.length)+' / 10 COMPLETED'):'SINGLE PLAYER';
+  document.querySelector('.signal-mark').style.setProperty('--completed',((s?.results.length??0)*10)+'%');
   // Removing stale result queries avoids reopening an old result when refreshing the menu.
   // Use a screen hash only for stable views; never rebuild a confirmation solely from the URL.
   const route=new URL(location.href);
