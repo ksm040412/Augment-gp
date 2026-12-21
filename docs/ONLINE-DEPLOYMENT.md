@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `O0_BIND_HOST` | 미지정(`127.0.0.1`) | `0.0.0.0` (Render 프록시 뒤) | `127.0.0.1` (같은 VM의 HTTPS 프록시 뒤) |
 | `PORT` | 예: `8787` | Render가 주입한 값 사용 | 예: `8787` |
-| `O0_PUBLIC_ORIGIN` | 미지정 | 실제 할당된 서비스의 `https://호스트` | 운영자가 제어하는 실제 `https://호스트` |
+| `O0_PUBLIC_ORIGIN` | 미지정 | 기본 도메인은 미지정 (`RENDER_EXTERNAL_URL` 자동 사용) | 운영자가 제어하는 실제 `https://호스트` |
 | `O0_ACCESS_TOKEN` | 불필요 | 운영자가 생성한 시험 전용 무작위 비밀값(24~128자, 영문·숫자·`_`·`-`만 허용) | 새 시험 키를 비밀 설정에 주입 |
 | `O0_ALLOWED_ORIGINS` | 미지정 | 동일 출처 `/probe`만 쓸 경우 비움 | 동일. 별도 검수 페이지가 필요할 때만 정확한 `https://호스트[:포트]`를 쉼표로 열거(최대 8개) |
 
@@ -28,10 +28,44 @@ PORT=8787 node tools/online-o0/server.mjs
 
 ## 1. Render 싱가포르: 승인 후 첫 외부 접속 시험
 
-1. 카드 및 다른 유료 서비스가 없는 **Hobby** 워크스페이스만 사용한다. 카드 확인·유료 전환이 요구되거나 무료 인스턴스와 지역 선택을 확인할 수 없으면 중단한다. 서비스 하나를 **Web Service / Node / Singapore / Free / 단일 인스턴스**로 구성한다. 정적 사이트나 백그라운드 워커를 선택하지 않는다. 다른 저장소에는 접근 권한을 부여하지 않는다. [무료 정책](https://render.com/docs/free) · [지역 목록](https://render.com/docs/regions)
-2. 검수받은 시험 브랜치와 커밋을 선택한다. Root Directory는 비워 둔다. Build Command는 `npm ci --prefix tools/online-o0 --ignore-scripts`, Start Command는 `node tools/online-o0/server.mjs`. `NODE_VERSION`은 검수 환경과 동일한 설치 가능 버전으로 고정한다. 자동 배포는 `Off`로 두고 운영자가 승인한 커밋만 지정한다. **서비스 생성 자체가 첫 배포를 시작할 수 있으므로** 승인 전에는 생성하지 않는다. [Node 버전](https://render.com/docs/node-version) · [수동 배포](https://render.com/docs/deploys)
-3. 위 표의 외부 설정을 입력한다. `O0_PUBLIC_ORIGIN`은 대시보드에 표시된 실제 주소로 맞춘다. 임의의 서브도메인을 추측하거나 주소를 모를 때 인증을 해제하지 않는다. Health Check Path는 `/healthz`. Render의 단일 공개 포트가 HTTPS와 WSS를 모두 받아 Node의 `0.0.0.0:$PORT`로 전달한다. 기본 할당 도메인만 사용해 상태 검사의 `Host`도 같은 주소인지 확인한다. [포트/TLS](https://render.com/docs/web-services) · [WebSocket](https://render.com/docs/websocket) · [상태 확인](https://render.com/docs/health-checks)
-4. 아래 실기기 체크리스트를 수행한 뒤 시험을 종료한다. 정적 게임 저장소 배포, 외부 DB, 디스크, 부가 유료 서비스, 절전 방지용 핑은 필요 없다.
+1. [Render 가입](https://dashboard.render.com/register)에서 직접 계정을 만들거나 로그인한다. 카드 없는 **Hobby** 워크스페이스를 선택한다. 카드 등록이나 유료 전환을 요구하면 중단한다. [무료 정책](https://render.com/docs/free)
+2. **New → Web Service → Git Provider → GitHub**를 선택한다. GitHub 권한에서 가능하면 **Only select repositories → Augment-gp** 한 곳만 허용한다. Render는 검수 완료된 **`codex/online-o0-render`**를 사용한다. [GitHub 연결](https://render.com/docs/git-provider) · [첫 배포](https://render.com/docs/your-first-deploy)
+3. 아래 항목을 입력한다. **서비스 생성 버튼은 첫 배포를 시작하므로 승인 후에만 누른다.** 생성 화면에 Auto-Deploy가 없으면 만들자마자 Settings에서 `Off`로 바꾼다. 별도의 Blueprint는 필요 없다.
+
+| 생성 화면 항목 | 값 |
+|---|---|
+| Name | 원하는 시험 서버 이름 |
+| Language / Runtime | Node |
+| Branch | `codex/online-o0-render` (해당 커밋 검수 후) |
+| Region | Singapore |
+| Instance Type | Free |
+| Instances | 1 (기본) |
+| Root Directory | 비움 (저장소 루트 물리·트랙 파일 필요) |
+| Build Command | `npm ci --prefix tools/online-o0 --ignore-scripts` |
+| Start Command | `node tools/online-o0/server.mjs` |
+| Health Check Path | `/healthz` |
+| Auto-Deploy | Off |
+| Disk / Database / 다른 서비스 | 추가하지 않음 |
+
+| Environment Variable | 값 |
+|---|---|
+| `NODE_VERSION` | `24.24.0` (로컬 검증 버전) |
+| `O0_BIND_HOST` | `0.0.0.0` |
+| `O0_ACCESS_TOKEN` | 아래에서 만든 시험 전용 키 |
+| `PORT` | 추가하지 않음. Render가 주입한다. |
+| `O0_PUBLIC_ORIGIN` | 기본 도메인은 **행을 추가하지 않음**. Render Web Service의 `RENDER_EXTERNAL_URL`에서 읽는다. 명시 설정이 필요하면 정확한 `https://호스트`를 넣는다. |
+| `O0_ALLOWED_ORIGINS` | 추가하지 않음. 두 기기 모두 서버 자체의 `/probe`에서 연다. |
+
+[Node 버전](https://render.com/docs/node-version) · [기본 환경변수](https://render.com/docs/environment-variables) · [지역](https://render.com/docs/regions) · [포트/TLS](https://render.com/docs/web-services)
+
+4. 시험 키는 24~128자의 무작위 영문·숫자·`_`·`-`다. Node가 있는 기기는 아래 명령을 사용한다. 설치가 불가하면 기기에 이미 있는 비밀번호 생성 기능으로 **무작위 영문·숫자 32자 이상**을 생성한다. Render Environment와 참가자 `/probe` 키 입력칸에만 넣는다. GitHub 파일·URL·복사 보고서·스크린샷·공개 채팅에는 넣지 않는다.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+5. 대시보드가 **Live**이면 서비스 기본 HTTPS 주소의 `/healthz`에서 `"status":"ok"`, `"mode":"external"`을 확인한다. 다음으로 `/probe`에서 키를 입력해 RTT 시험을 실행한다. **Live/healthz와 WSS 성공은 별개다.** 첫 요청이 기동 대기 페이지라면 1~2분 뒤 수동 재시험한다. 계속 실패하면 Node 버전, 환경변수, Deploy Logs와 정확한 주소부터 확인한다. HTTPS 검사를 해제하지 않는다. [WebSocket](https://render.com/docs/websocket) · [배포와 로그](https://render.com/docs/deploys)
+6. 시험 후에는 **방장이 시험방 종료**를 누른다. Render도 멈추려면 대시보드 Projects에서 해당 서비스만 골라 **Suspend**를 누른다. 다시 쓸 때 Resume하고, 더 이상 필요 없으면 서비스 Settings 하단 **Delete Web Service**에서 이름을 확인 후 삭제한다. 서비스 정지/삭제/재기동 뒤 예전 방을 보관하지 않는다. [정지와 재개](https://render.com/changelog/suspend-and-resume-services-in-bulk-from-the-render-dashboard) · [서비스 관리](https://render.com/docs/render-dashboard)
 
 **0원 조건(공식 문서 확인: 2026-12-21 KST).** Free 인스턴스는 워크스페이스 합산 월 750시간이다. 15분간 수신 트래픽이 없으면 절전되며 다음 요청에서 통상 약 1분이 걸린다. Hobby 포함량은 월 송신 **5 GB**, 표준 빌드 **500분**이다. 무카드 상태에서 송신량 소진 시 무료 서비스가 중단되고 빌드 분 소진 시 새 빌드가 막힌다. 카드가 연결된 워크스페이스에는 같은 과금 차단을 가정하면 안 된다. 운영자는 공급자 대시보드의 **워크스페이스 전체** 사용량을 확인하고 시험 간격에 반영한다. 예시 중단선은 송신 3.75 GB(75%)이며 **프로토타입에 공급자 월별 자동 차단기가 구현되어 있다는 뜻이 아니다**. 서버의 경기별 바이트 수에는 TLS·재전송 등 차이가 있으므로 실제 청구 계량으로 쓰지 않는다. [송신량/초과 처리](https://render.com/docs/outbound-bandwidth) · [빌드 분](https://render.com/docs/build-pipeline) · [절전·시간 한도](https://render.com/docs/free)
 
@@ -53,9 +87,13 @@ PORT=8787 node tools/online-o0/server.mjs
 3. 같은 VM의 HTTPS 역방향 프록시에서 운영자가 관리하는 인증서로 TLS를 종료한다. `/healthz`, `/probe` 및 앱이 제공하는 진단 리소스의 HTTP 요청과 `/`의 WebSocket Upgrade를 **동일한 루프백 업스트림**으로 보낸다. `Host`는 `O0_PUBLIC_ORIGIN`의 외부 호스트로 보존하고 WS Upgrade/Connection을 전달한다. 프록시는 클라이언트의 전달 헤더를 그대로 신뢰하지 않고 직접 종료한 TLS 연결에 `X-Forwarded-Proto: https`를 설정한다. 외부에는 WSS용 443만 게임 포트로 열고 Node 포트는 공개하지 않는다. 관리 접속은 운영자가 별도로 제한한다. 유료 도메인·로드밸런서·데이터베이스를 주문하지 않는다.
 4. 새 주소에서 아래 체크리스트를 이행한다. 성공한 뒤 시험 참가자에게 새 `/probe` 주소와 변경된 접속 정보를 별도로 안내한다. 한국 실측이 나쁘면 새 시험을 닫고 Render 주소를 사용한다. 공급자 전환에 필요한 변경은 **엔드포인트·키·허용 출처·프록시·운영 설정**이며, 공식 게임·물리·정적 Pages 변경은 아니다. 비용 및 용량은 OCI 콘솔에서 별도로 확인한다.
 
-## 3. 승인된 외부 시험에서 통과시킬 항목
+## 3. iPad와 PC로 실제 두 기기 시험
 
-- iPad Safari와 사지방 Chrome/Edge에서 운영자가 준 **정확한 HTTPS 주소**의 `/healthz` → `/probe` 순서로 연다. 동일 출처의 `wss://호스트/`인지 확인하고 시험 키를 입력한다. 첫 기동(콜드스타트) 소요시간과 열린 소켓의 RTT를 섞지 않는다. 절전 안내 후 준비가 된 경우에만 수동으로 다시 시도한다.
-- 기기·허용된 네트워크·시간대·서버 리전별로 유효 표본 수, RTT 평균/중앙값/p95/최대, 연속 RTT 차이, 연결 해제와 재연결 여부를 기록한다. 앱 ping/pong은 왕복시간이지 단방향 지연이나 패킷 손실률이 아니다. Safari 백그라운드 전환 후 재접속을 일반 단절과 따로 기록한다. WSS가 차단되어 있으면 그대로 미통과로 남기고 VPN·우회·망 정책 변경을 시도하지 않는다.
-- 빈 서버에는 물리·스냅샷 실측값이 없다. 두 클라이언트를 넣은 승인된 시험 방에서 실제 주행 중의 서버 틱/초, 스냅샷/초 및 경기별 송수신량을 확인한다. 공통 선택 정지 20초에는 네트워크는 살아 있고 **물리 시간이 늘지 않는 것이 정상**이다. 선택 직후 재접속하여 서버가 복원한 현재 단계, 개인 보유 카드, 남은 리롤 및 확정 선택이 동일하고 지급이 한 번인지 확인한다.
-- 이 절차가 검증하는 것은 외부 연결 준비와 O0 프로토콜이다. 인터넷 실측, 실제 1대1 조작·보정·경기 UX(O1 이후), 카드 효과 동기화 및 10경기 영속 시즌 저장은 별도다. 사지방·iPad의 실제 연결 성공이나 Render/Oracle에서의 60Hz 유지가 로컬 검사의 결과로 보장되지 않는다.
+1. 두 기기에서 같은 HTTPS 주소의 `/healthz` → `/probe` 순서로 열고 같은 시험 키를 각 화면에 입력한다. 로컬 `127.0.0.1`은 각자의 기기 자신을 가리킨다. 먼저 두 기기에서 각각 RTT 측정을 해 WSS가 열리는지 확인한다. 첫 기동 대기 시간은 연결 후 RTT와 따로 기록한다.
+2. 한쪽은 **방 만들기**, 다른 쪽은 공유받은 **방 코드**로 **코드로 참가**한다. 방 코드는 참가용이다. 양쪽에서 **준비 완료**를 누르고 연결/준비 상태와 공통 서버 틱을 확인한다.
+3. 시작 및 3·5·7랩에 두 기기에서 카드를 고른다. 선택 중 틱이 정지하고 지급 후 동시 재개하는지 본다. 선택이 없다면 20초 뒤 첫 카드가 선택된다. 두 인간 좌석도 시험용 AI가 대신 운전하며 실제 온라인 3D 조작은 없다. 카드는 효과가 아닌 O0 영수증이다.
+4. 선택을 확정하기 직전·직후에 한쪽에서 **연결 끊기 시험**을 누른 뒤, **같은 좌석 재접속**을 15초 안에 누른다. 보유 카드, 리롤, 지급 건수를 비교한다. 브라우저가 서버와 다시 연결되는 것과 서버 프로세스가 재기동되어 방을 잃는 것은 다르다.
+5. **시험 결과 복사**로 기기별 RTT, 서버 물리/스냅샷 Hz, JSON 송수신량, 단절 횟수를 확보한다. 방장이 **시험방 종료**를 누른 뒤 즉시 새 방을 만든다. 한 기기만 있다면 기존 8대 자동 계측으로 별도 확인할 수 있다.
+6. 기기·네트워크·시간대·서버 리전을 적는다. RTT는 왕복시간이지 단방향 지연 또는 패킷 손실률이 아니다. 서버 Hz는 주행 활성 시간 기준이고, JSON 페이로드는 공급자 청구량과 다르다. 백그라운드 전환 후 단절 여부를 따로 적는다. WSS가 차단되어 있으면 그대로 미통과로 남기고 망 제한을 우회하지 않는다.
+
+이 절차는 외부 O0 연결과 영수증 프로토콜 확인용이다. 실제 기기 간 연결, Render/Oracle의 60Hz, 3D FPS, 정식 1대1 차량 제어, 카드 효과 및 영속 시즌은 로컬 시험 결과로 보장되지 않는다.

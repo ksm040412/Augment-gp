@@ -27,12 +27,16 @@ try{
   for(const term of ['평균','중앙값','p95','최대','연속 RTT 차이 평균'])assert.ok(stats.includes(term));
   assert.equal(ws.length,1);assert.equal(server.rooms.size,0);
   const before=ws.length;
-  await click('room-test');await status('시험실 측정 완료');await see('room','서버 물리');
+  await click('room-test');await status('임시 시험실 주행 중');
+  const r=[...server.rooms.values()][0];assert.equal(r.order.length,8);await status('시험실 측정 완료');await see('room','서버 물리');
   const roomMeter=await page.locator('#room').innerText();
   assert.match(roomMeter,/물리 [0-9.]+ Hz/);assert.match(roomMeter,/스냅샷 [0-9.]+ Hz/);
   assert.match(roomMeter,/서버 수신 [1-9]\d* B/);assert.match(roomMeter,/송신 [1-9]\d* B/);
-  const r=[...server.rooms.values()][0];assert.equal(server.rooms.size,1);assert.equal(r.order.length,8);
+  assert.equal(server.rooms.size,0); // explicit normal diagnostic end
   assert.equal(r.receipts.length,8);assert.ok(r.counters.steps>0);assert.equal(ws.length-before,2); // same browser, no real second human
+  await click('retest');await status('임시 시험실 주행 중');
+  assert.notEqual([...server.rooms.values()][0].runId,r.runId);await click('stop');await status('사용자가');
+  assert.equal(server.rooms.size,0);
   await page.route('**/healthz',route=>route.fulfill({status:503,body:'offline'}));
   await click('start');await see('health','503');await status('왕복 측정 완료');await see('results','응답 12/12');
   await page.unroute('**/healthz');

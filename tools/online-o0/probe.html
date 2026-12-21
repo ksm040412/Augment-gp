@@ -19,7 +19,7 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
 <body><main>
 <p class="kicker">AUGMENT GP / ONLINE O0</p>
 <h1>실시간 연결 검사</h1>
-<p>승인된 시험 서버와 이 기기의 연결을 확인합니다. 공식 싱글플레이·커리어와 무관하며, 버튼을 누르기 전에는 요청을 보내지 않습니다.</p>
+<p>승인된 시험 서버와 이 기기의 연결을 확인합니다. 공식 싱글플레이·커리어와 무관하며, 버튼을 누르기 전에는 상태 확인이나 WebSocket 연결을 시작하지 않습니다.</p>
 <form id="form" class="panel">
 <label for="endpoint">시험 서버 WebSocket 주소</label>
 <input id="endpoint" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://승인된-서버/" required>
@@ -28,16 +28,29 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
 <input id="access" type="password" spellcheck="false" autocomplete="off" maxlength="512" placeholder="운영자가 별도 전달한 키">
 <p class="note">키는 선택한 WSS 서버로만 보내며 주소·검사 이력·브라우저 저장소에 남기지 않습니다.</p>
 <div class="actions"><button id="start">연결 확인</button><button type="button" id="room-test">8대 시험실 측정</button><button type="button" id="stop" disabled>중단</button></div>
-<p class="note">연결 확인: 방에 들어가지 않고 12번 왕복합니다. 시험실 측정: 내 기기에서 시험 참가자 2명과 AI 6대의 임시 방을 만듭니다. 양쪽 첫 카드를 선택하고 주행 계측 약 6초 뒤 연결을 닫습니다. 서로 다른 실기기 두 대의 검사는 아닙니다.</p>
+<p class="note">연결 확인: 방에 들어가지 않고 12번 왕복합니다. 시험실 측정: 내 기기에서 시험 참가자 2명과 AI 6대의 임시 방을 만듭니다. 양쪽 첫 카드를 선택하고 주행 계측 약 6초 뒤 시험방을 명시적으로 종료합니다. 서로 다른 실기기 두 대의 검사는 아닙니다.</p>
 </form>
+<section class="panel" aria-labelledby="device-label"><p class="kicker">TWO DEVICES / 진단 전용</p><h2 id="device-label">iPad와 PC로 같은 시험방에 참가</h2>
+<p>각 기기에서 이 화면을 여세요. 한쪽에서 방을 만들고 다른 쪽에 방 코드만 알려주세요. 각자 준비를 누르고 증강을 선택합니다. 진단에서는 주행만 서버 AI가 대행합니다.</p>
+<label for="pair-code">8자리 방 코드</label><input id="pair-code" spellcheck="false" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="상대 기기에 표시된 코드">
+<div class="actions"><button id="pair-create">방 만들기</button><button id="pair-join">코드로 참가</button><button id="pair-ready" disabled>준비 완료</button></div>
+<p class="output status" id="pair-label" role="status">시험방 없음</p><p class="output" id="pair-race"></p>
+<p class="output" id="pair-peers"></p><p class="output" id="pair-count"></p>
+<div class="actions" id="pair-picks" aria-label="내 증강 선택"></div><p class="output" id="pair-owned"></p>
+<div class="actions"><button id="pair-drop" disabled>연결 끊기 시험</button><button id="pair-resume" disabled>같은 좌석 재접속</button><button id="pair-end" disabled>시험방 종료 (방장)</button><button id="pair-forget" hidden>재접속 정보 놓기</button></div>
+<p class="note">방장 종료는 즉시 두 기기에 반영됩니다. 끊기 시험이나 다른 앱으로의 전환은 연결을 끊고 방을 유지합니다. 15초 내 같은 탭에서 재접속하세요. 새로고침하거나 기기를 바꾸면 좌석을 되찾을 수 없습니다. 서버 재시작 시 방도 사라집니다.</p></section>
 <section class="panel" aria-labelledby="state-label"><h2 id="state-label">연결 및 서버 상태</h2>
 <p class="status" id="state" role="status">검사 대기 중</p>
 <p id="health" class="output">상태 확인 전</p><p id="results" class="output">왕복 측정 전</p>
 <p class="note">연결 시간이 길면 무료 서버가 깨어나는 중일 수도 있습니다. 실패 시 주소와 정상 네트워크 접근을 확인한 뒤 직접 다시 시도하세요. 자동 재연결이나 절전 방지 요청은 하지 않습니다.</p></section>
 <section class="panel"><h2>경기 서버 계측</h2><p id="room" class="output">시험실 측정 전</p>
 <p class="note">주행 중 서버 시간 기준입니다. 선택·일시정지는 주행 주파수의 분모에 넣지 않습니다. 누적 송수신량은 이 방의 JSON 본문이며 TLS·프레임 비용·입장 인증·계측 메시지를 제외합니다. 전체 10랩 전송량이나 기기의 렌더링 FPS가 아닙니다.</p></section>
+<section class="panel"><h2>측정 결과</h2>
+<div class="actions"><button id="copy-report">시험 결과 복사</button><button id="retest" disabled>재시험</button></div>
+<p class="note">재시험은 직전 방장이라면 새 방을 만들고, 참가자라면 새 방 코드를 입력받습니다. 주소·접속 키·방 코드·복구 토큰은 복사되지 않습니다.</p>
+<textarea id="manual-copy" readonly hidden aria-label="수동 복사할 측정 결과" style="width:100%;min-height:8rem"></textarea><p id="copy-note" role="status"></p></section>
 <details class="panel"><summary>연결 이력 (최근 12건)</summary><ol id="history"></ol></details>
-</main><script>
+</main><script src="./pair-probe.js"></script><script>
 (() => {
   'use strict';
   const el=id=>document.getElementById(id), put=(id,s)=>{el(id).textContent=s};
@@ -46,13 +59,13 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
   if(here.protocol==='https:'||(here.protocol==='http:'&&local(here.hostname))){
     const u=new URL('/',here);u.protocol=here.protocol==='https:'?'wss:':'ws:';input.value=u.href;
   }
-  let active=null,lastAttempt=null;input.addEventListener('input',()=>{el('access').value=''})
+  let active=null,lastAttempt=null,lastMode=null;input.addEventListener('input',()=>{el('access').value=''})
   function event(msg){
     const list=el('history'),li=document.createElement('li');
     li.textContent=new Date().toLocaleTimeString('ko-KR')+' · '+msg;
     list.prepend(li);while(list.children.length>12)list.lastElementChild.remove();
   }
-  function setBusy(b){el('start').disabled=b;el('room-test').disabled=b;el('stop').disabled=!b;input.readOnly=b;el('access').disabled=b}
+  function setBusy(b){el('start').disabled=b;el('room-test').disabled=b;el('stop').disabled=!b;input.readOnly=b;el('access').disabled=b;el('retest').disabled=b||!lastMode;el('pair-create').disabled=b;el('pair-join').disabled=b;}
   function endpoint(){
     const u=new URL(input.value.trim());
     // Don't turn a private LAN or HTTP host into an insecure service; send no credentials in URLs.
@@ -62,35 +75,48 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
     return u;
   }
   const fmt=v=>Number.isFinite(v)?v.toFixed(1):'—',sum=a=>a.reduce((p,v)=>p+v,0);
-  function rtt(a){
-    const q=a.rtts.slice().sort((x,y)=>x-y),n=q.length;
-    if(!n)return '응답 0/12 · 아직 왕복 지연을 측정하지 못했습니다.';
-    const gaps=a.rtts.slice(1).map((v,i)=>Math.abs(v-a.rtts[i]));
+  function stats(samples){
+    const q=samples.slice().sort((x,y)=>x-y),n=q.length;
+    if(!n)return null;
+    const gaps=samples.slice(1).map((v,i)=>Math.abs(v-samples[i]));
     const med=(q[Math.floor((n-1)/2)]+q[Math.floor(n/2)])/2;
-    return '응답 '+n+'/12 · RTT 평균 '+fmt(sum(q)/n)+' ms · 중앙값 '+fmt(med)+' ms\n'+
-      'p95 '+fmt(q[Math.ceil(.95*n)-1])+' ms · 최대 '+fmt(q[n-1])+' ms · 연속 RTT 차이 평균 '+fmt(gaps.length?sum(gaps)/gaps.length:NaN)+' ms';
+    return {samples:n,mean:sum(q)/n,median:med,p95:q[Math.ceil(.95*n)-1],max:q[n-1],jitter:gaps.length?sum(gaps)/gaps.length:null};
   }
+  function net(n){
+    if(!n)return '왕복 지연 응답 대기 중';
+    return 'RTT 평균 '+fmt(n.mean)+' ms · 중앙값 '+fmt(n.median)+' ms · p95 '+fmt(n.p95)+' ms · 최대 '+fmt(n.max)+' ms · 연속 RTT 차이 평균 '+fmt(n.jitter)+' ms';
+  }
+  function rtt(a){return '응답 '+a.rtts.length+'/12 · '+net(stats(a.rtts))+' · 비정상 연결 끊김 '+(a.drops||0)+'회';}
   function finish(a,state){
     if(active!==a)return;
     active=null;clearTimeout(a.deadline);clearInterval(a.ticker);clearTimeout(a.roomEnd);a.abort.abort();
     for(const s of a.sockets)if(s.readyState<2){try{s.close(1000,'probe finished')}catch{}}
-    if(!a.healthDone)put('health','HTTP 상태 응답 미확인 (측정 종료)');
+    clearTimeout(a.endAck);if(!a.healthDone)put('health','HTTP 상태 응답 미확인 (측정 종료)');
     put('state',state);put('results',rtt(a));
     setBusy(false);event(state);
   }
+  function endQuick(a,state){
+    if(a.ending)return;
+    if(a.creating&&!a.runId){a.cancelPending=state;put('state','방 생성 응답을 받은 뒤 정리합니다…');return}
+    if(!a.runId||a.sockets[0]?.readyState!==WebSocket.OPEN)return finish(a,state);
+    a.ending=state;
+    a.sockets[0].send(JSON.stringify({type:'endDiagnostic',runId:a.runId}));
+    a.endAck=setTimeout(()=>finish(a,'시험 종료 응답 미확인 · 바로 재시험할 수 없을 수 있습니다.'),3000);
+  }
   async function health(a,u){
+    const signal=a.abort.signal;const fresh=()=>active===a&&a.abort.signal===signal&&!signal.aborted;
     const h=new URL('/healthz',u);h.protocol=u.protocol==='wss:'?'https:':'http:';
     try{
-      const r=await fetch(h,{signal:a.abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
-      if(active!==a)return;
+      const r=await fetch(h,{signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+      if(!fresh())return;
       if(!r.ok)throw Error('HTTP '+r.status);
-      const m=await r.json();if(active!==a)return;
+      const m=await r.json();if(!fresh())return;
       if(m?.status!=='ok'||!['local','external'].includes(m.mode)||m.protocol!=='ag07-o0.2'){throw Error('응답 형식 불일치')}
       put('health','HTTP /healthz 정상 ('+r.status+') · '+(m.mode==='local'?'로컬':'외부 시험')+' 서버 · '+m.protocol);
     }catch(err){
-      if(active===a)put('health','HTTP 상태 미확인'+(/^HTTP \d{3}$/.test(err.message)?' ('+err.message+')':'')+
+      if(fresh())put('health','HTTP 상태 미확인'+(/^HTTP \d{3}$/.test(err.message)?' ('+err.message+')':'')+
         ' · URL, 서버 상태 또는 교차 출처 읽기 허용 여부를 확인하세요. WebSocket은 별도로 측정합니다.');
-    }finally{a.healthDone=true}
+    }finally{if(fresh())a.healthDone=true}
   }
   function telemetry(a,m){
     if(!m.recent||!m.total||!m.traffic||!Number.isFinite(m.total.raceMs))return;
@@ -109,7 +135,7 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
     const key=el('access').value;
     if(key&&u.protocol!=='wss:'){put('state','접속 키는 암호화된 WSS에만 보냅니다. 로컬 모드라면 키를 비워 두세요.');return;}
     const a={sockets:[],pending:new Map(),rtts:[],sent:0,start:performance.now(),abort:new AbortController(),roomMeasured:false};
-    active=a;setBusy(true);const retry=lastAttempt===u.href;lastAttempt=u.href;
+    lastMode=room?'quick':'ping';window.pairUi.clear();el('manual-copy').hidden=true;put('copy-note','');active=a;setBusy(true);const retry=lastAttempt===u.href;lastAttempt=u.href;
     event(retry?'같은 서버 수동 재연결 시작':'새 연결 시작');put('state','연결 중… 준비가 늦으면 최대 90초까지 기다립니다.');
     put('results','왕복 응답 대기 중');put('health','HTTP /healthz 확인 중');put('room',room?'임시 방과 두 시험 참가자 준비 중':'연결 확인은 방을 생성하지 않습니다.');
     health(a,u);
@@ -122,10 +148,10 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
       let started=false;
       const begin=()=>{
         if(active!==a||started)return;started=true;
-        if(second){send({type:'join',code});return;}
+        if(second){send({type:'join',code,diagnostic:true});return;}
         event('WebSocket 연결 성공');put('state','연결 성공 · 열기 '+fmt(performance.now()-a.start)+' ms');
         deadline(room?24000:10000,'측정 응답 시간이 초과되었습니다. 현재까지의 결과만 표시합니다.');
-        if(room)send({type:'create',aiCount:6});
+        if(room){a.creating=true;send({type:'create',aiCount:6,diagnostic:true})}
         const ping=()=>{
           if(active!==a||a.sent>=12||s.readyState!==WebSocket.OPEN){clearInterval(a.ticker);return;}
           const id=++a.sent;a.pending.set(id,performance.now());send({type:'ping',id});
@@ -146,27 +172,42 @@ label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;backgrou
           a.rtts.push(performance.now()-a.pending.get(m.id));a.pending.delete(m.id);put('results',rtt(a));
           if(!room&&a.rtts.length===12)finish(a,'왕복 측정 완료 · 연결을 닫았습니다.');
         }else if(room){
+          if(m.type==='diagnosticEnded'&&m.runId===a.runId)return finish(a,a.ending||'시험실 정상 종료');
           if(m.type==='error')return finish(a,m.reason==='room-limit'?'시험 방이 가득 찼습니다. 나중에 수동 재시도하세요.':'시험실 요청이 거절되었습니다. 서버 버전과 시험 조건을 확인하세요.');
           if(m.type==='welcome'&&!a.welcomed?.has(s)){
-            (a.welcomed??=new Set()).add(s);send({type:'ready'});
+            if(!m.diagnostic)return finish(a,'시험방 표식을 지원하는 최신 서버가 필요합니다.');
+            (a.welcomed??=new Set()).add(s);if(!second){a.runId=m.runId;if(a.cancelPending)return endQuick(a,a.cancelPending)}send({type:'ready'});
             if(!second)open(true,m.code);
           }else if(m.type==='stage'&&m.stage==='START_PICK'&&!m.locked){send({type:'pick',seq:m.seq,slot:0,revision:m.revision})}
           else if(!second&&m.type==='telemetry')telemetry(a,m);
           else if(!second&&m.type==='snapshot'&&m.phase==='RACING'&&m.tick>0&&!a.roomEnd){
             put('state','임시 시험실 주행 중 · 서버가 보낸 계측을 기다립니다.');
-            a.roomEnd=setTimeout(()=>finish(a,a.roomMeasured?'시험실 측정 완료 · 두 연결을 닫았습니다.':'물리 스냅샷 수신 · 서버 계측은 받지 못했습니다.'),6000);
+            a.roomEnd=setTimeout(()=>endQuick(a,a.roomMeasured?'시험실 측정 완료 · 시험방 정상 종료.':'물리 스냅샷 수신 · 서버 계측은 받지 못했습니다.'),6000);
           }else if(m.type==='abandoned'||m.type==='expired')finish(a,'시험실이 종료되었습니다. 필요하면 새 측정을 시작하세요.');
         }
       });
       s.addEventListener('error',()=>{if(active===a)put('state','WebSocket 오류 · 주소, TLS 및 정상 네트워크 접근을 확인하세요.')});
-      s.addEventListener('close',ev=>{if(active===a)finish(a,'연결 끊김 (코드 '+ev.code+') · 자동 재시도하지 않습니다. 같은 주소로 다시 측정할 수 있습니다.')});
+      s.addEventListener('close',ev=>{if(active===a&&!(second&&a.ending)){a.drops=(a.drops||0)+1;finish(a,'연결 끊김 (코드 '+ev.code+') · 자동 재시도하지 않습니다. 같은 주소로 다시 측정할 수 있습니다.')}});
     }
     open(false);
   }
   el('form').addEventListener('submit',ev=>{ev.preventDefault();start(false)});
   el('room-test').addEventListener('click',()=>start(true));
-  el('stop').addEventListener('click',()=>{if(active)finish(active,'사용자가 측정을 중단했습니다.')});
-  function suspend(){if(active)finish(active,'페이지 이탈 또는 백그라운드로 측정을 중단했습니다. 복귀 후 직접 다시 시작하세요.')}
+  el('stop').addEventListener('click',()=>{if(active?.pair)window.pairUi.suspend();else if(active)endQuick(active,'사용자가 측정을 중단했습니다.')});
+  function suspend(){if(active?.pair)return window.pairUi.suspend();if(active)finish(active,'페이지 이탈 또는 백그라운드로 측정을 중단했습니다. 복귀 후 직접 다시 시작하세요.')}
+  window.pairUi=window.createPairProbe({el,put,endpoint,health,telemetry,net,stats,event,
+    isBusy:()=>!!active,claim(a,mode){if(active)return false;active=a;lastMode=mode;setBusy(true);el('manual-copy').hidden=true;put('copy-note','');return true},
+    release(a){if(active===a){active=null;setBusy(false)}}
+  });
+  el('retest').onclick=()=>{if(active)return;if(lastMode==='host')el('pair-create').click();
+    else if(lastMode==='guest'){el('pair-code').value='';el('pair-code').focus();put('pair-label','새 방 코드를 입력하고 코드로 참가를 누르세요.')}
+    else if(lastMode)start(lastMode==='quick')};
+  el('copy-report').onclick=async()=>{
+    const report=['AUGMENT GP / O0 · '+new Date().toISOString(),...['state','results','room','pair-race','pair-peers'].map(id=>el(id).textContent).filter(Boolean)].join('\n');
+    el('manual-copy').hidden=true;
+    try{await navigator.clipboard.writeText(report);put('copy-note','시험 결과를 복사했습니다.')}
+    catch{const box=el('manual-copy');box.hidden=false;box.value=report;box.select();put('copy-note','선택된 결과를 직접 복사하세요.')}
+  };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});window.addEventListener('pagehide',suspend);
 })();
 </script></body></html>

@@ -48,10 +48,15 @@ export function createO0TransportConfig({port=0,bindHost=loopback,publicOrigin='
   });
 }
 export function readO0Env(env=process.env){
+  // Only the optional address discovery uses Render metadata. The trusted
+  // origin and admission policy still go through the same portable validator.
+  const bindHost=env.O0_BIND_HOST??loopback;
+  const discoveredOrigin=bindHost==='0.0.0.0'&&env.RENDER_SERVICE_TYPE==='web'
+    ? env.RENDER_EXTERNAL_URL??'' : '';
   const settings={
     port:env.PORT??env.O0_PORT??'8787',
-    bindHost:env.O0_BIND_HOST??loopback,
-    publicOrigin:env.O0_PUBLIC_ORIGIN??'',
+    bindHost,
+    publicOrigin:env.O0_PUBLIC_ORIGIN??discoveredOrigin,
     allowedOrigins:env.O0_ALLOWED_ORIGINS?.split(',').map(s=>s.trim()).filter(Boolean)??[],
     accessToken:env.O0_ACCESS_TOKEN??'',
   };

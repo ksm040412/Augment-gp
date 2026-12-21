@@ -9,7 +9,7 @@ import { createO0TransportConfig, O0_PROTOCOL, readO0Env } from './config.mjs';
 import { createRaceTelemetry } from './telemetry.mjs';
 
 const DT=1000/60, MAX_ROOMS=4, MAX_CLIENTS=12, TTL=30*60_000;
-const TRAFFIC_EXCLUDED=new Set(['telemetry','welcome','authorized']);
+const TRAFFIC_EXCLUDED=new Set(['telemetry','welcome','authorized','diagnosticStatus','diagnosticEnded']);
 const ACTIVE_PHASES=new Set(['PICK','RESUME','RACING']);
 const isActive=r=>r.terminalAt===null;
 
@@ -19,7 +19,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
   const external=config.mode==='external';
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||![0,6].includes(aiCount)||
      !Number.isFinite(pickMs)||pickMs<=0||!Number.isFinite(resumeMs)||resumeMs<0)throw Error('invalid operator options');
-  const rooms=new Map(),telemetry=new WeakMap();
+  const rooms=new Map(),telemetry=new WeakMap(),sockets=new WeakMap();
   let boundPort=0;
   function observe(room,at=now()){
     const t=telemetry.get(room);
@@ -37,9 +37,10 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
       res.writeHead(200,{'content-type':'application/json; charset=utf-8'});
       return res.end(JSON.stringify({status:'ok',mode:config.mode,protocol:O0_PROTOCOL}));
     }
-    if(req.url==='/probe'){
-      try{const body=await readFile(new URL('./probe.html',import.meta.url));
-        res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(body);
+    if(req.url==='/probe'||req.url==='/pair-probe.js'){
+      const script=req.url==='/pair-probe.js';
+      try{const body=await readFile(new URL(script?'./pair-probe.js':'./probe.html',import.meta.url));
+        res.writeHead(200,{'content-type':(script?'application/javascript':'text/html')+'; charset=utf-8'});return res.end(body);
       }catch{res.writeHead(404);return res.end('probe not installed');}
     }
     res.writeHead(404);res.end();
@@ -66,6 +67,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
       socket.send(json);
       if(room&&seat&&!TRAFFIC_EXCLUDED.has(msg.type))telemetry.get(room)?.traffic('out',Buffer.byteLength(json));
     };
+    sockets.set(send,socket);
     const reject=reason=>send({type:'error',reason});
     socket.on('pong',()=>{alive=true;});
     const heartbeat=setInterval(()=>{
@@ -88,7 +90,9 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
         authorized=true;clearTimeout(authLimit);return send({type:'authorized'});
       }
       if(!authorized){reject('authorization-required');return socket.close(1008,'authorization required');}
-      if(room&&seat&&m.type!=='telemetry')telemetry.get(room)?.traffic('in',data.length);
+      // A message already queued on an ended socket cannot touch a new run.
+      if(seat&&rooms.get(room.code)!==room)return;
+      if(room&&seat&&!['telemetry','endDiagnostic','diagnosticNetwork'].includes(m.type))telemetry.get(room)?.traffic('in',data.length);
       if(m.type==='telemetry'){
         if(!seat)return reject('not-joined');
         return send(observe(room,t).sample(t));
@@ -97,28 +101,60 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
         if(!(Number.isSafeInteger(m.id)||(typeof m.id==='string'&&m.id.length<=64)))return reject('invalid-id');
         return send({type:'pong',id:m.id,serverNow:t});
       }
+      if(m.type==='endDiagnostic'){
+        if(!seat||!room.diagnostic||seat!==room.seats[0]||m.runId!==room.runId)return reject('cannot-end-diagnostic');
+        // Revoke lookup BEFORE ack: a new create is accepted as soon as the host sees the ack.
+        rooms.delete(room.code);
+        room.phase='DIAGNOSTIC_ENDED';room.deadline=null;room.terminalAt=t;
+        room.broadcast({type:'diagnosticEnded',runId:room.runId});
+        for(const participant of room.seats){
+          const peer=sockets.get(participant.send);
+          participant.send=null; // orderly close is not an unexpected disconnect
+          if(peer?.readyState===WebSocket.OPEN)peer.close(1000,'diagnostic complete');
+        }
+        telemetry.delete(room);
+        return;
+      }
+      if(m.type==='diagnosticNetwork'){
+        if(!seat||!room.diagnostic)return reject('not-diagnostic');
+        // Device-reported RTT only; whitelist numeric fields and never route arbitrary client payloads.
+        const n=m.network;
+        const ms=v=>Number.isFinite(v)&&v>=0&&v<=600000;
+        if(!n||!Number.isSafeInteger(n.samples)||n.samples<1||n.samples>1e7||
+          !Number.isSafeInteger(n.disconnects)||n.disconnects<0||n.disconnects>1e7||
+          !['mean','median','p95','max'].every(key=>ms(n[key]))||!(ms(n.jitter)||(n.samples===1&&n.jitter===null)))
+          return reject('invalid-diagnostic-network');
+        seat.network={samples:n.samples,mean:n.mean,median:n.median,p95:n.p95,max:n.max,jitter:n.jitter,disconnects:n.disconnects};
+        // Coalesce replies into the periodic diagnosticStatus broadcast instead of echoing each ping.
+        return;
+      }
       if(!seat){
         if(m.type==='create'){
           if(rooms.size>=MAX_ROOMS||(external&&[...rooms.values()].some(isActive)))return reject('room-limit');
+          if(m.diagnostic!==undefined&&typeof m.diagnostic!=='boolean')return reject('invalid-diagnostic');
           const count=m.aiCount??aiCount;
           if(![0,6].includes(count))return reject('ai-count');
           let code;do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
-          room=new O0Room(code,{seed,aiCount:count,pickMs,resumeMs,now});
+          room=new O0Room(code,{seed,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
           telemetry.set(room,createRaceTelemetry({runId:room.runId,now}));
           observe(room,t);
           rooms.set(code,room);seat=room.add(send);
         }else if(m.type==='join'||m.type==='resume'){
           if(typeof m.code!=='string'||m.code.length!==8)return reject('invalid-room');
-          room=rooms.get(m.code);if(!room)return reject('invalid-room');
+          const target=rooms.get(m.code);if(!target)return reject('invalid-room');
+          // A diagnostic UI must not consume the second seat of a real test race on a pasted wrong code.
+          if(m.diagnostic===true&&!target.diagnostic)return reject('not-diagnostic');
+          room=target;
           if(m.type==='resume'&&typeof m.token!=='string')return reject('invalid-seat');
           seat=m.type==='join'?room.add(send):room.reconnect(m.token,send);
           if(!seat){room=null;return reject('invalid-seat');}
         }else return reject('not-joined');
-        room.synchronize(seat);
+        room.synchronize(seat);room.diagnosticStatus();
         send(observe(room,t).sample(t));
       }else{
         observe(room,t);
         const failure=room.handle(seat,m);observe(room,t);if(failure)reject(failure);
+        else if(m.type==='ready'||m.type==='pick')room.diagnosticStatus();
       }
     };
     // A malformed internal transaction must not crash unrelated rooms or authorize points.
@@ -128,7 +164,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
     socket.on('error',()=>socket.terminate());
     socket.on('close',()=>{
       clearTimeout(authLimit);clearInterval(heartbeat);
-      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now());room.detach(seat);}
+      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now());room.detach(seat);room.diagnosticStatus();}
     });
   });
   const clocks=new WeakMap();
@@ -148,7 +184,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
       const metrics=observe(r,t);
       if(t-c.lastTelemetry>=1000){
         c.lastTelemetry=t;
-        if(r.seats.some(s=>s.send))r.broadcast(metrics.sample(t));
+        if(r.seats.some(s=>s.send)){r.broadcast(metrics.sample(t));r.diagnosticStatus();}
       }
       c.last=t;
     }

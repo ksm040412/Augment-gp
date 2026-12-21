@@ -27,9 +27,9 @@ const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
 const rounded = value=>Math.round(value*1000)/1000;
 
 export class O0Room {
-  constructor(code,{seed=1,aiCount=0,pickMs=20000,resumeMs=3000,now=()=>performance.now()}={}){
+  constructor(code,{seed=1,aiCount=0,diagnostic=false,pickMs=20000,resumeMs=3000,now=()=>performance.now()}={}){
     if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
-    this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
+    this.diagnostic=diagnostic===true; this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.phase='LOBBY'; this.seq=0;
     this.seats=[]; this.deadline=null; this.result=null; this.terminalAt=null;
     this.decisions=new Map(); this.receipts=[]; this.counters={snapshots:0,steps:0,results:0};
@@ -59,13 +59,16 @@ export class O0Room {
   add(send){
     if(this.phase!=='LOBBY'||this.seats.length===2)return null;
     const carId=this.order[this.seats.length], human=createHumanDriver(carId);
-    setDriver(this.race,carId,human,{log:false});
+    // The disposable probe has no steering UI. Its two participants own choices,
+    // not driving input; use the same stock driver before and after reconnect.
+    if(!this.diagnostic)setDriver(this.race,carId,human,{log:false});
     const seat={id:randomUUID(),token:randomBytes(32).toString('base64url'),carId,human,
       send,ready:false,inputSeq:-1,op:-1,away:null};
     this.seats.push(seat);return seat;
   }
   synchronize(seat){
     seat.send({type:'welcome',code:this.code,token:seat.token,participantId:seat.id,carId:seat.carId,
+      ...(this.diagnostic?{diagnostic:true,host:seat===this.seats[0]}:{}),
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
     seat.send(this.snapshot());
     if(this.phase==='PICK')this.sendOffer(seat);
@@ -74,7 +77,7 @@ export class O0Room {
   }
   detach(seat){
     seat.send=null;seat.away=this.now();seat.ready=false;
-    this.race.launchReaction.clear(seat.carId);
+    if(!this.diagnostic)this.race.launchReaction.clear(seat.carId);
     setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
   }
   reconnect(token,send){
@@ -82,12 +85,20 @@ export class O0Room {
     const seat=this.seats.find(s=>s.token===token&&!s.send);
     if(!seat||this.phase==='ABANDONED'||(this.phase!=='FINISHED'&&this.now()-seat.away>=15000))return null;
     seat.away=null;seat.send=send;seat.human.setInput(zero);
-    setDriver(this.race,seat.carId,seat.human,{log:false});return seat;
+    if(!this.diagnostic)setDriver(this.race,seat.carId,seat.human,{log:false});
+    return seat;
   }
   abandon(reason='internal-room-error',now=this.now()){
     if(this.phase==='ABANDONED'||this.phase==='FINISHED')return;
     this.phase='ABANDONED';this.terminalAt=now;this.deadline=null;
     this.broadcast({type:'abandoned',reason});
+  }
+  diagnosticStatus(){
+    if(!this.diagnostic)return;
+    // Never include candidate IDs, private choices, recovery tokens or device identifiers.
+    this.broadcast({type:'diagnosticStatus',runId:this.runId,phase:this.phase,tick:this.race.tick,seq:this.seq,
+      seats:this.seats.map(s=>({carId:s.carId,connected:!!s.send,ready:s.ready,
+        selected:this.phase==='PICK'&&this.decisions.has(s.carId),network:s.network??null}))});
   }
   broadcast(msg){for(const s of this.seats)s.send?.(msg);}
   // Private, authoritative replacement for the recipient's whole selection view.
@@ -171,6 +182,7 @@ export class O0Room {
       return;
     }
     if(m.type==='input'){
+      if(this.diagnostic)return 'diagnostic-autodrive';
       if(!['RACING','RESUME'].includes(this.phase)||!integer(m.seq)||m.seq<=s.inputSeq||
         !fraction(m.steer,-1)||!fraction(m.throttle,0)||!fraction(m.brake,0))return 'invalid-input';
       s.inputSeq=m.seq;
