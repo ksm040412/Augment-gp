@@ -30,7 +30,7 @@ async function gatedProxy(upstream){
   });
   const w=new WebSocketServer({server:h});const connections=new Set();
   let holding=false,armed=false,queued=[];
-  const health={opens:0,closes:0,tick:null,lastFrameAt:null,errors:0};
+  const health={opens:0,closes:0,tick:null,lastFrameAt:null,errors:0,holdOverflow:false};
   function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:false});}
   w.on('connection',back=>{
     health.opens++;
@@ -43,7 +43,11 @@ async function gatedProxy(upstream){
     front.on('open',()=>{for(const data of pending)deliver(front,data)});
     front.on('message',data=>{
       const m=JSON.parse(data);if(m.type==='snapshot'){health.tick=m.tick;health.lastFrameAt=performance.now();}
-      if(holding){if(queued.length>=160)throw Error('test downlink hold exceeded safety bound');queued.push([back,data]);}
+      if(holding&&queued.length>=160){
+        // Do not throw in a ws callback and bypass diagnostics on stalled Chromium.
+        health.holdOverflow=true;holding=false;for(const [s,d] of queued)deliver(s,d);queued=[];
+      }
+      if(holding)queued.push([back,data]);
       else deliver(back,data);
     });
     back.on('error',()=>{health.errors++;front.terminate()});front.on('error',()=>{health.errors++;back.terminate()});
@@ -51,7 +55,7 @@ async function gatedProxy(upstream){
     front.on('close',()=>{connections.delete(front);if(back.readyState<=1)back.close()});
   });
   h.listen(0,'127.0.0.1');await once(h,'listening');
-  return {url:'http://127.0.0.1:'+h.address().port,health,arm(){armed=true},
+  return {url:'http://127.0.0.1:'+h.address().port,health,queuedCount(){return queued.length},arm(){armed=true},
     release(){holding=false;armed=false;const n=queued.length;for(const [s,d] of queued)deliver(s,d);queued=[];return n;},
     drop(){for(const p of connections)p.terminate();},
     async close(){for(const p of connections)p.terminate();await new Promise(r=>w.close(r));h.closeAllConnections();await new Promise(r=>h.close(r));}};
@@ -70,6 +74,9 @@ async function recordFrames(cdp,where){
 
 const server=await startO0Server({seed:73}),proxy=await gatedProxy(server.url),guestProxy=await gatedProxy(server.url),browsers=[],devices=[],errors=[],logs=[],marks={};
 const note=msg=>{logs.push(msg);console.log('O1 '+msg)};
+const renderSample=s=>({frames:s.view.frames,at:s.lastFrameAt,tick:s.tick});
+const softwareRun=(a,b)=>{const ms=b.at-a.at;return {frames:b.frames-a.frames,ms:Math.round(ms),
+  renderedHz:ms>0?+((b.frames-a.frames)*1000/ms).toFixed(2):null,receivedTickDelta:b.tick-a.tick};};
 try{
  for(const [i,viewport] of [{width:844,height:390},{width:667,height:320}].entries()){
   const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});browsers.push(browser);
@@ -105,19 +112,37 @@ try{
  assert.equal((await state(a)).owned.length,1);assert.equal((await state(b)).owned.length,1);
  await until(async()=>!!(await state(a))?.frame?.self&&!!(await state(b))?.frame?.self,'actual render loop initialized',45000);
  for(const p of [a,b])assert.equal(await p.locator('#o1-stage').getAttribute('data-rendered'),'ag07');
+ const renderStart=await Promise.all([a,b].map(async p=>renderSample(await state(p))));
  note('GO observed on both; live AG07 stages rendered');
  // Buffer only host downlink, never its inputs. The car must move in the displayed
  // predicted frame while its last authoritative pose is still exactly the grid pose.
  await until(async()=>{const x=await state(a);return x.authority?.go&&x.frame?.self&&!x.frame.self.launched},'client processed original GO before pressing gas');
+ // Install an in-page observer BEFORE keyboard dispatch. A slow compositor
+ // can delay the CDP command response past the first qualifying rendered frame.
+ await a.evaluate(({x,y})=>{window.addEventListener('keydown',function onKey(e){
+   if(!e.isTrusted||e.code!=='ArrowUp')return;
+   window.removeEventListener('keydown',onKey,true);
+   const start=performance.now(),observe=()=>{
+     const s=window.__agpO1.snapshot(),p=s.frame?.self,ref=s.authority?.cars.find(c=>c.id===s.carId);
+     if(!ref||!p||performance.now()-start>4400)return;
+     const moved=Math.hypot(p.x-x,p.y-y);
+     if(s.input.throttle&&s.lastSeq>s.ack&&moved>.002&&Math.hypot(ref.x-x,ref.y-y)<.001){
+       window.__o1PredictedM=moved;return;
+     }
+     requestAnimationFrame(observe);
+   };requestAnimationFrame(observe);
+ },true)}, {x:h0.x,y:h0.y});
  proxy.arm();
- await a.keyboard.down('ArrowUp');let predicted;
  try{
-   predicted=await until(async()=>{const s=await state(a);
-     return s?.frame?.self&&dist(s.frame.self,h0)>.002&&dist(car(host.wire.snap,wa.carId),h0)<.001?s:null;},'local render prediction before downstream acknowledgement',2200);
+   await a.keyboard.down('ArrowUp');
+   // This is a bounded diagnostic hold, NOT an input latency or FPS pass threshold.
+   const m=await until(()=>a.evaluate(()=>window.__o1PredictedM),'rendered prediction before authoritative input ACK',4500);
+   marks.predictedBeforeAuthorityM=+m.toFixed(4);
+   await until(()=>proxy.queuedCount()>0,'one real authority frame held by test relay',1000);
  }finally{marks.heldDownlinkMessages=proxy.release()}
+ assert.equal(proxy.health.holdOverflow,false,'rendered prediction did not arrive within the bounded relay hold');
  assert.ok(marks.heldDownlinkMessages>0);
  note('prediction observed before any authoritative movement');
- marks.predictedBeforeAuthorityM=Number(dist(predicted.frame.self,h0).toFixed(4));
  await until(()=>car(host.wire.snap,wa.carId)?.speed>3,'host accelerates');
  assert.ok(dist(car(host.wire.snap,wb.carId),g0)<.02,'other seat remains parked without input');
  await a.keyboard.down('ArrowRight');
@@ -191,6 +216,7 @@ try{
  assert.deepEqual(host.wire.rows.get(common).cars.map(x=>[x.id,x.x,x.y,x.heading]),guest.wire.rows.get(common).cars.map(x=>[x.id,x.x,x.y,x.heading]));
  const sA=await state(a),sB=await state(b);assert.equal(sA.frame.self.id,wa.carId);assert.equal(sB.frame.self.id,wb.carId);
  assert.ok(sA.frame.others.some(c=>c.id===wb.carId));assert.ok(sB.frame.others.some(c=>c.id===wa.carId));
+ marks.softwareRender=[sA,sB].map((s,i)=>softwareRun(renderStart[i],renderSample(s)));
  const touches=await b.evaluate(()=>window.__o1Trusted);assert.ok(touches.some(e=>e.pointerType==='touch'&&e.control==='left'));assert.ok(touches.some(e=>e.control==='brake'));
  assert.ok(await a.evaluate(()=>window.__o1Trusted.some(e=>e.key==='ArrowUp')));
  marks.sameTick=common;marks.hostAdvanceM=+dist(car(host.wire.snap,wa.carId),h0).toFixed(2);marks.guestAdvanceM=+dist(car(guest.wire.snap,wb.carId),g0).toFixed(2);
@@ -231,12 +257,12 @@ try{
      new Promise(r=>{timer=setTimeout(()=>r(null),1200)})]);}finally{clearTimeout(timer)}};
    const before=mark(),ui1=await sample();await sleep(500);const ui=await sample(),after=mark();
    const live=after.tick!==null&&after.tick>before.tick&&after.at-after.lastFrameAt<750;
-   const diagnostics=after.opens===after.closes?'disconnected':
+   const diagnostics=!after.opens?'not connected':after.opens===after.closes?'disconnected':
      live&&(!ui||ui.view?.frames===ui1?.view?.frames)?'authority advancing / UI frames stalled or unresponsive':
      live?'authority advancing / check client or assertion':'no observed tick progress / inspect phase and transport';
    console.error(JSON.stringify({diagnostics,phase:d.wire.snap?.phase,relayTicks:[before.tick,after.tick],
      receivedTicks:[before.browserTick,after.browserTick],relayOpens:after.opens,relayCloses:after.closes,
-     relayErrors:after.errors,frames:[ui1?.view?.frames??null,ui?.view?.frames??null],connected:ui?.connected,
+     relayErrors:after.errors,holdOverflow:after.holdOverflow,frames:[ui1?.view?.frames??null,ui?.view?.frames??null],connected:ui?.connected,
      rendered:!!ui?.frame?.self,inputSeq:ui?.lastSeq,lastAck:ui?.ack,errors}));
  }));
  throw error;
