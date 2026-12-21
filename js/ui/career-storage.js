@@ -1,0 +1,231 @@
+// Career persists compact official settlement receipts, not XP counters or replays.
+// The season outbox is the authority for admission. Never infer results by scanning old saves.
+import {
+  CAREER_VERSION, DEFAULT_CAREER_NICKNAME, careerEvent, careerRaceId,
+  careerNickname, validateCareerHistory,
+} from '../sim/career.js';
+
+export const CAREER_INITIAL_EPOCH = 'initial-v1';
+export const CAREER_KEY = 'augment-gp.career.v1';
+export const PREVIEW_CAREER_KEY = 'augment-gp.preview.career.v1';
+const official = {scope:'official',key:CAREER_KEY,prefix:'AGPC1.'};
+const preview = {scope:'preview',key:PREVIEW_CAREER_KEY,prefix:'AGPC1P.'};
+const MAX_CHARS = 4 * 1024 * 1024; // before parsing an import, never silently evict old results
+const pending = new WeakMap();
+const messages = {
+  unavailable:'커리어 저장소를 읽지 못했습니다. 기존 기록을 변경하지 않았습니다.',
+  corrupt:'손상되었거나 호환되지 않는 커리어 기록입니다. 기존 기록을 유지합니다.',
+  conflict:'다른 화면에서 커리어가 변경됐습니다. 최신 기록을 열고 다시 시도하세요.',
+  invalid:'유효한 커리어 정산 또는 입력이 아닙니다.',
+  'invalid-code':'올바른 커리어 백업 코드가 아닙니다. 시즌 코드와는 별개입니다.',
+  scope:'시험판과 공식 커리어 백업은 서로 가져올 수 없습니다.',
+  unconfirmed:'확인을 마친 뒤 다시 시도하세요.',
+  'write-failed':'커리어를 저장하지 못했습니다. 저장 공간과 권한을 확인하세요. 기존 기록은 유지합니다.',
+  'no-lock':'다른 탭의 기록을 보호하기 위해 이 환경에서는 커리어를 기록하지 않습니다. HTTPS 최신 브라우저에서 다시 시도하세요.',
+};
+const fail = (code, raw = null) => ({ok:false,code,error:messages[code],data:null,raw});
+const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const validEpoch = v => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(v);
+function policy() {
+  const host = globalThis.location?.hostname || '';
+  return (host === 'chatgpt.site' || host.endsWith('.chatgpt.site')) ? preview : official;
+}
+function local() { try { return globalThis.localStorage; } catch { return null; } }
+function fresh(epoch = CAREER_INITIAL_EPOCH) {
+  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[]};
+}
+function parseLedger(raw) {
+  if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
+  const x = JSON.parse(raw);
+  if(!x || x.version !== CAREER_VERSION || !validEpoch(x.epoch) || !Array.isArray(x.events)) throw Error('format');
+  const nickname = careerNickname(x.nickname);
+  if(typeof x.nickname !== 'string' || nickname !== x.nickname) throw Error('nickname');
+  const events = x.events.map(careerEvent);
+  if(new Set(events.map(careerRaceId)).size !== events.length) throw Error('duplicate');
+  validateCareerHistory(events);
+  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events};
+}
+function read(store, p) {
+  let raw;
+  try {
+    if(!store) return fail('unavailable');
+    raw = store.getItem(p.key);
+  } catch { return fail('unavailable'); }
+  try {
+    return {ok:true,code:null,error:null,scope:p.scope,raw,data:raw === null ? fresh() : parseLedger(raw)};
+  } catch { return fail('corrupt', raw); }
+}
+export function readCareer(storage = local()) { return read(storage,policy()); }
+
+// No Web Lock: browser reads/exports still work. Do NOT pretend localStorage has a cross-tab
+// compare-and-swap. Leave the season outbox pending. Explicit test-memory stores use a single
+// synchronous JS transaction; they do not claim to synchronize real tabs.
+async function writeLocked(options, fn) {
+  const p = policy(), store = options.storage === undefined ? local() : options.storage;
+  const transact = () => {
+    const old = read(store,p);
+    if(!old.ok) return old;
+    const write = (data,meta = {}) => {
+      let raw;
+      try { raw = JSON.stringify(data); if(raw.length > MAX_CHARS) return fail('write-failed',old.raw); }
+      catch { return fail('invalid',old.raw); }
+      try { if(store.getItem(p.key) !== old.raw) return fail('conflict',old.raw); }
+      catch { return fail('unavailable',old.raw); }
+      try { store.setItem(p.key,raw); } catch { return fail('write-failed',old.raw); }
+      return {ok:true,code:null,error:null,scope:p.scope,raw,data,...meta};
+    };
+    return fn(old,write,p);
+  };
+  try {
+    if(globalThis.navigator?.locks?.request) return await globalThis.navigator.locks.request(p.key,transact);
+    if(typeof window === 'undefined' && options.storage) return transact();
+    return fail('no-lock');
+  } catch { return fail('unavailable'); }
+}
+
+// Append in receipt order across runs. If an older backup fills a missing round, put
+// it before the next known round of that same run, not after that run's season final.
+function addInRoundOrder(existing, added) {
+  const byRun = new Map();
+  for(const event of added) {
+    if(!byRun.has(event.runId)) byRun.set(event.runId,[]);
+    byRun.get(event.runId).push(event);
+  }
+  for(const list of byRun.values()) list.sort((a,b)=>a.round-b.round);
+  const out = [];
+  const take = (runId,limit) => {
+    const list = byRun.get(runId);
+    while(list?.length && list[0].round <= limit) out.push(list.shift());
+  };
+  for(const event of existing) { take(event.runId,event.round-1); out.push(event); }
+  for(const event of added) take(event.runId,event.round);
+  return out;
+}
+// Verify independent runs separately: a conflicting final must not block other runs.
+// Callers supply runs already known to conflict through a matching but divergent round.
+function compatibleAdditions(existing,candidates,forks) {
+  const groups=new Map();
+  for(const e of candidates) {
+    if(!groups.has(e.runId)) groups.set(e.runId,{base:[],incoming:[]});
+    groups.get(e.runId).incoming.push(e);
+  }
+  if(groups.size) for(const e of existing) groups.get(e.runId)?.base.push(e);
+  let incompatibleRuns=0;
+  for(const [id,group] of groups) if(!forks.has(id)) {
+    try { validateCareerHistory(addInRoundOrder(group.base,group.incoming)); }
+    catch { forks.add(id); incompatibleRuns++; }
+  }
+  const add=candidates.filter(e=>!forks.has(e.runId));
+  return {add,skipped:candidates.length-add.length,incompatibleRuns};
+}
+export async function mergeCareerReceipts(receipts, options = {}) {
+  if(!Array.isArray(receipts)) return fail('invalid');
+  return writeLocked(options,(old,write) => {
+    let duplicates=0,conflicts=0,stale=0;
+    const prior = new Map(old.data.events.map(e=>[careerRaceId(e),e]));
+    const known = new Map(prior), add=[], forked = new Set();
+    try {
+      for(const r of receipts) {
+        if(!r || !validEpoch(r.epoch)) throw Error('epoch');
+        const e = careerEvent(r.event); // a malformed receipt invalidates the batch before any write
+        if(r.epoch !== old.data.epoch) { stale++; continue; }
+        const k = careerRaceId(e), previous = known.get(k);
+        if(previous) {
+          duplicates++;
+          if(!equal(previous,e)) { conflicts++; if(prior.has(k)) forked.add(e.runId); }
+          continue;
+        }
+        known.set(k,e); add.push(e);
+      }
+      // A different valid branch may supply a new last round whose ten-race final does
+      // not describe the already awarded races. Never overwrite the originals, grant
+      // a contradictory trophy, or let that fork starve unrelated official settlements.
+      const {add:eligible,skipped}=compatibleAdditions(old.data.events,add,forked);
+      const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale};
+      if(!eligible.length) return {...old,...counts};
+      return write({...old.data,events:addInRoundOrder(old.data.events,eligible)},counts);
+    } catch { return fail('invalid',old.raw); }
+  });
+}
+export async function changeCareerNickname(value,options={}) {
+  let nickname; try { nickname=careerNickname(value); } catch { return fail('invalid'); }
+  return writeLocked(options,(old,write)=>{
+    if(Object.hasOwn(options,'expectedRaw') && options.expectedRaw !== old.raw) return fail('conflict',old.raw);
+    return old.data.nickname === nickname ? old : write({...old.data,nickname});
+  });
+}
+export function exportCareerCode(storage = local()) {
+  const p=policy(), state=read(storage,p);
+  if(!state.ok) throw new Error(state.error);
+  const bytes=new TextEncoder().encode(JSON.stringify(state.data));
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return p.prefix+btoa(binary);
+}
+function importLedger(code,p) {
+  if(typeof code !== 'string' || code.length > MAX_CHARS*6) return fail('invalid-code');
+  const text=code.trim();
+  if(text.startsWith((p===preview?official:preview).prefix)) return fail('scope');
+  if(!text.startsWith(p.prefix)) return fail('invalid-code');
+  try {
+    const binary=atob(text.slice(p.prefix.length)), bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+    return {ok:true,data:parseLedger(new TextDecoder('utf-8',{fatal:true}).decode(bytes))};
+  } catch { return fail('invalid-code'); }
+}
+function compareBackup(old,backup) {
+  const map=new Map(old.data.events.map(e=>[careerRaceId(e),e]));
+  const forks=new Set(); let duplicates=0,conflicts=0;
+  for(const e of backup.events) {
+    const localEvent=map.get(careerRaceId(e));
+    if(!localEvent) continue;
+    if(equal(localEvent,e)) duplicates++;
+    else { conflicts++; forks.add(e.runId); }
+  }
+  // Mixing two distinct branches of one season could fabricate an incompatible champion.
+  // First local settlement wins; unrelated runs can still be safely recovered.
+  const candidates=backup.events.filter(e=>!map.has(careerRaceId(e)));
+  const {add,skipped,incompatibleRuns}=compatibleAdditions(old.data.events,candidates,forks);
+  conflicts+=incompatibleRuns;
+  const relation=(conflicts || (add.length && duplicates<map.size))?'diverged':
+    add.length?'newer':duplicates===map.size?'same':'older';
+  const events=addInRoundOrder(old.data.events,add);
+  validateCareerHistory(events);
+  const unnamed=!old.data.events.length && old.data.nickname===DEFAULT_CAREER_NICKNAME;
+  const nickname=old.raw===null || unnamed ? backup.nickname : old.data.nickname;
+  return {data:{...old.data,events,nickname},summary:{
+    current:map.size,backup:backup.events.length,added:add.length,duplicates,conflicts,skipped,relation,
+    nickname:backup.nickname,retainedNickname:nickname,
+  }};
+}
+export function previewCareerImport(code, options={}) {
+  const p=policy(), store=options.storage===undefined?local():options.storage;
+  const old=read(store,p);
+  if(!old.ok) return old;
+  const backup=importLedger(code,p);
+  if(!backup.ok) return backup;
+  try {
+    const {data,summary}=compareBackup(old,backup.data);
+    const token=Object.freeze({});
+    pending.set(token,{expectedRaw:old.raw,scope:p.scope,store,data});
+    return {ok:true,token,summary};
+  } catch { return fail('invalid-code'); }
+}
+export async function commitCareerImport(token,options={}) {
+  if(options.confirmed!==true) return fail('unconfirmed');
+  const permit=pending.get(token);
+  if(!permit) return fail('unconfirmed');
+  return writeLocked(options,(old,write,p)=>{
+    if(!pending.has(token) || p.scope!==permit.scope || (options.storage===undefined?local():options.storage)!==permit.store ||
+        permit.expectedRaw!==old.raw) return fail('conflict',old.raw);
+    const result=equal(old.data,permit.data)?old:write(permit.data);
+    if(result.ok) pending.delete(token);
+    return result;
+  });
+}
+function newEpoch() {
+  return 'reset-'+(globalThis.crypto?.randomUUID?.() || (Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)));
+}
+export async function resetCareer(options={}) {
+  if(options.confirmed!==true || options.confirmText!=='커리어 초기화' || !Object.hasOwn(options,'expectedRaw')) return fail('unconfirmed');
+  return writeLocked(options,(old,write)=>options.expectedRaw!==old.raw?fail('conflict',old.raw):write(fresh(newEpoch())));
+}
