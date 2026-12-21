@@ -13,14 +13,14 @@ function walk(dir) {
 }
 // vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
 // 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
-const shipped = ['index.html', 'ag07.html', 'season.html', 'career.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const shipped = ['index.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
     // SVG namespace is an identifier for createElementNS, not a downloaded resource.
     let source = read(f);
-    if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector|ag07-damage-hud|championship|career-page)\.js$/.test(f)) {
+    if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector|ag07-damage-hud|championship|career-page|garage)\.js$/.test(f)) {
       source = source.replace(/const (?:SVG|NS)\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '');
     }
     if (f === 'css/ag06-hud.css' || f === 'css/ag07-race.css') {
