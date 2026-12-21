@@ -10,14 +10,20 @@ const spec = (freshGrip, freshBrake, wornGrip, wornBrake, wearPerLap) =>
   Object.freeze({ freshGrip, freshBrake, wornGrip, wornBrake, wearPerLap });
 const soft = spec(8, 4, -6, -3, 12);
 const medium = spec(3, 2, -2, -1, 10);
+const hard = spec(0, 0, -0.7, -0.4, 7);
+const balancedMedium = spec(3, 2, -3.5, -2, 10);
+const withWear = (s, wearPerLap) => Object.freeze({...s, wearPerLap});
 export const TIRE_PROFILES = Object.freeze({
   draft: Object.freeze({ soft, medium, hard: spec(-2, -1, -2.7, -1.4, 7) }),
   // Hard trades launch speed in corners for late consistency; no hidden engine bonus.
-  balanced: Object.freeze({ soft, medium: spec(3, 2, -3.5, -2, 10),
-    hard: spec(0, 0, -0.7, -0.4, 7) }),
+  // Profiles are immutable keys in replay setup. Never retune an existing key.
+  balanced: Object.freeze({ soft, medium: balancedMedium, hard }),
+  'wear-b': Object.freeze({ soft: withWear(soft, 11), medium: withWear(balancedMedium, 8.5), hard }),
+  'wear-c': Object.freeze({ soft: withWear(soft, 11.5), medium: withWear(balancedMedium, 9), hard }),
 });
+export const hasTireProfile = profile => typeof profile==='string'&&Object.hasOwn(TIRE_PROFILES,profile);
 export function tireSpec(compound, profile = 'balanced') {
-  if (!Object.hasOwn(TIRE_PROFILES, profile) || !isCompound(compound))
+  if (!hasTireProfile(profile) || !isCompound(compound))
     throw new RangeError('Unknown tire compound/profile');
   return TIRE_PROFILES[profile][compound];
 }
@@ -44,14 +50,14 @@ function chooseAi(race, id, seed, round, load) {
 }
 export function enableTires(race, { playerCompound, compound, profile = 'balanced', seasonSeed = race.seed, round = 1 } = {}) {
   const chosen = playerCompound ?? compound;
-  if (!isCompound(chosen) || (compound!==undefined && compound!==chosen) || !Object.hasOwn(TIRE_PROFILES,profile) ||
+  if (!isCompound(chosen) || (compound!==undefined && compound!==chosen) || !hasTireProfile(profile) ||
       !Number.isInteger(seasonSeed) || seasonSeed<0 || seasonSeed>0xffffffff || !Number.isInteger(round) || round<1 || round>10 ||
       race.tick!==0 || states.has(race)) throw new RangeError('Tires require one valid pre-start selection');
   const load = courseLoad(race.track), byId = Object.create(null);
   for (const car of race.cars) {
     const tire = car.isPlayer ? chosen : chooseAi(race,car.id,seasonSeed,round,load);
     const s = tireSpec(tire,profile);
-    byId[car.id] = { compound:tire, spec:s, wear:0, distanceM:0, loadDistanceM:0, lapLength:race.track.length,
+    byId[car.id] = { compound:tire, spec:s, wear:0, distanceM:0, loadDistanceM:0, lateralDistanceM:0, brakeDistanceM:0, lapLength:race.track.length,
       gripBp:s.freshGrip*100, brakeBp:s.freshBrake*100, params:null, paramsBase:null, lastGrip:null, lastBrake:null };
   }
   states.set(race, {profile, byId});
@@ -67,6 +73,8 @@ export function recordTireTravel(row, metres, lateralAccel, brakeAccel, base) {
   const brake = clamp01((brakeAccel/base.brakeDecel-.65)/.35);
   row.distanceM += metres;
   row.loadDistanceM += metres * (.35*lat*lat + .18*brake*brake);
+  row.lateralDistanceM += metres * (.35*lat*lat);
+  row.brakeDistanceM += metres * (.18*brake*brake);
   row.wear = Math.min(100, row.spec.wearPerLap * (row.distanceM+row.loadDistanceM)/row.lapLength);
   const w = row.wear/100, t = w*w*(3-2*w); // continuous endpoints; std. stat resolution 1 bp = .01%
   row.gripBp = Math.round(100*(row.spec.freshGrip + (row.spec.wornGrip-row.spec.freshGrip)*t));
@@ -85,7 +93,8 @@ export function tireView(race, carId) {
   const row = rowOf(race,carId);
   if (!row) return null;
   return {compound:row.compound,profile:states.get(race).profile,remaining:100-row.wear,wear:row.wear,
-    gripPct:row.gripBp/100,brakePct:row.brakeBp/100,distanceM:row.distanceM,loadDistanceM:row.loadDistanceM};
+    gripPct:row.gripBp/100,brakePct:row.brakeBp/100,distanceM:row.distanceM,loadDistanceM:row.loadDistanceM,
+    lateralDistanceM:row.lateralDistanceM,brakeDistanceM:row.brakeDistanceM};
 }
 // Replay digest / archive, not a mutable way to replace tires during a race.
 export function tireSnapshot(race) {

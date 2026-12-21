@@ -1,4 +1,6 @@
 // Real 60Hz journal replay, no imported poses, RNG or wear overwrites.
+import {pathToFileURL} from 'node:url';
+import {resolve,sep} from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRaceLoop} from '../js/sim/race-loop.js';
@@ -14,12 +16,13 @@ import {enableDamageRecovery,serializeRepair} from '../js/sim/damage-recovery.js
 import {enableSynergies} from '../js/sim/synergy-runtime.js';
 const track=courseTrack('harbor-ring');
 const trial={profile:'balanced',seasonSeed:86161,round:1};
-function build(tireTrial=trial,onCheckpoint){
- const d=createRaceLoop(track,{seed:1,selectionSeed:19,selectAugments:true,selectOpponentAugments:true,catalog30:true,
+const runtime={createRaceLoop,enableDamage,damageTrialOptions,enableDamageRecovery,enableSynergies};
+function build(tireTrial=trial,onCheckpoint,api=runtime){
+ const d=api.createRaceLoop(track,{seed:1,selectionSeed:19,selectAugments:true,selectOpponentAugments:true,catalog30:true,
    legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'},evolution:true,extendedEvolution:true,
-   enableSynergy:enableSynergies,startReaction:{seed:59,difficulty:'normal'},tireTrial});
- enableDamage(d.race,damageTrialOptions('guard'));
- enableDamageRecovery(d.race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}});
+   enableSynergy:api.enableSynergies,startReaction:{seed:59,difficulty:'normal'},tireTrial});
+ api.enableDamage(d.race,api.damageTrialOptions('guard'));
+ api.enableDamageRecovery(d.race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}});
  const cp=d.enableLapCheckpoints({onCheckpoint,onError(error){throw error;}});
  let now=0;
  return {d,cp,step(f){
@@ -63,9 +66,22 @@ test('staging journal allows augment then a single immutable set; its two bounda
  await assert.rejects(replay(build(),{...p,rows:p.rows.map(r=>r[0]==='t'?['t','medium']:r)}));
 });
 
-test('lap 2 after driving, then 600 identical inputs: all eight compound/wear states and the world match',async()=>{
+async function compareLap(profile,legacyPath=null){
+ const config={...trial,profile};
+ let source=runtime;
+ if(legacyPath){
+   const base=pathToFileURL(resolve(legacyPath)+sep);
+   source=Object.assign({},...await Promise.all(
+     ['race-loop','damage','damage-recovery','synergy-runtime','tires'].map(m=>import(new URL('js/sim/'+m+'.js',base)))));
+ }
+ const sameWorld=(newer,previous)=>{
+   assert.deepEqual(raceView(newer.d.race),raceView(previous.d.race));
+   assert.deepEqual(tireSnapshot(newer.d.race), (source.tireSnapshot??tireSnapshot)(previous.d.race));
+   assert.equal(newer.d.race.aiRng.state,previous.d.race.aiRng.state);
+ };
+
  let lap;
- const x=build(trial,(p,why)=>{if(p.lap===2&&why==='lap')lap=p;});const d=x.d;
+ const x=build(config,(p,why)=>{if(p.lap===2&&why==='lap')lap=p;},source);const d=x.d;
  equip(d);assert.equal(d.confirmTires('soft'),true);
  const pilot=createAiDriver(d.carId,track,{pace:1});
  function input(){
@@ -75,11 +91,20 @@ test('lap 2 after driving, then 600 identical inputs: all eight compound/wear st
  }
  while(!lap&&d.race.tick<9000)x.step(input());
  assert.ok(lap);
- assert.ok(tireView(d.race,d.carId).remaining<100);
- const y=build();await replay(y,lap);
+ assert.ok((source.tireView??tireView)(d.race,d.carId).remaining<100);
+ const y=build(config);await replay(y,lap);
  assert.deepEqual(y.cp.snapshot(),lap);
- assert.deepEqual(world(y),world(x));
+ sameWorld(y,x);
+ if(!legacyPath)assert.deepEqual(world(y),world(x));
  for(let n=0;n<600;n++){const f=input();x.step(f);y.step(f);}
- assert.deepEqual(world(y),world(x));
+ sameWorld(y,x);
+ if(!legacyPath)assert.deepEqual(world(y),world(x));
  assert.equal(y.d.confirmTires('hard'),false);
-});
+ for(const different of ['balanced','wear-b','wear-c'].filter(v=>v!==profile))
+   await assert.rejects(replay(build({...trial,profile:different}),lap));
+}
+for(const profile of ['balanced','wear-b','wear-c'])
+ test(profile+' lap 2 and 600 subsequent ticks: all eight compounds/wear and world match',()=>compareLap(profile));
+if(process.env.AGP_PREVIOUS_TIRE_SOURCE)
+ test('previous PR e987146 A replay restores byte-identical and stays identical for 600 more ticks',
+   ()=>compareLap('balanced',process.env.AGP_PREVIOUS_TIRE_SOURCE));

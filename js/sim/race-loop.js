@@ -9,6 +9,7 @@ import { createFixedClock, createFrameTimer } from './clock.js';
 import { createStartReaction,inputTick } from './start-reaction.js';
 import { makeLapCheckpointControl } from './lap-checkpoint.js?v=tires1';
 import { enableTires, isCompound } from './tires.js';
+import * as tireRuntime from './tires.js';
 import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
 import * as raceRuntime from './race.js?v=tires1';
@@ -29,7 +30,7 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 export const legendaryRetestLoopVersion=1;
-export const TIRE_TRIAL_LOOP_VERSION=1;
+export const TIRE_TRIAL_LOOP_VERSION=2;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
 export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, tireTrial = null } = {}) {
@@ -37,7 +38,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
   if((stage4||catalog30)&&(!selectAugments||!selectOpponentAugments||hz!==60))throw new RangeError('Stage 4 requires both selectors at 60Hz');
-  if(tireTrial!==null&&(raceRuntime.tireRaceReady?.()!==true||!catalog30||hz!==60||!['draft','balanced'].includes(tireTrial?.profile)||
+  if(tireTrial!==null&&(raceRuntime.tireRaceReady?.()!==true||!catalog30||hz!==60||tireRuntime.hasTireProfile?.(tireTrial?.profile)!==true||
     !Number.isSafeInteger(tireTrial.seasonSeed)||tireTrial.seasonSeed<0||tireTrial.seasonSeed>0xffffffff||
     !Number.isSafeInteger(tireTrial.round)||tireTrial.round<1||tireTrial.round>10))
     throw new RangeError('Unsupported tire trial setup');

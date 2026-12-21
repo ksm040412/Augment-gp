@@ -14,8 +14,8 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop, TIRE_TRIAL_LOOP_VERSION } from '../sim/race-loop.js?v=tires1';
-import { tireTrialOptions, tireTrialRequested } from './tire-trial-route.js';
+import { createRaceLoop, TIRE_TRIAL_LOOP_VERSION } from '../sim/race-loop.js?v=tires2';
+import { tireTrialOptions, tireTrialRequested } from './tire-trial-route.js?v=2';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
@@ -1059,7 +1059,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     tireTrial=tireTrialOptions(PARAMS,{eligible:RACE&&!!ag07Presentation&&catalog30Active&&!ag07Practice,
       admission:championship,seasonSeed:RACE_GRID?.seasonSeed,round:RACE_SETUP?.round});
-    if(tireTrialRequested(PARAMS)&&(!tireTrial||TIRE_TRIAL_LOOP_VERSION!==1)){
+    if(tireTrialRequested(PARAMS)&&(!tireTrial||TIRE_TRIAL_LOOP_VERSION!==2)){
       fail('tire-trial','타이어 시험을 열 수 없습니다.','AG07 타이어 시험장에서 새로 열어 주세요. 기존 시즌은 변경하지 않았습니다.','타이어를 끈 경기로 임의 전환하지 않았습니다.');
       return;
     }
@@ -1241,7 +1241,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       renderPreparation();
     }
     if(tireTrial){
-      const {mountTireUI}=await import('./ag07-tires.js');
+      const {mountTireUI}=await import('./ag07-tires.js?v=2');
       tireUi=await mountTireUI(root,{race:drive.race,playerId:drive.carId,profile:tireTrial.profile,
         onConfirm:compound=>drive.confirmTires(compound),afterConfirm:()=>{
           selectionBoundary?.transition();clearAll();drive.show();

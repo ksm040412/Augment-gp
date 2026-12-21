@@ -9,6 +9,6 @@ export function tireTrialOptions(params,{eligible=false,admission=null,seasonSee
   const season=params.has('season')||params.has('seasonRound');
   if(season&&admission?.tiresTrial!==true)return null;
   const profiles=params.getAll('tireProfile');
-  if(profiles.length>1||profiles.some(v=>!['draft','balanced'].includes(v))||season&&profiles.length)return null;
+  if(profiles.length>1||profiles.some(v=>!['draft','balanced','wear-b','wear-c'].includes(v))||season&&profiles.length)return null;
   return {profile:profiles[0]??'balanced',seasonSeed,round};
 }

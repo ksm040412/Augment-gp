@@ -139,3 +139,25 @@ test('real inputs at the same Harbor straight: hard turning / service braking vs
  assert.ok(rates[2]>rates[0]*1.1 && rates[3]>rates[1]);
  assert.ok(rates[3]/rates[0]<1.53);
 });
+
+test('A/B/C share all handling endpoints, and only B/C medium preserve unforced late-life headroom',()=>{
+  const types=['soft','medium','hard'];
+  const rates={balanced:[12,10,7],'wear-b':[11,8.5,7],'wear-c':[11.5,9,7]};
+  for(const [profile,rate] of Object.entries(rates))for(const [i,type] of types.entries()){
+    const {wearPerLap,...stats}=tireSpec(type,profile);
+    const {wearPerLap:_,...baseline}=tireSpec(type);
+    assert.deepEqual(stats,baseline);
+    assert.equal(wearPerLap,rate[i]);
+    const r=ride(type,{},track,{profile});
+    recordTireTravel(row(r),track.length*10,0,0,DEFAULT_CAR);
+    near(view(r).remaining,Math.max(0,100-10*rate[i]));
+    const observed=tireView(r,'car-0');
+    assert.equal(observed.lateralDistanceM,0);
+    assert.equal(observed.brakeDistanceM,0);
+    recordTireTravel(row(r),track.length*2,DEFAULT_CAR.grip,DEFAULT_CAR.brakeDecel,DEFAULT_CAR);
+    near(view(r).lateralDistanceM,track.length*.7);
+    near(view(r).brakeDistanceM,track.length*.36);
+    near(view(r).loadDistanceM,view(r).lateralDistanceM+view(r).brakeDistanceM);
+    assert.equal(Object.hasOwn(tireSnapshot(r).byId['car-0'],'brakeDistanceM'),false);
+  }
+});
