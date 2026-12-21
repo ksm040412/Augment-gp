@@ -2,7 +2,7 @@
 // unscored round. Only checkpoints produced and replay-validated by the game
 // can advance the fresh admitted race.
 import { upcomingChampionshipRace } from '../sim/championship.js';
-import { validCareerAdmission } from './career-storage.js?v=awards2';
+import { validCareerAdmission } from './career-storage.js?v=garage3';
 
 export const CHAMPIONSHIP_CHECKPOINT_VERSION=1;
 const CHECKPOINT_KEY_PREFIX='augment-gp.championship.checkpoint.v1.';
@@ -79,7 +79,7 @@ function asRead(seen,access){
   if(!current)return {ok:true,kind:'none'};
   const temporary=current.store!==access.durable&&
     seen.records.every(r=>r.store!==access.durable||r.raw!==current.raw);
-  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary,...(current.value.careerAdmission?{careerAdmission:current.value.careerAdmission}:{})}:
+  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary,...(current.value.careerAdmission?{careerAdmission:current.value.careerAdmission}:{}),...(typeof current.value.liveryId==='string'?{liveryId:current.value.liveryId}:{})}:
     {ok:true,kind:'none',temporary};
 }
 export function readChampionshipCheckpoint(snapshot,access=stores()){
@@ -90,7 +90,7 @@ export function hasChampionshipCheckpoint(snapshot){
   return readChampionshipCheckpoint(snapshot).kind==='checkpoint';
 }
 
-export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurrent=()=>true,
+export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurrent=()=>true,liveryId,
     locks=globalThis.navigator?.locks,careerAdmission}={}){
   const binding=bindingOf(snapshot);
   if(!binding)return null;
@@ -99,6 +99,7 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
   // Keep the last verified bytes of each slot (including a verified null).
   // A currently unreadable slot is neither empty nor a write destination.
   const initialResult=asRead(initial,access);
+  const pinnedLivery=initialResult.kind==='checkpoint'?(initialResult.liveryId??'original'):liveryId;
   const opening=initialResult.kind==='checkpoint'?
     (initialResult.careerAdmission??{epoch:null,witness:null}):careerAdmission;
   const observed=initial.records.map(r=>r.readFailed?undefined:r.raw);
@@ -128,6 +129,7 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
         try{
           const envelope={version:CHAMPIONSHIP_CHECKPOINT_VERSION,rules:RULES,binding,sequence,payload};
           if(payload&&validCareerAdmission(opening))envelope.careerAdmission=opening;
+          if(payload&&typeof pinnedLivery==='string'&&/^[a-z0-9-]{1,40}$/.test(pinnedLivery))envelope.liveryId=pinnedLivery;
           if(target===access.temporary)
             envelope.durableBase=fingerprint(observed[volatile?1:0]);
           const raw=JSON.stringify(envelope);

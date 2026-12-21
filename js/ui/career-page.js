@@ -1,12 +1,12 @@
 // The career page is a reader of validated receipts, never a source of race awards.
-import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=awards2';
-import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=awards2';
+import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=garage3';
+import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=garage3';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { trialCatalog } from '../sim/augment-catalog.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { CAREER_KEY, PREVIEW_CAREER_KEY, readCareer, changeCareerNickname, exportCareerCode, previewCareerImport,
-  commitCareerImport, resetCareer, repairCareerFence, refreshCareerAchievements } from './career-storage.js?v=awards2';
-import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=awards2';
+  commitCareerImport, resetCareer, repairCareerFence, refreshCareerAchievements } from './career-storage.js?v=garage3';
+import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=garage3';
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -109,11 +109,17 @@ function historyPanel(){
   return [title('시즌 역사','최근 완료한 시즌부터 표시합니다.'),list];
 }
 function awardsSaved(){read();recovery();manage();$('feedback').textContent='칭호와 대표 배지를 저장했습니다.';document.querySelector('#career-panel .aw-edit, #career-panel .aw-edit-link')?.focus();}
+const linkedAward=new URLSearchParams(location.search).get('achievement');
+let openedLinkedAward=false;
 function renderPanel(){
   const tab=activeTab();setTab(tab);
   const nodes=view?(tab==='achievements'?achievementsPanel(snapshot,awardsSaved):tab==='circuits'?circuits():tab==='history'?historyPanel():overview()):
     [text('저장 기록을 확인할 수 없습니다. 기존 데이터를 변경하지 않았습니다.'),button('다시 읽기',retry)];
   $('career-panel').replaceChildren(...nodes);
+  if(tab==='achievements'&&/^a[0-9]{2}$/.test(linkedAward??'')&&!openedLinkedAward){
+    const card=[...$('career-panel').querySelectorAll('[data-award]')].find(n=>n.dataset.award===linkedAward);
+    if(card){openedLinkedAward=true;card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});}
+  }
 }
 function read(){
   snapshot=readCareer();

@@ -24,7 +24,7 @@ import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
-import { createRaceResultsView } from './race-results.js?v=awards2';
+import { createRaceResultsView } from './race-results.js?v=garage3';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
@@ -906,11 +906,11 @@ export async function startView3d({ backTo2d = './' } = {}) {
     refreshInput();
   }
 
-  let careerOpening=null;
+  let careerOpening=null,playerLivery='original';
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=awards2');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==6)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=garage3');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==7)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
@@ -938,7 +938,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const t0 = performance.now();
   try {
     if (SCENE === 'straight') mod = await import('../render/3d/test-scene.js');
-    else [mod, track] = await Promise.all([import('../render/3d/harbor-scene.js'), loadTrack().catch((e) => { trackError = e; return null; })]);
+    else [mod, track] = await Promise.all([import('../render/3d/harbor-scene.js?v=garage3'), loadTrack().catch((e) => { trackError = e; return null; })]);
   } catch (e) {
     fail('module', '3D 화면 파일을 불러오지 못했습니다.', '인터넷 연결을 확인하고 다시 시도해 주세요. 2D 게임은 그대로 쓸 수 있습니다.', `원인: ${e && e.message ? e.message : e}`);
     return;
@@ -962,7 +962,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const loaders = {
       ag07: async () => {
         const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js?v=checkpoint-1'),
-          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
+          import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js?v=garage3'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
         const release=await layer.acquireAG06Styles();
         let removeAG07=()=>{};
         try{
@@ -1001,6 +1001,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
+  if(ag07Presentation){
+    try{playerLivery=(await import('./garage-storage.js?v=garage3')).readGarage().equipped;}catch{}
+  }
   if(ag07Presentation){
     ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,ag07PrefsApi.readAG07Preferences());
     rearRequested=ag07Prefs.rearView;
@@ -1103,9 +1106,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
       try {
         if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
         if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
-        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=awards2');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=garage3');
         if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
-        checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship),careerAdmission:careerOpening});
+        checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship),careerAdmission:careerOpening,liveryId:playerLivery});
         if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
         const settle=seasonApi.championshipFinisher(championship,{
           race:drive.race, careerEnabled:true,
@@ -1148,6 +1151,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         // Scorer is bound on the pristine admitted race. Replay mutates that
         // object before input, renderer or a result screen can use it.
         const saved=checkpointStore.initial;
+        if(saved.kind==='checkpoint')playerLivery=saved.liveryId??'original';
         if(!saved.ok){
           showCheckpointFailure(saved.message,saved.code==='read-failed');return;
         }
@@ -1266,7 +1270,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   try {
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
-      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, artPack, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
+      : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, artPack, playerLivery, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
         rivals: RACE ? { ids: drive.others().map((o) => o.id), poses: () => {
           const a = drive.poses().alpha;

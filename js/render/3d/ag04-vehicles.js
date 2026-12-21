@@ -26,7 +26,8 @@ async function readAsset(name,kind){
   return response[kind]();
 }
 export async function loadAG04Vehicles(){
-  const [def,buffer]=await Promise.all([readAsset('car-model.json','json'),readAsset('car-geometry.bin','arrayBuffer')]);
+  const [def,buffer,finish]=await Promise.all([readAsset('car-model.json','json'),readAsset('car-geometry.bin','arrayBuffer'),
+    import('./ag07-garage-livery.js').catch(()=>null)]);
   if(def.version!==1||def.axes!=='+X nose,+Y up,+Z right'||!Array.isArray(def.parts)||
      !Array.isArray(def.teams)||def.teams.length!==8||buffer.byteLength>4_000_000)
     throw new Error('AG04 corrupt vehicle header');
@@ -51,7 +52,7 @@ export async function loadAG04Vehicles(){
     if(def.wheelPivots?.[i]?.some((n,k)=>Math.abs(n-[w.x,w.y,w.z][k])>1e-7))
       throw new Error('AG04 wheel anchors changed');
   }
-  return { groups, teams:def.teams, materials:def.materials };
+  return { groups, teams:def.teams, materials:def.materials, createLivery:finish?.createAG07Livery };
 }
 
 const dim=p=>p.indices/3;
@@ -169,7 +170,7 @@ function shadowBatch(scene,count){
   o.renderOrder=1;return o;
 }
 
-export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialProfile=null}){
+export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialProfile=null, liveryId='original'}){
   const common=new Map(),shapes=new Map(),tiles=new Map();
   const mat=(role,high=true,ghost=false,solid=true)=>{
     const key=[role,high,ghost,solid].join(':');
@@ -189,7 +190,8 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     if(!shapes.has(name))shapes.set(name,geometryBy(assets,name));
     return shapes.get(name);
   };
-  const aligned=(shape,team)=>[...template(shape)].map(([role,geo])=>[role,tint(assets,geo,team)]);
+  const nameIsOverlay=shape=>shape.startsWith('team');
+  const aligned=(shape,team)=>[...template(shape)].map(([role,geo])=>[role,tint(assets,geo,team),geo.tags,nameIsOverlay(shape)]);
   const cars=roots.map((r,i)=>{
     const team=Number(r.id.slice(4));
     if(!Number.isInteger(team)||team<0||team>7)throw new Error('AG04 invalid mounted car ID');
@@ -197,12 +199,12 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     live.name='ag04-car-'+r.id;far.name='ag04-far-car-'+r.id;
     const nodes=[];
     for(const [group,detail] of [[live,true],[far,false]]){
-      for(const [role,geometry] of [...aligned(detail?'body':'bodyFar',team),...aligned((detail?'team':'teamFar')+team,team)]){
+      for(const [role,geometry,tags,overlay] of [...aligned(detail?'body':'bodyFar',team),...aligned((detail?'team':'teamFar')+team,team)]){
         const m=new T.Mesh(geometry,mat(role,r.own&&detail));
         m.name=`ag04-${role}-${r.id}${detail?'':'-far'}`;
         if(!r.own)m.layers.enable(mirrorLayer);
         if(role==='halo')m.renderOrder=10;
-        group.add(m);nodes.push({role,m,detail});
+        group.add(m);nodes.push({role,m,detail,tags,overlay});
       }
     }
     r.root.add(live,far);far.visible=false;
@@ -219,6 +221,19 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
   const loc=new T.Vector3(),scale=new T.Vector3(1,1,1),baseMatrix=new T.Matrix4(),
         matrix=new T.Matrix4(),wheelQ=new T.Quaternion(),wheelE=new T.Euler(0,0,0,'YXZ');
   const own=cars.find(c=>c.own);
+  const paintKit=assets.createLivery?.(own?.nodes??[])??{
+    set:()=>'original', current:()=>'original', material:base=>base, dispose:()=>{}
+  };
+  function setLivery(id){
+    const result=paintKit.set(id);
+    // The renderer may be paused in the showroom; update without a physics tick.
+    for(const node of own?.nodes??[]){
+      if(node.role!=='paint')continue;
+      node.m.material=paintKit.material(mat(node.role,node.detail,!!own.ghost?.(),true),node);
+    }
+    return result;
+  }
+  if(liveryId!=='original')setLivery(liveryId);
   let mounted=0,shadow=0,high=0,near=0,far=0,mirrorMeshes=0;
 
   function setMirrorTexture(map){
@@ -244,7 +259,8 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
       for(const node of car.nodes)if(node.detail===detail){
         const liveMirror=car.own&&!ghost&&texture&&MIRROR_ROLE.has(node.role);
         if(liveMirror){ node.m.material=mirrorSurface;mirrorMeshes++;continue; }
-        node.m.material=mat(node.role,car.own&&detail,ghost,!phase||node.role!=='halo');
+        const base=mat(node.role,car.own&&detail,ghost,!phase||node.role!=='halo');
+        node.m.material=car.own&&node.role==='paint'?paintKit.material(base,node):base;
         if(node.role==='halo'&&phase&&!ghost)node.m.material.opacity=pillarOpacity;
       }
       if(ghost)continue;
@@ -267,8 +283,9 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
   }
   const tris=key=>assets.groups.get(key).reduce((a,p)=>a+dim(p),0);
   return {
-    update,setMirrorTexture,
-    stats:()=>({mounted,highWheels:high,nearWheels:near,farWheels:far,contactShadows:shadow,liveMirrors:mirrorMeshes,
+    update,setMirrorTexture,setLivery,disposeLivery:paintKit.dispose,
+    get liveryId(){return paintKit.current();},
+    stats:()=>({mounted,liveryId:paintKit.current(),highWheels:high,nearWheels:near,farWheels:far,contactShadows:shadow,liveMirrors:mirrorMeshes,
       authorship:'AG04-Blender', sourceMeshTris:tris('body'), farMeshTris:tris('bodyFar'),
       frontWheelTris:tris('front'), rearWheelTris:tris('rear')}),
   };

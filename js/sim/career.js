@@ -4,7 +4,7 @@ import { CHAMPIONSHIP_SCHEDULE } from './championship.js';
 import { RACE_POINTS } from './race-results.js';
 import { trialCatalog } from './augment-catalog.js';
 
-export const CAREER_VERSION = 2;
+export const CAREER_VERSION = 3;
 export const CAREER_RECORD_VERSION = 'ag07-season-21cf414-v1';
 export const DEFAULT_CAREER_NICKNAME = '루키 드라이버';
 const cards = trialCatalog(true, true, 'candidate');

@@ -2,10 +2,12 @@
 // The season outbox is the authority for admission. Never infer results by scanning old saves.
 import {
   CAREER_VERSION, DEFAULT_CAREER_NICKNAME, careerEvent, careerRaceId,
-  careerNickname, validateCareerHistory,
-} from '../sim/career.js?v=awards2';
+  careerNickname, validateCareerHistory, careerView,
+} from '../sim/career.js?v=garage3';
 
-import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=awards2';
+import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=garage3';
+
+import { GARAGE_LIVERIES } from '../sim/garage-liveries.js?v=garage3';
 
 export const CAREER_INITIAL_EPOCH = 'initial-v1';
 export const CAREER_KEY = 'augment-gp.career.v1';
@@ -56,6 +58,45 @@ function projectAwards(events, awards){
   const ids=achievementProgress(events,awards.earned).filter(a=>a.achieved&&!prior.has(a.id)).map(a=>a.id);
   return ids.length?{...awards,earned:[...awards.earned,...ids],recent:ids}:awards;
 }
+const garageCatalog=new Map(GARAGE_LIVERIES.map(l=>[l.id,l]));
+const GARAGE_ORIGINAL='original';
+const blankGarage=()=>({equipped:GARAGE_ORIGINAL,unlocked:[],seen:[]});
+function cleanGarage(x){
+  const ids=list=>Array.isArray(list)?[...new Set(list.filter(id=>garageCatalog.has(id)))]:[];
+  const unlocked=ids(x?.unlocked),seen=ids(x?.seen).filter(id=>unlocked.includes(id));
+  return {equipped:garageCatalog.has(x?.equipped)?x.equipped:GARAGE_ORIGINAL,unlocked,seen};
+}
+function garageProjection(data){
+  const {progress, nickname}=careerView(data.events,data.nickname);
+  const existing=cleanGarage(data.garage), permanent=new Set(existing.unlocked);
+  const awardProgress=new Map(achievementProgress(data.events,data.achievements.earned).map(a=>[a.id,a]));
+  const liveries=GARAGE_LIVERIES.map(l=>{
+    const condition=l.condition;
+    const award=condition.type==='achievement'?awardProgress.get(condition.achievementId):null;
+    const free=condition.type==='free', target=award?.target??condition.target??1;
+    const value=free?target:condition.type==='level'?progress.level:award?.value??0;
+    const available=permanent.has(l.id)||free||!!award?.achieved||condition.type==='level'&&value>=target;
+    return {...l,available,target,progress:available?target:Math.min(value,target)};
+  });
+  const available=new Set(liveries.filter(l=>l.available).map(l=>l.id));
+  const unlocked=liveries.filter(l=>l.available&&l.condition.type!=='free').map(l=>l.id);
+  const equipped=available.has(existing.equipped)?existing.equipped:GARAGE_ORIGINAL;
+  return {nickname,level:progress.level,equipped,liveries,unlocked:[...available],
+    garage:{equipped,unlocked,seen:existing.seen}};
+}
+export function garageViewFromCareer(state){
+  return state.ok?{...state,...garageProjection(state.data)}:{...state,...garageProjection(fresh())};
+}
+export async function equipLiveryInCareer(id,options={}){
+  const state=await writeLocked(options,(old,write)=>{
+    if(!Object.hasOwn(options,'expectedRaw')||options.expectedRaw!==old.raw)return fail('conflict',old.raw);
+    const view=garageProjection(old.data);
+    if(!view.unlocked.includes(id))return fail('invalid',old.raw);
+    const garage={...view.garage,equipped:id};
+    return equal(old.data.garage,garage)?old:write({...old.data,garage});
+  });
+  return garageViewFromCareer(state);
+}
 const validEpoch = v => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(v);
 function policy() {
   const host = globalThis.location?.hostname || '';
@@ -63,18 +104,18 @@ function policy() {
 }
 function local() { try { return globalThis.localStorage; } catch { return null; } }
 function fresh(epoch = CAREER_INITIAL_EPOCH) {
-  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards()};
+  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards(),garage:blankGarage()};
 }
 function parseLedger(raw) {
   if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
   const x = JSON.parse(raw);
-  if(!x || ![1, CAREER_VERSION].includes(x.version) || !validEpoch(x.epoch) || !Array.isArray(x.events) || (x.version===CAREER_VERSION && !Object.hasOwn(x,'achievements'))) throw Error('format');
+  if(!x || ![1,2,CAREER_VERSION].includes(x.version) || !validEpoch(x.epoch) || !Array.isArray(x.events) || (x.version>=2 && !Object.hasOwn(x,'achievements'))) throw Error('format');
   const nickname = careerNickname(x.nickname);
   if(typeof x.nickname !== 'string' || nickname !== x.nickname) throw Error('nickname');
   const events = x.events.map(careerEvent);
   if(new Set(events.map(careerRaceId)).size !== events.length) throw Error('duplicate');
   validateCareerHistory(events);
-  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements)};
+  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements),garage:cleanGarage(x.garage)};
 }
 function read(store, p) {
   let raw;
@@ -213,14 +254,17 @@ export async function mergeCareerReceipts(receipts, options = {}) {
       // a contradictory trophy, or let that fork starve unrelated official settlements.
       const {add:eligible,skipped}=compatibleAdditions(old.data.events,add,forked);
       const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale,heldIndices};
-      if(!eligible.length) return {...old,...counts,newlyEarned:[]};
+      if(!eligible.length) return {...old,...counts,newlyEarned:[],newLiveries:[]};
       const events=addInRoundOrder(old.data.events,eligible);
       const before=projectAwards(old.data.events,old.data.achievements);
       const oldIds=new Set(old.data.achievements.earned);
       const retro=[...new Set([...before.retro,...before.earned.filter(id=>!oldIds.has(id))])];
       const achievements={...projectAwards(events,before),retro};
       const baseline=new Set(before.earned);
-      return write({...old.data,events,achievements},{...counts,newlyEarned:achievements.earned.filter(id=>!baseline.has(id))});
+      const beforeGarage=garageProjection({...old.data,achievements:before}).garage;
+      const garage=garageProjection({...old.data,events,achievements,garage:beforeGarage}).garage;
+      const newLiveries=garage.unlocked.filter(id=>!beforeGarage.unlocked.includes(id));
+      return write({...old.data,events,achievements,garage},{...counts,newLiveries,newlyEarned:achievements.earned.filter(id=>!baseline.has(id))});
     } catch { return fail('invalid',old.raw); }
   });
 }
@@ -253,7 +297,13 @@ export async function acknowledgeCareerAwards(ids,options={}){
        (Object.hasOwn(options,'epoch')&&options.epoch!==old.data.epoch))return fail('conflict',old.raw);
     const a=old.data.achievements, earned=new Set(a.earned), seen=new Set(a.seen);
     const acknowledged=[...new Set(ids)].filter(id=>earned.has(id)&&!seen.has(id));
-    return acknowledged.length?write({...old.data,achievements:{...a,seen:[...a.seen,...acknowledged]}},{acknowledged}):{...old,acknowledged:[]};
+    const garage=old.data.garage;
+    const liverySeen=new Set(garage.seen), unlocked=new Set(garage.unlocked);
+    const acknowledgedLiveries=[...new Set(options.liveryIds??[])].filter(id=>unlocked.has(id)&&!liverySeen.has(id));
+    const metadata={acknowledged,acknowledgedLiveries};
+    return acknowledged.length||acknowledgedLiveries.length
+      ?write({...old.data,achievements:{...a,seen:[...a.seen,...acknowledged]},
+        garage:{...garage,seen:[...garage.seen,...acknowledgedLiveries]}},metadata):{...old,...metadata};
   });
 }
 export async function changeCareerNickname(value,options={}) {
@@ -266,7 +316,8 @@ export async function changeCareerNickname(value,options={}) {
 export function exportCareerCode(storage = local()) {
   const p=policy(), state=read(storage,p);
   if(!state.ok) throw new Error(state.error);
-  const bytes=new TextEncoder().encode(JSON.stringify({...state.data,achievements:projectAwards(state.data.events,state.data.achievements)}));
+  const data={...state.data,achievements:projectAwards(state.data.events,state.data.achievements)};
+  const bytes=new TextEncoder().encode(JSON.stringify({...data,garage:garageProjection(data).garage}));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return p.prefix+btoa(binary);
@@ -310,7 +361,17 @@ function compareBackup(old,backup) {
     seen:union(local.seen,remote.seen),recent:selectRemote?remote.recent:local.recent,
     ...(selectRemote?{title:remote.title,badges:remote.badges}:{})}:local;
   const achievements=projectAwards(events,checkedAwards(combined));
-  return {data:{...old.data,events,nickname,achievements},summary:{
+  const localGarage=old.data.garage, remoteGarage=backup.garage;
+  const garageDerived=garageProjection({...old.data,events,nickname,achievements});
+  // Import can restore an equipped colour for an empty profile; a current
+  // appearance or a same-ID divergent history is never overwritten.
+  const canRestore=selectRemote&&clean&&localGarage.equipped===GARAGE_ORIGINAL;
+  const unlocked=clean?union(garageDerived.garage.unlocked,remoteGarage.unlocked):garageDerived.garage.unlocked;
+  const available=new Set([...garageDerived.unlocked,...unlocked]);
+  const candidate=canRestore?remoteGarage.equipped:localGarage.equipped;
+  const garage={equipped:available.has(candidate)?candidate:GARAGE_ORIGINAL,unlocked,
+    seen:clean?union(localGarage.seen,remoteGarage.seen).filter(id=>unlocked.includes(id)):localGarage.seen};
+  return {data:{...old.data,events,nickname,achievements,garage},summary:{
     current:map.size,backup:backup.events.length,added:add.length,duplicates,conflicts,skipped,relation,
     nickname:backup.nickname,retainedNickname:nickname,
     addedAwards:achievements.earned.filter(id=>!local.earned.includes(id)).length,keepsAppearance:!selectRemote||!clean,

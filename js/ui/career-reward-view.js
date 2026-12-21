@@ -1,5 +1,7 @@
 // DOM only: confirmed receipts arrive after saving. The animation never awards XP.
-import { ACHIEVEMENTS, CAREER_TITLES } from '../sim/career-achievements.js?v=awards2';
+import { ACHIEVEMENTS, CAREER_TITLES } from '../sim/career-achievements.js?v=garage3';
+import { GARAGE_LIVERIES } from '../sim/garage-liveries.js?v=garage3';
+const liveryById=new Map(GARAGE_LIVERIES.map(l=>[l.id,l]));
 const titles=new Map(CAREER_TITLES.map(t=>[t.id,t.name]));
 const awards=new Map(ACHIEVEMENTS.map(a=>[a.id,a]));
 const grade={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘'};
@@ -34,7 +36,7 @@ function makeAwardNotice(doc,ids,animate){
 const text=(doc,type,cls,value)=>{const node=doc.createElement(type);node.className=cls;node.textContent=value;return node;};
 const n=x=>Number(x).toLocaleString('ko-KR');
 const time=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}.${String(ms%1000).padStart(3,'0')}`;
-const stylesheet=new URL('../../css/ag07-career-progress.css?v=awards2',import.meta.url);
+const stylesheet=new URL('../../css/ag07-career-progress.css?v=garage3',import.meta.url);
 export function careerStyles(doc){
   if(!doc.querySelector('link[data-career-progress-css]')){
     const link=doc.createElement('link');link.rel='stylesheet';link.href=stylesheet.href;
@@ -86,6 +88,12 @@ export function makeCareerReward(doc,detail,{animate=false}={}){
   }
   if(trophy)panel.append(text(doc,'p','career-reward-gold','시즌 챔피언 트로피 획득'));
   const awards=makeAwardNotice(doc,detail.awardIds??[],animate);if(awards)panel.append(awards);
+  const liveries=(detail.newLiveries??[]).map(id=>liveryById.get(id)).filter(Boolean);
+  if(liveries.length){
+    const notice=text(doc,'p','career-record-flag','리버리 해금 · '+liveries.map(l=>l.name).join(' / '));
+    notice.dataset.careerLiveriesNew=String(liveries.length);
+    const link=text(doc,'a','career-inline-link','차고에서 보기');link.href='./garage.html';notice.append(' · ',link);panel.append(notice);
+  }
   if(animate&&fill.animate&&!doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches){
     const anim=fill.animate([{width:(before.level===after.level?before.ratio*100:0)+'%'},{width:after.ratio*100+'%'}],{duration:550,easing:'ease-out'});
     const skip=text(doc,'button','career-xp-skip','연출 건너뛰기');skip.type='button';
