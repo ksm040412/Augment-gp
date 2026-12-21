@@ -2,6 +2,7 @@
 // All times passed to this API are monotonic milliseconds; network time has its own origin.
 import {DT,DEFAULT_CAR} from '../sim/params.js';
 import {moveSession} from '../sim/session.js';
+import {CONTACT} from '../sim/contact.js';
 
 const MS=DT*1000, MAX_REPLAY=15, MAX_COAST=75;
 // Impact smoothing is presentation-only. Never replay an impulse or interpolate through it.
@@ -9,6 +10,7 @@ const MS=DT*1000, MAX_REPLAY=15, MAX_COAST=75;
 // separation along the collision normal. After three 28ms time constants it is under 1cm.
 const IMPACT_TAU=28,IMPACT_SKIN=.18;
 const PAIR_NEAR=8,PAIR_END=18; // metres between centres, presentation only
+const APPROACH_NEAR=12,APPROACH_END=26,APPROACH_MS=220;
 const impactOf=c=>Number.isSafeInteger(c?.impactTick)&&c.impactTick>0?c.impactTick:0;
 const STOP=Object.freeze({steer:0,throttle:0,brake:0});
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
@@ -72,6 +74,38 @@ function nearPairPose(own,peer,self,weight){
   const dx=peer.x-own.x,dy=peer.y-own.y;
   return {...peer,x:peer.x+weight*(self.x+co*dx-si*dy-peer.x),
     y:peer.y+weight*(self.y+si*dx+co*dy-peer.y),heading:peer.heading+weight*dh};
+}
+
+// Presentation only: find the first time two fixed-heading render footprints would
+// overlap if their *observed* relative velocity persisted. Do not compute a contact
+// normal, change a velocity, predict damage or feed this position into the race.
+function approachTime(own,peer,seconds){
+  const a=own.heading,b=peer.heading,ac=Math.cos(a),as=Math.sin(a),bc=Math.cos(b),bs=Math.sin(b);
+  const x=peer.x-own.x,y=peer.y-own.y,vx=peer.vx-own.vx,vy=peer.vy-own.vy;
+  let enter=0,leave=seconds;
+  for(let i=0;i<4;i++){
+    const nx=i===0?ac:i===1?-as:i===2?bc:-bs,ny=i===0?as:i===1?ac:i===2?bs:bc;
+    const gap=x*nx+y*ny,rate=vx*nx+vy*ny;
+    const support=(CONTACT.length*(Math.abs(ac*nx+as*ny)+Math.abs(bc*nx+bs*ny))+
+      CONTACT.width*(Math.abs(-as*nx+ac*ny)+Math.abs(-bs*nx+bc*ny)))*.5;
+    if(Math.abs(rate)<1e-6){if(Math.abs(gap)>=support)return seconds;continue;}
+    const first=(-support-gap)/rate,last=(support-gap)/rate;
+    enter=Math.max(enter,Math.min(first,last));leave=Math.min(leave,Math.max(first,last));
+    if(enter>=leave)return seconds;
+  }
+  // A reported shallow overlap that is already opening must not pin the rival.
+  return enter===0&&x*vx+y*vy>0?seconds:enter;
+}
+const smooth=x=>x*x*(3-2*x);
+function approachPose(own,peer,self,age,buffered){
+  const range=dist(own,peer),u=clamp((APPROACH_END-range)/(APPROACH_END-APPROACH_NEAR),0,1);
+  if(u===0||!own.launched||!peer.launched||own.done||peer.done||own.spinning||peer.spinning)return buffered;
+  const span=clamp(age,0,APPROACH_MS)/1000;
+  const t=approachTime(own,peer,span),weight=smooth(u);
+  const dx=peer.x-own.x+(peer.vx-own.vx)*t,dy=peer.y-own.y+(peer.vy-own.vy)*t;
+  const dh=angle(own.heading,self.heading),co=Math.cos(dh),si=Math.sin(dh);
+  return {...buffered,x:buffered.x+weight*(self.x+co*dx-si*dy-buffered.x),
+    y:buffered.y+weight*(self.y+si*dx+co*dy-buffered.y),heading:buffered.heading+weight*angle(buffered.heading,peer.heading+dh)};
 }
 
 export function createO1Motion({track,selfId,now=()=>performance.now()}){
@@ -213,11 +247,20 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
         const secs=c.done?0:Math.min(dt,MAX_COAST)/1000;
         return {...c,x:c.x+c.vx*secs,y:c.y+c.vy*secs,heading:c.heading+(c.yaw??0)*secs};
       };
-      const sampledOwn=pair?sample(a.self):null;
+      const sampledOwn=sample(a.self);
       others=a.cars.filter(c=>c.id!==selfId).map(c=>{
         const peer=sample(c);
-        if(!sampledOwn||c.id!==pair.id||!impactOf(c)||impactOf(c)!==impactOf(sampledOwn)||
-          c.recoveries!==pair.otherRecoveries||sampledOwn.recoveries!==pair.recoveries)return peer;
+        if(!pair||c.id!==pair.id||!impactOf(c)||impactOf(c)!==impactOf(sampledOwn)||
+          c.recoveries!==pair.otherRecoveries||sampledOwn.recoveries!==pair.recoveries){
+          const latestPeer=anchor.cars.length===2?anchor.cars.find(r=>r.id===peer.id):null;
+          if(!latestPeer||!Number.isSafeInteger(a.self.impactTick)||!Number.isSafeInteger(c.impactTick)||
+            impactOf(sampledOwn)!==impactOf(anchor.self)||impactOf(c)!==impactOf(latestPeer)||
+            a.self.recoveries!==anchor.self.recoveries||peer.recoveries!==latestPeer.recoveries||
+            b&&(impactOf(b.self)!==impactOf(a.self)||b.self.recoveries!==a.self.recoveries))return peer;
+          // If the buffer ran dry, sweep from the last *observed* pair, not from peers
+          // that have already coasted through each other in the ordinary far-view path.
+          return approachPose(b?sampledOwn:a.self,b?peer:c,self,t+localToServer-(b?Math.max(cursor,a.serverNow):a.serverNow),peer);
+        }
         const range=dist(sampledOwn,peer),u=clamp((PAIR_END-range)/(PAIR_END-PAIR_NEAR),0,1);
         return u>0?nearPairPose(sampledOwn,peer,self,u*u*(3-2*u)):peer;
       });

@@ -174,22 +174,42 @@ test('delayed pre-impact brake does not replay into an impact branch until the a
   assert.equal(m.metrics().pending,0);assert.equal(m.metrics().impactRebases,1);
 });
 
-test('only a confirmed close pair uses one presentation frame; opening the gap disarms it for future passes',()=>{
+test('nearby paired clocks do not keep the old confirmed-impact lock armed after opening the gap',()=>{
   const m=motion(),s=createSession(track),h=s.car.heading,dx=Math.cos(h),dy=Math.sin(h);
   Object.assign(s.car,{vx:35*dx,vy:35*dy});
   m.pong(0,140,70);
-  const state=(tick,impactTick,range)=>{
+  const state=(tick,impactTick,range,closing=0)=>{
     const self=row('h',{...s.car,speed:Math.hypot(s.car.vx,s.car.vy),idx:s.index,impactTick});
-    const peer={...self,id:'g',x:self.x+dx*range,y:self.y+dy*range};
+    const peer={...self,id:'g',x:self.x+dx*range,y:self.y+dy*range,vx:self.vx+dx*closing,vy:self.vy+dy*closing};
     m.snapshot(snap(tick,self,peer),tick*ms+70);
   };
   const step=()=>{for(let n=0;n<3;n++)stepSession(s,{kind:'set',...neutral});};
   state(0,0,4);step();state(3,0,4);
   const distance=f=>delta(f.self,f.others[0]);
-  assert.ok(Math.abs(distance(m.frame(3*ms+70))-4)>1,'normal rivals remain time-buffered');
+  assert.ok(Math.abs(distance(m.frame(3*ms+70))-4)<1e-8,'same-speed nearby rival uses the common clock');
   step();state(6,6,4);step();state(9,6,4);
   assert.ok(Math.abs(distance(m.frame(9*ms+70))-4)<1e-8,'authoritative relative spacing, no local contact test');
   step();state(12,6,24);
-  step();state(15,6,4);step();state(18,6,4);step();state(21,6,4);
-  assert.ok(Math.abs(distance(m.frame(21*ms+70))-4)>1,'old impact ID does not stick to a later near pass');
+  step();state(15,6,6,8);step();state(18,6,6,8);step();state(21,6,6,8);
+  assert.ok(distance(m.frame(21*ms+70))>6.7,'separating rival advances beyond the sampled gap; old impact lock is off');
+});
+
+
+test('nearby same-clock presentation preserves a clear passing lane and does not change controls or emit an impact',()=>{
+  const m=motion(),me=row('h',{impactTick:0});
+  const h=me.heading,fx=Math.cos(h),fy=Math.sin(h);
+  Object.assign(me,{vx:43*fx,vy:43*fy,speed:43});
+  m.pong(0,170,85);
+  const check=(lateral)=>{
+    const peer={...me,id:'g',x:me.x+7*fx-lateral*fy,y:me.y+7*fy+lateral*fx,vx:8*fx,vy:8*fy,speed:8};
+    m.reset();m.pong(0,170,85);m.snapshot(snap(0,me,peer),85);
+    const f=m.frame(220),dx=f.others[0].x-f.self.x,dy=f.others[0].y-f.self.y;
+    assert.equal(f.self.impactTick,0);assert.equal(f.others[0].vx,peer.vx);
+    assert.equal(m.metrics().impactRebases,0);
+    return {f,forward:dx*fx+dy*fy,right:-dx*fy+dy*fx};
+  };
+  const same=check(0),different=check(2.65);
+  assert.deepEqual(same.f.self,different.f.self,'render limits cannot affect the local car or camera input');
+  assert.ok(same.forward>=4.8 && same.forward<=5.1,'do not display a guessed crossover through the bumper');
+  assert.ok(different.forward<0 && Math.abs(different.right-2.65)<.12,'a clear lane allows a pass, with no lateral attraction');
 });

@@ -3,7 +3,9 @@
 // spin is replaced. Virtual ordered pipes and a 60 Hz presentation clock are not WAN/FPS tests.
 import assert from 'node:assert/strict';
 import {O0Room} from './room.mjs';
-import {createO1Motion} from '../../js/online/o1-motion.js';
+import {createHash} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
+const {createO1Motion}=await import(process.env.O1C_MOTION_MODULE??'../../js/online/o1-motion.js');
 import {createSession} from '../../js/sim/session.js';
 import {overlapAxes} from '../../js/sim/contact.js';
 import {DAMAGE_PARTS,damageLog,damageOf} from '../../js/sim/damage.js';
@@ -24,6 +26,11 @@ const fixtures={
   cornerRam:{pose:[[840,43,0,0,1],[864,23,0,0,.15]]},
   cornerBrake:{pose:[[840,43,0,0,-1],[864,23,0,0,.15]],noContact:true},
   cleanPass:{pose:[[450,50,1.3,0,.1],[465,27,-1.3,0,.1]],noContact:true},
+  cleanParallel:{pose:[[450,40,-1.35,0,.2],[451,40,1.35,0,.2]],noContact:true},
+  evadePass:{pose:[[450,52,1.3,0,.3],[476,28,-.45,0,.1]],noContact:true,
+    control:[[11,0,{steer:.65,throttle:.25}],[21,0,{steer:-.35,throttle:.25}],[29,0,{throttle:.25}]]},
+  emergencyBrake:{pose:[[450,40,0,0,.2],[482,37,0,0,.1]],noContact:true,
+    control:[[11,1,{brake:1}],[18,0,{brake:1}]]},
   countersteer:{pose:offCenter,counter:true},spinResume:{pose:offCenter,resume:'spin'},
   damageResume:{pose:fast,resume:'damage'},
   preImpactStall:{pose:fast,stall:[600,980]}
@@ -66,13 +73,19 @@ function run(name,rtts){
   assert.equal(room.race.contact.pairs.size,0,'do not start inside an impact');
   const t0=room.race.tick,limit=180+(3-(t0+180)%3)%3;
   epoch=wall;nextStep=wall+T;
+  const digest=createHash('sha256');
   const truth=new Map(),samples=[],minDist={n:Infinity},counters={duplicateDamage:0,duplicateStarts:0};
   let resumed=false,counterAt=null,sideFrames=0,passOrder=false,hitObservation=null;
+  let calls=0,frameMs=0;
   const saveTruth=()=>{
-    truth.set(room.race.tick,room.race.cars.map(e=>({x:e.session.car.x,y:e.session.car.y,speed:Math.hypot(e.session.car.vx,e.session.car.vy)})));
+    truth.set(room.race.tick,room.race.cars.map(e=>({heading:e.session.car.heading,x:e.session.car.x,y:e.session.car.y,speed:Math.hypot(e.session.car.vx,e.session.car.vy)})));
   };
   for(const l of links){l.motion.pong(wall-l.rtt,wall,wall-l.rtt/2);tx(l,room.snapshot());}
   saveTruth();
+  function relative(a,b){
+    const c=Math.cos(a.heading),s=Math.sin(a.heading),dx=b.x-a.x,dy=b.y-a.y;
+    return {forward:c*dx+s*dy,right:-s*dx+c*dy};
+  }
   const getInput=(l,cmd)=>{
     const m=command(l,cmd);
     assert.equal(l.motion.input(m,wall),true,'human control sampled locally');
@@ -111,6 +124,7 @@ function run(name,rtts){
     if(wall+1e-7<nextStep)continue;
     step();idx++;nextStep=epoch+(idx+1)*T;
     saveTruth();deliver();
+    for(const [at,i,control] of cfg.control??[])if(idx===at)getInput(links[i],control);
     const cars=room.race.cars,c0=cars[0].session,c1=cars[1].session;
     minDist.n=Math.min(minDist.n,Math.hypot(c0.car.x-c1.car.x,c0.car.y-c1.car.y));
     if(c0.s>c1.s)passOrder=true;
@@ -132,16 +146,28 @@ function run(name,rtts){
     if(cfg.resume&&!resumed&&!reconnectAt){
       const a=links[0],entry=cars[0],hit=damageOf(room.race,entry.id).hits>0;
       if(hit&&(cfg.resume!=='spin'||entry.spin.active)){
-        a.offline=true;a.metricsBefore.push(a.motion.metrics());a.down=[];a.up=[];a.latest=null;
+        a.offline=true;a.prevDisplay=null;a.metricsBefore.push(a.motion.metrics());a.down=[];a.up=[];a.latest=null;
         a.motion.reset();room.detach(a.seat);reconnectAt=wall+100;
       }
     }
     for(const l of links){
       if(l.offline)continue;
-      const f=l.motion.frame(wall),actual=truth.get(f.tick)?.[l.i];
+      const start=performance.now(),f=l.motion.frame(wall);frameMs+=performance.now()-start;calls++;
+      const actual=truth.get(f.tick)?.[l.i];
       if(!f.self||!actual)continue;
+      digest.update(JSON.stringify([l.i,f.tick,f.self.x,f.self.y,f.self.heading,f.self.vx,f.self.vy,f.self.yaw]));
       const diff=Math.hypot(f.self.x-actual.x,f.self.y-actual.y);
-      samples.push({side:l.i,t:f.tick,diff,renderTick:room.race.tick,
+      const rel=f.others.length?relative(f.self,f.others[0]):null;
+      const prev=l.prevDisplay,d=rel&&prev&&prev.tick===room.race.tick-1?
+        Math.hypot(rel.forward-prev.forward,rel.right-prev.right):null;
+      const seen=f.self.impactTick??0;
+      const orderFlip=d!==null&&rel.forward*prev.forward<0;
+      const onNotice=d!==null&&seen>0&&seen!==prev.seen;
+      const oppositeTruth=rel&&truth.get(room.race.tick)?relative(...(l.i?[...truth.get(room.race.tick)].reverse():truth.get(room.race.tick))):null;
+      const relError=rel&&oppositeTruth&&Math.abs(oppositeTruth.forward)<8?
+        Math.hypot(rel.forward-oppositeTruth.forward,rel.right-oppositeTruth.right):null;
+      l.prevDisplay=rel?{...rel,tick:room.race.tick,seen}:null;
+      samples.push({d,onNotice,orderFlip,relError,atNotice:onNotice?{beforeM:r(prev.forward),afterM:r(rel.forward)}:null,side:l.i,t:f.tick,diff,renderTick:room.race.tick,
         seen:f.self.impactTick??0,depth:f.others.length?penetration(f.self,f.others[0]):0,
         simultaneousDiff:Math.hypot(f.self.x-truth.get(room.race.tick)[l.i].x,f.self.y-truth.get(room.race.tick)[l.i].y)});
     }
@@ -156,7 +182,7 @@ function run(name,rtts){
   assert.deepEqual(counters,{duplicateDamage:0,duplicateStarts:0});
   if(cfg.noContact)assert.equal(starts.length,0,name);else assert.ok(firstHit,name);
   if(name==='sideBySide')assert.ok(sideFrames>=6,'actual parallel running after side contact');
-  if(name==='cleanPass')assert.ok(passOrder&&minDist.n<3,'actual close change of order');
+  if(name==='cleanPass'||name==='evadePass')assert.ok(passOrder&&minDist.n<4.5,'actual close change of order');
   if(cfg.counter)assert.ok(counterAt&&links[0].seat.appliedSeq>=counterAt.seq,'post-observation countersteer authority acknowledgment');
   if(cfg.resume){assert.ok(resumed&&receiveResume&&receiveResume.damage.some(x=>x>0));if(cfg.resume==='spin')assert.ok(receiveResume.spin);}
   for(const l of links){
@@ -196,8 +222,19 @@ function run(name,rtts){
     wallPost1s:report(samples.filter(s=>firstHit!==null&&s.renderTick>=firstHit&&s.renderTick<firstHit+60).map(s=>s.simultaneousDiff)),
     renderOverlap:{over10cm:samples.filter(s=>s.depth>.10).length,
       over10cmAfterImpactKnown:samples.filter(s=>s.depth>.10&&s.seen>0).length,
+      maxBeforeImpactKnownM:r(Math.max(0,...samples.filter(s=>!s.seen).map(s=>s.depth))),
       maxAfterImpactKnownM:r(Math.max(0,...samples.filter(s=>s.seen>0).map(s=>s.depth))),
       maxM:r(Math.max(...samples.map(s=>s.depth))),allViews:samples.length},
+    selfPresentationDigest:digest.digest('hex'),
+    relativeFrame:{
+      maxM:r(Math.max(0,...samples.map(s=>s.d??0))),
+      noticeMaxM:r(Math.max(0,...samples.filter(s=>s.onNotice).map(s=>s.d))),
+      maxPreM:r(Math.max(0,...samples.filter(s=>!s.seen).map(s=>s.d??0))),
+      maxPostM:r(Math.max(0,...samples.filter(s=>s.seen).map(s=>s.d??0))),
+      noticeReversals:samples.filter(s=>s.onNotice&&s.orderFlip).map(s=>s.atNotice),
+      overallReversals:samples.filter(s=>s.orderFlip).length,
+      closeError:report(samples.filter(s=>s.relError!==null).map(s=>s.relError))
+    },
     maxReconcileM:r(Math.max(...metrics.map(m=>m.maxCorrectionM))),
     maxImpactReconcileM:r(Math.max(...metrics.map(m=>m.impactMaxCorrectionM??0))),settleMs:links.map(settled),
     forcedResets:sum(metrics.map(m=>m.hardResets)),repeatSnapshotsVerified:sum(links.map(l=>l.replayedMarkers)),
@@ -206,9 +243,10 @@ function run(name,rtts){
       reconnectOtherFrames:sum(links.map(l=>l.recBytes))},
     ...(cfg.resume?{resume:receiveResume}:{}),...(cfg.counter?{counterAt}:{}),
     ...(name==='sideBySide'?{parallelTicksAfterImpact:sideFrames}:{}),
-    ...(name==='cleanPass'?{minCentreDistanceM:r(minDist.n),passed:passOrder}:{})};
+    ...(cfg.noContact?{minCentreDistanceM:r(minDist.n),passed:passOrder}:{}),
+    ...(process.env.O1C_FRAME_COST?{frameCost:{calls,meanUs:r(frameMs*1000/calls)}}:{})};
 }
 const rows=[];
 for(const rtt of [0,50,100,140,170,200,250])for(const name of Object.keys(fixtures))rows.push(run(name,[rtt,rtt]));
-for(const name of ['rear','countersteer','spinResume','preImpactStall'])rows.push(run(name,[120,170]));
+for(const pair of [[120,170],[139,119]])for(const name of ['rear','countersteer','spinResume','preImpactStall','cornerRam','cleanPass'])rows.push(run(name,pair));
 console.log(JSON.stringify({method:'Manual seeded starting poses after real launch; virtual ordered duplex, +/-8ms snapshot jitter when RTT>0; preImpactStall gates downlink 600..980ms (head of line, not loss); both clients run shipped predictor. Post = first second by displayed tick. Settle = 6 consecutive render ticks within .25m after authoritative impact seen. Final equality = both receivers vs exact same final scheduled tick, damage additionally checked against live simulation; not identical extrapolated pixels. Traffic = JSON bytes, excludes WebSocket/TCP/TLS. Virtual clocks do not measure live Hz/FPS.',rows},null,2));
