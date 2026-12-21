@@ -38,7 +38,7 @@ try{
  }
  async function boot(target,expected){
   await page.goto(new URL(target,base).href);
-  console.log('VERIFY',new URL(page.url()).searchParams.get('seasonRound')?'season':page.url().includes('race=1')?'single':'practice',expected);
+  console.log('VERIFY',new URL(page.url()).searchParams.get('seasonRound')?'season':new URL(page.url()).searchParams.get('catalog')==='20'?'practice':'single',expected);
   await page.waitForFunction(()=>{
    const s=window.__agp3d?.snapshot();
    return s?.firstFrameMs!=null||s?.status==='failed'||document.body.dataset.bootError;
@@ -86,7 +86,8 @@ try{
  console.log('PASS canonical AG07 season cockpit/T-Cam, all 7 team identities, frozen mid-race equip and checkpoint repaint');
  const single=await boot('./?view=3d&race=1&art=ag07&track=harbor-ring&cam=tcam','arctic-white');
  assert.deepEqual(single.rivals.list.map(r=>[r.id,r.livery]).sort(([a],[b])=>a.localeCompare(b)),rivalStyles);
- await boot('./?view=3d&drive=1&art=ag07&track=harbor-ring&cam=tcam&livery=augment-legend','arctic-white');
+ const practice=await boot('./?view=3d&race=1&art=ag07&track=aero-field&catalog=20&cam=tcam&livery=augment-legend','arctic-white');
+ assert.equal(practice.ag07?.practice,true);
  console.log('PASS new official single race and practice pick new equipment; URL parameter cannot unlock a livery');
  assert.deepEqual(errors,[]);
 }catch(error){
