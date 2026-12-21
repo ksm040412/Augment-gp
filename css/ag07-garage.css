@@ -117,3 +117,13 @@ select{border:1px solid #40545a;background:#17262a;color:#e1eeee;border-radius:4
    contents, absorbs compact landscape height. */
 .collection-list{grid-auto-rows:minmax(54px,max-content)}
 @media(max-height:600px){.collection-list{grid-auto-rows:minmax(37px,max-content)}}
+
+/* Both collections share the stage, its canvas and camera controls. */
+.garage-modes{display:flex;align-items:center;gap:1px;border:1px solid #3e545a;border-radius:5px;background:#0d181d;padding:2px;flex:none}
+.garage-modes button{border-radius:3px;height:35px;padding:0 12px;color:#aabcc2;font-size:11px;font-weight:750;letter-spacing:.06em}
+.garage-modes button small{margin-left:3px;font:500 11px system-ui;letter-spacing:0}
+.garage-modes button[aria-pressed=true]{color:#aaf6ee;background:#234344;box-shadow:inset 0 -2px #51c9bf}
+[data-mode=helmet] .overline{color:#a8e8e0}
+@media(max-width:1100px){.garage-modes button{padding:0 8px}.garage-modes button small{display:none}}
+@media(max-height:600px){.garage-modes button{height:27px;font-size:10px}.garage-modes button small{display:none}.head-location{display:none}}
+@media(max-width:540px){.garage-modes button{padding:0 6px;height:27px}.garage-modes{padding:1px}.panel-toggle .btn{min-width:0}.back{flex-shrink:0}}

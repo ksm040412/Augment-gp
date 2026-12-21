@@ -24,3 +24,11 @@ main{padding-top:clamp(14px,2.2vw,28px)}.intro{margin-bottom:clamp(12px,1.8vw,20
 @media(max-width:840px){.shell{width:calc(100% - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)))}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.record-pill{max-width:45%}.trophy .hint{font-size:.8rem}}
 @media(max-width:580px){.upper,.pairs{grid-template-columns:1fr}.trophy{grid-template-columns:minmax(0,1fr) 72px}.trophy img{height:68px}.stats{grid-template-columns:1fr 1fr}.mast-inner{min-height:52px}.brand img{width:34px}.intro{align-items:flex-end}.division{font-size:.62rem}.utility{font-size:.78rem}.record-pill{font-size:.69rem}.record-body{padding:9px}}
 @media(max-height:425px) and (orientation:landscape){.mast-inner{min-height:44px}.brand{font-size:19px}.brand img{width:33px;height:27px}.intro{margin-bottom:4px}.intro h1{font-size:1.48rem}.intro .eyebrow{font-size:.59rem}.upper{gap:8px}.license{min-height:142px}.card{padding:11px 14px}.license h2{font-size:1.3rem;margin-top:3px}.level{font-size:1.45rem;margin-top:7px}.prog-label{margin-top:6px}.trophy img{max-height:70px}.trophy h3{font-size:.98rem}.trophy .count{font-size:1.68rem}.section-head{margin:14px 0 7px}#career-tabs{margin-bottom:8px}main{padding-top:7px}}
+
+.licence-id{display:flex;align-items:center;gap:clamp(.65rem,2vw,1.2rem);min-width:0}
+.licence-id>div{min-width:0;overflow-wrap:anywhere}.licence-id h2{margin:.12em 0}
+.licence-helmet{display:block;width:clamp(70px,10vw,116px);height:auto;aspect-ratio:1.26;object-fit:contain;flex:none}
+.licence-gear{margin-top:.65rem;border-top:1px solid #38515b;padding-top:.65rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.1rem}
+.licence-gear>span{display:grid;gap:.15rem;font-size:.86rem}.licence-gear small{font-weight:650;letter-spacing:.1em;font-size:.65rem;color:#94bebf}
+.licence-garage{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;color:#92efe6;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.import-appearance{display:grid;gap:.1rem;margin:.65rem 0}.import-appearance dt{color:#adbec8;font-size:.8rem}.import-appearance dd{margin:0 0 .4rem;color:#f3f8fa;font-weight:700;overflow-wrap:anywhere}

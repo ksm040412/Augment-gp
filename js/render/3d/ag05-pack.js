@@ -1,7 +1,7 @@
 // Actual 8-car race, optional art only. Do not fetch AG04 cockpit GLB
 // buffers when AG05 can reuse the same chassis with a different driver rig.
 import { loadAG03Landscape, installAG03Landscape } from './ag03-landscape.js';
-import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=garage3';
+import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=helmet4';
 import { installAG04Landscape } from './ag04-landscape.js';
 import { applyAG04Lighting, applyAG04MaterialProfile } from './ag04-lighting.js';
 import { installAG05Surface } from './ag05-surface.js';

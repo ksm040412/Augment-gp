@@ -5,14 +5,14 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=garage3';
-import { championshipRaceHref } from './championship-race.js?v=garage3';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=helmet4';
+import { championshipRaceHref } from './championship-race.js?v=helmet4';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=garage3';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=helmet4';
 import { VERSION } from '../version.js';
-import { careerView, careerRoundView } from '../sim/career.js?v=garage3';
-import { readCareer } from './career-storage.js?v=garage3';
-import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=garage3';
+import { careerView, careerRoundView } from '../sim/career.js?v=helmet4';
+import { readCareer } from './career-storage.js?v=helmet4';
+import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=helmet4';
 
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
@@ -129,7 +129,7 @@ function home(){
     txt(first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
   const careerHost=el('div','paddock-career');careerHost.dataset.careerHome='';intro.append(careerHost);
   const currentCareer=readCareer();
-  careerHost.append(makeCareerStrip(document,currentCareer.ok?careerView(currentCareer.data.events,currentCareer.data.nickname):null,currentCareer.scope));
+  careerHost.append(makeCareerStrip(document,currentCareer.ok?{...careerView(currentCareer.data.events,currentCareer.data.nickname),titleId:currentCareer.data.achievements.title,helmetId:currentCareer.data.helmets?.equipped}:null,currentCareer.scope));
   const garage=el('figure','garage-stage'),img=el('img','garage-image');
   img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=780;img.height=520;
   img.addEventListener('error',()=>{img.hidden=true;garage.classList.add('no-image');},{once:true});
@@ -368,10 +368,10 @@ function syncCareerUI(refreshHome=true){
   const final=main.querySelector('[data-career-final]');
   if(!home&&!record&&!final)return;
   const c=readCareer();
-  if(final)final.replaceChildren(...(c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title)]:[]));
+  if(final)final.replaceChildren(...(c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title,c.data.helmets?.equipped)]:[]));
   if(home){
     const focused=home.contains(document.activeElement);
-    home.replaceChildren(makeCareerStrip(document,c.ok?{...careerView(c.data.events,c.data.nickname),titleId:c.data.achievements.title}:null,c.scope));
+    home.replaceChildren(makeCareerStrip(document,c.ok?{...careerView(c.data.events,c.data.nickname),titleId:c.data.achievements.title,helmetId:c.data.helmets?.equipped}:null,c.scope));
     if(focused)home.querySelector('a')?.focus({preventScroll:true});
   }
   if(record){
@@ -382,7 +382,7 @@ function syncCareerUI(refreshHome=true){
     const same=detail&&shown&&detail.event.rank===shown.rank&&detail.event.elapsedMs===Math.round(shown.elapsedTime*1000)&&
       detail.event.bestLapMs===(shown.bestLap===null?null:Math.round(shown.bestLap*1000))&&
       JSON.stringify(detail.event.augments)===JSON.stringify(shown.augments);
-    record.replaceChildren(...(same?[makeCareerReward(document,{...detail,nickname:c.data.nickname,titleId:c.data.achievements.title})]:c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title)]:[]));
+    record.replaceChildren(...(same?[makeCareerReward(document,{...detail,nickname:c.data.nickname,titleId:c.data.achievements.title,helmetId:c.data.helmets?.equipped})]:c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title,c.data.helmets?.equipped)]:[]));
   }
 }
 let careerRefresh=null;

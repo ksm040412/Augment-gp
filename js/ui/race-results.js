@@ -3,7 +3,7 @@ import { createRaceFinish } from '../sim/race-results.js';
 import { isCatalog30Race, isStage4Race } from '../sim/augment.js';
 import { teamOf } from '../sim/teams.js';
 import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
-import { makeCareerReward } from './career-reward-view.js?v=garage3';
+import { makeCareerReward } from './career-reward-view.js?v=helmet4';
 
 const FRAME_BUDGET_MS = 5; // 제안: 다음 그리기·터치 이벤트에 계산 시간을 넘겨준다
 const el = (tag, props = {}, ...children) => {

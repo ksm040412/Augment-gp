@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#10171b">
   <link rel="icon" href="./art/ag07/ui/championship-mark.svg">
   <title>차고 · Augment GP</title>
-  <link rel="stylesheet" href="./css/ag07-garage.css?v=garage3">
-  <script type="module" src="./js/ui/garage.js?v=garage3"></script>
+  <link rel="stylesheet" href="./css/ag07-garage.css?v=helmet4">
+  <script type="module" src="./js/ui/garage.js?v=helmet4"></script>
 </head>
 <body>
 <svg class="symbol-bank" aria-hidden="true">
@@ -24,11 +24,15 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   </defs>
 </svg>
-<main id="garage" data-ui="shown" data-collection="open">
+<main id="garage" data-ui="shown" data-collection="open" data-mode="car">
   <header class="garage-head chrome">
     <a class="back" href="./season.html" aria-label="패독 메인 메뉴로"><svg><use href="#i-back"/></svg><span>패독</span></a>
     <div class="brand"><img src="./art/ag07/ui/championship-mark.svg" width="41" height="30" alt=""><b>AUGMENT GP</b></div>
     <div class="head-location"><i></i> GARAGE <span>/ 차고</span></div>
+    <nav class="garage-modes" aria-label="차고 전시 선택">
+      <button type="button" id="garage-car-tab" data-mode="car" aria-pressed="true">CAR <small>차량</small></button>
+      <button type="button" id="garage-helmet-tab" data-mode="helmet" aria-pressed="false">HELMET <small>헬멧</small></button>
+    </nav>
     <div class="driver"><span id="garage-driver"></span><b id="garage-level"></b></div>
     <button id="garage-panel-toggle" class="btn panel-toggle" type="button" aria-controls="garage-collection" aria-expanded="true"><svg><use href="#i-slots"/></svg><span id="garage-panel-label">목록 접기</span></button>
   </header>
@@ -37,7 +41,7 @@
       <div class="scene-frame">
         <canvas id="garage-canvas" aria-label="AG07 3D 차량. 드래그로 회전, 핀치 또는 휠로 확대·축소할 수 있습니다."></canvas>
         <div class="stage-head chrome">
-          <div class="bay"><span class="indicator"></span> AG07 <i>/</i> FACTORY GARAGE</div>
+          <div class="bay"><span class="indicator"></span> AG07 <i>/</i> <span id="garage-bay-name">FACTORY GARAGE</span></div>
           <nav class="stage-tools" aria-label="차량 감상 도구">
             <button type="button" class="square" id="garage-auto" aria-label="자동 회전" aria-pressed="false" title="자동 회전"><svg><use href="#i-orbit"/></svg></button>
             <button type="button" class="square" id="garage-reset" aria-label="기본 시점 복귀" title="기본 시점 복귀"><svg><use href="#i-reset"/></svg></button>
@@ -58,15 +62,15 @@
       <div class="camera-strip chrome" aria-label="카메라 시점">
         <div class="camera-label">VIEW <span>/</span></div>
         <div class="presets">
-          <button data-preset="front-quarter" aria-pressed="true">전방 사선</button><button data-preset="rear-quarter" aria-pressed="false">후방 사선</button><button data-preset="front" aria-pressed="false">정면</button><button data-preset="side" aria-pressed="false">측면</button><button data-preset="rear" aria-pressed="false">후면</button><button data-preset="top" aria-pressed="false">상단</button>
+          <button data-preset="front-quarter" aria-pressed="true">전방 사선</button><button data-preset="rear-quarter" aria-pressed="false">후방 사선</button><button data-preset="front" aria-pressed="false">정면</button><button data-preset="side" aria-pressed="false">측면</button><button data-preset="rear" aria-pressed="false">후면</button><button data-preset="top" aria-pressed="false">상단</button><button data-preset="driver" aria-pressed="false">드라이버</button>
         </div>
         <span class="gesture-note">드래그 · 회전　핀치 / 휠 · 확대</span>
       </div>
     </section>
     <aside id="garage-collection" class="collection chrome" aria-label="리버리 컬렉션">
       <div class="collection-head">
-        <div class="overline"><span></span> LIVERY LIBRARY</div>
-        <div class="collection-title"><h2>리버리 컬렉션</h2><span class="total">해금 <b id="garage-count">—</b></span></div>
+        <div class="overline"><span></span> <b id="garage-library-en">LIVERY LIBRARY</b></div>
+        <div class="collection-title"><h2 id="garage-library-name">리버리 컬렉션</h2><span class="total">해금 <b id="garage-count">—</b></span></div>
         <label class="filter-wrap"><span>등급</span>
           <select id="garage-filter" aria-label="리버리 등급 필터"><option value="all">전체 등급</option><option value="basic">기본</option><option value="rare">희귀</option><option value="epic">영웅</option><option value="legendary">전설</option></select>
         </label>

@@ -1,7 +1,7 @@
 // AG07 presentation: compose the existing AG05 Harbor renderer or the
 // proven alternative scenery with the same AG04 bodies/AG05 driver optics.
-import { loadAG05 } from './ag05-pack.js?v=garage3';
-import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=garage3';
+import { loadAG05 } from './ag05-pack.js?v=helmet4';
+import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=helmet4';
 import { applyAG04MaterialProfile } from './ag04-lighting.js';
 import { loadAG05CockpitAssets, createAG05Cockpit, cockpitView, tcamView } from './ag05-cockpit.js';
 import { loadAG07CourseArt } from './ag07-course-art.js';
@@ -35,13 +35,29 @@ async function loadDistrict(trackId){
   return null;
 }
 
+async function loadDriverAppearance(){
+  try {
+    const [{createAG07Helmet},{mountAG07Helmet}]=await Promise.all([
+      import('./ag07-helmet.js?v=helmet4'),import('./ag07-helmet-mount.js?v=helmet4')]);
+    return (root,id)=>{
+      let helmet;
+      try{helmet=createAG07Helmet({id,detail:'race'});}
+      catch(error){
+        if(id==='helmet-original')throw error;
+        helmet=createAG07Helmet({id:'helmet-original',detail:'race'});
+      }
+      try{return {helmet,mount:mountAG07Helmet(helmet.object,root)};}
+      catch(error){helmet.dispose();throw error;}
+    };
+  }catch(error){console.warn('Optional AG07 driver model unavailable.',error);return null;}
+}
 export async function loadAG07Pack(trackId) {
   if (trackId==='harbor-ring') {
-    const [harbor, boards] = await Promise.all([
-      loadAG05({loadCockpit}), import('./ag07-distance-boards.js').catch(()=>null),
+    const [harbor, boards, mountDriverHelmet] = await Promise.all([
+      loadAG05({loadCockpit}), import('./ag07-distance-boards.js').catch(()=>null),loadDriverAppearance(),
     ]);
     return {
-      ...harbor,id:'ag07',sceneryReady:true,
+      ...harbor,id:'ag07',sceneryReady:true,mountDriverHelmet,
       landscape(context) {
         const data=harbor.landscape(context);
         let marks=null;
@@ -51,12 +67,12 @@ export async function loadAG07Pack(trackId) {
       },
     };
   }
-  let [course, vehicles, cockpit, boards, district]=await Promise.all([
+  let [course, vehicles, cockpit, boards, district, mountDriverHelmet]=await Promise.all([
     loadAG07CourseArt(trackId),loadAG04Vehicles(),loadCockpit(),
-    import('./ag07-distance-boards.js').catch(()=>null),loadDistrict(trackId),
+    import('./ag07-distance-boards.js').catch(()=>null),loadDistrict(trackId),loadDriverAppearance(),
   ]);
   return {
-    id:'ag07',sceneryReady:course.ready,
+    id:'ag07',sceneryReady:course.ready,mountDriverHelmet,
     filterBrakeBoards(legacy){return boards?boards.ag07LegacyDistanceBoards(trackId,legacy):legacy;},
     landscape(context){
       const data=course.landscape(context);

@@ -19,3 +19,6 @@
 .career-achievement-list li{display:flex;align-items:center;gap:.45rem}.career-achievement-list img{flex:none}.career-achievement-list span{display:block;font-size:.78rem;color:#c5e1e5}
 @media(prefers-reduced-motion:no-preference){.career-achievement-notice.newly-earned{animation:career-awards-once .35s ease-out both}}
 @keyframes career-awards-once{from{opacity:.1;transform:translateY(3px)}to{opacity:1;transform:none}}
+.career-helmet-icon{display:inline-block;vertical-align:middle;object-fit:contain;flex:none;color:#bafdf9}
+.career-inline-name .career-helmet-icon{margin-inline-end:.35rem}
+.career-cosmetic-notice .career-helmet-icon{width:42px;height:42px}
