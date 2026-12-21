@@ -10,7 +10,7 @@ import { startServer, BASE } from '../tools/serve.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE,hub=base+'season.html';
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const KEY='augment-gp.championship.v1', sizes=[[667,320],[844,390],[1194,834],[1366,768]], errors=[];
+const KEY='augment-gp.championship.v1', CAREER='augment-gp.career.v1', sizes=[[667,320],[844,390],[1194,834],[1366,768]], errors=[];
 const ctx=await browser.newContext({hasTouch:true,viewport:{width:844,height:390},deviceScaleFactor:1,reducedMotion:'reduce'});
 // Test input only: choose the season seed; do not intercept any grid, AI or card RNG.
 await ctx.addInitScript(()=>{
@@ -119,7 +119,13 @@ try {
   for(let i=0;i<50;i++){x=await page.evaluate(()=>__champQA.run(700));if(x.held||x.phase==='complete')break;}
   assert.ok(expected===7?x.phase==='complete':x.held,'missing next event '+JSON.stringify(x));console.log('real choice lap '+expected+' '+chosen+' → tick '+x.tick+' / '+x.phase);
  }
- await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.results.length===1,KEY,{timeout:10000});
+ await page.waitForFunction(([k,c])=>JSON.parse(localStorage.getItem(k))?.state.results.length===1 &&
+   !JSON.parse(localStorage.getItem(k))?.careerOutbox && JSON.parse(localStorage.getItem(c))?.events.length===1,[KEY,CAREER],{timeout:15000});
+ const driverRaw=()=>page.evaluate(k=>localStorage.getItem(k),CAREER);
+ const scoredDriver=await driverRaw();
+ const driverEvent=JSON.parse(scoredDriver).events[0];
+ assert.equal(driverEvent.round,1);assert.equal(driverEvent.runId,opening.state.id);
+ assert.equal(driverEvent.trackId,'harbor-ring');assert.ok(driverEvent.overtakes>=0);
  const one=await saved(page),round=one.state.results[0];
  assert.equal(round.result.entries.length,8);assert.equal(round.result.entries.reduce((a,e)=>a+e.points,0),39);assert.ok(round.result.entries.every(e=>e.augments.length===4));
  // The finish controller normally opens the modal itself; its trigger is behind the backdrop.
@@ -128,16 +134,18 @@ try {
  if(!autoOpened)await page.locator('#race-results-open').tap();
  console.log('PASS real result saved; dialog '+(autoOpened?'already open':'opened with results button'));
  await page.locator('dialog#race-results[open]').waitFor();
+ await resultDialog.locator('[data-career-reward]').getByRole('heading',{name:/커리어 · \+\d+ XP/}).waitFor();
+ await shot(page,'career-live-results-844');
  await btn(resultDialog,'챔피언십 순위').tap();
  await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');
- await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);
+ await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
  await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);console.log('PASS refreshed result and archived builds for eight drivers');
  await btn(page,'다음 경기 소개').evaluate(n=>{n.click();n.click();});await btn(page,'경기 시작').waitFor();
  await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);console.log('PASS round 2 introduction and unchanged score on reload');
  await btn(page,'경기 시작').tap();await card.first().waitFor({timeout:120000});
  const nextUrl=page.url();assert.equal(new URL(nextUrl).searchParams.get('track'),'aero-field');
  assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
- await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);
+ await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
  await page.goto(nextUrl+'&race=1');await waitText(page,'시즌 경기를 열 수 없습니다');assert.deepEqual(await saved(page),one);
  await page.unroute(view3d);await page.route(view3d,r=>r.fulfill({contentType:'text/javascript',body:'export function startView3d(){ throw Error("old runtime was executed"); }'}));
  await page.goto(nextUrl);await waitText(page,'이전 버전');assert.deepEqual(await saved(page),one);
