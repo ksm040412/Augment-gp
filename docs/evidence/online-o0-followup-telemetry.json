@@ -1,0 +1,115 @@
+{
+  "utc": "2026-12-21T11:41:58.197Z",
+  "node": "v24.24.0",
+  "method": "loopback WS, two scripted inputs and stock six AI, active-wall-time counters, no Internet link",
+  "before": {
+    "phase": "PICK",
+    "targets": {
+      "physicsHz": 60,
+      "snapshotHz": 20
+    },
+    "observedAtMs": 1440.334319,
+    "recent": {
+      "sinceMs": 1399.163959,
+      "windowMs": 5000,
+      "raceMs": 0,
+      "physicsTicks": 0,
+      "snapshots": 0,
+      "physicsHz": null,
+      "snapshotHz": null
+    },
+    "total": {
+      "sinceMs": 1399.163959,
+      "raceMs": 0,
+      "physicsTicks": 0,
+      "snapshots": 0,
+      "physicsHz": null,
+      "snapshotHz": null
+    },
+    "traffic": {
+      "inBytes": 32,
+      "outBytes": 2976,
+      "inMessages": 2,
+      "outMessages": 8
+    },
+    "disconnects": {
+      "count": 0,
+      "lastAtMs": null,
+      "recentAtMs": []
+    }
+  },
+  "active": {
+    "phase": "RACING",
+    "targets": {
+      "physicsHz": 60,
+      "snapshotHz": 20
+    },
+    "observedAtMs": 13946.364231,
+    "recent": {
+      "sinceMs": 9000,
+      "windowMs": 5000,
+      "raceMs": 4946.364231,
+      "physicsTicks": 294,
+      "snapshots": 98,
+      "physicsHz": 59.43759623632941,
+      "snapshotHz": 19.81253207877647
+    },
+    "total": {
+      "sinceMs": 1399.163959,
+      "raceMs": 12496.692012,
+      "physicsTicks": 747,
+      "snapshots": 249,
+      "physicsHz": 59.77581901535944,
+      "snapshotHz": 19.925273005119813
+    },
+    "traffic": {
+      "inBytes": 240,
+      "outBytes": 447156,
+      "inMessages": 6,
+      "outMessages": 515
+    },
+    "disconnects": {
+      "count": 0,
+      "lastAtMs": null,
+      "recentAtMs": []
+    }
+  },
+  "afterPeerClose": {
+    "phase": "RACING",
+    "targets": {
+      "physicsHz": 60,
+      "snapshotHz": 20
+    },
+    "observedAtMs": 14447.452771,
+    "recent": {
+      "sinceMs": 9500,
+      "windowMs": 5000,
+      "raceMs": 4947.452771,
+      "physicsTicks": 294,
+      "snapshots": 98,
+      "physicsHz": 59.424518759089736,
+      "snapshotHz": 19.808172919696577
+    },
+    "total": {
+      "sinceMs": 1399.163959,
+      "raceMs": 12997.780552,
+      "physicsTicks": 777,
+      "snapshots": 259,
+      "physicsHz": 59.779436719328295,
+      "snapshotHz": 19.926478906442764
+    },
+    "traffic": {
+      "inBytes": 240,
+      "outBytes": 456221,
+      "inMessages": 6,
+      "outMessages": 525
+    },
+    "disconnects": {
+      "count": 1,
+      "lastAtMs": 13964.970871,
+      "recentAtMs": [
+        13964.970871
+      ]
+    }
+  }
+}
