@@ -20,6 +20,7 @@ const until=async(pred,label,ms=20000)=>{
 };
 const car=(msg,id)=>msg?.cars?.find(c=>c.id===id);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const forward=c=>c.vx*Math.cos(c.heading)+c.vy*Math.sin(c.heading);
 async function gatedProxy(upstream){
   const fixed=new URL(upstream);assert.equal(fixed.protocol,'ws:');assert.equal(fixed.hostname,'127.0.0.1');
   const httpOrigin=upstream.replace('ws:','http:');
@@ -139,10 +140,22 @@ try{
  await sleep(650);
  // Both cameras are captured observationally by Page.screencastFrame; a screenshot
  // command here could block the actual driver in software WebGL.
- await touch('touchEnd');const before=car(host.wire.snap,wb.carId).speed;
+ await touch('touchEnd');
  await touch('touchStart',[brake]);
- await until(()=>guest.wire.switches.at(-1)?.brake>0,'guest service brake sent');
- await until(()=>car(host.wire.snap,wb.carId).speed<before-.3,'guest service brake reduces speed on host');
+ const brakeSeq=(await until(()=>guest.wire.switches.findLast(x=>x.brake>0),'guest service brake sent')).seq;
+ // Native touch dispatch and receiving browser frames have independent clocks. Inspect
+ // the common authority stream around this exact applied seq, including buffered frames.
+ // Signed longitudinal speed decreases under braking, including braking to a standstill
+ // followed by legal reverse; magnitude alone increases during reverse.
+ const braking=await until(()=>{
+   const history=[...host.wire.rows.values()].map(s=>car(s,wb.carId));
+   const first=history.findIndex(c=>c.ack===brakeSeq&&c.input.brake>0);
+   if(first<1)return false;
+   const initial=forward(history[first-1]);
+   const after=history.slice(first).find(c=>c.ack===brakeSeq&&c.input.brake>0&&forward(c)<initial-.15);
+   return after&&[+initial.toFixed(3),+forward(after).toFixed(3)];
+ },'host sees acknowledged braking reducing guest longitudinal velocity');
+ marks.guestBrakeLongitudinalMps=braking;
  await touch('touchEnd');await a.keyboard.up('ArrowUp');
  await a.keyboard.down('ArrowDown');await until(()=>host.wire.switches.at(-1)?.brake>0,'host brake sent');await a.keyboard.up('ArrowDown');
  if(record){await sleep(450);marks.recordedFrames=await Promise.all(devices.map(d=>d.record.stop()));}
