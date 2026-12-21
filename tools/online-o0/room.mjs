@@ -1,0 +1,205 @@
+// Local O0 only. No browser storage or single-player career/season imports.
+// Canonical selection receipts are synchronized; online effect installation is O2,
+// not simulated by altering the recipient's lap or bypassing an acquisition guard.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { buildTrack } from '../../js/sim/track.js';
+import { createRace, stepRace, setDriver, raceStandings, lightsAt } from '../../js/sim/race.js';
+import { speedOf } from '../../js/sim/car.js';
+import { createOvertakeState } from '../../js/sim/overtake.js';
+import { createContactState } from '../../js/sim/contact.js';
+import { createHumanDriver } from '../../js/sim/drivers.js';
+import { createAiDriver } from '../../js/sim/ai.js';
+import { createStartReaction } from '../../js/sim/start-reaction.js';
+import { ag07LaunchPlan } from '../../js/ui/ag07-launch.js';
+import { racePaces, raceStyles, raceCardSeed } from '../../js/ui/race-setup.js';
+import { ag07LegendaryOverrides } from '../../js/ui/ag07-race-options.js';
+import { createTrialSelection, openTrialOffer, confirmTrialOffer, rerollTrialOffer } from '../../js/sim/augment-selection.js';
+import { enableDamage, damageTrialOptions } from '../../js/sim/damage.js';
+import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
+import { getRaceResult } from '../../js/sim/race-results.js';
+
+const circuit = buildTrack(JSON.parse(readFileSync(new URL('../../data/tracks.json',import.meta.url))).tracks['harbor-ring']);
+const stages = ['START_PICK','LAP_3_PICK','LAP_5_PICK','LAP_7_PICK'];
+const laps = [1,3,5,7], zero = Object.freeze({steer:0,throttle:0,brake:0});
+const integer = v=>Number.isSafeInteger(v)&&v>=0;
+const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
+const rounded = value=>Math.round(value*1000)/1000;
+
+export class O0Room {
+  constructor(code,{seed=1,aiCount=0,pickMs=20000,resumeMs=3000,now=()=>performance.now()}={}){
+    if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
+    this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
+    this.pickMs=pickMs; this.resumeMs=resumeMs; this.phase='LOBBY'; this.seq=0;
+    this.seats=[]; this.deadline=null; this.result=null; this.terminalAt=null;
+    this.decisions=new Map(); this.receipts=[]; this.counters={snapshots:0,steps:0,results:0};
+    const launch=ag07LaunchPlan(new URLSearchParams({launchSeed:String(seed)}),null);
+    const race=this.race=createRace(circuit,{seed,lights:launch.lights});
+    // The official factory builds an 8-car grid. O0 pares it to exactly two
+    // occupied front grid poses BEFORE any tick and rebuilds indexed pair state.
+    if(aiCount===0){
+      race.cars=race.cars.slice(0,2);
+      race.byId=Object.fromEntries(race.cars.map(c=>[c.id,c]));
+      race.overtakes=createOvertakeState(2);race.contact=createContactState(race);
+    }
+    this.order=race.cars.map(c=>c.id);
+    const styles=raceStyles(),paces=racePaces({round:1,difficulty:'normal'});
+    this.ais=new Map();
+    for(const c of race.cars){
+      const ai=createAiDriver(c.id,circuit,{pace:paces[c.id]??1,style:styles[c.id]??null});
+      this.ais.set(c.id,ai); setDriver(race,c.id,ai,{log:false});
+    }
+    race.launchReaction=createStartReaction(race.cars,launch.goTick,seed,'normal',styles);
+    enableDamage(race,damageTrialOptions('guard'));
+    enableDamageRecovery(race,{mode:'both',trackLength:circuit.length,balance:{autoAmount:5}});
+    this.deck=createTrialSelection({raceId:this.runId,seed:raceCardSeed(seed,1,seed),
+      carIds:this.order,catalog30:true,legendaryTrial:'candidate',
+      legendaryOverrides:ag07LegendaryOverrides(new URLSearchParams(),'candidate','integrated')});
+  }
+  add(send){
+    if(this.phase!=='LOBBY'||this.seats.length===2)return null;
+    const carId=this.order[this.seats.length], human=createHumanDriver(carId);
+    setDriver(this.race,carId,human,{log:false});
+    const seat={id:randomUUID(),token:randomBytes(32).toString('base64url'),carId,human,
+      send,ready:false,inputSeq:-1,op:-1,away:null};
+    this.seats.push(seat);return seat;
+  }
+  synchronize(seat){
+    seat.send({type:'welcome',code:this.code,token:seat.token,participantId:seat.id,carId:seat.carId,
+      runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
+    seat.send(this.snapshot());
+    if(this.phase==='PICK')this.sendOffer(seat);
+    if(this.result)seat.send(this.result);
+  }
+  detach(seat){
+    seat.send=null;seat.away=this.now();seat.ready=false;
+    this.race.launchReaction.clear(seat.carId);
+    setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
+  }
+  reconnect(token,send){
+    this.timers(this.now());
+    const seat=this.seats.find(s=>s.token===token&&!s.send);
+    if(!seat||this.phase==='ABANDONED'||(this.phase!=='FINISHED'&&this.now()-seat.away>=15000))return null;
+    seat.away=null;seat.send=send;seat.human.setInput(zero);
+    setDriver(this.race,seat.carId,seat.human,{log:false});return seat;
+  }
+  abandon(reason='internal-room-error',now=this.now()){
+    if(this.phase==='ABANDONED'||this.phase==='FINISHED')return;
+    this.phase='ABANDONED';this.terminalAt=now;this.deadline=null;
+    this.broadcast({type:'abandoned',reason});
+  }
+  broadcast(msg){for(const s of this.seats)s.send?.(msg);}
+  sendOffer(s){
+    const car=this.deck.cars[s.carId],o=car.offer;
+    s.send?.({type:'stage',stage:stages[this.seq-1],seq:this.seq,deadline:this.deadline,
+      serverNow:this.now(),offers:[...o.candidates],tier:o.tier,rolls:car.remainingRerolls,
+      revision:o.revision,locked:this.decisions.has(s.carId),op:s.op});
+  }
+  context(){
+    const ctx={track:circuit,preStart:this.seq===1&&this.race.tick===0};
+    // L03 is eligible only with the canonical full-grid transaction.
+    if(this.order.length===8){ctx.initialOrder=this.order;ctx.order=this.order;}
+    return ctx;
+  }
+  open(now){
+    this.phase='PICK';this.seq++;this.decisions.clear();this.deadline=now+this.pickMs;
+    for(const s of this.seats){
+      s.op=-1;
+      s.human.setInput(zero);
+    }
+    let next=this.deck;
+    for(const carId of this.order){
+      const x=openTrialOffer(next,{raceId:this.runId,carId,lap:laps[this.seq-1],context:this.context()});
+      if(!x.ok)throw Error('offer: '+x.error);
+      next=x.state;
+    }
+    this.deck=next;
+    for(const s of this.seats)this.sendOffer(s);
+  }
+  commit(now){
+    // Stage receipts publish as one batch only AFTER every row validates.
+    let next=this.deck;
+    const batch=[];
+    for(const carId of this.order){
+      const offer=next.cars[carId].offer;
+      const x=confirmTrialOffer(next,{raceId:this.runId,carId,lap:laps[this.seq-1],offerId:offer.id,
+        cardId:this.decisions.get(carId)??offer.candidates[0],context:this.context()});
+      if(!x.ok)throw Error('receipt: '+x.error);
+      next=x.state;batch.push(x.receipt);
+    }
+    this.deck=next;this.receipts.push(...batch);
+    this.phase=this.seq===1?'RACING':'RESUME';this.deadline=this.seq===1?null:now+this.resumeMs;
+    this.broadcast({type:'applied',seq:this.seq,stage:stages[this.seq-1],tick:this.race.tick,
+      phase:this.phase,deadline:this.deadline,serverNow:now,receiptOnly:true,
+      cards:batch.map(r=>({carId:r.carId,card:r.cardId}))});
+  }
+  timers(now){
+    if(this.phase==='FINISHED'||this.phase==='ABANDONED')return;
+    // A disconnect may outlast the 15 s takeover window during a 20 s pick.
+    // Finish that same selection at its original deadline before invalidating the race.
+    if(this.phase==='PICK'){
+      if(now<this.deadline)return;
+      this.commit(now);
+    }
+    if(this.seats.some(s=>s.away!==null&&now-s.away>=15000)){
+      this.abandon('disconnect-timeout',now);return;
+    }
+    if(this.phase==='RESUME'&&now>=this.deadline){this.phase='RACING';this.deadline=null;
+      this.broadcast({type:'go',tick:this.race.tick});}
+  }
+  handle(s,m){
+    const now=this.now();this.timers(now);
+    if(m.type==='ready'&&this.phase==='LOBBY'){
+      s.ready=true;
+      if(this.seats.length===2&&this.seats.every(p=>p.ready&&p.send))this.open(now);
+      return;
+    }
+    if(m.type==='input'){
+      if(!['RACING','RESUME'].includes(this.phase)||!integer(m.seq)||m.seq<=s.inputSeq||
+        !fraction(m.steer,-1)||!fraction(m.throttle,0)||!fraction(m.brake,0))return 'invalid-input';
+      s.inputSeq=m.seq;
+      s.human.setInput({steer:m.steer,throttle:m.throttle,brake:m.brake});
+      if(this.race.launchReaction.active)this.race.launchReaction.input(s.carId,this.race.tick+1,m.throttle,m.brake);
+      return;
+    }
+    if(!['pick','reroll'].includes(m.type))return 'unknown-command';
+    if(this.phase!=='PICK'||this.seq!==m.seq)return 'stale-stage';
+    if(!Number.isInteger(m.slot)||m.slot<0||m.slot>2)return 'invalid-slot';
+    if(this.decisions.has(s.carId))return 'choice-locked';
+    const car=this.deck.cars[s.carId],o=car.offer;
+    if((m.revision??0)!==o.revision)return 'stale-offer';
+    if(m.type==='reroll'){
+      if(!integer(m.op)||m.op<=s.op)return 'stale-operation';
+      const x=rerollTrialOffer(this.deck,{raceId:this.runId,carId:s.carId,lap:laps[this.seq-1],
+        offerId:o.id,index:m.slot,expectedCardId:o.candidates[m.slot]});
+      if(!x.ok)return x.error;
+      this.deck=x.state;s.op=m.op;this.sendOffer(s);return;
+    }
+    this.decisions.set(s.carId,o.candidates[m.slot]);
+    this.broadcast({type:'selected',seq:this.seq,participantId:s.id});
+    if(this.seats.every(p=>this.decisions.has(p.carId)))this.commit(now);
+  }
+  snapshot(){
+    const rows=raceStandings(this.race);
+    return {type:'snapshot',tick:this.race.tick,phase:this.phase,seq:this.seq,lights:lightsAt(this.race).lit,
+      go:lightsAt(this.race).phase==='go',serverNow:rounded(this.now()),deadline:this.deadline,
+      cars:rows.map(r=>{const e=this.race.byId[r.id],c=e.session.car;
+        return {id:r.id,x:rounded(c.x),y:rounded(c.y),heading:rounded(c.heading),speed:rounded(speedOf(c)),
+          lap:r.lap,rank:r.position,done:r.finished};})};
+  }
+  step(now=this.now()){
+    const before=this.phase;this.timers(now);
+    // Transitions on wall time never spend stopped wall time on physics.
+    if(before!=='RACING'||this.phase!=='RACING')return;
+    stepRace(this.race);this.counters.steps++;
+    if(this.seq<4&&this.seats.some(s=>this.race.byId[s.carId].session.lap>=laps[this.seq]-1))this.open(now);
+    if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)){
+      this.phase='FINISHED';this.terminalAt=now;
+      const full=getRaceResult(this.race);
+      const entries=full?.entries??raceStandings(this.race).map(r=>({carId:r.id,rank:r.position,finishTime:r.finishTime}));
+      this.result={type:'result',resultId:this.runId+':1',entries,pointsTotal:full?.pointsTotal??null,tick:this.race.tick};
+      this.counters.results++;this.broadcast(this.result);
+    }
+    if(this.race.tick%3===0){this.counters.snapshots++;this.broadcast(this.snapshot());}
+  }
+}

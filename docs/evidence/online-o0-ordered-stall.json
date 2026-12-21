@@ -1,0 +1,112 @@
+{
+  "mode": "simulated uplink TCP head-of-line stall; no kernel loss injection",
+  "targetRttMs": 100,
+  "inputFrameIntervalMs": 50,
+  "assumedRetryMs": 160,
+  "modeledFirstTransmissionLossForProbe": [
+    5,
+    15
+  ],
+  "deliveredInOrder": 24,
+  "p50Ms": 103.2,
+  "p95Ms": 260.27,
+  "maxMs": 262.04,
+  "records": [
+    {
+      "probe": 0,
+      "rttMs": 122.03
+    },
+    {
+      "probe": 1,
+      "rttMs": 101.91
+    },
+    {
+      "probe": 2,
+      "rttMs": 102.93
+    },
+    {
+      "probe": 3,
+      "rttMs": 103.47
+    },
+    {
+      "probe": 4,
+      "rttMs": 101.55
+    },
+    {
+      "probe": 5,
+      "rttMs": 260.27
+    },
+    {
+      "probe": 6,
+      "rttMs": 210.52
+    },
+    {
+      "probe": 7,
+      "rttMs": 160.73
+    },
+    {
+      "probe": 8,
+      "rttMs": 108.78
+    },
+    {
+      "probe": 9,
+      "rttMs": 100.84
+    },
+    {
+      "probe": 10,
+      "rttMs": 101.24
+    },
+    {
+      "probe": 11,
+      "rttMs": 99.79
+    },
+    {
+      "probe": 12,
+      "rttMs": 100.6
+    },
+    {
+      "probe": 13,
+      "rttMs": 100.56
+    },
+    {
+      "probe": 14,
+      "rttMs": 101.8
+    },
+    {
+      "probe": 15,
+      "rttMs": 262.04
+    },
+    {
+      "probe": 16,
+      "rttMs": 210.8
+    },
+    {
+      "probe": 17,
+      "rttMs": 160.13
+    },
+    {
+      "probe": 18,
+      "rttMs": 110.59
+    },
+    {
+      "probe": 19,
+      "rttMs": 100.51
+    },
+    {
+      "probe": 20,
+      "rttMs": 101.27
+    },
+    {
+      "probe": 21,
+      "rttMs": 99.76
+    },
+    {
+      "probe": 22,
+      "rttMs": 127.82
+    },
+    {
+      "probe": 23,
+      "rttMs": 136.88
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "method": "Accelerated official stepRace at 1/60; stock AI substitutes for two human driving inputs. Socket picks + duplicate retries + monotonic fake wall.",
+  "runs": [
+    {
+      "aiCount": 0,
+      "humanSeatsDrivenByStockAi": 2,
+      "physicsHz": 60,
+      "track": "Harbor Ring",
+      "seed": 73,
+      "grants": [
+        {
+          "name": "START_PICK",
+          "tick": 0,
+          "laps": [
+            0,
+            0
+          ]
+        },
+        {
+          "name": "LAP_3_PICK",
+          "tick": 5216,
+          "laps": [
+            2,
+            1
+          ]
+        },
+        {
+          "name": "LAP_5_PICK",
+          "tick": 9688,
+          "laps": [
+            4,
+            3
+          ]
+        },
+        {
+          "name": "LAP_7_PICK",
+          "tick": 14134,
+          "laps": [
+            6,
+            5
+          ]
+        }
+      ],
+      "finished": [
+        "car-1",
+        "car-2"
+      ],
+      "raceTicks": 23120,
+      "simulationSeconds": 385.3333333333333,
+      "finalFinishTimeSeconds": 385.3220947931559,
+      "singleResultFramesPerPeer": [
+        1,
+        1
+      ],
+      "resultPointsTotal": null,
+      "receiptCount": 8,
+      "snapshotPayloadBytesReceivedPerPeer": [
+        2438108,
+        2438108
+      ],
+      "totalReceivedJsonBytesPerPeer": [
+        2441455,
+        2441447
+      ],
+      "totalEstimatedWsEgressBytesPerPeer": [
+        2472365,
+        2472357
+      ]
+    },
+    {
+      "aiCount": 6,
+      "humanSeatsDrivenByStockAi": 2,
+      "physicsHz": 60,
+      "track": "Harbor Ring",
+      "seed": 73,
+      "grants": [
+        {
+          "name": "START_PICK",
+          "tick": 0,
+          "laps": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "LAP_3_PICK",
+          "tick": 5216,
+          "laps": [
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "name": "LAP_5_PICK",
+          "tick": 9688,
+          "laps": [
+            4,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "name": "LAP_7_PICK",
+          "tick": 14134,
+          "laps": [
+            6,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ]
+        }
+      ],
+      "finished": [
+        "car-1",
+        "car-2",
+        "car-0",
+        "car-4",
+        "car-3",
+        "car-5",
+        "car-6",
+        "car-7"
+      ],
+      "raceTicks": 25052,
+      "simulationSeconds": 417.53333333333336,
+      "finalFinishTimeSeconds": 417.52562184348693,
+      "singleResultFramesPerPeer": [
+        1,
+        1
+      ],
+      "resultPointsTotal": 39,
+      "receiptCount": 32,
+      "snapshotPayloadBytesReceivedPerPeer": [
+        7526066,
+        7526066
+      ],
+      "totalReceivedJsonBytesPerPeer": [
+        7531082,
+        7531074
+      ],
+      "totalEstimatedWsEgressBytesPerPeer": [
+        7564568,
+        7564560
+      ]
+    }
+  ]
+}

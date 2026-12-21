@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Augment GP · O0 연결 검사</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0b1721;color:#e6f1f4}
+main{max-width:42rem;margin:4vh auto;padding:1rem} h1{margin:.25rem 0 1rem} .kicker{color:#70e0db;font-weight:650;letter-spacing:.08em}
+p{line-height:1.5} label,input{display:block} input{box-sizing:border-box;width:100%;padding:.75rem;background:#142635;color:inherit;border:1px solid #7894a0;border-radius:.45rem;font:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem}button{min-height:44px;padding:.5rem .9rem;border-radius:.45rem;border:1px solid #79b4bc;background:#183946;color:inherit;font:inherit}
+button:disabled{opacity:.6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#152633;border-radius:.5rem;padding:.8rem;min-height:5rem}
+</style>
+</head>
+<body><main>
+<p class="kicker">AUGMENT GP / ONLINE O0</p>
+<h1>실시간 연결 검사</h1>
+<p>승인된 Augment GP 시험 서버에만 연결하세요. WebSocket 열기, 소량의 왕복 확인, 연결 종료만 검사합니다. 이 도구는 게임 기록이나 방에 접근하지 않습니다.</p>
+<form id="form">
+<label for="endpoint">시험 서버 주소</label>
+<input id="endpoint" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://주소" required>
+<div class="actions"><button id="start">연결 확인</button><button type="button" id="stop" disabled>닫기</button></div>
+</form>
+<pre id="results" role="status" aria-live="polite">검사 준비 중</pre>
+<p>정상적으로 연결되지 않으면 브라우저·네트워크 종류와 오류만 기록하세요. 연결 제한은 우회하지 마세요. 실시간 경기의 FPS나 물리 부하를 재는 도구는 아닙니다.</p>
+</main>
+<script>
+(() => {
+  const e=id=>document.getElementById(id);
+  const out=e('results'),start=e('start'),stop=e('stop'),endpoint=e('endpoint'),log=[];
+  const here=new URL(location.href),localHost=name=>['127.0.0.1','localhost','[::1]'].includes(name);
+  if(localHost(here.hostname)&&here.protocol==='http:')endpoint.value='ws://'+here.host+'/';
+  let active=null;
+  const append=line=>{log.push(line);out.textContent=log.join('\n');};
+  function done(a,label){
+    if(active!==a)return;
+    active=null;clearInterval(a.timer);clearTimeout(a.limit);
+    if(a.socket.readyState===WebSocket.CONNECTING||a.socket.readyState===WebSocket.OPEN)a.socket.close(1000,'finished');
+    start.disabled=false;stop.disabled=true;append(label);
+  }
+  function summarize(a){
+    const q=a.samples.slice().sort((x,y)=>x-y);
+    const fmt=x=>x.toFixed(1)+' ms';
+    if(!q.length)return '요청 12회 중 응답 0회. 전송 규약 또는 네트워크를 확인하세요.';
+    const med=q.length%2?q[(q.length-1)>>1]:(q[q.length/2-1]+q[q.length/2])/2;
+    const steps=a.samples.slice(1).map((v,i)=>Math.abs(v-a.samples[i]));
+    const jitter=steps.length?fmt(steps.reduce((sum,n)=>sum+n,0)/steps.length):'—';
+    return `응답 ${q.length}/12 · RTT 중앙값 ${fmt(med)} · p95 ${fmt(q[Math.ceil(q.length*.95)-1])}\n최소→최대 ${fmt(q[0])} → ${fmt(q.at(-1))} · 연속 RTT 차이 평균 ${jitter}`;
+  }
+  e('form').addEventListener('submit',event=>{
+    event.preventDefault();if(active)return;
+    log.length=0;let url;
+    try{
+      url=new URL(endpoint.value);
+      if(!(url.protocol==='wss:'||(url.protocol==='ws:'&&localHost(url.hostname)))||url.username||url.password||url.hash||url.search)
+        throw Error();
+    }catch{append('WSS 주소 또는 내 기기의 루프백 WS를 입력하세요. 검색 문자열, 비밀번호, 초대 코드 등은 넣지 마세요.');return;}
+    let socket;
+    try{socket=new WebSocket(url);}catch{append('이 환경에서 WebSocket을 열 수 없습니다.');return;}
+    const a={socket,pending:new Map(),samples:[],count:0,opened:false,started:performance.now()};active=a;
+    start.disabled=true;stop.disabled=false;append('연결 중…');
+    a.limit=setTimeout(()=>done(a,'연결/응답 시간이 초과됐습니다.'),18000);
+    socket.addEventListener('open',()=>{
+      if(active!==a)return;
+      a.opened=true;append('연결 성공 ('+(performance.now()-a.started).toFixed(1)+' ms)');
+      const next=()=>{
+        if(active!==a||socket.readyState!==WebSocket.OPEN)return;
+        if(a.count===12){clearInterval(a.timer);clearTimeout(a.limit);a.limit=setTimeout(()=>done(a,summarize(a)),1800);return;}
+        const id=++a.count;
+        a.pending.set(id,performance.now());socket.send(JSON.stringify({type:'ping',id}));
+      };
+      next();a.timer=setInterval(next,300);
+    });
+    socket.addEventListener('message',event=>{
+      if(active!==a||typeof event.data!=='string'||event.data.length>2048)return;
+      try{
+        const m=JSON.parse(event.data);
+        if(m.type!=='pong'||!a.pending.has(m.id))return;
+        a.samples.push(performance.now()-a.pending.get(m.id));a.pending.delete(m.id);
+        if(a.samples.length===12)done(a,summarize(a));
+      }catch{/* Ignore anything other than the expected pong. */}
+    });
+    socket.addEventListener('close',event=>{
+      if(active===a)done(a,(a.opened?'연결이 닫혔습니다':'연결을 열지 못했습니다')+' (코드 '+event.code+').');
+    });
+    socket.addEventListener('error',()=>{
+      if(active===a)append('연결 오류. 시험 주소, TLS, 정상 네트워크 접근을 확인하세요.');
+    });
+  });
+  stop.addEventListener('click',()=>{if(active)done(active,'사용자가 검사를 중단했습니다.');});
+  document.addEventListener('visibilitychange',()=>{
+    if(active&&document.hidden)done(active,'탭이 숨겨져 측정을 중단했습니다. 다시 열고 새 측정을 시작하세요.');
+  });
+})();
+</script></body></html>
