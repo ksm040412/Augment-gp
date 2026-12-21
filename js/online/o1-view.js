@@ -3,7 +3,7 @@
 import {loadAG07Pack} from '../render/3d/ag07-pack.js';
 import {createHarborScene} from '../render/3d/harbor-scene.js';
 import {poseAt} from '../sim/track.js';
-import {buildMinimapGeometry} from '../ui/race-minimap.js';
+import {mountO1RaceHud} from './o1-race-hud.js';
 import {createAG07Audio} from '../ui/ag07-audio.js';
 import {createKeyState,KEYMAP} from '../input/key-state.js';
 import {createPointerTracker} from '../input/pointer-tracker.js';
@@ -24,13 +24,13 @@ function controls(){
     if(!owner?.allowed())return;
     const a=keys.pressed(),b=pointers.pressed(),next=combineInputs(a,b);
     next.steerHeld=a.has('left')||a.has('right')||b.has('left')||b.has('right');
-    for(const btn of pads.querySelectorAll('button'))btn.toggleAttribute('data-held',a.has(btn.dataset.control)||b.has(btn.dataset.control));
+    for(const btn of pads.querySelectorAll('button'))btn.classList.toggle('on',a.has(btn.dataset.control)||b.has(btn.dataset.control));
     if(Object.keys(ZERO).some(k=>last[k]!==next[k])){last=next;owner.input(next);}
   };
   const touch=bindTouchButtons(pads,pointers,changed);
   function clear(){
     keys.clearAll();touch.clear();
-    for(const b of pads.querySelectorAll('[data-held]'))b.removeAttribute('data-held');
+    for(const b of pads.querySelectorAll('button.on'))b.classList.remove('on');
     const hadInput=last!==ZERO&&Object.keys(ZERO).some(k=>last[k]!==ZERO[k]);last=ZERO;
     if(hadInput)owner?.input(ZERO);
   }
@@ -46,20 +46,7 @@ function controls(){
   return pageControls;
 }
 
-function minimap(track,own,other){
-  const geo=buildMinimapGeometry(track),map=$('o1-map').firstElementChild,svg=(tag,attrs)=>{
-    const el=document.createElementNS(map.namespaceURI,tag);
-    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
-  map.replaceChildren();map.setAttribute('viewBox','0 0 '+geo.width+' '+geo.height);
-  map.append(svg('path',{d:geo.path,fill:'none',stroke:'#658697','stroke-width':4.2,'stroke-linejoin':'round'}));
-  const dot=svg('circle',{r:3.6,fill:other==='car-1'?'#ff6f61':'#ff9f2f',stroke:'#06101a','stroke-width':1});
-  const arrow=svg('path',{d:'M7 0 L-4 -3.7 L-2 0 L-4 3.7 Z',fill:own==='car-1'?'#ff6f61':'#ff9f2f',stroke:'white','stroke-width':.8});
-  map.append(dot,arrow);
-  return (p,r)=>{arrow.setAttribute('transform',`translate(${geo.x(p.x)} ${geo.y(p.y)}) rotate(${p.heading*180/Math.PI})`);
-    dot.setAttribute('cx',geo.x(r.x));dot.setAttribute('cy',geo.y(r.y));};
-}
-
-export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFault=()=>{},isCurrent=()=>true}){
+export async function createO1View({selfId,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true}){
   if(!['car-1','car-2'].includes(selfId))throw new Error('Unknown O1 seat');
   const otherId=selfId==='car-1'?'car-2':'car-1',artPack=await loadAG07Pack('harbor-ring');
   if(!isCurrent())throw new Error('O1 view superseded');
@@ -75,7 +62,7 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFa
   const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:trackDef?.brakeBoards??null,
     player:{id:selfId,pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
     rivals:{ids:[otherId],poses:()=>rivals}});
-  const paintMap=minimap(track,selfId,otherId),audio=createAG07Audio(),input=controls();
+  const hud=mountO1RaceHud({root:$('view3d'),track,selfId,otherId}),audio=createAG07Audio(),input=controls();
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -89,7 +76,7 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFa
   function resize(){
     if(disposed||contextLost)return;
     dirty=true;const rect=canvas.getBoundingClientRect();scene.resize(Math.max(1,rect.width),Math.max(1,rect.height),window.devicePixelRatio);
-    const box=rearSlot.getBoundingClientRect();
+    const box=$('view3d-rear-mirror').getBoundingClientRect();
     rearBox=box.width>=60?{x:box.left-rect.left,y:rect.bottom-box.bottom,width:box.width,height:box.height}:null;
   }
   function clearInput(){input.clear();}
@@ -116,12 +103,12 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFa
   listen(document,'pointerdown',unlock,{capture:true});listen(document,'keydown',unlock,{capture:true});
   listen(cameraButton,'click',()=>setView(scene.view==='cockpit'?'tcam':'cockpit'));
   listen(soundButton,'click',e=>{wantSound=!wantSound;soundButton.setAttribute('aria-pressed',String(wantSound));wantSound?unlock(e):audio.disable();});
-  listen(rearButton,'click',()=>{showRear=!showRear;rearSlot.hidden=!showRear;rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();});
+  listen(rearButton,'click',()=>{showRear=!showRear;rearSlot.hidden=!showRear;$('view3d-left-hud').toggleAttribute('data-rear',showRear);rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();});
   listen(window,'resize',resize);listen(document,'visibilitychange',()=>{clearInput();previous=0;if(document.hidden)audio.setActive(false);});
   listen(canvas,'webglcontextlost',e=>{e.preventDefault();contextLost=true;clearInput();audio.setActive(false);stage.removeAttribute('data-rendered');onFault('그래픽 연결이 중단되었습니다. 화면을 다시 열어 같은 좌석으로 재접속하세요.');});
   listen(canvas,'webglcontextrestored',()=>{contextLost=false;resize();previous=0;});
-  const ro=new ResizeObserver(resize);ro.observe(stage);
-  soundButton.setAttribute('aria-pressed','true');rearButton.setAttribute('aria-pressed','true');rearSlot.hidden=false;
+  const ro=new ResizeObserver(resize);ro.observe(stage);ro.observe($('view3d-rear-mirror'));
+  soundButton.setAttribute('aria-pressed','true');rearButton.setAttribute('aria-pressed','true');rearSlot.hidden=false;$('view3d-left-hud').setAttribute('data-rear','');
   setView('cockpit');resize();
   function frame(now){
     if(disposed)return;
@@ -140,15 +127,12 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFa
     if(lastSelfRecovery!==p.recoveries){scene.resetRearMirror();lastSelfRecovery=p.recoveries;}
     if(dirty||phase==='RACING'&&go){
       scene.frame(dt,showRear&&rearBox?{now,fps:20,box:rearBox}:null);dirty=false;
-      frames++;if(frames===1||!stage.hasAttribute('data-rendered'))stage.dataset.rendered='ag07';
+      frames++;onRenderSubmitted(now);if(frames===1||!stage.hasAttribute('data-rendered'))stage.dataset.rendered='ag07';
     }
     const raw=input.sample();audio.update({active:phase==='RACING'&&wantSound,view:scene.view,player:p,rivals,
       speed:p.speed,throttle:raw.throttle,brake:raw.brake,steer:raw.steer,surface:p.surface,launchLocked:!go,cue});cue=null;
     if(now-hudAt<90)return;hudAt=now;
-    paintMap(p,r);
-    showText($('o1-speed'),String(Math.round(Math.abs(p.speed||0)*3.6)));
-    const currentLap=p.done?10:Number.isInteger(p.lap)?Math.min(10,p.lap+1):'—';
-    showText($('o1-status-lap'),'LAP '+currentLap+' / 10');showText($('o1-pos'),'POS '+(p.rank??'—')+' / 2');
+    hud.update(p,rivals,{go,tick:state.tick,phase,view:scene.view});
     const rivalInput=r.input||ZERO;
     showText($('o1-rival-input'),'상대 · '+(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력'));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
@@ -156,14 +140,24 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onFa
     showText(message,status);
   }
   req=requestAnimationFrame(frame);
+  // Requested only through the check=1 browser probe; no renderer stats query in the draw loop.
+  let visualBuild=null;
+  function artEvidence(){
+    if(!frames||visualBuild)return visualBuild;
+    const s=scene.stats(),detail=s.artDetail;
+    visualBuild={pack:s.art,body:detail?.vehicles?.authorship,mounted:detail?.vehicles?.mounted,
+      cockpitTriangles:detail?.cockpit?.triangles,boards:detail?.landscape?.brakingDistance?.boards,
+      halo:s.car.pillar.opacity,helmet:s.car.playerHelmet};
+    return visualBuild;
+  }
   return {setView,clearInput,setPhase,setSignal,setStatus(text){note=String(text??'');},
-    stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:'ag07',self:{...player},
+    stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),self:{...player},
       others:rivals.map(p=>({...p})),input:{...input.sample()}}),
     dispose(){
       if(disposed)return;disposed=true;off();listeners.abort();ro.disconnect();cancelAnimationFrame(req);audio.dispose();
       scene.resetRearMirror();scene.disposeDriverAppearance();scene.renderer.dispose();scene.renderer.forceContextLoss();
       // A later room gets its own canvas/context; never initialize WebGL on an explicitly lost canvas.
       canvas.replaceWith(canvas.cloneNode(false));stage.removeAttribute('data-rendered');stage.removeAttribute('data-self');stage.dataset.phase='LOBBY';
-      signals.hidden=true;showText(message,'');$('o1-map').firstElementChild.replaceChildren();rearSlot.hidden=false;
+      signals.hidden=true;showText(message,'');hud.destroy();rearSlot.hidden=false;
     }};
 }

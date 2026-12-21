@@ -213,3 +213,18 @@ test('nearby same-clock presentation preserves a clear passing lane and does not
   assert.ok(same.forward>=4.8 && same.forward<=5.1,'do not display a guessed crossover through the bumper');
   assert.ok(different.forward<0 && Math.abs(different.right-2.65)<.12,'a clear lane allows a pass, with no lateral attraction');
 });
+
+test('fractional display consumes only already sampled controls and does not advance the public fixed-step tick',()=>{
+  const m=motion(),base=row('h',{launched:true});
+  m.pong(0,0,0);
+  m.snapshot(snap(0,base),0);
+  m.input({seq:1,...gas},12);
+  const before=m.frame(6),part=m.frame(13),exact=m.frame(ms);
+  assert.equal(before.tick,0);assert.equal(before.self.speed,0);
+  assert.equal(part.tick,0);assert.ok(part.self.speed>0&&delta(part.self,base)>0);
+  const s=createSession(track);stepSession(s,{kind:'set',...gas});
+  assert.equal(exact.tick,1);assert.ok(delta(exact.self,s.car)<1e-8);
+  assert.equal(m.metrics().pending,1,'a visual subframe cannot acknowledge an input');
+  m.freeze('PAUSED');
+  assert.deepEqual(m.frame(300).self,m.frame(301).self);
+});

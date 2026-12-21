@@ -1,4 +1,5 @@
 // Opt-in O1 browser transport. No persistent credentials and no game or career imports.
+import {timing} from './o1-diagnostics.js';
 const PROBE_MS=1500,SILENCE_MS=9000,SCHEDULER_GAP_MS=4500;
 const local=name=>['localhost','127.0.0.1','[::1]'].includes(name);
 export function validatedSocketURL(value,page){
@@ -17,12 +18,13 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   page=location.href,now=()=>performance.now()}={}){
   let ws=null,seat=null,key='',url='',role=null,run=null,phase='OFFLINE',stageSeq=null,lastSeq=0;
   let timer,deadline,pings=new Map(),id=0,samples=[],drops=0,ready=false,connected=false;
-  let inBytes=0,outBytes=0,telemetry=null,clock=[];
+  let inBytes=0,outBytes=0,telemetry=null,clock=[],peakQueuedSendBytes=0;
   let lastProbeAt=null,watchFrom=null,schedulerGaps=0,lastDisconnect=null;
   const enc=new TextEncoder();
   function notify(status,reason){onConnection({status,reason,canResume:!!seat,role,connected})}
   function send(msg){
     if(!ws||ws.readyState!==1)return false;
+    peakQueuedSendBytes=Math.max(peakQueuedSendBytes,ws.bufferedAmount||0);
     if(ws.bufferedAmount>32768){disconnect('backpressure');return false}
     const body=JSON.stringify(msg);try{ws.send(body);if(msg.type!=='authorize'&&msg.type!=='resume')outBytes+=enc.encode(body).length;return true}
     catch{disconnect('send-failed');return false}
@@ -113,7 +115,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
       if(ws||seat||!['create','join'].includes(mode))throw Error('busy');
       const clean=validatedSocketURL(endpoint,page);if(access&&new URL(clean).protocol!=='wss:')throw Error('insecure-key');
       if(mode==='join'&&!/^[0-9A-F]{8}$/.test(code))throw Error('invalid-room');
-      url=clean;key=access;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=schedulerGaps=0;lastDisconnect=null;telemetry=null;
+      url=clean;key=access;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=schedulerGaps=peakQueuedSendBytes=0;lastDisconnect=null;telemetry=null;
       try{dial(mode,code)}catch(e){forget();throw e}
     },
     resume(){if(!ws&&seat)dial('resume')},
@@ -131,8 +133,8 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     },
     disconnect,forget(){forget();notify('ended','left')},
     state(){return {connected,role,phase,runId:run,carId:seat?.carId??null,canResume:!!seat,ready,lastSeq}},
-    metrics(){const sorted=samples.slice().sort((a,b)=>a-b);
-      return {drops,schedulerGaps,lastDisconnect,inBytes,outBytes,samples:samples.length,rtt:samples.at(-1)??null,
-        mean:samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:null,p95:sorted[Math.ceil(sorted.length*.95)-1]??null,telemetry};},
+    metrics(){const rttSummary=timing(samples);
+      return {drops,schedulerGaps,lastDisconnect,inBytes,outBytes,peakQueuedSendBytes,samples:samples.length,rtt:samples.at(-1)??null,
+        mean:rttSummary.mean,p95:rttSummary.p95,rttSummary,telemetry};},
   };
 }

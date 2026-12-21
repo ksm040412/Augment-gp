@@ -1,0 +1,32 @@
+[Unit]
+Description=Augment GP private test room server
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/srv/augment-gp/current
+EnvironmentFile=/etc/augment-gp/server.env
+ExecStart=/opt/augment-node/bin/node tools/online-o0/server.mjs
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=12s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+CPUAccounting=yes
+MemoryAccounting=yes
+LogNamespace=augment-gp
+
+[Install]
+WantedBy=multi-user.target

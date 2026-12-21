@@ -13,7 +13,12 @@ try{
   await page.goto(server.url.replace('ws:','http:')+'/online-o1.html');
   await page.locator('#o1-service-button').waitFor({state:'attached'});
   await page.evaluate(async()=>{
-    const {mountO1Condition}=await import('./js/online/o1-condition.js');
+    const [{mountO1Condition},{mountO1RaceHud},{buildTrack}]=await Promise.all([
+      import('./js/online/o1-condition.js'),import('./js/online/o1-race-hud.js'),import('./js/sim/track.js')]);
+    const track=buildTrack((await (await fetch('./data/tracks.json')).json()).tracks['harbor-ring']);
+    const overlay=mountO1RaceHud({root:document.querySelector('#view3d'),track,selfId:'car-2',otherId:'car-1'});
+    overlay.update({x:34,y:0,heading:0,id:'car-2',speed:55,lap:1,rank:2,launched:true},
+      [{x:38,y:1,heading:0,id:'car-1'}],{phase:'RACING',go:true,tick:12000,view:'cockpit'});
     document.getElementById('o1-lobby').hidden=true;
     document.getElementById('o1-stage').dataset.rendered='layout-fixture';
     const hud=mountO1Condition(document.getElementById('o1-condition'));
@@ -22,6 +27,11 @@ try{
   });
   for(const [width,height] of [[667,320],[844,390],[1194,834],[1366,768]]){
     await page.setViewportSize({width,height});
+    assert.equal(await page.locator('.ag06-rank-value').innerText(),'P2');
+    assert.equal(await page.locator('.ag06-lap-value').innerText(),'2');
+    assert.equal(await page.locator('.ag06-speed-value').innerText(),'198');
+    assert.equal(await page.locator('#o1-map [data-car-id="car-2"]').getAttribute('class'),'race-minimap__player');
+    assert.equal(await page.locator('.ag07-pace-ribbons[data-active]').count(),1);
     const summary=page.locator('#o1-condition summary');
     await summary.click();
     const overlaps=await page.evaluate(()=>{
@@ -29,7 +39,7 @@ try{
       const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
       return {
         inside:d.left>=0&&d.right<=innerWidth&&d.top>=0&&d.bottom<=innerHeight&&d.width>0&&d.height>0,
-        blocked:['#o1-map','#o1-rear','.speed-unit','.pedals','.steering'].filter(s=>overlap(d,box(s))),
+        blocked:['#o1-map','#o1-rear','.ag06-speed-shell','.ag06-lapline','.pedals','.steering'].filter(s=>overlap(d,box(s))),
         text:document.querySelector('#o1-damage-summary').textContent,
         remaining:document.querySelector('#o1-repair-summary').textContent
       };
