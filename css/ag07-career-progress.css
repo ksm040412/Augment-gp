@@ -11,3 +11,11 @@
 .career-xp-skip{font:inherit;font-size:.75rem;color:#e7fcff;background:#203747;border:1px solid #4b6976;border-radius:.35rem;margin-top:.3rem}
 #race-results .career-reward{margin:0 0 .64rem}
 #race-results[data-augment-view] .career-reward{display:none}
+.career-awards-identity{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.25rem 0;font-weight:650;overflow-wrap:anywhere}
+.career-awards-title{display:inline-block;border:1px solid #29a6ad;color:#a3f2ef;background:#0a3036;border-radius:4px;padding:2px 7px;font-size:.78em;width:max-content;max-width:100%}
+.career-achievement-notice{margin-top:.45rem;border:1px solid #278c92;border-radius:8px;background:#0b242d;padding:.55rem .7rem;color:#f5fbfd;overflow-wrap:anywhere}
+.career-achievement-notice h4{margin:0;color:#a8ffef}.career-achievement-notice summary{cursor:pointer;padding:.4rem 0;font-size:.84rem}
+.career-achievement-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));padding:0;list-style:none;gap:.4rem;margin:.4rem 0 0}
+.career-achievement-list li{display:flex;align-items:center;gap:.45rem}.career-achievement-list img{flex:none}.career-achievement-list span{display:block;font-size:.78rem;color:#c5e1e5}
+@media(prefers-reduced-motion:no-preference){.career-achievement-notice.newly-earned{animation:career-awards-once .35s ease-out both}}
+@keyframes career-awards-once{from{opacity:.1;transform:translateY(3px)}to{opacity:1;transform:none}}

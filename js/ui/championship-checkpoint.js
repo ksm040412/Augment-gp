@@ -2,7 +2,7 @@
 // unscored round. Only checkpoints produced and replay-validated by the game
 // can advance the fresh admitted race.
 import { upcomingChampionshipRace } from '../sim/championship.js';
-import { validCareerAdmission } from './career-storage.js?v=career2';
+import { validCareerAdmission } from './career-storage.js?v=awards2';
 
 export const CHAMPIONSHIP_CHECKPOINT_VERSION=1;
 const CHECKPOINT_KEY_PREFIX='augment-gp.championship.checkpoint.v1.';

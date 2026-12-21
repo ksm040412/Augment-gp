@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">세계 일주</title><desc id="desc">실버 · 궤도 선과 지구본</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0e9ed"/><stop offset=".36" stop-color="#a7c4d1"/><stop offset=".60" stop-color="#577383"/><stop offset="1" stop-color="#a7c4d1"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M17 5h46l9 12v14l2 4v19l-9 13-25 11-25-11-9-13V35l2-4V17Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l7 9v35l-7 10-21 9-21-9-7-10V19Z" fill="url(#field)" stroke="#577383" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m14 25 0-7 6-7h12m35 43-6 9-8 3" fill="none" stroke="#d4e7ec" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><circle cx="40" cy="39" r="16" fill="none" stroke="#e8f4f5" stroke-width="3.8"/><path d="M42 23q-14 12-7 31m5-31q11 10 7 28M26 33q10 6 29 3" fill="none" stroke="#8cb0b9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 43c-8 13 20 6 39-9" fill="none" stroke="#21d8ce" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="m51 33 11-4-4 10Z" fill="#21d8ce"/></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#577383"/><path d="M36.4 63h2.8l-1 3H35.4Z" fill="#e0e9ed"/><path d="M40.6 63h2.8l-1 3H39.6Z" fill="#e0e9ed"/>
+</svg>

@@ -24,7 +24,7 @@ import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
-import { createRaceResultsView } from './race-results.js?v=career2';
+import { createRaceResultsView } from './race-results.js?v=awards2';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
@@ -909,8 +909,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let careerOpening=null;
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=career2');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==5)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=awards2');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==6)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
@@ -1103,7 +1103,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       try {
         if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
         if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
-        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=career2');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=awards2');
         if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
         checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship),careerAdmission:careerOpening});
         if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');

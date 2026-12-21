@@ -1,7 +1,7 @@
 // All rounds and past completed seasons are replaced in ONE setItem, after validation.
 import { restoreChampionship, validateChampionship } from '../sim/championship.js';
 import { careerEvent } from '../sim/career.js';
-import { mergeCareerReceipts, validCareerAdmission, ambiguousCareerReceipt } from './career-storage.js?v=career2';
+import { mergeCareerReceipts, validCareerAdmission, ambiguousCareerReceipt } from './career-storage.js?v=awards2';
 
 export const CHAMPIONSHIP_KEY='augment-gp.championship.v1';
 const FORMAT=1, MULTI_SLOT_FORMAT=2;
