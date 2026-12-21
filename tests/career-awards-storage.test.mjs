@@ -83,3 +83,18 @@ test('future award IDs round-trip without making them wearable in this build',as
  assert.equal((await equipCareerAwards({title:'title-a199',badges:[]},{storage:s,expectedRaw:updated.raw})).code,'invalid');
  assert.equal(ACHIEVEMENTS.length,30);
 });
+
+test('v1 ledger migrates atomically to v2, retaining the official events and namespace',async()=>{
+ const s=mem(),e=event();
+ const old={version:1,epoch:'initial-v1',nickname:'루키 드라이버',events:[e]};
+ s.setItem(CAREER_KEY,JSON.stringify(old));
+ const before=readCareer(s);
+ assert.ok(before.ok);assert.equal(JSON.parse(before.raw).version,1);
+ const r=await refreshCareerAchievements({storage:s});
+ assert.ok(r.ok);assert.equal(JSON.parse(r.raw).version,2);
+ assert.deepEqual(r.data.events,before.data.events);assert.ok(r.data.achievements.earned.includes('a01'));
+ const oldBackup='AGPC1.'+Buffer.from(JSON.stringify(old)).toString('base64'),t=mem();
+ const preview=previewCareerImport(oldBackup,{storage:t});
+ assert.ok(preview.ok);
+ assert.equal((await commitCareerImport(preview.token,{storage:t,confirmed:true})).data.version,2);
+});

@@ -3,7 +3,7 @@
 import {
   CAREER_VERSION, DEFAULT_CAREER_NICKNAME, careerEvent, careerRaceId,
   careerNickname, validateCareerHistory,
-} from '../sim/career.js';
+} from '../sim/career.js?v=awards2';
 
 import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=awards2';
 
@@ -68,7 +68,7 @@ function fresh(epoch = CAREER_INITIAL_EPOCH) {
 function parseLedger(raw) {
   if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
   const x = JSON.parse(raw);
-  if(!x || x.version !== CAREER_VERSION || !validEpoch(x.epoch) || !Array.isArray(x.events)) throw Error('format');
+  if(!x || ![1, CAREER_VERSION].includes(x.version) || !validEpoch(x.epoch) || !Array.isArray(x.events) || (x.version===CAREER_VERSION && !Object.hasOwn(x,'achievements'))) throw Error('format');
   const nickname = careerNickname(x.nickname);
   if(typeof x.nickname !== 'string' || nickname !== x.nickname) throw Error('nickname');
   const events = x.events.map(careerEvent);

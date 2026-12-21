@@ -10,7 +10,7 @@ import { championshipRaceHref } from './championship-race.js?v=awards2';
 
 import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=awards2';
 import { VERSION } from '../version.js';
-import { careerView, careerRoundView } from '../sim/career.js';
+import { careerView, careerRoundView } from '../sim/career.js?v=awards2';
 import { readCareer } from './career-storage.js?v=awards2';
 import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=awards2';
 

@@ -1,6 +1,6 @@
 // The career page is a reader of validated receipts, never a source of race awards.
 import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=awards2';
-import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js';
+import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=awards2';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { trialCatalog } from '../sim/augment-catalog.js';
 import { ag07CourseFor } from './ag07-courses.js';

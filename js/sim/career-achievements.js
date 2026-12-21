@@ -1,6 +1,6 @@
 // Read-only projection of the accepted Career 1 ledger. Never consume a season,
 // checkpoint, offer, pending outbox, animation or live simulator as a reward source.
-import { careerView } from './career.js';
+import { careerView } from './career.js?v=awards2';
 import { trialCatalog } from './augment-catalog.js';
 
 const deck=trialCatalog(false,true,'candidate',{l04:'c',l08:'17'});
