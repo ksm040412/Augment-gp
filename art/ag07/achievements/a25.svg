@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">새로운 가능성</title><desc id="desc">브론즈 · 덱 사이에서 솟아난 새 카드</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#dab28e"/><stop offset=".36" stop-color="#a87958"/><stop offset=".60" stop-color="#6d4937"/><stop offset="1" stop-color="#a87958"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M18 5h44l10 10v42l-9 11-23 10-23-10-9-11V15Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l7 7v38l-7 10-21 9-21-9-7-10V17Z" fill="url(#field)" stroke="#6d4937" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m16 15 5-5h10" fill="none" stroke="#d9b190" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><path d="m17 34 9-6 8 16-10 6Z" fill="#8cb0b9"/><path d="m25 27 12-6 7 20-11 5Z" fill="#8cb0b9"/><path d="m37 25 17-2 3 27-18 3Z" fill="#e8f4f5"/><path d="m47 29 3 6 5 1-4 3 1 6-5-3-4 4 1-6-4-3 5-2Z" fill="#142632"/><path d="m22 55 14 3 14-3" fill="none" stroke="#21d8ce" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#6d4937"/><path d="M38.5 63h2.8l-1 3H37.5Z" fill="#dab28e"/>
+</svg>

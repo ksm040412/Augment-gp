@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">살아있는 전설</title><desc id="desc">플래티넘 · 월계수에 둘러싸인 명예의 별</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0ffff"/><stop offset=".36" stop-color="#9bdcda"/><stop offset=".60" stop-color="#4c7094"/><stop offset="1" stop-color="#9bdcda"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M16 5h13l3-3h16l3 3h13l7 10v9l4 6v22l-5 8v4L54 72l-14 7-14-7-16-8v-4l-5-8V30l4-6v-9Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l7 7v9l3 5v19l-5 8v3l-14 8-12 6-12-6-14-8v-3l-5-8V31l3-5v-9Z" fill="url(#field)" stroke="#4c7094" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m11 35 4-9v-8l7-6h9m38 23-4-9v-8l-7-6h-9" fill="none" stroke="#c2f7f3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m9 49 5 7 3 5-3-1-5-7Zm62 0-5 7-3 5 3-1 5-7Z" fill="#b5c9ff"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><path d="M37 57Q21 55 19 40M43 57q16-2 18-17" fill="none" stroke="#8cb0b9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 47c-7-.3-8-6-7-10 5 2 7 5 7 10m6 7c-7 1-11-3-12-7 6 0 11 2 12 7m29-7c7-.3 8-6 7-10-5 2-7 5-7 10m-5 7c7 1 11-3 12-7-6 0-11 2-12 7" fill="#8cb0b9"/><path d="M31 53h18l-3 3H34Z" fill="#21d8ce"/><g transform="translate(40 35) scale(1.5)"><path d="M0-10l3.1 6.2 6.9 1-5 4.9 1.2 6.9L0 5.8l-6.2 3.2L-5 2.1l-5-4.9 6.9-1Z" fill="#e8f4f5"/></g><path d="m40 21 1 17-8 6 3-9-3-4 5-1Z" fill="#8cb0b9"/></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#4c7094"/><path d="M32.2 63h2.8l-1 3H31.2Z" fill="#e0ffff"/><path d="M36.4 63h2.8l-1 3H35.4Z" fill="#e0ffff"/><path d="M40.6 63h2.8l-1 3H39.6Z" fill="#e0ffff"/><path d="M44.8 63h2.8l-1 3H43.8Z" fill="#e0ffff"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">연승 가도</title><desc id="desc">골드 · 세 번 이어지는 코너 화살표</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffe4a0"/><stop offset=".36" stop-color="#d9a94f"/><stop offset=".60" stop-color="#856029"/><stop offset="1" stop-color="#d9a94f"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M17 5h12l3 2h16l3-2h12l10 11v35l-4 5v6L58 69l-18 9-18-9-11-7v-6l-4-5V16Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l8 9v31l-4 6v4l-7 6-18 8-18-8-7-6v-4l-4-6V19Z" fill="url(#field)" stroke="#856029" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m13 28 0-9 7-8h10m37 17v-9l-7-8H50" fill="none" stroke="#edc871" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><path d="M18 50h9l5-6h-6l3-5-12 8Zm11-7h9l6-8h-7l3-5-13 9Z" fill="#8cb0b9"/><path d="M42 31h8l-1-7 15 6-17 12 2-7h-9l-6 8h-6Z" fill="#e8f4f5"/><path d="M18 56h20" fill="none" stroke="#21d8ce" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#856029"/><path d="M34.3 63h2.8l-1 3H33.3Z" fill="#ffe4a0"/><path d="M38.5 63h2.8l-1 3H37.5Z" fill="#ffe4a0"/><path d="M42.7 63h2.8l-1 3H41.7Z" fill="#ffe4a0"/>
+</svg>

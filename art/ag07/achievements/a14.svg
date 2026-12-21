@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">추월 전문가</title><desc id="desc">실버 · 평행한 두 차를 앞서는 화살표</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0e9ed"/><stop offset=".36" stop-color="#a7c4d1"/><stop offset=".60" stop-color="#577383"/><stop offset="1" stop-color="#a7c4d1"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M17 5h46l9 12v14l2 4v19l-9 13-25 11-25-11-9-13V35l2-4V17Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l7 9v35l-7 10-21 9-21-9-7-10V19Z" fill="url(#field)" stroke="#577383" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m14 25 0-7 6-7h12m35 43-6 9-8 3" fill="none" stroke="#d4e7ec" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><path d="M19 47h13v-4H18Zm2 6h14v-4H20Z" fill="#8cb0b9"/><path d="M30 49V38h7v9Zm10-12V25l-6 4 8-11 9 10-6-2v11c0 5-2 8-7 11Z" fill="#e8f4f5"/><path d="m48 42 5-7 8 2 1 10-3 5h-9l-2-4Z" fill="#8cb0b9"/><path d="m51 43 3-4 4 1 1 4Z" fill="#142632"/><path d="M25 57h21" fill="none" stroke="#21d8ce" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#577383"/><path d="M36.4 63h2.8l-1 3H35.4Z" fill="#e0e9ed"/><path d="M40.6 63h2.8l-1 3H39.6Z" fill="#e0e9ed"/>
+</svg>

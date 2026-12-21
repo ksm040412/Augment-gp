@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82" role="img" aria-labelledby="title desc">
+<title id="title">우승 사냥꾼</title><desc id="desc">실버 · 조준 눈금 안의 트로피</desc>
+<defs><linearGradient id="rim" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0e9ed"/><stop offset=".36" stop-color="#a7c4d1"/><stop offset=".60" stop-color="#577383"/><stop offset="1" stop-color="#a7c4d1"/></linearGradient>
+<linearGradient id="field" x2=".72" y2="1"><stop stop-color="#253a46"/><stop offset=".56" stop-color="#152934"/><stop offset="1" stop-color="#101d28"/></linearGradient></defs>
+<path d="M17 5h46l9 12v14l2 4v19l-9 13-25 11-25-11-9-13V35l2-4V17Z" fill="url(#rim)" stroke="#101e27" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M19 10h42l7 9v35l-7 10-21 9-21-9-7-10V19Z" fill="url(#field)" stroke="#577383" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="m14 25 0-7 6-7h12m35 43-6 9-8 3" fill="none" stroke="#d4e7ec" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 12h14" fill="none" stroke="#21d8ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g><path d="M19 33v-7h8m26 0h8v7M19 45v8h8m26 0h8v-8" fill="none" stroke="#21d8ce" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(5 4) scale(0.87)"><path d="M28 27h-8v4c0 7 6 11 14 11m18-15h8v4c0 7-6 11-14 11" fill="none" stroke="#8cb0b9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 24h26l-2.3 11.5C49.5 42 45.6 46 42 47v6l6 2v3H32v-3l6-2v-6c-5-2-8-6.2-9-11.5Z" fill="#e8f4f5"/><path d="M30.5 27h4l2 11-3-2Z" fill="#8cb0b9"/><path d="m40 29 1.8 3.8 4.2.6-3 2.8.7 4.3-3.7-2-3.7 2 .7-4.3-3-2.8 4.2-.6Z" fill="#142632"/></g></g>
+<path d="M22 62l18 9 18-9-18 6Z" fill="#577383"/><path d="M36.4 63h2.8l-1 3H35.4Z" fill="#e0e9ed"/><path d="M40.6 63h2.8l-1 3H39.6Z" fill="#e0e9ed"/>
+</svg>
