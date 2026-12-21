@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#0b141c">
   <link rel="icon" href="./art/ag07/ui/championship-mark.svg">
   <title>드라이버 커리어 · Augment GP</title>
-  <link rel="stylesheet" href="./css/ag07-career.css?v=career2">
-  <script type="module" src="./js/ui/career-page.js?v=career2"></script>
+  <link rel="stylesheet" href="./css/ag07-career.css?v=awards2">
+  <link rel="stylesheet" href="./css/ag07-career-awards.css?v=awards2">
+  <script type="module" src="./js/ui/career-page.js?v=awards2"></script>
 </head>
 <body>
   <header class="mast">
@@ -23,11 +24,13 @@
     </div>
     <p id="scope" class="notice" hidden></p>
     <p id="storage-error" class="notice" role="alert" hidden></p>
+    <p id="career-award-notice" class="notice" role="status" hidden></p>
     <section id="career-recovery" aria-label="미확정 경기 정산"></section>
     <nav id="career-tabs" role="tablist" aria-label="커리어 영역">
       <button id="tab-overview" type="button" role="tab" aria-controls="career-panel" aria-selected="true" data-tab="overview">개요</button>
       <button id="tab-circuits" type="button" role="tab" aria-controls="career-panel" aria-selected="false" tabindex="-1" data-tab="circuits">서킷 기록</button>
       <button id="tab-history" type="button" role="tab" aria-controls="career-panel" aria-selected="false" tabindex="-1" data-tab="history">시즌 역사</button>
+      <button id="tab-achievements" type="button" role="tab" aria-controls="career-panel" aria-selected="false" tabindex="-1" data-tab="achievements">도전과제</button>
     </nav>
     <section id="career-panel" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"><p>커리어 기록을 불러오는 중입니다.</p></section>
     <noscript>기록을 보려면 JavaScript를 켜 주세요.</noscript>

@@ -1,8 +1,40 @@
 // DOM only: confirmed receipts arrive after saving. The animation never awards XP.
+import { ACHIEVEMENTS, CAREER_TITLES } from '../sim/career-achievements.js?v=awards2';
+const titles=new Map(CAREER_TITLES.map(t=>[t.id,t.name]));
+const awards=new Map(ACHIEVEMENTS.map(a=>[a.id,a]));
+const grade={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘'};
+export function makeCareerIdentity(doc,nickname,titleId){
+  careerStyles(doc);
+  const p=text(doc,'p','career-awards-identity',nickname);
+  const title=titles.get(titleId);
+  if(title)p.append(text(doc,'span','career-awards-title',title));
+  return p;
+}
+function makeAwardNotice(doc,ids,animate){
+  const rows=[...new Set(ids)].map(id=>awards.get(id)).filter(Boolean);
+  if(!rows.length)return null;
+  const section=text(doc,'section','career-achievement-notice'+(animate?' newly-earned':''),'');
+  section.dataset.careerAchievementsNew=String(rows.length);
+  section.append(text(doc,'h4','',`도전과제 달성 · ${rows.length}개`));
+  const list=text(doc,'ul','career-achievement-list','');
+  for(const a of rows){
+    const item=text(doc,'li','',''),icon=doc.createElement('img');
+    icon.src=new URL('../../art/ag07/achievements/'+a.id+'.svg',import.meta.url).href;
+    icon.alt='';icon.width=32;icon.height=32;
+    const info=text(doc,'div','','');
+    info.append(text(doc,'strong','',a.name+' · '+grade[a.tier]),text(doc,'span','',a.description+(a.title?' · 칭호: '+a.title.name:'')));
+    item.append(icon,info);list.append(item);
+  }
+  if(rows.length>2){
+    const details=text(doc,'details','','');
+    details.append(text(doc,'summary','','달성 조건과 해금 칭호 보기'),list);section.append(details);
+  }else section.append(list);
+  return section;
+}
 const text=(doc,type,cls,value)=>{const node=doc.createElement(type);node.className=cls;node.textContent=value;return node;};
 const n=x=>Number(x).toLocaleString('ko-KR');
 const time=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}.${String(ms%1000).padStart(3,'0')}`;
-const stylesheet=new URL('../../css/ag07-career-progress.css',import.meta.url);
+const stylesheet=new URL('../../css/ag07-career-progress.css?v=awards2',import.meta.url);
 export function careerStyles(doc){
   if(!doc.querySelector('link[data-career-progress-css]')){
     const link=doc.createElement('link');link.rel='stylesheet';link.href=stylesheet.href;
@@ -24,11 +56,11 @@ export function makeCareerStrip(doc,overview,scope){
   const header=text(doc,'div','career-inline-head','');
   const go=text(doc,'a','career-inline-link','커리어');go.href='./career.html';
   if(!overview){header.append(text(doc,'strong','',scope==='preview'?'시험 커리어':'드라이버 커리어'),go);strip.append(header);return strip;}
-  const {nickname,progress}=overview;
+  const {nickname,progress,titleId}=overview;
   const identity=text(doc,'strong','career-inline-name',nickname+' · Lv. '+progress.level);identity.title=nickname;
   header.append(identity,go);
   const track=makeCareerMeter(doc,progress).track;
-  strip.append(header,track,text(doc,'p','career-inline-meta',`${scope==='preview'?'시험 기록 · ':''}${n(progress.totalXp)} XP · ${progress.level===100?'최대 레벨':n(progress.toNext)+' XP 남음'}`));
+  strip.append(header,...(titles.has(titleId)?[text(doc,'span','career-awards-title',titles.get(titleId))]:[]),track,text(doc,'p','career-inline-meta',`${scope==='preview'?'시험 기록 · ':''}${n(progress.totalXp)} XP · ${progress.level===100?'최대 레벨':n(progress.toNext)+' XP 남음'}`));
   return strip;
 }
 export function makeCareerReward(doc,detail,{animate=false}={}){
@@ -40,6 +72,7 @@ export function makeCareerReward(doc,detail,{animate=false}={}){
   heading.append(text(doc,'h3','career-reward-title','커리어 · +'+n(reward.total)+' XP'));
   if(levelsGained>0)heading.append(text(doc,'strong','career-reward-gold','레벨 업 '+before.level+' → '+after.level));
   panel.append(heading);
+  if(detail.nickname)panel.append(makeCareerIdentity(doc,detail.nickname,detail.titleId));
   const {track,fill}=makeCareerMeter(doc,after);panel.append(track);
   const parts=['완주 '+reward.finish,'순위 '+reward.position];
   if(reward.fastest)parts.push('최속 랩 '+reward.fastest);
@@ -52,6 +85,7 @@ export function makeCareerReward(doc,detail,{animate=false}={}){
     if(record?.kind==='improved')panel.append(text(doc,'p','career-record-flag','NEW RECORD · '+name+' '+time(record.currentMs)+' · '+n(record.deltaMs)+'ms 단축'));
   }
   if(trophy)panel.append(text(doc,'p','career-reward-gold','시즌 챔피언 트로피 획득'));
+  const awards=makeAwardNotice(doc,detail.awardIds??[],animate);if(awards)panel.append(awards);
   if(animate&&fill.animate&&!doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches){
     const anim=fill.animate([{width:(before.level===after.level?before.ratio*100:0)+'%'},{width:after.ratio*100+'%'}],{duration:550,easing:'ease-out'});
     const skip=text(doc,'button','career-xp-skip','연출 건너뛰기');skip.type='button';

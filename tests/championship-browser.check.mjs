@@ -109,7 +109,7 @@ try {
  assert.deepEqual(await saved(sp),opening);await sp.close();console.log('PASS home, calendar, standings, keyboard/touch, intro refresh, single selector');
  let resetEpoch=null;
  if(caseReset)resetEpoch=await page.evaluate(async()=>{
-  const api=await import('./js/ui/career-storage.js?v=career2');
+  const api=await import('./js/ui/career-storage.js?v=awards2');
   const x=await api.resetCareer({expectedRaw:api.readCareer().raw,confirmed:true,confirmText:'커리어 초기화'});
   if(!x.ok)throw Error(x.error);
   return x.data.epoch;
@@ -140,7 +140,7 @@ try {
   assert.equal(result.state.results[0].result.entries.reduce((sum,e)=>sum+e.points,0),39);
   await waitText(page,'커리어 화면에서 XP 저장을 다시 시도');
   const recovered=await page.evaluate(async(k)=>{
-   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=career2');
+   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=awards2');
    window.__denyCareer=false;
    const initial=JSON.parse(localStorage.getItem(k)).events.length;
    const first=await flushCareerReceipts(),again=await flushCareerReceipts();
@@ -170,6 +170,11 @@ try {
  console.log('PASS real result saved; dialog '+(autoOpened?'already open':'opened with results button'));
  await page.locator('dialog#race-results[open]').waitFor();
  await resultDialog.locator('[data-career-reward]').getByRole('heading',{name:/커리어 · \+\d+ XP/}).waitFor();
+ const earnedNotice=resultDialog.locator('[data-career-achievements-new]');
+ await earnedNotice.waitFor();assert.ok(Number(await earnedNotice.getAttribute('data-career-achievements-new'))>=1);
+ const earnedState=JSON.parse(await driverRaw()).achievements;
+ assert.ok(earnedState.earned.includes('a01')&&earnedState.seen.includes('a01'));
+ console.log('PASS official 60Hz award summary and durable seen flags',earnedState.earned.join(','));
  await shot(page,'career-live-results-844');
  await btn(resultDialog,'챔피언십 순위').tap();
  await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');

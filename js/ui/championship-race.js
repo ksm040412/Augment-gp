@@ -1,12 +1,12 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career2';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=awards2';
 import { getRaceResult } from '../sim/race-results.js';
 import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js';
-import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer } from './career-storage.js?v=career2';
+import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer, acknowledgeCareerAwards } from './career-storage.js?v=awards2';
 export { captureCareerAdmission };
 
-export const CHAMPIONSHIP_RACE_VERSION = 5;
+export const CHAMPIONSHIP_RACE_VERSION = 6;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
 const allowed = new Set([...routeFields, 'cam','branch']);
@@ -69,7 +69,7 @@ export function qualifyingChampionshipRuntime(admission, profile) {
 
 // Observe existing official classification, not DOM, last-rendered timers, or player slot.
 // Unique fastest is awarded only with eight trustworthy official lap measurements.
-function measuredCareerEvent(race,state,round,cooked,result){
+function measuredCareerEvent(race,state,round,cooked,result,branchId){
   const mine=result.entries.find(row=>row.carId==='car-0');
   const bests=result.entries.map(e=>e.bestLap);
   const fastestLap=bests.every(v=>Number.isFinite(v)&&v>0)
@@ -84,7 +84,7 @@ function measuredCareerEvent(race,state,round,cooked,result){
   return careerEvent({runId:state.id,round:round.round,trackId:round.trackId,difficulty:round.difficulty,
     rank:mine.rank,points:mine.points,elapsedMs:Math.round(mine.elapsedTime*1000),
     bestLapMs:mine.bestLap===null?null:Math.round(mine.bestLap*1000),fastestLap,
-    augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,
+    augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,branchId,
     ...careerBestLapLoadout(race.byId['car-0']?.session?.lapTimes,mine.bestLap,mine.augments),
     overtakes:Array.isArray(race.overtakes?.log)?race.overtakes.log.filter(e=>e.passerId==='car-0').length:null,
     final});
@@ -114,7 +114,7 @@ export function championshipFinisher(admission, profile) {
     if(result!==authentic)return {ok:false,retry:false,message:'이 경기의 확정 원본과 다른 결과는 저장하지 않습니다.'};
     if(careerEnabled&&!careerReceipt){
       // The official season still commits if no career generation can be proven.
-      try {careerReceipt={...opened,event:measuredCareerEvent(race,state,round,pending,result)};}
+      try {careerReceipt={...opened,event:measuredCareerEvent(race,state,round,pending,result,branchId)};}
       catch {return {ok:false,retry:false,message:'정규 커리어 기록을 검증하지 못했습니다. 기존 시즌을 변경하지 않았습니다.'};}
     }
     let saved;
@@ -132,7 +132,12 @@ export function championshipFinisher(admission, profile) {
             const c=applied.ok?readCareer(careerStorage):applied;
             if(c.ok){
               const known=careerRoundView(c.data.events,state.id,round.round);
-              if(c.data.epoch===careerReceiptEpoch(careerReceipt) && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event))career=known;
+              if(c.data.epoch===careerReceiptEpoch(careerReceipt) && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event)){
+                // A browser may close or refresh at any stage; claiming this
+                // visual summary cannot alter earned badges or add any XP.
+                const claim=applied.newlyEarned?.length?await acknowledgeCareerAwards(applied.newlyEarned,{epoch:c.data.epoch,storage:careerStorage}):null;
+                career={...known,nickname:c.data.nickname,titleId:c.data.achievements.title,awardIds:claim?.acknowledged??[]};
+              }
               else if(ambiguousCareerReceipt(careerReceipt) && careerReceiptEpoch(careerReceipt)!==c.data.epoch)careerHeld=true;
               else careerConflict=true;
             } else careerPending=true;

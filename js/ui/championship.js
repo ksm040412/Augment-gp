@@ -5,14 +5,14 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career2';
-import { championshipRaceHref } from './championship-race.js?v=career2';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=awards2';
+import { championshipRaceHref } from './championship-race.js?v=awards2';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=career2';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=awards2';
 import { VERSION } from '../version.js';
 import { careerView, careerRoundView } from '../sim/career.js';
-import { readCareer } from './career-storage.js';
-import { makeCareerStrip, makeCareerReward } from './career-reward-view.js';
+import { readCareer } from './career-storage.js?v=awards2';
+import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=awards2';
 
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
@@ -244,6 +244,7 @@ function final(s){
   main.append(heading('SEASON CLASSIFICATION　 /　 FINAL','시즌 챔피언 · '+team(winner.carId),'플레이어 최종 P'+me.rank+' · '+me.points+'점'),
     group('stats',stat('참가 차량','8대'),stat('우승',me.wins+'회'),stat('포디움',me.podiums+'회'),stat('평균 순위',me.averageRank.toFixed(1))),
     tabs([['points','최종 순위'],['history','10전 종합 기록']],tab==='history'?'history':'points',k=>go('final',{tab:k})));
+  const profile=el('div','result-career');profile.dataset.careerFinal='';main.append(profile);syncCareerUI(false);
   if(tab==='history'){
     const byRound=el('div','history');for(const rec of s.results){
       const d=el('details'),p=rec.result.entries.find(e=>e.carId==='car-0');d.append(el('summary','',pad(rec.round)+'　'+course(rec.trackId).ko+'　·　P'+p.rank+'　+'+p.points+'점'),
@@ -364,11 +365,13 @@ loadRoute();
 function syncCareerUI(refreshHome=true){
   const home=refreshHome?main.querySelector('[data-career-home]'):null;
   const record=main.querySelector('[data-career-run]');
-  if(!home&&!record)return;
+  const final=main.querySelector('[data-career-final]');
+  if(!home&&!record&&!final)return;
   const c=readCareer();
+  if(final)final.replaceChildren(...(c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title)]:[]));
   if(home){
     const focused=home.contains(document.activeElement);
-    home.replaceChildren(makeCareerStrip(document,c.ok?careerView(c.data.events,c.data.nickname):null,c.scope));
+    home.replaceChildren(makeCareerStrip(document,c.ok?{...careerView(c.data.events,c.data.nickname),titleId:c.data.achievements.title}:null,c.scope));
     if(focused)home.querySelector('a')?.focus({preventScroll:true});
   }
   if(record){
@@ -379,7 +382,7 @@ function syncCareerUI(refreshHome=true){
     const same=detail&&shown&&detail.event.rank===shown.rank&&detail.event.elapsedMs===Math.round(shown.elapsedTime*1000)&&
       detail.event.bestLapMs===(shown.bestLap===null?null:Math.round(shown.bestLap*1000))&&
       JSON.stringify(detail.event.augments)===JSON.stringify(shown.augments);
-    record.replaceChildren(...(same?[makeCareerReward(document,detail)]:[]));
+    record.replaceChildren(...(same?[makeCareerReward(document,{...detail,nickname:c.data.nickname,titleId:c.data.achievements.title})]:c.ok?[makeCareerIdentity(document,c.data.nickname,c.data.achievements.title)]:[]));
   }
 }
 let careerRefresh=null;

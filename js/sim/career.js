@@ -64,6 +64,7 @@ export function careerEvent(v) {
     '공식 장착 증강 네 장이 필요합니다.');
   need((v.overtakes===null || int(v.overtakes,0,0x7fffffff)) && validId(v.recordVersion), '추월 기록·기록 버전을 확인하세요.');
   need((v.round===10) === object(v.final) && (v.round===10 || v.final===null), '최종전에만 공식 결산을 연결하세요.');
+  need(v.branchId===undefined || (typeof v.branchId==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(v.branchId)),'시즌 분기를 확인할 수 없습니다.');
   let lapLoadout={};
   if(Object.hasOwn(v,'bestLapRound')||Object.hasOwn(v,'bestLapAugments')){
     need(int(v.bestLapRound,1,10)&&v.bestLapMs!==null,'최속 랩 번호가 올바르지 않습니다.');
@@ -74,7 +75,7 @@ export function careerEvent(v) {
   return {runId:v.runId,round:v.round,trackId:v.trackId,difficulty:v.difficulty,
     rank:v.rank,points:v.points,elapsedMs:v.elapsedMs,bestLapMs:v.bestLapMs,fastestLap:v.fastestLap,
     augments:v.augments.slice(),overtakes:v.overtakes,recordVersion:v.recordVersion,
-    final:v.round===10?finalSummary(v.final,v.rank):null,...lapLoadout};
+    final:v.round===10?finalSummary(v.final,v.rank):null,...lapLoadout,...(v.branchId===undefined?{}:{branchId:v.branchId})};
 }
 export function careerRaceId(event) { return JSON.stringify([event.runId,event.round]); }
 

@@ -5,6 +5,8 @@ import {
   careerNickname, validateCareerHistory,
 } from '../sim/career.js';
 
+import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=awards2';
+
 export const CAREER_INITIAL_EPOCH = 'initial-v1';
 export const CAREER_KEY = 'augment-gp.career.v1';
 export const PREVIEW_CAREER_KEY = 'augment-gp.preview.career.v1';
@@ -25,6 +27,35 @@ const messages = {
 };
 const fail = (code, raw = null) => ({ok:false,code,error:messages[code],data:null,raw});
 const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const sameEvent=(a,b)=>{
+  // Pre-existing receipts lacked provenance; matching replays do not rewrite
+  // historical evidence. Two explicit distinct branches are not interchangeable.
+  if(a.branchId!==undefined&&b.branchId!==undefined)return equal(a,b);
+  const {branchId:ab,...aa}=a,{branchId:bb,...ba}=b;
+  return equal(aa,ba);
+};
+const achievementById = new Map(ACHIEVEMENTS.map(a=>[a.id,a]));
+const titleById = new Map(CAREER_TITLES.map(t=>[t.id,t]));
+const blankAwards=()=>({earned:[],recent:[],title:'rookie',badges:[],seen:[],retro:[]});
+// Preserve syntactically stable IDs from future catalogs, but only display
+// and equip the definitions this release understands.
+const awardId=id=>typeof id==='string'&&/^a[0-9]{2,5}$/.test(id);
+const titleId=id=>id===null||id==='rookie'||typeof id==='string'&&/^title-a[0-9]{2,5}$/.test(id);
+function checkedAwards(x){
+  if(x===undefined)return blankAwards();
+  const good=(list,max)=>Array.isArray(list)&&list.length<=max&&list.every(awardId)&&new Set(list).size===list.length;
+  if(!x||!good(x.earned,1024)||!good(x.recent,1024)||!good(x.seen,1024)||!good(x.badges,3)||!good(x.retro??[],1024)||
+    !titleId(x.title))throw Error('awards');
+  const earned=new Set(x.earned), allowed=id=>earned.has(id);
+  if(![...x.recent,...x.seen,...x.badges,...(x.retro??[])].every(allowed)||
+    (x.title&&x.title!=='rookie'&&!allowed(x.title.slice('title-'.length))))throw Error('locked awards');
+  return {earned:[...x.earned],recent:[...x.recent],title:x.title,badges:[...x.badges],seen:[...x.seen],retro:[...(x.retro??[])]};
+}
+function projectAwards(events, awards){
+  const prior=new Set(awards.earned);
+  const ids=achievementProgress(events,awards.earned).filter(a=>a.achieved&&!prior.has(a.id)).map(a=>a.id);
+  return ids.length?{...awards,earned:[...awards.earned,...ids],recent:ids}:awards;
+}
 const validEpoch = v => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(v);
 function policy() {
   const host = globalThis.location?.hostname || '';
@@ -32,7 +63,7 @@ function policy() {
 }
 function local() { try { return globalThis.localStorage; } catch { return null; } }
 function fresh(epoch = CAREER_INITIAL_EPOCH) {
-  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[]};
+  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards()};
 }
 function parseLedger(raw) {
   if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
@@ -43,7 +74,7 @@ function parseLedger(raw) {
   const events = x.events.map(careerEvent);
   if(new Set(events.map(careerRaceId)).size !== events.length) throw Error('duplicate');
   validateCareerHistory(events);
-  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events};
+  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements)};
 }
 function read(store, p) {
   let raw;
@@ -172,7 +203,7 @@ export async function mergeCareerReceipts(receipts, options = {}) {
         const k = careerRaceId(e), previous = known.get(k);
         if(previous) {
           duplicates++;
-          if(!equal(previous,e)) { conflicts++; if(prior.has(k)) forked.add(e.runId); }
+          if(!sameEvent(previous,e)) { conflicts++; if(prior.has(k)) forked.add(e.runId); }
           continue;
         }
         known.set(k,e); add.push(e);
@@ -182,9 +213,47 @@ export async function mergeCareerReceipts(receipts, options = {}) {
       // a contradictory trophy, or let that fork starve unrelated official settlements.
       const {add:eligible,skipped}=compatibleAdditions(old.data.events,add,forked);
       const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale,heldIndices};
-      if(!eligible.length) return {...old,...counts};
-      return write({...old.data,events:addInRoundOrder(old.data.events,eligible)},counts);
+      if(!eligible.length) return {...old,...counts,newlyEarned:[]};
+      const events=addInRoundOrder(old.data.events,eligible);
+      const before=projectAwards(old.data.events,old.data.achievements);
+      const oldIds=new Set(old.data.achievements.earned);
+      const retro=[...new Set([...before.retro,...before.earned.filter(id=>!oldIds.has(id))])];
+      const achievements={...projectAwards(events,before),retro};
+      const baseline=new Set(before.earned);
+      return write({...old.data,events,achievements},{...counts,newlyEarned:achievements.earned.filter(id=>!baseline.has(id))});
     } catch { return fail('invalid',old.raw); }
+  });
+}
+export async function refreshCareerAchievements(options={}){
+  return writeLocked(options,(old,write)=>{
+    const achievements=projectAwards(old.data.events,old.data.achievements);
+    const prior=new Set(old.data.achievements.earned);
+    const newlyEarned=[...new Set([...achievements.retro,...achievements.earned.filter(id=>!prior.has(id))])];
+    return newlyEarned.length?write({...old.data,achievements:{...achievements,retro:[]}},{newlyEarned}):{...old,newlyEarned:[]};
+  });
+}
+export async function equipCareerAwards({title,badges}={},options={}){
+  return writeLocked(options,(old,write)=>{
+    if(!Object.hasOwn(options,'expectedRaw')||options.expectedRaw!==old.raw)return fail('conflict',old.raw);
+    const current=projectAwards(old.data.events,old.data.achievements), unlocked=new Set(current.earned);
+    const matched=titleById.get(title);
+    if(title!==null&&(!matched||matched.achievementId&&!unlocked.has(matched.achievementId))||
+       !Array.isArray(badges)||badges.length>3||new Set(badges).size!==badges.length||
+       !badges.every(id=>achievementById.has(id)&&unlocked.has(id)))return fail('invalid',old.raw);
+    const achievements={...current,title,badges:[...badges]};
+    return equal(old.data.achievements,achievements)?old:write({...old.data,achievements});
+  });
+}
+// Race results claim an animation once under the same lock, not once per view.
+// Passing an older generation can never acknowledge newly unlocked rewards.
+export async function acknowledgeCareerAwards(ids,options={}){
+  if(!Array.isArray(ids))return fail('invalid');
+  return writeLocked(options,(old,write)=>{
+    if((Object.hasOwn(options,'expectedRaw')&&options.expectedRaw!==old.raw)||
+       (Object.hasOwn(options,'epoch')&&options.epoch!==old.data.epoch))return fail('conflict',old.raw);
+    const a=old.data.achievements, earned=new Set(a.earned), seen=new Set(a.seen);
+    const acknowledged=[...new Set(ids)].filter(id=>earned.has(id)&&!seen.has(id));
+    return acknowledged.length?write({...old.data,achievements:{...a,seen:[...a.seen,...acknowledged]}},{acknowledged}):{...old,acknowledged:[]};
   });
 }
 export async function changeCareerNickname(value,options={}) {
@@ -197,7 +266,7 @@ export async function changeCareerNickname(value,options={}) {
 export function exportCareerCode(storage = local()) {
   const p=policy(), state=read(storage,p);
   if(!state.ok) throw new Error(state.error);
-  const bytes=new TextEncoder().encode(JSON.stringify(state.data));
+  const bytes=new TextEncoder().encode(JSON.stringify({...state.data,achievements:projectAwards(state.data.events,state.data.achievements)}));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return p.prefix+btoa(binary);
@@ -218,7 +287,7 @@ function compareBackup(old,backup) {
   for(const e of backup.events) {
     const localEvent=map.get(careerRaceId(e));
     if(!localEvent) continue;
-    if(equal(localEvent,e)) duplicates++;
+    if(sameEvent(localEvent,e)) duplicates++;
     else { conflicts++; forks.add(e.runId); }
   }
   // Mixing two distinct branches of one season could fabricate an incompatible champion.
@@ -232,9 +301,19 @@ function compareBackup(old,backup) {
   validateCareerHistory(events);
   const unnamed=!old.data.events.length && old.data.nickname===DEFAULT_CAREER_NICKNAME;
   const nickname=old.raw===null || unnamed ? backup.nickname : old.data.nickname;
-  return {data:{...old.data,events,nickname},summary:{
+  // Retain portable, permanently earned IDs only from a compatible backup;
+  // conflicting branches may still recover unrelated event-derived awards.
+  const local=old.data.achievements, remote=backup.achievements;
+  const clean=conflicts===0&&skipped===0, union=(a,b)=>[...new Set([...a,...b])];
+  const selectRemote=old.raw===null||(!old.data.events.length&&!local.earned.length&&local.title==='rookie'&&!local.badges.length);
+  const combined=clean?{...local,earned:union(local.earned,remote.earned),
+    seen:union(local.seen,remote.seen),recent:selectRemote?remote.recent:local.recent,
+    ...(selectRemote?{title:remote.title,badges:remote.badges}:{})}:local;
+  const achievements=projectAwards(events,checkedAwards(combined));
+  return {data:{...old.data,events,nickname,achievements},summary:{
     current:map.size,backup:backup.events.length,added:add.length,duplicates,conflicts,skipped,relation,
     nickname:backup.nickname,retainedNickname:nickname,
+    addedAwards:achievements.earned.filter(id=>!local.earned.includes(id)).length,keepsAppearance:!selectRemote||!clean,
   }};
 }
 export function previewCareerImport(code, options={}) {

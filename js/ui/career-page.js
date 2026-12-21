@@ -1,11 +1,12 @@
 // The career page is a reader of validated receipts, never a source of race awards.
+import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=awards2';
 import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { trialCatalog } from '../sim/augment-catalog.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { CAREER_KEY, PREVIEW_CAREER_KEY, readCareer, changeCareerNickname, exportCareerCode, previewCareerImport,
-  commitCareerImport, resetCareer, repairCareerFence } from './career-storage.js?v=career2';
-import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=career2';
+  commitCareerImport, resetCareer, repairCareerFence, refreshCareerAchievements } from './career-storage.js?v=awards2';
+import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=awards2';
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -29,7 +30,7 @@ const stamp = n => Math.floor(n/60000)+':'+pad(Math.floor(n/1000)%60)+'.'+String
 const catalog = trialCatalog(true,true,'candidate',{l04:'c',l08:'17'});
 const combos = arr => arr.length?arr.map(id=>catalog[id]?.name??id).join(' · '):'기록된 증강 없음';
 const label = s => el('p','label',s);
-let snapshot,view,managementRaw,busy=false,pendingCareer=0;
+let snapshot,view,managementRaw,retroEpoch=null,busy=false,pendingCareer=0;
 const notice = (n,s) => { n.textContent=s; n.hidden=!s; };
 const say = s => {
   const node=$('action-message')??$('feedback'), block=document.activeElement?.closest('.manage-block');
@@ -46,7 +47,7 @@ const openTab = name => { if(activeTab()!==name) location.hash=name; else render
 tabs.forEach((b,i)=>{
   b.addEventListener('click',()=>openTab(b.dataset.tab));
   b.addEventListener('keydown',e=>{
-    const next={ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];
+    const next={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
     if(next===undefined)return;e.preventDefault();tabs[next].focus();openTab(tabs[next].dataset.tab);
   });
 });
@@ -54,7 +55,7 @@ function overview(){
   const s=view.stats,p=view.progress;
   const xp=el('progress','xp-track');xp.max=1;xp.value=p.ratio;xp.setAttribute('aria-label','현재 레벨 경험치 진행도');
   xp.setAttribute('aria-valuetext',p.level>=p.maxLevel?'최고 레벨':fmt(p.inLevel)+' / '+fmt(p.levelCost)+' XP');
-  const card=pack('section','card license',label('DRIVER LICENCE'),el('h2','',view.nickname),
+  const card=pack('section','card license',label('DRIVER LICENCE'),el('h2','',view.nickname),careerAwardIdentity(snapshot,()=>editCareerAwards(snapshot,awardsSaved)),
     pack('div','level',el('span','','LEVEL'),el('strong','',fmt(p.level))),
     pack('div','prog-label',el('b','',fmt(p.totalXp)+' 누적 XP'),el('span','',p.level>=p.maxLevel?'최고 레벨 · 이후 XP도 누적':fmt(p.inLevel)+' / '+fmt(p.levelCost)+' XP · 다음 레벨까지 '+fmt(p.toNext)+' XP')),xp);
   const trophyImg=el('img');trophyImg.src='./art/career/champion.svg';trophyImg.width=100;trophyImg.height=90;trophyImg.alt='';
@@ -107,14 +108,16 @@ function historyPanel(){
   }
   return [title('시즌 역사','최근 완료한 시즌부터 표시합니다.'),list];
 }
+function awardsSaved(){read();recovery();manage();$('feedback').textContent='칭호와 대표 배지를 저장했습니다.';document.querySelector('#career-panel .aw-edit, #career-panel .aw-edit-link')?.focus();}
 function renderPanel(){
   const tab=activeTab();setTab(tab);
-  const nodes=view?(tab==='circuits'?circuits():tab==='history'?historyPanel():overview()):
+  const nodes=view?(tab==='achievements'?achievementsPanel(snapshot,awardsSaved):tab==='circuits'?circuits():tab==='history'?historyPanel():overview()):
     [text('저장 기록을 확인할 수 없습니다. 기존 데이터를 변경하지 않았습니다.'),button('다시 읽기',retry)];
   $('career-panel').replaceChildren(...nodes);
 }
 function read(){
   snapshot=readCareer();
+  if(retroEpoch!==null&&snapshot.data?.epoch!==retroEpoch){notice($('career-award-notice'),'');retroEpoch=null;}
   view=snapshot.ok?careerView(snapshot.data.events,snapshot.data.nickname):null;
   notice($('storage-error'),snapshot.ok?'':snapshot.error??'저장 기록을 읽지 못했습니다.');
   notice($('scope'),snapshot.scope==='preview'?'시험판 전용 커리어입니다. 이 기록은 정식 커리어에 반영되지 않습니다.':'');
@@ -145,9 +148,15 @@ function recovery(){
 async function retry(repair=false){
   try{
     const repaired=repair?await repairCareerFence():null;
-    const result=await flushCareerReceipts();read();pendingCareer=result.pending??0;
+    // Existing accepted records get one grouped retro notice, even if this
+    // visit will also flush later, previously pending race settlements.
+    const sync=await refreshCareerAchievements();
+    const result=await flushCareerReceipts();
+    if(sync.ok&&sync.newlyEarned?.length){retroEpoch=sync.data.epoch;notice($('career-award-notice'),'기존 공식 기록으로 도전과제 '+fmt(sync.newlyEarned.length)+'개를 인정했습니다. 도전과제 탭에서 확인하세요.');}
+    read();pendingCareer=result.pending??0;
     $('feedback').textContent=result.ok?(result.held?'소속을 확인할 수 없는 정산은 삭제하지 않고 보류했습니다.':result.pending?'정산은 반영됐지만 대기 목록 정리를 다시 시도할 수 있습니다.':repaired?.error??''):
       result.error??repaired?.error??'정산 대기 기록을 아직 반영하지 못했습니다.';
+    if(!sync.ok&&snapshot.ok)$('feedback').textContent=sync.error??'도전과제를 저장하지 못했습니다. 기록은 유지되며 다음에 다시 확인합니다.';
   }
   catch{read();$('feedback').textContent='정산 재시도에 실패했습니다. 기록을 지우지 말고 다시 시도하세요.';}
   recovery();manage();
@@ -187,6 +196,7 @@ function manage(){
     const box=pack('div','opts',el('h3','','가져오기 전 확인'),text(relationship+' · 백업 닉네임: '+s.nickname),
       text('현재 '+fmt(s.current)+'경기 / 백업 '+fmt(s.backup)+'경기 · 추가 '+fmt(s.added)+' · 중복 '+fmt(s.duplicates)+' · 충돌 '+fmt(s.conflicts)),
       text('적용 후 닉네임: '+s.retainedNickname),
+      text('새 도전과제 '+fmt(s.addedAwards)+'개 · '+(s.keepsAppearance?'현재 장착한 칭호와 대표 배지를 유지합니다.':'백업의 칭호와 대표 배지를 적용합니다.')),
       text(s.conflicts?'내용이 다른 동일 경기와 그 시즌의 미확정 기록은 건너뜁니다. 다른 시즌의 새 경기만 추가합니다.':'기존 경기는 유지하고 새 정산만 추가합니다. 같은 경기의 XP는 합산하지 않습니다.'));
     const buttons=pack('div','actions',button('취소',()=>stage.replaceChildren()));
     if(!s.conflicts||s.added>0)buttons.prepend(button('확인하고 가져오기',()=>commit(()=>commitCareerImport(resolved.token,{confirmed:true}),'커리어 백업을 확인하고 반영했습니다.'),'primary'));
@@ -198,7 +208,7 @@ function manage(){
     const phrase=el('input');phrase.autocomplete='off';phrase.spellcheck=false;
     const apply=button('커리어 영구 초기화',()=>commit(()=>resetCareer({expectedRaw:baseRaw,confirmed:true,confirmText:phrase.value}),'커리어를 초기화했습니다. 시즌 저장은 변경하지 않았습니다.'),'danger');apply.disabled=true;
     phrase.addEventListener('input',()=>{apply.disabled=phrase.value!=='커리어 초기화';});
-    resetStage.replaceChildren(pack('div','opts warning',el('h3','','커리어만 지울까요?'),text('닉네임, 경험치, 개인 기록과 시즌 역사가 삭제됩니다. 시즌 진행과 이어하기 기록은 그대로입니다. 먼저 백업 코드를 보관하세요.'),
+    resetStage.replaceChildren(pack('div','opts warning',el('h3','','커리어만 지울까요?'),text('닉네임, 경험치, 개인 기록, 시즌 역사, 도전과제, 칭호와 배지 설정이 삭제됩니다. 시즌 진행과 이어하기 기록은 그대로입니다. 먼저 백업 코드를 보관하세요.'),
       field('계속하려면 ‘커리어 초기화’를 입력하세요.',phrase),pack('div','actions',button('취소',()=>resetStage.replaceChildren()),apply)));phrase.focus();
   };
   const reset=pack('section','manage-block',el('h3','','데이터 관리'),button('커리어 초기화 요청',resetStart,'danger'),resetStage);
