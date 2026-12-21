@@ -69,6 +69,7 @@ export class O0Room {
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
     seat.send(this.snapshot());
     if(this.phase==='PICK')this.sendOffer(seat);
+    else this.sendSelectionState(seat);
     if(this.result)seat.send(this.result);
   }
   detach(seat){
@@ -89,11 +90,25 @@ export class O0Room {
     this.broadcast({type:'abandoned',reason});
   }
   broadcast(msg){for(const s of this.seats)s.send?.(msg);}
+  // Private, authoritative replacement for the recipient's whole selection view.
+  // Read only the committed deck: no replayed pick, RNG draws, public 'applied'
+  // event or second grant. After the deadline car.offer is already null.
+  sendSelectionState(s){
+    if(!s.send)return;
+    const car=this.deck.cars[s.carId],active=this.phase==='PICK'&&car.offer;
+    s.send({type:'selectionState',runId:this.runId,carId:s.carId,phase:this.phase,seq:this.seq,
+      receiptOnly:true,owned:[...car.owned],rolls:car.remainingRerolls,
+      committed:car.history.map(r=>{const i=laps.indexOf(r.lap);
+        return {seq:i+1,stage:stages[i],lap:r.lap,card:r.cardId};}),
+      active:active?{seq:this.seq,stage:stages[this.seq-1],revision:active.revision,
+        lockedCard:this.decisions.get(s.carId)??null}:null});
+  }
   sendOffer(s){
     const car=this.deck.cars[s.carId],o=car.offer;
+    this.sendSelectionState(s);
     s.send?.({type:'stage',stage:stages[this.seq-1],seq:this.seq,deadline:this.deadline,
       serverNow:this.now(),offers:[...o.candidates],tier:o.tier,rolls:car.remainingRerolls,
-      revision:o.revision,locked:this.decisions.has(s.carId),op:s.op});
+      revision:o.revision,locked:this.decisions.has(s.carId),lockedCard:this.decisions.get(s.carId)??null,op:s.op});
   }
   context(){
     const ctx={track:circuit,preStart:this.seq===1&&this.race.tick===0};
@@ -132,6 +147,7 @@ export class O0Room {
     this.broadcast({type:'applied',seq:this.seq,stage:stages[this.seq-1],tick:this.race.tick,
       phase:this.phase,deadline:this.deadline,serverNow:now,receiptOnly:true,
       cards:batch.map(r=>({carId:r.carId,card:r.cardId}))});
+    for(const s of this.seats)this.sendSelectionState(s);
   }
   timers(now){
     if(this.phase==='FINISHED'||this.phase==='ABANDONED')return;
@@ -178,6 +194,7 @@ export class O0Room {
     this.decisions.set(s.carId,o.candidates[m.slot]);
     this.broadcast({type:'selected',seq:this.seq,participantId:s.id});
     if(this.seats.every(p=>this.decisions.has(p.carId)))this.commit(now);
+    else this.sendSelectionState(s);
   }
   snapshot(){
     const rows=raceStandings(this.race);

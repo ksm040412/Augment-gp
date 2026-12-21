@@ -3,93 +3,170 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Augment GP · O0 연결 검사</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui;background:#0b1721;color:#e6f1f4}
-main{max-width:42rem;margin:4vh auto;padding:1rem} h1{margin:.25rem 0 1rem} .kicker{color:#70e0db;font-weight:650;letter-spacing:.08em}
-p{line-height:1.5} label,input{display:block} input{box-sizing:border-box;width:100%;padding:.75rem;background:#142635;color:inherit;border:1px solid #7894a0;border-radius:.45rem;font:inherit}
-.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem}button{min-height:44px;padding:.5rem .9rem;border-radius:.45rem;border:1px solid #79b4bc;background:#183946;color:inherit;font:inherit}
-button:disabled{opacity:.6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#152633;border-radius:.5rem;padding:.8rem;min-height:5rem}
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0b1721;color:#e6f1f4}
+*{box-sizing:border-box}main{max-width:45rem;margin:3vh auto;padding:1rem}
+h1,h2,p{margin:.35rem 0 .75rem}h1{line-height:1.1}h2{font-size:1.08rem}.kicker{color:#70e0db;font-size:.82rem;font-weight:750;letter-spacing:.1em}
+.panel{margin-top:1rem;padding:.9rem;border:1px solid #37525f;border-radius:.65rem;background:#14232f}
+label,input{display:block}input{width:100%;margin:.3rem 0;padding:.7rem;background:#0e1d2b;color:inherit;border:1px solid #819ba5;border-radius:.4rem;font:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}button{min-height:44px;padding:.4rem .8rem;border-radius:.4rem;border:1px solid #71909c;background:#203746;color:inherit;font:inherit;cursor:pointer}#start{background:#74ddd4;color:#0b2430;font-weight:700}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #9cf4ed;outline-offset:2px}
+.output{white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin:.35rem 0}.note{font-size:.88rem;color:#c5d6df}ol{max-height:12rem;overflow:auto;padding-left:1.75rem}.status{color:#9de8de}@media(max-height:400px){main{margin:0 auto;padding:.7rem}.panel{margin-top:.65rem}}
 </style>
 </head>
 <body><main>
 <p class="kicker">AUGMENT GP / ONLINE O0</p>
 <h1>실시간 연결 검사</h1>
-<p>승인된 Augment GP 시험 서버에만 연결하세요. WebSocket 열기, 소량의 왕복 확인, 연결 종료만 검사합니다. 이 도구는 게임 기록이나 방에 접근하지 않습니다.</p>
-<form id="form">
-<label for="endpoint">시험 서버 주소</label>
-<input id="endpoint" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://주소" required>
-<div class="actions"><button id="start">연결 확인</button><button type="button" id="stop" disabled>닫기</button></div>
+<p>승인된 시험 서버와 이 기기의 연결을 확인합니다. 공식 싱글플레이·커리어와 무관하며, 버튼을 누르기 전에는 요청을 보내지 않습니다.</p>
+<form id="form" class="panel">
+<label for="endpoint">시험 서버 WebSocket 주소</label>
+<input id="endpoint" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://승인된-서버/" required>
+<p class="note">외부 서버는 WSS만 사용합니다. HTTP 로컬 페이지에서 개발 중이면 같은 기기의 루프백 WS도 가능합니다. iPad의 localhost는 iPad 자신입니다.</p>
+<label for="access">외부 시험 접속 키 <span class="note">(로컬 모드는 비워 두세요)</span></label>
+<input id="access" type="password" spellcheck="false" autocomplete="off" maxlength="512" placeholder="운영자가 별도 전달한 키">
+<p class="note">키는 선택한 WSS 서버로만 보내며 주소·검사 이력·브라우저 저장소에 남기지 않습니다.</p>
+<div class="actions"><button id="start">연결 확인</button><button type="button" id="room-test">8대 시험실 측정</button><button type="button" id="stop" disabled>중단</button></div>
+<p class="note">연결 확인: 방에 들어가지 않고 12번 왕복합니다. 시험실 측정: 내 기기에서 시험 참가자 2명과 AI 6대의 임시 방을 만듭니다. 양쪽 첫 카드를 선택하고 주행 계측 약 6초 뒤 연결을 닫습니다. 서로 다른 실기기 두 대의 검사는 아닙니다.</p>
 </form>
-<pre id="results" role="status" aria-live="polite">검사 준비 중</pre>
-<p>정상적으로 연결되지 않으면 브라우저·네트워크 종류와 오류만 기록하세요. 연결 제한은 우회하지 마세요. 실시간 경기의 FPS나 물리 부하를 재는 도구는 아닙니다.</p>
-</main>
-<script>
+<section class="panel" aria-labelledby="state-label"><h2 id="state-label">연결 및 서버 상태</h2>
+<p class="status" id="state" role="status">검사 대기 중</p>
+<p id="health" class="output">상태 확인 전</p><p id="results" class="output">왕복 측정 전</p>
+<p class="note">연결 시간이 길면 무료 서버가 깨어나는 중일 수도 있습니다. 실패 시 주소와 정상 네트워크 접근을 확인한 뒤 직접 다시 시도하세요. 자동 재연결이나 절전 방지 요청은 하지 않습니다.</p></section>
+<section class="panel"><h2>경기 서버 계측</h2><p id="room" class="output">시험실 측정 전</p>
+<p class="note">주행 중 서버 시간 기준입니다. 선택·일시정지는 주행 주파수의 분모에 넣지 않습니다. 누적 송수신량은 이 방의 JSON 본문이며 TLS·프레임 비용·입장 인증·계측 메시지를 제외합니다. 전체 10랩 전송량이나 기기의 렌더링 FPS가 아닙니다.</p></section>
+<details class="panel"><summary>연결 이력 (최근 12건)</summary><ol id="history"></ol></details>
+</main><script>
 (() => {
-  const e=id=>document.getElementById(id);
-  const out=e('results'),start=e('start'),stop=e('stop'),endpoint=e('endpoint'),log=[];
-  const here=new URL(location.href),localHost=name=>['127.0.0.1','localhost','[::1]'].includes(name);
-  if(localHost(here.hostname)&&here.protocol==='http:')endpoint.value='ws://'+here.host+'/';
-  let active=null;
-  const append=line=>{log.push(line);out.textContent=log.join('\n');};
-  function done(a,label){
+  'use strict';
+  const el=id=>document.getElementById(id), put=(id,s)=>{el(id).textContent=s};
+  const local=name=>['127.0.0.1','localhost','[::1]'].includes(name);
+  const here=new URL(location.href),input=el('endpoint');
+  if(here.protocol==='https:'||(here.protocol==='http:'&&local(here.hostname))){
+    const u=new URL('/',here);u.protocol=here.protocol==='https:'?'wss:':'ws:';input.value=u.href;
+  }
+  let active=null,lastAttempt=null;input.addEventListener('input',()=>{el('access').value=''})
+  function event(msg){
+    const list=el('history'),li=document.createElement('li');
+    li.textContent=new Date().toLocaleTimeString('ko-KR')+' · '+msg;
+    list.prepend(li);while(list.children.length>12)list.lastElementChild.remove();
+  }
+  function setBusy(b){el('start').disabled=b;el('room-test').disabled=b;el('stop').disabled=!b;input.readOnly=b;el('access').disabled=b}
+  function endpoint(){
+    const u=new URL(input.value.trim());
+    // Don't turn a private LAN or HTTP host into an insecure service; send no credentials in URLs.
+    const loopPage=here.protocol==='http:'&&local(here.hostname);
+    if(!(u.protocol==='wss:'||(loopPage&&u.protocol==='ws:'&&local(u.hostname)))||
+        u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('endpoint');
+    return u;
+  }
+  const fmt=v=>Number.isFinite(v)?v.toFixed(1):'—',sum=a=>a.reduce((p,v)=>p+v,0);
+  function rtt(a){
+    const q=a.rtts.slice().sort((x,y)=>x-y),n=q.length;
+    if(!n)return '응답 0/12 · 아직 왕복 지연을 측정하지 못했습니다.';
+    const gaps=a.rtts.slice(1).map((v,i)=>Math.abs(v-a.rtts[i]));
+    const med=(q[Math.floor((n-1)/2)]+q[Math.floor(n/2)])/2;
+    return '응답 '+n+'/12 · RTT 평균 '+fmt(sum(q)/n)+' ms · 중앙값 '+fmt(med)+' ms\n'+
+      'p95 '+fmt(q[Math.ceil(.95*n)-1])+' ms · 최대 '+fmt(q[n-1])+' ms · 연속 RTT 차이 평균 '+fmt(gaps.length?sum(gaps)/gaps.length:NaN)+' ms';
+  }
+  function finish(a,state){
     if(active!==a)return;
-    active=null;clearInterval(a.timer);clearTimeout(a.limit);
-    if(a.socket.readyState===WebSocket.CONNECTING||a.socket.readyState===WebSocket.OPEN)a.socket.close(1000,'finished');
-    start.disabled=false;stop.disabled=true;append(label);
+    active=null;clearTimeout(a.deadline);clearInterval(a.ticker);clearTimeout(a.roomEnd);a.abort.abort();
+    for(const s of a.sockets)if(s.readyState<2){try{s.close(1000,'probe finished')}catch{}}
+    if(!a.healthDone)put('health','HTTP 상태 응답 미확인 (측정 종료)');
+    put('state',state);put('results',rtt(a));
+    setBusy(false);event(state);
   }
-  function summarize(a){
-    const q=a.samples.slice().sort((x,y)=>x-y);
-    const fmt=x=>x.toFixed(1)+' ms';
-    if(!q.length)return '요청 12회 중 응답 0회. 전송 규약 또는 네트워크를 확인하세요.';
-    const med=q.length%2?q[(q.length-1)>>1]:(q[q.length/2-1]+q[q.length/2])/2;
-    const steps=a.samples.slice(1).map((v,i)=>Math.abs(v-a.samples[i]));
-    const jitter=steps.length?fmt(steps.reduce((sum,n)=>sum+n,0)/steps.length):'—';
-    return `응답 ${q.length}/12 · RTT 중앙값 ${fmt(med)} · p95 ${fmt(q[Math.ceil(q.length*.95)-1])}\n최소→최대 ${fmt(q[0])} → ${fmt(q.at(-1))} · 연속 RTT 차이 평균 ${jitter}`;
-  }
-  e('form').addEventListener('submit',event=>{
-    event.preventDefault();if(active)return;
-    log.length=0;let url;
+  async function health(a,u){
+    const h=new URL('/healthz',u);h.protocol=u.protocol==='wss:'?'https:':'http:';
     try{
-      url=new URL(endpoint.value);
-      if(!(url.protocol==='wss:'||(url.protocol==='ws:'&&localHost(url.hostname)))||url.username||url.password||url.hash||url.search)
-        throw Error();
-    }catch{append('WSS 주소 또는 내 기기의 루프백 WS를 입력하세요. 검색 문자열, 비밀번호, 초대 코드 등은 넣지 마세요.');return;}
-    let socket;
-    try{socket=new WebSocket(url);}catch{append('이 환경에서 WebSocket을 열 수 없습니다.');return;}
-    const a={socket,pending:new Map(),samples:[],count:0,opened:false,started:performance.now()};active=a;
-    start.disabled=true;stop.disabled=false;append('연결 중…');
-    a.limit=setTimeout(()=>done(a,'연결/응답 시간이 초과됐습니다.'),18000);
-    socket.addEventListener('open',()=>{
+      const r=await fetch(h,{signal:a.abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
       if(active!==a)return;
-      a.opened=true;append('연결 성공 ('+(performance.now()-a.started).toFixed(1)+' ms)');
-      const next=()=>{
-        if(active!==a||socket.readyState!==WebSocket.OPEN)return;
-        if(a.count===12){clearInterval(a.timer);clearTimeout(a.limit);a.limit=setTimeout(()=>done(a,summarize(a)),1800);return;}
-        const id=++a.count;
-        a.pending.set(id,performance.now());socket.send(JSON.stringify({type:'ping',id}));
+      if(!r.ok)throw Error('HTTP '+r.status);
+      const m=await r.json();if(active!==a)return;
+      if(m?.status!=='ok'||!['local','external'].includes(m.mode)||m.protocol!=='ag07-o0.2'){throw Error('응답 형식 불일치')}
+      put('health','HTTP /healthz 정상 ('+r.status+') · '+(m.mode==='local'?'로컬':'외부 시험')+' 서버 · '+m.protocol);
+    }catch(err){
+      if(active===a)put('health','HTTP 상태 미확인'+(/^HTTP \d{3}$/.test(err.message)?' ('+err.message+')':'')+
+        ' · URL, 서버 상태 또는 교차 출처 읽기 허용 여부를 확인하세요. WebSocket은 별도로 측정합니다.');
+    }finally{a.healthDone=true}
+  }
+  function telemetry(a,m){
+    if(!m.recent||!m.total||!m.traffic||!Number.isFinite(m.total.raceMs))return;
+    const f=v=>Number.isFinite(v)?v.toFixed(2)+' Hz':'—';
+    put('room',m.phase+' · 주행 누적 '+fmt(m.total.raceMs/1000)+'초\n'+
+      '서버 물리 '+f(m.total.physicsHz)+' / 목표 60 Hz · 스냅샷 '+f(m.total.snapshotHz)+' / 목표 20 Hz\n'+
+      '최근 구간 '+fmt(m.recent.raceMs/1000)+'초: 물리 '+f(m.recent.physicsHz)+' · 스냅샷 '+f(m.recent.snapshotHz)+'\n'+
+      '방 전체 JSON · 서버 수신 '+m.traffic.inBytes+' B · 송신 '+m.traffic.outBytes+' B · 참가자 연결 끊김 '+(m.disconnects?.count??'—')+'회');
+    if(m.total.raceMs>0)a.roomMeasured=true;
+  }
+  function start(room){
+    if(active)return;
+    let u;try{u=endpoint()}catch{
+      put('state','승인된 루트 WSS 주소를 입력하세요. 루프백 WS는 같은 기기의 HTTP 로컬 페이지에서만 허용합니다. 계정·쿼리·비밀 코드·경로는 넣지 마세요.');return;
+    }
+    const key=el('access').value;
+    if(key&&u.protocol!=='wss:'){put('state','접속 키는 암호화된 WSS에만 보냅니다. 로컬 모드라면 키를 비워 두세요.');return;}
+    const a={sockets:[],pending:new Map(),rtts:[],sent:0,start:performance.now(),abort:new AbortController(),roomMeasured:false};
+    active=a;setBusy(true);const retry=lastAttempt===u.href;lastAttempt=u.href;
+    event(retry?'같은 서버 수동 재연결 시작':'새 연결 시작');put('state','연결 중… 준비가 늦으면 최대 90초까지 기다립니다.');
+    put('results','왕복 응답 대기 중');put('health','HTTP /healthz 확인 중');put('room',room?'임시 방과 두 시험 참가자 준비 중':'연결 확인은 방을 생성하지 않습니다.');
+    health(a,u);
+    const deadline=(ms,why)=>{clearTimeout(a.deadline);a.deadline=setTimeout(()=>finish(a,why),ms)};
+    deadline(90000,'제한 시간 내 연결되지 않았습니다. 서버 절전·주소·네트워크를 구분해 확인한 뒤 다시 시도하세요.');
+    function open(second,code){
+      let s;try{s=new WebSocket(u.href)}catch{return finish(a,'브라우저가 WebSocket을 열지 못했습니다.')}
+      a.sockets.push(s);
+      const send=m=>{if(active===a&&s.readyState===WebSocket.OPEN)s.send(JSON.stringify(m))};
+      let started=false;
+      const begin=()=>{
+        if(active!==a||started)return;started=true;
+        if(second){send({type:'join',code});return;}
+        event('WebSocket 연결 성공');put('state','연결 성공 · 열기 '+fmt(performance.now()-a.start)+' ms');
+        deadline(room?24000:10000,'측정 응답 시간이 초과되었습니다. 현재까지의 결과만 표시합니다.');
+        if(room)send({type:'create',aiCount:6});
+        const ping=()=>{
+          if(active!==a||a.sent>=12||s.readyState!==WebSocket.OPEN){clearInterval(a.ticker);return;}
+          const id=++a.sent;a.pending.set(id,performance.now());send({type:'ping',id});
+        };ping();a.ticker=setInterval(ping,300);
       };
-      next();a.timer=setInterval(next,300);
-    });
-    socket.addEventListener('message',event=>{
-      if(active!==a||typeof event.data!=='string'||event.data.length>2048)return;
-      try{
-        const m=JSON.parse(event.data);
-        if(m.type!=='pong'||!a.pending.has(m.id))return;
-        a.samples.push(performance.now()-a.pending.get(m.id));a.pending.delete(m.id);
-        if(a.samples.length===12)done(a,summarize(a));
-      }catch{/* Ignore anything other than the expected pong. */}
-    });
-    socket.addEventListener('close',event=>{
-      if(active===a)done(a,(a.opened?'연결이 닫혔습니다':'연결을 열지 못했습니다')+' (코드 '+event.code+').');
-    });
-    socket.addEventListener('error',()=>{
-      if(active===a)append('연결 오류. 시험 주소, TLS, 정상 네트워크 접근을 확인하세요.');
-    });
-  });
-  stop.addEventListener('click',()=>{if(active)done(active,'사용자가 검사를 중단했습니다.');});
-  document.addEventListener('visibilitychange',()=>{
-    if(active&&document.hidden)done(active,'탭이 숨겨져 측정을 중단했습니다. 다시 열고 새 측정을 시작하세요.');
-  });
+      s.addEventListener('open',()=>{
+        if(active!==a)return;
+        if(key){put('state','접속 키 확인 중');send({type:'authorize',token:key});}else begin();
+      });
+      s.addEventListener('message',ev=>{
+        if(active!==a||typeof ev.data!=='string'||ev.data.length>65536)return;
+        let m;try{m=JSON.parse(ev.data)}catch{return}if(!m||typeof m!=='object')return;
+        if(m.type==='authorized'){begin();return}
+        if(m.type==='error'&&['authorization-required','invalid-access'].includes(m.reason)){
+          return finish(a,'접속 키를 확인할 수 없습니다. 운영자가 승인한 WSS와 키를 확인한 뒤 다시 시도하세요.');
+        }
+        if(!second&&m.type==='pong'&&a.pending.has(m.id)){
+          a.rtts.push(performance.now()-a.pending.get(m.id));a.pending.delete(m.id);put('results',rtt(a));
+          if(!room&&a.rtts.length===12)finish(a,'왕복 측정 완료 · 연결을 닫았습니다.');
+        }else if(room){
+          if(m.type==='error')return finish(a,m.reason==='room-limit'?'시험 방이 가득 찼습니다. 나중에 수동 재시도하세요.':'시험실 요청이 거절되었습니다. 서버 버전과 시험 조건을 확인하세요.');
+          if(m.type==='welcome'&&!a.welcomed?.has(s)){
+            (a.welcomed??=new Set()).add(s);send({type:'ready'});
+            if(!second)open(true,m.code);
+          }else if(m.type==='stage'&&m.stage==='START_PICK'&&!m.locked){send({type:'pick',seq:m.seq,slot:0,revision:m.revision})}
+          else if(!second&&m.type==='telemetry')telemetry(a,m);
+          else if(!second&&m.type==='snapshot'&&m.phase==='RACING'&&m.tick>0&&!a.roomEnd){
+            put('state','임시 시험실 주행 중 · 서버가 보낸 계측을 기다립니다.');
+            a.roomEnd=setTimeout(()=>finish(a,a.roomMeasured?'시험실 측정 완료 · 두 연결을 닫았습니다.':'물리 스냅샷 수신 · 서버 계측은 받지 못했습니다.'),6000);
+          }else if(m.type==='abandoned'||m.type==='expired')finish(a,'시험실이 종료되었습니다. 필요하면 새 측정을 시작하세요.');
+        }
+      });
+      s.addEventListener('error',()=>{if(active===a)put('state','WebSocket 오류 · 주소, TLS 및 정상 네트워크 접근을 확인하세요.')});
+      s.addEventListener('close',ev=>{if(active===a)finish(a,'연결 끊김 (코드 '+ev.code+') · 자동 재시도하지 않습니다. 같은 주소로 다시 측정할 수 있습니다.')});
+    }
+    open(false);
+  }
+  el('form').addEventListener('submit',ev=>{ev.preventDefault();start(false)});
+  el('room-test').addEventListener('click',()=>start(true));
+  el('stop').addEventListener('click',()=>{if(active)finish(active,'사용자가 측정을 중단했습니다.')});
+  function suspend(){if(active)finish(active,'페이지 이탈 또는 백그라운드로 측정을 중단했습니다. 복귀 후 직접 다시 시작하세요.')}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});window.addEventListener('pagehide',suspend);
 })();
 </script></body></html>
