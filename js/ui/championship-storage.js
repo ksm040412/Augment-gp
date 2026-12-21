@@ -76,6 +76,18 @@ function contents(store,loc='device') {
     return {ok:true,raw,data,base:x.durableBase,prefer:x.prefer,revision:typeof x.revision==='string'?x.revision:null};
   } catch {return fail('corrupt');}
 }
+// Career acknowledgement only removes the outbox. Treat that exact rewrite as the
+// same branch base, but keep full raw comparisons for write/promotion safety.
+function sameDurableBase(base, raw){
+  if(base===raw)return true;
+  if(typeof base!=='string'||typeof raw!=='string')return false;
+  try{
+    const snapshot=JSON.parse(base);
+    if(!Array.isArray(snapshot?.careerOutbox)||!snapshot.careerOutbox.length)return false;
+    delete snapshot.careerOutbox;
+    return JSON.stringify(snapshot)===raw;
+  }catch{return false;}
+}
 // A tab copy is selected automatically only against the durable snapshot it branched from.
 // On divergence both snapshots remain addressable. An explicit per-tab choice never changes
 // another tab's active season. Promoting/switching retained records uses the same Web Lock as scoring.
@@ -84,7 +96,7 @@ function source(explicit) {
   const durable=browserStorage(), tab=tabStorage(), main=contents(durable), tmp=contents(tab,'tab');
   const transferred=!!tmp.revision && main.data?.promoted===tmp.revision;
   const hasTmp=!!tmp.data?.state && !transferred && (!main.ok || !covered(main.data,tmp.data));
-  const selectTmp=hasTmp && (main.code==='unavailable' || (main.ok && (tmp.prefer===true || (tmp.prefer!==false && tmp.base===main.raw))) || (main.code==='corrupt' && tmp.prefer===true));
+  const selectTmp=hasTmp && (main.code==='unavailable' || (main.ok && (tmp.prefer===true || (tmp.prefer!==false && sameDurableBase(tmp.base,main.raw)))) || (main.code==='corrupt' && tmp.prefer===true));
   const both={durable,tab,main,tmp,hasTmp};
   if(selectTmp || (!main.ok&&main.code!=='corrupt'&&tmp.ok))return {...both,...tmp,store:tab,volatile:true};
   if(!main.ok && main.code!=='corrupt' && !tmp.ok)return tmp.code==='corrupt'?{...both,...tmp,store:tab,volatile:true}:fail('unavailable');

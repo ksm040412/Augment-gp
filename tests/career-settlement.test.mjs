@@ -108,3 +108,39 @@ test('tab fallback is not paid before explicit promotion; outbox survives the tr
     assert.deepEqual(pending(x.storage),[]);
   }finally{delete globalThis.localStorage;delete globalThis.sessionStorage;}
 });
+
+// Both paths begin with a device result awaiting XP, then a newer result saved
+// to the tab while device writes fail. Only a career-only change is transparent.
+for(const diverges of [false,true])test('tab fork after XP acknowledgement: '+(diverges?'real durable divergence stays detectable':'newer temporary round stays active without paying early'),async()=>{
+  const x=make(),first=settle(x.s),second=settle(first.p),tab=slot();
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:x.storage});
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:tab});
+  try{
+    const opts={expectedState:x.s,careerReceipt:first.receipt};
+    assert.ok((await saveChampionshipLocked(first.p,opts)).ok);
+    x.storage.writeDenied=true;
+    const later=await saveChampionshipLocked(second.p,{expectedState:first.p,careerReceipt:second.receipt});
+    assert.equal(later.volatile,true);assert.equal(readChampionship().state.results.length,2);
+    x.storage.writeDenied=false;
+    if(diverges){
+      const other=createChampionship({id:'new-durable-run',seed:14,difficulty:'easy'});
+      assert.ok(saveChampionship(other,{storage:x.storage,expectedState:first.p,overwrite:true}).ok);
+    }
+    const flushed=await flushCareerReceipts({careerStorage:x.careerStorage});
+    assert.equal(flushed.accepted,1);assert.equal(flushed.pending,0);
+    const active=readChampionship(),recovery=active.recovery;
+    assert.equal(active.volatile,!diverges);
+    assert.equal(active.state.results.length,diverges?0:2);
+    assert.deepEqual(readCareer(x.careerStorage).data.events.map(e=>e.round),[1]);
+    assert.deepEqual(pending(tab),[first.receipt,second.receipt]);
+    if(diverges)return;
+    const candidate=recovery.choices.find(v=>v.which==='temporary'&&v.active);
+    assert.ok(candidate);
+    assert.ok((await chooseChampionshipCopy(candidate.key,recovery.token,{promote:true})).ok);
+    assert.equal(readChampionship().state.results.length,2);
+    assert.equal(readChampionship().volatile,false);
+    assert.equal((await flushCareerReceipts({careerStorage:x.careerStorage})).accepted,1);
+    assert.equal((await flushCareerReceipts({careerStorage:x.careerStorage})).pending,0);
+    assert.deepEqual(readCareer(x.careerStorage).data.events.map(e=>e.round),[1,2]);
+  }finally{delete globalThis.localStorage;delete globalThis.sessionStorage;}
+});
