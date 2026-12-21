@@ -8,6 +8,7 @@ import * as effectVersion from './catalog30-effects.js';
 import { commitTrialEffect, initTrialState, needsTrialMotion, needsTrialRank, projectTrialEffect } from './augment-trial-effects.js';
 import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
 import { DT } from './params.js';
+import { tireState } from './tires.js';
 import * as c06Runtime from './stage4-restart.js';
 const { initC06, c06Active, settleC06, cancelC06, evolveC06Window } = c06Runtime;
 import { feedbackScope, captureFeedback, noteFeedback, publishFeedback } from './augment-feedback.js';
@@ -29,6 +30,7 @@ export function enableEvolution(race,extended=false){
   if(extended===true&&typeof evolvedTrialEffect==='function')extendedEvolutionRaces.add(race);
   return true;
 }
+export const tireLedgerVersion = 1;
 const BP = 10_000;
 export const AUGMENT_STAT_CAPS = Object.freeze({
   vmax: 3000, engineAccel: 5000, grip: 3000, brakeDecel: 3000,
@@ -280,7 +282,10 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     const cards = runtime.cars.get(car.id);
     if (!cards || car.finished) return null;
     const { session } = car;
-    const totals = [0, 0, 0, 0];
+    // Tires join the same additive basis-point ledger (never a card/negative
+    // source). Thus synergy/feedback marginal gains see the real common caps.
+    const tire = tireState(race)?.byId[car.id];
+    const totals = tire ? [0, 0, tire.gripBp, tire.brakeBp] : [0, 0, 0, 0];
     let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0, catalog30;
     const feedback=witness?.carId===car.id?[]:null;
     const combo=locked?null:race.synergyTrial?.cars.get(car.id);

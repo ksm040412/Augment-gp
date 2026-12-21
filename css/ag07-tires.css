@@ -1,0 +1,48 @@
+/* Tire strategy trial; loaded only on the opted-in race. */
+.tire-choice [data-compound=soft],.tire-badge[data-compound=soft]{--tire-ink:#ff746c}
+.tire-choice [data-compound=medium],.tire-badge[data-compound=medium]{--tire-ink:#ffda67}
+.tire-choice [data-compound=hard],.tire-badge[data-compound=hard]{--tire-ink:#e0eef2}
+#ag07-tire-picker {
+  box-sizing:border-box;width:min(740px,calc(100vw - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right))));
+  max-height:calc(100% - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));
+  margin:auto;padding:clamp(12px,2.5vw,26px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  color:#eff6f8;background:linear-gradient(126deg,#142731,#101b24 48%,#162630);
+  border:1px solid #42616c;border-top:3px solid #00ccca;border-radius:12px;
+  box-shadow:0 16px 60px #02060bc7;font-family:system-ui,-apple-system,sans-serif;text-align:start;
+}
+#ag07-tire-picker::backdrop{background:#040c13cf}
+.tire-kicker{margin:0 0 4px;font-size:.66rem;font-weight:850;letter-spacing:.17em;color:#64e8df}
+#ag07-tire-picker h2{margin:0;font-size:clamp(1.2rem,2.9vw,1.8rem);line-height:1.18}
+.tire-intro{margin:6px 0 13px;color:#cfdbdf;font-size:.84rem}
+.tire-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;margin:0;border:none;min-width:0}
+.tire-option{position:relative;display:grid;align-content:start;padding:clamp(8px,1.6vw,16px);box-sizing:border-box;border:1px solid #52646e;border-radius:6px;
+  background:linear-gradient(150deg,#20313b,#111d26);cursor:pointer;color:#eef6f6;min-width:0}
+.tire-option input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.tire-option:focus-within{outline:2px solid #c9ffff;outline-offset:2px}
+.tire-option[data-chosen=true]{border-color:var(--tire-ink);box-shadow:inset 0 -3px var(--tire-ink);background:linear-gradient(140deg,#293940,#192730)}
+.tire-option-head{display:flex;align-items:center;gap:6px;font-size:.59rem;letter-spacing:.12em;color:#c8d6dc}
+.tire-option-head b{border:1px solid currentColor;padding:1px 5px;border-radius:3px;font:italic 900 .84rem/1.15 system-ui;color:var(--tire-ink)}
+.tire-wheel{display:block;justify-self:center;width:min(100%,114px);height:clamp(42px,12vh,92px)}
+.tire-name{font-size:clamp(.93rem,2vw,1.28rem);line-height:1.25}
+.tire-strategy{margin-top:2px;color:var(--tire-ink);font-size:.75rem;font-weight:650}
+.tire-stats{display:grid;gap:3px;border-top:1px solid #50616a;margin-top:9px;padding-top:7px;font-size:.76rem;font-variant-numeric:tabular-nums}
+.tire-stats>span{display:flex;justify-content:space-between;gap:4px}.tire-stats>span>span{color:#b7c8d0}
+.tire-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.tire-pick-status{font-size:.76rem;color:#c4d6dc}
+#ag07-tire-picker .tire-lock{background:#49dfd4;color:#092529;border:1px solid #7cf2e9;font-weight:850;min-width:115px;min-height:42px;border-radius:6px}
+#ag07-tire-picker .tire-lock:disabled{background:#273b45;border-color:#4f646c;color:#c4d1d6}
+#ag07-tire-picker .tire-lock:focus-visible{outline:2px solid white;outline-offset:2px}
+#view3d.ag06 .tire-badge{display:inline-flex;align-items:center;align-self:center;gap:3px;color:#e7f1f5;white-space:nowrap;pointer-events:none;
+  font:750 clamp(9px,.82vw,12px)/1 system-ui;font-variant-numeric:tabular-nums;margin-right:auto;min-width:0}
+#view3d.ag06 .tire-badge[hidden]{display:none}
+.tire-small-wheel{font:800 .8em/1.1 system-ui;border-radius:50%;border:1.5px solid var(--tire-ink);color:var(--tire-ink);width:1.55em;height:1.55em;display:grid;place-items:center;background:#101720;box-sizing:border-box}
+.tire-badge i{color:#ffd36f;font-style:normal}.tire-badge[data-condition="심각"] i{color:#ff9388}.tire-badge i:empty{display:none}
+.tire-detail{padding:8px 10px;color:#e9f3f7;background:#1a2c38;border-inline-start:2px solid #31cfc5;border-radius:4px;font-size:.78rem;margin-top:10px}
+.tire-detail h3,.tire-detail p{margin:.15rem 0}.tire-detail h3{color:#77e5de;font-size:.84rem}
+@media(max-height:420px) {
+  #ag07-tire-picker{padding:9px 13px}.tire-intro{margin:3px 0 7px;font-size:.75rem}
+  .tire-kicker{font-size:.56rem;margin-bottom:2px}.tire-option{padding:6px 9px}
+  .tire-wheel{height:42px}.tire-stats{font-size:.69rem;margin-top:4px;padding-top:4px;gap:1px}
+  .tire-name{font-size:1rem}.tire-strategy{font-size:.66rem}.tire-foot{margin-top:7px}
+  #ag07-tire-picker .tire-lock{min-height:36px}
+}

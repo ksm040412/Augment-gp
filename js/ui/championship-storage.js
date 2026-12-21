@@ -2,6 +2,21 @@
 import { restoreChampionship, validateChampionship } from '../sim/championship.js';
 
 export const CHAMPIONSHIP_KEY='augment-gp.championship.v1';
+export const TIRE_CHAMPIONSHIP_KEY='augment-gp.trial-tires-1.championship.v1';
+const slotKey=trial=>trial===true?TIRE_CHAMPIONSHIP_KEY:CHAMPIONSHIP_KEY;
+// Only accepting the corresponding flavor means manually pasted transfer codes cannot
+// accidentally blend tire-trial results into an official championship (or vice versa).
+const scopedResults=(state,trial)=>state.results.every(r=>r.result.entries.every(e=>Object.hasOwn(e,'tire')===(trial===true)));
+const codePrefix=trial=>trial===true?'AGP5-T1.':'AGP5-1.';
+// Map the ledger key before any access. Both durable and tab fallback slots are mapped,
+// including conflict, promotion and restart paths. Other browser or game keys are inaccessible.
+function scoped(store,trial){
+  if(!trial||!store)return store;
+  return {
+    getItem(key){if(key!==CHAMPIONSHIP_KEY)throw Error('unexpected season key');return store.getItem(TIRE_CHAMPIONSHIP_KEY);},
+    setItem(key,value){if(key!==CHAMPIONSHIP_KEY)throw Error('unexpected season key');store.setItem(TIRE_CHAMPIONSHIP_KEY,value);},
+  };
+}
 const FORMAT=1, MULTI_SLOT_FORMAT=2;
 const messages={
   unavailable:'시즌 저장소에 접근할 수 없습니다. 저장 코드를 내보내세요.', corrupt:'호환되지 않거나 손상된 시즌입니다. 기존 기록은 변경하지 않았습니다.',
@@ -39,7 +54,7 @@ const success=(x,volatile=false)=>({ok:true,state:x.state,branchId:x.branches.st
   volatile, ...(volatile?{warning:'이 탭에서만 유지됩니다. 닫기 전에 저장 코드를 내보내세요.'}:{})});
 function browserStorage(){try{return globalThis.localStorage;}catch{return null;}}
 function tabStorage(){try{return globalThis.sessionStorage;}catch{return null;}}
-function contents(store,loc='device') {
+function contents(store,loc='device',trial=false) {
   if (!store) return fail('unavailable');
   let raw;
   try {raw=store.getItem(CHAMPIONSHIP_KEY);}catch{return fail('unavailable');}
@@ -53,6 +68,7 @@ function contents(store,loc='device') {
        (x.version===MULTI_SLOT_FORMAT && (!Array.isArray(x.retained)||!x.retained.every(validateChampionship))) ||
        (x.version===FORMAT && 'retained' in x) ||
        ('durableBase' in x && typeof x.durableBase!=='string' && x.durableBase!==null)) return fail('corrupt');
+    if(![x.state,...x.archive,...(x.retained??[])].every(s=>scopedResults(s,trial)))return fail('corrupt');
     const data={version:x.version,branches:normalizeBranches(x,loc),state:restoreChampionship(x.state),archive:x.archive.map(restoreChampionship),promoted:typeof x.promoted==='string'?x.promoted:null,retained:(x.retained??[]).map(restoreChampionship)};
     return {ok:true,raw,data,base:x.durableBase,prefer:x.prefer,revision:typeof x.revision==='string'?x.revision:null};
   } catch {return fail('corrupt');}
@@ -60,9 +76,9 @@ function contents(store,loc='device') {
 // A tab copy is selected automatically only against the durable snapshot it branched from.
 // On divergence both snapshots remain addressable. An explicit per-tab choice never changes
 // another tab's active season. Promoting/switching retained records uses the same Web Lock as scoring.
-function source(explicit) {
-  if(explicit!==undefined){const r=contents(explicit,explicit&&explicit===tabStorage()?'tab':'device');return {...r,store:explicit,volatile:false};}
-  const durable=browserStorage(), tab=tabStorage(), main=contents(durable), tmp=contents(tab,'tab');
+function source(explicit,trial) {
+  if(explicit!==undefined){const store=scoped(explicit,trial),r=contents(store,explicit&&explicit===tabStorage()?'tab':'device',trial);return {...r,store,volatile:false};}
+  const durable=scoped(browserStorage(),trial), tab=scoped(tabStorage(),trial), main=contents(durable,'device',trial), tmp=contents(tab,'tab',trial);
   const transferred=!!tmp.revision && main.data?.promoted===tmp.revision;
   const hasTmp=!!tmp.data?.state && !transferred && (!main.ok || !covered(main.data,tmp.data));
   const selectTmp=hasTmp && (main.code==='unavailable' || (main.ok && (tmp.prefer===true || (tmp.prefer!==false && tmp.base===main.raw))) || (main.code==='corrupt' && tmp.prefer===true));
@@ -86,9 +102,10 @@ function copies(r){
     // Compare full raw envelopes, including archived/retained seasons, inside the lock.
     token:[r.main.ok?r.main.raw:r.main.code,r.tmp.ok?r.tmp.raw:r.tmp.code]};
 }
-export function readChampionship(storage) {
-  const r=source(storage), options=copies(r);
+export function readChampionship(storage,{tiresTrial=false}={}) {
+  const r=source(storage,tiresTrial), options=copies(r);
   const result=r.ok?success(r.data,r.volatile):r;
+  if(tiresTrial)result.tiresTrial=true;
   if(options)result.recovery=options;
   // Include retained and tab-only records without changing which branch is active.
   result.records=r.ok?records(r.data):[];
@@ -119,9 +136,9 @@ function gather(choice,sources){
   }
   return data;
 }
-export async function chooseChampionshipCopy(key,token,{promote=false}={}){
+export async function chooseChampionshipCopy(key,token,{promote=false,tiresTrial=false}={}){
   const change=()=>{
-    const r=source(), options=copies(r);
+    const r=source(undefined,tiresTrial), options=copies(r);
     if(!options||!eq(options.token,token))return fail('conflict');
     const choice=options.choices.find(c=>c.key===key);
     if(!choice)return fail('invalid');
@@ -142,7 +159,7 @@ export async function chooseChampionshipCopy(key,token,{promote=false}={}){
         const set=write(r.tab,r.tmp.data,true,temporary&&r.main.ok?r.main.raw:r.tmp.base,temporary);
         if(!set.ok)return set;
       }
-      return readChampionship();
+      return readChampionship(undefined,{tiresTrial});
     }
     const data=gather(choice,[from.data]);if(!data)return fail('conflict');data.promoted=from.data.promoted;
     const selected=write(temporary?r.tab:r.durable,data,temporary,temporary&&r.main.ok?r.main.raw:from.base,temporary);
@@ -151,11 +168,11 @@ export async function chooseChampionshipCopy(key,token,{promote=false}={}){
     }
     return selected;
   };
-  return withLock(change);
+  return withLock(change,tiresTrial);
 }
 export function saveChampionship(proposal,options={}) {
-  if(!validateChampionship(proposal))return fail('invalid');
-  const next=restoreChampionship(proposal), r=source(options.storage);
+  if(!validateChampionship(proposal)||!scopedResults(proposal,options.tiresTrial))return fail('invalid');
+  const next=restoreChampionship(proposal), r=source(options.storage,options.tiresTrial);
   if(!r.ok && !(r.code==='corrupt' && options.overwriteCorrupt===true && options.overwrite===true))return r;
   const prev=r.ok?r.data:empty(), current=prev.state;
   if(Object.hasOwn(options,'expectedBranchId')&&options.expectedBranchId!==prev.branches.state)return fail('conflict');
@@ -182,38 +199,41 @@ export function saveChampionship(proposal,options={}) {
     r.main?.code==='unavailable'?true:r.prefer);
   if(result.ok || r.volatile || options.storage!==undefined || !r.tab)return result;
   // Do not shadow corrupt contents or silently discard any previous tab-only finals.
-  const tab=contents(r.tab,'tab');
+  const tab=contents(r.tab,'tab',options.tiresTrial);
   if(!tab.ok || (tab.data.state && !covered(r.data,tab.data)))return result;
   // Durable history is still present and can advance independently. A fork must not share its checkpoint/settlement ownership.
   return write(r.tab,{...data,branches:{...data.branches,state:newBranch()}},true,r.raw);
 }
 // Cooperating tabs serialize both the optimistic check and the write where Web Locks exist.
 // Otherwise same-round replay remains harmless; cross-tab simultaneous overwrite isn't guaranteed.
-async function withLock(fn){
+async function withLock(fn,trial){
   const locks=globalThis.navigator?.locks;
   if(!locks?.request)return fn();
-  try{return await locks.request(CHAMPIONSHIP_KEY,fn);}
+  try{return await locks.request(slotKey(trial),fn);}
   catch{return fail('unavailable');}
 }
-export function saveChampionshipLocked(state,options={}) {return withLock(()=>saveChampionship(state,options));}
+export function saveChampionshipLocked(state,options={}) {return withLock(()=>saveChampionship(state,options),options.tiresTrial);}
 export function createChampionshipMemoryStorage(){
   let raw=null;
   return {getItem:key=>key===CHAMPIONSHIP_KEY?raw:null,setItem:(key,v)=>{if(key===CHAMPIONSHIP_KEY)raw=String(v);}};
 }
 // Portable round-boundary checkpoint (PRD UTF-8 + Base64); not a mid-race simulation snapshot.
 // Import only parses and validates. The caller must preview the season and confirm before a write.
-export function exportChampionshipCode(state) {
-  const bytes=new TextEncoder().encode(JSON.stringify(restoreChampionship(state)));
+export function exportChampionshipCode(state,{tiresTrial=false}={}) {
+  const restored=restoreChampionship(state);if(!scopedResults(restored,tiresTrial))throw Error(messages.invalid);
+  const bytes=new TextEncoder().encode(JSON.stringify(restored));
   let binary=''; for(let i=0;i<bytes.length;i+=4096)binary+=String.fromCharCode(...bytes.subarray(i,i+4096));
-  return 'AGP5-1.'+btoa(binary);
+  return codePrefix(tiresTrial)+btoa(binary);
 }
-export function importChampionshipCode(value) {
+export function importChampionshipCode(value,{tiresTrial=false}={}) {
   try{
     if(typeof value!=='string' || value.length>524288)throw 0;
-    const s=value.trim(), prefix='AGP5-1.';
+    const s=value.trim(), prefix=codePrefix(tiresTrial);
     if(!s.startsWith(prefix))throw 0;
     const binary=atob(s.slice(prefix.length));
     const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-    return restoreChampionship(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+    const restored=restoreChampionship(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+    if(!scopedResults(restored,tiresTrial))throw 0;
+    return restored;
   }catch{throw new Error(messages.corrupt);}
 }

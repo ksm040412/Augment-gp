@@ -7,10 +7,12 @@
 //   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
 import { createFixedClock, createFrameTimer } from './clock.js';
 import { createStartReaction,inputTick } from './start-reaction.js';
-import { makeLapCheckpointControl } from './lap-checkpoint.js';
+import { makeLapCheckpointControl } from './lap-checkpoint.js?v=tires1';
+import { enableTires, isCompound } from './tires.js';
 import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
-import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
+import * as raceRuntime from './race.js?v=tires1';
+const { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } = raceRuntime;
 import { createHumanDriver } from './drivers.js';
 import { createAiDriver } from './ai.js';
 import * as playerSelectionApi from './race-selection.js';
@@ -27,14 +29,23 @@ const noContact = (c) => !!(c.ghost || c.finished);
 const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.sin(b.heading);
 
 export const legendaryRetestLoopVersion=1;
+export const TIRE_TRIAL_LOOP_VERSION=1;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, tireTrial = null } = {}) {
   if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
   if((stage4||catalog30)&&(!selectAugments||!selectOpponentAugments||hz!==60))throw new RangeError('Stage 4 requires both selectors at 60Hz');
+  if(tireTrial!==null&&(raceRuntime.tireRaceReady?.()!==true||!catalog30||hz!==60||!['draft','balanced'].includes(tireTrial?.profile)||
+    !Number.isSafeInteger(tireTrial.seasonSeed)||tireTrial.seasonSeed<0||tireTrial.seasonSeed>0xffffffff||
+    !Number.isSafeInteger(tireTrial.round)||tireTrial.round<1||tireTrial.round>10))
+    throw new RangeError('Unsupported tire trial setup');
   const race = createRace(track, { seed, order, lights });
+  const tireSetup=tireTrial===null?null:Object.freeze({profile:tireTrial.profile,seasonSeed:tireTrial.seasonSeed,round:tireTrial.round});
+  if(tireSetup)race.tireTrial=tireSetup;
+  let tireChosen=false;
+  const tirePending=()=>!!tireSetup&&!tireChosen;
   if(stage4===true)augmentRuntime.enableHarborStage4(race);
   const baseReady=playerSelectionApi.legendarySelectorReady&&opponentSelectionApi.legendarySelectorReady;
   const retestReady=playerSelectionApi.legendaryRetestSelectorReady&&opponentSelectionApi.legendaryRetestSelectorReady&&
@@ -120,7 +131,8 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       if(checkpoint||race.tick!==0||!selection||!selectOpponentAugments||hz!==60)throw new Error('랩 체크포인트 시작 경계 오류');
       const settings={track:track.id??track.name,length:track.length,carId,paces,styles,hz,seed:race.seed,selectionSeed,
         grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,
-        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction};
+        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction,
+        ...(tireSetup?{tireTrial:tireSetup}:{})};
       checkpoint=makeLapCheckpointControl(api,settings,opts,
         f=>clock.advance(clock.stepMs,tick=>commitFrame(tick,f,f.recover)),
         ()=>{input=ZERO;tap.clear();throttleTap=false;pendingRecover=false;inputClock=null;script=null;freeze();timer.show();});
@@ -130,6 +142,18 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     race,
     session,
     selection,
+    tireTrial:tireSetup,
+    get tirePending(){return tirePending();},
+    confirmTires(compound){
+      if(!tirePending()||race.tick!==0||selection.held||selection.snapshot().owned.length!==1||
+        !isCompound(compound)||checkpoint?.failed)return false;
+      enableTires(race,{...tireSetup,playerCompound:compound});
+      tireChosen=true;
+      input=ZERO;inputClock=null;tap.clear();throttleTap=false;pendingRecover=false;
+      timer.show();freeze();
+      checkpoint?.decision(['t',compound]);
+      return true;
+    },
     confirmSelection(action) {
       const confirmed=selection?.confirm(action);
       if(!confirmed?.ok)return confirmed;
@@ -143,7 +167,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     clock,
     // steerHeld: 조향 버튼·키가 하나라도 눌려 있음 (왼쪽·오른쪽 동시로 합이 0 이면 탭 기억을 지운다)
     setInput({ steer = 0, throttle = 0, brake = 0, steerHeld = false, autoAccel=false, manualThrottle=autoAccel?false:throttle>0, atMs } = {}) {
-      if(checkpoint?.replaying||checkpoint?.failed)return;
+      if(tirePending()||checkpoint?.replaying||checkpoint?.failed)return;
       input = { steer, throttle, brake }; tap.set(steer, steerHeld);
       if(start?.active&&!selection?.held&&!script){
         const t=inputTick(race.tick,clock.alpha,atMs,inputClock);
@@ -169,7 +193,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
     get throttleTapUsed() { return throttleTapUsed; },
     get pendingRecover() { return pendingRecover; },
     frame(now, active, stopAtFinish = false) {
-      active=active&&!selection?.held&&!checkpoint?.replaying&&!checkpoint?.failed;
+      active=active&&!tirePending()&&!selection?.held&&!checkpoint?.replaying&&!checkpoint?.failed;
       if (!active) { throttleTap=false; freeze(); } // 멈춘 동안은 8대 모두 마지막 계산 자세 그대로
       inputClock=active?now:null;
       return timer.frame(now, active, stopAtFinish ? stepUntilFinish : onStep);

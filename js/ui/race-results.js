@@ -17,7 +17,7 @@ function timeLabel(seconds) {
   return `${m}:${s}.${String(ms % 1000).padStart(3, '0')}`;
 }
 
-export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false, readBuildArchive=null, championshipFinish=null } = {}) {
+export function createRaceResultsView(race, { root = document.body, onFinish = () => {}, showAugmentResults = false, readBuildArchive=null, readTireLabel=null, championshipFinish=null } = {}) {
   const state = createRaceFinish(race);
   const trackName = race.track.name;
   const course = (typeof trackName === 'string' && trackName.trim()) || '서킷';
@@ -166,6 +166,8 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
             const tr = el('tr', {}, el('th', { scope: 'row', textContent: String(r.rank) }),
               el('td', { textContent: r.carId === player ? '내 차' : teamOf(r.carId)?.name ?? r.carId }),
               time, el('td', { textContent: String(r.points) }));
+            const tire=readTireLabel?.(r.carId);
+            if(tire)tr.children[1].append(el('small',{className:'race-result-tire',textContent:tire}));
             if (r.carId === player) tr.className = 'race-results-player';
             return tr;
           }));

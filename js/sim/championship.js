@@ -52,6 +52,7 @@ export function upcomingChampionshipRace(s) {
 function officialSummary(r, trackId) {
   check(plain(r) && r.pointsTotal === 39 && exactArray(r.entries,8),'8대의 공식 결과·39점이 필요합니다.');
   const seen = new Set();
+  const withTires=owns(r.entries[0]??{},'tire');
   const entries=r.entries.map((e,i)=>{
     check(plain(e) && carIds.includes(e.carId) && !seen.has(e.carId) &&
       e.rank===i+1 && e.points===RACE_POINTS[i],'참가 차량·공식 순위·배점이 맞지 않습니다.');
@@ -69,6 +70,12 @@ function officialSummary(r, trackId) {
     check(exactArray(e.augments,4) && e.augments.every(id=>typeof id==='string' && owns(cards,id) &&
       (id!=='L05'||trackId==='harbor-ring')) && new Set(e.augments).size===4,
       '공식 경기에서 실제 획득한 서로 다른 증강 4장이 필요합니다.');
+    check(owns(e,'tire')===withTires,'타이어 결과 일부가 누락되었습니다.');
+    if(withTires){
+      check(plain(e.tire) && ['soft','medium','hard'].includes(e.tire.compound) &&
+        time(e.tire.remaining) && e.tire.remaining<=100,'타이어 결과가 올바르지 않습니다.');
+      row.tire=freeze({compound:e.tire.compound,remaining:e.tire.remaining});
+    }
     row.augments=freeze([...e.augments]);
     return freeze(row);
   });

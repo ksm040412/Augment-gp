@@ -14,11 +14,23 @@ import { observeRepairDriving, settleRepairDriving } from './repair-driving.js';
 import { endRaceRepair } from './damage-recovery.js';
 import { createContactState, resolveContacts, updateGhosts, updateSpins, carAhead, nearbyTraffic } from './contact.js';
 import { deltaS } from './track.js';
+import * as sessionRuntime from './session.js';
+import * as augmentRuntime from './augment.js';
+import * as aiRuntime from './ai.js';
+import * as tireRuntime from './tires.js';
+import { tireState, unaugmentedTireParams } from './tires.js';
 import { createRng, streamSeed } from './rng.js';
 import { createStationaryDriver } from './drivers.js';
 import { createOvertakeState, OVERTAKE_EPS, recordOvertakes } from './overtake.js';
 import { prepareAugmentStep, captureAugmentMotion, settleAugmentStep } from './augment.js';
 import { captureOpponentAugmentStep, settleOpponentAugments } from './opponent-augments.js';
+
+// An old browser cache must never run a partly upgraded tire race. Do not
+// make new named exports in longstanding modules mandatory for the OFF route.
+export function tireRaceReady() {
+  return tireRuntime.TIRE_VERSION===1 && sessionRuntime.tireSessionReady?.()===true &&
+    augmentRuntime.tireLedgerVersion===1 && aiRuntime.tireProfileVersion===1;
+}
 
 export const RACE_CARS = 8;
 export const PLAYER_ID = 'car-0';         // 단독 주행과 같은 ID (기존 입력 경로 유지)
@@ -166,15 +178,21 @@ export function stepRace(race) {
   const tick = race.tick + 1;
   const locked = lockedAt(race, tick);
   const augment = prepareAugmentStep(race, tick, raceStandings, locked);
+  const tires = tireState(race);
   const frames = race.cars.map((c, k) => {
     if (c.session.tick !== race.tick) throw new Error(`계산 순번 불일치: ${c.id} ${c.session.tick} ≠ ${race.tick}`);
     // lead (2-3a): 같은 방향 바로 앞차 요약 (AI 최소 감속용, 계산 전 상태). traffic (2-3b-1): 주변 차 요약 (AI 추월·라인 변경용).
     // 사람·정지 운전자는 쓰지 않는다. 충돌을 끈 검사용 경기(contacts: false)는 둘 다 없다(겹쳐 지나감)
     const view = { carId: c.id, tick, state: sessionView(c.session), lead: race.contacts ? carAhead(race, c) : null, traffic: race.contacts ? nearbyTraffic(race, c) : null };
     // 파손 시험판(기본 꺼짐): 증강까지 반영한 수치에 파손 계수를 곱한다. 꺼져 있으면 같은 객체 그대로
-    const base = augment?.rows[k]?.params ?? c.session.params;
+    const row = augment?.rows[k], tire = tires?.byId[c.id];
+    const base = !row && tire ? unaugmentedTireParams(tire, c.session.params) : (row?.params ?? c.session.params);
     const effectiveParams = damagedParams(race, c.id, base);
-    if (augment?.rows[k]?.params || effectiveParams !== base) view.effectiveParams = effectiveParams;
+    if (row?.params || effectiveParams !== base || tire) view.effectiveParams = effectiveParams;
+    if (tire) {
+      tire.stepParams = effectiveParams; // same pre-motion state for driver and integrator
+      view.state.tireProfileBase = c.session.params;
+    }
     const f = c.driver.peek(view);
     checkFrame(f, c.id, tick);
     // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).
@@ -194,7 +212,12 @@ export function stepRace(race) {
   const clean = observeRepairDriving(race, locked, validProgress);
   const fault = clean ? observeRepairFault(race,tick,frames,augment,locked,steward) : null;
   const wreck = observeDamageStep(race, locked);
-  const moved = race.cars.map((c, k) => { c.session.locked = locked; return moveSession(c.session, frames[k], damagedParams(race, c.id, augment?.rows[k]?.params ?? c.session.params), augment?.rows[k]?.motion); });
+  const moved = race.cars.map((c, k) => {
+    c.session.locked = locked;
+    const row = augment?.rows[k], tire = tires?.byId[c.id];
+    const params = tire ? tire.stepParams : damagedParams(race, c.id, row?.params ?? c.session.params);
+    return moveSession(c.session, frames[k], params, row?.motion, c.finished ? null : tire);
+  });
   if (race.contacts) resolveContacts(race, tick, moved);
   const inReview = settleSportingStep(race,tick,steward);
   const severe = fault === steward ? inReview : settleSportingStep(race,tick,fault,true);

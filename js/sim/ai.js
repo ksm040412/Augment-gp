@@ -22,6 +22,7 @@ import { poseAt } from './track.js';
 import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 
 // 기본 AI 운전 설정 (모두 제안값. 하버 링에서 검사용 자동 운전과 비슷한 랩 시간이 나오도록 정함)
+export const tireProfileVersion = 1;
 export const AI_BASIC = Object.freeze({
   lookBase: 8,          // 조향 목표점: 진행 거리 앞 8m + 속도(m/s) × 0.35
   lookPerSpeed: 0.35,
@@ -206,15 +207,22 @@ export function racingProfileMetrics(track) {
     builds: store?.builds ?? 0, evictions: store?.evictions ?? 0,
     size: store?.items.size ?? 0, limit: PROFILE_LIMIT });
 }
-function racingProfile(track, P, cfg, pace) {
+function racingProfile(track, P, cfg, pace, tireBase = null) {
   const { lane, k, ds } = racingRoute(track);
   let store = profiles.get(track);
   if (!store) profiles.set(track, store = { items: new Map(), requests: 0, hits: 0, builds: 0, evictions: 0 });
-  const lateral = P.grip * cfg.cornerMargin;
-  const brake = P.brakeDecel * (cfg.racingBrakeMargin ?? cfg.brakeMargin);
+  // In tire trials only, floor the *look-ahead table* to 0.5% of the base in
+  // each affected stat. Never budget more grip/braking than physically available.
+  // Actual steering, traffic, braking and car integration use exact current P.
+  // Without tires, use the identical original profile key and numeric path.
+  const g = tireBase ? Math.floor(P.grip/tireBase.grip*200)*tireBase.grip/200 : P.grip;
+  const b = tireBase ? Math.floor(P.brakeDecel/tireBase.brakeDecel*200)*tireBase.brakeDecel/200 : P.brakeDecel;
+  const lateral = g * cfg.cornerMargin;
+  const brake = b * (cfg.racingBrakeMargin ?? cfg.brakeMargin);
   const vmax = P.vmax;
   // Number stringification round-trips exact finite IEEE-754 values; no
-  // rounding/bins. Non-finite custom diagnostics aren't admitted to the cache.
+  // further rounding: official inputs are exact, eligible tire planning inputs were
+  // floored above. Non-finite custom diagnostics are not admitted to the cache.
   const key = Number.isFinite(lateral) && Number.isFinite(brake) &&
     Number.isFinite(vmax) && Number.isFinite(pace) ? vmax+':'+lateral+':'+brake+':'+pace : null;
   const prev = key===null ? null : store.items.get(key);
@@ -279,7 +287,7 @@ export function aiDecide(track, P, v, cfg = AI_BASIC, pace = 1, lead = null, lin
   const free = freedom > 0 && line === 0 && maxSpeed === Infinity && !v.yaw;
   const weight = free && Math.abs(v.lateral) < poseAt(track, v.s).halfWidth - CAR_SIZE.width / 2
     ? freedom * clamp((u - 10) / 12, 0, 1) : 0;
-  const profile = weight ? racingProfile(track, P, cfg, pace) : null;
+  const profile = weight ? racingProfile(track, P, cfg, pace, v.tireProfileBase) : null;
   if (profile) line = weight * sample(track, profile.lane, v.s + ahead);
   const { steer, alpha } = pursuit(track, P, v, u, v.s + ahead, line);
   // 0-1) 2-3a-2 스핀 중: 가속을 떼고 목표점 쪽으로 꺾어 자세를 되찾는다 (크게 돌아 목표점이 뒤쪽이면 아래 방향 돌리기와 같다)

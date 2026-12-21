@@ -8,9 +8,11 @@ import { serializeRepair } from './damage-recovery.js';
 import { synergyRaceView } from './synergy-runtime.js';
 import { opponentAugmentReport } from './opponent-augments.js';
 import { hashString } from './rng.js';
+import { isCompound, tireSnapshot } from './tires.js';
 
 export const LAP_CHECKPOINT_VERSION=1;
 export const LAP_CHECKPOINT_RULES='ag07-championship-5-6-r1';
+export const TIRE_LAP_CHECKPOINT_RULES='ag07-tire-trial-r1';
 const MAX_TICKS=216000,MAX_ROWS=100000;
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const fraction=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
@@ -25,27 +27,33 @@ function proof(drive){
     selection:[v.owned,v.remainingRerolls,v.nextLap,v.stopTick,v.offer&&[v.offer.lap,v.offer.revision,v.offer.tier,v.offer.candidates,v.offer.rerollLocks]],
     teams:ai&&Object.entries(ai.cars).map(([id,row])=>[id,row.remainingRerolls,row.history.map(h=>[h.lap,h.cardId,h.tick])]),
     cards:race.cars.map(c=>[c.id,augmentationView(race,c.id),synergyRaceView(race,c.id),race.launchReaction?.view(c.id)]),
-    damage:serializeDamage(race),repair:serializeRepair(race)};
+    damage:serializeDamage(race),repair:serializeRepair(race),
+    ...(drive.tireTrial?{tires:tireSnapshot(race)}:{})};
   // A fresh live offer has a new lifecycle token. Tokens are not portable saved IDs.
   const text=JSON.stringify(state,(k,x)=>['raceId','offerId'].includes(k)?undefined:x);
   return hashString(text);
 }
 function refusal(){throw new Error('일치하지 않거나 지원되지 않는 랩 체크포인트입니다.');}
 export function validLapCheckpoint(p){
-  if(!p||p.v!==1||p.rules!==LAP_CHECKPOINT_RULES||!int(p.setup,0,0xffffffff)||
+  if(!p||p.v!==1||![LAP_CHECKPOINT_RULES,TIRE_LAP_CHECKPOINT_RULES].includes(p.rules)||!int(p.setup,0,0xffffffff)||
      !int(p.tick,0,MAX_TICKS)||!int(p.lap,1,10)||!int(p.witness,0,0xffffffff)||
      !Array.isArray(p.rows)||p.rows.length>MAX_ROWS)return false;
-  let n=0,transactions=0;
+  const tireTrial=p.rules===TIRE_LAP_CHECKPOINT_RULES;
+  let n=0,transactions=0,tireChosen=false,firstEquipped=false;
   for(const r of p.rows){
     if(!Array.isArray(r))return false;
     switch(r[0]){
+      case 't':
+        if(!tireTrial||tireChosen||!firstEquipped||n!==0||r.length!==2||!isCompound(r[1]))return false;
+        tireChosen=true;break;
       case 'f':
+        if(tireTrial&&!tireChosen)return false;
         if(r.length!==6||!int(r[1],1,MAX_TICKS)||!fraction(r[2],-1,1)||!fraction(r[3],0,1)||!fraction(r[4],0,1)||!int(r[5],0,1))return false;
         n+=r[1];if(n>p.tick)return false;break;
-      case 's': if(r.length!==4||!int(r[1],n+1,n+5)||!int(r[2],0,1)||!int(r[3],0,1))return false;break;
+      case 's': if(tireTrial&&!tireChosen||r.length!==4||!int(r[1],n+1,n+5)||!int(r[2],0,1)||!int(r[3],0,1))return false;break;
       case 'c': if(r.length!==1)return false;break;
       case 'r': if(r.length!==3||!int(r[1],0,2)||!card(r[2]))return false;transactions++;break;
-      case 'e': if(r.length!==2||!card(r[1]))return false;transactions++;break;
+      case 'e': if(r.length!==2||!card(r[1]))return false;transactions++;if(n===0)firstEquipped=true;break;
       case 'm': if(r.length!==1)return false;transactions++;break;
       default:return false;
     }
@@ -56,6 +64,7 @@ export function validLapCheckpoint(p){
 
 export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={},advance,clearLive){
   const setup=hashString(JSON.stringify(settings));
+  const rules=drive.tireTrial?TIRE_LAP_CHECKPOINT_RULES:LAP_CHECKPOINT_RULES;
   let rows=[],replaying=false,unavailable=false,restoreFailed=false,active=false;
   let down=false,braked=false,lastBoundaryTick=0;
   function push(row){
@@ -65,7 +74,7 @@ export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={
   }
   const snapshot=()=>{
     if(unavailable||restoreFailed||drive.race.tick!==lastBoundaryTick||drive.race.finishOrder.length===8||drive.session.lap>=10)refusal();
-    return {v:1,rules:LAP_CHECKPOINT_RULES,setup,tick:drive.race.tick,lap:Math.min(10,drive.session.lap+1),
+    return {v:1,rules,setup,tick:drive.race.tick,lap:Math.min(10,drive.session.lap+1),
       rows:rows.map(row=>row.slice()),witness:proof(drive)};
   };
   function boundary(reason){
@@ -85,9 +94,9 @@ export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={
     down=d;braked=b;push(['s',t,+d,+b]);
   }
   function clear(){down=false;braked=false;if(rows.at(-1)?.[0]!=='c')push(['c']);}
-  function decision(cmd){push(cmd);boundary({r:'reroll',m:'repair',e:'equip'}[cmd[0]]);}
+  function decision(cmd){push(cmd);boundary({r:'reroll',m:'repair',e:'equip',t:'tires'}[cmd[0]]);}
   async function restore(p,{yieldTask=()=>new Promise(r=>setTimeout(r,0))}={}){
-    if(active||rows.length||drive.race.tick!==0||restoreFailed||replaying||!validLapCheckpoint(p)||p.setup!==setup)refusal();
+    if(active||rows.length||drive.race.tick!==0||restoreFailed||replaying||!validLapCheckpoint(p)||p.rules!==rules||p.setup!==setup)refusal();
     // Synchronous validation and copy before first yield; the recycler/DOM cannot
     // mutate the supplied journal under a partially replayed deterministic race.
     const saved=p.rows.map(r=>r.slice()), expected=[p.tick,p.lap,p.witness];
@@ -102,6 +111,8 @@ export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={
             advance({steer,throttle,brake,recover});
             if(++steps%480===0)await yieldTask();
           }
+        }else if(r[0]==='t'){
+          if(!drive.confirmTires(r[1]))refusal();
         }else if(r[0]==='s'){
           if(!drive.race.launchReaction?.active||drive.selection.held)refusal();
           drive.race.launchReaction.input(drive.carId,r[1],r[2],r[3]);down=!!r[2];braked=!!r[3];

@@ -20,10 +20,12 @@ function stores(){
 function bindingOf(snapshot){
   if(snapshot?.ok===false||!snapshot?.state||!(/^[a-zA-Z0-9_.:-]{1,160}$/).test(snapshot.branchId??''))return null;
   const r=upcomingChampionshipRace(snapshot.state);
-  return r?{branch:snapshot.branchId,id:snapshot.state.id,round:r.round,track:r.trackId,
+  return r?{...(snapshot.tiresTrial===true?{tiresTrial:true}:{}),branch:snapshot.branchId,id:snapshot.state.id,round:r.round,track:r.trackId,
     difficulty:r.difficulty,seasonSeed:r.seasonSeed,launchSeed:r.launchSeed,raceSeed:r.raceSeed}:null;
 }
-const bindingKey=b=>CHECKPOINT_KEY_PREFIX+encodeURIComponent(b.branch)+'.'+b.round;
+const TRIAL_CHECKPOINT_KEY_PREFIX='augment-gp.trial-tires-1.championship.checkpoint.v1.';
+const bindingKey=b=>b.tiresTrial===true?TRIAL_CHECKPOINT_KEY_PREFIX+encodeURIComponent(b.branch)+'.'+b.round:
+  CHECKPOINT_KEY_PREFIX+encodeURIComponent(b.branch)+'.'+b.round;
 const bindingEqual=(a,b)=>plain(a)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>a[k]===b[k]);
 function decode(raw,binding){
   if(raw===null)return null;

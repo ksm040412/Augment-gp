@@ -13,7 +13,7 @@ function walk(dir) {
 }
 // vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
 // 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
-const shipped = ['index.html', 'ag07.html', 'season.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const shipped = ['index.html', 'ag07.html', 'season.html', 'tire-lab.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
@@ -79,12 +79,15 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌 키만,
     if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
     if(f==='js/ui/championship-storage.js'){
       assert.match(s,/CHAMPIONSHIP_KEY\s*=\s*['"]augment-gp\.championship\.v1['"]/,f);
+      assert.match(s,/TIRE_CHAMPIONSHIP_KEY='augment-gp\.trial-tires-1\.championship\.v1'/);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
       for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))
-        assert.equal(m[1].trim(),'CHAMPIONSHIP_KEY',f);
+        assert.ok(['CHAMPIONSHIP_KEY','TIRE_CHAMPIONSHIP_KEY'].includes(m[1].trim()),f);
     }else if(f==='js/ui/championship-checkpoint.js'){
       assert.match(s,/CHECKPOINT_KEY_PREFIX='augment-gp\.championship\.checkpoint\.v1\.'/);
       assert.match(s,/CHECKPOINT_KEY_PREFIX\+encodeURIComponent\(b\.branch\)\+'\.'\+b\.round/);
+      assert.match(s,/TRIAL_CHECKPOINT_KEY_PREFIX='augment-gp\.trial-tires-1\.championship\.checkpoint\.v1\.'/);
+      assert.match(s,/TRIAL_CHECKPOINT_KEY_PREFIX\+encodeURIComponent\(b\.branch\)\+'\.'\+b\.round/);
       assert.doesNotMatch(s,/\.clear\(/,f);
       for(const m of s.matchAll(/\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)/g))assert.equal(m[1].trim(),'key',f);
     }else if(f==='js/ui/ag07-preferences.js'){

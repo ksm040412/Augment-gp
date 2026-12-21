@@ -5,12 +5,15 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js?v=3';
-import { championshipRaceHref } from './championship-race.js?v=3';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js?v=4';
+import { championshipRaceHref } from './championship-race.js?v=4';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=2';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=3';
 import { VERSION } from '../version.js';
 
+const tiresTrial=new URL(location.href).searchParams.get('tires')==='1';
+const scope=Object.freeze({tiresTrial});
+if(tiresTrial)document.querySelector('.brand').href='./season.html?tires=1';
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
 const el=(tag,cls='',value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
@@ -58,10 +61,10 @@ function courseMap(id,onGeometry){
   return host;
 }
 
-let snapshot=readChampionship(),view='home',tab='calendar',round=0,difficulty='normal',archiveView=null,pending=null,busy=false;
+let snapshot=readChampionship(undefined,scope),view='home',tab='calendar',round=0,difficulty='normal',archiveView=null,pending=null,busy=false;
 const current=()=>archiveView?.state??snapshot.state;
 const activeBranch=()=>archiveView?.branchId??snapshot.branchId;
-const refresh=()=>{snapshot=readChampionship();};
+const refresh=()=>{snapshot=readChampionship(undefined,scope);};
 const go=(next,opts={})=>{view=next;Object.assign(navState,opts);render(true);};
 const navState={set round(value){round=value;},set tab(value){tab=value;},set archive(value){archiveView=value;}};
 const manageCopies=()=>{archiveView=null;refresh();go('copies');};
@@ -110,7 +113,7 @@ function home(){
   const s=snapshot.state,n=s?.results.length??0,archive=snapshot.archive??[],{rail,sheet}=roundMenu(s);
   const cta=button('',()=>go('new'));cta.className='menu-link deck-action primary';
   const cont=button('',()=>go(n===10?'final':'season'));cont.className='menu-link deck-action';cont.disabled=!s;
-  const single=link('','./ag07.html');single.className='menu-link deck-action';
+  const single=link('',tiresTrial?'./tire-lab.html':'./ag07.html');single.className='menu-link deck-action';
   const settingsBtn=button('',()=>go('settings'));settingsBtn.className='menu-link deck-action';
   const label=(control,name,en,desc)=>{
     control.append(el('b','action-title',name),el('span','action-en',en),el('small','action-detail',desc));
@@ -121,9 +124,9 @@ function home(){
   label(single,'단일 경기','Single race','서킷 자유 선택 · 시즌 점수 미반영');
   label(settingsBtn,'설정','Settings','시점 · 후방 카메라 · 사운드');
   const first=course(CHAMPIONSHIP_SCHEDULE[0]),last=course(CHAMPIONSHIP_SCHEDULE.at(-1));
-  const intro=group('paddock-copy',txt('SINGLE PLAYER　/　01–10 ROUNDS','series-label'),
+  const intro=group('paddock-copy',txt(tiresTrial?'TIRE TRIAL　/　01–10 ROUNDS':'SINGLE PLAYER　/　01–10 ROUNDS','series-label'),
     el('h1','','시즌 챔피언십'),txt('Season championship','english-title'),
-    txt(first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
+    txt(tiresTrial?'매 경기 새 타이어를 선택합니다. 공식 시즌과 별도로 저장합니다.':first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
   const garage=el('figure','garage-stage'),img=el('img','garage-image');
   img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=780;img.height=520;
   img.addEventListener('error',()=>{img.hidden=true;garage.classList.add('no-image');},{once:true});
@@ -148,7 +151,7 @@ function home(){
 }
 function newSeason(){
   main.append(heading('NEW SEASON　 /　 DRIVER SETUP','새 시즌','한 시즌은 10경기이며, 매 경기 8대가 10랩을 달립니다.'),
-    panel('AI 난이도',radioSelect('시즌 난이도',Object.entries(DIFFICULTY_NAMES),difficulty,v=>{difficulty=v;}),txt('시즌 중 난이도는 바꿀 수 없습니다. 증강과 파손은 경기마다 초기화됩니다.','note')),
+    panel('AI 난이도',radioSelect('시즌 난이도',Object.entries(DIFFICULTY_NAMES),difficulty,v=>{difficulty=v;}),txt(tiresTrial?'타이어 시험 시즌입니다. 공식 진행도·점수·저장본에는 영향을 주지 않습니다.':'시즌 중 난이도는 바꿀 수 없습니다. 증강과 파손은 경기마다 초기화됩니다.','note')),
     actions(button('시즌 생성',()=>{const x=new Uint32Array(1);crypto.getRandomValues(x);
       pending=createChampionship({seed:x[0],difficulty,id:'s-'+Date.now().toString(36)+'-'+x[0].toString(36)});
       if(snapshot.state||(!snapshot.ok&&snapshot.code==='corrupt'))go('confirm');else commitNew(false);},true),button('메인 메뉴',rootHome)));
@@ -156,7 +159,7 @@ function newSeason(){
 async function commitNew(overwrite,imported=false){
   if(!pending||busy)return;busy=true;
   try{const previous=snapshot.state, target=pending;
-    const result=await saveChampionshipLocked(target,{expectedState:previous??null,expectedBranchId:snapshot.branchId??null,overwrite,overwriteCorrupt:overwrite&&snapshot.code==='corrupt',importCheckpoint:imported});
+    const result=await saveChampionshipLocked(target,{...scope,expectedState:previous??null,expectedBranchId:snapshot.branchId??null,overwrite,overwriteCorrupt:overwrite&&snapshot.code==='corrupt',importCheckpoint:imported});
     if(!result.ok){notify(result.error||'시즌을 저장하지 못했습니다.');return;}
     pending=null;archiveView=null;round=0;tab='calendar';refresh();go(snapshot.state?.results.length===10?'final':'season');
   }finally{busy=false;}
@@ -206,9 +209,9 @@ function intro(){
 }
 async function launch(s){
   if(busy)return;busy=true;
-  try{const result=await saveChampionshipLocked(s,{expectedState:s,expectedBranchId:snapshot.branchId});
+  try{const result=await saveChampionshipLocked(s,{...scope,expectedState:s,expectedBranchId:snapshot.branchId});
     if(!result.ok){notify(result.error||'저장에 실패하여 출발하지 않았습니다.');return;}
-    const href=championshipRaceHref(s,result.branchId);if(href)location.assign(href);
+    const href=championshipRaceHref(s,result.branchId,scope);if(href)location.assign(href);
   }finally{busy=false;}
 }
 function cardNames(e){const ids=Array.isArray(e.augments)?e.augments:[];return ids.length?ids.map(id=>catalog[id]?.name??id).join(' · '):'기록 없음';}
@@ -221,6 +224,12 @@ function roundResult(s){
   });
   main.append(heading('OFFICIAL RESULTS　 /　 ROUND '+pad(round),course(record.trackId).ko+' 결과','P'+me.rank+' · 플레이어 +'+me.points+'점'),
     tabs([['results','경기 기록'],['cards','획득 증강'],['points','누적 순위']],['results','cards','points'].includes(tab)?tab:'results',k=>go('result',{tab:k})));
+  if(tiresTrial && entries.every(e=>e.tire)){
+    const labels={soft:'소프트',medium:'미디엄',hard:'하드'},details=el('details');
+    details.append(el('summary','','완주 타이어 · 8대'),table('선택한 타이어와 완주 시 잔량',['차량','타이어','잔량'],
+      entries.map(e=>({player:e.carId==='car-0',cells:[driver(e.carId),labels[e.tire.compound],e.tire.remaining.toFixed(1)+'%']}))));
+    main.append(details);
+  }
   if(tab==='cards'){
     const list=el('div','build-list');entries.forEach(e=>list.append(group('line',el('b','','P'+e.rank),el('div','',team(e.carId)),el('span','',cardNames(e)))));main.append(panel('경기별 증강 조합',list));
   }else if(tab==='points')main.append(panel(round+'전 종료 시 순위',standings(sub)));
@@ -261,7 +270,7 @@ function archiveList(){
   });main.append(heading('ARCHIVE','완료 시즌 기록'),panel('시즌별 결산',list),actions(button('메인 메뉴',rootHome)));
 }
 function exportPanel(state,title,aria){
-  const value=exportChampionshipCode(state),out=el('textarea');out.readOnly=true;out.value=value;out.rows=2;out.setAttribute('aria-label',aria);
+  const value=exportChampionshipCode(state,scope),out=el('textarea');out.readOnly=true;out.value=value;out.rows=2;out.setAttribute('aria-label',aria);
   return panel(title,out,button('코드 복사',async()=>{try{await navigator.clipboard.writeText(value);notify('시즌 코드를 복사했습니다.');}
     catch{out.focus();out.select();notify('시즌 코드가 선택되었습니다. 기기의 복사 기능을 사용하세요.');}}));
 }
@@ -272,10 +281,10 @@ function copyManager(){
   const run=async(choice,promote=false)=>{
     if(busy)return;busy=true;
     try{
-      const result=await chooseChampionshipCopy(choice.key,recovery.token,{promote});refresh();
+      const result=await chooseChampionshipCopy(choice.key,recovery.token,{...scope,promote});refresh();
       if(!result.ok){go('copies');notify(result.error);return;}
       if(!eqCopy(snapshot.state,choice.state)){go('copies');notify('선택한 기록이 변경되었습니다. 저장본을 다시 확인하세요.');return;}
-      const lap=promote?await promoteChampionshipCheckpoint({ok:true,state:choice.state,branchId:choice.branchId}):null;
+      const lap=promote?await promoteChampionshipCheckpoint({...scope,ok:true,state:choice.state,branchId:choice.branchId}):null;
       archiveView=null;go(promote?'copies':choice.state.results.length===10?'final':'season');
       if(promote)notify(lap.ok?'영구 저장했습니다. 다른 기록도 그대로 보관했습니다.':'시즌 기록은 영구 저장했지만 랩 저장본은 이전 위치에 남아 있습니다. 이 탭을 닫지 마세요.');
     }finally{busy=false;}
@@ -300,7 +309,7 @@ function codes(){
   if(snapshot.recovery)main.append(actions(button('다른 저장본 선택·내보내기',manageCopies)));
   if(snapshot.state)main.append(exportPanel(snapshot.state,'현재 시즌 내보내기','내 시즌 저장 코드'));
   const incoming=el('textarea');incoming.rows=2;incoming.autocapitalize='off';incoming.spellcheck=false;incoming.setAttribute('aria-label','가져올 시즌 코드');
-  main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim());go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('메인 메뉴',rootHome)));
+  main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim(),scope);go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('메인 메뉴',rootHome)));
 }
 function render(focus){
   arrangeHome=null;main.replaceChildren();notify('');const s=current();

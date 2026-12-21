@@ -14,7 +14,8 @@ import { VERSION, VIEW3D_LABEL, VIEW3D_TRACK_LABEL, VIEW3D_DRIVE_LABEL, VIEW3D_R
 import { buildTrack } from '../sim/track.js';
 import { isCompactScreen } from '../render/layout.js';
 import { createDriveLoop } from '../sim/drive-loop.js';
-import { createRaceLoop } from '../sim/race-loop.js?v=checkpoint-1';
+import { createRaceLoop, TIRE_TRIAL_LOOP_VERSION } from '../sim/race-loop.js?v=tires1';
+import { tireTrialOptions, tireTrialRequested } from './tire-trial-route.js';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
@@ -117,8 +118,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const evolutionOption=PARAMS.get('evolution'),synergyOption=PARAMS.get('synergy');
   ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
-  let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
-  const leaveHref=SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
+  let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null, tireTrial=null;
+  const leaveHref=SEASON_ROUTE?(tireTrialRequested(PARAMS)?'./season.html?tires=1':'./season.html'):tireTrialRequested(PARAMS)?'./tire-lab.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   const leaveText=SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -216,6 +217,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let ag06PauseRelease=null;
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
   let raceResults = null;
+  let tireUi=null;
   let selectionView=null,selectionBoundary=null,wasSelectionHeld=false;
   let synergyApi=null,comboUi=null,extendedEvolution=false,comboTick=-1,comboState=null;
   const currentCombos=()=>{
@@ -225,6 +227,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   };
   let repairApi=null; // present only when this race actually enabled recovery
   const selectionHeld=()=>!!drive?.selection?.held;
+  const tirePicking=()=>!!drive?.tirePending&&!selectionHeld();
   const preparing=()=>!!preparation?.holding;
   let preparationFocused=true;
   let preparationLabel=null;
@@ -425,7 +428,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 입력을 받지 않는 상태: 화면 손실·실행 불가·안내창 표시 중 (자동 가속 설정은 그대로 두고, 유효 입력만 0)
   function inputBlocked() { return st.status === 'lost' || st.status === 'failed' || !msg.hidden; }
   function refreshInput() {
-    const blocked = inputBlocked() || selectionHeld() ||
+    const blocked = inputBlocked() || selectionHeld() || tirePicking() ||
       (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running')) ||
       !!(ag06Ui&&(paused||portrait||document.hidden||ag06MenuOpen()));
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
@@ -481,7 +484,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
     refreshInput();
   }
   // 성능 측정 제외 상태(정지·세로 화면·안내창·화면 손실)를 바뀌는 순간 측정기에 알린다 (Codex v0.2.26 검토 P2: 정지 중 프레임 공백을 0 FPS 로 세지 않게)
-  function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked() || selectionHeld() || preparing()); }
+  function syncPerf() { if (perfRec) perfRec.setExcluded(performance.now(), paused || portrait || inputBlocked() || selectionHeld() || tirePicking() || preparing()); }
+  function updateTireStage(){
+    if(tireUi&&tirePicking()&&!tireUi.showing()&&st.status==='running'&&!portrait&&!document.hidden&&!inputBlocked()){
+      clearAll();
+      syncPerf();
+      tireUi.openPicker();
+    }
+  }
   function syncSelection(){
     if(!selectionView){if(AG07)syncAG06Menu();return;}
     const held=selectionHeld();
@@ -515,12 +525,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function syncAG06Menu(){
     if(!ag06Ui)return;
     const canOpen=paused&&!!scene&&st.status==='running'&&!document.hidden&&!portrait&&
-      !inputBlocked()&&!selectionHeld()&&!raceEnded();
+      !inputBlocked()&&!selectionHeld()&&!tirePicking()&&!raceEnded();
     if(canOpen===ag06MenuVisible)return;
     ag06MenuVisible=canOpen;
     selectionBoundary?.transition();
     const restoreFocus=st.status==='running'&&!portrait&&!inputBlocked()&&!selectionHeld()&&!document.hidden&&!raceEnded();
     ag06Ui.menu.setOpen(canOpen,{settings:ag06State,cards:currentAG06Cards(),trigger:pauseBtn,returnFocus:restoreFocus});
+    if(canOpen)tireUi?.syncPause();
     if(canOpen&&synergyApi)comboUi.syncComboDetails(root.querySelector('.ag06-menu-page-owned'),currentCombos());
     root.toggleAttribute('data-ag06-menu',canOpen);
     rearDirty=true;
@@ -662,7 +673,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
   // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
-  function togglePause() { if (!ag06MenuOpen() && !raceEnded() && !portrait && !inputBlocked() && !selectionHeld()) setPaused(!paused); }
+  function togglePause() { if (!ag06MenuOpen() && !raceEnded() && !portrait && !inputBlocked() && !selectionHeld() && !tirePicking()) setPaused(!paused); }
   function requestRecover() { if (!raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld() && !preparing()) drive.requestRecover(); }
   // 시점 전환 (3D-3a): T-Cam ↔ 콕핏. 그리기만 바뀐다 — 주행 고리·입력·정지 상태는 건드리지 않는다.
   // 다른 확인용 카메라(전체 등)에서 누르면 기본 시점 T-Cam 으로 돌아온다. 안내창(화면 손실 등) 중에는 받지 않는다
@@ -734,6 +745,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const raceNow = RACE ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
     if (RACE) updateLights(raceNow);
     if(ag07Hud)updateAG07(raceNow);
+    tireUi?.update(shown&&!portrait&&!paused&&!inputBlocked()&&!selectionHeld()&&!raceEnded()&&!document.hidden);
     if (!shown) return;
     if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
     const view=drive.view();
@@ -762,6 +774,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // 2-2c 출발 신호: 경기 계산의 신호 상태(lightsAt)만 읽어 불 개수를 맞춘다. 바뀔 때만 고친다
   let litShown = -1;
   function updateLights(r) {
+    if(drive?.tirePending){lightsBox.hidden=true;litShown=-1;return;}
     const result=drive?.race?.launchReaction?.view(drive.carId);
     const allowed=r.lights?.phase==='go'&&!paused&&!document.hidden&&!portrait&&!ag06MenuOpen();
     const phase=allowed&&result&&(result.awaitRelease?'release':result.tick==null&&autoAccel?'waiting':
@@ -908,8 +921,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=3');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==3)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=4');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==4)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
@@ -1044,7 +1057,13 @@ export async function startView3d({ backTo2d = './' } = {}) {
     // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
-    const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+    tireTrial=tireTrialOptions(PARAMS,{eligible:RACE&&!!ag07Presentation&&catalog30Active&&!ag07Practice,
+      admission:championship,seasonSeed:RACE_GRID?.seasonSeed,round:RACE_SETUP?.round});
+    if(tireTrialRequested(PARAMS)&&(!tireTrial||TIRE_TRIAL_LOOP_VERSION!==1)){
+      fail('tire-trial','타이어 시험을 열 수 없습니다.','AG07 타이어 시험장에서 새로 열어 주세요. 기존 시즌은 변경하지 않았습니다.','타이어를 끈 경기로 임의 전환하지 않았습니다.');
+      return;
+    }
+    const raceOptions = RACE ? { ...(tireTrial?{tireTrial}:{}), ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
@@ -1101,14 +1120,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
       try {
         if(createRaceResultsView.championshipVersion!==1)throw new Error('시즌 결과 처리 모듈 버전 불일치');
         const settle=seasonApi.championshipFinisher(championship,{
-          race:drive.race, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
+          race:drive.race, tiresTrial:!!tireTrial, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
           cardCount:ag07CatalogSize, legendary:legendaryPreset, synergy:!!synergyApi, extendedEvolution,
           damage:damageTrial?damagePlan?.profile:null, recovery:repairApi?.readRepairMode(drive.race),
           stewarding:!!sportingTrial, launchSeed:ag07Launch?.seed, selection:!!drive.selection,
           opponentSelection:!!opponentAugmentReport(drive.race),
         });
         if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
-        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=2');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=3');
         if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
         checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship)});
         if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
@@ -1221,8 +1240,16 @@ export async function startView3d({ backTo2d = './' } = {}) {
       preparation.interrupt(); // renderer loading time cannot spend the safety countdown
       renderPreparation();
     }
+    if(tireTrial){
+      const {mountTireUI}=await import('./ag07-tires.js');
+      tireUi=await mountTireUI(root,{race:drive.race,playerId:drive.carId,profile:tireTrial.profile,
+        onConfirm:compound=>drive.confirmTires(compound),afterConfirm:()=>{
+          selectionBoundary?.transition();clearAll();drive.show();
+        }});
+    }
     if (RACE) {
       raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
+        readTireLabel:tireUi?.resultLabel,
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
@@ -1371,7 +1398,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     last = now;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
-      const drivable = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld();
+      const drivable = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld() && !tirePicking();
       if (preparation && (preparing() || preparation.label)) {
         const go=preparation.advance(virtualNow,drivable&&preparationFocused&&!document.hidden);
         renderPreparation();
@@ -1385,6 +1412,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       const active = drivable && !preparing();
       stepsTotal += drive.frame(virtualNow, active, RACE);
       syncSelection();
+      updateTireStage();
       if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
       if (perfRec) {
         if (!perfRec.started && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) perfRec.start(now); // 차가 움직이기 시작한 프레임 시각부터

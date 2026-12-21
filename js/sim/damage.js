@@ -116,7 +116,7 @@ export function enableDamage(race, options = {}) {
   if (Number.isFinite(cfg.victimYawScale) && cfg.victimYawScale >= 0 && cfg.victimYawScale < 1)
     race.contact.victimYawScale = cfg.victimYawScale;
   const cars = new Map(race.cars.map((c) => [c.id, newCar()]));
-  states.set(race, { cfg, cars, log: [], notices: [], cache: new Map() });
+  states.set(race, { cfg, cars, log: [], notices: [], cache: new WeakMap() });
   return true;
 }
 const newCar = () => ({ parts: zero(), lastHit: -1e9, lastStruck: -1e9, lastWall: -1e9, hits: 0 });
@@ -369,6 +369,6 @@ export function endRaceDamage(race) {
   const cars = Object.freeze(Object.fromEntries([...st.cars.keys()].map(id => [id, damageOf(race, id)])));
   st.archive = Object.freeze({ cars, hits: st.log.length });
   for (const id of st.cars.keys()) st.cars.set(id, newCar());
-  st.log.length = 0; st.notices.length = 0; st.cache.clear();
+  st.log.length = 0; st.notices.length = 0; st.cache = new WeakMap();
   return true;
 }

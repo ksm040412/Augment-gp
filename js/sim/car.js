@@ -5,6 +5,7 @@ export function createCar({ x, y, heading }) {
   return { x, y, heading, vx: 0, vy: 0, steer: 0, reverseHold: 0, yaw: 0 };
 }
 
+export const tireMotionVersion = 1;
 export const FORWARD_STOP_SPEED = 0.3; // existing longitudinal stopped/reverse branch
 
 export function forwardSpeed(car) {
@@ -21,7 +22,7 @@ function approach(v, target, maxDelta) {
 }
 
 // input: { steer -1~1, throttle 0~1, brake 0~1 }, surface: 'asphalt' | 'grass'
-export function stepCar(car, input, P, surface, dt, observation = null) {
+export function stepCar(car, input, P, surface, dt, observation = null, tireMotion = null) {
   const grass = surface === 'grass';
   // Offline opt-in only. Shadow one car step only when a pending new C06
   // episode overlaps its own bonus from the previous lap; never give that
@@ -97,6 +98,11 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
       restart.afterServiceBrakeSpeed = Math.hypot(Math.max(0,uNew),w);
     }
   }
+  if (tireMotion) {
+    // Only actual longitudinal service braking, never a wall/contact impulse.
+    tireMotion.brakeAccel = input.brake > 0 && u > STOP
+      ? Math.min(u / dt, P.brakeDecel * input.brake) : 0;
+  }
   u = Math.max(-P.reverseMax, uNew);
 
   // 3) 회전: 저속은 최소 반경, 고속은 그립으로 제한 → 고속 급조향은 궤적이 넓어진다 [PRD 3쪽]
@@ -125,6 +131,10 @@ export function stepCar(car, input, P, surface, dt, observation = null) {
   let w2 = -vxOld * hy + vyOld * hx;
   const slide = Math.abs(w2);
   w2 = approach(w2, 0, grip * dt);
+  if (tireMotion) {
+    tireMotion.lateralAccel = (slide - Math.abs(w2)) / dt;
+    tireMotion.forwardMotion = u2 > 0;
+  }
   if (slide > 0.5) u2 -= Math.sign(u2) * Math.min(Math.abs(u2), P.slideScrub * Math.min(slide, 10) * dt);
 
   car.vx = u2 * hx - w2 * hy;
