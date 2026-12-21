@@ -1,0 +1,22 @@
+{
+  "method": "Two Chromium 158 processes with stock graphics and rear ON; keyboard and trusted multitouch; loopback WS; not physical devices",
+  "heldDownlinkMessages": 1,
+  "predictedBeforeAuthorityM": 0.008,
+  "guestServiceBrake": {
+    "seq": 2,
+    "preTick": 1311,
+    "ackTick": 1314,
+    "afterTick": 1317,
+    "preMps": 28.706,
+    "ackMps": 27.682,
+    "afterMps": 26.656
+  },
+  "guestReverse": {
+    "stopTick": 1398,
+    "reverseTick": 1434,
+    "reverseMps": -0.6
+  },
+  "sameTick": 2010,
+  "hostAdvanceM": 970.5,
+  "guestAdvanceM": 67.89
+}

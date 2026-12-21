@@ -30,8 +30,10 @@ async function gatedProxy(upstream){
   });
   const w=new WebSocketServer({server:h});const connections=new Set();
   let holding=false,armed=false,queued=[];
+  const health={opens:0,closes:0,tick:null,lastFrameAt:null,errors:0};
   function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:false});}
   w.on('connection',back=>{
+    health.opens++;
     const front=new WebSocket(upstream,{origin:new URL(httpOrigin).origin});
     connections.add(back);connections.add(front);const pending=[];
     back.on('message',data=>{
@@ -40,15 +42,16 @@ async function gatedProxy(upstream){
     });
     front.on('open',()=>{for(const data of pending)deliver(front,data)});
     front.on('message',data=>{
+      const m=JSON.parse(data);if(m.type==='snapshot'){health.tick=m.tick;health.lastFrameAt=performance.now();}
       if(holding){if(queued.length>=160)throw Error('test downlink hold exceeded safety bound');queued.push([back,data]);}
       else deliver(back,data);
     });
-    back.on('error',()=>front.terminate());front.on('error',()=>back.terminate());
-    back.on('close',()=>{connections.delete(back);if(front.readyState<=1)front.close()});
+    back.on('error',()=>{health.errors++;front.terminate()});front.on('error',()=>{health.errors++;back.terminate()});
+    back.on('close',()=>{health.closes++;connections.delete(back);if(front.readyState<=1)front.close()});
     front.on('close',()=>{connections.delete(front);if(back.readyState<=1)back.close()});
   });
   h.listen(0,'127.0.0.1');await once(h,'listening');
-  return {url:'http://127.0.0.1:'+h.address().port,arm(){armed=true},
+  return {url:'http://127.0.0.1:'+h.address().port,health,arm(){armed=true},
     release(){holding=false;armed=false;const n=queued.length;for(const [s,d] of queued)deliver(s,d);queued=[];return n;},
     drop(){for(const p of connections)p.terminate();},
     async close(){for(const p of connections)p.terminate();await new Promise(r=>w.close(r));h.closeAllConnections();await new Promise(r=>h.close(r));}};
@@ -84,7 +87,7 @@ try{
   await page.addInitScript(()=>{window.__o1Trusted=[];for(const name of ['keydown','pointerdown'])addEventListener(name,e=>{
     if(e.isTrusted)window.__o1Trusted.push({name,key:e.key,pointerType:e.pointerType,control:e.target?.closest?.('[data-control]')?.dataset.control});
   },true)});
-  devices.push({page,ctx,cdp,wire,record:record?await recordFrames(cdp,join(capture,'device'+i)):null});
+  devices.push({page,ctx,cdp,wire,proxy:i===0?proxy:guestProxy,record:record?await recordFrames(cdp,join(capture,'device'+i)):null});
  }
  const [host,guest]=devices,[a,b]=devices.map(d=>d.page);
  await Promise.all([a.goto(proxy.url+'/online-o1.html?check=1'),b.goto(guestProxy.url+'/online-o1.html?check=1')]);
@@ -130,32 +133,56 @@ try{
  note('guest T-Cam and touch targets ready');
  if(record)await Promise.all(devices.map(d=>d.record.start()));
  await touch('touchStart',[gas]);
- await until(()=>car(host.wire.snap,wb.carId)?.speed>3,'guest touch gas independent of host');
+ // Brake on the grid straight *before* the steering exercise. DOM/compositor
+ // latency in software WebGL can otherwise leave the car stopped against a wall.
+ const clean=c=>c?.launched&&c.surface==='asphalt'&&!c.spinning&&Math.abs(c.steer)<.02;
+ const approach=await until(()=>{const c=car(host.wire.snap,wb.carId);return clean(c)&&c.input.throttle>0&&
+   !c.input.brake&&forward(c)>=8&&{tick:host.wire.snap.tick,seq:c.ack};},'guest reaches 8 m/s forward under its own throttle');
+ // A second physical finger presses the brake without a scheduler-dependent
+ // coast interval. The game's normal simultaneous-pedal rule prioritizes brake.
+ await touch('touchStart',[gas,brake]);
+ const brakeSeq=(await until(()=>guest.wire.switches.find(x=>x.seq>approach.seq&&x.brake>0),'guest brake input sequence sent')).seq;
+ const rows=()=>[...host.wire.rows.values()].map(s=>({tick:s.tick,c:car(s,wb.carId)}));
+ const underBrake=row=>row.c.ack===brakeSeq&&row.c.input.brake>0;
+ const braking=await until(()=>{
+   const history=rows(),i=history.findIndex(underBrake);
+   if(i<1)return false;
+   const pre=history[i-1],applied=history[i];
+   assert.ok(pre.tick>=approach.tick&&pre.c.ack===approach.seq&&pre.c.input.throttle>0&&!pre.c.input.brake&&
+     clean(pre.c)&&forward(pre.c)>=8,'not a service-brake trial: no forward speed immediately before brake ACK');
+   const cleanFromPre=r=>clean(r.c)&&r.c.recoveries===pre.c.recoveries&&r.c.contacts===pre.c.contacts;
+   assert.ok(applied.tick-pre.tick===3&&cleanFromPre(applied)&&forward(applied.c)>1,'invalid first acknowledged brake frame');
+   for(let j=i+1;j<history.length;j++){
+     const r=history[j];
+     assert.ok(r.tick-history[j-1].tick===3&&underBrake(r)&&cleanFromPre(r)&&forward(r.c)>1,
+       'brake evidence interrupted before positive-speed deceleration');
+     if(forward(r.c)<=forward(applied.c)-1&&forward(r.c)<=forward(pre.c)-1)
+       return {seq:brakeSeq,preTick:pre.tick,ackTick:applied.tick,afterTick:r.tick,
+         preMps:+forward(pre.c).toFixed(3),ackMps:+forward(applied.c).toFixed(3),afterMps:+forward(r.c).toFixed(3)};
+   }
+   return false;
+ },'host sees forward speed decrease after guest brake ACK, while still moving forward');
+ marks.guestServiceBrake=braking;
+ // Separate observation: legal reverse requires a stopped sample, positive
+ // reverseHold and then actual negative signed speed. Never counts as braking.
+ const reverse=await until(()=>{
+   const h=rows().filter(r=>r.tick>braking.afterTick&&underBrake(r));
+   const stopped=h.find(r=>Math.abs(forward(r.c))<.05&&r.c.reverseHold>0);
+   const back=stopped&&h.find(r=>r.tick>stopped.tick&&forward(r.c)<-.5&&r.c.reverseHold>=.5&&
+     r.c.contacts===stopped.c.contacts&&r.c.recoveries===stopped.c.recoveries);
+   return back&&{stopTick:stopped.tick,reverseTick:back.tick,reverseMps:+forward(back.c).toFixed(3)};
+ },'separate check: held service brake permits reverse only after standstill');
+ marks.guestReverse=reverse;note('positive-speed service braking and subsequent legal reverse independently verified');
+
+ await touch('touchEnd');
+ await touch('touchStart',[gas]);
+ await until(()=>forward(car(host.wire.snap,wb.carId))>3,'guest drives forward again');
  await touch('touchStart',[gas,left]);
  await until(()=>guest.wire.switches.some(x=>x.steer<0&&x.throttle>0),'guest trusted multi-touch steer plus gas');
  await until(()=>car(host.wire.snap,wb.carId).steer<-.03,'guest left steering visible on host authority');
  note('guest simultaneous steering and gas confirmed by host');
  await touch('touchEnd',[left]); // CDP releases the listed finger; keep gas held.
  await until(()=>guest.wire.switches.at(-1)?.throttle>0&&guest.wire.switches.at(-1).steer===0,'release turn without releasing gas');
- await sleep(650);
- // Both cameras are captured observationally by Page.screencastFrame; a screenshot
- // command here could block the actual driver in software WebGL.
- await touch('touchEnd');
- await touch('touchStart',[brake]);
- const brakeSeq=(await until(()=>guest.wire.switches.findLast(x=>x.brake>0),'guest service brake sent')).seq;
- // Native touch dispatch and receiving browser frames have independent clocks. Inspect
- // the common authority stream around this exact applied seq, including buffered frames.
- // Signed longitudinal speed decreases under braking, including braking to a standstill
- // followed by legal reverse; magnitude alone increases during reverse.
- const braking=await until(()=>{
-   const history=[...host.wire.rows.values()].map(s=>car(s,wb.carId));
-   const first=history.findIndex(c=>c.ack===brakeSeq&&c.input.brake>0);
-   if(first<1)return false;
-   const initial=forward(history[first-1]);
-   const after=history.slice(first).find(c=>c.ack===brakeSeq&&c.input.brake>0&&forward(c)<initial-.15);
-   return after&&[+initial.toFixed(3),+forward(after).toFixed(3)];
- },'host sees acknowledged braking reducing guest longitudinal velocity');
- marks.guestBrakeLongitudinalMps=braking;
  await touch('touchEnd');await a.keyboard.up('ArrowUp');
  await a.keyboard.down('ArrowDown');await until(()=>host.wire.switches.at(-1)?.brake>0,'host brake sent');await a.keyboard.up('ArrowDown');
  if(record){await sleep(450);marks.recordedFrames=await Promise.all(devices.map(d=>d.record.stop()));}
@@ -196,7 +223,22 @@ try{
  console.log('PASS O1 real browser-native UI (automated, not two human drivers): '+JSON.stringify(marks));
 }catch(error){
  console.error('FAIL',error.message);
- for(const d of devices){const ui=await state(d.page).catch(()=>null);console.error(JSON.stringify({phase:d.wire.snap?.phase,tick:d.wire.snap?.tick,welcomes:d.wire.welcomes.length,connected:ui?.connected,rendered:!!ui?.frame?.self,view:ui?.view?.view,frames:ui?.view?.frames,inputSeq:ui?.lastSeq,lastAck:ui?.ack,go:ui?.authority?.go,throttle:ui?.input?.throttle,errors}));}
+ // Independent paths: Node relay receives authority even if SwiftShader or
+ // the renderer's main thread stalls. Never treat a healthy wire as a UI pass.
+ await Promise.all(devices.map(async d=>{
+   const mark=()=>({at:performance.now(),...d.proxy.health,browserTick:d.wire.snap?.tick??null});
+   const sample=async()=>{let timer;try{return await Promise.race([state(d.page).catch(()=>null),
+     new Promise(r=>{timer=setTimeout(()=>r(null),1200)})]);}finally{clearTimeout(timer)}};
+   const before=mark(),ui1=await sample();await sleep(500);const ui=await sample(),after=mark();
+   const live=after.tick!==null&&after.tick>before.tick&&after.at-after.lastFrameAt<750;
+   const diagnostics=after.opens===after.closes?'disconnected':
+     live&&(!ui||ui.view?.frames===ui1?.view?.frames)?'authority advancing / UI frames stalled or unresponsive':
+     live?'authority advancing / check client or assertion':'no observed tick progress / inspect phase and transport';
+   console.error(JSON.stringify({diagnostics,phase:d.wire.snap?.phase,relayTicks:[before.tick,after.tick],
+     receivedTicks:[before.browserTick,after.browserTick],relayOpens:after.opens,relayCloses:after.closes,
+     relayErrors:after.errors,frames:[ui1?.view?.frames??null,ui?.view?.frames??null],connected:ui?.connected,
+     rendered:!!ui?.frame?.self,inputSeq:ui?.lastSeq,lastAck:ui?.ack,errors}));
+ }));
  throw error;
 }finally{
  await Promise.allSettled(browsers.map(x=>x.close()));proxy.release();await Promise.all([proxy.close(),guestProxy.close()]);await server.close();
