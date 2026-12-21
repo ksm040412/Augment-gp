@@ -1,0 +1,251 @@
+{
+  "runUtc": "2026-12-21T11:08:22.430Z",
+  "node": "v24.24.0",
+  "platform": "linux",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "stage": "O0 / local WS only / built-in Harbor physics",
+  "net": [
+    {
+      "targetRttMs": 0,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 5.512,
+        "p50": 3.286,
+        "p95": 20.794,
+        "max": 33.246
+      },
+      "meanConsecutiveRttDifferenceMs": 5.388
+    },
+    {
+      "targetRttMs": 30,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 37.42,
+        "p50": 35.754,
+        "p95": 47.431,
+        "max": 52.371
+      },
+      "meanConsecutiveRttDifferenceMs": 5.024
+    },
+    {
+      "targetRttMs": 60,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 96.676,
+        "p50": 76.674,
+        "p95": 189.574,
+        "max": 211.876
+      },
+      "meanConsecutiveRttDifferenceMs": 20.041
+    },
+    {
+      "targetRttMs": 100,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 105.169,
+        "p50": 103.38,
+        "p95": 117.661,
+        "max": 117.804
+      },
+      "meanConsecutiveRttDifferenceMs": 5.056
+    },
+    {
+      "targetRttMs": 150,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 170.363,
+        "p50": 159.5,
+        "p95": 218.13,
+        "max": 222.483
+      },
+      "meanConsecutiveRttDifferenceMs": 17.563
+    },
+    {
+      "targetRttMs": 250,
+      "oneWayScheduledJitterMs": 0,
+      "probes": 20,
+      "applicationSuppressed": 0,
+      "observedRttMs": {
+        "n": 20,
+        "mean": 255.979,
+        "p50": 254.416,
+        "p95": 262.911,
+        "max": 263.407
+      },
+      "meanConsecutiveRttDifferenceMs": 4.191
+    },
+    {
+      "targetRttMs": 100,
+      "oneWayScheduledJitterMs": 18,
+      "probes": 20,
+      "applicationSuppressed": 4,
+      "observedRttMs": {
+        "n": 16,
+        "mean": 132.342,
+        "p50": 127.32,
+        "p95": 208.298,
+        "max": 208.298
+      },
+      "meanConsecutiveRttDifferenceMs": 35.364
+    }
+  ],
+  "runs": [
+    {
+      "fixed": {
+        "aiCount": 0,
+        "actualCars": 2,
+        "steps": 3600,
+        "synchronousStepMs": {
+          "n": 3600,
+          "mean": 0.209,
+          "p50": 0.032,
+          "p95": 0.614,
+          "max": 21.46
+        },
+        "totalProcessCpuMsPerStep": 0.469,
+        "humanSeatControllers": "two bounded scripted network inputs held, not two racing AI"
+      },
+      "live": {
+        "aiCount": 0,
+        "humanSockets": 2,
+        "timeSeconds": 5.001,
+        "ticks": 300,
+        "physicsHz": 59.992,
+        "combinedProcessCpuMs": 644.689,
+        "perPeer": [
+          {
+            "snapshots": 100,
+            "hz": 19.997,
+            "gapMs": {
+              "n": 99,
+              "mean": 49.984,
+              "p50": 50.326,
+              "p95": 56.391,
+              "max": 75.206
+            },
+            "meanSnapshotPayloadBytes": 317.74,
+            "egressBps": 6353.909,
+            "estimatedWsEgressBps": 6433.898,
+            "inputMessages": 96,
+            "upBps": 1236.827,
+            "estimatedWsIngressBps": 1352.01,
+            "carsSnapshot": 2
+          },
+          {
+            "snapshots": 100,
+            "hz": 19.997,
+            "gapMs": {
+              "n": 99,
+              "mean": 50.001,
+              "p50": 50.241,
+              "p95": 56.828,
+              "max": 75.293
+            },
+            "meanSnapshotPayloadBytes": 317.74,
+            "egressBps": 6353.909,
+            "estimatedWsEgressBps": 6433.898,
+            "inputMessages": 96,
+            "upBps": 1237.227,
+            "estimatedWsIngressBps": 1352.41,
+            "carsSnapshot": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixed": {
+        "aiCount": 6,
+        "actualCars": 8,
+        "steps": 3600,
+        "synchronousStepMs": {
+          "n": 3600,
+          "mean": 0.36,
+          "p50": 0.171,
+          "p95": 1.448,
+          "max": 12.533
+        },
+        "totalProcessCpuMsPerStep": 0.737,
+        "humanSeatControllers": "two bounded scripted network inputs held, not two racing AI"
+      },
+      "live": {
+        "aiCount": 6,
+        "humanSockets": 2,
+        "timeSeconds": 5.077,
+        "ticks": 297,
+        "physicsHz": 58.5,
+        "combinedProcessCpuMs": 945.13,
+        "perPeer": [
+          {
+            "snapshots": 98,
+            "hz": 19.303,
+            "gapMs": {
+              "n": 97,
+              "mean": 50.533,
+              "p50": 50.326,
+              "p95": 58.4,
+              "max": 120.376
+            },
+            "meanSnapshotPayloadBytes": 904.531,
+            "egressBps": 17460.274,
+            "estimatedWsEgressBps": 17537.486,
+            "inputMessages": 94,
+            "upBps": 1192.658,
+            "estimatedWsIngressBps": 1303.749,
+            "carsSnapshot": 8
+          },
+          {
+            "snapshots": 98,
+            "hz": 19.303,
+            "gapMs": {
+              "n": 97,
+              "mean": 51.287,
+              "p50": 50.32,
+              "p95": 58.42,
+              "max": 154.857
+            },
+            "meanSnapshotPayloadBytes": 904.531,
+            "egressBps": 17460.274,
+            "estimatedWsEgressBps": 17537.486,
+            "inputMessages": 94,
+            "upBps": 1193.052,
+            "estimatedWsIngressBps": 1304.143,
+            "carsSnapshot": 8
+          }
+        ]
+      }
+    }
+  ],
+  "projections": [
+    {
+      "aiCount": 0,
+      "raceSecondsAssumed": 600,
+      "roomWsEgressMB": 7.721,
+      "roomWsIngressMB": 1.623,
+      "tenRaceRoomWsEgressMB": 77.207,
+      "tenRaceRoomWsIngressMB": 16.227
+    },
+    {
+      "aiCount": 6,
+      "raceSecondsAssumed": 600,
+      "roomWsEgressMB": 21.045,
+      "roomWsIngressMB": 1.565,
+      "tenRaceRoomWsEgressMB": 210.45,
+      "tenRaceRoomWsIngressMB": 15.647
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "runUtc": "2026-12-21T11:09:56.638Z",
+  "node": "v24.24.0",
+  "platform": "linux",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "stage": "O0 / local WS only / built-in Harbor physics",
+  "net": null,
+  "runs": [
+    {
+      "fixed": null,
+      "live": {
+        "aiCount": 0,
+        "humanSockets": 2,
+        "timeSeconds": 5.003,
+        "ticks": 298,
+        "physicsHz": 59.564,
+        "combinedProcessCpuMs": 1058.793,
+        "perPeer": [
+          {
+            "snapshots": 99,
+            "hz": 19.788,
+            "gapMs": {
+              "n": 98,
+              "mean": 50.317,
+              "p50": 49.896,
+              "p95": 57.293,
+              "max": 151.916
+            },
+            "meanSnapshotPayloadBytes": 317.374,
+            "egressBps": 6280.182,
+            "estimatedWsEgressBps": 6359.334,
+            "inputMessages": 94,
+            "upBps": 1210.264,
+            "estimatedWsIngressBps": 1322.996,
+            "carsSnapshot": 2
+          },
+          {
+            "snapshots": 99,
+            "hz": 19.788,
+            "gapMs": {
+              "n": 98,
+              "mean": 50.314,
+              "p50": 49.798,
+              "p95": 58.753,
+              "max": 157.311
+            },
+            "meanSnapshotPayloadBytes": 317.374,
+            "egressBps": 6280.182,
+            "estimatedWsEgressBps": 6359.334,
+            "inputMessages": 94,
+            "upBps": 1210.664,
+            "estimatedWsIngressBps": 1323.395,
+            "carsSnapshot": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixed": null,
+      "live": {
+        "aiCount": 6,
+        "humanSockets": 2,
+        "timeSeconds": 5,
+        "ticks": 296,
+        "physicsHz": 59.196,
+        "combinedProcessCpuMs": 1350.241,
+        "perPeer": [
+          {
+            "snapshots": 99,
+            "hz": 19.799,
+            "gapMs": {
+              "n": 98,
+              "mean": 50.529,
+              "p50": 50.132,
+              "p95": 58.807,
+              "max": 210.751
+            },
+            "meanSnapshotPayloadBytes": 904.535,
+            "egressBps": 17908.615,
+            "estimatedWsEgressBps": 17987.81,
+            "inputMessages": 95,
+            "upBps": 1223.919,
+            "estimatedWsIngressBps": 1337.912,
+            "carsSnapshot": 8
+          },
+          {
+            "snapshots": 99,
+            "hz": 19.799,
+            "gapMs": {
+              "n": 98,
+              "mean": 50.519,
+              "p50": 50.112,
+              "p95": 63.808,
+              "max": 213.591
+            },
+            "meanSnapshotPayloadBytes": 904.535,
+            "egressBps": 17908.615,
+            "estimatedWsEgressBps": 17987.81,
+            "inputMessages": 95,
+            "upBps": 1224.319,
+            "estimatedWsIngressBps": 1338.311,
+            "carsSnapshot": 8
+          }
+        ]
+      }
+    }
+  ],
+  "projections": [
+    {
+      "aiCount": 0,
+      "raceSecondsAssumed": 600,
+      "roomWsEgressMB": 7.631,
+      "roomWsIngressMB": 1.588,
+      "tenRaceRoomWsEgressMB": 76.312,
+      "tenRaceRoomWsIngressMB": 15.878
+    },
+    {
+      "aiCount": 6,
+      "raceSecondsAssumed": 600,
+      "roomWsEgressMB": 21.585,
+      "roomWsIngressMB": 1.606,
+      "tenRaceRoomWsEgressMB": 215.854,
+      "tenRaceRoomWsIngressMB": 16.057
+    }
+  ]
+}
