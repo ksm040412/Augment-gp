@@ -79,3 +79,20 @@ test('older O0 welcome never unlocks driving; reject backpressured input rather 
   assert.equal(api.input(drive()),null);assert.equal(changes.at(-1).reason,'backpressure');
   assert.equal(sockets[1].wire.some(m=>m.type==='input'),false);assert.equal(api.state().canResume,true);
 });
+
+test('a late application timer restarts probing; healthy snapshot traffic never trips a lost pong',t=>{
+  t.mock.timers.enable({apis:['setInterval']});
+  const {api,sockets,welcome,advance,changes,clock}=simulated();t.after(()=>api.forget());
+  api.open({mode:'create',endpoint});const s=sockets[0];s.open();welcome(s);
+  const old=s.wire.at(-1);
+  advance(12000);t.mock.timers.tick(1500);
+  assert.equal(api.state().connected,true);
+  assert.equal(api.metrics().schedulerGaps,1);
+  s.receive({type:'pong',id:old.id,serverNow:123});assert.equal(clock.length,0,'stalled sample is not RTT');
+  for(let n=0;n<8;n++){advance(1500);s.receive({type:'snapshot',phase:'RACING',seq:1});t.mock.timers.tick(1500);}
+  assert.equal(api.state().connected,true,'ongoing snapshots prove liveness without a pong');
+  for(let n=0;n<6;n++){advance(1500);t.mock.timers.tick(1500);}
+  assert.equal(api.state().connected,false,'true silence with healthy scheduling still times out');
+  assert.equal(changes.at(-1).reason,'heartbeat');assert.equal(api.metrics().lastDisconnect,'heartbeat');
+  assert.equal(api.state().canResume,true);
+});

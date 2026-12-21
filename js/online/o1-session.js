@@ -1,4 +1,5 @@
 // Opt-in O1 browser transport. No persistent credentials and no game or career imports.
+const PROBE_MS=1500,SILENCE_MS=9000,SCHEDULER_GAP_MS=4500;
 const local=name=>['localhost','127.0.0.1','[::1]'].includes(name);
 export function validatedSocketURL(value,page){
   const source=new URL(page), u=new URL(value);
@@ -17,6 +18,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   let ws=null,seat=null,key='',url='',role=null,run=null,phase='OFFLINE',stageSeq=null,lastSeq=0;
   let timer,deadline,pings=new Map(),id=0,samples=[],drops=0,ready=false,connected=false;
   let inBytes=0,outBytes=0,telemetry=null,clock=[];
+  let lastProbeAt=null,watchFrom=null,schedulerGaps=0,lastDisconnect=null;
   const enc=new TextEncoder();
   function notify(status,reason){onConnection({status,reason,canResume:!!seat,role,connected})}
   function send(msg){
@@ -27,18 +29,29 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   }
   function cleanup(){
     const old=ws;ws=null;clearTimeout(deadline);clearInterval(timer);pings.clear();connected=false;ready=false;
+    lastProbeAt=watchFrom=null;
     if(old&&old.readyState<2)try{old.close(1000,'client suspended')}catch{}
   }
   function forget(){cleanup();clock=[];seat=null;role=null;run=null;phase='OFFLINE';stageSeq=null;lastSeq=0;key='';url=''}
   function disconnect(reason='disconnected'){
     if(!ws)return;const activeSeat=!!seat&&connected;
-    cleanup();phase='OFFLINE';stageSeq=null;if(activeSeat)drops++;
+    cleanup();phase='OFFLINE';stageSeq=null;if(activeSeat){drops++;lastDisconnect=reason;}
     if(!seat){key='';url=''}notify('offline',reason);
   }
   function ping(){
     if(!connected)return;
-    if(pings.size&&now()-pings.values().next().value>=9000){disconnect('heartbeat');return;}
-    pings.set(++id,now());send({type:'ping',id});
+    const at=now();
+    if(lastProbeAt!==null&&at-lastProbeAt>SCHEDULER_GAP_MS){
+      // A WebGL/main-thread pause can queue both timer and socket callbacks.
+      // Restart the app-level probe; this is not evidence the wire went dead.
+      schedulerGaps++;pings.clear();watchFrom=at;
+    }else if(watchFrom!==null&&at-watchFrom>=SILENCE_MS){
+      disconnect('heartbeat');return;
+    }
+    lastProbeAt=at;
+    for(const [id,sent] of pings)if(at-sent>=SILENCE_MS)pings.delete(id);
+    if(pings.size>=6)pings.delete(pings.keys().next().value);
+    pings.set(++id,at);send({type:'ping',id});
   }
   function dial(mode,code){
     if(ws)throw Error('busy');
@@ -49,7 +62,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     deadline=setTimeout(()=>{if(ws===link)disconnect('timeout')},90000);
     link.onopen=()=>{if(ws===link){if(key)send({type:'authorize',token:key});else participate()}};
     link.onerror=()=>{if(ws===link)notify('connecting','socket-error')};
-    link.onclose=()=>{if(ws===link)disconnect('closed')};
+    link.onclose=e=>{if(ws===link)disconnect(e.code===1013?'server-backpressure':'closed')};
     link.onmessage=ev=>{
       if(ws!==link||typeof ev.data!=='string'||ev.data.length>131072)return;
       let m;try{m=JSON.parse(ev.data)}catch{return}if(!m||typeof m.type!=='string')return;
@@ -65,18 +78,19 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
             (mode==='resume'&&(seat.runId!==m.runId||seat.carId!==m.carId))){
           forget();notify('offline','not-o1');return
         }
-        clearTimeout(deadline);connected=true;seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId};
+        clearTimeout(deadline);connected=true;watchFrom=now();seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId};
         run=m.runId;lastSeq=Math.max(lastSeq,m.inputSeq??-1);phase=m.phase;
         // Never give the credential to a renderer, exported diagnostics, URL or durable storage.
         const {token,participantId,...publicWelcome}=m;
         notify('connected',mode);onMessage({...publicWelcome,resumed:mode==='resume'},now());
-        ping();clearInterval(timer);timer=setInterval(ping,1500);return;
+        ping();clearInterval(timer);timer=setInterval(ping,PROBE_MS);return;
       }
       if(!connected)return;
+      watchFrom=now(); // valid inbound state/telemetry also proves liveness
       if(m.type==='pong'){
         if(!pings.has(m.id))return;
         const sent=pings.get(m.id),received=now();pings.delete(m.id);
-        const rtt=received-sent;if(!Number.isFinite(m.serverNow)||rtt<0||rtt>9000)return;
+        const rtt=received-sent;if(!Number.isFinite(m.serverNow)||rtt<0||rtt>SILENCE_MS||received-lastProbeAt>SCHEDULER_GAP_MS)return;
         samples.push(rtt);if(samples.length>60)samples.shift();
         clock.push({rtt,offset:m.serverNow-(sent+received)/2});if(clock.length>16)clock.shift();
         onClock(sent,received,m.serverNow);return;
@@ -99,7 +113,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
       if(ws||seat||!['create','join'].includes(mode))throw Error('busy');
       const clean=validatedSocketURL(endpoint,page);if(access&&new URL(clean).protocol!=='wss:')throw Error('insecure-key');
       if(mode==='join'&&!/^[0-9A-F]{8}$/.test(code))throw Error('invalid-room');
-      url=clean;key=access;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=0;telemetry=null;
+      url=clean;key=access;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=schedulerGaps=0;lastDisconnect=null;telemetry=null;
       try{dial(mode,code)}catch(e){forget();throw e}
     },
     resume(){if(!ws&&seat)dial('resume')},
@@ -118,7 +132,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     disconnect,forget(){forget();notify('ended','left')},
     state(){return {connected,role,phase,runId:run,carId:seat?.carId??null,canResume:!!seat,ready,lastSeq}},
     metrics(){const sorted=samples.slice().sort((a,b)=>a-b);
-      return {drops,inBytes,outBytes,samples:samples.length,rtt:samples.at(-1)??null,
+      return {drops,schedulerGaps,lastDisconnect,inBytes,outBytes,samples:samples.length,rtt:samples.at(-1)??null,
         mean:samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:null,p95:sorted[Math.ceil(sorted.length*.95)-1]??null,telemetry};},
   };
 }

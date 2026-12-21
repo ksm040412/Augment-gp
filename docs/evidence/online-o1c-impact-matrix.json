@@ -1,0 +1,5126 @@
+{
+  "method": "Manual seeded starting poses after real launch; virtual ordered duplex, +/-8ms snapshot jitter when RTT>0; preImpactStall gates downlink 600..980ms (head of line, not loss); both clients run shipped predictor. Post = first second by displayed tick. Settle = 6 consecutive render ticks within .25m after authoritative impact seen. Final equality = both receivers vs exact same final scheduled tick, damage additionally checked against live simulation; not identical extrapolated pixels. Traffic = JSON bytes, excludes WebSocket/TCP/TLS. Virtual clocks do not measure live Hz/FPS.",
+  "rows": [
+    {
+      "scene": "rear",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 98,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.019,
+        "p95M": 0.055,
+        "maxM": 0.621
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.019,
+        "p95M": 0.055,
+        "maxM": 0.621
+      },
+      "renderOverlap": {
+        "over10cm": 4,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 362
+      },
+      "maxReconcileM": 1.188,
+      "maxImpactReconcileM": 1.188,
+      "settleMs": [
+        116.667,
+        116.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 38,
+        "meanM": 0.001,
+        "p95M": 0.002,
+        "maxM": 0.002
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.024,
+        "p95M": 0.02,
+        "maxM": 0.998
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.024,
+        "p95M": 0.02,
+        "maxM": 0.998
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 0.001,
+        "allViews": 362
+      },
+      "maxReconcileM": 1.752,
+      "maxImpactReconcileM": 1.752,
+      "settleMs": [
+        116.667,
+        116.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 16,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.016,
+        "p95M": 0.023,
+        "maxM": 0.031
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.016,
+        "p95M": 0.023,
+        "maxM": 0.031
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 362
+      },
+      "maxReconcileM": 0.055,
+      "maxImpactReconcileM": 0.055,
+      "settleMs": [
+        100,
+        100
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 100,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.018,
+        "p95M": 0.033,
+        "maxM": 0.331
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.018,
+        "p95M": 0.033,
+        "maxM": 0.331
+      },
+      "renderOverlap": {
+        "over10cm": 5,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.778,
+        "allViews": 362
+      },
+      "maxReconcileM": 0.751,
+      "maxImpactReconcileM": 0.751,
+      "settleMs": [
+        100,
+        100
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 362,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.002
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 362
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 362,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 362
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 5,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 60,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.038,
+        "p95M": 0.124,
+        "maxM": 0.556
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.038,
+        "p95M": 0.124,
+        "maxM": 0.556
+      },
+      "renderOverlap": {
+        "over10cm": 1,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.015,
+        "maxM": 0.5,
+        "allViews": 362
+      },
+      "maxReconcileM": 0.823,
+      "maxImpactReconcileM": 0.823,
+      "settleMs": [
+        133.333,
+        83.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 8,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 148146,
+        "sameRowsWithoutO1c": 121590,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 393,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 60,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 114,
+        "meanM": 0.018,
+        "p95M": 0.14,
+        "maxM": 0.244
+      },
+      "wallPost1s": {
+        "samples": 114,
+        "meanM": 0.018,
+        "p95M": 0.14,
+        "maxM": 0.244
+      },
+      "renderOverlap": {
+        "over10cm": 1,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.048,
+        "maxM": 0.5,
+        "allViews": 356
+      },
+      "maxReconcileM": 0.479,
+      "maxImpactReconcileM": 0.479,
+      "settleMs": [
+        183.333,
+        83.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 98,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 114,
+        "meanM": 0.019,
+        "p95M": 0.081,
+        "maxM": 0.805
+      },
+      "wallPost1s": {
+        "samples": 114,
+        "meanM": 0.03,
+        "p95M": 0.135,
+        "maxM": 0.806
+      },
+      "renderOverlap": {
+        "over10cm": 2,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.032,
+        "allViews": 356
+      },
+      "maxReconcileM": 0.805,
+      "maxImpactReconcileM": 0.043,
+      "settleMs": [
+        250,
+        116.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        0,
+        0
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 102,
+        "meanM": 0.021,
+        "p95M": 0.074,
+        "maxM": 0.305
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.362,
+        "p95M": 2.856,
+        "maxM": 4.17
+      },
+      "renderOverlap": {
+        "over10cm": 13,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 362
+      },
+      "maxReconcileM": 4.325,
+      "maxImpactReconcileM": 4.325,
+      "settleMs": [
+        250,
+        233.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 96,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.053,
+        "p95M": 0.145,
+        "maxM": 1.757
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.053,
+        "p95M": 0.145,
+        "maxM": 1.757
+      },
+      "renderOverlap": {
+        "over10cm": 8,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 360
+      },
+      "maxReconcileM": 1.712,
+      "maxImpactReconcileM": 1.712,
+      "settleMs": [
+        150,
+        150
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 36,
+        "meanM": 0.001,
+        "p95M": 0.002,
+        "maxM": 0.002
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.097,
+        "p95M": 0.244,
+        "maxM": 2.506
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.097,
+        "p95M": 0.244,
+        "maxM": 2.506
+      },
+      "renderOverlap": {
+        "over10cm": 2,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 0.793,
+        "allViews": 360
+      },
+      "maxReconcileM": 2.507,
+      "maxImpactReconcileM": 2.507,
+      "settleMs": [
+        150,
+        150
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 14,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.023,
+        "p95M": 0.03,
+        "maxM": 0.086
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.023,
+        "p95M": 0.03,
+        "maxM": 0.086
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 360
+      },
+      "maxReconcileM": 0.105,
+      "maxImpactReconcileM": 0.105,
+      "settleMs": [
+        133.333,
+        133.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 98,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.046,
+        "p95M": 0.057,
+        "maxM": 1.172
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.046,
+        "p95M": 0.057,
+        "maxM": 1.172
+      },
+      "renderOverlap": {
+        "over10cm": 9,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 360
+      },
+      "maxReconcileM": 1.101,
+      "maxImpactReconcileM": 1.101,
+      "settleMs": [
+        183.333,
+        133.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 360,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.003
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 360
+      },
+      "maxReconcileM": 0.002,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 360,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 360
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 58,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.089,
+        "p95M": 0.27,
+        "maxM": 1.273
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.089,
+        "p95M": 0.27,
+        "maxM": 1.273
+      },
+      "renderOverlap": {
+        "over10cm": 4,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.006,
+        "maxM": 0.5,
+        "allViews": 360
+      },
+      "maxReconcileM": 1.111,
+      "maxImpactReconcileM": 1.111,
+      "settleMs": [
+        166.667,
+        116.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 10,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 148262,
+        "sameRowsWithoutO1c": 121578,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 395,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 58,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 112,
+        "meanM": 0.021,
+        "p95M": 0.159,
+        "maxM": 0.249
+      },
+      "wallPost1s": {
+        "samples": 112,
+        "meanM": 0.021,
+        "p95M": 0.159,
+        "maxM": 0.249
+      },
+      "renderOverlap": {
+        "over10cm": 2,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.052,
+        "maxM": 0.5,
+        "allViews": 352
+      },
+      "maxReconcileM": 0.23,
+      "maxImpactReconcileM": 0.047,
+      "settleMs": [
+        216.667,
+        116.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 96,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 112,
+        "meanM": 0.012,
+        "p95M": 0.062,
+        "maxM": 0.393
+      },
+      "wallPost1s": {
+        "samples": 112,
+        "meanM": 0.026,
+        "p95M": 0.08,
+        "maxM": 0.805
+      },
+      "renderOverlap": {
+        "over10cm": 4,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 352
+      },
+      "maxReconcileM": 0.402,
+      "maxImpactReconcileM": 0.089,
+      "settleMs": [
+        266.667,
+        150
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        50,
+        50
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 118,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 98,
+        "meanM": 0.028,
+        "p95M": 0.104,
+        "maxM": 0.268
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.518,
+        "p95M": 3.67,
+        "maxM": 4.986
+      },
+      "renderOverlap": {
+        "over10cm": 15,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 360
+      },
+      "maxReconcileM": 5.365,
+      "maxImpactReconcileM": 5.365,
+      "settleMs": [
+        283.333,
+        266.667
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 92,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.108,
+        "p95M": 0.248,
+        "maxM": 2.896
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.108,
+        "p95M": 0.248,
+        "maxM": 2.896
+      },
+      "renderOverlap": {
+        "over10cm": 11,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 356
+      },
+      "maxReconcileM": 2.76,
+      "maxImpactReconcileM": 2.76,
+      "settleMs": [
+        233.333,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 32,
+        "meanM": 0.001,
+        "p95M": 0.003,
+        "maxM": 0.003
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 1.752,
+        "maxM": 4.016
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 1.752,
+        "maxM": 4.016
+      },
+      "renderOverlap": {
+        "over10cm": 3,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.854,
+        "allViews": 356
+      },
+      "maxReconcileM": 4.015,
+      "maxImpactReconcileM": 4.015,
+      "settleMs": [
+        166.667,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 10,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.031,
+        "p95M": 0.058,
+        "maxM": 0.145
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.031,
+        "p95M": 0.058,
+        "maxM": 0.145
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 356
+      },
+      "maxReconcileM": 0.144,
+      "maxImpactReconcileM": 0.144,
+      "settleMs": [
+        166.667,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 94,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.091,
+        "p95M": 0.331,
+        "maxM": 2.019
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.091,
+        "p95M": 0.331,
+        "maxM": 2.019
+      },
+      "renderOverlap": {
+        "over10cm": 12,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 356
+      },
+      "maxReconcileM": 1.799,
+      "maxImpactReconcileM": 1.799,
+      "settleMs": [
+        216.667,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 356,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.005
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 356
+      },
+      "maxReconcileM": 0.004,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 356,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 356
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 54,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.14,
+        "p95M": 0.285,
+        "maxM": 2.059
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.14,
+        "p95M": 0.285,
+        "maxM": 2.059
+      },
+      "renderOverlap": {
+        "over10cm": 5,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.017,
+        "maxM": 0.5,
+        "allViews": 356
+      },
+      "maxReconcileM": 1.518,
+      "maxImpactReconcileM": 1.518,
+      "settleMs": [
+        183.333,
+        133.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 8,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 150152,
+        "sameRowsWithoutO1c": 123394,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 396,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 54,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 111,
+        "meanM": 0.026,
+        "p95M": 0.19,
+        "maxM": 0.276
+      },
+      "wallPost1s": {
+        "samples": 111,
+        "meanM": 0.026,
+        "p95M": 0.19,
+        "maxM": 0.276
+      },
+      "renderOverlap": {
+        "over10cm": 2,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.054,
+        "maxM": 0.5,
+        "allViews": 347
+      },
+      "maxReconcileM": 0.201,
+      "maxImpactReconcileM": 0.097,
+      "settleMs": [
+        233.333,
+        133.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 92,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 110,
+        "meanM": 0.012,
+        "p95M": 0.072,
+        "maxM": 0.295
+      },
+      "wallPost1s": {
+        "samples": 110,
+        "meanM": 0.026,
+        "p95M": 0.093,
+        "maxM": 0.804
+      },
+      "renderOverlap": {
+        "over10cm": 5,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 346
+      },
+      "maxReconcileM": 0.401,
+      "maxImpactReconcileM": 0.113,
+      "settleMs": [
+        300,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        100,
+        100
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 96,
+        "meanM": 0.042,
+        "p95M": 0.142,
+        "maxM": 0.417
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.614,
+        "p95M": 4.078,
+        "maxM": 5.394
+      },
+      "renderOverlap": {
+        "over10cm": 17,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 356
+      },
+      "maxReconcileM": 5.884,
+      "maxImpactReconcileM": 5.884,
+      "settleMs": [
+        300,
+        283.333
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 90,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.147,
+        "p95M": 0.344,
+        "maxM": 3.468
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.147,
+        "p95M": 0.344,
+        "maxM": 3.468
+      },
+      "renderOverlap": {
+        "over10cm": 13,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 354
+      },
+      "maxReconcileM": 3.282,
+      "maxImpactReconcileM": 3.282,
+      "settleMs": [
+        266.667,
+        200
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 30,
+        "meanM": 0.001,
+        "p95M": 0.003,
+        "maxM": 0.003
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.303,
+        "p95M": 2.506,
+        "maxM": 4.771
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.303,
+        "p95M": 2.506,
+        "maxM": 4.771
+      },
+      "renderOverlap": {
+        "over10cm": 6,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.854,
+        "allViews": 354
+      },
+      "maxReconcileM": 4.769,
+      "maxImpactReconcileM": 4.769,
+      "settleMs": [
+        200,
+        200
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 8,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.037,
+        "p95M": 0.086,
+        "maxM": 0.183
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.037,
+        "p95M": 0.086,
+        "maxM": 0.183
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 354
+      },
+      "maxReconcileM": 0.182,
+      "maxImpactReconcileM": 0.182,
+      "settleMs": [
+        183.333,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 92,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.123,
+        "p95M": 0.456,
+        "maxM": 2.444
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.123,
+        "p95M": 0.456,
+        "maxM": 2.444
+      },
+      "renderOverlap": {
+        "over10cm": 14,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 354
+      },
+      "maxReconcileM": 2.148,
+      "maxImpactReconcileM": 2.148,
+      "settleMs": [
+        233.333,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 354,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.006
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 354
+      },
+      "maxReconcileM": 0.006,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 354,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 354
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 52,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 0.479,
+        "maxM": 2.852
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 0.479,
+        "maxM": 2.852
+      },
+      "renderOverlap": {
+        "over10cm": 7,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.027,
+        "maxM": 0.5,
+        "allViews": 354
+      },
+      "maxReconcileM": 2.039,
+      "maxImpactReconcileM": 2.039,
+      "settleMs": [
+        200,
+        150
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 8,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 150108,
+        "sameRowsWithoutO1c": 123360,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 397,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 52,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 110,
+        "meanM": 0.031,
+        "p95M": 0.222,
+        "maxM": 0.3
+      },
+      "wallPost1s": {
+        "samples": 110,
+        "meanM": 0.031,
+        "p95M": 0.222,
+        "maxM": 0.3
+      },
+      "renderOverlap": {
+        "over10cm": 3,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.051,
+        "maxM": 0.5,
+        "allViews": 344
+      },
+      "maxReconcileM": 0.186,
+      "maxImpactReconcileM": 0.15,
+      "settleMs": [
+        400,
+        150
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 90,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 109,
+        "meanM": 0.014,
+        "p95M": 0.089,
+        "maxM": 0.328
+      },
+      "wallPost1s": {
+        "samples": 109,
+        "meanM": 0.029,
+        "p95M": 0.113,
+        "maxM": 0.804
+      },
+      "renderOverlap": {
+        "over10cm": 6,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 343
+      },
+      "maxReconcileM": 0.401,
+      "maxImpactReconcileM": 0.137,
+      "settleMs": [
+        316.667,
+        200
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        140,
+        140
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 94,
+        "meanM": 0.054,
+        "p95M": 0.181,
+        "maxM": 0.565
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.716,
+        "p95M": 4.486,
+        "maxM": 5.804
+      },
+      "renderOverlap": {
+        "over10cm": 19,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 354
+      },
+      "maxReconcileM": 6.919,
+      "maxImpactReconcileM": 6.919,
+      "settleMs": [
+        333.333,
+        300
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 88,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 0.621,
+        "maxM": 4.04
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.188,
+        "p95M": 0.621,
+        "maxM": 4.04
+      },
+      "renderOverlap": {
+        "over10cm": 15,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 352
+      },
+      "maxReconcileM": 3.804,
+      "maxImpactReconcileM": 3.804,
+      "settleMs": [
+        283.333,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 28,
+        "meanM": 0.001,
+        "p95M": 0.003,
+        "maxM": 0.003
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.351,
+        "p95M": 3.261,
+        "maxM": 5.526
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.351,
+        "p95M": 3.261,
+        "maxM": 5.526
+      },
+      "renderOverlap": {
+        "over10cm": 5,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.854,
+        "allViews": 352
+      },
+      "maxReconcileM": 5.523,
+      "maxImpactReconcileM": 5.523,
+      "settleMs": [
+        200,
+        216.667
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 6,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.043,
+        "p95M": 0.112,
+        "maxM": 0.225
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.043,
+        "p95M": 0.112,
+        "maxM": 0.225
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 352
+      },
+      "maxReconcileM": 0.225,
+      "maxImpactReconcileM": 0.225,
+      "settleMs": [
+        200,
+        200
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 90,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.157,
+        "p95M": 0.624,
+        "maxM": 2.871
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.157,
+        "p95M": 0.624,
+        "maxM": 2.871
+      },
+      "renderOverlap": {
+        "over10cm": 16,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 352
+      },
+      "maxReconcileM": 2.496,
+      "maxImpactReconcileM": 2.496,
+      "settleMs": [
+        250,
+        200
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 352,
+        "meanM": 0.001,
+        "p95M": 0.001,
+        "maxM": 0.007
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 352
+      },
+      "maxReconcileM": 0.007,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 352,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 352
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 50,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.231,
+        "p95M": 1.273,
+        "maxM": 3.669
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.231,
+        "p95M": 1.273,
+        "maxM": 3.669
+      },
+      "renderOverlap": {
+        "over10cm": 8,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.038,
+        "maxM": 0.5,
+        "allViews": 352
+      },
+      "maxReconcileM": 2.562,
+      "maxImpactReconcileM": 2.562,
+      "settleMs": [
+        450,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 8,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 148054,
+        "sameRowsWithoutO1c": 121518,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 398,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 50,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 109,
+        "meanM": 0.036,
+        "p95M": 0.236,
+        "maxM": 0.31
+      },
+      "wallPost1s": {
+        "samples": 109,
+        "meanM": 0.036,
+        "p95M": 0.236,
+        "maxM": 0.31
+      },
+      "renderOverlap": {
+        "over10cm": 3,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.054,
+        "maxM": 0.5,
+        "allViews": 341
+      },
+      "maxReconcileM": 0.207,
+      "maxImpactReconcileM": 0.207,
+      "settleMs": [
+        416.667,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 88,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 108,
+        "meanM": 0.016,
+        "p95M": 0.093,
+        "maxM": 0.305
+      },
+      "wallPost1s": {
+        "samples": 108,
+        "meanM": 0.03,
+        "p95M": 0.137,
+        "maxM": 0.803
+      },
+      "renderOverlap": {
+        "over10cm": 7,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 340
+      },
+      "maxReconcileM": 0.401,
+      "maxImpactReconcileM": 0.162,
+      "settleMs": [
+        333.333,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        170,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 92,
+        "meanM": 0.06,
+        "p95M": 0.171,
+        "maxM": 0.543
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.819,
+        "p95M": 4.895,
+        "maxM": 6.213
+      },
+      "renderOverlap": {
+        "over10cm": 21,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 352
+      },
+      "maxReconcileM": 6.919,
+      "maxImpactReconcileM": 6.919,
+      "settleMs": [
+        350,
+        316.667
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 86,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.235,
+        "p95M": 1.188,
+        "maxM": 4.612
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.235,
+        "p95M": 1.188,
+        "maxM": 4.612
+      },
+      "renderOverlap": {
+        "over10cm": 16,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 350
+      },
+      "maxReconcileM": 4.325,
+      "maxImpactReconcileM": 4.325,
+      "settleMs": [
+        300,
+        233.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 26,
+        "meanM": 0.002,
+        "p95M": 0.003,
+        "maxM": 0.004
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.45,
+        "p95M": 4.016,
+        "maxM": 6.282
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.45,
+        "p95M": 4.016,
+        "maxM": 6.282
+      },
+      "renderOverlap": {
+        "over10cm": 7,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.854,
+        "allViews": 350
+      },
+      "maxReconcileM": 6.277,
+      "maxImpactReconcileM": 6.277,
+      "settleMs": [
+        216.667,
+        233.333
+      ],
+      "forcedResets": 2,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 4,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.049,
+        "p95M": 0.139,
+        "maxM": 0.272
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.049,
+        "p95M": 0.139,
+        "maxM": 0.272
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 350
+      },
+      "maxReconcileM": 0.271,
+      "maxImpactReconcileM": 0.271,
+      "settleMs": [
+        216.667,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 88,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.195,
+        "p95M": 0.75,
+        "maxM": 3.299
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.195,
+        "p95M": 0.75,
+        "maxM": 3.299
+      },
+      "renderOverlap": {
+        "over10cm": 18,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 350
+      },
+      "maxReconcileM": 2.843,
+      "maxImpactReconcileM": 2.843,
+      "settleMs": [
+        266.667,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 350,
+        "meanM": 0.001,
+        "p95M": 0.001,
+        "maxM": 0.008
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 350
+      },
+      "maxReconcileM": 0.008,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 350,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 350
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 2,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 48,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.292,
+        "p95M": 1.752,
+        "maxM": 4.487
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.292,
+        "p95M": 1.752,
+        "maxM": 4.487
+      },
+      "renderOverlap": {
+        "over10cm": 9,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.047,
+        "maxM": 0.5,
+        "allViews": 350
+      },
+      "maxReconcileM": 3.085,
+      "maxImpactReconcileM": 3.085,
+      "settleMs": [
+        483.333,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 6,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 148154,
+        "sameRowsWithoutO1c": 121486,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 399,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 48,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 108,
+        "meanM": 0.042,
+        "p95M": 0.272,
+        "maxM": 0.328
+      },
+      "wallPost1s": {
+        "samples": 108,
+        "meanM": 0.041,
+        "p95M": 0.272,
+        "maxM": 0.328
+      },
+      "renderOverlap": {
+        "over10cm": 3,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.054,
+        "maxM": 0.5,
+        "allViews": 338
+      },
+      "maxReconcileM": 0.269,
+      "maxImpactReconcileM": 0.269,
+      "settleMs": [
+        433.333,
+        183.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 86,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 107,
+        "meanM": 0.017,
+        "p95M": 0.113,
+        "maxM": 0.294
+      },
+      "wallPost1s": {
+        "samples": 107,
+        "meanM": 0.032,
+        "p95M": 0.162,
+        "maxM": 0.803
+      },
+      "renderOverlap": {
+        "over10cm": 7,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 337
+      },
+      "maxReconcileM": 0.401,
+      "maxImpactReconcileM": 0.187,
+      "settleMs": [
+        350,
+        233.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        200,
+        200
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 90,
+        "meanM": 0.069,
+        "p95M": 0.189,
+        "maxM": 0.582
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.931,
+        "p95M": 5.304,
+        "maxM": 6.624
+      },
+      "renderOverlap": {
+        "over10cm": 22,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 350
+      },
+      "maxReconcileM": 7.436,
+      "maxImpactReconcileM": 7.436,
+      "settleMs": [
+        383.333,
+        333.333
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 84,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.295,
+        "p95M": 1.756,
+        "maxM": 5.186
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.295,
+        "p95M": 1.756,
+        "maxM": 5.186
+      },
+      "renderOverlap": {
+        "over10cm": 17,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 348
+      },
+      "maxReconcileM": 4.845,
+      "maxImpactReconcileM": 4.845,
+      "settleMs": [
+        350,
+        250
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 20,
+      "firstContact": {
+        "normalImpulseMps": 49.761,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          162.814,
+          162.814
+        ],
+        "afterKmh": [
+          0,
+          0
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 24,
+        "meanM": 0.002,
+        "p95M": 0.004,
+        "maxM": 0.004
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.623,
+        "p95M": 4.771,
+        "maxM": 7.037
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.623,
+        "p95M": 4.771,
+        "maxM": 7.037
+      },
+      "renderOverlap": {
+        "over10cm": 8,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.855,
+        "allViews": 348
+      },
+      "maxReconcileM": 7.031,
+      "maxImpactReconcileM": 7.031,
+      "settleMs": [
+        250,
+        250
+      ],
+      "forcedResets": 2,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 144184,
+        "sameRowsWithoutO1c": 116944,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 9,
+      "firstContact": {
+        "normalImpulseMps": 2.642,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          144.399,
+          144.399
+        ],
+        "afterKmh": [
+          141.886,
+          143.027
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 2,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.058,
+        "p95M": 0.158,
+        "maxM": 0.321
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.058,
+        "p95M": 0.158,
+        "maxM": 0.321
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 348
+      },
+      "maxReconcileM": 0.321,
+      "maxImpactReconcileM": 0.321,
+      "settleMs": [
+        233.333,
+        233.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 134926,
+        "sameRowsWithoutO1c": 107014,
+        "reconnectOtherFrames": 0
+      },
+      "parallelTicksAfterImpact": 173
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 51,
+      "firstContact": {
+        "normalImpulseMps": 13.555,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          175.276,
+          86.854
+        ],
+        "afterKmh": [
+          117.986,
+          85.261
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 86,
+        "meanM": 0,
+        "p95M": 0.001,
+        "maxM": 0.001
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.244,
+        "p95M": 1.172,
+        "maxM": 3.728
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.244,
+        "p95M": 1.172,
+        "maxM": 3.728
+      },
+      "renderOverlap": {
+        "over10cm": 21,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 1.948,
+        "allViews": 348
+      },
+      "maxReconcileM": 3.189,
+      "maxImpactReconcileM": 3.189,
+      "settleMs": [
+        283.333,
+        233.333
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 4,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 136208,
+        "sameRowsWithoutO1c": 111808,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 348,
+        "meanM": 0.001,
+        "p95M": 0.001,
+        "maxM": 0.009
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 348
+      },
+      "maxReconcileM": 0.009,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116866,
+        "sameRowsWithoutO1c": 104962,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": null,
+      "firstContact": null,
+      "authoritativeContactStarts": 0,
+      "damageHits": 0,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 348,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "wallPost1s": {
+        "samples": 0,
+        "meanM": null,
+        "p95M": null,
+        "maxM": null
+      },
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 348
+      },
+      "maxReconcileM": 0.001,
+      "maxImpactReconcileM": 0,
+      "settleMs": [
+        null,
+        null
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 0,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 116580,
+        "sameRowsWithoutO1c": 104676,
+        "reconnectOtherFrames": 0
+      },
+      "minCentreDistanceM": 2.602,
+      "passed": true
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 2,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 46,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.414,
+        "p95M": 2.712,
+        "maxM": 6.161
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.414,
+        "p95M": 2.712,
+        "maxM": 6.161
+      },
+      "renderOverlap": {
+        "over10cm": 12,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.045,
+        "maxM": 0.5,
+        "allViews": 348
+      },
+      "maxReconcileM": 4.14,
+      "maxImpactReconcileM": 4.14,
+      "settleMs": [
+        483.333,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 6,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 148080,
+        "sameRowsWithoutO1c": 121412,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 401,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 46,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 106,
+        "meanM": 0.051,
+        "p95M": 0.309,
+        "maxM": 0.419
+      },
+      "wallPost1s": {
+        "samples": 106,
+        "meanM": 0.051,
+        "p95M": 0.309,
+        "maxM": 0.419
+      },
+      "renderOverlap": {
+        "over10cm": 4,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.052,
+        "maxM": 0.5,
+        "allViews": 334
+      },
+      "maxReconcileM": 0.411,
+      "maxImpactReconcileM": 0.411,
+      "settleMs": [
+        466.667,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 84,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 106,
+        "meanM": 0.023,
+        "p95M": 0.138,
+        "maxM": 0.391
+      },
+      "wallPost1s": {
+        "samples": 106,
+        "meanM": 0.038,
+        "p95M": 0.188,
+        "maxM": 0.802
+      },
+      "renderOverlap": {
+        "over10cm": 8,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 334
+      },
+      "maxReconcileM": 0.4,
+      "maxImpactReconcileM": 0.237,
+      "settleMs": [
+        366.667,
+        250
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 139621,
+        "sameRowsWithoutO1c": 115459,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 417,
+        "spin": false,
+        "damage": [
+          100,
+          0,
+          0,
+          25.2
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        250,
+        250
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 118,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 86,
+        "meanM": 0.081,
+        "p95M": 0.218,
+        "maxM": 0.526
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 1.17,
+        "p95M": 6.124,
+        "maxM": 7.446
+      },
+      "renderOverlap": {
+        "over10cm": 25,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 348
+      },
+      "maxReconcileM": 6.493,
+      "maxImpactReconcileM": 6.493,
+      "settleMs": [
+        416.667,
+        366.667
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "rear",
+      "rttMs": [
+        120,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 89,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.117,
+        "p95M": 0.294,
+        "maxM": 2.896
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.117,
+        "p95M": 0.294,
+        "maxM": 2.896
+      },
+      "renderOverlap": {
+        "over10cm": 11,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 353
+      },
+      "maxReconcileM": 2.76,
+      "maxImpactReconcileM": 2.76,
+      "settleMs": [
+        250,
+        216.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        120,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 3,
+      "damageHits": 4,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 51,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 120,
+        "meanM": 0.211,
+        "p95M": 0.503,
+        "maxM": 2.852
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.211,
+        "p95M": 0.503,
+        "maxM": 2.852
+      },
+      "renderOverlap": {
+        "over10cm": 7,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.017,
+        "maxM": 0.5,
+        "allViews": 353
+      },
+      "maxReconcileM": 2.039,
+      "maxImpactReconcileM": 2.039,
+      "settleMs": [
+        200,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 8,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 150072,
+        "sameRowsWithoutO1c": 123324,
+        "reconnectOtherFrames": 0
+      },
+      "counterAt": {
+        "tick": 397,
+        "steer": -0.55,
+        "seq": 3
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        120,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 31,
+      "firstContact": {
+        "normalImpulseMps": 26.358,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          231.852,
+          59.318
+        ],
+        "afterKmh": [
+          119.757,
+          49.321
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 2,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 51,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 110,
+        "meanM": 0.032,
+        "p95M": 0.21,
+        "maxM": 0.291
+      },
+      "wallPost1s": {
+        "samples": 110,
+        "meanM": 0.032,
+        "p95M": 0.21,
+        "maxM": 0.291
+      },
+      "renderOverlap": {
+        "over10cm": 3,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.054,
+        "maxM": 0.5,
+        "allViews": 343
+      },
+      "maxReconcileM": 0.207,
+      "maxImpactReconcileM": 0.207,
+      "settleMs": [
+        250,
+        166.667
+      ],
+      "forcedResets": 0,
+      "repeatSnapshotsVerified": 3,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 147028,
+        "sameRowsWithoutO1c": 120640,
+        "reconnectOtherFrames": 582
+      },
+      "resume": {
+        "sourceTick": 398,
+        "spin": true,
+        "damage": [
+          100,
+          0,
+          0,
+          38.4
+        ]
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        120,
+        170
+      ],
+      "durationMs": 3016.667,
+      "collisionTickFromSetup": 50,
+      "firstContact": {
+        "normalImpulseMps": 18.042,
+        "carIds": [
+          "car-1",
+          "car-2"
+        ],
+        "beforeKmh": [
+          209.63,
+          91.653
+        ],
+        "afterKmh": [
+          133.09,
+          87.148
+        ]
+      },
+      "authoritativeContactStarts": 1,
+      "damageHits": 2,
+      "spinStarts": 0,
+      "duplicateDamage": 0,
+      "duplicateStarts": 0,
+      "pre": {
+        "samples": 116,
+        "meanM": 0,
+        "p95M": 0,
+        "maxM": 0
+      },
+      "post1s": {
+        "samples": 93,
+        "meanM": 0.046,
+        "p95M": 0.149,
+        "maxM": 0.373
+      },
+      "wallPost1s": {
+        "samples": 120,
+        "meanM": 0.757,
+        "p95M": 4.577,
+        "maxM": 5.804
+      },
+      "renderOverlap": {
+        "over10cm": 18,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.001,
+        "maxM": 1.65,
+        "allViews": 353
+      },
+      "maxReconcileM": 6.402,
+      "maxImpactReconcileM": 6.402,
+      "settleMs": [
+        316.667,
+        316.667
+      ],
+      "forcedResets": 1,
+      "repeatSnapshotsVerified": 2,
+      "duplicateImpactRebases": 0,
+      "finalAuthoritativeCarsMatch": 2,
+      "bytes": {
+        "snapshotDeliveryBoth": 141048,
+        "sameRowsWithoutO1c": 116648,
+        "reconnectOtherFrames": 0
+      }
+    }
+  ]
+}

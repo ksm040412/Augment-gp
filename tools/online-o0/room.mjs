@@ -18,6 +18,9 @@ import { ag07LegendaryOverrides } from '../../js/ui/ag07-race-options.js';
 import { createTrialSelection, openTrialOffer, confirmTrialOffer, rerollTrialOffer } from '../../js/sim/augment-selection.js';
 import { enableDamage, damageTrialOptions, damagedParams } from '../../js/sim/damage.js';
 import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
+import { emergencySelectionView, transactEmergency } from '../../js/sim/repair-trade.js';
+import { registerRepairBudget } from '../../js/sim/repair-budget.js';
+import { O1ContactWire } from './o1-contact-wire.mjs';
 import { getRaceResult } from '../../js/sim/race-results.js';
 
 const circuit = buildTrack(JSON.parse(readFileSync(new URL('../../data/tracks.json',import.meta.url))).tracks['harbor-ring']);
@@ -32,6 +35,7 @@ export class O0Room {
     if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
     if(mode!==null&&(mode!=='o1'||aiCount!==0||diagnostic))throw new RangeError('invalid-drive-mode');
     this.o1=mode==='o1';
+    this.contactWire=this.o1?new O1ContactWire():null;
     this.diagnostic=diagnostic===true; this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.phase='LOBBY'; this.seq=0;
     this.seats=[]; this.deadline=null; this.result=null; this.finalSnapshot=null; this.terminalAt=null;
@@ -58,6 +62,7 @@ export class O0Room {
     this.deck=createTrialSelection({raceId:this.runId,seed:raceCardSeed(seed,1,seed),
       carIds:this.order,catalog30:true,legendaryTrial:'candidate',
       legendaryOverrides:ag07LegendaryOverrides(new URLSearchParams(),'candidate','integrated')});
+    if(this.o1)for(const id of this.order)registerRepairBudget(race,id,()=>this.deck.cars[id]);
   }
   add(send){
     if(this.phase!=='LOBBY'||this.seats.length===2)return null;
@@ -75,6 +80,7 @@ export class O0Room {
       ...(this.diagnostic?{diagnostic:true,host:seat===this.seats[0]}:{}),
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
     seat.send(this.snapshot());
+    if(this.o1)seat.send(this.contactWire.privateHistory(this.race,seat.carId));
     if(this.phase==='PICK')this.sendOffer(seat);
     else this.sendSelectionState(seat);
     if(this.result)seat.send(this.result);
@@ -126,8 +132,10 @@ export class O0Room {
   sendOffer(s){
     const car=this.deck.cars[s.carId],o=car.offer;
     this.sendSelectionState(s);
+    const v=this.o1&&!this.decisions.has(s.carId)?emergencySelectionView(this.race,this.deck,s.carId):null;
     s.send?.({type:'stage',stage:stages[this.seq-1],seq:this.seq,deadline:this.deadline,
       serverNow:this.now(),offers:[...o.candidates],tier:o.tier,rolls:car.remainingRerolls,
+      ...(this.o1?{service:v?{part:v.part,before:v.before,after:v.after,cost:v.cost,canUse:v.canUse,reason:v.reason}:null}:{}),
       revision:o.revision,locked:this.decisions.has(s.carId),lockedCard:this.decisions.get(s.carId)??null,op:s.op});
   }
   context(){
@@ -202,12 +210,20 @@ export class O0Room {
       if(this.race.launchReaction.active)this.race.launchReaction.input(s.carId,this.race.tick+1,m.throttle,m.brake);
       return;
     }
-    if(!['pick','reroll'].includes(m.type))return 'unknown-command';
+    const service=this.o1&&m.type==='service';
+    if(!service&&!['pick','reroll'].includes(m.type))return 'unknown-command';
     if(this.phase!=='PICK'||this.seq!==m.seq)return 'stale-stage';
-    if(!Number.isInteger(m.slot)||m.slot<0||m.slot>2)return 'invalid-slot';
+    if(!service&&(!Number.isInteger(m.slot)||m.slot<0||m.slot>2))return 'invalid-slot';
     if(this.decisions.has(s.carId))return 'choice-locked';
     const car=this.deck.cars[s.carId],o=car.offer;
     if((m.revision??0)!==o.revision)return 'stale-offer';
+    if(service){
+      if(m.revision!==o.revision)return 'stale-offer';
+      if(!integer(m.op)||m.op<=s.op)return 'stale-operation';
+      const x=transactEmergency(this.race,this.deck,{raceId:this.runId,carId:s.carId,lap:o.lap,offerId:o.id});
+      if(!x.ok)return x.error;
+      this.deck=x.state;s.op=m.op;this.sendOffer(s);this.broadcast(this.snapshot());return;
+    }
     if(m.type==='reroll'){
       if(!integer(m.op)||m.op<=s.op)return 'stale-operation';
       const x=rerollTrialOffer(this.deck,{raceId:this.runId,carId:s.carId,lap:laps[this.seq-1],
@@ -241,13 +257,15 @@ export class O0Room {
       reverseHold:rounded(c.reverseHold),surface:s.surface,idx:s.index,ack:seat?.appliedSeq??-1,
       input:{steer:s.held.steer,throttle:s.held.throttle,brake:s.held.brake},
       launched:launch.tick!==null,awaitRelease:launch.awaitRelease,recoveries:s.recoveries,
-      contacts:e.contact.count,spinning:e.spin.active,...(Object.keys(params).length?{params}:{})};
+      contacts:e.contact.count,spinning:e.spin.active,...this.contactWire.row(this.race,e.id),...(Object.keys(params).length?{params}:{})};
   }
   step(now=this.now()){
     const before=this.phase;this.timers(now);
     // Transitions on wall time never spend stopped wall time on physics.
     if(before!=='RACING'||this.phase!=='RACING')return;
+    const prior=this.o1?this.race.contact.pairs.values().next().value:null;
     stepRace(this.race);this.counters.steps++;
+    if(this.o1)this.contactWire.afterStep(this.race,prior);
     // Acknowledgment is advanced only after the authority has actually stepped
     // under this seat's control. Input submission cannot imply simulated time.
     if(this.o1)for(const s of this.seats)if(s.send&&s.nextSeq!==null){

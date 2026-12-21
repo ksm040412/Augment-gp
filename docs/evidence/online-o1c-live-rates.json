@@ -1,0 +1,35 @@
+{
+  "method": "actual loopback two-seat O1, real wall-clock Node 24; scripted input, no collision fixture or GPU",
+  "node": "v24.24.0",
+  "observations": {
+    "recent": {
+      "sinceMs": 7500,
+      "windowMs": 5000,
+      "raceMs": 4900.60744,
+      "physicsTicks": 294,
+      "snapshots": 98,
+      "physicsHz": 59.99256288114357,
+      "snapshotHz": 19.99752096038119
+    },
+    "total": {
+      "sinceMs": 159.946388,
+      "raceMs": 12230.631483000001,
+      "physicsTicks": 732,
+      "snapshots": 244,
+      "physicsHz": 59.84973065515426,
+      "snapshotHz": 19.949910218384755
+    },
+    "traffic": {
+      "inBytes": 266,
+      "outBytes": 473538,
+      "inMessages": 6,
+      "outMessages": 512
+    },
+    "disconnectCount": 0
+  },
+  "snapshotBodyBytesPerSeat": {
+    "samples": 123,
+    "current": 118281,
+    "estimatedWithoutAddedCarFields": 106473
+  }
+}

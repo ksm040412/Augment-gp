@@ -99,3 +99,97 @@ test('a tap pressed and released inside the same server tick does not create a p
   m.input({seq:1,...gas},1);m.input({seq:2,...neutral},3);
   assert.equal(m.frame(ms).self.speed,0);
 });
+
+test('collision rebase takes absolute position/velocity/yaw, not another impulse; duplicates cannot rewind either rival',()=>{
+  const m=motion();m.pong(0,0,0);const before=row('h'),remote=row('g',{x:before.x-1});
+  m.snapshot(snap(0,before,remote),0);m.frame(0);
+  const me={...before,x:before.x+.7,y:before.y+.6,vx:5,vy:7,speed:Math.hypot(5,7),heading:before.heading+.2,
+    yaw:2.3,spinning:true,contacts:1,impactTick:2},other={...remote,x:me.x-2,y:me.y,contacts:1,impactTick:2};
+  const hit=snap(3,me,other);assert.ok(m.snapshot(hit,3*ms));const first=m.frame(3*ms);
+  const now=first.self;assert.deepEqual([now.vx,now.vy,now.heading,now.yaw,now.spinning],[5,7,me.heading,2.3,true]);
+  assert.equal(now.x,me.x,'no pre-impact offset along the separation direction');assert.ok(delta(now,me)<=.1800001);
+  assert.equal(first.others[0].x,other.x,'paired snapshot shown instead of old remote approach');
+  assert.equal(m.metrics().impactRebases,1);assert.ok(m.metrics().impactMaxCorrectionM>.5);
+  assert.equal(m.snapshot(hit,3*ms+1),false);assert.equal(m.snapshot(snap(1,before,remote),3*ms+2),false);
+  assert.deepEqual(m.frame(3*ms),first);assert.equal(m.metrics().impactRebases,1);
+  const s=createSession(track);Object.assign(s.car,me);
+  for(let i=0;i<6;i++)stepSession(s,{kind:'set',...neutral});
+  assert.ok(delta(m.frame(9*ms).self,s.car)<.01,'impact-only visual residual settles without reversing the kick');
+  m.snapshot(snap(9,{...me,...s.car},other),9*ms);
+  assert.equal(m.metrics().impactRebases,1,'same impact tick persists without reinjection');
+  m.snapshot(snap(12,{...me,contacts:1,impactTick:11},{...other,impactTick:11}),12*ms);
+  assert.equal(m.metrics().impactRebases,2,'a later substantial hit in the same contact is distinct');
+});
+
+test('pre-impact input in flight stays pending for ACK but cannot erase a kick; actual post-impact countersteer is immediate',()=>{
+  const m=motion(),base=row(),hitTime=6*ms;m.pong(0,20,10);m.snapshot(snap(0,base),10);
+  m.input({seq:1,...neutral,steer:1},1); // unacknowledged, known to pre-date contact even with RTT uncertainty
+  m.input({seq:2,...neutral,steer:-1},hitTime+3); // pressed after impact, before its snapshot reached us
+  const me={...base,impactTick:6,spinning:true,yaw:2.8,vx:16,vy:4,speed:Math.hypot(16,4)};
+  m.snapshot(snap(6,me,{...row('g'),impactTick:6}),hitTime+10);
+  assert.equal(m.metrics().fencedInputs,1);assert.equal(m.metrics().pending,2);
+  const s=createSession(track);Object.assign(s.car,me);
+  for(let i=1;i<=3;i++){
+    stepSession(s,{kind:'set',...neutral,steer:-1});
+    const actual=m.frame(hitTime+i*ms).self;
+    for(const k of ['steer','yaw','heading','vx','vy'])assert.ok(Math.abs(actual[k]-s.car[k])<1e-8,k);
+  }
+  m.snapshot(snap(9,{...me,...s.car,ack:2,input:{...neutral,steer:-1}},{...row('g'),impactTick:6}),9*ms+10);
+  assert.equal(m.metrics().pending,0);assert.equal(m.metrics().impactRebases,1);
+});
+
+test('uncertain clock never guesses that a pending control preceded contact; first post-reconnect snapshot is state, not a new kick',()=>{
+  const m=motion(),me={...row(),impactTick:2,yaw:2.3,spinning:true};
+  m.snapshot(snap(0),0);m.input({seq:1,...neutral,steer:-1},50);
+  m.snapshot(snap(3,me,row('g',{impactTick:2})),150);
+  assert.equal(m.metrics().fencedInputs,0);
+  assert.equal(m.frame(170).self.input.steer,-1);
+  m.reset();m.snapshot(snap(3,me,row('g',{impactTick:2})),220);
+  assert.equal(m.frame(220).self.yaw,me.yaw);assert.equal(m.metrics().impactRebases,0);
+  assert.equal(m.metrics().pending,0);assert.equal(m.metrics().fencedInputs,0);
+});
+
+test('isolated remote discontinuity never lerps through impact; shortest-angle interpolation resumes on its new branch',()=>{
+  const m=motion();m.pong(0,0,0);const a=row('g',{x:0,y:0,heading:0,vx:0,vy:0,speed:0,impactTick:0});
+  const b={...a,x:2,heading:.8,yaw:2,spinning:true,impactTick:2};
+  m.snapshot(snap(0,row(),a),0);m.snapshot(snap(3,row(),b),50);
+  assert.equal(m.frame(85).others[0].x,0);
+  assert.equal(m.frame(110).others[0].x,2);
+  assert.ok(Math.abs(m.frame(135).others[0].heading-.85)<1e-10);
+  assert.equal(m.metrics().impactRebases,0,'remote-only event does not reset own controls');
+});
+
+test('delayed pre-impact brake does not replay into an impact branch until the authority actually receives it',()=>{
+  const m=motion(),base=row(),impactTime=9*ms;
+  m.pong(0,10,5);m.snapshot(snap(0,base),5);
+  m.input({seq:1,...neutral,brake:1},30);
+  const hit={...base,vx:12,vy:1,yaw:1.7,spinning:true,impactTick:9};
+  m.snapshot(snap(9,hit,row('g',{impactTick:9})),impactTime+5);
+  assert.equal(m.frame(impactTime+ms).self.input.brake,0);
+  assert.equal(m.metrics().pending,1);
+  const s=createSession(track);Object.assign(s.car,hit);
+  for(let i=0;i<3;i++)stepSession(s,{kind:'set',...neutral});
+  m.snapshot(snap(12,{...hit,...s.car,input:{...neutral,brake:1},ack:1},row('g',{impactTick:9})),12*ms+5);
+  assert.equal(m.frame(13*ms).self.input.brake,1);
+  assert.equal(m.metrics().pending,0);assert.equal(m.metrics().impactRebases,1);
+});
+
+test('only a confirmed close pair uses one presentation frame; opening the gap disarms it for future passes',()=>{
+  const m=motion(),s=createSession(track),h=s.car.heading,dx=Math.cos(h),dy=Math.sin(h);
+  Object.assign(s.car,{vx:35*dx,vy:35*dy});
+  m.pong(0,140,70);
+  const state=(tick,impactTick,range)=>{
+    const self=row('h',{...s.car,speed:Math.hypot(s.car.vx,s.car.vy),idx:s.index,impactTick});
+    const peer={...self,id:'g',x:self.x+dx*range,y:self.y+dy*range};
+    m.snapshot(snap(tick,self,peer),tick*ms+70);
+  };
+  const step=()=>{for(let n=0;n<3;n++)stepSession(s,{kind:'set',...neutral});};
+  state(0,0,4);step();state(3,0,4);
+  const distance=f=>delta(f.self,f.others[0]);
+  assert.ok(Math.abs(distance(m.frame(3*ms+70))-4)>1,'normal rivals remain time-buffered');
+  step();state(6,6,4);step();state(9,6,4);
+  assert.ok(Math.abs(distance(m.frame(9*ms+70))-4)<1e-8,'authoritative relative spacing, no local contact test');
+  step();state(12,6,24);
+  step();state(15,6,4);step();state(18,6,4);step();state(21,6,4);
+  assert.ok(Math.abs(distance(m.frame(21*ms+70))-4)>1,'old impact ID does not stick to a later near pass');
+});
