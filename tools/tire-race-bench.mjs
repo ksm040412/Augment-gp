@@ -63,11 +63,14 @@ function trafficObserver(race){
   }};
 }
 
-export async function matchedTireRace({course,compound,augmentation,profile='balanced',seasonSeed=86161,proxyPace=1}){
+export async function matchedTireRace({course,compound,augmentation,profile='balanced',seasonSeed=86161,proxyPace=1,difficulty='normal',tireScope='all',decorateDriver=null,onTick=null}){
   assert.ok(['off','soft','medium','hard'].includes(compound));
   assert.ok(['none','natural'].includes(augmentation));
-  assert.ok(['balanced','draft'].includes(profile));
-  const params=paramsFor(course,seasonSeed);params.set('round','3');params.set('diff','normal');
+  assert.ok(['balanced','draft','wear-b','wear-c'].includes(profile));
+  assert.ok(['easy','normal','hard'].includes(difficulty));
+  assert.ok(['all','player-only','rivals-only'].includes(tireScope));
+  assert.ok(tireScope==='all'||compound!=='off');
+  const params=paramsFor(course,seasonSeed);params.set('round','3');params.set('diff',difficulty);
   const {grid,seed,launch,setup}=raceSetup(params),track=courseTrack(course),natural=augmentation==='natural';
   const options={seed:1,order:grid.order,paces:racePaces(setup),styles:raceStyles(),
     lights:launch.lights,startReaction:{seed:launch.seed,difficulty:setup.difficulty},
@@ -80,7 +83,8 @@ export async function matchedTireRace({course,compound,augmentation,profile='bal
   assert.ok(enableDamage(race,damageTrialOptions('guard')));
   assert.ok(enableDamageRecovery(race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}}));
   assert.ok([.96,1,1.03].includes(proxyPace));
-  setDriver(race,P,createAiDriver(P,track,{pace:proxyPace}),{log:false});
+  const pilot=createAiDriver(P,track,{pace:proxyPace});
+  setDriver(race,P,decorateDriver ? decorateDriver(pilot,{race,track,player,go}) : pilot,{log:false});
   const picks=[];
   function pick(){
     const s=drive.selection.snapshot(),offer=s.offer,cardId=offer.candidates.find(id=>id!=='L03');
@@ -93,15 +97,21 @@ export async function matchedTireRace({course,compound,augmentation,profile='bal
     const api=await import('../js/sim/tires.js');
     if(natural)assert.ok(drive.confirmTires(compound),'ordinary trial admission');
     else api.enableTires(race,{playerCompound:compound,profile,seasonSeed,round:setup.round});
+    // Isolated offline causal probes: leave an unchanged production OFF path for
+    // the omitted cars. Never exposed through race options, runtime or actual saves.
+    if(tireScope!=='all')for(const car of race.cars){
+      if((tireScope==='player-only')!==(car.id===P)) delete api.tireState(race).byId[car.id];
+    }
     tireView=api.tireView;
   }
   const state=c=>tireView?.(race,c.id)??null;
   const compounds=Object.fromEntries(race.cars.map(c=>[c.id,state(c)?.compound??'off']));
-  assert.equal(compounds[P],compound);
+  assert.equal(compounds[P],tireScope==='rivals-only'?'off':compound);
   const allWear=Object.fromEntries(race.cars.map(c=>[c.id,[]])),traffic=trafficObserver(race);
   while(race.finishOrder.length<8&&race.tick<90000){
     const lap=player.session.lap;
     stepRace(race);
+    if(onTick)onTick({race,track,player,go,prevLap:lap});
     if(natural&&player.session.lap!==lap){
       if(!drive.selection.afterRaceStep(lap))pick();
     }
@@ -109,7 +119,7 @@ export async function matchedTireRace({course,compound,augmentation,profile='bal
     traffic.observe();
     if(tireView)for(const c of race.cars){
       const laps=c.session.lapTimes.length,arr=allWear[c.id];
-      if(laps>arr.length){const v=state(c);assert.ok(v&&laps===arr.length+1);
+      if(compounds[c.id]!=='off'&&laps>arr.length){const v=state(c);assert.ok(v&&laps===arr.length+1);
         arr.push(dec(v.remaining));}
     }
   }
@@ -119,7 +129,7 @@ export async function matchedTireRace({course,compound,augmentation,profile='bal
     const ai=opponentAugmentReport(race);assert.equal(ai.receipts.length,28);assert.deepEqual(ai.errors,[]);}
   const cars=Object.fromEntries(rr.entries.map(e=>{
     const c=race.byId[e.carId],laps=c.session.lapTimes;
-    assert.ok(laps.every(n=>Number.isFinite(n)&&n>0));assert.equal(allWear[c.id].length,tireView?10:0);
+    assert.ok(laps.every(n=>Number.isFinite(n)&&n>0));assert.equal(allWear[c.id].length,compounds[c.id]!=='off'?10:0);
     const v=state(c);
     if(v){assert.ok(v.distanceM>track.length*8);assert.ok(allWear[c.id].at(-1)<allWear[c.id][0]);}
     return [c.id,{rank:e.rank,points:e.points,elapsed:dec(e.elapsedTime),lapTimes:laps.map(dec),
@@ -128,7 +138,7 @@ export async function matchedTireRace({course,compound,augmentation,profile='bal
       ...(e.augments?{deck:e.augments}:{})}];
   }));
   return {schema:1,course,seasonSeed,raceSeed:1,launchSeed:launch.seed,round:setup.round,difficulty:setup.difficulty,
-    player:P,...(proxyPace!==1?{proxyPace}:{}),grid:[...grid.order,P],compound,profile,augmentation,picks,finishers:8,laps:80,points:rr.pointsTotal,
+    player:P,...(tireScope!=='all'?{tireScope}:{}),...(proxyPace!==1?{proxyPace}:{}),grid:[...grid.order,P],compound,profile,augmentation,picks,finishers:8,laps:80,points:rr.pointsTotal,
     cars,traffic:traffic.report()};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
