@@ -126,6 +126,9 @@ try {
  const driverEvent=JSON.parse(scoredDriver).events[0];
  assert.equal(driverEvent.round,1);assert.equal(driverEvent.runId,opening.state.id);
  assert.equal(driverEvent.trackId,'harbor-ring');assert.ok(driverEvent.overtakes>=0);
+ assert.ok(driverEvent.bestLapRound>=1&&driverEvent.bestLapRound<=10);
+ assert.deepEqual(driverEvent.bestLapAugments,driverEvent.augments.slice(0,[1,3,5,7].filter(l=>l<=driverEvent.bestLapRound).length));
+ console.log('PASS official best-lap loadout',driverEvent.bestLapRound,driverEvent.bestLapAugments.join('/'));
  const one=await saved(page),round=one.state.results[0];
  assert.equal(round.result.entries.length,8);assert.equal(round.result.entries.reduce((a,e)=>a+e.points,0),39);assert.ok(round.result.entries.every(e=>e.augments.length===4));
  // The finish controller normally opens the modal itself; its trigger is behind the backdrop.

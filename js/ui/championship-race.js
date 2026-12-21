@@ -2,7 +2,7 @@
 import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
 import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career1';
 import { getRaceResult } from '../sim/race-results.js';
-import { CAREER_RECORD_VERSION, careerEvent, careerRoundView } from '../sim/career.js';
+import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js';
 import { CAREER_INITIAL_EPOCH, readCareer } from './career-storage.js';
 
 export const CHAMPIONSHIP_RACE_VERSION = 4;
@@ -84,6 +84,7 @@ function measuredCareerEvent(race,state,round,cooked,result){
     rank:mine.rank,points:mine.points,elapsedMs:Math.round(mine.elapsedTime*1000),
     bestLapMs:mine.bestLap===null?null:Math.round(mine.bestLap*1000),fastestLap,
     augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,
+    ...careerBestLapLoadout(race.byId['car-0']?.session?.lapTimes,mine.bestLap,mine.augments),
     overtakes:Array.isArray(race.overtakes?.log)?race.overtakes.log.filter(e=>e.passerId==='car-0').length:null,
     final});
 }

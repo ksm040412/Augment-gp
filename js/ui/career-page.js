@@ -76,7 +76,7 @@ function recordTile(name,record){
   if(!record)return pack('div','metric',el('small','',name),el('p','time','—'),text('아직 기록이 없어요.'));
   return pack('div','metric',el('small','',name),el('p','time',stamp(record.ms)),
     text('시즌 '+fmt(record.seasonNumber)+' · '+record.round+'전 · '+(DIFFICULTY_NAMES[record.difficulty]??record.difficulty)),
-    text(combos(record.augments)),text('기록 규칙 '+record.recordVersion));
+    text((record.combinationAt==='lap'?record.lapNumber+'랩 당시 장착 · ':record.combinationAt==='finish'?'당시 미계측 / 결승 장착 · ':'결승 장착 · ')+combos(record.augments)),text('기록 규칙 '+record.recordVersion));
 }
 function circuits(){
   const list=el('div','record-list');

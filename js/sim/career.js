@@ -9,6 +9,15 @@ export const CAREER_RECORD_VERSION = 'ag07-season-21cf414-v1';
 export const DEFAULT_CAREER_NICKNAME = '루키 드라이버';
 const cards = trialCatalog(true, true, 'candidate');
 const levels = 100;
+// Acquisitions are official start-of-lap decisions, not mid-lap events.
+export const CAREER_ACQUISITION_LAPS=Object.freeze([1,3,5,7]);
+export function careerBestLapLoadout(lapTimes,best,owned){
+  if(!Array.isArray(lapTimes)||lapTimes.length!==10||!Number.isFinite(best)||best<=0||
+     !lapTimes.every(t=>Number.isFinite(t)&&t>0)||Math.min(...lapTimes)!==best||
+     !Array.isArray(owned)||owned.length!==CAREER_ACQUISITION_LAPS.length)return {};
+  const bestLapRound=lapTimes.indexOf(best)+1;
+  return {bestLapRound,bestLapAugments:owned.slice(0,CAREER_ACQUISITION_LAPS.filter(l=>l<=bestLapRound).length)};
+}
 const positionXp = Object.freeze([100,75,60,45,35,25,15,10]);
 const percent = Object.freeze({easy:100,normal:115,hard:130});
 const int = (v,min,max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(v) && v >= min && v <= max;
@@ -55,10 +64,17 @@ export function careerEvent(v) {
     '공식 장착 증강 네 장이 필요합니다.');
   need((v.overtakes===null || int(v.overtakes,0,0x7fffffff)) && validId(v.recordVersion), '추월 기록·기록 버전을 확인하세요.');
   need((v.round===10) === object(v.final) && (v.round===10 || v.final===null), '최종전에만 공식 결산을 연결하세요.');
+  let lapLoadout={};
+  if(Object.hasOwn(v,'bestLapRound')||Object.hasOwn(v,'bestLapAugments')){
+    need(int(v.bestLapRound,1,10)&&v.bestLapMs!==null,'최속 랩 번호가 올바르지 않습니다.');
+    const num=CAREER_ACQUISITION_LAPS.filter(l=>l<=v.bestLapRound).length;
+    need(dense(v.bestLapAugments,num)&&v.bestLapAugments.every((id,i)=>id===v.augments[i]),'해당 랩 시점의 장착 카드가 맞지 않습니다.');
+    lapLoadout={bestLapRound:v.bestLapRound,bestLapAugments:v.bestLapAugments.slice()};
+  }
   return {runId:v.runId,round:v.round,trackId:v.trackId,difficulty:v.difficulty,
     rank:v.rank,points:v.points,elapsedMs:v.elapsedMs,bestLapMs:v.bestLapMs,fastestLap:v.fastestLap,
     augments:v.augments.slice(),overtakes:v.overtakes,recordVersion:v.recordVersion,
-    final:v.round===10?finalSummary(v.final,v.rank):null};
+    final:v.round===10?finalSummary(v.final,v.rank):null,...lapLoadout};
 }
 export function careerRaceId(event) { return JSON.stringify([event.runId,event.round]); }
 
@@ -134,7 +150,8 @@ function project(events,nickname,wanted=null) {
     if (!bucket) {bucket={recordVersion:e.recordVersion,bestLap:null,bestFinish:null}; byVersion.set(e.recordVersion,bucket); t.versions.push(bucket);}
     const lapRecord=change(e.bestLapMs,bucket.bestLap), finishRecord=change(e.elapsedMs,bucket.bestFinish);
     const result=ms=>({ms,difficulty:e.difficulty,augments:e.augments.slice(),runId:e.runId,seasonNumber:run.number,round:e.round,recordVersion:e.recordVersion});
-    if (lapRecord.kind!=='none') bucket.bestLap=result(e.bestLapMs);
+    if (lapRecord.kind!=='none') bucket.bestLap={...result(e.bestLapMs),augments:(e.bestLapAugments??e.augments).slice(),
+      lapNumber:e.bestLapRound??null,combinationAt:e.bestLapRound==null?'finish':'lap'};
     if (finishRecord.kind!=='none') bucket.bestFinish=result(e.elapsedMs);
     if (e.recordVersion===CAREER_RECORD_VERSION) {t.bestLap=bucket.bestLap; t.bestFinish=bucket.bestFinish;}
     if (e.final) {

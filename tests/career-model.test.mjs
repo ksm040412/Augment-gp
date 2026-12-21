@@ -141,3 +141,13 @@ test('projection table and level-100 race estimates reproduce from per-round XP 
     assert.equal(n,expectedRaces[i++]);
   }
 });
+
+test('fastest lap records only the card prefix equipped at that official lap, including first tied lap',async()=>{
+  const {careerBestLapLoadout}=await import('../js/sim/career.js');
+  const ids=['C01','C03','R01','R02'], times=Array(10).fill(40);
+  times[3]=times[7]=34.5;
+  const loadout=careerBestLapLoadout(times,34.5,ids);
+  assert.deepEqual(loadout,{bestLapRound:4,bestLapAugments:ids.slice(0,2)});
+  assert.deepEqual(careerBestLapLoadout(times,33,ids),{});
+  assert.deepEqual(careerBestLapLoadout(times.slice(1),34.5,ids),{});
+});
