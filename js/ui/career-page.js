@@ -4,8 +4,8 @@ import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { trialCatalog } from '../sim/augment-catalog.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { CAREER_KEY, PREVIEW_CAREER_KEY, readCareer, changeCareerNickname, exportCareerCode, previewCareerImport,
-  commitCareerImport, resetCareer } from './career-storage.js';
-import { flushCareerReceipts } from './championship-storage.js?v=career1';
+  commitCareerImport, resetCareer, repairCareerFence } from './career-storage.js?v=career2';
+import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=career2';
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -29,7 +29,7 @@ const stamp = n => Math.floor(n/60000)+':'+pad(Math.floor(n/1000)%60)+'.'+String
 const catalog = trialCatalog(true,true,'candidate',{l04:'c',l08:'17'});
 const combos = arr => arr.length?arr.map(id=>catalog[id]?.name??id).join(' · '):'기록된 증강 없음';
 const label = s => el('p','label',s);
-let snapshot,view,managementRaw,busy=false;
+let snapshot,view,managementRaw,busy=false,pendingCareer=0;
 const notice = (n,s) => { n.textContent=s; n.hidden=!s; };
 const say = s => {
   const node=$('action-message')??$('feedback'), block=document.activeElement?.closest('.manage-block');
@@ -120,10 +120,37 @@ function read(){
   notice($('scope'),snapshot.scope==='preview'?'시험판 전용 커리어입니다. 이 기록은 정식 커리어에 반영되지 않습니다.':'');
   renderPanel();
 }
-async function retry(){
-  try{const result=await flushCareerReceipts();read();if(result?.ok===false)$('feedback').textContent=result.error??'정산 대기 기록을 아직 반영하지 못했습니다.';}
+function recovery(){
+  const host=$('career-recovery'), waiting=readHeldCareerReceipts();
+  host.replaceChildren();
+  if(!waiting.ok)return;
+  if(!waiting.records.length){
+    if(pendingCareer)host.append(button('정산 다시 시도',()=>retry(true)));
+    return;
+  }
+  const rows=waiting.records;
+  host.append(text('보관 중인 정산 '+fmt(rows.length)+'건. 시즌 승점은 저장되어 있습니다. 아직 받지 않은 XP는 소속을 확인할 때만 반영됩니다.'),
+    button('정산 다시 시도',()=>retry(true)),button('미확정 정산 보관',()=>{
+      const current=readHeldCareerReceipts();
+      if(!current.ok){$('feedback').textContent=current.error;return;}
+      const report=el('textarea');
+      report.readOnly=true;report.rows=4;
+      report.value=JSON.stringify({format:'agp-career-hold-review-v1',scope:snapshot.scope??null,receipts:current.records});
+      const note=text('복사해 검수용으로 보관하세요. 이 자료는 커리어 백업이 아니며, 판단할 수 없는 경기의 XP를 강제로 지급하지 않습니다.');
+      host.querySelector('.recovery-report')?.remove();
+      const wrapper=pack('div','recovery-report',note,field('미확정 정산 원본',report));host.append(wrapper);
+      report.focus();report.select();
+    }));
+}
+async function retry(repair=false){
+  try{
+    const repaired=repair?await repairCareerFence():null;
+    const result=await flushCareerReceipts();read();pendingCareer=result.pending??0;
+    $('feedback').textContent=result.ok?(result.held?'소속을 확인할 수 없는 정산은 삭제하지 않고 보류했습니다.':result.pending?'정산은 반영됐지만 대기 목록 정리를 다시 시도할 수 있습니다.':repaired?.error??''):
+      result.error??repaired?.error??'정산 대기 기록을 아직 반영하지 못했습니다.';
+  }
   catch{read();$('feedback').textContent='정산 재시도에 실패했습니다. 기록을 지우지 말고 다시 시도하세요.';}
-  manage();
+  recovery();manage();
 }
 function field(name,input){const l=pack('label','input-label',el('span','',name),input);return l;}
 function manage(){
@@ -137,7 +164,7 @@ function manage(){
   const commit=async(fn,success)=>{
     if(busy)return;busy=true;
     try{const result=await fn();if(!result?.ok){say(result?.error??'변경하지 않았습니다. 최신 기록을 다시 확인해 주세요.');return;}
-      read();manage();say(success);
+      read();recovery();manage();say(result.fenceWarning?'커리어는 초기화했습니다. 저장 오류로 새 세대 확인 표시를 쓰지 못했습니다. 기존 시즌은 그대로입니다.':success);
     }catch(e){say(e.message||'저장하지 못했습니다. 기존 기록을 보존합니다.');}
     finally{busy=false;}
   };

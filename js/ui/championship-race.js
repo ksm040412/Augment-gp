@@ -1,11 +1,12 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career1';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career2';
 import { getRaceResult } from '../sim/race-results.js';
 import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js';
-import { CAREER_INITIAL_EPOCH, readCareer } from './career-storage.js';
+import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer } from './career-storage.js?v=career2';
+export { captureCareerAdmission };
 
-export const CHAMPIONSHIP_RACE_VERSION = 4;
+export const CHAMPIONSHIP_RACE_VERSION = 5;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
 const allowed = new Set([...routeFields, 'cam','branch']);
@@ -96,9 +97,11 @@ export function championshipFinisher(admission, profile) {
   const {race}=profile, {state,round,storage,branchId}=admission;
   const careerEnabled=profile.careerEnabled===true||profile.careerStorage!==undefined;
   const careerStorage=profile.careerStorage;
-  // If the driver resets career in another tab, a previous race cannot earn XP
-  // in the new career generation. An initially denied read can be retried at finish.
-  const openedEpoch=careerEnabled?readCareer(careerStorage).data?.epoch:null;
+  // A resumed race keeps its original proof, including an unknown proof.
+  // Reading a newly reset ledger at finish never reassigns an older race.
+  const opened=Object.hasOwn(profile,'careerAdmission')?
+    (validCareerAdmission(profile.careerAdmission)?profile.careerAdmission:{epoch:null,witness:null}):
+    (careerEnabled?captureCareerAdmission(careerStorage):null);
   let pending=null, committed=null, inFlight=null, careerReceipt=null, authentic=null;
   async function persist(result) {
     if (!pending) {
@@ -110,18 +113,15 @@ export function championshipFinisher(admission, profile) {
     }
     if(result!==authentic)return {ok:false,retry:false,message:'이 경기의 확정 원본과 다른 결과는 저장하지 않습니다.'};
     if(careerEnabled&&!careerReceipt){
-      // A failed career read must not stop an existing official season. Without
-      // a known generation, retain a provisional initial-generation receipt:
-      // it may follow a normal permission recovery, but cannot resurrect a reset.
-      const epoch=openedEpoch??readCareer(careerStorage).data?.epoch??CAREER_INITIAL_EPOCH;
-      try {careerReceipt={epoch,event:measuredCareerEvent(race,state,round,pending,result)};}
+      // The official season still commits if no career generation can be proven.
+      try {careerReceipt={...opened,event:measuredCareerEvent(race,state,round,pending,result)};}
       catch {return {ok:false,retry:false,message:'정규 커리어 기록을 검증하지 못했습니다. 기존 시즌을 변경하지 않았습니다.'};}
     }
     let saved;
     try { saved=await saveChampionshipLocked(pending,{storage,expectedState:state,...(branchId?{expectedBranchId:branchId}:{}),
       ...(careerReceipt?{careerReceipt}:{})}); } catch { saved={ok:false}; }
     if (saved.ok) {
-      let career=null, careerPending=false, careerConflict=false;
+      let career=null, careerPending=false, careerConflict=false, careerHeld=false;
       if(careerReceipt){
         if(saved.volatile)careerPending=true;
         else {
@@ -132,16 +132,18 @@ export function championshipFinisher(admission, profile) {
             const c=applied.ok?readCareer(careerStorage):applied;
             if(c.ok){
               const known=careerRoundView(c.data.events,state.id,round.round);
-              if(c.data.epoch===careerReceipt.epoch && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event))career=known;
+              if(c.data.epoch===careerReceiptEpoch(careerReceipt) && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event))career=known;
+              else if(ambiguousCareerReceipt(careerReceipt) && careerReceiptEpoch(careerReceipt)!==c.data.epoch)careerHeld=true;
               else careerConflict=true;
             } else careerPending=true;
           }catch{careerPending=true;}
         }
       }
       committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
-        ...(career?{career}:{}),...(careerPending?{careerPending:true}:{}),
+        ...(career?{career}:{}),...(careerPending||careerHeld?{careerPending:true}:{}),
         message:saved.volatile?(careerReceipt?'경기 결과가 이 탭에만 있습니다. 기기에 영구 저장한 뒤 커리어에 반영됩니다.':'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.'):
-          careerPending?'시즌에 결과를 반영했습니다. 커리어는 메인 메뉴에서 다시 저장을 시도합니다.':careerConflict?'시즌은 저장했습니다. 이미 확정된 커리어 기록이나 초기화한 커리어에 이 경기의 XP를 더하지 않았습니다.':'시즌에 경기 결과를 반영했습니다.'};
+          careerHeld?'시즌 승점은 저장했습니다. 어느 커리어에 속한 경기인지 확인할 수 없어 XP는 보류했습니다. 커리어 화면에서 기록을 확인하세요.':
+          careerPending?'시즌에 결과를 반영했습니다. 커리어 화면에서 XP 저장을 다시 시도할 수 있습니다.':careerConflict?'시즌은 저장했습니다. 이미 확정된 커리어 기록이나 초기화한 커리어에 이 경기의 XP를 더하지 않았습니다.':'시즌에 경기 결과를 반영했습니다.'};
       return committed;
     }
     const latest=readChampionship(storage);

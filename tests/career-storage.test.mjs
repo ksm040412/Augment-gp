@@ -23,7 +23,7 @@ function event(runId='run:1',round=1,extra={}) {
     final:round===10?{rank,points:50,wins:0,podiums:0,rounds:CHAMPIONSHIP_SCHEDULE.map(trackId=>({trackId,rank}))}:null,
     ...extra};
 }
-const receipt=(event,epoch=initial)=>({epoch,event});
+const receipt=(event,epoch=initial)=>({epoch,verified:true,event});
 const merge=(storage,...events)=>mergeCareerReceipts(events.map(e=>receipt(e)),{storage});
 function setGlobal(t,key,value){
   const old=Object.getOwnPropertyDescriptor(globalThis,key);

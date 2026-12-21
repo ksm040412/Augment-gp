@@ -89,9 +89,10 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
       for(const m of s.matchAll(/\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)/g))assert.equal(m[1].trim(),'key',f);
     }else if(f==='js/ui/career-storage.js'){
       assert.match(s,/CAREER_KEY\s*=\s*['"]augment-gp\.career\.v1['"]/);
+      assert.match(s,/p\.key\+['"]\.reset-fence['"]/);
       assert.match(s,/PREVIEW_CAREER_KEY\s*=\s*['"]augment-gp\.preview\.career\.v1['"]/);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
-      for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))assert.equal(m[1].trim(),'p.key',f);
+      for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))assert.ok(['p.key','key'].includes(m[1].trim()),f);
     }else if(f==='js/ui/ag07-preferences.js'){
       assert.equal([...s.matchAll(/localStorage/g)].length,1,f);
       assert.match(s,/return globalThis\.localStorage/,f);

@@ -5,10 +5,10 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career1';
-import { championshipRaceHref } from './championship-race.js?v=career1';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career2';
+import { championshipRaceHref } from './championship-race.js?v=career2';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=2';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=career2';
 import { VERSION } from '../version.js';
 import { careerView, careerRoundView } from '../sim/career.js';
 import { readCareer } from './career-storage.js';

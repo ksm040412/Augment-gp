@@ -56,6 +56,42 @@ function read(store, p) {
   } catch { return fail('corrupt', raw); }
 }
 export function readCareer(storage = local()) { return read(storage,policy()); }
+// A small independent marker can remain readable when the larger ledger is
+// inaccessible. Only a completed reset publishes a confirmed generation.
+const fencePolicy = p => ({key:p.key+'.reset-fence'});
+function readFence(store,p){
+  const {key}=fencePolicy(p);
+  try {
+    const marker=store.getItem(key);
+    if(marker===null)return CAREER_INITIAL_EPOCH;
+    const match=/^confirmed:([A-Za-z0-9_.:-]{1,96})$/.exec(marker);
+    return match?.[1]??null;
+  } catch { return null; }
+}
+function writeFence(store,p,value){
+  const {key}=fencePolicy(p);
+  try{store.setItem(key,value);return true;}catch{return false;}
+}
+export function captureCareerAdmission(storage=local()){
+  const p=policy(),ledger=read(storage,p);
+  return ledger.ok?{epoch:ledger.data.epoch,verified:true}:{epoch:null,witness:readFence(storage,p)};
+}
+export function validCareerAdmission(v){
+  return !!v && (validEpoch(v.epoch) && !Object.hasOwn(v,'witness') && (v.verified===undefined||v.verified===true) ||
+    v.epoch===null && v.verified===undefined && (v.witness===null || validEpoch(v.witness)));
+}
+export const careerReceiptEpoch = r => r.epoch??r.witness??null;
+// Drafts before this fix also used initial-v1 for failed reads. On a mismatch
+// those receipts are ambiguous, not proof of a pre-reset result.
+export const ambiguousCareerReceipt = r => r.epoch===null || r.epoch===CAREER_INITIAL_EPOCH&&r.verified!==true;
+export async function repairCareerFence(options={}){
+  return writeLocked(options,(old,write,p)=>{
+    const store=options.storage===undefined?local():options.storage;
+    if(readFence(store,p)===old.data.epoch)return old;
+    return writeFence(store,p,'confirmed:'+old.data.epoch)?old:fail('write-failed',old.raw);
+  });
+}
+
 
 // No Web Lock: browser reads/exports still work. Do NOT pretend localStorage has a cross-tab
 // compare-and-swap. Leave the season outbox pending. Explicit test-memory stores use a single
@@ -121,14 +157,18 @@ function compatibleAdditions(existing,candidates,forks) {
 export async function mergeCareerReceipts(receipts, options = {}) {
   if(!Array.isArray(receipts)) return fail('invalid');
   return writeLocked(options,(old,write) => {
-    let duplicates=0,conflicts=0,stale=0;
+    let duplicates=0,conflicts=0,stale=0; const heldIndices=[];
     const prior = new Map(old.data.events.map(e=>[careerRaceId(e),e]));
     const known = new Map(prior), add=[], forked = new Set();
     try {
-      for(const r of receipts) {
-        if(!r || !validEpoch(r.epoch)) throw Error('epoch');
+      for(const [index,r] of receipts.entries()) {
+        if(!validCareerAdmission(r)) throw Error('epoch');
         const e = careerEvent(r.event); // a malformed receipt invalidates the batch before any write
-        if(r.epoch !== old.data.epoch) { stale++; continue; }
+        if(careerReceiptEpoch(r) !== old.data.epoch) {
+          if(ambiguousCareerReceipt(r)) heldIndices.push(index);
+          else stale++;
+          continue;
+        }
         const k = careerRaceId(e), previous = known.get(k);
         if(previous) {
           duplicates++;
@@ -141,7 +181,7 @@ export async function mergeCareerReceipts(receipts, options = {}) {
       // not describe the already awarded races. Never overwrite the originals, grant
       // a contradictory trophy, or let that fork starve unrelated official settlements.
       const {add:eligible,skipped}=compatibleAdditions(old.data.events,add,forked);
-      const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale};
+      const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale,heldIndices};
       if(!eligible.length) return {...old,...counts};
       return write({...old.data,events:addInRoundOrder(old.data.events,eligible)},counts);
     } catch { return fail('invalid',old.raw); }
@@ -227,5 +267,15 @@ function newEpoch() {
 }
 export async function resetCareer(options={}) {
   if(options.confirmed!==true || options.confirmText!=='커리어 초기화' || !Object.hasOwn(options,'expectedRaw')) return fail('unconfirmed');
-  return writeLocked(options,(old,write)=>options.expectedRaw!==old.raw?fail('conflict',old.raw):write(fresh(newEpoch())));
+  return writeLocked(options,(old,write,p)=>{
+    if(options.expectedRaw!==old.raw)return fail('conflict',old.raw);
+    const store=options.storage===undefined?local():options.storage, epoch=newEpoch();
+    // A failed first write leaves the ledger untouched. An interrupted reset
+    // leaves a pending marker, never proof that an unknown race is new.
+    if(!writeFence(store,p,'pending:'+epoch))return fail('write-failed',old.raw);
+    const result=write(fresh(epoch));
+    if(result.ok&&!writeFence(store,p,'confirmed:'+epoch))
+      return {...result,fenceWarning:true};
+    return result;
+  });
 }

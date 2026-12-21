@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createChampionship,upcomingChampionshipRace,recordChampionshipResult} from '../js/sim/championship.js';
 import {careerView} from '../js/sim/career.js';
-import {readCareer,resetCareer,CAREER_INITIAL_EPOCH,CAREER_KEY} from '../js/ui/career-storage.js';
-import {readChampionship,saveChampionship,saveChampionshipLocked,flushCareerReceipts,CHAMPIONSHIP_KEY,exportChampionshipCode,importChampionshipCode,chooseChampionshipCopy} from '../js/ui/championship-storage.js';
+import {readCareer,resetCareer,captureCareerAdmission,repairCareerFence,CAREER_INITIAL_EPOCH,CAREER_KEY} from '../js/ui/career-storage.js';
+import {readChampionship,readHeldCareerReceipts,saveChampionship,saveChampionshipLocked,flushCareerReceipts,CHAMPIONSHIP_KEY,exportChampionshipCode,importChampionshipCode,chooseChampionshipCopy} from '../js/ui/championship-storage.js';
 import {admitChampionshipRace,championshipRaceHref} from '../js/ui/championship-race.js';
 
 const cards=['C01','C03','R01','R02'];
@@ -25,7 +25,7 @@ function settle(s,opts={}){
     bestLapMs:35000,fastestLap:true,augments:cards,overtakes:2,recordVersion:'ag07-season-21cf414-v1',
     final:r.round===10?{rank:1,points:100,wins:10,podiums:10,
       rounds:s.schedule.map(trackId=>({trackId,rank:1}))}:null};
-  return {p,receipt:{epoch:opts.epoch??CAREER_INITIAL_EPOCH,event:e}};
+  return {p,receipt:{epoch:opts.epoch??CAREER_INITIAL_EPOCH,verified:true,event:e}};
 }
 const pending=store=>JSON.parse(store.getItem(CHAMPIONSHIP_KEY)).careerOutbox??[];
 
@@ -142,5 +142,117 @@ for(const diverges of [false,true])test('tab fork after XP acknowledgement: '+(d
     assert.equal((await flushCareerReceipts({careerStorage:x.careerStorage})).accepted,1);
     assert.equal((await flushCareerReceipts({careerStorage:x.careerStorage})).pending,0);
     assert.deepEqual(readCareer(x.careerStorage).data.events.map(e=>e.round),[1,2]);
+  }finally{delete globalThis.localStorage;delete globalThis.sessionStorage;}
+});
+
+const resetNow=storage=>resetCareer({storage,expectedRaw:readCareer(storage).raw,confirmed:true,confirmText:'커리어 초기화'});
+const FENCE=CAREER_KEY+'.reset-fence';
+for(const [atEntry,atFinish] of [[false,false],[false,true],[true,false],[true,true]])test('fresh race after reset: entry denied='+atEntry+' / finish denied='+atFinish,async()=>{
+  const x=make(),store=x.careerStorage,read=store.getItem.bind(store);
+  const reset=await resetNow(store);assert.ok(reset.ok);
+  let blocked=atEntry;
+  store.getItem=k=>{if(k===CAREER_KEY&&blocked)throw Error('denied');return read(k);};
+  const opening=captureCareerAdmission(store);
+  assert.deepEqual(opening,atEntry?{epoch:null,witness:reset.data.epoch}:{epoch:reset.data.epoch,verified:true});
+  blocked=atFinish;
+  const {p,receipt}=settle(x.s);
+  const row={...opening,event:receipt.event};
+  const opts={storage:x.storage,expectedState:x.s,careerReceipt:row};
+  assert.ok(saveChampionship(p,opts).ok);
+  assert.ok(saveChampionship(p,opts).ok);
+  let f=await flushCareerReceipts(x);
+  if(atFinish){
+    assert.equal(f.ok,false);assert.equal(f.pending,1);assert.deepEqual(pending(x.storage),[row]);
+    blocked=false;f=await flushCareerReceipts(x);
+  }
+  assert.equal(f.stale,0);assert.equal(f.accepted,1);assert.equal(f.pending,0);
+  assert.deepEqual(readCareer(store).data.events.map(e=>e.round),[1]);assert.equal((await flushCareerReceipts(x)).pending,0);
+  assert.equal(readChampionship(x.storage).state.results[0].result.pointsTotal,39);
+});
+
+test('mixed outbox: legacy ambiguous and unproven receipts neither vanish nor revive, a new verified one pays',async()=>{
+  const x=make(),old=settle(x.s),next=settle(old.p),last=settle(next.p);
+  const legacy={epoch:CAREER_INITIAL_EPOCH,event:old.receipt.event};
+  assert.ok(saveChampionship(old.p,{storage:x.storage,expectedState:x.s,careerReceipt:legacy}).ok);
+  const token=captureCareerAdmission({getItem:()=>{throw Error('denied');}});
+  assert.deepEqual(token,{epoch:null,witness:null});
+  const ambiguous={...token,event:next.receipt.event};
+  assert.ok(saveChampionship(next.p,{storage:x.storage,expectedState:old.p,careerReceipt:ambiguous}).ok);
+  const reset=await resetNow(x.careerStorage);assert.ok(reset.ok);
+  const valid={...captureCareerAdmission(x.careerStorage),event:last.receipt.event};
+  assert.ok(saveChampionship(last.p,{storage:x.storage,expectedState:next.p,careerReceipt:valid}).ok);
+  for(const hits of [1,0]){
+    const f=await flushCareerReceipts(x);
+    assert.equal(f.accepted,hits);assert.equal(f.stale,0);assert.equal(f.held,2);assert.equal(f.pending,2);
+    assert.deepEqual(pending(x.storage),[legacy,ambiguous]);
+    assert.deepEqual(readHeldCareerReceipts(x.storage).records,[legacy,ambiguous]);
+    assert.deepEqual(readCareer(x.careerStorage).data.events.map(e=>e.round),[3]);
+  }
+});
+
+test('partial reset never publishes a new generation early; manual retry only repairs future admissions',async()=>{
+  const store=slot(),set=store.setItem.bind(store);
+  let denyLedger=true,denyConfirm=false;
+  store.setItem=(key,value)=>{
+    if(key===CAREER_KEY&&denyLedger||key===FENCE&&denyConfirm&&value.startsWith('confirmed:'))throw Error('quota');
+    set(key,value);
+  };
+  assert.equal((await resetNow(store)).ok,false);
+  assert.equal(readCareer(store).data.epoch,CAREER_INITIAL_EPOCH);
+  denyLedger=false;denyConfirm=true;
+  const reset=await resetNow(store);assert.ok(reset.ok);assert.equal(reset.fenceWarning,true);
+  const opaque={getItem:k=>{if(k===CAREER_KEY)throw Error('denied');return store.getItem(k);}};
+  assert.deepEqual(captureCareerAdmission(opaque),{epoch:null,witness:null});
+  denyConfirm=false;
+  assert.ok((await repairCareerFence({storage:store})).ok);
+  assert.deepEqual(captureCareerAdmission(opaque),{epoch:null,witness:reset.data.epoch});
+});
+
+test('lap checkpoint preserves admission proof through reload and another tab reset',async()=>{
+  const {openChampionshipCheckpoint}=await import('../js/ui/championship-checkpoint.js?v=career2');
+  const x=make(),durable=slot(),temporary=slot(),access={durable,temporary};
+  const snap=readChampionship(x.storage);
+  const origin=captureCareerAdmission(x.careerStorage),shared={access,careerAdmission:origin};
+  assert.ok((await openChampionshipCheckpoint(snap,shared).save({tick:120})).ok);
+  const reset=await resetNow(x.careerStorage);assert.ok(reset.ok);
+  const resumed=openChampionshipCheckpoint(snap,{access,careerAdmission:captureCareerAdmission(x.careerStorage)});
+  assert.equal(resumed.initial.kind,'checkpoint');assert.deepEqual(resumed.initial.careerAdmission,origin);
+  assert.ok((await resumed.save({tick:240})).ok);
+  const reloaded=openChampionshipCheckpoint(snap,{access,careerAdmission:captureCareerAdmission(x.careerStorage)});
+  assert.deepEqual(reloaded.initial.careerAdmission,origin);
+  const {p,receipt}=settle(x.s);
+  assert.ok(saveChampionship(p,{storage:x.storage,expectedState:x.s,careerReceipt:{...reloaded.initial.careerAdmission,event:receipt.event}}).ok);
+  assert.equal((await flushCareerReceipts(x)).stale,1);
+  assert.equal(readCareer(x.careerStorage).data.events.length,0);
+  assert.equal(readChampionship(x.storage).state.results.length,1);
+});
+
+test('a legacy lap checkpoint cannot bind itself to the current generation on refresh',async()=>{
+  const {openChampionshipCheckpoint}=await import('../js/ui/championship-checkpoint.js?v=career2');
+  const x=make(),access={durable:slot(),temporary:slot()},snap=readChampionship(x.storage);
+  assert.ok((await openChampionshipCheckpoint(snap,{access}).save({tick:120})).ok);
+  const latest={access,careerAdmission:captureCareerAdmission(x.careerStorage)};
+  const resumed=openChampionshipCheckpoint(snap,latest);
+  assert.equal(resumed.initial.careerAdmission,undefined);
+  assert.ok((await resumed.save({tick:240})).ok);
+  assert.deepEqual(openChampionshipCheckpoint(snap,latest).initial.careerAdmission,{epoch:null,witness:null});
+});
+
+test('partial acknowledgement keeps the newest tab result selected, while held rows remain',async()=>{
+  const x=make(),first=settle(x.s),second=settle(first.p),third=settle(second.p),tab=slot();
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:x.storage});
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:tab});
+  try{
+    const unknown={epoch:null,witness:null,event:first.receipt.event};
+    assert.ok((await saveChampionshipLocked(first.p,{expectedState:x.s,careerReceipt:unknown})).ok);
+    assert.ok((await saveChampionshipLocked(second.p,{expectedState:first.p,careerReceipt:second.receipt})).ok);
+    x.storage.writeDenied=true;
+    assert.equal((await saveChampionshipLocked(third.p,{expectedState:second.p,careerReceipt:third.receipt})).volatile,true);
+    x.storage.writeDenied=false;
+    const r=await flushCareerReceipts({careerStorage:x.careerStorage});
+    assert.equal(r.accepted,1);assert.equal(r.held,1);
+    assert.deepEqual(pending(x.storage),[unknown]);
+    assert.equal(readChampionship().volatile,true);assert.equal(readChampionship().state.results.length,3);
+    assert.deepEqual(readCareer(x.careerStorage).data.events.map(e=>e.round),[2]);
   }finally{delete globalThis.localStorage;delete globalThis.sessionStorage;}
 });

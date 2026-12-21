@@ -1,7 +1,7 @@
 // All rounds and past completed seasons are replaced in ONE setItem, after validation.
 import { restoreChampionship, validateChampionship } from '../sim/championship.js';
 import { careerEvent } from '../sim/career.js';
-import { mergeCareerReceipts } from './career-storage.js';
+import { mergeCareerReceipts, validCareerAdmission, ambiguousCareerReceipt } from './career-storage.js?v=career2';
 
 export const CHAMPIONSHIP_KEY='augment-gp.championship.v1';
 const FORMAT=1, MULTI_SLOT_FORMAT=2;
@@ -15,8 +15,8 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const MAX_OUTBOX=4096;
 // Only local season envelopes carry provenance. AGP5-1 codes cannot carry it.
 function inboxEntry(x){
-  if(!x||typeof x.epoch!=='string'||!/^[-A-Za-z0-9_.:]{1,96}$/.test(x.epoch))throw Error('career epoch');
-  return {epoch:x.epoch,event:careerEvent(x.event)};
+  if(!validCareerAdmission(x))throw Error('career epoch');
+  return {epoch:x.epoch,...(x.epoch===null?{witness:x.witness}:x.verified?{verified:true}:{}),event:careerEvent(x.event)};
 }
 function readOutbox(x){
   if(!Object.hasOwn(x,'careerOutbox'))return [];
@@ -82,10 +82,18 @@ function sameDurableBase(base, raw){
   if(base===raw)return true;
   if(typeof base!=='string'||typeof raw!=='string')return false;
   try{
-    const snapshot=JSON.parse(base);
-    if(!Array.isArray(snapshot?.careerOutbox)||!snapshot.careerOutbox.length)return false;
-    delete snapshot.careerOutbox;
-    return JSON.stringify(snapshot)===raw;
+    const snapshot=JSON.parse(base), current=JSON.parse(raw);
+    const older=snapshot?.careerOutbox, rest=current?.careerOutbox;
+    if(!Array.isArray(older)||!older.length)return false;
+    // Acknowledgement can also leave a strict subset of held receipts.
+    let i=0;
+    for(const row of rest??[]){
+      while(i<older.length&&!eq(older[i],row))i++;
+      if(i===older.length)return false;
+      i++;
+    }
+    delete snapshot.careerOutbox;delete current.careerOutbox;
+    return eq(snapshot,current);
   }catch{return false;}
 }
 // A tab copy is selected automatically only against the durable snapshot it branched from.
@@ -245,23 +253,32 @@ export function saveChampionshipLocked(state,options={}) {return withLock(()=>sa
 // then acknowledge the exact envelope under the championship lock. If cleanup fails,
 // the authoritative receipt ID makes the next drain idempotent. Never drain a tab fork
 // until the existing explicit save promotion is confirmed by the user.
+export function readHeldCareerReceipts(storage=browserStorage()){
+  const saved=contents(storage);
+  if(!saved.ok)return saved;
+  // Diagnostic export only. No import path can mint XP from this report.
+  return {ok:true,records:saved.data.careerOutbox.filter(ambiguousCareerReceipt)};
+}
 export function flushCareerReceipts({storage,careerStorage}={}){
   return withLock(async()=>{
     const store=storage===undefined?browserStorage():storage;
     const saved=contents(store);
     if(!saved.ok)return {ok:false,code:saved.code,error:saved.error};
     const receipts=saved.data.careerOutbox;
-    if(!receipts.length)return {ok:true,pending:0};
+    if(!receipts.length)return {ok:true,pending:0,held:0};
     const applied=await mergeCareerReceipts(receipts,{storage:careerStorage});
     if(!applied.ok)return {...applied,pending:receipts.length};
+    const held=applied.heldIndices.map(i=>receipts[i]);
     let pending=receipts.length;
     try{
-      if(store.getItem(CHAMPIONSHIP_KEY)===saved.raw){
-        const next=JSON.parse(saved.raw);delete next.careerOutbox;
-        store.setItem(CHAMPIONSHIP_KEY,JSON.stringify(next));pending=0;
+      if(held.length===receipts.length)pending=held.length;
+      else if(store.getItem(CHAMPIONSHIP_KEY)===saved.raw){
+        const next=JSON.parse(saved.raw);
+        if(held.length)next.careerOutbox=held;else delete next.careerOutbox;
+        store.setItem(CHAMPIONSHIP_KEY,JSON.stringify(next));pending=held.length;
       }
     }catch{} // Applied data remains authoritative; later cleanup replays identical IDs.
-    return {...applied,pending};
+    return {...applied,pending,held:held.length};
   });
 }
 export function createChampionshipMemoryStorage(){
