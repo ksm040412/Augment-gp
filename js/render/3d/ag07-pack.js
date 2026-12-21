@@ -1,7 +1,7 @@
 // AG07 presentation: compose the existing AG05 Harbor renderer or the
 // proven alternative scenery with the same AG04 bodies/AG05 driver optics.
-import { loadAG05 } from './ag05-pack.js';
-import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js';
+import { loadAG05 } from './ag05-pack.js?v=garage3';
+import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=garage3';
 import { applyAG04MaterialProfile } from './ag04-lighting.js';
 import { loadAG05CockpitAssets, createAG05Cockpit, cockpitView, tcamView } from './ag05-cockpit.js';
 import { loadAG07CourseArt } from './ag07-course-art.js';

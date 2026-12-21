@@ -119,7 +119,7 @@ function tireGeometry(model) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null, artPack = null } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null, artPack = null, playerLivery = 'original' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -267,6 +267,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     renderer, scene, mirrorLayer: MIRROR_LAYER, materials: experimentLandscape?.materials,
     roots: artVehicleRoots,
   });
+  let equippedPaint='original';
   const experimentCockpit = artPack?.cockpit({ renderer, root: ownCar.mesh, materials: experimentLandscape?.materials });
   const experimentAtmosphere = artPack?.atmosphere?.({
     renderer, scene, track, meshes, ambient, sun, sea, THREE, vehicleRoots:artVehicleRoots,
@@ -360,6 +361,16 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const artFrame={now:0,dt:0,camera};
   const spots = viewSpots(track);
   let current = VIEWS.includes(view) ? view : 'overview';
+  // Only the real AG07 owned mesh can receive an optional paint program.
+  if(artPack?.id==='ag07'&&playerLivery!=='original'&&experimentCars?.setLivery){
+    try {
+      experimentCars.setLivery(playerLivery);
+      equippedPaint=experimentCars.stats().liveryId??playerLivery;
+    } catch(error) {
+      console.warn('AG07 paint unavailable; using the original finish.',error);
+      try{experimentCars.setLivery('original');}catch{}
+    }
+  }
   let tourS = 0;
   let tourRoll = 0; // 2-2d: 순회 차가 굴러간 누적 거리 (바퀴 굴림용, 그리기 전용)
   let tourHold = false; // 검사용: 순회를 한 지점에 세워 둔다 (같은 진행 거리에서 반복 재현)
@@ -614,7 +625,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         track: { name: track.name, length: track.length, count: track.count },
         boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
-        car: { id: followId, driver: carById(followId).driver, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
+        car: { id: followId, driver: carById(followId).driver, playerLivery:followId===ownCar.id?equippedPaint:null, requestedLivery:followId===ownCar.id?playerLivery:null, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },

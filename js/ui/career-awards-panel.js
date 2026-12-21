@@ -1,6 +1,6 @@
 // Display only. Purchases, unlocks and preferred cosmetics are never inferred from DOM.
-import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=awards2';
-import { equipCareerAwards } from './career-storage.js?v=awards2';
+import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=garage3';
+import { equipCareerAwards } from './career-storage.js?v=garage3';
 
 const TIERS={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘'};
 const CATS={growth:'커리어 성장',rank:'우승과 순위',records:'추월과 기록',season:'시즌과 서킷',strategy:'전략과 증강'};

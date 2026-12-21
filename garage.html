@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10171b">
+  <link rel="icon" href="./art/ag07/ui/championship-mark.svg">
+  <title>차고 · Augment GP</title>
+  <link rel="stylesheet" href="./css/ag07-garage.css?v=garage3">
+  <script type="module" src="./js/ui/garage.js?v=garage3"></script>
+</head>
+<body>
+<svg class="symbol-bank" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M16.5 6.3C12 3.8 6.7 4.5 4.3 8.1c-2.3 3.5-.1 8.7 5.2 11 5.2 2.3 10.3.6 11.3-3.3m-.5-11.2.1 6-5.3-2.2"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 1.9 8.2M3.5 4.5V10H9"/></symbol>
+    <symbol id="i-hide" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/></symbol>
+    <symbol id="i-show" viewBox="0 0 24 24"><path d="M3 8h5V3m8 0v5h5m0 8h-5v5m-8 0v-5H3"/></symbol>
+    <symbol id="i-slots" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13.5 4v16"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10" width="13" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  </defs>
+</svg>
+<main id="garage" data-ui="shown" data-collection="open">
+  <header class="garage-head chrome">
+    <a class="back" href="./season.html" aria-label="패독 메인 메뉴로"><svg><use href="#i-back"/></svg><span>패독</span></a>
+    <div class="brand"><img src="./art/ag07/ui/championship-mark.svg" width="41" height="30" alt=""><b>AUGMENT GP</b></div>
+    <div class="head-location"><i></i> GARAGE <span>/ 차고</span></div>
+    <div class="driver"><span id="garage-driver"></span><b id="garage-level"></b></div>
+    <button id="garage-panel-toggle" class="btn panel-toggle" type="button" aria-controls="garage-collection" aria-expanded="true"><svg><use href="#i-slots"/></svg><span id="garage-panel-label">목록 접기</span></button>
+  </header>
+  <div class="workspace">
+    <section id="garage-stage" aria-label="AG07 차량 감상">
+      <div class="scene-frame">
+        <canvas id="garage-canvas" aria-label="AG07 3D 차량. 드래그로 회전, 핀치 또는 휠로 확대·축소할 수 있습니다."></canvas>
+        <div class="stage-head chrome">
+          <div class="bay"><span class="indicator"></span> AG07 <i>/</i> FACTORY GARAGE</div>
+          <nav class="stage-tools" aria-label="차량 감상 도구">
+            <button type="button" class="square" id="garage-auto" aria-label="자동 회전" aria-pressed="false" title="자동 회전"><svg><use href="#i-orbit"/></svg></button>
+            <button type="button" class="square" id="garage-reset" aria-label="기본 시점 복귀" title="기본 시점 복귀"><svg><use href="#i-reset"/></svg></button>
+            <button type="button" class="square" id="garage-toggle-ui" aria-label="UI 숨기기" title="UI 숨기기"><svg><use href="#i-hide"/></svg></button>
+          </nav>
+        </div>
+        <div id="garage-scene-message" role="status"><span id="garage-scene-text">차량을 불러오는 중…</span><button type="button" id="garage-retry" hidden>다시 보기</button></div>
+        <div class="stage-info chrome">
+          <div class="car-label"><span id="garage-index"></span><i></i><span id="garage-livery-state"></span></div>
+          <h1 id="garage-selected-name">AG ORIGINAL</h1>
+          <div class="stage-caption"><span id="garage-tier"></span><i></i><span id="garage-palette" aria-label="리버리 색상"></span></div>
+        </div>
+        <div class="zoom chrome">
+          <button class="square" id="garage-zoom-in" type="button" aria-label="차량 확대" title="확대"><svg><use href="#i-plus"/></svg></button>
+          <button class="square" id="garage-zoom-out" type="button" aria-label="차량 축소" title="축소"><svg><use href="#i-minus"/></svg></button>
+        </div>
+      </div>
+      <div class="camera-strip chrome" aria-label="카메라 시점">
+        <div class="camera-label">VIEW <span>/</span></div>
+        <div class="presets">
+          <button data-preset="front-quarter" aria-pressed="true">전방 사선</button><button data-preset="rear-quarter" aria-pressed="false">후방 사선</button><button data-preset="front" aria-pressed="false">정면</button><button data-preset="side" aria-pressed="false">측면</button><button data-preset="rear" aria-pressed="false">후면</button><button data-preset="top" aria-pressed="false">상단</button>
+        </div>
+        <span class="gesture-note">드래그 · 회전　핀치 / 휠 · 확대</span>
+      </div>
+    </section>
+    <aside id="garage-collection" class="collection chrome" aria-label="리버리 컬렉션">
+      <div class="collection-head">
+        <div class="overline"><span></span> LIVERY LIBRARY</div>
+        <div class="collection-title"><h2>리버리 컬렉션</h2><span class="total">해금 <b id="garage-count">—</b></span></div>
+        <label class="filter-wrap"><span>등급</span>
+          <select id="garage-filter" aria-label="리버리 등급 필터"><option value="all">전체 등급</option><option value="basic">기본</option><option value="rare">희귀</option><option value="epic">영웅</option><option value="legendary">전설</option></select>
+        </label>
+      </div>
+      <div class="collection-list" id="garage-list" aria-label="미리볼 리버리 선택"></div>
+      <div class="detail">
+        <div class="detail-top"><span class="detail-line"></span><span id="garage-detail-tier"></span><b id="garage-detail-status"></b></div>
+        <h3 id="garage-detail-name"></h3>
+        <p class="description" id="garage-description"></p>
+        <div id="garage-condition"><span id="garage-rule"></span><span id="garage-progress-text"></span></div>
+        <progress id="garage-progress" aria-label="리버리 해금 조건 진행도" max="1" value="0"></progress>
+        <div class="detail-actions">
+          <button id="garage-equip" type="button" disabled>장착</button>
+          <a id="garage-achievement" href="./career.html#achievements" hidden>도전과제 ↗</a>
+        </div>
+        <p id="garage-feedback" role="status" hidden></p>
+      </div>
+    </aside>
+  </div>
+  <button type="button" id="garage-show-ui" class="btn" hidden><svg><use href="#i-show"/></svg> UI 표시</button>
+</main>
+<noscript>차고를 이용하려면 JavaScript를 켜 주세요.</noscript>
+</body>
+</html>

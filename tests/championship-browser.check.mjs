@@ -121,7 +121,7 @@ try {
  assert.deepEqual(await saved(sp),opening);await sp.close();console.log('PASS home, calendar, standings, keyboard/touch, intro refresh, single selector');
  let resetEpoch=null;
  if(caseReset)resetEpoch=await page.evaluate(async()=>{
-  const api=await import('./js/ui/career-storage.js?v=awards2');
+  const api=await import('./js/ui/career-storage.js?v=garage3');
   const x=await api.resetCareer({expectedRaw:api.readCareer().raw,confirmed:true,confirmText:'커리어 초기화'});
   if(!x.ok)throw Error(x.error);
   return x.data.epoch;
@@ -152,7 +152,7 @@ try {
   assert.equal(result.state.results[0].result.entries.reduce((sum,e)=>sum+e.points,0),39);
   await waitText(page,'커리어 화면에서 XP 저장을 다시 시도');
   const recovered=await page.evaluate(async(k)=>{
-   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=awards2');
+   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=garage3');
    window.__denyCareer=false;
    const initial=JSON.parse(localStorage.getItem(k)).events.length;
    const first=await flushCareerReceipts(),again=await flushCareerReceipts();
@@ -197,8 +197,18 @@ try {
  assert.equal(newSeen.length,Number(await earnedNotice.getAttribute('data-career-achievements-new')));
  assert.deepEqual(earnedState.seen,[...settlement.achievements.seen,...newSeen]);
  assert.ok(newSeen.every(id=>settlement.achievements.earned.includes(id)));
- assert.deepEqual({...confirmed,achievements:{...earnedState,seen:settlement.achievements.seen}},settlement,
-  'acknowledging the notice changes only seen IDs, not XP inputs or official records');
+ const liveryNotice=resultDialog.locator('[data-career-liveries-new]');
+ if(driverEvent.rank<=3){
+  await liveryNotice.waitFor();assert.match(await liveryNotice.innerText(),/SOLAR FLARE/);
+  assert.ok(confirmed.garage.unlocked.includes('solar-flare')&&confirmed.garage.seen.includes('solar-flare'));
+  assert.equal(confirmed.garage.equipped,'original');
+  console.log('PASS official podium unlocks a livery once without equipping it');
+  if(dir){await liveryNotice.scrollIntoViewIfNeeded();await shot(page,'race-livery-unlock-844');
+    await resultDialog.locator('[data-career-reward]').scrollIntoViewIfNeeded();}
+ }
+ assert.deepEqual({...confirmed,achievements:{...earnedState,seen:settlement.achievements.seen},
+  garage:{...confirmed.garage,seen:settlement.garage.seen}},settlement,
+  'acknowledging notices changes only seen IDs, not XP inputs or official records');
  const xp=v=>careerView(v.events,v.nickname).progress.totalXp;
  assert.equal(xp(confirmed),xp(settlement));
  const assertStableCareer=async()=>{

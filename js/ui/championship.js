@@ -5,14 +5,14 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=awards2';
-import { championshipRaceHref } from './championship-race.js?v=awards2';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=garage3';
+import { championshipRaceHref } from './championship-race.js?v=garage3';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=awards2';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=garage3';
 import { VERSION } from '../version.js';
-import { careerView, careerRoundView } from '../sim/career.js?v=awards2';
-import { readCareer } from './career-storage.js?v=awards2';
-import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=awards2';
+import { careerView, careerRoundView } from '../sim/career.js?v=garage3';
+import { readCareer } from './career-storage.js?v=garage3';
+import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=garage3';
 
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
@@ -137,7 +137,7 @@ function home(){
   garage.append(img,caption);
   const primary=group('paddock-grid',intro,garage), mobileAtlas=group('compact-atlas');
   const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','메인 메뉴');
-  const tools=actions(button('저장 코드',()=>{refresh();go('codes');}));
+  const tools=actions(link('차고','./garage.html'),button('저장 코드',()=>{refresh();go('codes');}));
   if(snapshot.recovery)tools.append(button('저장본 선택 및 복구',manageCopies));tools.classList.add('save-actions');
   if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));
   arrangeHome=()=>{
