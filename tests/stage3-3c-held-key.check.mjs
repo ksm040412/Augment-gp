@@ -28,7 +28,7 @@ try{
     window.qaKeys=[];
     window.addEventListener('keydown',e=>qaKeys.push([e.code,e.repeat,e.isTrusted]),true);
   });
-  await p.route('**/js/sim/race-loop.js',async route=>{
+  await p.route(/race-loop\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(), source=await response.text(), mark='export function createRaceLoop(';
     assert.equal(source.split(mark).length,2);
     const body=source.replace(mark,'function createRealRaceLoop(')+`
@@ -56,8 +56,10 @@ try{
   const pause=p.locator('#view3d-pause');
   const pedal=name=>p.locator(`#pads [data-control="${name}"]`);
   const pick=async()=>{
-    await pane.locator('.card:not([data-card-id="L03"])').first().tap();
-    await pane.locator('#confirm').tap();
+    const card=pane.locator('.card:not([data-card-id="L03"])').first();
+    await card.waitFor({state:'visible'});await card.tap({force:true});
+    const commit=pane.locator('#confirm:not(:disabled)');
+    await commit.waitFor({state:'visible'});await commit.tap({force:true});
   };
   const assertPhase=async phase=>assert.equal((await snap()).raceResume.label,phase);
   const cross=async previous=>{

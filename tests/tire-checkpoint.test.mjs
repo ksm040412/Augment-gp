@@ -18,11 +18,12 @@ const track=courseTrack('harbor-ring');
 const trial={profile:'balanced',seasonSeed:86161,round:1};
 const runtime={createRaceLoop,enableDamage,damageTrialOptions,enableDamageRecovery,enableSynergies};
 function build(tireTrial=trial,onCheckpoint,api=runtime){
- const d=api.createRaceLoop(track,{seed:1,selectionSeed:19,selectAugments:true,selectOpponentAugments:true,catalog30:true,
+ const sourceTrack=api.courseTrack?.('harbor-ring')??track;
+ const d=api.createRaceLoop(sourceTrack,{seed:1,selectionSeed:19,selectAugments:true,selectOpponentAugments:true,catalog30:true,
    legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'},evolution:true,extendedEvolution:true,
    enableSynergy:api.enableSynergies,startReaction:{seed:59,difficulty:'normal'},tireTrial});
  api.enableDamage(d.race,api.damageTrialOptions('guard'));
- api.enableDamageRecovery(d.race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}});
+ api.enableDamageRecovery(d.race,{mode:'both',trackLength:sourceTrack.length,balance:{autoAmount:5}});
  const cp=d.enableLapCheckpoints({onCheckpoint,onError(error){throw error;}});
  let now=0;
  return {d,cp,step(f){
@@ -72,7 +73,8 @@ async function compareLap(profile,legacyPath=null){
  if(legacyPath){
    const base=pathToFileURL(resolve(legacyPath)+sep);
    source=Object.assign({},...await Promise.all(
-     ['race-loop','damage','damage-recovery','synergy-runtime','tires'].map(m=>import(new URL('js/sim/'+m+'.js',base)))));
+     [...['race-loop','damage','damage-recovery','synergy-runtime','tires'].map(m=>'js/sim/'+m+'.js'),
+       'tools/find-synergy-seeds.mjs'].map(m=>import(new URL(m,base)))));
  }
  const sameWorld=(newer,previous)=>{
    assert.deepEqual(raceView(newer.d.race),raceView(previous.d.race));
@@ -100,6 +102,11 @@ async function compareLap(profile,legacyPath=null){
  sameWorld(y,x);
  if(!legacyPath)assert.deepEqual(world(y),world(x));
  assert.equal(y.d.confirmTires('hard'),false);
+ const beforePause=world(y);
+ y.d.frame(500000,false);y.d.frame(510000,false);
+ assert.deepEqual(world(y),beforePause,'paused clock does not charge wear');
+ y.d.hide();y.d.frame(520000,true);y.d.frame(525000,true);y.d.show();y.d.frame(540000,true);
+ assert.deepEqual(world(y),beforePause,'background or first restored frame does not charge wear');
  for(const different of ['balanced','wear-b','wear-c'].filter(v=>v!==profile))
    await assert.rejects(replay(build({...trial,profile:different}),lap));
 }

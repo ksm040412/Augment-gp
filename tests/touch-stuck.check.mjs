@@ -13,7 +13,8 @@ const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ?
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = await startServer(0);
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch();
+const exe=process.env.AGP_CHROMIUM;
+const browser = await chromium.launch(exe?{executablePath:exe,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}:undefined);
 const errors = [];
 
 async function open(query, snapName) {
@@ -26,6 +27,14 @@ async function open(query, snapName) {
     window.__blk = new Set();
     for (const t of ['pointerup', 'lostpointercapture', 'pointercancel', 'touchend']) window.addEventListener(t, (e) => { if (window.__blk.has(t)) e.stopImmediatePropagation(); }, true);
   });
+  if(process.env.AGP_INPUT_ONE_FRAME==='1'&&snapName==='__agp3d'){
+    await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
+      const response=await route.fetch(),source=await response.text(),draw='    scene.frame(dt, rearViewFrame(now));';
+      if(source.split(draw).length!==2)throw Error('Expected exactly one renderer call');
+      const body=source.replace(draw,'    if(!window.__qaFirstInputFrame){window.__qaFirstInputFrame=true;scene.frame(dt,rearViewFrame(now));}');
+      await route.fulfill({response,body});
+    });
+  }
   await page.goto(`${origin}${BASE}${query}`);
   const cdp = await ctx.newCDPSession(page);
   const snap = () => page.evaluate((n) => (window[n] ? window[n].snapshot() : null), snapName);

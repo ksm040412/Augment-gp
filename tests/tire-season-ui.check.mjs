@@ -10,6 +10,14 @@ const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||un
 try{
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(90000);
+  // One real 3D frame per navigation is sufficient for the persistence test.
+  // Keep production simulation and input, avoid SwiftShader blocking fresh taps.
+  await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
+    const response=await route.fetch(),source=await response.text(),draw='    scene.frame(dt, rearViewFrame(now));';
+    assert.equal(source.split(draw).length,2);
+    await route.fulfill({response,body:source.replace(draw,'    if(!window.__qaSeasonDrew){window.__qaSeasonDrew=true;scene.frame(dt,rearViewFrame(now));}')});
+  });
+  const tap=async target=>{await target.waitFor({state:'visible'});assert.equal(await target.isEnabled(),true);await target.tap({force:true});};
   const button=(text,exact=true)=>page.getByRole('button',{name:text,exact});
   const durable=()=>page.evaluate(()=>localStorage.getItem('augment-gp.championship.v1'));
   const create=async query=>{
@@ -21,9 +29,9 @@ try{
   await button('1전 경기 소개').tap();await button('경기 시작').tap();
   await page.waitForURL(u=>u.searchParams.get('seasonRound')==='1'&&u.searchParams.get('tires')==='1');
   const offer=page.locator('#race-augment-overlay');
-  await offer.locator('.card[data-card-id]').first().tap();await offer.locator('#confirm').tap();
+  await tap(offer.locator('.card[data-card-id]').first());await tap(offer.locator('#confirm:not(:disabled)'));
   const picker=page.locator('#ag07-tire-picker');
-  await picker.locator('label[data-compound="hard"]').tap();await button('타이어 확정').tap();
+  await tap(picker.locator('label[data-compound="hard"]'));await tap(button('타이어 확정'));
   await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith('augment-gp.trial-tires-1.championship.checkpoint.')&&
     localStorage.getItem(k).includes('"hard"')));
   await page.reload();
