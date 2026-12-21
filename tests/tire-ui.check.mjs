@@ -63,10 +63,10 @@ async function main(){
     const fit=await dlg.evaluate(d=>{
       const rr=n=>{const x=n.getBoundingClientRect();return {x:x.x,y:x.y,w:x.width,h:x.height,r:x.right,b:x.bottom};};
       const drect=rr(d), cards=[...d.querySelectorAll('label')].map(rr),button=rr(d.querySelector('button'));
-      return drect.x>=0&&drect.r<=innerWidth+.5&&drect.b<=innerHeight+.5&&cards.every(c=>c.w>=90&&c.y>=drect.y&&c.b<=button.y+.5)
-        &&cards.slice(1).every((c,i)=>c.x>=cards[i].r)&&button.b<=drect.b+.5;
+      return {drect,cards,button,vw:innerWidth,vh:innerHeight,ok:drect.x>=0&&drect.r<=innerWidth+.5&&drect.b<=innerHeight+.5&&cards.every(c=>c.w>=90&&c.y>=drect.y&&c.b<=button.y+.5)
+        &&cards.slice(1).every((c,i)=>c.x>=cards[i].r)&&button.b<=drect.b+.5};
     });
-    assert.ok(fit,'picker layout '+s);assert.equal((await page.evaluate(()=>__tireQA.get())).tick,0);
+    assert.ok(fit.ok,'picker layout '+s+' '+JSON.stringify(fit));assert.equal((await page.evaluate(()=>__tireQA.get())).tick,0);
   }
   await resize(sizes[1]);await dlg.getByRole('radio',{name:/미디엄/}).check();await shot('tire-selection-844');
   console.log('picker screens tested');await confirm.tap();await dlg.waitFor({state:'hidden'});await chip.waitFor();

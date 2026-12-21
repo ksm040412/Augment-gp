@@ -46,3 +46,16 @@
   .tire-name{font-size:1rem}.tire-strategy{font-size:.66rem}.tire-foot{margin-top:7px}
   #ag07-tire-picker .tire-lock{min-height:36px}
 }
+/* Keep the picker and its commit button above the landscape home indicator. */
+#ag07-tire-picker {inset-block:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+#ag07-tire-picker .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-height:350px){
+  #ag07-tire-picker{padding:7px 11px}
+  #ag07-tire-picker h2{font-size:1.13rem;line-height:1.12}
+  .tire-intro{font-size:.69rem;margin:3px 0 5px;line-height:1.2}
+  .tire-option{padding:4px 7px}
+  .tire-wheel{height:31px}
+  .tire-strategy,.tire-stats{font-size:.65rem;line-height:1.18}
+  .tire-foot{margin-top:6px}
+  #ag07-tire-picker .tire-lock{min-height:40px}
+}
