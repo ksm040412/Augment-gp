@@ -1,12 +1,14 @@
 // The career page is a reader of validated receipts, never a source of race awards.
-import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=garage3';
-import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=garage3';
+import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=helmet4';
+import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=helmet4';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
+import { findGarageHelmet } from '../sim/garage-helmets.js?v=helmet4';
+import { findGarageLivery } from '../sim/garage-liveries.js?v=helmet4';
 import { trialCatalog } from '../sim/augment-catalog.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { CAREER_KEY, PREVIEW_CAREER_KEY, readCareer, changeCareerNickname, exportCareerCode, previewCareerImport,
-  commitCareerImport, resetCareer, repairCareerFence, refreshCareerAchievements } from './career-storage.js?v=garage3';
-import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=garage3';
+  commitCareerImport, resetCareer, repairCareerFence, refreshCareerAchievements, garageViewFromCareer } from './career-storage.js?v=helmet4';
+import { flushCareerReceipts, readHeldCareerReceipts } from './championship-storage.js?v=helmet4';
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -55,9 +57,13 @@ function overview(){
   const s=view.stats,p=view.progress;
   const xp=el('progress','xp-track');xp.max=1;xp.value=p.ratio;xp.setAttribute('aria-label','현재 레벨 경험치 진행도');
   xp.setAttribute('aria-valuetext',p.level>=p.maxLevel?'최고 레벨':fmt(p.inLevel)+' / '+fmt(p.levelCost)+' XP');
-  const card=pack('section','card license',label('DRIVER LICENCE'),el('h2','',view.nickname),careerAwardIdentity(snapshot,()=>editCareerAwards(snapshot,awardsSaved)),
+  const appearance=garageViewFromCareer(snapshot),helm=findGarageHelmet(appearance.helmetEquipped),car=findGarageLivery(appearance.equipped);
+  const head=el('img','licence-helmet');head.src='./art/ag07/helmets/'+helm.id+'.webp';head.alt=helm.name+' 헬멧';head.width=104;head.height=86;
+  const go=el('a','licence-garage','차고에서 변경 ↗');go.href='./garage.html';
+  const gear=pack('div','licence-gear',pack('span','',el('small','','HELMET'),el('b','',helm.name)),pack('span','',el('small','','CAR'),el('b','',car.name)),go);
+  const card=pack('section','card license',pack('div','licence-id',head,pack('div','',label('DRIVER LICENCE'),el('h2','',view.nickname))),careerAwardIdentity(snapshot,()=>editCareerAwards(snapshot,awardsSaved)),
     pack('div','level',el('span','','LEVEL'),el('strong','',fmt(p.level))),
-    pack('div','prog-label',el('b','',fmt(p.totalXp)+' 누적 XP'),el('span','',p.level>=p.maxLevel?'최고 레벨 · 이후 XP도 누적':fmt(p.inLevel)+' / '+fmt(p.levelCost)+' XP · 다음 레벨까지 '+fmt(p.toNext)+' XP')),xp);
+    pack('div','prog-label',el('b','',fmt(p.totalXp)+' 누적 XP'),el('span','',p.level>=p.maxLevel?'최고 레벨 · 이후 XP도 누적':fmt(p.inLevel)+' / '+fmt(p.levelCost)+' XP · 다음 레벨까지 '+fmt(p.toNext)+' XP')),xp,gear);
   const trophyImg=el('img');trophyImg.src='./art/career/champion.svg';trophyImg.width=100;trophyImg.height=90;trophyImg.alt='';
   const trophy=pack('section','card trophy'+(s.championships?'':' empty'),
     pack('div','',label('TROPHY CABINET'),el('h3','','시즌 챔피언 트로피'),el('p','count',fmt(s.championships)+'개'),
@@ -203,6 +209,10 @@ function manage(){
       text('현재 '+fmt(s.current)+'경기 / 백업 '+fmt(s.backup)+'경기 · 추가 '+fmt(s.added)+' · 중복 '+fmt(s.duplicates)+' · 충돌 '+fmt(s.conflicts)),
       text('적용 후 닉네임: '+s.retainedNickname),
       text('새 도전과제 '+fmt(s.addedAwards)+'개 · '+(s.keepsAppearance?'현재 장착한 칭호와 대표 배지를 유지합니다.':'백업의 칭호와 대표 배지를 적용합니다.')),
+      pack('dl','import-appearance',
+        el('dt','','차량 리버리 · 현재 → 적용 후'),el('dd','import-livery',findGarageLivery(s.currentLivery).name+' → '+findGarageLivery(s.nextLivery).name),
+        el('dt','','헬멧 · 현재 → 적용 후'),el('dd','import-helmet',findGarageHelmet(s.currentHelmet).name+' → '+findGarageHelmet(s.nextHelmet).name)),
+      text('새로 해금되는 외형 '+fmt(s.newAppearanceCount)+'개 · 리버리 '+fmt(s.newLiveries)+'개 / 헬멧 '+fmt(s.newHelmets)+'개','hint import-unlocks'),
       text(s.conflicts?'내용이 다른 동일 경기와 그 시즌의 미확정 기록은 건너뜁니다. 다른 시즌의 새 경기만 추가합니다.':'기존 경기는 유지하고 새 정산만 추가합니다. 같은 경기의 XP는 합산하지 않습니다.'));
     const buttons=pack('div','actions',button('취소',()=>stage.replaceChildren()));
     if(!s.conflicts||s.added>0)buttons.prepend(button('확인하고 가져오기',()=>commit(()=>commitCareerImport(resolved.token,{confirmed:true}),'커리어 백업을 확인하고 반영했습니다.'),'primary'));
@@ -214,7 +224,7 @@ function manage(){
     const phrase=el('input');phrase.autocomplete='off';phrase.spellcheck=false;
     const apply=button('커리어 영구 초기화',()=>commit(()=>resetCareer({expectedRaw:baseRaw,confirmed:true,confirmText:phrase.value}),'커리어를 초기화했습니다. 시즌 저장은 변경하지 않았습니다.'),'danger');apply.disabled=true;
     phrase.addEventListener('input',()=>{apply.disabled=phrase.value!=='커리어 초기화';});
-    resetStage.replaceChildren(pack('div','opts warning',el('h3','','커리어만 지울까요?'),text('닉네임, 경험치, 개인 기록, 시즌 역사, 도전과제, 칭호와 배지 설정이 삭제됩니다. 시즌 진행과 이어하기 기록은 그대로입니다. 먼저 백업 코드를 보관하세요.'),
+    resetStage.replaceChildren(pack('div','opts warning',el('h3','','커리어만 지울까요?'),text('닉네임, 경험치, 개인 기록, 시즌 역사, 도전과제, 칭호, 배지와 해금한 차량 리버리·헬멧이 삭제됩니다. 차량과 헬멧 장착은 기본으로 돌아갑니다. 시즌 진행과 이어하기 기록은 그대로입니다. 먼저 백업 코드를 보관하세요.'),
       field('계속하려면 ‘커리어 초기화’를 입력하세요.',phrase),pack('div','actions',button('취소',()=>resetStage.replaceChildren()),apply)));phrase.focus();
   };
   const reset=pack('section','manage-block',el('h3','','데이터 관리'),button('커리어 초기화 요청',resetStart,'danger'),resetStage);

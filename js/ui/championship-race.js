@@ -1,9 +1,9 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=garage3';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=helmet4';
 import { getRaceResult } from '../sim/race-results.js';
-import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js?v=garage3';
-import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer, acknowledgeCareerAwards } from './career-storage.js?v=garage3';
+import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js?v=helmet4';
+import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer, acknowledgeCareerAwards } from './career-storage.js?v=helmet4';
 export { captureCareerAdmission };
 
 export const CHAMPIONSHIP_RACE_VERSION = 7;
@@ -135,9 +135,9 @@ export function championshipFinisher(admission, profile) {
               if(c.data.epoch===careerReceiptEpoch(careerReceipt) && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event)){
                 // A browser may close or refresh at any stage; claiming this
                 // visual summary cannot alter earned badges or add any XP.
-                const claim=applied.newlyEarned?.length||applied.newLiveries?.length?
-                  await acknowledgeCareerAwards(applied.newlyEarned??[],{liveryIds:applied.newLiveries??[],epoch:c.data.epoch,storage:careerStorage}):null;
-                career={...known,nickname:c.data.nickname,titleId:c.data.achievements.title,awardIds:claim?.acknowledged??[],newLiveries:claim?.acknowledgedLiveries??[]};
+                const claim=applied.newlyEarned?.length||applied.newLiveries?.length||applied.newHelmets?.length?
+                  await acknowledgeCareerAwards(applied.newlyEarned??[],{liveryIds:applied.newLiveries??[],helmetIds:applied.newHelmets??[],epoch:c.data.epoch,storage:careerStorage}):null;
+                career={...known,nickname:c.data.nickname,titleId:c.data.achievements.title,awardIds:claim?.acknowledged??[],newLiveries:claim?.acknowledgedLiveries??[],newHelmets:claim?.acknowledgedHelmets??[]};
               }
               else if(ambiguousCareerReceipt(careerReceipt) && careerReceiptEpoch(careerReceipt)!==c.data.epoch)careerHeld=true;
               else careerConflict=true;

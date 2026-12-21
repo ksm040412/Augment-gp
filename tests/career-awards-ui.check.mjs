@@ -17,7 +17,7 @@ try{
     const btn=name=>p.getByRole('button',{name,exact:true}),tab=name=>p.getByRole('tab',{name,exact:true});
     const card=id=>p.locator('[data-award="'+id+'"]');
     const fit=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    const state=()=>p.evaluate(async()=>(await import('./js/ui/career-storage.js?v=garage3')).readCareer().data.achievements);
+    const state=()=>p.evaluate(async()=>(await import('./js/ui/career-storage.js?v=helmet4')).readCareer().data.achievements);
     await p.goto(root+'career.html#achievements');await card('a30').waitFor();await fit();assert.equal(await p.locator('.aw-item').count(),30);
     assert.match(await p.locator('.aw-total').innerText(),/0 \/ 30/);
     assert.equal(await p.locator('.aw-item img').evaluateAll(async imgs=>(await Promise.all(imgs.map(async i=>{await i.decode();return i.naturalWidth>0;}))).filter(Boolean).length),30);
@@ -30,7 +30,7 @@ try{
     // Pre-2nd-stage Career 1 ledger (no achievements), representing a known, accepted round.
     await p.evaluate(async()=>{
       const {CAREER_RECORD_VERSION:recordVersion}=await import('./js/sim/career.js');
-      const {readCareer,CAREER_KEY}=await import('./js/ui/career-storage.js?v=garage3');
+      const {readCareer,CAREER_KEY}=await import('./js/ui/career-storage.js?v=helmet4');
       const base=readCareer().data;delete base.achievements;
       base.events=[{runId:'prior:season',round:1,trackId:'harbor-ring',difficulty:'normal',rank:1,points:10,elapsedMs:410001,bestLapMs:40100,fastestLap:true,
         augments:['C01','R01','C07','L01'],overtakes:13,recordVersion,final:null}];

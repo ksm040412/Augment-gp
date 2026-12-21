@@ -2,12 +2,14 @@
 // unscored round. Only checkpoints produced and replay-validated by the game
 // can advance the fresh admitted race.
 import { upcomingChampionshipRace } from '../sim/championship.js';
-import { validCareerAdmission } from './career-storage.js?v=garage3';
+import { findGarageHelmet } from '../sim/garage-helmets.js';
+import { validCareerAdmission } from './career-storage.js?v=helmet4';
 
 export const CHAMPIONSHIP_CHECKPOINT_VERSION=1;
 const CHECKPOINT_KEY_PREFIX='augment-gp.championship.checkpoint.v1.';
 const RULES='ag07-fixed-10x10-60hz-checkpoint-v1';
 const MAX_BYTES=1_350_000;
+const helmetForCheckpoint=id=>typeof id==='string'&&findGarageHelmet(id)?.id===id?id:'helmet-original';
 const plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const failure=(code,message)=>({ok:false,code,message});
 const unavailable=()=>failure('unavailable','랩 체크포인트를 저장하지 못했습니다. 이전에 저장된 지점은 변경하지 않았습니다.');
@@ -79,7 +81,7 @@ function asRead(seen,access){
   if(!current)return {ok:true,kind:'none'};
   const temporary=current.store!==access.durable&&
     seen.records.every(r=>r.store!==access.durable||r.raw!==current.raw);
-  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary,...(current.value.careerAdmission?{careerAdmission:current.value.careerAdmission}:{}),...(typeof current.value.liveryId==='string'?{liveryId:current.value.liveryId}:{})}:
+  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary,...(current.value.careerAdmission?{careerAdmission:current.value.careerAdmission}:{}),...(typeof current.value.liveryId==='string'?{liveryId:current.value.liveryId}:{}),...(Object.hasOwn(current.value,'helmetId')?{helmetId:helmetForCheckpoint(current.value.helmetId)}:{})}:
     {ok:true,kind:'none',temporary};
 }
 export function readChampionshipCheckpoint(snapshot,access=stores()){
@@ -90,7 +92,7 @@ export function hasChampionshipCheckpoint(snapshot){
   return readChampionshipCheckpoint(snapshot).kind==='checkpoint';
 }
 
-export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurrent=()=>true,liveryId,
+export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurrent=()=>true,liveryId,helmetId,
     locks=globalThis.navigator?.locks,careerAdmission}={}){
   const binding=bindingOf(snapshot);
   if(!binding)return null;
@@ -100,6 +102,7 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
   // A currently unreadable slot is neither empty nor a write destination.
   const initialResult=asRead(initial,access);
   const pinnedLivery=initialResult.kind==='checkpoint'?(initialResult.liveryId??'original'):liveryId;
+  const pinnedHelmet=helmetForCheckpoint(initialResult.kind==='checkpoint'?initialResult.helmetId:helmetId);
   const opening=initialResult.kind==='checkpoint'?
     (initialResult.careerAdmission??{epoch:null,witness:null}):careerAdmission;
   const observed=initial.records.map(r=>r.readFailed?undefined:r.raw);
@@ -130,6 +133,7 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
           const envelope={version:CHAMPIONSHIP_CHECKPOINT_VERSION,rules:RULES,binding,sequence,payload};
           if(payload&&validCareerAdmission(opening))envelope.careerAdmission=opening;
           if(payload&&typeof pinnedLivery==='string'&&/^[a-z0-9-]{1,40}$/.test(pinnedLivery))envelope.liveryId=pinnedLivery;
+          if(payload&&pinnedHelmet!=='helmet-original')envelope.helmetId=pinnedHelmet;
           if(target===access.temporary)
             envelope.durableBase=fingerprint(observed[volatile?1:0]);
           const raw=JSON.stringify(envelope);

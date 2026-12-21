@@ -1,15 +1,22 @@
 // Display-only inspection bay: the very same AG07 race vehicle rig, its wheel transforms
 // and the local lighting/material adapter. No game/session, input recording or storage.
 import * as T from '../../../vendor/three/three.module.js';
-import {loadAG04Vehicles,mountAG04Vehicles} from './ag04-vehicles.js?v=garage3';
+import {loadAG04Vehicles,mountAG04Vehicles} from './ag04-vehicles.js?v=helmet4';
+import {createAG07Helmet} from './ag07-helmet.js';
+import {mountAG07Helmet,AG07_HELMET_SEAT} from './ag07-helmet-mount.js';
 import {createAG04MaterialMaps,applyAG04MaterialProfile} from './ag04-lighting.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=Math.PI/180;
 export const GARAGE_PRESETS=Object.freeze({
   'front-quarter':[51,14], 'rear-quarter':[136,16], front:[0,9],
-  side:[90,8], rear:[180,9], top:[90,87],
+  side:[90,8], rear:[180,9], top:[90,87], driver:[54,22],
 });
+const HELMET_PRESETS=Object.freeze({'front-quarter':[40,12],front:[0,7],
+  'left-side':[-90,8],'right-side':[90,8],rear:[180,9],top:[0,87],
+  // Retain this inspection angle for independent front/rear catalogue captures.
+  'rear-quarter':[143,12]});
+const STAND_TOP=1.20;
 const live={scenes:0,listeners:0,loops:0,observers:0};
 export const garageSceneResources=()=>({...live});
 
@@ -175,6 +182,35 @@ function buildRoom(scene,mark){
   });scene.add(refl);
 }
 
+// A turntable insert typical of a helmet fitting station; all parts are local
+// display geometry, not a car accessory or a reflection/second renderer.
+function buildHelmetStation(){
+  const g=new T.Group();g.name='AG07 driver equipment workbench';
+  const m=(color,r=.50,metal=.22)=>new T.MeshStandardMaterial({color,roughness:r,metalness:metal});
+  const top=m(0x283941,.62),graphite=m(0x19282f,.69),metal=m(0x627781,.35,.58),rubber=m(0x171e21,.91,.04),aqua=m(0x22bfba,.39,.30);
+  const add=(geo,mat,x,y,z)=>{const n=new T.Mesh(geo,mat);n.position.set(x,y,z);g.add(n);return n;};
+  const box=(x,y,z,wx,wy,wz,mat)=>add(new T.BoxGeometry(wx,wy,wz),mat,x,y,z);
+  // Lower plinth, chamfered octagonal bench, inset indexing ring and collar.
+  add(new T.CylinderGeometry(.37,.41,.14,8),graphite,0,.07,0);
+  add(new T.CylinderGeometry(.24,.32,.83,8),metal,0,.555,0);
+  add(new T.CylinderGeometry(.55,.47,.095,8),graphite,0,1.0175,0);
+  add(new T.CylinderGeometry(.55,.55,.015,8),metal,0,1.0725,0);
+  add(new T.CylinderGeometry(.54,.55,.024,8),top,0,1.092,0);
+  add(new T.CylinderGeometry(.25,.26,.032,48),graphite,0,1.120,0);
+  add(new T.CylinderGeometry(.253,.255,.006,48),aqua,0,1.139,0);
+  add(new T.CylinderGeometry(.246,.25,.015,48),rubber,0,1.1495,0);
+  add(new T.CylinderGeometry(.094,.148,.043,32),rubber,0,STAND_TOP-.0215,0);
+  // One instanced draw for the engraved inspection scale.
+  const tickGeo=new T.BoxGeometry(.009,.001,.002),ticks=new T.InstancedMesh(tickGeo,metal,48);
+  const tmp=new T.Object3D();for(let i=0;i<48;i++){const a=i*Math.PI/24;tmp.position.set(.235*Math.cos(a),1.1578,.235*Math.sin(a));tmp.rotation.y=-a;tmp.scale.x=i%4?1:1.65;tmp.updateMatrix();ticks.setMatrixAt(i,tmp.matrix);}g.add(ticks);
+  const plate=canvasTexture(768,128,(c,w,h)=>{c.fillStyle='#23343a';c.fillRect(0,0,w,h);
+    c.fillStyle='#53cbc1';c.fillRect(0,0,9,h);c.font='bold 43px sans-serif';c.fillStyle='#edf1ed';c.fillText('AG07  /  DRIVER EQUIPMENT',24,59);
+    c.fillStyle='#acbfbd';c.font='24px monospace';c.fillText('HELMET  FITTING  STATION    •    02',24,99);});
+  const name=add(new T.PlaneGeometry(.32,.054),new T.MeshBasicMaterial({map:plate,toneMapped:false}),.508,1.025,.0);
+  name.rotation.y=Math.PI/2;box(.204,1.107,-.30,.11,.004,.015,aqua);
+  return g;
+}
+
 function disposeTree(scene){
   const geometries=new Set(),materials=new Set(),textures=new Set();
   scene.traverse(o=>{
@@ -186,7 +222,7 @@ function disposeTree(scene){
   scene.environment?.dispose();scene.clear();
 }
 
-export async function createGarageScene({canvas,initialLivery='original',onStatus=()=>{}}={}){
+export async function createGarageScene({canvas,initialLivery='original',initialHelmet='helmet-original',onStatus=()=>{}}={}){
   if(!canvas?.getContext)throw Error('차고 캔버스를 사용할 수 없습니다.');
   const started=performance.now(),mark=new Image();
   mark.src=new URL('../../../art/ag07/ui/championship-mark.svg',import.meta.url).href;
@@ -195,6 +231,8 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,1,.065,90),maps=createAG04MaterialMaps(renderer);
   let rig,observer,active=false,lost=false,suspended=document.hidden,pending=0,lastTime=0,frames=0,disposed=false,w=1,h=1;
   let yaw=0,pitch=0,zoom=1,distance=6,preset='',autoRotate=false,livery='original';
+  let driverFocus=false,mode='car',seated=null,seatMount=null,display=null,stand=null,carLayer=null,seatedId=initialHelmet,previewId=initialHelmet;
+  const cameras={car:null,helmet:null};
   const pointers=new Map(),offs=[],target=new T.Vector3(0,.59,0),originalTouchAction=canvas.style.touchAction;
   const info={loadMs:0};
   function listen(el,name,fn,opts){
@@ -211,6 +249,24 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
     // Fit the projected real chassis bounding volume instead of arbitrarily
     // cropping a long formula car on narrow phone viewports.
     const tanV=Math.tan(camera.fov*DEG/2),tanH=tanV*camera.aspect;
+    if(mode==='helmet'){
+      target.set(0,STAND_TOP+.151,0);
+      // Both silhouette and stand stay above the near plane. A tighter
+      // distance is set by the actual projected width in portrait layouts.
+      const fit=Math.max(.65,.232/tanV,.240/tanH);
+      distance=clamp(fit*zoom,Math.max(.44,.19/tanH),2.3);
+      camera.position.set(distance*cp*cy,target.y+distance*sp,distance*cp*sy);
+      camera.lookAt(target);camera.updateMatrixWorld();return distance;
+    }
+    if(driverFocus){
+      // A display-only inspection orbit around the seated driver. The race
+      // cockpit and T-Cam lenses are untouched; the full-vehicle presets remain.
+      target.set(AG07_HELMET_SEAT.x,AG07_HELMET_SEAT.y+.10,0);
+      distance=Math.max(.78,Math.min(2.7,Math.max(1.18,.46/tanH)*zoom));
+      camera.position.set(target.x+distance*cp*cy,target.y+distance*sp,target.z+distance*cp*sy);
+      camera.lookAt(target);camera.updateMatrixWorld();return distance;
+    }
+    target.set(0,.59,0);
     let fit=4.2;
     for(const x of [-2.50,2.50])for(const z of [-1.0,1.0])for(const dy of [-.59,.78]){
       const depth=(x*cy+z*sy)*cp+dy*sp;
@@ -240,8 +296,9 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
   function resize(){if(disposed)return;const r=canvas.getBoundingClientRect();w=Math.max(1,Math.round(r.width));h=Math.max(1,Math.round(r.height));
     camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);position();request();}
   function setPreset(id){
-    if(!Object.hasOwn(GARAGE_PRESETS,id))return false;
-    preset=id;[yaw,pitch]=GARAGE_PRESETS[id].map(n=>n*DEG);zoom=1;position();request();return true;
+    const poses=mode==='helmet'?HELMET_PRESETS:GARAGE_PRESETS;
+    if(!Object.hasOwn(poses,id))return false;
+    preset=id;driverFocus=mode==='car'&&id==='driver';[yaw,pitch]=poses[id].map(n=>n*DEG);zoom=1;position();request();return true;
   }
   function zoomBy(factor){if(!Number.isFinite(factor)||factor<=0||disposed)return;zoom=clamp(zoom*factor,.72,1.50);position();request();}
   function setLivery(id){
@@ -249,6 +306,28 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
     const outcome=rig.setLivery?.(id);
     livery=typeof outcome==='string'?outcome:rig.stats().liveryId??'original';
     request();return livery===id;
+  }
+  function setSeat(id){
+    if(disposed||!seated)return false;
+    if(id!==seatedId)seated.setDesign(id);seatedId=id;request();return true;
+  }
+  function setHelmet(id){
+    if(disposed)return false;
+    if(display&&previewId!==id)display.setDesign(id);previewId=id;request();return true;
+  }
+  function setMode(next){
+    if(disposed||!['car','helmet'].includes(next))return false;
+    if(next===mode)return true;
+    // Only one context and one scheduler. Near model/stand allocated lazily.
+    if(next==='helmet'&&!stand){
+      stand=buildHelmetStation();scene.add(stand);
+      display=createAG07Helmet({id:previewId,detail:'display'});
+      display.object.rotation.y=Math.PI/2;display.object.position.y=STAND_TOP;stand.add(display.object);
+    }
+    cameras[mode]={yaw,pitch,zoom,preset,driverFocus};mode=next;clear();lastTime=0;
+    carLayer.visible=mode==='car';stand.visible=mode==='helmet';
+    if(cameras[mode])({yaw,pitch,zoom,preset,driverFocus}=cameras[mode]);else setPreset('front-quarter');
+    position();request();return true;
   }
   const dist=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);};
   function release(e){pointers.delete(e.pointerId);if(canvas.hasPointerCapture?.(e.pointerId))canvas.releasePointerCapture(e.pointerId);}
@@ -258,6 +337,9 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
     for(const off of offs.splice(0))off();
     if(observer){observer.disconnect();live.observers--;observer=null;}
     canvas.style.touchAction=originalTouchAction;
+    // Helmet geometry is shared by LOD/design. Its own disposer releases it.
+    seatMount?.dispose();
+    for(const owned of [display,seated]){owned?.object.removeFromParent();owned?.dispose();}
     rig?.disposeLivery?.();disposeTree(scene);maps.dispose();renderer.dispose();
     // Returning immediately frees a limited iOS WebGL slot instead of waiting for GC.
     renderer.forceContextLoss();if(active){active=false;live.scenes--;}
@@ -271,9 +353,11 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
     const key=new T.DirectionalLight(0xfff5e2,2.48);key.position.set(3.3,7,4.0);scene.add(key);
     const rim=new T.DirectionalLight(0xd1f1ff,1.75);rim.position.set(-3.7,4.8,-4.5);scene.add(rim);
     buildRoom(scene,logo);
-    const root=new T.Group();scene.add(root);
+    carLayer=new T.Group();scene.add(carLayer);
+    const root=new T.Group();carLayer.add(root);
+    seated=createAG07Helmet({id:seatedId,detail:'race'});seatMount=mountAG07Helmet(seated.object,root);
     const roots=[{id:'car-0',own:true,root}];
-    rig=mountAG04Vehicles(assets,{scene,roots,mirrorLayer:1,materialProfile:(m,r)=>applyAG04MaterialProfile(m,r,maps)});
+    rig=mountAG04Vehicles(assets,{scene:carLayer,roots,mirrorLayer:1,materialProfile:(m,r)=>applyAG04MaterialProfile(m,r,maps)});
     rig.update({wheelOwners:roots,cockpitOwn:false,camera});if(initialLivery&&initialLivery!=='original')setLivery(initialLivery);
     canvas.style.touchAction='none';
     listen(canvas,'pointerdown',e=>{
@@ -295,8 +379,8 @@ export async function createGarageScene({canvas,initialLivery='original',onStatu
     if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);live.observers++;}
     else listen(window,'resize',resize);
     live.scenes++;active=true;setPreset('front-quarter');resize();info.loadMs=performance.now()-started;
-    return {setLivery,setPreset,zoomBy,reset:()=>setPreset('front-quarter'),setAutoRotate(v){autoRotate=!!v;lastTime=0;request();},
-      dispose,metrics:()=>({camera:{yaw,pitch,distance,preset,zoom},livery,autoRotate,disposed,contextLost:lost,width:w,height:h,
+    return {setLivery,setHelmet,setSeat,setMode,setPreset,zoomBy,reset:()=>setPreset('front-quarter'),setAutoRotate(v){autoRotate=!!v;lastTime=0;request();},
+      dispose,metrics:()=>({camera:{yaw,pitch,distance,preset,zoom},livery,mode,helmet:previewId,seatedHelmet:seatedId,autoRotate,disposed,contextLost:lost,width:w,height:h,
         frames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,
         geometries:renderer.info.memory.geometries,loadMs:info.loadMs,model:rig.stats(),resources:garageSceneResources()})};
   }catch(error){dispose();throw error;}

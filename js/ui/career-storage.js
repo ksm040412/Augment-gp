@@ -3,11 +3,12 @@
 import {
   CAREER_VERSION, DEFAULT_CAREER_NICKNAME, careerEvent, careerRaceId,
   careerNickname, validateCareerHistory, careerView,
-} from '../sim/career.js?v=garage3';
+} from '../sim/career.js?v=helmet4';
 
-import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=garage3';
+import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=helmet4';
 
-import { GARAGE_LIVERIES } from '../sim/garage-liveries.js?v=garage3';
+import { GARAGE_HELMETS } from '../sim/garage-helmets.js?v=helmet4';
+import { GARAGE_LIVERIES } from '../sim/garage-liveries.js?v=helmet4';
 
 export const CAREER_INITIAL_EPOCH = 'initial-v1';
 export const CAREER_KEY = 'augment-gp.career.v1';
@@ -58,45 +59,55 @@ function projectAwards(events, awards){
   const ids=achievementProgress(events,awards.earned).filter(a=>a.achieved&&!prior.has(a.id)).map(a=>a.id);
   return ids.length?{...awards,earned:[...awards.earned,...ids],recent:ids}:awards;
 }
+// The two collections share only unlock rules. Each has its own choice, earned IDs and acknowledgements.
 const garageCatalog=new Map(GARAGE_LIVERIES.map(l=>[l.id,l]));
-const GARAGE_ORIGINAL='original';
-const blankGarage=()=>({equipped:GARAGE_ORIGINAL,unlocked:[],seen:[]});
-function cleanGarage(x){
-  const ids=list=>Array.isArray(list)?[...new Set(list.filter(id=>garageCatalog.has(id)))]:[];
+const helmetCatalog=new Map(GARAGE_HELMETS.map(l=>[l.id,l]));
+const GARAGE_ORIGINAL='original', HELMET_ORIGINAL='helmet-original';
+const blankPaint=(fallback)=>({equipped:fallback,unlocked:[],seen:[]});
+function cleanPaint(x,index,fallback){
+  const ids=list=>Array.isArray(list)?[...new Set(list.filter(id=>index.has(id)&&index.get(id).condition.type!=='free'))]:[];
   const unlocked=ids(x?.unlocked),seen=ids(x?.seen).filter(id=>unlocked.includes(id));
-  return {equipped:garageCatalog.has(x?.equipped)?x.equipped:GARAGE_ORIGINAL,unlocked,seen};
+  // Older page components also read the normalized ledger directly. Never expose
+  // a locked selection there, not just through the projected garage screen.
+  const selected=index.get(x?.equipped);
+  return {equipped:selected&&(selected.condition.type==='free'||unlocked.includes(selected.id))?selected.id:fallback,unlocked,seen};
 }
-function garageProjection(data){
-  const {progress, nickname}=careerView(data.events,data.nickname);
-  const existing=cleanGarage(data.garage), permanent=new Set(existing.unlocked);
-  const awardProgress=new Map(achievementProgress(data.events,data.achievements.earned).map(a=>[a.id,a]));
-  const liveries=GARAGE_LIVERIES.map(l=>{
-    const condition=l.condition;
-    const award=condition.type==='achievement'?awardProgress.get(condition.achievementId):null;
+function projectPaint(catalog,existing,level,awardProgress){
+  const permanent=new Set(existing.unlocked);
+  const rows=catalog.map(l=>{
+    const condition=l.condition, award=condition.type==='achievement'?awardProgress.get(condition.achievementId):null;
     const free=condition.type==='free', target=award?.target??condition.target??1;
-    const value=free?target:condition.type==='level'?progress.level:award?.value??0;
+    const value=free?target:condition.type==='level'?level:award?.value??0;
     const available=permanent.has(l.id)||free||!!award?.achieved||condition.type==='level'&&value>=target;
     return {...l,available,target,progress:available?target:Math.min(value,target)};
   });
-  const available=new Set(liveries.filter(l=>l.available).map(l=>l.id));
-  const unlocked=liveries.filter(l=>l.available&&l.condition.type!=='free').map(l=>l.id);
-  const equipped=available.has(existing.equipped)?existing.equipped:GARAGE_ORIGINAL;
-  return {nickname,level:progress.level,equipped,liveries,unlocked:[...available],
-    garage:{equipped,unlocked,seen:existing.seen}};
+  const available=rows.filter(l=>l.available).map(l=>l.id),unlocked=rows.filter(l=>l.available&&l.condition.type!=='free').map(l=>l.id);
+  return {rows,available,state:{equipped:available.includes(existing.equipped)?existing.equipped:catalog[0].id,unlocked,seen:existing.seen}};
+}
+function garageProjection(data){
+  const {progress,nickname}=careerView(data.events,data.nickname);
+  const awards=new Map(achievementProgress(data.events,data.achievements.earned).map(a=>[a.id,a]));
+  const car=projectPaint(GARAGE_LIVERIES,data.garage,progress.level,awards);
+  const head=projectPaint(GARAGE_HELMETS,data.helmets,progress.level,awards);
+  return {nickname,level:progress.level,equipped:car.state.equipped,liveries:car.rows,unlocked:car.available,garage:car.state,
+    helmetEquipped:head.state.equipped,helmets:head.rows,unlockedHelmets:head.available,helmetState:head.state};
 }
 export function garageViewFromCareer(state){
   return state.ok?{...state,...garageProjection(state.data)}:{...state,...garageProjection(fresh())};
 }
-export async function equipLiveryInCareer(id,options={}){
+async function equipCosmetic(collection,id,options){
   const state=await writeLocked(options,(old,write)=>{
     if(!Object.hasOwn(options,'expectedRaw')||options.expectedRaw!==old.raw)return fail('conflict',old.raw);
-    const view=garageProjection(old.data);
-    if(!view.unlocked.includes(id))return fail('invalid',old.raw);
-    const garage={...view.garage,equipped:id};
-    return equal(old.data.garage,garage)?old:write({...old.data,garage});
+    const view=garageProjection(old.data), helmet=collection==='helmets';
+    if(!(helmet?view.unlockedHelmets:view.unlocked).includes(id))return fail('invalid',old.raw);
+    const updated={...old.data,garage:view.garage,helmets:view.helmetState};
+    updated[collection]={...updated[collection],equipped:id};
+    return equal(old.data.garage,updated.garage)&&equal(old.data.helmets,updated.helmets)?old:write(updated);
   });
   return garageViewFromCareer(state);
 }
+export const equipLiveryInCareer=(id,options={})=>equipCosmetic('garage',id,options);
+export const equipHelmetInCareer=(id,options={})=>equipCosmetic('helmets',id,options);
 const validEpoch = v => typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(v);
 function policy() {
   const host = globalThis.location?.hostname || '';
@@ -104,18 +115,18 @@ function policy() {
 }
 function local() { try { return globalThis.localStorage; } catch { return null; } }
 function fresh(epoch = CAREER_INITIAL_EPOCH) {
-  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards(),garage:blankGarage()};
+  return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards(),garage:blankPaint(GARAGE_ORIGINAL),helmets:blankPaint(HELMET_ORIGINAL)};
 }
 function parseLedger(raw) {
   if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
   const x = JSON.parse(raw);
-  if(!x || ![1,2,CAREER_VERSION].includes(x.version) || !validEpoch(x.epoch) || !Array.isArray(x.events) || (x.version>=2 && !Object.hasOwn(x,'achievements'))) throw Error('format');
+  if(!x || ![1,2,3,CAREER_VERSION].includes(x.version) || !validEpoch(x.epoch) || !Array.isArray(x.events) || (x.version>=2 && !Object.hasOwn(x,'achievements'))) throw Error('format');
   const nickname = careerNickname(x.nickname);
   if(typeof x.nickname !== 'string' || nickname !== x.nickname) throw Error('nickname');
   const events = x.events.map(careerEvent);
   if(new Set(events.map(careerRaceId)).size !== events.length) throw Error('duplicate');
   validateCareerHistory(events);
-  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements),garage:cleanGarage(x.garage)};
+  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements),garage:cleanPaint(x.version>=3?x.garage:null,garageCatalog,GARAGE_ORIGINAL),helmets:cleanPaint(x.version>=4?x.helmets:null,helmetCatalog,HELMET_ORIGINAL)};
 }
 function read(store, p) {
   let raw;
@@ -254,17 +265,19 @@ export async function mergeCareerReceipts(receipts, options = {}) {
       // a contradictory trophy, or let that fork starve unrelated official settlements.
       const {add:eligible,skipped}=compatibleAdditions(old.data.events,add,forked);
       const counts={accepted:eligible.length,duplicates,conflicts:conflicts+skipped,skipped,stale,heldIndices};
-      if(!eligible.length) return {...old,...counts,newlyEarned:[],newLiveries:[]};
+      if(!eligible.length) return {...old,...counts,newlyEarned:[],newLiveries:[],newHelmets:[]};
       const events=addInRoundOrder(old.data.events,eligible);
       const before=projectAwards(old.data.events,old.data.achievements);
       const oldIds=new Set(old.data.achievements.earned);
       const retro=[...new Set([...before.retro,...before.earned.filter(id=>!oldIds.has(id))])];
       const achievements={...projectAwards(events,before),retro};
       const baseline=new Set(before.earned);
-      const beforeGarage=garageProjection({...old.data,achievements:before}).garage;
-      const garage=garageProjection({...old.data,events,achievements,garage:beforeGarage}).garage;
-      const newLiveries=garage.unlocked.filter(id=>!beforeGarage.unlocked.includes(id));
-      return write({...old.data,events,achievements,garage},{...counts,newLiveries,newlyEarned:achievements.earned.filter(id=>!baseline.has(id))});
+      const previous=garageProjection({...old.data,achievements:before});
+      const next=garageProjection({...old.data,events,achievements,garage:previous.garage,helmets:previous.helmetState});
+      const newLiveries=next.garage.unlocked.filter(id=>!previous.garage.unlocked.includes(id));
+      const newHelmets=next.helmetState.unlocked.filter(id=>!previous.helmetState.unlocked.includes(id));
+      return write({...old.data,events,achievements,garage:next.garage,helmets:next.helmetState},
+        {...counts,newLiveries,newHelmets,newlyEarned:achievements.earned.filter(id=>!baseline.has(id))});
     } catch { return fail('invalid',old.raw); }
   });
 }
@@ -273,7 +286,14 @@ export async function refreshCareerAchievements(options={}){
     const achievements=projectAwards(old.data.events,old.data.achievements);
     const prior=new Set(old.data.achievements.earned);
     const newlyEarned=[...new Set([...achievements.retro,...achievements.earned.filter(id=>!prior.has(id))])];
-    return newlyEarned.length?write({...old.data,achievements:{...achievements,retro:[]}},{newlyEarned}):{...old,newlyEarned:[]};
+    const projection=garageProjection({...old.data,achievements});
+    // Acknowledged past progress is materialized once, without replaying a finish animation.
+    const newL=projection.garage.unlocked.filter(id=>!old.data.garage.unlocked.includes(id));
+    const newH=projection.helmetState.unlocked.filter(id=>!old.data.helmets.unlocked.includes(id));
+    const garage={...projection.garage,seen:[...projection.garage.seen,...newL]};
+    const helmets={...projection.helmetState,seen:[...projection.helmetState.seen,...newH]};
+    return newlyEarned.length||!equal(garage,old.data.garage)||!equal(helmets,old.data.helmets)
+      ?write({...old.data,achievements:{...achievements,retro:[]},garage,helmets},{newlyEarned}):{...old,newlyEarned:[]};
   });
 }
 export async function equipCareerAwards({title,badges}={},options={}){
@@ -300,10 +320,13 @@ export async function acknowledgeCareerAwards(ids,options={}){
     const garage=old.data.garage;
     const liverySeen=new Set(garage.seen), unlocked=new Set(garage.unlocked);
     const acknowledgedLiveries=[...new Set(options.liveryIds??[])].filter(id=>unlocked.has(id)&&!liverySeen.has(id));
-    const metadata={acknowledged,acknowledgedLiveries};
-    return acknowledged.length||acknowledgedLiveries.length
+    const helmets=old.data.helmets, seenH=new Set(helmets.seen), hasH=new Set(helmets.unlocked);
+    const acknowledgedHelmets=[...new Set(options.helmetIds??[])].filter(id=>hasH.has(id)&&!seenH.has(id));
+    const metadata={acknowledged,acknowledgedLiveries,acknowledgedHelmets};
+    return acknowledged.length||acknowledgedLiveries.length||acknowledgedHelmets.length
       ?write({...old.data,achievements:{...a,seen:[...a.seen,...acknowledged]},
-        garage:{...garage,seen:[...garage.seen,...acknowledgedLiveries]}},metadata):{...old,...metadata};
+        garage:{...garage,seen:[...garage.seen,...acknowledgedLiveries]},
+        helmets:{...helmets,seen:[...helmets.seen,...acknowledgedHelmets]}},metadata):{...old,...metadata};
   });
 }
 export async function changeCareerNickname(value,options={}) {
@@ -317,7 +340,8 @@ export function exportCareerCode(storage = local()) {
   const p=policy(), state=read(storage,p);
   if(!state.ok) throw new Error(state.error);
   const data={...state.data,achievements:projectAwards(state.data.events,state.data.achievements)};
-  const bytes=new TextEncoder().encode(JSON.stringify({...data,garage:garageProjection(data).garage}));
+  const projected=garageProjection(data);
+  const bytes=new TextEncoder().encode(JSON.stringify({...data,garage:projected.garage,helmets:projected.helmetState}));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return p.prefix+btoa(binary);
@@ -361,17 +385,21 @@ function compareBackup(old,backup) {
     seen:union(local.seen,remote.seen),recent:selectRemote?remote.recent:local.recent,
     ...(selectRemote?{title:remote.title,badges:remote.badges}:{})}:local;
   const achievements=projectAwards(events,checkedAwards(combined));
-  const localGarage=old.data.garage, remoteGarage=backup.garage;
-  const garageDerived=garageProjection({...old.data,events,nickname,achievements});
-  // Import can restore an equipped colour for an empty profile; a current
-  // appearance or a same-ID divergent history is never overwritten.
-  const canRestore=selectRemote&&clean&&localGarage.equipped===GARAGE_ORIGINAL;
-  const unlocked=clean?union(garageDerived.garage.unlocked,remoteGarage.unlocked):garageDerived.garage.unlocked;
-  const available=new Set([...garageDerived.unlocked,...unlocked]);
-  const candidate=canRestore?remoteGarage.equipped:localGarage.equipped;
-  const garage={equipped:available.has(candidate)?candidate:GARAGE_ORIGINAL,unlocked,
-    seen:clean?union(localGarage.seen,remoteGarage.seen).filter(id=>unlocked.includes(id)):localGarage.seen};
-  return {data:{...old.data,events,nickname,achievements,garage},summary:{
+  // Compute the preview from the very object that confirmation will write. Count newly
+  // usable colours against the local projection, NOT the unmaterialized legacy lists.
+  const before=garageProjection(old.data),derived=garageProjection({...old.data,events,nickname,achievements});
+  const mergePaint=(local,remote,projection,free,original)=>{
+    const unlocked=clean?union(projection.unlocked,remote.unlocked):projection.unlocked;
+    const candidate=selectRemote&&clean&&local.equipped===original?remote.equipped:local.equipped;
+    return {equipped:free.includes(candidate)||unlocked.includes(candidate)?candidate:original,unlocked,
+      seen:clean?union(local.seen,remote.seen).filter(id=>unlocked.includes(id)):local.seen};
+  };
+  const garage=mergePaint(before.garage,backup.garage,derived.garage,GARAGE_LIVERIES.filter(x=>x.condition.type==='free').map(x=>x.id),GARAGE_ORIGINAL);
+  const helmets=mergePaint(before.helmetState,backup.helmets,derived.helmetState,GARAGE_HELMETS.filter(x=>x.condition.type==='free').map(x=>x.id),HELMET_ORIGINAL);
+  const newLiveries=garage.unlocked.filter(id=>!before.unlocked.includes(id)).length,newHelmets=helmets.unlocked.filter(id=>!before.unlockedHelmets.includes(id)).length;
+  return {data:{...old.data,events,nickname,achievements,garage,helmets},summary:{
+    currentLivery:before.equipped,nextLivery:garage.equipped,currentHelmet:before.helmetEquipped,nextHelmet:helmets.equipped,
+    newLiveries,newHelmets,newAppearanceCount:newLiveries+newHelmets,
     current:map.size,backup:backup.events.length,added:add.length,duplicates,conflicts,skipped,relation,
     nickname:backup.nickname,retainedNickname:nickname,
     addedAwards:achievements.earned.filter(id=>!local.earned.includes(id)).length,keepsAppearance:!selectRemote||!clean,

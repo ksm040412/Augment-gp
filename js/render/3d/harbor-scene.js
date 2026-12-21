@@ -119,7 +119,7 @@ function tireGeometry(model) {
   return g;
 }
 
-export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null, artPack = null, playerLivery = 'original' } = {}) {
+export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overview', boards = null, player = null, mock = null, rivals = null, artPack = null, playerLivery = 'original', playerHelmet = 'helmet-original' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.sky);
@@ -267,7 +267,12 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     renderer, scene, mirrorLayer: MIRROR_LAYER, materials: experimentLandscape?.materials,
     roots: artVehicleRoots,
   });
-  let equippedPaint='original';
+  let equippedPaint='original',driverHelmet=null,driverMount=null;
+  if(player&&artPack?.id==='ag07'&&artPack.mountDriverHelmet){
+    try {
+      ({helmet:driverHelmet,mount:driverMount}=artPack.mountDriverHelmet(ownCar.mesh,playerHelmet));
+    }catch(error){console.warn('AG07 optional driver helmet unavailable.',error);}
+  }
   const experimentCockpit = artPack?.cockpit({ renderer, root: ownCar.mesh, materials: experimentLandscape?.materials });
   const experimentAtmosphere = artPack?.atmosphere?.({
     renderer, scene, track, meshes, ambient, sun, sea, THREE, vehicleRoots:artVehicleRoots,
@@ -464,6 +469,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   }
   function placeBodies() {
     applySeeThrough();
+    if(driverMount)driverMount.object.visible=current==='tcam'&&followId===ownCar.id&&!ownGhost()&&!testHide.car;
     const on = ONBOARD.includes(current);
     for (const m of mockCars) m.mesh.visible = on;
     for (const r of rivalCars) r.mesh.visible = true; // 실제 경쟁 차는 모든 시점에서 보인다 (경기 모드에만 있음)
@@ -513,6 +519,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       camera.updateProjectionMatrix();
       place();
     },
+    disposeDriverAppearance(){driverMount?.dispose();driverHelmet?.dispose();driverMount=null;driverHelmet=null;},
     resetRearMirror() { rearMirror?.reset(); experimentCars?.setMirrorTexture?.(null); },
     rearMirrorFailed() { return rearMirror?.failed() ?? false; },
     frame(dt, rear = null) {
@@ -625,7 +632,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         track: { name: track.name, length: track.length, count: track.count },
         boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
-        car: { id: followId, driver: carById(followId).driver, playerLivery:followId===ownCar.id?equippedPaint:null, requestedLivery:followId===ownCar.id?playerLivery:null, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
+        car: { id: followId, driver: carById(followId).driver, playerLivery:followId===ownCar.id?equippedPaint:null, requestedLivery:followId===ownCar.id?playerLivery:null, playerHelmet:followId===ownCar.id&&driverHelmet?(driverHelmet.id??playerHelmet):null, helmetVisible:!!driverMount?.object.visible, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },
