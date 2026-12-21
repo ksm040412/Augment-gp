@@ -24,7 +24,7 @@ import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
-import { createRaceResultsView } from './race-results.js';
+import { createRaceResultsView } from './race-results.js?v=career2';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { createRaceProximityHUD } from './race-proximity.js';
@@ -906,13 +906,15 @@ export async function startView3d({ backTo2d = './' } = {}) {
     refreshInput();
   }
 
+  let careerOpening=null;
   if(SEASON_ROUTE){
     try {
-      seasonApi=await import('./championship-race.js?v=3');
-      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==3)throw new Error('시즌 모듈 버전 불일치');
+      seasonApi=await import('./championship-race.js?v=career2');
+      if(seasonApi.CHAMPIONSHIP_RACE_VERSION!==5)throw new Error('시즌 모듈 버전 불일치');
       championship=seasonApi.admitChampionshipRace(PARAMS);
       if(championship.kind==='archived'){ location.replace(championship.href); return; }
       if(championship.kind!=='race')throw new Error(championship.reason || '잘못된 경기 주소');
+      careerOpening=seasonApi.captureCareerAdmission();
     } catch(error) {
       fail('championship','시즌 경기를 열 수 없습니다.',String(error.message??error),'시즌 점수는 변경되지 않았습니다.');
       return;
@@ -1099,19 +1101,21 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
     if(championship) {
       try {
-        if(createRaceResultsView.championshipVersion!==1)throw new Error('시즌 결과 처리 모듈 버전 불일치');
+        if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
+        if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
+        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=career2');
+        if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
+        checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship),careerAdmission:careerOpening});
+        if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
         const settle=seasonApi.championshipFinisher(championship,{
-          race:drive.race, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
+          race:drive.race, careerEnabled:true,
+          careerAdmission:checkpointStore.initial.kind==='checkpoint'?
+            checkpointStore.initial.careerAdmission??null:careerOpening, ag07:!!ag07Presentation, trackId:TRACK_ID, fullCatalog:catalog30Active&&!ag07Practice,
           cardCount:ag07CatalogSize, legendary:legendaryPreset, synergy:!!synergyApi, extendedEvolution,
           damage:damageTrial?damagePlan?.profile:null, recovery:repairApi?.readRepairMode(drive.race),
           stewarding:!!sportingTrial, launchSeed:ag07Launch?.seed, selection:!!drive.selection,
           opponentSelection:!!opponentAugmentReport(drive.race),
         });
-        if(typeof drive.enableLapCheckpoints!=='function')throw new Error('랩 저장 엔진 버전 불일치');
-        const {openChampionshipCheckpoint,CHAMPIONSHIP_CHECKPOINT_VERSION}=await import('./championship-checkpoint.js?v=2');
-        if(CHAMPIONSHIP_CHECKPOINT_VERSION!==1)throw new Error('랩 저장소 버전 불일치');
-        checkpointStore=openChampionshipCheckpoint(championship,{stillCurrent:()=>seasonApi.isCurrentChampionshipAdmission(championship)});
-        if(!checkpointStore)throw new Error('시즌 저장본 분기를 확인할 수 없습니다.');
         const checkpointStatus=el('div',{id:'view3d-checkpoint-status',hidden:true});
         const checkpointMessage=el('span');
         const checkpointRetry=el('button',{type:'button',textContent:'저장 다시 시도',hidden:true});

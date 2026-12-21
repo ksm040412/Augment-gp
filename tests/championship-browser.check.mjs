@@ -10,7 +10,8 @@ import { startServer, BASE } from '../tools/serve.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE,hub=base+'season.html';
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-const KEY='augment-gp.championship.v1', sizes=[[667,320],[844,390],[1194,834],[1366,768]], errors=[];
+const KEY='augment-gp.championship.v1', CAREER='augment-gp.career.v1', sizes=[[667,320],[844,390],[1194,834],[1366,768]], errors=[];
+const caseReset=process.env.AGP_QA_CAREER_RESET_DENIED==='1';
 const ctx=await browser.newContext({hasTouch:true,viewport:{width:844,height:390},deviceScaleFactor:1,reducedMotion:'reduce'});
 // Test input only: choose the season seed; do not intercept any grid, AI or card RNG.
 await ctx.addInitScript(()=>{
@@ -18,6 +19,12 @@ await ctx.addInitScript(()=>{
  const native=crypto.getRandomValues.bind(crypto);
  Object.defineProperty(crypto,'getRandomValues',{value(buf){if(buf instanceof Uint32Array&&buf.length===1){buf[0]=93;return buf;}return native(buf);}});
 });
+if(caseReset)await ctx.addInitScript(key=>{
+ if(!new URLSearchParams(location.search).has('seasonRound'))return;
+ const read=Storage.prototype.getItem;
+ window.__denyCareer=true;
+ Storage.prototype.getItem=function(k){if(window.__denyCareer&&this===localStorage&&k===key)throw new Error('career read blocked');return read.call(this,k);};
+},CAREER);
 const page=await ctx.newPage(), btn=(p,name)=>p.getByRole('button',{name,exact:true});
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(25000);
 const saved=(p)=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
@@ -100,6 +107,13 @@ try {
  await page.reload();await btn(page,'경기 시작').waitFor();const sp=await ctx.newPage();await sp.goto(hub);
  await sp.getByRole('link',{name:/단일 경기/}).click();await sp.waitForURL('**/ag07.html');
  assert.deepEqual(await saved(sp),opening);await sp.close();console.log('PASS home, calendar, standings, keyboard/touch, intro refresh, single selector');
+ let resetEpoch=null;
+ if(caseReset)resetEpoch=await page.evaluate(async()=>{
+  const api=await import('./js/ui/career-storage.js?v=career2');
+  const x=await api.resetCareer({expectedRaw:api.readCareer().raw,confirmed:true,confirmText:'커리어 초기화'});
+  if(!x.ok)throw Error(x.error);
+  return x.data.epoch;
+ });
  await installDriver(page);await btn(page,'경기 시작').tap();await page.waitForURL('**/*seasonRound=1*');
  const raceUrl=page.url(),offer=page.locator('#race-augment-overlay'),card=offer.locator('.card[data-card-id]'),confirm=offer.locator('#confirm');
  // This checks the real first frame, including the renderer, BEFORE pumping virtual display time.
@@ -119,7 +133,34 @@ try {
   for(let i=0;i<50;i++){x=await page.evaluate(()=>__champQA.run(700));if(x.held||x.phase==='complete')break;}
   assert.ok(expected===7?x.phase==='complete':x.held,'missing next event '+JSON.stringify(x));console.log('real choice lap '+expected+' '+chosen+' → tick '+x.tick+' / '+x.phase);
  }
- await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.results.length===1,KEY,{timeout:10000});
+ if(caseReset){
+  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.careerOutbox?.length===1,KEY);
+  const result=await saved(page),receipt=result.careerOutbox[0];
+  assert.equal(result.state.results.length,1);assert.equal(receipt.epoch,null);assert.equal(receipt.witness,resetEpoch);
+  assert.equal(result.state.results[0].result.entries.reduce((sum,e)=>sum+e.points,0),39);
+  await waitText(page,'커리어 화면에서 XP 저장을 다시 시도');
+  const recovered=await page.evaluate(async(k)=>{
+   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=career2');
+   window.__denyCareer=false;
+   const initial=JSON.parse(localStorage.getItem(k)).events.length;
+   const first=await flushCareerReceipts(),again=await flushCareerReceipts();
+   return {initial,accepted:first.accepted,stale:first.stale,pending:first.pending,repeat:again.pending,count:JSON.parse(localStorage.getItem(k)).events.length};
+  },CAREER);
+  assert.deepEqual(recovered,{initial:0,accepted:1,stale:0,pending:0,repeat:0,count:1});
+  console.log('PASS career reset with ledger unreadable at both boundaries: actual 8×10, 39 points, exact-once XP after retry');
+  await page.goto(base+'career.html');await waitText(page,'드라이버 커리어');
+  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).events.length,CAREER),1);
+ }else{
+ await page.waitForFunction(([k,c])=>JSON.parse(localStorage.getItem(k))?.state.results.length===1 &&
+   !JSON.parse(localStorage.getItem(k))?.careerOutbox && JSON.parse(localStorage.getItem(c))?.events.length===1,[KEY,CAREER],{timeout:15000});
+ const driverRaw=()=>page.evaluate(k=>localStorage.getItem(k),CAREER);
+ const scoredDriver=await driverRaw();
+ const driverEvent=JSON.parse(scoredDriver).events[0];
+ assert.equal(driverEvent.round,1);assert.equal(driverEvent.runId,opening.state.id);
+ assert.equal(driverEvent.trackId,'harbor-ring');assert.ok(driverEvent.overtakes>=0);
+ assert.ok(driverEvent.bestLapRound>=1&&driverEvent.bestLapRound<=10);
+ assert.deepEqual(driverEvent.bestLapAugments,driverEvent.augments.slice(0,[1,3,5,7].filter(l=>l<=driverEvent.bestLapRound).length));
+ console.log('PASS official best-lap loadout',driverEvent.bestLapRound,driverEvent.bestLapAugments.join('/'));
  const one=await saved(page),round=one.state.results[0];
  assert.equal(round.result.entries.length,8);assert.equal(round.result.entries.reduce((a,e)=>a+e.points,0),39);assert.ok(round.result.entries.every(e=>e.augments.length===4));
  // The finish controller normally opens the modal itself; its trigger is behind the backdrop.
@@ -128,20 +169,23 @@ try {
  if(!autoOpened)await page.locator('#race-results-open').tap();
  console.log('PASS real result saved; dialog '+(autoOpened?'already open':'opened with results button'));
  await page.locator('dialog#race-results[open]').waitFor();
+ await resultDialog.locator('[data-career-reward]').getByRole('heading',{name:/커리어 · \+\d+ XP/}).waitFor();
+ await shot(page,'career-live-results-844');
  await btn(resultDialog,'챔피언십 순위').tap();
  await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');
- await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);
+ await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
  await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);console.log('PASS refreshed result and archived builds for eight drivers');
  await btn(page,'다음 경기 소개').evaluate(n=>{n.click();n.click();});await btn(page,'경기 시작').waitFor();
  await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);console.log('PASS round 2 introduction and unchanged score on reload');
  await btn(page,'경기 시작').tap();await card.first().waitFor({timeout:120000});
  const nextUrl=page.url();assert.equal(new URL(nextUrl).searchParams.get('track'),'aero-field');
  assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
- await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);
+ await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
  await page.goto(nextUrl+'&race=1');await waitText(page,'시즌 경기를 열 수 없습니다');assert.deepEqual(await saved(page),one);
  await page.unroute(view3d);await page.route(view3d,r=>r.fulfill({contentType:'text/javascript',body:'export function startView3d(){ throw Error("old runtime was executed"); }'}));
  await page.goto(nextUrl);await waitText(page,'이전 버전');assert.deepEqual(await saved(page),one);
  console.log('PASS stale first-round URL idempotent; invalid and mixed-cache season route fail closed');
+ }
  await storageEdges();assert.deepEqual(errors,[]);console.log('PASS software Chromium; not physical iPhone/iPad Safari or real-time FPS');
 }catch(error){
  const diagnostic=await page.evaluate(()=>({url:location.href,text:document.body.innerText.slice(-1100),

@@ -1,0 +1,13 @@
+.career-inline{color:#eff9ff;background:#101d2a;border:1px solid #3c5964;border-inline-start:3px solid #00ccca;border-radius:.5rem;padding:.6rem .75rem;min-width:0}
+.career-inline-head{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;align-items:center;margin-bottom:.4rem}
+.career-inline-name{overflow-wrap:anywhere;font-size:1rem}
+.career-inline-link{color:#8ff6ed;text-underline-offset:3px;font-weight:650;display:inline-grid;place-items:center;box-sizing:border-box;min-width:68px;min-height:44px;padding:.2rem .35rem}
+.career-xp-track{height:.42rem;border-radius:999px;background:#304351;overflow:hidden;margin:.3rem 0}
+.career-xp-fill{display:block;height:100%;background:#00ccca;border-radius:inherit}
+.career-inline p{margin:.3rem 0 0;line-height:1.32}
+.career-inline-meta{font-size:.82rem;color:#c5d8e1}
+.career-reward-title{margin:0;font-size:1rem;color:#ecfeff}
+.career-record-flag,.career-reward-gold{font-size:.86rem;color:#ffdb87}
+.career-xp-skip{font:inherit;font-size:.75rem;color:#e7fcff;background:#203747;border:1px solid #4b6976;border-radius:.35rem;margin-top:.3rem}
+#race-results .career-reward{margin:0 0 .64rem}
+#race-results[data-augment-view] .career-reward{display:none}

@@ -5,11 +5,14 @@ import { trialCatalog } from '../sim/augment-catalog.js';
 import { buildTrack } from '../sim/track.js';
 import { ag07CourseFor } from './ag07-courses.js';
 import { readAG07Preferences, resolveAG07Preferences, saveAG07Preference } from './ag07-preferences.js';
-import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode } from './championship-storage.js?v=3';
-import { championshipRaceHref } from './championship-race.js?v=3';
+import { readChampionship, chooseChampionshipCopy, saveChampionshipLocked, exportChampionshipCode, importChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career2';
+import { championshipRaceHref } from './championship-race.js?v=career2';
 
-import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=2';
+import { readChampionshipCheckpoint, promoteChampionshipCheckpoint } from './championship-checkpoint.js?v=career2';
 import { VERSION } from '../version.js';
+import { careerView, careerRoundView } from '../sim/career.js';
+import { readCareer } from './career-storage.js';
+import { makeCareerStrip, makeCareerReward } from './career-reward-view.js';
 
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
@@ -124,6 +127,9 @@ function home(){
   const intro=group('paddock-copy',txt('SINGLE PLAYER　/　01–10 ROUNDS','series-label'),
     el('h1','','시즌 챔피언십'),txt('Season championship','english-title'),
     txt(first.ko+'에서 '+last.ko+'까지, 10전의 승점을 모아 챔피언에 도전하세요.','season-lead'));
+  const careerHost=el('div','paddock-career');careerHost.dataset.careerHome='';intro.append(careerHost);
+  const currentCareer=readCareer();
+  careerHost.append(makeCareerStrip(document,currentCareer.ok?careerView(currentCareer.data.events,currentCareer.data.nickname):null,currentCareer.scope));
   const garage=el('figure','garage-stage'),img=el('img','garage-image');
   img.src='./art/ag07/ui/championship-garage.webp';img.alt='차고에 대기 중인 청록색과 흰색 포뮬러카';img.decoding='async';img.width=780;img.height=520;
   img.addEventListener('error',()=>{img.hidden=true;garage.classList.add('no-image');},{once:true});
@@ -150,7 +156,7 @@ function newSeason(){
   main.append(heading('NEW SEASON　 /　 DRIVER SETUP','새 시즌','한 시즌은 10경기이며, 매 경기 8대가 10랩을 달립니다.'),
     panel('AI 난이도',radioSelect('시즌 난이도',Object.entries(DIFFICULTY_NAMES),difficulty,v=>{difficulty=v;}),txt('시즌 중 난이도는 바꿀 수 없습니다. 증강과 파손은 경기마다 초기화됩니다.','note')),
     actions(button('시즌 생성',()=>{const x=new Uint32Array(1);crypto.getRandomValues(x);
-      pending=createChampionship({seed:x[0],difficulty,id:'s-'+Date.now().toString(36)+'-'+x[0].toString(36)});
+      pending=createChampionship({seed:x[0],difficulty,id:'s-'+(crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-'))});
       if(snapshot.state||(!snapshot.ok&&snapshot.code==='corrupt'))go('confirm');else commitNew(false);},true),button('메인 메뉴',rootHome)));
 }
 async function commitNew(overwrite,imported=false){
@@ -158,7 +164,7 @@ async function commitNew(overwrite,imported=false){
   try{const previous=snapshot.state, target=pending;
     const result=await saveChampionshipLocked(target,{expectedState:previous??null,expectedBranchId:snapshot.branchId??null,overwrite,overwriteCorrupt:overwrite&&snapshot.code==='corrupt',importCheckpoint:imported});
     if(!result.ok){notify(result.error||'시즌을 저장하지 못했습니다.');return;}
-    pending=null;archiveView=null;round=0;tab='calendar';refresh();go(snapshot.state?.results.length===10?'final':'season');
+    pending=null;archiveView=null;round=0;tab='calendar';refresh();go(snapshot.state?.results.length===10?'final':'season');retryCareer();
   }finally{busy=false;}
 }
 function confirmReplacement(imported){
@@ -221,6 +227,8 @@ function roundResult(s){
   });
   main.append(heading('OFFICIAL RESULTS　 /　 ROUND '+pad(round),course(record.trackId).ko+' 결과','P'+me.rank+' · 플레이어 +'+me.points+'점'),
     tabs([['results','경기 기록'],['cards','획득 증강'],['points','누적 순위']],['results','cards','points'].includes(tab)?tab:'results',k=>go('result',{tab:k})));
+  const careerHost=el('div','result-career');careerHost.dataset.careerRun=s.id;careerHost.dataset.careerRound=String(round);
+  main.append(careerHost);syncCareerUI(false);
   if(tab==='cards'){
     const list=el('div','build-list');entries.forEach(e=>list.append(group('line',el('b','','P'+e.rank),el('div','',team(e.carId)),el('span','',cardNames(e)))));main.append(panel('경기별 증강 조합',list));
   }else if(tab==='points')main.append(panel(round+'전 종료 시 순위',standings(sub)));
@@ -277,6 +285,7 @@ function copyManager(){
       if(!eqCopy(snapshot.state,choice.state)){go('copies');notify('선택한 기록이 변경되었습니다. 저장본을 다시 확인하세요.');return;}
       const lap=promote?await promoteChampionshipCheckpoint({ok:true,state:choice.state,branchId:choice.branchId}):null;
       archiveView=null;go(promote?'copies':choice.state.results.length===10?'final':'season');
+      if(promote)retryCareer();
       if(promote)notify(lap.ok?'영구 저장했습니다. 다른 기록도 그대로 보관했습니다.':'시즌 기록은 영구 저장했지만 랩 저장본은 이전 위치에 남아 있습니다. 이 탭을 닫지 마세요.');
     }finally{busy=false;}
   };
@@ -349,3 +358,34 @@ function loadRoute(){
 }
 window.addEventListener('pageshow',event=>{if(event.persisted){refresh();loadRoute();}});
 loadRoute();
+
+// Refresh a small region only; a background save never steals menu focus or
+// replays the animation. Returning to a result cannot itself generate receipts.
+function syncCareerUI(refreshHome=true){
+  const home=refreshHome?main.querySelector('[data-career-home]'):null;
+  const record=main.querySelector('[data-career-run]');
+  if(!home&&!record)return;
+  const c=readCareer();
+  if(home){
+    const focused=home.contains(document.activeElement);
+    home.replaceChildren(makeCareerStrip(document,c.ok?careerView(c.data.events,c.data.nickname):null,c.scope));
+    if(focused)home.querySelector('a')?.focus({preventScroll:true});
+  }
+  if(record){
+    const round=Number(record.dataset.careerRound),detail=c.ok?careerRoundView(c.data.events,record.dataset.careerRun,round):null;
+    // A branch with a different classification must not claim the receipt of
+    // another branch just because both share a season-run ID.
+    const shown=(archiveView?.state??snapshot.state)?.results?.[round-1]?.result?.entries?.find(e=>e.carId==='car-0');
+    const same=detail&&shown&&detail.event.rank===shown.rank&&detail.event.elapsedMs===Math.round(shown.elapsedTime*1000)&&
+      detail.event.bestLapMs===(shown.bestLap===null?null:Math.round(shown.bestLap*1000))&&
+      JSON.stringify(detail.event.augments)===JSON.stringify(shown.augments);
+    record.replaceChildren(...(same?[makeCareerReward(document,detail)]:[]));
+  }
+}
+let careerRefresh=null;
+function retryCareer(){
+  if(!careerRefresh)careerRefresh=flushCareerReceipts().catch(()=>null).finally(()=>{careerRefresh=null;syncCareerUI();});
+}
+retryCareer();
+window.addEventListener('pageshow',retryCareer);
+window.addEventListener('storage',e=>{if(e.key?.includes('career'))syncCareerUI();});

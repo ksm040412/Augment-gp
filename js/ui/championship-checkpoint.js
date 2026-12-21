@@ -2,6 +2,7 @@
 // unscored round. Only checkpoints produced and replay-validated by the game
 // can advance the fresh admitted race.
 import { upcomingChampionshipRace } from '../sim/championship.js';
+import { validCareerAdmission } from './career-storage.js?v=career2';
 
 export const CHAMPIONSHIP_CHECKPOINT_VERSION=1;
 const CHECKPOINT_KEY_PREFIX='augment-gp.championship.checkpoint.v1.';
@@ -32,7 +33,8 @@ function decode(raw,binding){
   if(!plain(x)||!Number.isSafeInteger(x.sequence)||x.sequence<1||x.sequence>=Number.MAX_SAFE_INTEGER-1)
     throw Error('invalid revision');
   if(x.version!==CHAMPIONSHIP_CHECKPOINT_VERSION||x.rules!==RULES)throw Error('unsupported version');
-  if(!bindingEqual(x.binding,binding)||(!plain(x.payload)&&x.payload!==null))throw Error('invalid context');
+  if(!bindingEqual(x.binding,binding)||(!plain(x.payload)&&x.payload!==null)||
+    (Object.hasOwn(x,'careerAdmission')&&!validCareerAdmission(x.careerAdmission)))throw Error('invalid context');
   return x;
 }
 // Compact equality witness for optimistic storage reconciliation, not a
@@ -77,7 +79,7 @@ function asRead(seen,access){
   if(!current)return {ok:true,kind:'none'};
   const temporary=current.store!==access.durable&&
     seen.records.every(r=>r.store!==access.durable||r.raw!==current.raw);
-  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary}:
+  return current.value.payload?{ok:true,kind:'checkpoint',payload:current.value.payload,temporary,...(current.value.careerAdmission?{careerAdmission:current.value.careerAdmission}:{})}:
     {ok:true,kind:'none',temporary};
 }
 export function readChampionshipCheckpoint(snapshot,access=stores()){
@@ -89,7 +91,7 @@ export function hasChampionshipCheckpoint(snapshot){
 }
 
 export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurrent=()=>true,
-    locks=globalThis.navigator?.locks}={}){
+    locks=globalThis.navigator?.locks,careerAdmission}={}){
   const binding=bindingOf(snapshot);
   if(!binding)return null;
   const volatile=!!snapshot.volatile, key=bindingKey(binding);
@@ -97,6 +99,8 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
   // Keep the last verified bytes of each slot (including a verified null).
   // A currently unreadable slot is neither empty nor a write destination.
   const initialResult=asRead(initial,access);
+  const opening=initialResult.kind==='checkpoint'?
+    (initialResult.careerAdmission??{epoch:null,witness:null}):careerAdmission;
   const observed=initial.records.map(r=>r.readFailed?undefined:r.raw);
   const revisions=initial.records.map(r=>r.value?.sequence??0);
   let queue=Promise.resolve(), closed=false;
@@ -123,6 +127,7 @@ export function openChampionshipCheckpoint(snapshot,{access=stores(),stillCurren
         if(slot===-1)continue;
         try{
           const envelope={version:CHAMPIONSHIP_CHECKPOINT_VERSION,rules:RULES,binding,sequence,payload};
+          if(payload&&validCareerAdmission(opening))envelope.careerAdmission=opening;
           if(target===access.temporary)
             envelope.durableBase=fingerprint(observed[volatile?1:0]);
           const raw=JSON.stringify(envelope);

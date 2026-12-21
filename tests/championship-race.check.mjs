@@ -34,7 +34,7 @@ try {
   assert.equal(await savedRounds(),0);
   console.log('PASS: mismatching round rejected before WebGL, no result written');
   const stale=(await readFile(new URL('../js/ui/race-results.js',import.meta.url),'utf8'))
-    .replace('createRaceResultsView.championshipVersion=1;','');
+    .replace('createRaceResultsView.championshipVersion=2;','');
   await p.route(url=>url.pathname.endsWith('/js/ui/race-results.js'),r=>r.fulfill({contentType:'text/javascript',body:stale}));
   await p.goto(new URL(href,base).href);
   await p.waitForFunction(()=>window.__agp3d?.snapshot().reason==='championship-rules');

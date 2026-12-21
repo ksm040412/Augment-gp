@@ -3,6 +3,7 @@ import { createRaceFinish } from '../sim/race-results.js';
 import { isCatalog30Race, isStage4Race } from '../sim/augment.js';
 import { teamOf } from '../sim/teams.js';
 import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
+import { makeCareerReward } from './career-reward-view.js';
 
 const FRAME_BUDGET_MS = 5; // 제안: 다음 그리기·터치 이벤트에 계산 시간을 넘겨준다
 const el = (tag, props = {}, ...children) => {
@@ -105,6 +106,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
     note.setAttribute('role','status');
     note.textContent=outcome.message;
     if(!note.parentElement)summary.after(note);
+    if(outcome.career&&!scroll.querySelector('[data-career-reward]'))scroll.prepend(makeCareerReward(root.ownerDocument,outcome.career,{animate:true}));
     let backup=dialog.querySelector('[data-season-backup]');
     if(outcome.code && !backup){
       const field=el('textarea',{readOnly:true,rows:2,value:outcome.code});
@@ -178,4 +180,4 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   };
 }
 
-createRaceResultsView.championshipVersion=1;
+createRaceResultsView.championshipVersion=2;
