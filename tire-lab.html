@@ -21,7 +21,7 @@
    <label>시점<select name="cam"><option value="cockpit">콕핏</option><option value="tcam">T-Cam</option></select></label>
    <label>그리드·증강 시드<input name="seasonSeed" type="number" min="0" max="4294967295" step="1" value="86161" required></label>
    <label>출발 시드<input name="launchSeed" type="number" min="0" max="4294967295" step="1" value="59" required></label>
-   <label>비교 수치<select name="tireProfile"><option value="balanced">하드 대안 포함</option><option value="draft">사용자 초안</option></select></label>
+   <label>마모 프로필<select name="tireProfile"><option value="balanced">A · 기존 기준</option><option value="wear-b" selected>B · 마모 완화 (추천 시험안)</option><option value="wear-c">C · 중간 조정</option><option value="draft">1차 초안 · 비교용</option></select></label>
   </div>
   <input name="round" type="hidden" value="3">
   <div class="actions">
@@ -30,7 +30,7 @@
    <a href="./season.html?tires=1">테스트 시즌 열기</a>
   </div>
  </form>
- <p class="foot">실험 수치 · 8대 / 10랩 · 경기 중 교체 없음 · 시즌 저장 분리</p>
+ <p class="foot">프로필 비교는 단일 경기에서 진행합니다. 테스트 시즌은 기존 A 규칙과 별도 저장을 유지합니다.</p>
 </main>
 </body>
 </html>

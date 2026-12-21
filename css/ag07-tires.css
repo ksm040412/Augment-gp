@@ -59,3 +59,7 @@
   .tire-foot{margin-top:6px}
   #ag07-tire-picker .tire-lock{min-height:40px}
 }
+
+.tire-badge[data-condition="최대 마모"] i{color:#ffb19d;font-weight:750}
+.tire-max-note{color:#c1d0d5;line-height:1.3}
+#ag07-tire-picker .tire-stats b{white-space:nowrap}

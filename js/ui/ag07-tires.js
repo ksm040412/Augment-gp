@@ -3,13 +3,16 @@
 import {tireView,tireSpec} from '../sim/tires.js';
 
 const TYPES=Object.freeze({
-  soft:['S','소프트','초반 공격형','빠름'],
-  medium:['M','미디엄','균형형','보통'],
-  hard:['H','하드','후반 유지형','느림'],
+  soft:['S','소프트','초반 공격 · 후반 그립 감소'],
+  medium:['M','미디엄','균형형 · 후반 잔량 관리'],
+  hard:['H','하드','후반 유지 · 성능 변화 작음'],
 });
 const number=v=>Math.abs(v).toFixed(1).replace(/\.0$/,'');
 const sign=v=>`${v<0?'−':v>0?'+':''}${number(v)}%`;
-const condition=v=>v<=20?'심각':v<=45?'주의':'양호'; // presentation only; no performance steps at these values.
+// Never label a positive sliver as exhausted. The simulator alone clamps at 100 wear.
+const balance=(v,digits=0)=>v>0&&Number(v.toFixed(digits))===0
+  ? '<'+(10**(-digits)).toFixed(digits)+'%' : v.toFixed(digits)+'%';
+const condition=v=>v===0?'최대 마모':v<=20?'심각':v<=45?'주의':'양호'; // presentation only; no performance steps at these values.
 const tag=(name,cls,txt)=>{
   const n=document.createElement(name);
   if(cls)n.className=cls;
@@ -42,7 +45,7 @@ function wheel(){
   face.append(shape('circle',{r:5.6,fill:'#50606b',stroke:'#c5d0d5','stroke-width':1}),shape('circle',{r:2.6,fill:'#14222a'}));n.append(face);return n;
 }
 function loadStyles(){
-  const link=tag('link');link.rel='stylesheet';link.href=new URL('../../css/ag07-tires.css',import.meta.url).href;
+  const link=tag('link');link.rel='stylesheet';link.href=new URL('../../css/ag07-tires.css?v=2',import.meta.url).href;
   return new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=()=>reject(new Error('타이어 화면 스타일을 열지 못했습니다.'));document.head.append(link);});
 }
 
@@ -52,19 +55,20 @@ export async function mountTireUI(root,{race,playerId,profile='balanced',onConfi
   dlg.setAttribute('aria-labelledby','tire-choice-title');dlg.setAttribute('aria-describedby','tire-choice-note');dlg.dataset.scroll='';
   const eyebrow=tag('p','tire-kicker', 'AG07  /  RACE STRATEGY');
   const title=tag('h2',null,'출발 타이어 선택');title.id='tire-choice-title';
-  const note=tag('p','tire-intro','10랩 동안 한 세트로 달립니다. 주행 중에는 교체할 수 없습니다.');note.id='tire-choice-note';
+  const note=tag('p','tire-intro','10랩 동안 교체 없이 달립니다. 수치는 새 타이어 → 최대 마모 때의 성능입니다.');note.id='tire-choice-note';
   const field=tag('fieldset','tire-cards');field.append(tag('legend','sr-only','타이어 종류'));
   let picked=null,consumed=false;
   const confirm=tag('button','tire-lock','타이어 확정');confirm.type='button';confirm.disabled=true;
   const feedback=tag('span','tire-pick-status','한 세트를 선택하세요.');feedback.setAttribute('role','status');
-  for(const [id,[code,label,strategy,wear]] of Object.entries(TYPES)){
+  for(const [id,[code,label,strategy]] of Object.entries(TYPES)){
     const spec=tireSpec(id,profile),card=tag('label','tire-option');card.dataset.compound=id;
     const radio=tag('input');radio.type='radio';radio.name='ag07-start-compound';radio.value=id;
     const head=tag('span','tire-option-head');
     head.append(tag('b',null,code),tag('span',null,id.toUpperCase()));
     const name=tag('strong','tire-name',label);
     const metrics=tag('span','tire-stats');
-    for(const [key,val] of [['초기 그립',sign(spec.freshGrip)],['초기 제동',sign(spec.freshBrake)],['마모 속도',wear]]){
+    for(const [key,val] of [['그립',sign(spec.freshGrip)+' → '+sign(spec.wornGrip)],['제동',sign(spec.freshBrake)+' → '+sign(spec.wornBrake)],
+      ['기본 마모',number(spec.wearPerLap)+'%p/랩']]){
       const row=tag('span');row.append(tag('span',null,key),tag('b',null,val));metrics.append(row);
     }
     card.append(radio,head,wheel(),name,tag('span','tire-strategy',strategy),metrics);
@@ -97,13 +101,13 @@ export async function mountTireUI(root,{race,playerId,profile='balanced',onConfi
   const disc=tag('b','tire-small-wheel'),remaining=tag('span'),state=tag('i');
   badge.append(disc,remaining,state);badge.setAttribute('role','img');
   const detail=tag('section','tire-detail'),heading=tag('h3',null,'장착 타이어'),data=tag('p'),performance=tag('p');
-  detail.append(heading,data,performance);
+  detail.append(heading,data,performance,tag('p','tire-max-note','잔여 0%는 최대 마모입니다. 계속 주행할 수 있고, 타이어로 인한 추가 성능 하락은 없습니다.'));
   let checkedTick=-Infinity,labelKey='';
   function syncPause(){
     const v=tireView(race,playerId);if(!v)return;
     const parent=root.querySelector('.ag06-menu-page-home');
     if(parent&&!detail.isConnected)parent.append(detail);
-    text(data,`${TYPES[v.compound][1]} · 잔여 ${v.remaining.toFixed(1)}% · ${condition(v.remaining)}`);
+    text(data,`${TYPES[v.compound][1]} · 잔여 ${balance(v.remaining,1)} · ${condition(v.remaining)}`);
     text(performance,`현재 타이어 보정: 그립 ${sign(v.gripPct)} · 제동 ${sign(v.brakePct)} (증강·차체 파손 별도)`);
   }
   function update(live){
@@ -116,18 +120,18 @@ export async function mountTireUI(root,{race,playerId,profile='balanced',onConfi
     const v=tireView(race,playerId);
     if(!v){badge.hidden=true;return;}
     badge.hidden=false;
-    const pct=Math.round(v.remaining),cond=condition(v.remaining);
+    const pct=balance(v.remaining),cond=condition(v.remaining);
     const key=v.compound+'/'+pct+'/'+cond;if(labelKey===key)return;labelKey=key;
     const [code,name]=TYPES[v.compound];badge.dataset.compound=v.compound;
-    text(disc,code);text(remaining,pct+'%');text(state,cond==='심각'?'!':cond==='주의'?'△':'');
+    text(disc,code);text(remaining,pct);text(state,cond==='최대 마모'?'최대 마모':cond==='심각'?'!':cond==='주의'?'△':'');
     badge.dataset.condition=cond;
-    const desc=name+' 타이어 잔여 '+pct+'%, '+cond;
+    const desc=name+' 타이어 잔여 '+pct+', '+cond;
     badge.setAttribute('aria-label',desc);badge.title=desc;
   }
   return {
     showing:()=>dlg.open,
     openPicker(){if(!consumed&&!dlg.open){dlg.showModal();dlg.querySelector('input:checked, input').focus({preventScroll:true});}},
     update,syncPause,
-    resultLabel(id){const v=tireView(race,id);return v?`${TYPES[v.compound][1]} · 잔여 ${v.remaining.toFixed(1)}%`:null;},
+    resultLabel(id){const v=tireView(race,id);return v?`${TYPES[v.compound][1]} · 잔여 ${balance(v.remaining,1)}${v.remaining===0?' · 최대 마모':''}`:null;},
   };
 }

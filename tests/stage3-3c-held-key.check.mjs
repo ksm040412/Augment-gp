@@ -48,6 +48,11 @@ try{
       }`;
     await route.fulfill({response,body});
   });
+  if(exe)await p.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
+    const response=await route.fetch(),source=await response.text(),draw='    scene.frame(dt, rearViewFrame(now));';
+    assert.equal(source.split(draw).length,2);
+    await route.fulfill({response,body:source.replace(draw,'    if(!window.__qaCountdownDrawn){window.__qaCountdownDrawn=true;scene.frame(dt,rearViewFrame(now));}')});
+  });
   await p.goto(url);
   await p.waitForFunction(()=>window.__agp3d?.snapshot().status==='running',null,{polling:25});
   const tick=async(dt=0,n=1)=>p.evaluate(([dt,n])=>qaFrame(dt,n),[dt,n]);
