@@ -1,5 +1,7 @@
 // All rounds and past completed seasons are replaced in ONE setItem, after validation.
 import { restoreChampionship, validateChampionship } from '../sim/championship.js';
+import { careerEvent } from '../sim/career.js';
+import { mergeCareerReceipts } from './career-storage.js';
 
 export const CHAMPIONSHIP_KEY='augment-gp.championship.v1';
 const FORMAT=1, MULTI_SLOT_FORMAT=2;
@@ -10,11 +12,28 @@ const messages={
 };
 const fail=code=>({ok:false,state:null,archive:[],code,error:messages[code]});
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const MAX_OUTBOX=4096;
+// Only local season envelopes carry provenance. AGP5-1 codes cannot carry it.
+function inboxEntry(x){
+  if(!x||typeof x.epoch!=='string'||!/^[-A-Za-z0-9_.:]{1,96}$/.test(x.epoch))throw Error('career epoch');
+  return {epoch:x.epoch,event:careerEvent(x.event)};
+}
+function readOutbox(x){
+  if(!Object.hasOwn(x,'careerOutbox'))return [];
+  if(!Array.isArray(x.careerOutbox)||x.careerOutbox.length>MAX_OUTBOX)throw Error('career outbox');
+  return x.careerOutbox.map(inboxEntry);
+}
+function combineOutboxes(sources){
+  const rows=new Map();
+  for(const src of sources)for(const row of src.careerOutbox??[])rows.set(JSON.stringify(row),row);
+  if(rows.size>MAX_OUTBOX)throw Error('career outbox full');
+  return [...rows.values()];
+}
 // Lineage is envelope metadata: portable AGP5-1 season codes and official results stay unchanged.
 // V1/V2 saves with no metadata get distinct stable labels per source + slot. Migration is read-only
 // until the next normal write, which persists the labels before any slot is reordered.
 const branchShape=()=>({state:null,archive:[],retained:[]});
-const empty=()=>({version:FORMAT,state:null,archive:[],retained:[],branches:branchShape()});
+const empty=()=>({version:FORMAT,state:null,archive:[],retained:[],branches:branchShape(),careerOutbox:[]});
 const newBranch=()=>'b-'+(globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)));
 const validBranch=b=>typeof b==='string'&&/^[A-Za-z0-9_.:-]{1,160}$/.test(b);
 function normalizeBranches(x,loc){
@@ -53,7 +72,7 @@ function contents(store,loc='device') {
        (x.version===MULTI_SLOT_FORMAT && (!Array.isArray(x.retained)||!x.retained.every(validateChampionship))) ||
        (x.version===FORMAT && 'retained' in x) ||
        ('durableBase' in x && typeof x.durableBase!=='string' && x.durableBase!==null)) return fail('corrupt');
-    const data={version:x.version,branches:normalizeBranches(x,loc),state:restoreChampionship(x.state),archive:x.archive.map(restoreChampionship),promoted:typeof x.promoted==='string'?x.promoted:null,retained:(x.retained??[]).map(restoreChampionship)};
+    const data={careerOutbox:readOutbox(x),version:x.version,branches:normalizeBranches(x,loc),state:restoreChampionship(x.state),archive:x.archive.map(restoreChampionship),promoted:typeof x.promoted==='string'?x.promoted:null,retained:(x.retained??[]).map(restoreChampionship)};
     return {ok:true,raw,data,base:x.durableBase,prefer:x.prefer,revision:typeof x.revision==='string'?x.revision:null};
   } catch {return fail('corrupt');}
 }
@@ -98,6 +117,7 @@ export function readChampionship(storage) {
 function write(store,data,volatile,base,prefer){
   try{
     const payload={version:data.retained?.length?MULTI_SLOT_FORMAT:FORMAT,state:data.state,archive:data.archive,branches:data.branches};
+    if(data.careerOutbox?.length) payload.careerOutbox=data.careerOutbox;
     if(data.retained?.length)payload.retained=data.retained;
     if(data.promoted)payload.promoted=data.promoted;
     if(volatile){if(typeof globalThis.crypto?.randomUUID==='function')payload.revision=globalThis.crypto.randomUUID();payload.durableBase=base??null;if(typeof prefer==='boolean')payload.prefer=prefer;}
@@ -108,7 +128,8 @@ function write(store,data,volatile,base,prefer){
 // Merge complete, canonical snapshots without silently choosing between divergent histories
 // sharing a season ID. Completed histories retain their normal archive entry where unambiguous.
 function gather(choice,sources){
-  const data={version:FORMAT,state:choice.state,archive:[],retained:[],branches:{...branchShape(),state:choice.branchId}};
+  let careerOutbox;try{careerOutbox=combineOutboxes(sources);}catch{return null;}
+  const data={version:FORMAT,state:choice.state,archive:[],retained:[],branches:{...branchShape(),state:choice.branchId},careerOutbox};
   for(const item of sources.flatMap(records)){
     if(records(data).some(v=>sameRecord(v,item)))continue;
     // A current writer creates a distinct branch for every quota fork before it is written.
@@ -178,7 +199,19 @@ export function saveChampionship(proposal,options={}) {
   const archive=[...prev.archive],branches={state:current&&current.id===next.id&&!importSave?prev.branches.state:newBranch(),
     retained:[...prev.branches.retained],archive:[...prev.branches.archive]};
   if(current && current.results.length===10 && current.id!==next.id){archive.push(current);branches.archive.push(prev.branches.state);}
-  const data={version:FORMAT,state:next,archive,retained:prev.retained??[],promoted:prev.promoted,branches}, result=write(r.store,data,r.volatile,r.base,
+  let careerOutbox=prev.careerOutbox??[];
+  if(Object.hasOwn(options,'careerReceipt')){
+    try{
+      const row=inboxEntry(options.careerReceipt), e=row.event, round=next.results.at(-1);
+      if(!current||current.id!==next.id||importSave||options.overwrite||!round||e.runId!==next.id||e.round!==round.round||
+         e.trackId!==round.trackId||e.difficulty!==next.difficulty||careerOutbox.length>=MAX_OUTBOX)return fail('invalid');
+      const own=round.result.entries.find(r=>r.carId==='car-0');
+      if(!own||own.rank!==e.rank||own.points!==e.points||Math.round(own.elapsedTime*1000)!==e.elapsedMs||
+         (own.bestLap===null?null:Math.round(own.bestLap*1000))!==e.bestLapMs||!eq(own.augments,e.augments))return fail('invalid');
+      careerOutbox=[...careerOutbox,row];
+    }catch{return fail('invalid');}
+  }
+  const data={version:FORMAT,state:next,archive,retained:prev.retained??[],promoted:prev.promoted,branches,careerOutbox}, result=write(r.store,data,r.volatile,r.base,
     r.main?.code==='unavailable'?true:r.prefer);
   if(result.ok || r.volatile || options.storage!==undefined || !r.tab)return result;
   // Do not shadow corrupt contents or silently discard any previous tab-only finals.
@@ -196,6 +229,29 @@ async function withLock(fn){
   catch{return fail('unavailable');}
 }
 export function saveChampionshipLocked(state,options={}) {return withLock(()=>saveChampionship(state,options));}
+// Recover after close between two localStorage writes. Apply receipts durably first,
+// then acknowledge the exact envelope under the championship lock. If cleanup fails,
+// the authoritative receipt ID makes the next drain idempotent. Never drain a tab fork
+// until the existing explicit save promotion is confirmed by the user.
+export function flushCareerReceipts({storage,careerStorage}={}){
+  return withLock(async()=>{
+    const store=storage===undefined?browserStorage():storage;
+    const saved=contents(store);
+    if(!saved.ok)return {ok:false,code:saved.code,error:saved.error};
+    const receipts=saved.data.careerOutbox;
+    if(!receipts.length)return {ok:true,pending:0};
+    const applied=await mergeCareerReceipts(receipts,{storage:careerStorage});
+    if(!applied.ok)return {...applied,pending:receipts.length};
+    let pending=receipts.length;
+    try{
+      if(store.getItem(CHAMPIONSHIP_KEY)===saved.raw){
+        const next=JSON.parse(saved.raw);delete next.careerOutbox;
+        store.setItem(CHAMPIONSHIP_KEY,JSON.stringify(next));pending=0;
+      }
+    }catch{} // Applied data remains authoritative; later cleanup replays identical IDs.
+    return {...applied,pending};
+  });
+}
 export function createChampionshipMemoryStorage(){
   let raw=null;
   return {getItem:key=>key===CHAMPIONSHIP_KEY?raw:null,setItem:(key,v)=>{if(key===CHAMPIONSHIP_KEY)raw=String(v);}};

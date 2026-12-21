@@ -1,9 +1,11 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
-import { upcomingChampionshipRace, recordChampionshipResult } from '../sim/championship.js';
-import { readChampionship, saveChampionshipLocked, exportChampionshipCode } from './championship-storage.js?v=3';
+import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
+import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=career1';
 import { getRaceResult } from '../sim/race-results.js';
+import { CAREER_RECORD_VERSION, careerEvent, careerRoundView } from '../sim/career.js';
+import { CAREER_INITIAL_EPOCH, readCareer } from './career-storage.js';
 
-export const CHAMPIONSHIP_RACE_VERSION = 3;
+export const CHAMPIONSHIP_RACE_VERSION = 4;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
 const allowed = new Set([...routeFields, 'cam','branch']);
@@ -64,24 +66,81 @@ export function qualifyingChampionshipRuntime(admission, profile) {
     race.cars.filter(car=>!car.isPlayer&&car.driver.type==='ai').length===7;
 }
 
+// Observe existing official classification, not DOM, last-rendered timers, or player slot.
+// Unique fastest is awarded only with eight trustworthy official lap measurements.
+function measuredCareerEvent(race,state,round,cooked,result){
+  const mine=result.entries.find(row=>row.carId==='car-0');
+  const bests=result.entries.map(e=>e.bestLap);
+  const fastestLap=bests.every(v=>Number.isFinite(v)&&v>0)
+    ? bests.filter(t=>Math.abs(t-Math.min(...bests))<1e-7).length===1 && Math.abs(mine.bestLap-Math.min(...bests))<1e-7
+    : null;
+  let final=null;
+  if(round.round===10){
+    const position=championshipStandings(cooked).find(e=>e.carId==='car-0');
+    final={rank:position.rank,points:position.points,wins:position.wins,podiums:position.podiums,
+      rounds:cooked.results.map(r=>({trackId:r.trackId,rank:r.result.entries.find(e=>e.carId==='car-0').rank}))};
+  }
+  return careerEvent({runId:state.id,round:round.round,trackId:round.trackId,difficulty:round.difficulty,
+    rank:mine.rank,points:mine.points,elapsedMs:Math.round(mine.elapsedTime*1000),
+    bestLapMs:mine.bestLap===null?null:Math.round(mine.bestLap*1000),fastestLap,
+    augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,
+    overtakes:Array.isArray(race.overtakes?.log)?race.overtakes.log.filter(e=>e.passerId==='car-0').length:null,
+    final});
+}
+
 // Accept only the classification made by this particular admitted race. No DOM rank, player-only
 // finish, partial/limited settling, or forged score sheet is a season event.
 export function championshipFinisher(admission, profile) {
   if (!qualifyingChampionshipRuntime(admission,profile)) throw new Error('정규 시즌 경기 구성 확인 실패');
   const {race}=profile, {state,round,storage,branchId}=admission;
-  let pending=null, committed=null, inFlight=null;
+  const careerEnabled=profile.careerEnabled===true||profile.careerStorage!==undefined;
+  const careerStorage=profile.careerStorage;
+  // If the driver resets career in another tab, a previous race cannot earn XP
+  // in the new career generation. An initially denied read can be retried at finish.
+  const openedEpoch=careerEnabled?readCareer(careerStorage).data?.epoch:null;
+  let pending=null, committed=null, inFlight=null, careerReceipt=null, authentic=null;
   async function persist(result) {
     if (!pending) {
       if (!result || result!==getRaceResult(race) || !race.cars.every(c=>c.finished && c.session.lap===10 &&
           c.session.lapTimes.length===10) || !result.entries.every(e=>Array.isArray(e.augments)&&e.augments.length===4))
         return {ok:false,retry:false,message:'공식 8대 완주·증강 기록이 완전하지 않아 점수를 부여하지 않았습니다.'};
-      try { pending=recordChampionshipResult(state,{round:round.round,trackId:round.trackId,result}); }
+      try { pending=recordChampionshipResult(state,{round:round.round,trackId:round.trackId,result});authentic=result; }
       catch { return {ok:false,retry:false,message:'공식 경기 기록을 검증하지 못해 점수를 부여하지 않았습니다.'}; }
     }
+    if(result!==authentic)return {ok:false,retry:false,message:'이 경기의 확정 원본과 다른 결과는 저장하지 않습니다.'};
+    if(careerEnabled&&!careerReceipt){
+      // A failed career read must not stop an existing official season. Without
+      // a known generation, retain a provisional initial-generation receipt:
+      // it may follow a normal permission recovery, but cannot resurrect a reset.
+      const epoch=openedEpoch??readCareer(careerStorage).data?.epoch??CAREER_INITIAL_EPOCH;
+      try {careerReceipt={epoch,event:measuredCareerEvent(race,state,round,pending,result)};}
+      catch {return {ok:false,retry:false,message:'정규 커리어 기록을 검증하지 못했습니다. 기존 시즌을 변경하지 않았습니다.'};}
+    }
     let saved;
-    try { saved=await saveChampionshipLocked(pending,{storage,expectedState:state,...(branchId?{expectedBranchId:branchId}:{})}); } catch { saved={ok:false}; }
+    try { saved=await saveChampionshipLocked(pending,{storage,expectedState:state,...(branchId?{expectedBranchId:branchId}:{}),
+      ...(careerReceipt?{careerReceipt}:{})}); } catch { saved={ok:false}; }
     if (saved.ok) {
-      committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),message:saved.volatile?'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.':'시즌에 경기 결과를 반영했습니다.'};
+      let career=null, careerPending=false, careerConflict=false;
+      if(careerReceipt){
+        if(saved.volatile)careerPending=true;
+        else {
+          // Award only after the official write exists. A failure is a recoverable
+          // ledger update; the durable outbox survives a hard refresh or quit.
+          try{
+            const applied=await flushCareerReceipts({storage,careerStorage});
+            const c=applied.ok?readCareer(careerStorage):applied;
+            if(c.ok){
+              const known=careerRoundView(c.data.events,state.id,round.round);
+              if(c.data.epoch===careerReceipt.epoch && known && JSON.stringify(known.event)===JSON.stringify(careerReceipt.event))career=known;
+              else careerConflict=true;
+            } else careerPending=true;
+          }catch{careerPending=true;}
+        }
+      }
+      committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
+        ...(career?{career}:{}),...(careerPending?{careerPending:true}:{}),
+        message:saved.volatile?(careerReceipt?'경기 결과가 이 탭에만 있습니다. 기기에 영구 저장한 뒤 커리어에 반영됩니다.':'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.'):
+          careerPending?'시즌에 결과를 반영했습니다. 커리어는 메인 메뉴에서 다시 저장을 시도합니다.':careerConflict?'시즌은 저장했습니다. 이미 확정된 커리어 기록이나 초기화한 커리어에 이 경기의 XP를 더하지 않았습니다.':'시즌에 경기 결과를 반영했습니다.'};
       return committed;
     }
     const latest=readChampionship(storage);
