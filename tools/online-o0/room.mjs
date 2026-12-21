@@ -34,7 +34,7 @@ export class O0Room {
     this.o1=mode==='o1';
     this.diagnostic=diagnostic===true; this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.phase='LOBBY'; this.seq=0;
-    this.seats=[]; this.deadline=null; this.result=null; this.terminalAt=null;
+    this.seats=[]; this.deadline=null; this.result=null; this.finalSnapshot=null; this.terminalAt=null;
     this.decisions=new Map(); this.receipts=[]; this.counters={snapshots:0,steps:0,results:0};
     const launch=ag07LaunchPlan(new URLSearchParams({launchSeed:String(seed)}),null);
     const race=this.race=createRace(circuit,{seed,lights:launch.lights});
@@ -221,6 +221,7 @@ export class O0Room {
     else this.sendSelectionState(s);
   }
   snapshot(){
+    if(this.finalSnapshot)return this.finalSnapshot;
     const rows=raceStandings(this.race);
     return {type:'snapshot',tick:this.race.tick,phase:this.phase,seq:this.seq,lights:lightsAt(this.race).lit,
       go:lightsAt(this.race).phase==='go',serverNow:rounded(this.now()),deadline:this.deadline,
@@ -258,7 +259,14 @@ export class O0Room {
       const full=getRaceResult(this.race);
       const entries=full?.entries??raceStandings(this.race).map(r=>({carId:r.id,rank:r.position,finishTime:r.finishTime}));
       this.result={type:'result',resultId:this.runId+':1',entries,pointsTotal:full?.pointsTotal??null,tick:this.race.tick};
+      // The finish can fall between scheduled 20 Hz frames. Freeze the exact
+      // final frame for reconnects and send it before the result, even on a
+      // scheduled tick. Return so the periodic path cannot send it twice.
+      this.finalSnapshot=this.snapshot();
+      this.counters.snapshots++;
+      this.broadcast(this.finalSnapshot);
       this.counters.results++;this.broadcast(this.result);
+      return;
     }
     if(this.race.tick%3===0){this.counters.snapshots++;this.broadcast(this.snapshot());}
   }
