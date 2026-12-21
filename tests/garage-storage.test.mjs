@@ -4,9 +4,9 @@ import {GARAGE_LIVERIES} from '../js/sim/garage-liveries.js';
 import {CHAMPIONSHIP_SCHEDULE,createChampionship} from '../js/sim/championship.js';
 import {careerView} from '../js/sim/career.js';
 import {readGarage,equipGarageLivery} from '../js/ui/garage-storage.js';
-import {CAREER_KEY,readCareer,mergeCareerReceipts,acknowledgeCareerAwards,exportCareerCode,previewCareerImport,commitCareerImport,resetCareer} from '../js/ui/career-storage.js?v=garage3';
-import {saveChampionship,readChampionship} from '../js/ui/championship-storage.js?v=garage3';
-import {openChampionshipCheckpoint} from '../js/ui/championship-checkpoint.js?v=garage3';
+import {CAREER_KEY,readCareer,mergeCareerReceipts,acknowledgeCareerAwards,exportCareerCode,previewCareerImport,commitCareerImport,resetCareer} from '../js/ui/career-storage.js?v=helmet4';
+import {saveChampionship,readChampionship} from '../js/ui/championship-storage.js?v=helmet4';
+import {openChampionshipCheckpoint} from '../js/ui/championship-checkpoint.js?v=helmet4';
 
 function memory(){
  const map=new Map();
@@ -50,13 +50,13 @@ test('verified career progress unlocks 12 without changing XP; one claim, no aut
  assert.equal(readGarage({storage:s}).equipped,'original');
 });
 
-test('v2 retro-claims, v3 backup, stale tabs, reset, and safe corrupt cosmetic fallback',async()=>{
+test('v2 retro-claims, current backup, stale tabs, reset, and safe corrupt cosmetic fallback',async()=>{
  const s=memory(),f=memory();
  const old={version:2,epoch:'initial-v1',nickname:'승모',events:[e().event],
   achievements:{earned:['a08'],seen:['a08'],retro:[],recent:['a08'],title:'rookie',badges:['a08']}};
  s.setItem(CAREER_KEY,JSON.stringify(old));
  assert.ok(ids(s).includes('ghost'));assert.equal(readGarage({storage:s}).nickname,'승모');
- const worn=await equip(s,'ghost');assert.ok(worn.ok);assert.equal(JSON.parse(worn.raw).version,3);
+ const worn=await equip(s,'ghost');assert.ok(worn.ok);assert.equal(JSON.parse(worn.raw).version,4);
  const prior=readCareer(s).data;assert.deepEqual(prior.achievements.badges,['a08']);
  const code=exportCareerCode(s);
  const preview=previewCareerImport(code,{storage:f});assert.ok(preview.ok);

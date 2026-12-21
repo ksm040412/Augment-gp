@@ -101,7 +101,7 @@ try{
       // A real pagehide cleanup occurs during navigation; capture before the document disappears.
       for(let i=0;i<3;i++){
         await p.evaluate(async()=>{
-          const {garageSceneResources}=await import('./js/render/3d/ag07-garage-scene.js?v=garage3');
+          const {garageSceneResources}=await import('./js/render/3d/ag07-garage-scene.js?v=helmet4');
           if(garageSceneResources().scenes!==1)throw Error('wrong live scene registry');
           window.addEventListener('pagehide',()=>sessionStorage.setItem('agp.qa.garage-disposed',JSON.stringify({view:window.garageMetrics(),resources:garageSceneResources()})),{once:true});
         });

@@ -121,7 +121,7 @@ try {
  assert.deepEqual(await saved(sp),opening);await sp.close();console.log('PASS home, calendar, standings, keyboard/touch, intro refresh, single selector');
  let resetEpoch=null;
  if(caseReset)resetEpoch=await page.evaluate(async()=>{
-  const api=await import('./js/ui/career-storage.js?v=garage3');
+  const api=await import('./js/ui/career-storage.js?v=helmet4');
   const x=await api.resetCareer({expectedRaw:api.readCareer().raw,confirmed:true,confirmText:'커리어 초기화'});
   if(!x.ok)throw Error(x.error);
   return x.data.epoch;
@@ -152,7 +152,7 @@ try {
   assert.equal(result.state.results[0].result.entries.reduce((sum,e)=>sum+e.points,0),39);
   await waitText(page,'커리어 화면에서 XP 저장을 다시 시도');
   const recovered=await page.evaluate(async(k)=>{
-   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=garage3');
+   const {flushCareerReceipts}=await import('./js/ui/championship-storage.js?v=helmet4');
    window.__denyCareer=false;
    const initial=JSON.parse(localStorage.getItem(k)).events.length;
    const first=await flushCareerReceipts(),again=await flushCareerReceipts();
@@ -206,8 +206,18 @@ try {
   if(dir){await liveryNotice.scrollIntoViewIfNeeded();await shot(page,'race-livery-unlock-844');
     await resultDialog.locator('[data-career-reward]').scrollIntoViewIfNeeded();}
  }
+ const newHelmets=confirmed.helmets.seen.filter(id=>!settlement.helmets.seen.includes(id));
+ const helmetNotice=resultDialog.locator('[data-career-helmets-new]');
+ if(driverEvent.fastestLap)assert.ok(newHelmets.includes('inferno'));
+ if(newHelmets.length){
+  await helmetNotice.waitFor();
+  assert.equal(Number(await helmetNotice.getAttribute('data-career-helmets-new')),newHelmets.length);
+  assert.equal(confirmed.helmets.equipped,'helmet-original','rewards must not auto-equip');
+  if(dir){await helmetNotice.scrollIntoViewIfNeeded();await shot(page,'race-helmet-unlock-844');}
+ }
+ console.log('PASS actual official cosmetic summary and one-time helmet acknowledgement',newHelmets.join(','));
  assert.deepEqual({...confirmed,achievements:{...earnedState,seen:settlement.achievements.seen},
-  garage:{...confirmed.garage,seen:settlement.garage.seen}},settlement,
+  garage:{...confirmed.garage,seen:settlement.garage.seen},helmets:{...confirmed.helmets,seen:settlement.helmets.seen}},settlement,
   'acknowledging notices changes only seen IDs, not XP inputs or official records');
  const xp=v=>careerView(v.events,v.nickname).progress.totalXp;
  assert.equal(xp(confirmed),xp(settlement));
