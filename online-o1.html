@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1924"><meta name="referrer" content="no-referrer">
+<title>O1 온라인 주행 시험 · Augment GP</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="./css/online-o1.css">
+</head>
+<body>
+<main id="o1-stage" data-phase="LOBBY" aria-label="하버 링 온라인 주행 시험">
+<canvas id="o1-canvas" aria-label="AG07 하버 링 실제 3D 경기"></canvas>
+<header class="strip"><b>AG<span>07</span> <small>ONLINE / O1</small></b><span id="o1-online-state" role="status">서버 연결 대기</span><nav><button id="o1-camera" type="button">콕핏</button><button id="o1-sound" type="button" aria-pressed="true">소리</button><button id="o1-rear-toggle" type="button" aria-pressed="true">후방</button></nav></header>
+<div class="race-ui">
+  <div id="o1-map"><svg role="img" aria-label="하버 링 · 화살표는 내 차, 원은 상대 차"></svg></div>
+  <div class="instruments"><small>HARBOR RING</small><strong id="o1-status-lap">LAP — / 10</strong><span id="o1-pos">POS — / 2</span><span id="o1-rival-input" aria-label="상대 운전자 입력">상대 · 대기</span></div>
+  <div id="o1-rear" aria-label="후방 카메라"></div>
+  <div class="signal"><div id="o1-lights" aria-label="출발 신호" hidden><i></i><i></i><i></i><i></i><i></i></div><b id="o1-message"></b></div>
+  <div class="speed-unit"><b id="o1-speed">0</b><small>km/h</small></div>
+  <div id="o1-controls">
+    <div class="steering"><button type="button" data-control="left" aria-label="왼쪽 조향">◀</button><button type="button" data-control="right" aria-label="오른쪽 조향">▶</button></div>
+    <div class="pedals"><button type="button" data-control="brake" aria-label="브레이크"><span>브레이크</span></button><button type="button" data-control="throttle" aria-label="가속"><span>가속</span></button></div>
+  </div>
+</div>
+</main>
+<section id="o1-lobby" aria-label="온라인 시험 대기실"><h1>온라인 주행 시험</h1><p>대기실을 여는 중입니다.</p></section>
+<noscript>온라인 시험에는 JavaScript와 WebGL 2가 필요합니다.</noscript>
+<script type="module" src="./js/online/o1-client.js"></script>
+</body></html>

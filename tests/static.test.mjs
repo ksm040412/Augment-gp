@@ -13,8 +13,9 @@ function walk(dir) {
 }
 // vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
 // 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
-const shipped = ['index.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const shipped = ['index.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', 'online-o1.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+const o1Only=f=>f==='online-o1.html'||f==='css/online-o1.css'||f.startsWith('js/online/');
 
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
@@ -23,6 +24,7 @@ test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () =>
     if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector|ag07-damage-hud|championship|career-page|garage)\.js$/.test(f)) {
       source = source.replace(/const (?:SVG|NS)\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '');
     }
+    if (f === 'js/online/o1-view.js') source = source.replace("createElementNS('http://www.w3.org/2000/svg',", "createElementNS('svg-namespace',");
     if (f === 'css/ag06-hud.css' || f === 'css/ag07-race.css') {
       // The only CSS exception is an xmlns inside a locally embedded SVG.
       source = source.replace(/url\("data:image\/svg\+xml,[^"]+"\)/g,
@@ -74,6 +76,7 @@ const artFetch = {
 
 test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어 키만, fetch 는 저장소 안의 상대 경로만', () => {
   for (const f of shipped) {
+    if(o1Only(f))continue;
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|indexedDB/, f);
     if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
@@ -128,6 +131,20 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
       } else assert.match(m[1], /^['"]\.\/data\/[\w.-]+\.json['"]$/, `${f}: ${m[1]}`);
     }
     assert.doesNotMatch(s, /\bDRS\b|['"]Space['"]\s*:/, f);
+  }
+});
+
+test('O1 네트워크는 별도 진단 페이지에 격리되고 공식 저장소를 읽거나 쓰지 않는다',()=>{
+  assert.match(read('online-o1.html'), /src="\.\/js\/online\/o1-client\.js"/);
+  for(const f of shipped){
+    const s=read(f);
+    if(o1Only(f)){
+      assert.doesNotMatch(s,/localStorage|sessionStorage|indexedDB|XMLHttpRequest|navigator\.sendBeacon/,f);
+      if(!/^js\/online\/o1-session\.js$/.test(f))
+        assert.doesNotMatch(s,/new\s+WebSocket\s*\(/,f);
+    }else{
+      assert.doesNotMatch(s,/online-o1\.html|from\s+['"][^'"]*\/online\//,f);
+    }
   }
 });
 

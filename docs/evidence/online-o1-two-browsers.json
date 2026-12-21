@@ -1,0 +1,12 @@
+{
+  "method": "Two independent loopback Chromium processes; native keyboard (844x390) and trusted CDP multitouch (667x320); AG07 software rendering; no external WAN or physical device",
+  "heldDownlinkMessages": 1,
+  "predictedBeforeAuthorityM": 0.008,
+  "guestBrakeLongitudinalMps": [
+    0,
+    -0.333
+  ],
+  "sameTick": 1887,
+  "hostAdvanceM": 929.61,
+  "guestAdvanceM": 136.54
+}

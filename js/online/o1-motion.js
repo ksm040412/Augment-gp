@@ -1,0 +1,172 @@
+// O1 only. Clients predict a visual car, never standings, contact impulses, damage or awards.
+// All times passed to this API are monotonic milliseconds; network time has its own origin.
+import {DT,DEFAULT_CAR} from '../sim/params.js';
+import {moveSession} from '../sim/session.js';
+
+const MS=DT*1000, MAX_REPLAY=15, MAX_COAST=75;
+const STOP=Object.freeze({steer:0,throttle:0,brake:0});
+const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const validRow=c=>typeof c?.id==='string'&&[c.x,c.y,c.heading,c.vx,c.vy].every(Number.isFinite);
+const controls=m=>({steer:clamp(Number(m?.steer)||0,-1,1),throttle:clamp(Number(m?.throttle)||0,0,1),brake:clamp(Number(m?.brake)||0,0,1)});
+const sorted=a=>[...a].sort((a,b)=>a-b);
+const quantile=(a,q)=>a.length?a[Math.ceil(q*a.length)-1]:null;
+const mean=a=>a.length?a.reduce((sum,v)=>sum+v,0)/a.length:null;
+const push=(a,v,cap)=>{if(a.length===cap)a.shift();a.push(v);};
+const running=s=>s?.phase==='RACING'&&s.go===true;
+const copyPose=c=>({...c,input:c.input??STOP});
+const modeKey=s=>s.phase+'/'+s.seq+'/'+Boolean(s.go);
+const cleanOffset=()=>({x:0,y:0,h:0,at:0});
+
+// Use the SAME fixed-step car and wall code as an authoritative session; take the track
+// projection from that routine. No settleSession: lap, recovery and collisions are authoritative.
+function predict(anchor,steps,pending,anchorLocal,track){
+  const row=anchor.self,car=copyPose(row);
+  if(!running(anchor)||row.done||!steps)return car;
+  const session={track,car,tick:anchor.tick,s:0,index:row.idx??-1,surface:row.surface??'asphalt',
+    wallContact:Infinity,lastSeq:row.ack??0};
+  const params=anchor.params;
+  let held=controls(row.input),launched=Boolean(row.launched),down=held.throttle>0||row.awaitRelease,i=0;
+  for(let n=1;n<=steps;n++){
+    let press=false;
+    while(i<pending.length && pending[i].at<=anchorLocal+n*MS+1e-6){
+      const input=pending[i++];
+      if(!launched&&input.go&&!down&&input.throttle>0&&input.brake===0)press=true;
+      held=input;down=held.throttle>0;
+    }
+    if(press&&!held.brake)launched=true;
+    const applied=launched?held:{steer:held.steer,throttle:0,brake:0};
+    // A sampled tap can begin and finish in the same tick; launch still gets one throttle tick.
+    const frame={...applied,kind:'set',throttle:press&&launched&&!held.throttle?1:applied.throttle};
+    moveSession(session,frame,params);
+    const p=session.pending.p;
+    session.index=p.index;session.s=p.s;session.surface=Math.abs(p.lateral)<=p.halfWidth?'asphalt':'grass';
+  }
+  car.speed=Math.hypot(car.vx,car.vy);car.input=held;car.launched=launched;
+  return car;
+}
+
+function remotePose(a,b,t){
+  if(!b||b.recoveries!==a.recoveries)return copyPose(a);
+  const lerp=(p,q)=>p+(q-p)*t;
+  return {...a,x:lerp(a.x,b.x),y:lerp(a.y,b.y),heading:a.heading+angle(a.heading,b.heading)*t,
+    vx:lerp(a.vx,b.vx),vy:lerp(a.vy,b.vy),speed:lerp(a.speed,b.speed),steer:lerp(a.steer,b.steer)};
+}
+
+export function createO1Motion({track,selfId,now=()=>performance.now()}){
+  if(!track||typeof selfId!=='string')throw new TypeError('track and selfId required');
+  let anchor=null,blocked=null,lastSeq=-1,offset=cleanOffset(),history=[],pending=[],trace=new Map();
+  let clockSamples=[],rtts=[],arrivalNoise=0,cursor=-Infinity,starved=false,underruns=0,resets=0;
+  let errors=[],maxCorrection=0,totalCorrections=0,frames=[],lastFrame=null,overflow=0,sameTickSamples=0;
+  let firstInput=null,responseMs=null;
+  const clock=()=>clockSamples.length?clockSamples.reduce((a,b)=>a.rtt<b.rtt?a:b).offset:null;
+  function anchorTime(s){return s.serverNow-(clock()??(s.serverNow-s.arrival));}
+  function projectAt(s,t){
+    if(!s)return null;
+    const time=anchorTime(s);
+    const steps=clamp(Math.floor((t-time)/MS+1e-6),0,MAX_REPLAY);
+    return {pose:predict(s,steps,pending,time,track),tick:s.tick+(running(s)?steps:0)};
+  }
+  function offsetPose(p,t){
+    const f=Math.exp(-Math.max(0,t-offset.at)/65);
+    return {...p,x:p.x+offset.x*f,y:p.y+offset.y*f,heading:p.heading+offset.h*f};
+  }
+  function clearMotion(){
+    pending=[];history=[];trace.clear();offset=cleanOffset();starved=false;cursor=-Infinity;arrivalNoise=0;
+    firstInput=null;
+  }
+  function snapshot(m,t=now()){
+    if(!Number.isFinite(t)||!Number.isFinite(m?.serverNow)||!Number.isSafeInteger(m.tick)||!Array.isArray(m.cars)||
+      !m.cars.every(validRow))return false;
+    const self=m.cars.find(c=>c.id===selfId);if(!self)return false;
+    if(anchor&&(m.tick<anchor.tick||m.serverNow<anchor.serverNow))return false;
+    const next={...m,arrival:t,self,params:self.params?{...DEFAULT_CAR,...self.params}:DEFAULT_CAR};
+    // A late RACING sample cannot undo an explicitly observed freeze.
+    if(blocked&&blocked!==m.phase)return false;
+    const changed=!anchor||anchor.phase!==m.phase||anchor.seq!==m.seq||blocked!==null;
+    const old=anchor,oldProjected=!changed&&running(anchor)&&running(next)?projectAt(anchor,t):null;
+    let prior=oldProjected?offsetPose(oldProjected.pose,t):null;
+    const tickRef=trace.get(m.tick);
+    if(!changed&&running(next)&&tickRef){
+      push(errors,dist(tickRef,self),4096);sameTickSamples++;
+    }
+    if(changed)clearMotion();
+    if(old && modeKey(old)!==modeKey(next))history=[];
+    anchor=next;blocked=null;
+    if(!running(next)||changed){offset=cleanOffset();prior=null;}
+    pending=pending.filter(e=>e.seq>(self.ack??-1));
+    if(prior){
+      const corrected=projectAt(anchor,t).pose, correction=dist(oldProjected.pose,corrected);
+      maxCorrection=Math.max(maxCorrection,correction);totalCorrections++;
+      if(old.self.recoveries!==self.recoveries||correction>5||Math.abs(angle(corrected.heading,prior.heading))>0.65){
+        offset=cleanOffset();resets++;trace.clear();
+      }else offset={x:prior.x-corrected.x,y:prior.y-corrected.y,h:angle(corrected.heading,prior.heading),at:t};
+    }
+    if(!changed && old && t>=old.arrival){
+      const variation=Math.abs((t-old.arrival)-(m.serverNow-old.serverNow));
+      arrivalNoise+=0.15*(Math.min(variation,150)-arrivalNoise);
+    }
+    push(history,next,32);
+    lastSeq=Math.max(lastSeq,self.ack??-1);
+    for(const k of trace.keys())if(k<=m.tick)trace.delete(k);
+    return true;
+  }
+  function input(cmd,t=now()){
+    if(!anchor||blocked||anchor.phase!=='RACING'||!Number.isSafeInteger(cmd?.seq)||cmd.seq<=lastSeq||!Number.isFinite(t))return false;
+    lastSeq=cmd.seq;
+    if(pending.length>=128){pending.shift();overflow++;}
+    const c=controls(cmd);
+    pending.push({...c,seq:cmd.seq,at:t,go:anchor.go===true});
+    if(c.throttle>0&&anchor.go&&!firstInput&&responseMs===null)firstInput={t,x:anchor.self.x,y:anchor.self.y};
+    return true;
+  }
+  function pong(sent,received,serverNow){
+    if(![sent,received,serverNow].every(Number.isFinite)||received<sent||received-sent>5000)return false;
+    const rtt=received-sent;
+    push(clockSamples,{rtt,offset:serverNow-(sent+received)/2},16);push(rtts,rtt,256);
+    return true;
+  }
+  function frame(t=now()){
+    if(lastFrame!==null&&t>lastFrame)push(frames,t-lastFrame,256);
+    lastFrame=t;
+    if(!anchor)return {self:null,others:[],phase:blocked??'LOBBY',tick:0};
+    const dynamic=running(anchor)&&!blocked;
+    const pred=dynamic?projectAt(anchor,t):{pose:copyPose(anchor.self),tick:anchor.tick};
+    if(dynamic&&!trace.has(pred.tick)){trace.set(pred.tick,pred.pose);if(trace.size>64)trace.delete(trace.keys().next().value);}
+    const self=dynamic?offsetPose(pred.pose,t):pred.pose;
+    if(firstInput&&t>=firstInput.t&&dist(firstInput,self)>0.0001){responseMs=t-firstInput.t;firstInput=null;}
+    let others;
+    if(!dynamic||!history.length)others=anchor.cars.filter(c=>c.id!==selfId).map(copyPose);
+    else{
+      const localToServer=clock()??(anchor.serverNow-anchor.arrival);
+      const oneWay=clockSamples.length?Math.min(...clockSamples.map(s=>s.rtt))/2:0;
+      const delay=oneWay+60+Math.min(75,2*arrivalNoise);
+      cursor=Math.max(cursor,t+localToServer-delay); // never reverse presentation time after a jitter spike
+      let a=history[0],b=null;
+      for(const s of history){if(s.serverNow<=cursor)a=s;else{b=s;break;}}
+      const dt=Math.max(0,cursor-a.serverNow);
+      const drought=!b&&dt>MAX_COAST;
+      if(drought&&!starved)underruns++;
+      starved=drought;
+      others=a.cars.filter(c=>c.id!==selfId).map(c=>{
+        if(b)return remotePose(c,b.cars.find(x=>x.id===c.id),clamp(dt/Math.max(1,b.serverNow-a.serverNow),0,1));
+        const secs=c.done?0:Math.min(dt,MAX_COAST)/1000;
+        return {...c,x:c.x+c.vx*secs,y:c.y+c.vy*secs};
+      });
+    }
+    return {self,others,phase:blocked??anchor.phase,tick:pred.tick};
+  }
+  function freeze(phase){blocked=phase??'PAUSED';clearMotion();}
+  function reset(){
+    anchor=null;blocked=null;lastSeq=-1;clearMotion();clockSamples=[];rtts=[];errors=[];frames=[];
+    lastFrame=null;responseMs=null;maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
+  }
+  function metrics(){
+    const er=sorted(errors),rs=sorted(rtts),f=mean(frames);
+    return {errorMeanM:mean(er),errorP95M:quantile(er,0.95),errorSamples:sameTickSamples,maxCorrectionM:maxCorrection,
+      corrections:totalCorrections,interpolationStops:underruns,hardResets:resets,meanRttMs:mean(rs),p95RttMs:quantile(rs,0.95),
+      fps:f?1000/f:null,firstThrottleFrameMs:responseMs,pending:pending.length,droppedInputs:overflow};
+  }
+  return {snapshot,input,pong,frame,freeze,reset,metrics};
+}

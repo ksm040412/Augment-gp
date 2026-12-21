@@ -1,0 +1,57 @@
+{
+  "method": "Two Chromium 158 processes with stock graphics and rear ON; keyboard and trusted multitouch; loopback WS; not physical devices",
+  "heldDownlinkMessages": 1,
+  "predictedBeforeAuthorityM": 0.008,
+  "guestServiceBrake": {
+    "seq": 2,
+    "preTick": 1311,
+    "ackTick": 1314,
+    "afterTick": 1317,
+    "preMps": 28.706,
+    "ackMps": 27.682,
+    "afterMps": 26.656
+  },
+  "guestReverse": {
+    "stopTick": 1398,
+    "reverseTick": 1434,
+    "reverseMps": -0.6
+  },
+  "sameTick": 2010,
+  "hostAdvanceM": 970.5,
+  "guestAdvanceM": 67.89,
+  "repeatWithInPageFrameObserver": {
+    "predictedBeforeAuthorityM": 0.0027,
+    "heldDownlinkMessages": 1,
+    "guestServiceBrake": {
+      "seq": 2,
+      "preTick": 1245,
+      "ackTick": 1248,
+      "afterTick": 1251,
+      "preMps": 35.908,
+      "ackMps": 35.355,
+      "afterMps": 34.33
+    },
+    "guestReverse": {
+      "stopTick": 1353,
+      "reverseTick": 1389,
+      "reverseMps": -0.533
+    },
+    "softwareRender": [
+      {
+        "frames": 40,
+        "ms": 31282,
+        "renderedHz": 1.28,
+        "receivedTickDelta": 1884
+      },
+      {
+        "frames": 41,
+        "ms": 31365,
+        "renderedHz": 1.31,
+        "receivedTickDelta": 1884
+      }
+    ],
+    "sameTick": 2250,
+    "hostAdvanceM": 859,
+    "guestAdvanceM": 191.4
+  }
+}

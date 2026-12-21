@@ -1,0 +1,62 @@
+// Loopback lab only. Adds delay to application messages, never reorders the
+// stream or labels the induced head-of-line stall as real TCP packet loss.
+import {createServer,request} from 'node:http';
+import {once} from 'node:events';
+import WebSocket,{WebSocketServer} from 'ws';
+
+export async function startO1OrderRelay(upstream,{rtt=0,jitter=0,stall=0}={}) {
+  const upstreamURL=new URL(upstream);
+  if(upstreamURL.protocol!=='ws:'||upstreamURL.hostname!=='127.0.0.1')throw Error('loopback only');
+  const targetHost=upstreamURL.host;
+  const server=createServer((req,res)=>{
+    const pass=request({host:'127.0.0.1',port:upstreamURL.port,path:req.url,method:req.method,headers:{...req.headers,host:targetHost}});
+    pass.on('response',r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});
+    pass.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});
+    res.on('close',()=>pass.destroy());req.pipe(pass);
+  });
+  const hub=new WebSocketServer({noServer:true,maxPayload:262144,perMessageDeflate:false});
+  const sessions=new Set();
+  const bytes={clientToServer:0,serverToClient:0};
+  function peer(browser){
+    const backend=new WebSocket(upstream,{origin:'http://'+targetHost,maxPayload:262144,perMessageDeflate:false});
+    function pipe(target,key){
+      const fifo=[]; let timer,seq=0,stalled=false;
+      const tick=()=>{
+        clearTimeout(timer);timer=null;
+        if(target.readyState!==WebSocket.OPEN||!fifo.length)return;
+        const now=performance.now();
+        while(fifo.length&&fifo[0].at<=now){
+          const {data,binary}=fifo.shift();bytes[key]+=data.length;target.send(data,{binary});
+        }
+        if(fifo.length)timer=setTimeout(tick,Math.max(1,fifo[0].at-performance.now()));
+      };
+      function put(data,binary){
+        if(fifo.length>=4096){browser.close(1013,'test relay queue full');return;}
+        let type; try{type=JSON.parse(data).type}catch{}
+        const canStall=key==='serverToClient'&&type==='snapshot'&&data.includes(Buffer.from('"go":true'));
+        const hold=canStall&&stall>0&&!stalled?(stalled=true,stall):0;
+        const perturb=jitter*((seq++%7)-3)/3;
+        const at=performance.now()+Math.max(0,rtt/2+perturb)+hold;
+        fifo.push({at:Math.max(at,fifo.at(-1)?.at??0),data,binary});tick();
+      }
+      target.on('open',tick);
+      return {put,clear(){clearTimeout(timer);fifo.length=0;}};
+    }
+    const down=pipe(browser,'serverToClient'),up=pipe(backend,'clientToServer');
+    function close(){
+      sessions.delete(close);up.clear();down.clear();
+      if(browser.readyState<WebSocket.CLOSING)browser.close();
+      if(backend.readyState<WebSocket.CLOSING)backend.close();
+    }
+    sessions.add(close);
+    for(const s of [browser,backend]){s.on('close',close);s.on('error',close);}
+    browser.on('message',up.put);backend.on('message',down.put);
+  }
+  server.on('upgrade',(req,socket,head)=>{
+    if(req.url!=='/'){socket.destroy();return;}
+    hub.handleUpgrade(req,socket,head,peer);
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  return {url:'http://127.0.0.1:'+server.address().port, bytes,
+    async close(){for(const finish of sessions)finish();await new Promise(resolve=>hub.close(resolve));server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}};
+}
