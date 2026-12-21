@@ -1,0 +1,190 @@
+// Real UI E2E: two separate Chromium processes, real loopback WebSockets, trusted keyboard and
+// multi-touch input. No scripted drivers, local simulation monkey patches, or authority writes.
+// A bounded in-order downlink hold is used once to prove prediction, not to estimate WAN quality.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {once} from 'node:events';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {createRequire} from 'node:module';
+import WebSocket,{WebSocketServer} from 'ws';
+import {startO0Server} from './server.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const capture=process.env.AGP_O1_CAPTURES,record=!!capture&&process.env.AGP_O1_SCREENCAST==='1';
+const state=page=>page.evaluate(()=>window.__agpO1?.snapshot());
+const until=async(pred,label,ms=20000)=>{
+  const end=performance.now()+ms;
+  while(performance.now()<end){const value=await pred();if(value)return value;await sleep(20);}
+  throw Error('Timed out: '+label);
+};
+const car=(msg,id)=>msg?.cars?.find(c=>c.id===id);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+async function gatedProxy(upstream){
+  const fixed=new URL(upstream);assert.equal(fixed.protocol,'ws:');assert.equal(fixed.hostname,'127.0.0.1');
+  const httpOrigin=upstream.replace('ws:','http:');
+  const h=http.createServer((req,res)=>{
+    const f=http.get({host:'127.0.0.1',port:fixed.port,path:req.url},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});
+    f.on('error',()=>res.writeHead(502).end());
+  });
+  const w=new WebSocketServer({server:h});const connections=new Set();
+  let holding=false,armed=false,queued=[];
+  function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:false});}
+  w.on('connection',back=>{
+    const front=new WebSocket(upstream,{origin:new URL(httpOrigin).origin});
+    connections.add(back);connections.add(front);const pending=[];
+    back.on('message',data=>{
+      if(armed){const m=JSON.parse(data);if(m.type==='input'&&m.throttle>0){holding=true;armed=false;}}
+      if(front.readyState===WebSocket.CONNECTING)pending.push(data);else deliver(front,data);
+    });
+    front.on('open',()=>{for(const data of pending)deliver(front,data)});
+    front.on('message',data=>{
+      if(holding){if(queued.length>=160)throw Error('test downlink hold exceeded safety bound');queued.push([back,data]);}
+      else deliver(back,data);
+    });
+    back.on('error',()=>front.terminate());front.on('error',()=>back.terminate());
+    back.on('close',()=>{connections.delete(back);if(front.readyState<=1)front.close()});
+    front.on('close',()=>{connections.delete(front);if(back.readyState<=1)back.close()});
+  });
+  h.listen(0,'127.0.0.1');await once(h,'listening');
+  return {url:'http://127.0.0.1:'+h.address().port,arm(){armed=true},
+    release(){holding=false;armed=false;const n=queued.length;for(const [s,d] of queued)deliver(s,d);queued=[];return n;},
+    drop(){for(const p of connections)p.terminate();},
+    async close(){for(const p of connections)p.terminate();await new Promise(r=>w.close(r));h.closeAllConnections();await new Promise(r=>h.close(r));}};
+}
+async function recordFrames(cdp,where){
+  await mkdir(where,{recursive:true});let enabled=false;const frames=[],writes=[];
+  cdp.on('Page.screencastFrame',async m=>{
+    const stamp=performance.now();await cdp.send('Page.screencastFrameAck',{sessionId:m.sessionId}).catch(()=>{});
+    if(!enabled||frames.length>300||stamp-(frames.at(-1)?.timeMs??-Infinity)<70)return;
+    const name=String(frames.length).padStart(4,'0')+'.jpg';
+    frames.push({timeMs:stamp,name});writes.push(writeFile(join(where,name),Buffer.from(m.data,'base64')));
+  });
+  return {async start(){enabled=true;await cdp.send('Page.startScreencast',{format:'jpeg',quality:72,maxWidth:960,maxHeight:540})},
+    async stop(){enabled=false;await cdp.send('Page.stopScreencast').catch(()=>{});await Promise.all(writes);await writeFile(join(where,'frames.json'),JSON.stringify(frames));return frames.length;}};
+}
+
+const server=await startO0Server({seed:73}),proxy=await gatedProxy(server.url),guestProxy=await gatedProxy(server.url),browsers=[],devices=[],errors=[],logs=[],marks={};
+const note=msg=>{logs.push(msg);console.log('O1 '+msg)};
+try{
+ for(const [i,viewport] of [{width:844,height:390},{width:667,height:320}].entries()){
+  const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});browsers.push(browser);
+  const ctx=await browser.newContext({viewport,hasTouch:i===1,deviceScaleFactor:1});
+  const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page),wire={snap:null,welcomes:[],rows:new Map(),switches:[]};
+  page.setDefaultTimeout(25000);page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)});
+  page.on('websocket',ws=>{
+    ws.on('framereceived',f=>{
+      const m=JSON.parse(f.payload);
+      if(m.type==='welcome')wire.welcomes.push({runId:m.runId,carId:m.carId,participantId:m.participantId});
+      if(m.type==='snapshot'){wire.snap=m;wire.rows.set(m.tick,m);if(wire.rows.size>750)wire.rows.delete(wire.rows.keys().next().value)}
+    });
+    ws.on('framesent',f=>{const m=JSON.parse(f.payload);if(m.type==='input'){wire.switches.push({seq:m.seq,steer:m.steer,throttle:m.throttle,brake:m.brake});if(wire.switches.length>2000)wire.switches.shift()}});
+  });
+  await page.addInitScript(()=>{window.__o1Trusted=[];for(const name of ['keydown','pointerdown'])addEventListener(name,e=>{
+    if(e.isTrusted)window.__o1Trusted.push({name,key:e.key,pointerType:e.pointerType,control:e.target?.closest?.('[data-control]')?.dataset.control});
+  },true)});
+  devices.push({page,ctx,cdp,wire,record:record?await recordFrames(cdp,join(capture,'device'+i)):null});
+ }
+ const [host,guest]=devices,[a,b]=devices.map(d=>d.page);
+ await Promise.all([a.goto(proxy.url+'/online-o1.html?check=1'),b.goto(guestProxy.url+'/online-o1.html?check=1')]);
+ await a.locator('#o1-create').click();
+ const code=await until(async()=>{const t=await a.locator('#o1-room-code').innerText();return /\b[0-9A-F]{8}\b/.exec(t)?.[0]},'create room');
+ await b.locator('#o1-code').fill(code);await b.locator('#o1-join').tap();
+ await until(()=>guest.wire.welcomes.length,'guest admitted');
+ const wa=host.wire.welcomes[0],wb=guest.wire.welcomes[0];assert.equal(wa.runId,wb.runId);assert.notEqual(wa.carId,wb.carId);assert.notEqual(wa.participantId,wb.participantId);
+ note('two independent seats admitted; ready and choose via real UI');
+ await Promise.all([a.locator('#o1-ready').click(),b.locator('#o1-ready').tap()]);
+ await Promise.all([a.locator('#o1-select button[data-slot="0"]').click(),b.locator('#o1-select button[data-slot="1"]').tap()]);
+ await until(()=>host.wire.snap?.go&&guest.wire.snap?.go,'real starting lights reached GO',35000);
+ const h0=car(host.wire.snap,wa.carId),g0=car(guest.wire.snap,wb.carId);
+ assert.equal(h0.speed,0);assert.equal(g0.speed,0);
+ assert.equal((await state(a)).owned.length,1);assert.equal((await state(b)).owned.length,1);
+ await until(async()=>!!(await state(a))?.frame?.self&&!!(await state(b))?.frame?.self,'actual render loop initialized',45000);
+ for(const p of [a,b])assert.equal(await p.locator('#o1-stage').getAttribute('data-rendered'),'ag07');
+ note('GO observed on both; live AG07 stages rendered');
+ // Buffer only host downlink, never its inputs. The car must move in the displayed
+ // predicted frame while its last authoritative pose is still exactly the grid pose.
+ await until(async()=>{const x=await state(a);return x.authority?.go&&x.frame?.self&&!x.frame.self.launched},'client processed original GO before pressing gas');
+ proxy.arm();
+ await a.keyboard.down('ArrowUp');let predicted;
+ try{
+   predicted=await until(async()=>{const s=await state(a);
+     return s?.frame?.self&&dist(s.frame.self,h0)>.002&&dist(car(host.wire.snap,wa.carId),h0)<.001?s:null;},'local render prediction before downstream acknowledgement',2200);
+ }finally{marks.heldDownlinkMessages=proxy.release()}
+ assert.ok(marks.heldDownlinkMessages>0);
+ note('prediction observed before any authoritative movement');
+ marks.predictedBeforeAuthorityM=Number(dist(predicted.frame.self,h0).toFixed(4));
+ await until(()=>car(host.wire.snap,wa.carId)?.speed>3,'host accelerates');
+ assert.ok(dist(car(host.wire.snap,wb.carId),g0)<.02,'other seat remains parked without input');
+ await a.keyboard.down('ArrowRight');
+ await until(()=>host.wire.switches.some(x=>x.steer>0&&x.throttle>0),'host sends keyboard steer and gas');
+ await until(()=>car(host.wire.snap,wa.carId).steer>.03,'server applies steering');
+ await a.keyboard.up('ArrowRight');note('host keyboard: acceleration and steering confirmed by authority');
+ // Change camera before collecting the two live views; click does not edit sim state.
+ await b.locator('#o1-camera').tap();
+ await until(async()=>await b.locator('#o1-stage').getAttribute('data-view')==='tcam','guest T-Cam');
+ const center=async control=>{const p=await b.locator('[data-control="'+control+'"]').boundingBox();assert.ok(p);return {x:p.x+p.width/2,y:p.y+p.height/2}};
+ const gas={...await center('throttle'),id:21},left={...await center('left'),id:22},brake={...await center('brake'),id:23};
+ const touch=(type,touchPoints=[])=>guest.cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+ note('guest T-Cam and touch targets ready');
+ if(record)await Promise.all(devices.map(d=>d.record.start()));
+ await touch('touchStart',[gas]);
+ await until(()=>car(host.wire.snap,wb.carId)?.speed>3,'guest touch gas independent of host');
+ await touch('touchStart',[gas,left]);
+ await until(()=>guest.wire.switches.some(x=>x.steer<0&&x.throttle>0),'guest trusted multi-touch steer plus gas');
+ await until(()=>car(host.wire.snap,wb.carId).steer<-.03,'guest left steering visible on host authority');
+ note('guest simultaneous steering and gas confirmed by host');
+ await touch('touchEnd',[left]); // CDP releases the listed finger; keep gas held.
+ await until(()=>guest.wire.switches.at(-1)?.throttle>0&&guest.wire.switches.at(-1).steer===0,'release turn without releasing gas');
+ await sleep(650);
+ // Both cameras are captured observationally by Page.screencastFrame; a screenshot
+ // command here could block the actual driver in software WebGL.
+ await touch('touchEnd');const before=car(host.wire.snap,wb.carId).speed;
+ await touch('touchStart',[brake]);
+ await until(()=>guest.wire.switches.at(-1)?.brake>0,'guest service brake sent');
+ await until(()=>car(host.wire.snap,wb.carId).speed<before-.3,'guest service brake reduces speed on host');
+ await touch('touchEnd');await a.keyboard.up('ArrowUp');
+ await a.keyboard.down('ArrowDown');await until(()=>host.wire.switches.at(-1)?.brake>0,'host brake sent');await a.keyboard.up('ArrowDown');
+ if(record){await sleep(450);marks.recordedFrames=await Promise.all(devices.map(d=>d.record.stop()));}
+ const common=[...host.wire.rows.keys()].reverse().find(t=>t>0&&guest.wire.rows.has(t)&&car(host.wire.rows.get(t),wb.carId).launched);
+ assert.ok(common,'two peers received same moving server tick');
+ assert.deepEqual(host.wire.rows.get(common).cars.map(x=>[x.id,x.x,x.y,x.heading]),guest.wire.rows.get(common).cars.map(x=>[x.id,x.x,x.y,x.heading]));
+ const sA=await state(a),sB=await state(b);assert.equal(sA.frame.self.id,wa.carId);assert.equal(sB.frame.self.id,wb.carId);
+ assert.ok(sA.frame.others.some(c=>c.id===wb.carId));assert.ok(sB.frame.others.some(c=>c.id===wa.carId));
+ const touches=await b.evaluate(()=>window.__o1Trusted);assert.ok(touches.some(e=>e.pointerType==='touch'&&e.control==='left'));assert.ok(touches.some(e=>e.control==='brake'));
+ assert.ok(await a.evaluate(()=>window.__o1Trusted.some(e=>e.key==='ArrowUp')));
+ marks.sameTick=common;marks.hostAdvanceM=+dist(car(host.wire.snap,wa.carId),h0).toFixed(2);marks.guestAdvanceM=+dist(car(guest.wire.snap,wb.carId),g0).toFixed(2);
+ assert.ok(marks.hostAdvanceM>1&&marks.guestAdvanceM>1);
+ note('trusted distinct keyboard/multitouch, prediction before server echo, authoritative two-car frame and brakes verified');
+ // Simulate a real WebSocket drop via browser networking (not manual mutation of seats).
+ guestProxy.drop();await until(async()=>!(await state(b)).connected,'guest notices disconnection',13000);
+ await b.locator('#o1-reconnect').tap();
+ await until(()=>guest.wire.welcomes.length>=2,'same-seat reconnect',12000);
+ const revived=guest.wire.welcomes.at(-1);assert.deepEqual(revived,wb);
+ await until(async()=>{const x=await state(b);return x.connected&&x.owned?.length===1&&x.frame?.self?.id===wb.carId},'guest selection/scene restored');
+ assert.equal(server.rooms.get(code).receipts.length,2);
+ for(const p of [a,b])assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ assert.deepEqual(errors,[]);
+ if(capture){
+  await mkdir(capture,{recursive:true});const manifest=[];
+  // Post-test WebGL framebuffer readback only, not a screenshot of DOM HUD and not
+  // an FPS sample. Taking it after rejoin cannot affect the input or authority tests.
+  await Promise.all(devices.map(async(d,i)=>{
+    const result=await d.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+      const c=document.querySelector('#o1-canvas'),img=document.createElement('canvas');img.width=c.width;img.height=c.height;
+      img.getContext('2d').drawImage(c,0,0);const s=window.__agpO1.snapshot();
+      resolve({jpeg:img.toDataURL('image/jpeg',.89),view:s.view.view,tick:s.view.tick,carId:s.carId,speedKmh:s.view.self.speed*3.6});
+    })));
+    const {jpeg,...facts}=result,name='race-3d-'+i+'-'+facts.view+'.jpg';
+    await writeFile(join(capture,name),Buffer.from(jpeg.split(',')[1],'base64'));manifest[i]={...facts,name};
+  }));
+  await writeFile(join(capture,'race-3d.json'),JSON.stringify(manifest,null,2));
+ }
+ console.log('PASS O1 real browser-native UI (automated, not two human drivers): '+JSON.stringify(marks));
+}catch(error){
+ console.error('FAIL',error.message);
+ for(const d of devices){const ui=await state(d.page).catch(()=>null);console.error(JSON.stringify({phase:d.wire.snap?.phase,tick:d.wire.snap?.tick,welcomes:d.wire.welcomes.length,connected:ui?.connected,rendered:!!ui?.frame?.self,view:ui?.view?.view,frames:ui?.view?.frames,inputSeq:ui?.lastSeq,lastAck:ui?.ack,go:ui?.authority?.go,throttle:ui?.input?.throttle,errors}));}
+ throw error;
+}finally{
+ await Promise.allSettled(browsers.map(x=>x.close()));proxy.release();await Promise.all([proxy.close(),guestProxy.close()]);await server.close();
+}

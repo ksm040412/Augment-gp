@@ -1,0 +1,171 @@
+{
+  "method": "ordered loopback WS delay/jitter/HOL; automated keyboard inputs; software Chromium",
+  "rows": [
+    {
+      "requested": {
+        "rtt": 140,
+        "jitter": 12,
+        "stall": 0
+      },
+      "render": {
+        "localFirstMovingFrameMs": 2606.899999999907,
+        "sampleMs": 5199.899999999994,
+        "frames": 2,
+        "rafHz": 0.19231139060366567,
+        "rafGapP95Ms": 5199.899999999994
+      },
+      "reports": [
+        {
+          "carId": "car-1",
+          "tick": 1503,
+          "metrics": {
+            "errorMeanM": 0.0006394083295264973,
+            "errorP95M": 0.00159301470204691,
+            "errorSamples": 3,
+            "maxCorrectionM": 3.1776590160022087,
+            "corrections": 381,
+            "interpolationStops": 1,
+            "hardResets": 0,
+            "meanRttMs": 151.32307692308228,
+            "p95RttMs": 171.80000000004657,
+            "fps": 0.656722055918307,
+            "firstThrottleFrameMs": 2578.800000000003,
+            "pending": 0,
+            "droppedInputs": 0
+          },
+          "view": {
+            "frames": 31,
+            "tick": 1509,
+            "phase": "RACING",
+            "view": "cockpit"
+          },
+          "network": {
+            "drops": 0,
+            "inBytes": 462285,
+            "outBytes": 854,
+            "samples": 26,
+            "rtt": 129.19999999995343,
+            "mean": 151.32307692308228,
+            "p95": 171.80000000004657,
+            "telemetry": {
+              "type": "telemetry",
+              "phase": "RACING",
+              "observedAtMs": 55199.385637,
+              "targets": {
+                "physicsHz": 60,
+                "snapshotHz": 20
+              },
+              "recent": {
+                "sinceMs": 50200,
+                "windowMs": 5000,
+                "raceMs": 4999.385636999999,
+                "physicsTicks": 294,
+                "snapshots": 98,
+                "physicsHz": 58.80722579673244,
+                "snapshotHz": 19.602408598910813
+              },
+              "total": {
+                "sinceMs": 3987.687891,
+                "raceMs": 25477.843968,
+                "physicsTicks": 1502,
+                "snapshots": 500,
+                "physicsHz": 58.95318308277976,
+                "snapshotHz": 19.624894501591132
+              },
+              "traffic": {
+                "inBytes": 1929,
+                "outBytes": 863869,
+                "inMessages": 67,
+                "outMessages": 1077
+              },
+              "disconnects": {
+                "count": 0,
+                "lastAtMs": null,
+                "recentAtMs": []
+              }
+            }
+          },
+          "phase": "RACING"
+        },
+        {
+          "carId": "car-2",
+          "tick": 1503,
+          "metrics": {
+            "errorMeanM": 0.0003206333806086856,
+            "errorP95M": 0.0006412667612173712,
+            "errorSamples": 2,
+            "maxCorrectionM": 73.92320913623813,
+            "corrections": 381,
+            "interpolationStops": 1,
+            "hardResets": 1,
+            "meanRttMs": 168.7172413793039,
+            "p95RttMs": 273.19999999995343,
+            "fps": 0.6072644334844114,
+            "firstThrottleFrameMs": 6361.5999999999985,
+            "pending": 0,
+            "droppedInputs": 0
+          },
+          "view": {
+            "frames": 27,
+            "tick": 1389,
+            "phase": "RACING",
+            "view": "cockpit"
+          },
+          "network": {
+            "drops": 0,
+            "inBytes": 460836,
+            "outBytes": 1184,
+            "samples": 29,
+            "rtt": 309.89999999990687,
+            "mean": 168.7172413793039,
+            "p95": 273.19999999995343,
+            "telemetry": {
+              "type": "telemetry",
+              "phase": "RACING",
+              "observedAtMs": 55199.385637,
+              "targets": {
+                "physicsHz": 60,
+                "snapshotHz": 20
+              },
+              "recent": {
+                "sinceMs": 50200,
+                "windowMs": 5000,
+                "raceMs": 4999.385636999999,
+                "physicsTicks": 294,
+                "snapshots": 98,
+                "physicsHz": 58.80722579673244,
+                "snapshotHz": 19.602408598910813
+              },
+              "total": {
+                "sinceMs": 3987.687891,
+                "raceMs": 25477.843968,
+                "physicsTicks": 1502,
+                "snapshots": 500,
+                "physicsHz": 58.95318308277976,
+                "snapshotHz": 19.624894501591132
+              },
+              "traffic": {
+                "inBytes": 1929,
+                "outBytes": 863869,
+                "inMessages": 67,
+                "outMessages": 1077
+              },
+              "disconnects": {
+                "count": 0,
+                "lastAtMs": null,
+                "recentAtMs": []
+              }
+            }
+          },
+          "phase": "RACING"
+        }
+      ],
+      "payloadServerToClientsDuringDriveBytes": 487641,
+      "payloadTotal": {
+        "clientToServer": 2015,
+        "serverToClient": 925403
+      },
+      "rearMode": "on"
+    }
+  ]
+}

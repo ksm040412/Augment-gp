@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { WebSocket,WebSocketServer } from 'ws';
+import { serveDriveAsset } from './o1-static.mjs';
 import { O0Room } from './room.mjs';
 import { createO0TransportConfig, O0_PROTOCOL, readO0Env } from './config.mjs';
 import { createRaceTelemetry } from './telemetry.mjs';
@@ -14,9 +15,11 @@ const ACTIVE_PHASES=new Set(['PICK','RESUME','RACING']);
 const isActive=r=>r.terminalAt===null;
 
 export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins,accessToken,seed=1,
-  aiCount=0,pickMs=20000,resumeMs=3000,manual=false,now=()=>performance.now()}={}){
+  aiCount=0,driveEnabled,pickMs=20000,resumeMs=3000,manual=false,now=()=>performance.now()}={}){
   const config=createO0TransportConfig({port,bindHost,publicOrigin,allowedOrigins,accessToken});
   const external=config.mode==='external';
+  if(driveEnabled!==undefined&&typeof driveEnabled!=='boolean')throw Error('invalid driveEnabled');
+  const serveDrive=driveEnabled??!external; // external operator explicitly opts in after review
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||![0,6].includes(aiCount)||
      !Number.isFinite(pickMs)||pickMs<=0||!Number.isFinite(resumeMs)||resumeMs<0)throw Error('invalid operator options');
   const rooms=new Map(),telemetry=new WeakMap(),sockets=new WeakMap();
@@ -43,6 +46,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
         res.writeHead(200,{'content-type':(script?'application/javascript':'text/html')+'; charset=utf-8'});return res.end(body);
       }catch{res.writeHead(404);return res.end('probe not installed');}
     }
+    if(serveDrive&&await serveDriveAsset(req.url,res))return;
     res.writeHead(404);res.end();
   });
   const ws=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
@@ -132,10 +136,15 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
         if(m.type==='create'){
           if(rooms.size>=MAX_ROOMS||(external&&[...rooms.values()].some(isActive)))return reject('room-limit');
           if(m.diagnostic!==undefined&&typeof m.diagnostic!=='boolean')return reject('invalid-diagnostic');
-          const count=m.aiCount??aiCount;
+          const mode=m.mode??null;
+          if(mode==='o1'&&!serveDrive)return reject('drive-disabled');
+          if(mode!==null&&mode!=='o1')return reject('invalid-drive-mode');
+          if(mode==='o1'&&m.diagnostic===true)return reject('invalid-drive-mode');
+          const count=m.aiCount??(mode==='o1'?0:aiCount);
+          if(mode==='o1'&&count!==0)return reject('ai-count');
           if(![0,6].includes(count))return reject('ai-count');
           let code;do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
-          room=new O0Room(code,{seed,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
+          room=new O0Room(code,{seed,mode,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
           telemetry.set(room,createRaceTelemetry({runId:room.runId,now}));
           observe(room,t);
           rooms.set(code,room);seat=room.add(send);
@@ -144,17 +153,18 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
           const target=rooms.get(m.code);if(!target)return reject('invalid-room');
           // A diagnostic UI must not consume the second seat of a real test race on a pasted wrong code.
           if(m.diagnostic===true&&!target.diagnostic)return reject('not-diagnostic');
+          if((m.mode??null)!==(target.o1?'o1':null))return reject('wrong-room-mode');
           room=target;
           if(m.type==='resume'&&typeof m.token!=='string')return reject('invalid-seat');
           seat=m.type==='join'?room.add(send):room.reconnect(m.token,send);
           if(!seat){room=null;return reject('invalid-seat');}
         }else return reject('not-joined');
-        room.synchronize(seat);room.diagnosticStatus();
+        room.synchronize(seat);room.diagnosticStatus();room.lobbyPresence(seat);
         send(observe(room,t).sample(t));
       }else{
         observe(room,t);
         const failure=room.handle(seat,m);observe(room,t);if(failure)reject(failure);
-        else if(m.type==='ready'||m.type==='pick')room.diagnosticStatus();
+        else if(m.type==='ready'||m.type==='pick'){room.diagnosticStatus();room.lobbyPresence();}
       }
     };
     // A malformed internal transaction must not crash unrelated rooms or authorize points.
@@ -164,7 +174,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
     socket.on('error',()=>socket.terminate());
     socket.on('close',()=>{
       clearTimeout(authLimit);clearInterval(heartbeat);
-      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now());room.detach(seat);room.diagnosticStatus();}
+      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now());room.detach(seat);room.diagnosticStatus();room.lobbyPresence();}
     });
   });
   const clocks=new WeakMap();

@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { buildTrack } from '../../js/sim/track.js';
 import { createRace, stepRace, setDriver, raceStandings, lightsAt } from '../../js/sim/race.js';
+import { DEFAULT_CAR } from '../../js/sim/params.js';
 import { speedOf } from '../../js/sim/car.js';
 import { createOvertakeState } from '../../js/sim/overtake.js';
 import { createContactState } from '../../js/sim/contact.js';
@@ -15,7 +16,7 @@ import { ag07LaunchPlan } from '../../js/ui/ag07-launch.js';
 import { racePaces, raceStyles, raceCardSeed } from '../../js/ui/race-setup.js';
 import { ag07LegendaryOverrides } from '../../js/ui/ag07-race-options.js';
 import { createTrialSelection, openTrialOffer, confirmTrialOffer, rerollTrialOffer } from '../../js/sim/augment-selection.js';
-import { enableDamage, damageTrialOptions } from '../../js/sim/damage.js';
+import { enableDamage, damageTrialOptions, damagedParams } from '../../js/sim/damage.js';
 import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
 import { getRaceResult } from '../../js/sim/race-results.js';
 
@@ -27,8 +28,10 @@ const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
 const rounded = value=>Math.round(value*1000)/1000;
 
 export class O0Room {
-  constructor(code,{seed=1,aiCount=0,diagnostic=false,pickMs=20000,resumeMs=3000,now=()=>performance.now()}={}){
+  constructor(code,{seed=1,aiCount=0,diagnostic=false,mode=null,pickMs=20000,resumeMs=3000,now=()=>performance.now()}={}){
     if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
+    if(mode!==null&&(mode!=='o1'||aiCount!==0||diagnostic))throw new RangeError('invalid-drive-mode');
+    this.o1=mode==='o1';
     this.diagnostic=diagnostic===true; this.code=code; this.runId=randomUUID(); this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.phase='LOBBY'; this.seq=0;
     this.seats=[]; this.deadline=null; this.result=null; this.terminalAt=null;
@@ -63,11 +66,12 @@ export class O0Room {
     // not driving input; use the same stock driver before and after reconnect.
     if(!this.diagnostic)setDriver(this.race,carId,human,{log:false});
     const seat={id:randomUUID(),token:randomBytes(32).toString('base64url'),carId,human,
-      send,ready:false,inputSeq:-1,op:-1,away:null};
+      send,ready:false,inputSeq:-1,appliedSeq:-1,nextSeq:null,op:-1,away:null};
     this.seats.push(seat);return seat;
   }
   synchronize(seat){
     seat.send({type:'welcome',code:this.code,token:seat.token,participantId:seat.id,carId:seat.carId,
+      ...(this.o1?{mode:'o1',trackId:'harbor-ring'}:{}),
       ...(this.diagnostic?{diagnostic:true,host:seat===this.seats[0]}:{}),
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
     seat.send(this.snapshot());
@@ -76,7 +80,7 @@ export class O0Room {
     if(this.result)seat.send(this.result);
   }
   detach(seat){
-    seat.send=null;seat.away=this.now();seat.ready=false;
+    seat.nextSeq=null;seat.send=null;seat.away=this.now();seat.ready=false;
     if(!this.diagnostic)this.race.launchReaction.clear(seat.carId);
     setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
   }
@@ -92,6 +96,11 @@ export class O0Room {
     if(this.phase==='ABANDONED'||this.phase==='FINISHED')return;
     this.phase='ABANDONED';this.terminalAt=now;this.deadline=null;
     this.broadcast({type:'abandoned',reason});
+  }
+  lobbyPresence(except=null){
+    // Lobbies have no physics tick to trigger a snapshot.
+    if(!this.o1||this.phase!=='LOBBY')return;
+    const snap=this.snapshot();for(const p of this.seats)if(p!==except)p.send?.(snap);
   }
   diagnosticStatus(){
     if(!this.diagnostic)return;
@@ -130,7 +139,7 @@ export class O0Room {
   open(now){
     this.phase='PICK';this.seq++;this.decisions.clear();this.deadline=now+this.pickMs;
     for(const s of this.seats){
-      s.op=-1;
+      s.op=-1;s.nextSeq=null;
       s.human.setInput(zero);
     }
     let next=this.deck;
@@ -140,6 +149,7 @@ export class O0Room {
       next=x.state;
     }
     this.deck=next;
+    if(this.o1)this.broadcast(this.snapshot()); // exact last advancing tick, even when not divisible by three
     for(const s of this.seats)this.sendOffer(s);
   }
   commit(now){
@@ -183,9 +193,11 @@ export class O0Room {
     }
     if(m.type==='input'){
       if(this.diagnostic)return 'diagnostic-autodrive';
+      if(this.o1&&m.stageSeq!==this.seq)return 'stale-stage';
       if(!['RACING','RESUME'].includes(this.phase)||!integer(m.seq)||m.seq<=s.inputSeq||
         !fraction(m.steer,-1)||!fraction(m.throttle,0)||!fraction(m.brake,0))return 'invalid-input';
       s.inputSeq=m.seq;
+      if(this.o1)s.nextSeq=m.seq;
       s.human.setInput({steer:m.steer,throttle:m.throttle,brake:m.brake});
       if(this.race.launchReaction.active)this.race.launchReaction.input(s.carId,this.race.tick+1,m.throttle,m.brake);
       return;
@@ -212,15 +224,34 @@ export class O0Room {
     const rows=raceStandings(this.race);
     return {type:'snapshot',tick:this.race.tick,phase:this.phase,seq:this.seq,lights:lightsAt(this.race).lit,
       go:lightsAt(this.race).phase==='go',serverNow:rounded(this.now()),deadline:this.deadline,
+      ...(this.o1?{seats:this.seats.map(s=>({carId:s.carId,connected:!!s.send,ready:s.ready}))}:{}),
       cars:rows.map(r=>{const e=this.race.byId[r.id],c=e.session.car;
         return {id:r.id,x:rounded(c.x),y:rounded(c.y),heading:rounded(c.heading),speed:rounded(speedOf(c)),
-          lap:r.lap,rank:r.position,done:r.finished};})};
+          lap:r.lap,rank:r.position,done:r.finished,...(this.o1?this.motionRow(e):{})};})};
+  }
+  motionRow(e){
+    const s=e.session,c=s.car,seat=this.seats.find(p=>p.carId===e.id);
+    const launch=this.race.launchReaction.view(e.id);
+    // Receipts do not install card effects yet. Include only actual differences
+    // from the shared vehicle params, including the official damage factors.
+    const effective=damagedParams(this.race,e.id,s.params),params={};
+    for(const k of Object.keys(DEFAULT_CAR))if(effective[k]!==DEFAULT_CAR[k])params[k]=effective[k];
+    return {vx:rounded(c.vx),vy:rounded(c.vy),steer:rounded(c.steer),yaw:rounded(c.yaw),
+      reverseHold:rounded(c.reverseHold),surface:s.surface,idx:s.index,ack:seat?.appliedSeq??-1,
+      input:{steer:s.held.steer,throttle:s.held.throttle,brake:s.held.brake},
+      launched:launch.tick!==null,awaitRelease:launch.awaitRelease,recoveries:s.recoveries,
+      contacts:e.contact.count,spinning:e.spin.active,...(Object.keys(params).length?{params}:{})};
   }
   step(now=this.now()){
     const before=this.phase;this.timers(now);
     // Transitions on wall time never spend stopped wall time on physics.
     if(before!=='RACING'||this.phase!=='RACING')return;
     stepRace(this.race);this.counters.steps++;
+    // Acknowledgment is advanced only after the authority has actually stepped
+    // under this seat's control. Input submission cannot imply simulated time.
+    if(this.o1)for(const s of this.seats)if(s.send&&s.nextSeq!==null){
+      s.appliedSeq=s.nextSeq;s.nextSeq=null;
+    }
     if(this.seq<4&&this.seats.some(s=>this.race.byId[s.carId].session.lap>=laps[this.seq]-1))this.open(now);
     if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)){
       this.phase='FINISHED';this.terminalAt=now;

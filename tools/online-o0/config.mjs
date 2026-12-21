@@ -53,7 +53,9 @@ export function readO0Env(env=process.env){
   const bindHost=env.O0_BIND_HOST??loopback;
   const discoveredOrigin=bindHost==='0.0.0.0'&&env.RENDER_SERVICE_TYPE==='web'
     ? env.RENDER_EXTERNAL_URL??'' : '';
+  if(env.O1_ENABLED!==undefined&&!['0','1'].includes(env.O1_ENABLED))throw Error('O1_ENABLED must be 0 or 1');
   const settings={
+    ...(env.O1_ENABLED!==undefined?{driveEnabled:env.O1_ENABLED==='1'}:{}),
     port:env.PORT??env.O0_PORT??'8787',
     bindHost,
     publicOrigin:env.O0_PUBLIC_ORIGIN??discoveredOrigin,
