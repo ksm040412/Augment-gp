@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startServer, BASE } from '../tools/serve.mjs';
+import { careerView } from '../js/sim/career.js';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE,hub=base+'season.html';
@@ -19,6 +20,17 @@ await ctx.addInitScript(()=>{
  const native=crypto.getRandomValues.bind(crypto);
  Object.defineProperty(crypto,'getRandomValues',{value(buf){if(buf instanceof Uint32Array&&buf.length===1){buf[0]=93;return buf;}return native(buf);}});
 });
+// Observe successful career writes without intercepting timing or mutating data.
+if(!caseReset)await ctx.addInitScript(key=>{
+ if(!new URLSearchParams(location.search).has('seasonRound'))return;
+ const write=Storage.prototype.setItem;
+ window.__careerWrites=[];
+ Storage.prototype.setItem=function(k,v){
+  const result=write.call(this,k,v);
+  if(this===localStorage&&k===key)window.__careerWrites.push(String(v));
+  return result;
+ };
+},CAREER);
 if(caseReset)await ctx.addInitScript(key=>{
  if(!new URLSearchParams(location.search).has('seasonRound'))return;
  const read=Storage.prototype.getItem;
@@ -154,8 +166,12 @@ try {
  await page.waitForFunction(([k,c])=>JSON.parse(localStorage.getItem(k))?.state.results.length===1 &&
    !JSON.parse(localStorage.getItem(k))?.careerOutbox && JSON.parse(localStorage.getItem(c))?.events.length===1,[KEY,CAREER],{timeout:15000});
  const driverRaw=()=>page.evaluate(k=>localStorage.getItem(k),CAREER);
- const scoredDriver=await driverRaw();
- const driverEvent=JSON.parse(scoredDriver).events[0];
+ const settlementRaw=await page.evaluate(()=>window.__careerWrites.find(raw=>{
+  const row=JSON.parse(raw);
+  return row.events.length===1&&row.achievements.earned.includes('a01')&&!row.achievements.seen.includes('a01');
+ }));
+ assert.ok(settlementRaw,'capture the successful race settlement before its acknowledgement');
+ const settlement=JSON.parse(settlementRaw),driverEvent=settlement.events[0];
  assert.equal(driverEvent.round,1);assert.equal(driverEvent.runId,opening.state.id);
  assert.equal(driverEvent.trackId,'harbor-ring');assert.ok(driverEvent.overtakes>=0);
  assert.ok(driverEvent.bestLapRound>=1&&driverEvent.bestLapRound<=10);
@@ -172,20 +188,38 @@ try {
  await resultDialog.locator('[data-career-reward]').getByRole('heading',{name:/커리어 · \+\d+ XP/}).waitFor();
  const earnedNotice=resultDialog.locator('[data-career-achievements-new]');
  await earnedNotice.waitFor();assert.ok(Number(await earnedNotice.getAttribute('data-career-achievements-new'))>=1);
- const earnedState=JSON.parse(await driverRaw()).achievements;
+ // This notice is constructed only after the acknowledgement write. Capture
+ // the durable baseline now, and compare exactly what the write was allowed to change.
+ const scoredDriver=await driverRaw(),confirmed=JSON.parse(scoredDriver);
+ const earnedState=confirmed.achievements;
  assert.ok(earnedState.earned.includes('a01')&&earnedState.seen.includes('a01'));
+ const newSeen=earnedState.seen.filter(id=>!settlement.achievements.seen.includes(id));
+ assert.equal(newSeen.length,Number(await earnedNotice.getAttribute('data-career-achievements-new')));
+ assert.deepEqual(earnedState.seen,[...settlement.achievements.seen,...newSeen]);
+ assert.ok(newSeen.every(id=>settlement.achievements.earned.includes(id)));
+ assert.deepEqual({...confirmed,achievements:{...earnedState,seen:settlement.achievements.seen}},settlement,
+  'acknowledging the notice changes only seen IDs, not XP inputs or official records');
+ const xp=v=>careerView(v.events,v.nickname).progress.totalXp;
+ assert.equal(xp(confirmed),xp(settlement));
+ const assertStableCareer=async()=>{
+  const raw=await driverRaw(),current=JSON.parse(raw);
+  assert.deepEqual(current.events,confirmed.events);
+  assert.equal(xp(current),xp(confirmed));
+  assert.deepEqual(current.achievements,earnedState);
+  assert.equal(raw,scoredDriver);
+ };
  console.log('PASS official 60Hz award summary and durable seen flags',earnedState.earned.join(','));
  await shot(page,'career-live-results-844');
  await btn(resultDialog,'챔피언십 순위').tap();
  await btn(page,'다음 경기 소개').waitFor();await accessibility(page,'result');console.log('PASS championship result, scores, and four layouts');
- await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
+ await page.reload();await btn(page,'다음 경기 소개').waitFor();assert.deepEqual(await saved(page),one);await assertStableCareer();
  await btn(page,'획득 증강').tap();assert.equal(await page.locator('.build-list .line').count(),8);console.log('PASS refreshed result and archived builds for eight drivers');
  await btn(page,'다음 경기 소개').evaluate(n=>{n.click();n.click();});await btn(page,'경기 시작').waitFor();
- await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);console.log('PASS round 2 introduction and unchanged score on reload');
+ await page.reload();await waitText(page,'Aero Field');await shot(page,'round2-intro');assert.deepEqual(await saved(page),one);await assertStableCareer();console.log('PASS round 2 introduction and unchanged score on reload');
  await btn(page,'경기 시작').tap();await card.first().waitFor({timeout:120000});
  const nextUrl=page.url();assert.equal(new URL(nextUrl).searchParams.get('track'),'aero-field');
- assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
- await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);assert.equal(await driverRaw(),scoredDriver);
+ assert.equal(await page.evaluate(()=>__agp3d.snapshot().raceSelection.offer.lap),1);assert.deepEqual(await saved(page),one);await assertStableCareer();console.log('PASS real 8x10 / 39; four natural choices; three guarded 2s resumes; result/reload; round 2');
+ await page.goto(raceUrl);await btn(page,'다음 경기 소개').waitFor({timeout:90000});assert.deepEqual(await saved(page),one);await assertStableCareer();
  await page.goto(nextUrl+'&race=1');await waitText(page,'시즌 경기를 열 수 없습니다');assert.deepEqual(await saved(page),one);
  await page.unroute(view3d);await page.route(view3d,r=>r.fulfill({contentType:'text/javascript',body:'export function startView3d(){ throw Error("old runtime was executed"); }'}));
  await page.goto(nextUrl);await waitText(page,'이전 버전');assert.deepEqual(await saved(page),one);

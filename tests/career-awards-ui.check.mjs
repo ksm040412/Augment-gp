@@ -33,7 +33,14 @@ try{
       const {readCareer,CAREER_KEY}=await import('./js/ui/career-storage.js?v=awards2');
       const base=readCareer().data;delete base.achievements;
       base.events=[{runId:'prior:season',round:1,trackId:'harbor-ring',difficulty:'normal',rank:1,points:10,elapsedMs:410001,bestLapMs:40100,fastestLap:true,
-        augments:['C01','R01','C07','L01'],overtakes:13,recordVersion,final:null}];localStorage.setItem(CAREER_KEY,JSON.stringify(base));
+        augments:['C01','R01','C07','L01'],overtakes:13,recordVersion,final:null}];
+      // Missing achievements in v2 is corruption, not a legacy migration.
+      const broken=JSON.stringify({...base,version:2});
+      localStorage.setItem(CAREER_KEY,broken);
+      const bad=readCareer();
+      if(bad.ok||bad.code!=='corrupt'||localStorage.getItem(CAREER_KEY)!==broken)throw Error('malformed v2 was accepted or overwritten');
+      base.version=1;
+      localStorage.setItem(CAREER_KEY,JSON.stringify(base));
     });
     await p.reload();await p.locator('#career-award-notice:not([hidden])').waitFor();await card('a01').waitFor();await fit();
     const earned=(await state()).earned;assert.ok(earned.includes('a07'));assert.equal(new Set(earned).size,earned.length);
