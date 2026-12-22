@@ -1,0 +1,196 @@
+{
+  "viewport": [
+    1366,
+    768
+  ],
+  "camera": {
+    "whole-car": {
+      "camera": {
+        "yaw": 0.8901179185171081,
+        "pitch": 0.24434609527920614,
+        "distance": 6.248383777725017,
+        "preset": "front-quarter",
+        "zoom": 1
+      },
+      "drawCalls": 35,
+      "triangles": 33384,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "driver-zoom": {
+      "camera": {
+        "yaw": 0.9424777960769379,
+        "pitch": 0.3839724354387525,
+        "distance": 1.18,
+        "preset": "driver",
+        "zoom": 1
+      },
+      "drawCalls": 30,
+      "triangles": 33374,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "front": {
+      "camera": {
+        "yaw": 1.1872916322319682e-7,
+        "pitch": 0.24434613073305342,
+        "distance": 1.18,
+        "preset": "custom",
+        "zoom": 1
+      },
+      "drawCalls": 30,
+      "triangles": 33220,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "front45": {
+      "camera": {
+        "yaw": 0.785398311808902,
+        "pitch": 0.41887898749831604,
+        "distance": 1.18,
+        "preset": "custom",
+        "zoom": 1
+      },
+      "drawCalls": 31,
+      "triangles": 33376,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "side": {
+      "camera": {
+        "yaw": 1.5707965048886414,
+        "pitch": 0.279252682792617,
+        "distance": 1.18,
+        "preset": "custom",
+        "zoom": 1
+      },
+      "drawCalls": 30,
+      "triangles": 28896,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "rear45": {
+      "camera": {
+        "yaw": 2.35619469796838,
+        "pitch": 0.43633235999554276,
+        "distance": 1.18,
+        "preset": "custom",
+        "zoom": 1
+      },
+      "drawCalls": 29,
+      "triangles": 28894,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    "top": {
+      "camera": {
+        "yaw": 1.5707965048886414,
+        "pitch": 1.5009831624866796,
+        "distance": 1.18,
+        "preset": "custom",
+        "zoom": 1
+      },
+      "drawCalls": 30,
+      "triangles": 28896,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    }
+  },
+  "loads": [
+    {
+      "sceneInitMs": 509.3999999999942,
+      "firstDrawObservedMs": 1646,
+      "camera": {
+        "yaw": 0.8901179185171081,
+        "pitch": 0.24434609527920614,
+        "distance": 6.248383777725017,
+        "preset": "front-quarter",
+        "zoom": 1
+      },
+      "drawCalls": 35,
+      "triangles": 33384,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    {
+      "sceneInitMs": 129.39999999999418,
+      "firstDrawObservedMs": 809,
+      "camera": {
+        "yaw": 0.8901179185171081,
+        "pitch": 0.24434609527920614,
+        "distance": 6.248383777725017,
+        "preset": "front-quarter",
+        "zoom": 1
+      },
+      "drawCalls": 35,
+      "triangles": 33384,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    {
+      "sceneInitMs": 104.79999999998836,
+      "firstDrawObservedMs": 861,
+      "camera": {
+        "yaw": 0.8901179185171081,
+        "pitch": 0.24434609527920614,
+        "distance": 6.248383777725017,
+        "preset": "front-quarter",
+        "zoom": 1
+      },
+      "drawCalls": 35,
+      "triangles": 33384,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    },
+    {
+      "sceneInitMs": 125.09999999997672,
+      "firstDrawObservedMs": 912,
+      "camera": {
+        "yaw": 0.8901179185171081,
+        "pitch": 0.24434609527920614,
+        "distance": 6.248383777725017,
+        "preset": "front-quarter",
+        "zoom": 1
+      },
+      "drawCalls": 35,
+      "triangles": 33384,
+      "textures": 14,
+      "geometries": 32,
+      "driver": null
+    }
+  ],
+  "helmets": [],
+  "layouts": [],
+  "disposed": [
+    {
+      "scenes": 0,
+      "listeners": 0,
+      "loops": 0,
+      "observers": 0
+    },
+    {
+      "scenes": 0,
+      "listeners": 0,
+      "loops": 0,
+      "observers": 0
+    },
+    {
+      "scenes": 0,
+      "listeners": 0,
+      "loops": 0,
+      "observers": 0
+    }
+  ],
+  "browser": "145.0.7632.6",
+  "graphics": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+}
