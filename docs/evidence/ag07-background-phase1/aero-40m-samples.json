@@ -1,0 +1,308 @@
+[
+  {
+    "name": "approach-B-470-cockpit",
+    "zone": "B",
+    "metres": 470,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 253,
+    "boundingBox": [
+      441,
+      101,
+      496,
+      111
+    ]
+  },
+  {
+    "name": "approach-B-470-tcam",
+    "zone": "B",
+    "metres": 470,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 551,
+    "boundingBox": [
+      499,
+      99,
+      628,
+      115
+    ]
+  },
+  {
+    "name": "approach-C-1240-cockpit",
+    "zone": "C",
+    "metres": 1240,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 337,
+    "boundingBox": [
+      384,
+      99,
+      611,
+      111
+    ]
+  },
+  {
+    "name": "approach-C-1240-tcam",
+    "zone": "C",
+    "metres": 1240,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 592,
+    "boundingBox": [
+      415,
+      94,
+      631,
+      113
+    ]
+  },
+  {
+    "name": "approach-D-2055-cockpit",
+    "zone": "D",
+    "metres": 2055,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 156,
+    "boundingBox": [
+      202,
+      96,
+      231,
+      110
+    ]
+  },
+  {
+    "name": "approach-D-2055-tcam",
+    "zone": "D",
+    "metres": 2055,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 403,
+    "boundingBox": [
+      145,
+      91,
+      188,
+      113
+    ]
+  },
+  {
+    "name": "approach-B-450-cockpit",
+    "zone": "B",
+    "metres": 450,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 205,
+    "boundingBox": [
+      439,
+      102,
+      491,
+      110
+    ]
+  },
+  {
+    "name": "approach-B-450-tcam",
+    "zone": "B",
+    "metres": 450,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 425,
+    "boundingBox": [
+      497,
+      100,
+      603,
+      114
+    ]
+  },
+  {
+    "name": "approach-C-1220-cockpit",
+    "zone": "C",
+    "metres": 1220,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 248,
+    "boundingBox": [
+      362,
+      100,
+      550,
+      110
+    ]
+  },
+  {
+    "name": "approach-C-1220-tcam",
+    "zone": "C",
+    "metres": 1220,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 476,
+    "boundingBox": [
+      381,
+      96,
+      640,
+      112
+    ]
+  },
+  {
+    "name": "approach-D-2035-cockpit",
+    "zone": "D",
+    "metres": 2035,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 99,
+    "boundingBox": [
+      237,
+      98,
+      260,
+      110
+    ]
+  },
+  {
+    "name": "approach-D-2035-tcam",
+    "zone": "D",
+    "metres": 2035,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 237,
+    "boundingBox": [
+      197,
+      94,
+      230,
+      112
+    ]
+  },
+  {
+    "name": "approach-B-490-cockpit",
+    "zone": "B",
+    "metres": 490,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 326,
+    "boundingBox": [
+      444,
+      100,
+      537,
+      111
+    ]
+  },
+  {
+    "name": "approach-B-490-tcam",
+    "zone": "B",
+    "metres": 490,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 28,
+    "blockers": [],
+    "changedRGBGreaterThan2": 749,
+    "boundingBox": [
+      504,
+      97,
+      638,
+      115
+    ]
+  },
+  {
+    "name": "approach-C-1260-cockpit",
+    "zone": "C",
+    "metres": 1260,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 402,
+    "boundingBox": [
+      417,
+      96,
+      635,
+      112
+    ]
+  },
+  {
+    "name": "approach-C-1260-tcam",
+    "zone": "C",
+    "metres": 1260,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 22,
+    "blockers": [],
+    "changedRGBGreaterThan2": 489,
+    "boundingBox": [
+      462,
+      92,
+      629,
+      114
+    ]
+  },
+  {
+    "name": "approach-D-2075-cockpit",
+    "zone": "D",
+    "metres": 2075,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "cockpit",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 283,
+    "boundingBox": [
+      147,
+      93,
+      189,
+      111
+    ]
+  },
+  {
+    "name": "approach-D-2075-tcam",
+    "zone": "D",
+    "metres": 2075,
+    "source": "15c69d3bc01f47d54625f347e13d29332abd1dd5",
+    "artSHA256": "f25f8ec42ffa6346e03b1b3a7c41432a5c9acec59d29cd086b2965f406166e10",
+    "cameraKind": "tcam",
+    "rays": 23,
+    "blockers": [],
+    "changedRGBGreaterThan2": 721,
+    "boundingBox": [
+      66,
+      87,
+      127,
+      116
+    ]
+  }
+]

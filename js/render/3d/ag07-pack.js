@@ -4,7 +4,6 @@ import { loadAG05 } from './ag05-pack.js?v=helmet4';
 import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=helmet4';
 import { applyAG04MaterialProfile } from './ag04-lighting.js';
 import { loadAG05CockpitAssets, createAG05Cockpit, cockpitView, tcamView } from './ag05-cockpit.js';
-import { loadAG07CourseArt } from './ag07-course-art.js';
 
 async function loadCockpit(){
   try{
@@ -68,7 +67,10 @@ export async function loadAG07Pack(trackId) {
     };
   }
   let [course, vehicles, cockpit, boards, district, mountDriverHelmet]=await Promise.all([
-    loadAG07CourseArt(trackId),loadAG04Vehicles(),loadCockpit(),
+    // Harbor returned above: do not download the optional nine-course surfaces,
+    // props or survey table for the original Harbor renderer.
+    import('./ag07-course-art.js').then(({loadAG07CourseArt})=>loadAG07CourseArt(trackId)),
+    loadAG04Vehicles(),loadCockpit(),
     import('./ag07-distance-boards.js').catch(()=>null),loadDistrict(trackId),loadDriverAppearance(),
   ]);
   return {

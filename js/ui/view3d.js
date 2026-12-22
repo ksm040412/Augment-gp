@@ -1557,7 +1557,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   });
 
   if(ag07Presentation)window.addEventListener('pagehide',event=>{
-    if(event.isTrusted&&event.persisted===false){academyArt?.dispose();coach?.dispose();scene.disposeDriverAppearance?.();}
+    if(event.isTrusted&&event.persisted===false){academyArt?.dispose();coach?.dispose();scene.disposeDriverAppearance?.();scene.disposeCourseArt?.();}
   });
   if(ag07Audio)window.addEventListener('pagehide',event=>{
     ag07Audio.setActive(false);

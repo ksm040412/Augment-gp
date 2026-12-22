@@ -1,0 +1,9 @@
+{
+  "validation": "native unmodified local Chrome SwiftShader",
+  "gridScreenshot": "aero-real-grid.png",
+  "GO": "unverified: page.waitForFunction: Timeout 60000ms exceeded at tests/ag07-background-phase1-live.check.mjs:23:13",
+  "acceleration": "not tested: input is dispatched only after GO",
+  "clockOverridden": false,
+  "timeoutRaised": false,
+  "physicalDevice": false
+}

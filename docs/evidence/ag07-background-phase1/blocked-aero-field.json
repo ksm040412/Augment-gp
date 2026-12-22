@@ -1,0 +1,52 @@
+[
+  {
+    "fraction": 0,
+    "s": 0,
+    "cameraKind": "cockpit",
+    "camera": {
+      "x": -0.36,
+      "y": 0,
+      "height": 1.24
+    },
+    "art": "ag07",
+    "readyFirstFrameMs": 8236.5,
+    "scenery": "fallback",
+    "cars": 8,
+    "wheels": 32,
+    "mainCalls": 65,
+    "mainTriangles": 133994,
+    "rearUpdated": true,
+    "rearCalls": 41,
+    "rearTriangles": 89696,
+    "calls": 106,
+    "triangles": 223690,
+    "passCount": 3,
+    "textures": 14,
+    "geometries": 96,
+    "programs": 37,
+    "renderFinishMs": 57.8,
+    "checked": 22,
+    "blockers": [],
+    "clearance": {
+      "triangles": 0,
+      "instances": 0,
+      "intersections": 0,
+      "examples": []
+    },
+    "siteSHA": null,
+    "phaseRoots": [],
+    "sky": true,
+    "marks": {
+      "course": "aero-field",
+      "zones": 1,
+      "boards": 6,
+      "draws": 2,
+      "triangles": 216,
+      "extraFramePasses": 0
+    },
+    "png": "5f6acce17109196517215e652df8bcd533477dc5c62ee1cda0f0d115a0eeee70",
+    "name": "aero-field-0-cockpit",
+    "source": "573af1f9f54ec14df7701846b359a4bada831392",
+    "artSHA256": "7cf1362b787d6bfc53568684c13ad107e6e58fa366b0c825d832ecad925316a7"
+  }
+]

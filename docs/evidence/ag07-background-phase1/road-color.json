@@ -1,0 +1,132 @@
+{
+  "harbor-ring": {
+    "pairs": 12,
+    "before": [
+      98,
+      107,
+      116
+    ],
+    "after": [
+      98,
+      107,
+      116
+    ]
+  },
+  "aero-field": {
+    "pairs": 12,
+    "before": [
+      28,
+      45,
+      66
+    ],
+    "after": [
+      83,
+      93,
+      97
+    ]
+  },
+  "ridge-park": {
+    "pairs": 12,
+    "before": [
+      20,
+      38,
+      54
+    ],
+    "after": [
+      72,
+      84,
+      88
+    ]
+  },
+  "copper-works": {
+    "pairs": 12,
+    "before": [
+      34,
+      15,
+      15
+    ],
+    "after": [
+      74,
+      69,
+      64
+    ]
+  },
+  "salt-run": {
+    "pairs": 12,
+    "before": [
+      32,
+      37,
+      54
+    ],
+    "after": [
+      80,
+      82,
+      77
+    ]
+  },
+  "crescent-bay": {
+    "pairs": 12,
+    "before": [
+      18,
+      39,
+      52
+    ],
+    "after": [
+      73,
+      84,
+      87
+    ]
+  },
+  "red-quarry": {
+    "pairs": 12,
+    "before": [
+      20,
+      16,
+      20
+    ],
+    "after": [
+      72,
+      68,
+      63
+    ]
+  },
+  "lumen-city": {
+    "pairs": 12,
+    "before": [
+      2,
+      19,
+      58
+    ],
+    "after": [
+      23,
+      44,
+      85
+    ]
+  },
+  "glass-gate": {
+    "pairs": 12,
+    "before": [
+      20,
+      43,
+      59
+    ],
+    "after": [
+      74,
+      82,
+      83
+    ]
+  },
+  "meridian-gp": {
+    "pairs": 12,
+    "before": [
+      19,
+      38,
+      55
+    ],
+    "after": [
+      79,
+      88,
+      92
+    ]
+  }
+}

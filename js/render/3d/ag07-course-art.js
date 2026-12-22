@@ -2,6 +2,8 @@
 // meshes. Track ribbons/walls/checkpoints always come from canonical buildTrack.
 import * as THREE from '../../../vendor/three/three.module.js';
 import {createAG04MaterialMaps} from './ag04-lighting.js';
+import {installRaceSurfaces} from './ag07-race-surfaces.js';
+import {installTracksideKit} from './ag07-trackside-kit.js';
 import {ag07CourseFor} from '../../ui/ag07-courses.js';
 
 const local=id=>new URL('../../../art/ag07/courses/'+id+'.glb',import.meta.url);
@@ -29,27 +31,6 @@ function skyTexture(palette,night){
   tex.colorSpace=THREE.SRGBColorSpace;
   return tex;
 }
-function decorateAsphalt(mesh,renderer,night){
-  const pos=mesh.geometry.attributes.position,uv=new Float32Array(pos.count*2);
-  for(let j=0;j<pos.count;j++){uv[2*j]=pos.getX(j)/9.3;uv[2*j+1]=pos.getZ(j)/9.3;}
-  mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  const c=document.createElement('canvas');c.width=c.height=128;
-  const ctx=c.getContext('2d'),im=ctx.createImageData(c.width,c.height);
-  let prng=274018;
-  for(let i=0;i<im.data.length;i+=4){
-    prng=(Math.imul(1664525,prng)+1013904223)>>>0;
-    const v=(night?224:222)+(prng>>>28)*2;
-    im.data[i]=v;im.data[i+1]=v;im.data[i+2]=v;im.data[i+3]=255;
-  }
-  ctx.putImageData(im,0,0);
-  const tex=new THREE.CanvasTexture(c);
-  tex.name='AG07 local tarmac aggregate';
-  tex.colorSpace=THREE.SRGBColorSpace;
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  mesh.material.map=tex;
-  mesh.material.needsUpdate=true;
-}
 function recolorCurbs(markings,color){
   const attr=markings.geometry.attributes.color;
   if(!attr)return;
@@ -62,10 +43,11 @@ function recolorCurbs(markings,color){
   }
   attr.needsUpdate=true;
 }
-export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea}){
+export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea},mountAirfield=null){
   if(course?.id==='harbor-ring'||!course?.palette)throw new TypeError('AG07 alternative scenery must not replace Harbor');
   const night=course.id==='lumen-city',p=course.palette;
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
+  const previousBackground=scene.background;
   scene.background=skyTexture(p,night);
   scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:1150);
   renderer.toneMapping=THREE.NeutralToneMapping;
@@ -78,7 +60,9 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   meshes.asphalt.material.color.set(p.asphalt);
   meshes.grass.material.color.set(p.grass);
   meshes.wall.material.color.set(p.wall);
-  decorateAsphalt(meshes.asphalt,renderer,night);
+  const surfaces=installRaceSurfaces({renderer,scene,track,meshes,sea},course,scenery);
+  const facilities=scenery?installTracksideKit({scene,track},course):null;
+  const airfield=mountAirfield?.({scene,track,renderer,scenery})??null;
   recolorCurbs(meshes.markings,p.curbRed);
   let triangles=0,draws=0;
   if(scenery){
@@ -90,11 +74,17 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
     });
     scene.add(scenery);
   }
-  const textureBudget=73728;
+  const backdrop=scene.background;
+  const textureBudget=8192+surfaces.stats.textureBaseBytes+(facilities?(512*256+64*64)*4:0);
+  let disposed=false;
   return {
+    disposeCourseArt(){if(disposed)return;disposed=true;airfield?.dispose();surfaces.dispose();facilities?.dispose();
+      if(scene.background===backdrop)scene.background=previousBackground;backdrop.dispose();},
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
+      ...(airfield?{airfield:airfield.stats()}:{}),
+      commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
 }
@@ -108,8 +98,15 @@ export async function loadAG07CourseArt(id){
   } catch (error) {
     console.warn('AG07 backdrop unavailable for '+id+'; canonical route is still playable.',error);
   }
+  // Optional local code is fetched only for an existing Aero art substrate;
+  // a failed add-on can never remove the canonical route or common scenery.
+  let mountAirfield=null;
+  if(source&&id==='aero-field'){
+    try{({installAeroFieldScenery:mountAirfield}=await import('./ag07-aero-field-scenery.js'));}
+    catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
+  }
   return {
     id,title:course.en,course,ready:!!source,
-    landscape(context){return installAG07CourseLandscape(course,source,context);},
+    landscape(context){return installAG07CourseLandscape(course,source,context,mountAirfield);},
   };
 }
