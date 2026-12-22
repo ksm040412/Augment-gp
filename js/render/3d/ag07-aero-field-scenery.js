@@ -3,6 +3,7 @@
 // No pass, texture, collision object, timer, random draw or runtime download.
 import * as THREE from '../../../vendor/three/three.module.js';
 import {poseAt} from '../../sim/track.js';
+import {installAeroFieldPhase2} from './ag07-aero-field-phase2.js';
 
 const GROUND = -.62; // top of the original airfield terrain; pavement is -.57.
 const C = {
@@ -226,9 +227,10 @@ export function installAeroFieldScenery({scene,track,scenery}){
   root.add(west.mesh('west',mat),east.mesh('east',mat));scene.add(root);
   const zones=root.children.flatMap(m=>m.userData.zoneRanges.map(r=>({zone:r.zone,triangles:r.count/3}))).sort((a,b)=>a.zone.localeCompare(b.zone));
   const triangles=zones.reduce((n,z)=>n+z.triangles,0);
+  const airside=installAeroFieldPhase2({scene,track});
   let disposed=false;
   return {
     stats:()=>({batches:2,triangles,textures:0,zones}),
-    dispose(){if(disposed)return;disposed=true;root.removeFromParent();for(const m of root.children)m.geometry.dispose();mat.dispose();},
+    dispose(){if(disposed)return;disposed=true;airside.dispose();root.removeFromParent();for(const m of root.children)m.geometry.dispose();mat.dispose();},
   };
 }

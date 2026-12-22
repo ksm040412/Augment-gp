@@ -8,6 +8,7 @@
 //   AGP_BG_MODE=cleanup node tests/ag07-background-phase1.check.mjs
 //   node tests/ag07-background-phase1-live.check.mjs
 //   python3 tools/ag07-background-contact-sheets.py
+// Phase 2: AGP_AERO_PHASE2=1 AGP_COMPARE_BASE=dabd557 AGP_BG_OUT=/tmp/aero2 node tests/ag07-background-phase1.check.mjs aero-field
 // before / after can be split by ID; compare checks both full sets, and
 // before-detail / after-detail only recapture Aero's extra B/C/D approaches.
 // Raw screenshots and metrics are outside the application/offline bundle.
@@ -26,7 +27,8 @@ const out=resolve(process.env.AGP_BG_OUT||'/tmp/ag07-background-phase1'),mode=pr
 const selection=process.argv.slice(2);assert.ok(selection.every(id=>ids.includes(id))&&['both','before','after','compare','fallback','cleanup','before-detail','after-detail','before-approach','after-approach'].includes(mode));
 const tested=selection.length?selection:ids;
 const freshJSON=path=>readFile(path,'utf8').then(JSON.parse);
-const frac=[0,1/6,2/6,3/6,4/6,5/6],cams=['cockpit','tcam'];
+const phase2=process.env.AGP_AERO_PHASE2==='1';
+const frac=phase2?Array.from({length:24},(_,i)=>i/24):[0,1/6,2/6,3/6,4/6,5/6],cams=['cockpit','tcam'];
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'Test interception anchor: '+a);return s.replace(a,b);};
 // Compare actual world-space triangle footprints (including instances and thin
 // walls) against every canonical track corridor segment, not just its anchor.
@@ -70,6 +72,7 @@ function outsideWalls(T,track,roots,thickness) {
   return {triangles,instances,intersections,examples};
 }
 const api=`
+  window.__bgPhase2=${phase2};
   // Browser verification only: never shipped to players.
   window.__bgFixture={
     freeze:false,
@@ -96,7 +99,7 @@ const api=`
         shot=canvas.toDataURL('image/png');trace('png');
       }finally{renderer.render=original;}
       if(!world||!mainCamera)throw Error('Real scene/camera not captured');
-      const top=['ag07-common-trackside','ag07-aero-field-landmarks'].map(n=>world.getObjectByName(n)).filter(Boolean);
+      const top=['ag07-common-trackside','ag07-aero-field-landmarks',...(window.__bgPhase2?['ag07-aero-field-phase2']:[])].map(n=>world.getObjectByName(n)).filter(Boolean);
       let hiddenZoneShot;
       if(zone) {
         const batches=world.getObjectByName('ag07-aero-field-landmarks').children;
@@ -167,7 +170,7 @@ const api=`
     },
     armTeardown() {
       const world=this.world,renderer=scene.renderer,resources=new Set();
-      const names=['ag07-common-trackside','ag07-aero-field-landmarks','ag07-cloud-dome'];
+      const names=['ag07-common-trackside','ag07-aero-field-landmarks','ag07-cloud-dome',...(window.__bgPhase2?['ag07-aero-field-phase2']:[])];
       for(const key of names){
         const root=world.getObjectByName(key);
         if(!root)throw Error('Missing art while arming teardown: '+key);
@@ -205,7 +208,7 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
  const version=label==='before'?deployedVersion(BASE):{root:ROOT},site=await openSite(version);
  const source=label==='before'?BASE:execFileSync('git',['-C',ROOT,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
  const H=createHash('sha256');
- for(const file of ['ag07-pack','ag07-course-art','ag07-race-surfaces','ag07-trackside-kit','ag07-trackside-sites','ag07-aero-field-scenery']){
+ for(const file of ['ag07-pack','ag07-course-art','ag07-race-surfaces','ag07-trackside-kit','ag07-trackside-sites','ag07-aero-field-scenery',...(phase2?['ag07-aero-field-phase2']:[])]){
    H.update(file+'\n');try{H.update(await readFile(join(version.root,'js/render/3d/'+file+'.js')));}catch(e){if(e.code!=='ENOENT')throw e;}
  }
  const artSHA256=H.digest('hex');
@@ -251,6 +254,7 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
       for(const [i,f] of (detail||approach?[]:fallback||cleanup?[0]:frac).entries())for(const [j,kind] of (fallback||cleanup?['cockpit']:cams).entries()){
         if(process.env.AGP_BG_TRACE)console.log(label,id,'sample',i,kind);
         const mask=label==='after'&&i===0&&id==='aero-field'&&!!process.env.AGP_BG_SECTORS;
+        if(phase2&&id==='aero-field'&&kind==='cockpit'&&i%4!==0)continue;
         const {shot,record,hiddenZoneShot}=await page.evaluate(([f,k,stamp,zone])=>window.__bgFixture.sample(f,k,stamp,zone),[f,kind,10000+(2*i+j)*1000,mask?'A':null]);
         if(hiddenZoneShot)await writeFile(join(dir,'hide-A-'+kind+'.png'),Buffer.from(hiddenZoneShot.split(',')[1],'base64'));
         assert.equal(record.cars,8);assert.equal(record.wheels,32);assert.ok(record.rearUpdated);assert.equal(record.passCount,3);
@@ -361,4 +365,17 @@ if(mode==='fallback')await run('blocked',{fallback:true});
 if(mode==='cleanup')await run('cleanup',{cleanup:true});
 if(mode.endsWith('-detail'))await run(mode.split('-')[0],{detail:true});
 if(mode.endsWith('-approach'))await run(mode.split('-')[0],{approach:true});
-if(mode==='both'||mode==='compare')await compare();
+async function compareAero2(){
+  const [a,b]=await Promise.all(['before','after'].map(d=>freshJSON(join(out,d,'aero-field.json'))));
+  assert.equal(a.length,30);assert.equal(b.length,30);
+  const views=a.map((x,i)=>{const y=b[i];assert.deepEqual([x.fraction,x.cameraKind,x.camera,x.name,x.marks,x.passCount],[y.fraction,y.cameraKind,y.camera,y.name,y.marks,y.passCount]);
+    assert.equal(y.clearance.intersections,0,JSON.stringify(y.clearance));assert.deepEqual(y.blockers,[],y.name+' obstruction');
+    const dc=y.calls-x.calls,dt=y.triangles-x.triangles;
+    assert.ok(dc<=15&&dt<=40000,y.name+' drawing budget: '+JSON.stringify({dc,dt}));
+    return {name:x.name,metres:x.s,camera:x.cameraKind,beforeCalls:x.calls,afterCalls:y.calls,beforeTriangles:x.triangles,afterTriangles:y.triangles,dc,dt,sightRays:y.checked,changed:x.png!==y.png};
+  });
+  const report={base:BASE,viewport:[640,360],count:views.length,maxCalls:Math.max(...views.map(v=>v.dc)),maxTriangles:Math.max(...views.map(v=>v.dt)),rays:views.reduce((n,v)=>n+v.sightRays,0),clearance:b[0].clearance,views};
+  await writeFile(join(out,'comparison-aero2.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('PASS Aero Phase 2:',JSON.stringify(report));
+}
+if(mode==='both'||mode==='compare')await (phase2?compareAero2():compare());
