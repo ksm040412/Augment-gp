@@ -93,10 +93,8 @@ export const AI_PASS = Object.freeze({
   stallTime: 1.5,    // 그 차 뒤에서 1.5초 넘게 막혀 있으면(내 속도 crawlSpeed + 1 미만) 옆 빈 줄로 천천히 돌아간다
   crawlFront: 30,    // 돌아갈 줄은 멈춘 차 앞 30m 까지 비어 있어야 한다 (줄 선 차를 돌아 앞에 또 선 차 뒤로 들어가지 않음)
   crawlRoom: 4,      // 옆으로 겹친 채 빈 거리 4m 안이면 돌아 나가지 않고 먼저 물러난다
-  backRoom: 3,       //   뒤(내 몸과 겹치는 줄) 빈 거리 3m 이상일 때만 물러나기 시작, 1.5m 까지 오면 멈춤
-  backStop: 1.5,
+  backStop: 1.5,     //   물러나다가 뒤(내 몸과 겹치는 줄) 빈 거리 1.5m 앞에서 멈춘다
   backTime: 4,       //   최대 4초
-  backSpeed: 1,      //   후진 속도 1m/s 까지 (차 물리: 멈춘 뒤 제동 0.5초 → 후진)
   queueGap: 12,      //   줄: 앞차와 빈 거리 12m 안 (기다림 7m + 여유)
   crawlMax: 25,      //   줄을 다 지나가지 못하면 25초 뒤 접는다 (보통 추월 maxPass 8초 대신)
   crawlSpeed: 4,     // 돌아가는 속도 상한 4m/s(약 14km/h)
@@ -127,6 +125,17 @@ export const AI_PASS = Object.freeze({
   dodgeMargin: 1.3,  //   비켜 끝낼 거리 예상에 30% 여유 (실제 차는 방향을 틀기까지 늦다)
   dodgeSlack: 1.25,  //   우회 중에는 남은 거리를 1.25배로 봐도 끝낼 수 없을 때만 접는다(시작 조건과 차이를 두어 켜고 끄기 반복 방지)
   dodgeRear: 2,      //   우회 줄 뒤(30m 안)에서 나보다 빠른 차가 2초 안에 내 자리에 닿으면 막힘
+  // 빠져나오기 (멈춘 차 뒤에서 끼임, 모두 제안): 돌아가다 끼이거나 돌아 나갈 자리 없이 바짝 섰으면
+  //   물러나며 코스 방향으로 편다(back) → 빈 쪽으로 다시 돈다(go). 물러나는 동안 앞차가 '같은 줄 앞차'에서 빠져도 끝까지 마친다.
+  escapeJam: 0.5,    // 돌아가는 중 이만큼 서 있으면 끼인 것 (다시 기다려도 자리가 생기지 않는다)
+  escapeRoom: 1.4,   // 실제 빈 거리(두 차의 틀어진 방향 포함)가 escapeRoom + escapeTurn × √(더 비켜야 할 옆 거리) 될 때까지 물러난다
+  escapeTurn: 3,     //   (조금만 비키면 되는 차는 조금만 물러난다 → 뒤에 줄이 밀려도 빨리 풀린다). 다시 끼일 때마다 escapeMore 씩 더
+  escapeBack: 2,     // 뒤 빈 거리가 2m 이상이면 물러나기 시작한다 (backStop 앞에서 멈춤)
+  escapeMore: 1.5,
+  escapeAngle: 8 * Math.PI / 180, // 코스 방향과 이 각도 안으로 펴질 때까지
+  escapeSpeed: 2.5,  // 물러나는 속도 m/s
+  escapeTries: 3,    // 3번 끼이면 마지막 수단으로 복구를 요청한다 (사람의 복구 단추와 같은 입력, 같은 고스트 규칙)
+  escapeWait: 10,    // 물러날 수도 돌 수도 없이 10초를 기다려도 복구를 요청한다
 });
 
 // 처음 추월 상태: 기본 라인(중심선, 옆 거리 0)
@@ -461,7 +470,7 @@ export function lowerLead(a, b, P, cfg = AI_BASIC) {
 //   plan: 지금 상태, tick: 계산 순번, pace: 내 속도 계수. 돌려주는 plan 은 commit 때 운전자가 저장한다.
 export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null, blue = null) {
   if (!traffic) return plan;
-  let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
+  let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false, escape = null } = plan;
   let tuck = null;
   let exit = plan.exit || null;
   let exitRetry = plan.exitRetry || 0;
@@ -474,9 +483,12 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   // 그 줄이 비었는가: blk(앞차)를 빼고, 내 뒤 clearBack ~ 앞차 앞 clearFront 안에 그 줄(옆 거리 차 laneWidth 안) 차가 없고,
   // 옮겨 가는 길(내 옆 거리 ~ 그 줄) 옆에 나란한 차가 없어야 한다
   //   queue: 멈춘 차 우회는 내 뒤의 느린 차(crawlSpeed + 2m/s 미만, 줄 서서 기다리거나 같이 돌아가는 차)는 보지 않는다 (끼어들어 막을 빠른 차가 아님)
+  //   leaving: 빠져나오는 중(escape)에는, 멈춘 줄을 먼저 돌아 이미 그 앞으로 지나가 멀어지는 같은 방향 차도 막힘으로 보지 않는다 (그 차가 30m 갈 때까지 더 서 있지 않는다)
+  const leaving = (c, head) => !!escape && c.aligned && !isStill(c, pc) && c.speed > pc.stopSpeed && c.ds > head.ds + pc.done;
   const laneFree = (x, blk, queue = false) => traffic.every((c) => {
     if (blk && c.id === blk.id) return true;
     if (queue && c.ds < 0 && c.speed < pc.crawlSpeed + 2) return true;
+    if (queue && leaving(c, blk)) return true;
     if (c.ds >= -pc.clearBack && c.ds <= (blk ? blk.ds : 0) + (queue ? pc.crawlFront : pc.clearFront) && Math.abs(c.lateral - x) < pc.laneWidth) return false;
     const lo = Math.min(v.lateral, x) - pc.sideRoom, hi = Math.max(v.lateral, x) + pc.sideRoom;
     if (Math.abs(c.ds) < pc.sideLen && c.lateral > lo && c.lateral < hi && Math.abs(c.lateral - v.lateral) > 0.5) return false;
@@ -497,14 +509,22 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     const t = find(target);
     if (!t || t.ds < -pc.done || tick - modeTick > pc.crawlMax * steps) { mode = 'back'; modeTick = tick; target = null; dodge = false; }
     else if (t.speed > pc.restart && t.ds > pc.sideLen) { mode = 'back'; modeTick = tick; target = null; dodge = false; }
-    else if (jam >= pc.stallTime * steps) { mode = 'back'; modeTick = tick; target = null; dodge = false; } // 비키지 못하고 1.5초 넘게 섰으면 접는다 → 기다림·물러나기 규칙
+    else if (jam >= pc.escapeJam * steps) { // 비키지 못하고 섰으면 접고, 앞에 멈춘 차가 있으면 새로 기다리지 않고 바로 빠져나오기로
+      const b = traffic.find((c) => c.ds > 0 && isStill(c, pc));
+      mode = 'back'; modeTick = tick; target = null; dodge = false;
+      if (b) escape = { id: b.id, tries: escape ? escape.tries : 0, side: 0, phase: 'back', wait: 0 };
+    }
   } else if (mode === 'pass') {
     const t = find(target);
     if (!t || t.ds < -pc.done || tick - modeTick > (crawl ? pc.crawlMax : pc.maxPass) * steps) { mode = 'back'; modeTick = tick; target = null; crawl = false; }
     else if (!crawl && u < pc.minSpeed / 2) { mode = 'back'; modeTick = tick; target = null; } // 보통 추월 중 15m/s 밑으로 느려지면(앞이 막힘) 접는다
     else if (crawl && t.speed > pc.restart && t.ds > pc.sideLen) { mode = 'back'; modeTick = tick; target = null; crawl = false; } // 다시 출발: 옆에 오기 전이면 접고 따라감
     else if (crawl && t.speed > pc.restart) crawl = false; // 옆에서 다시 출발: 저속 상한을 풀고 보통 추월처럼(나란한 차 존중 그대로)
-    else if (crawl && jam >= pc.stallTime * steps) { mode = 'back'; modeTick = tick; target = null; crawl = false; } // 돌다가 끼여 1.5초 넘게 못 움직이면 접는다 → 아래에서 물러났다가 다시 돈다
+    else if (crawl && jam >= pc.escapeJam * steps) { // 돌다가 끼여 못 움직이면 접고 빠져나오기로 (앞의 멈춘 차를 기억한다)
+      const b = traffic.find((c) => c.ds > 0 && isStill(c, pc));
+      mode = 'back'; modeTick = tick; target = null; crawl = false;
+      if (b) escape = { id: b.id, tries: (escape ? escape.tries : 0) + 1, side, phase: 'back', wait: 0 };
+    }
     else if (!crawl && !exit && t.ds > pc.abortAhead && curveAhead(track, v.s, brakeLook).kMax > pc.startCurv) { mode = 'back'; modeTick = tick; target = null; tuck = t.id; }
   }
   jam = (crawl || dodge) && u < pc.jamSpeed ? jam + 1 : 0;
@@ -613,32 +633,61 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     if (t && t.ds > 0 && (!dodgeFree(crawlX, ids, t) || dodgeCap(v, traffic, crawlX, lane, brakeD, cfg, pc, pc.dodgeSlack) < u)) { mode = 'back'; modeTick = tick; target = null; dodge = false; if (Math.abs(v.lateral) < Math.abs(lane)) lane = clampLane(v.lateral); }
     else { wait = null; stall = 0; }
   }
-  // 너무 가까이(빈 거리 crawlRoom 미만, 옆으로도 겹침) 서 있으면 돌아 나갈 수 없다: 뒤가 비었으면(backRoom) 곧게 천천히 물러난다(backup, 최대 backTime)
+  // 너무 가까이(빈 거리 crawlRoom 미만, 옆으로도 겹침) 서 있으면 돌아 나갈 수 없다: 뒤가 비었으면(escapeBack) 코스 방향으로 펴며 물러난다(backup, 한 번에 최대 backTime)
   const rearGap = traffic.reduce((m, c) => (c.ds < 0 && Math.abs(c.lateral - v.lateral) < pc.bodyWidth + pc.crawlSide ? Math.min(m, -c.space) : m), Infinity);
-  const tight = stopped && Math.abs(stopped.lateral - v.lateral) < occupied(stopped, pc).lat + pc.bodyWidth / 2 + pc.crawlSide; // 틀어진 차는 옆으로 넓다
-  const room0 = stopped ? pc.crawlRoom + skewRoom(stopped, pc) : 0; // 돌아 나갈 빈 거리 (틀어진 차는 더)
-  if (backup) backup = stopped && wait && tight && stopped.space < room0 + 0.5 && rearGap > pc.backStop && backup < pc.backTime * steps ? backup + 1 : 0;
-  if (mode !== 'pass' && wait && stall >= pc.stallTime * steps && tight && stopped.space < room0) {
-    if (!backup && rearGap >= pc.backRoom && !spinning) backup = 1;
-  } else if (mode !== 'pass' && wait && stall >= pc.stallTime * steps && !backup) {
+  // 내 차와 그 차가 틀어진 만큼까지 넣은 실제 겹침·빈 거리 (돌아가는 중 속도 상한과 같은 상자)
+  const mine = occupied({ rel: wrapAngle(v.heading - poseAt(track, v.s).heading) }, pc);
+  const overlaps = (c) => Math.abs(c.lateral - v.lateral) < occupied(c, pc).lat + mine.lat + pc.crawlSide;
+  const spaceTo = (c) => c.ds - occupied(c, pc).lon - mine.lon;
+  // 우회 라인 x 까지 비켜 가는 데 드는 빈 거리: 몸이 겹치지 않을 때까지 더 옮길 옆 거리(반대쪽을 보고 있으면 그만큼 더)로 정한다
+  const tilt = Math.sin(v.heading - poseAt(track, v.s).heading);
+  const roomTo = (x, sd) => pc.escapeRoom + pc.escapeTurn * Math.sqrt(Math.max(0, sd * (x - v.lateral) - (pc.offset - pc.bodyWidth - pc.crawlSide) - sd * tilt * pc.bodyLength / 2));
+  const waited = mode !== 'pass' && wait && stall >= pc.stallTime * steps;
+  if (!escape && waited && !spinning && overlaps(stopped) && spaceTo(stopped) < pc.crawlRoom + skewRoom(stopped, pc)) escape = { id: stopped.id, tries: 0, side: 0, phase: 'back', wait: 0 };
+  const jammer = escape && find(escape.id);
+  if (escape && (!jammer || jammer.ds < -pc.done || !isStill(jammer, pc))) escape = null; // 지나갔거나 사라졌거나 다시 출발함
+  if (escape && mode !== 'pass') {
+    if (escape.tries >= pc.escapeTries || escape.wait >= pc.escapeWait * steps) return Object.freeze({ ...BASE_PLAN, modeTick: tick, recover: true });
+    escape = { ...escape, wait: escape.wait + 1 };
+    if (escape.phase === 'back') {
+      const space = spaceTo(jammer), chain = chainOf(jammer);
+      let room = Infinity; // 도로 안으로 돌 수 있는 쪽 중 덜 물러나도 되는 쪽 기준
+      for (const sd of [1, -1]) { const x = bypassX(chain, sd); if (Math.abs(x) <= limit) room = Math.min(room, roomTo(x, sd)); }
+      if (room === Infinity) room = pc.crawlRoom;
+      const ready = space >= room + pc.escapeMore * escape.tries && Math.abs(tilt) < Math.sin(pc.escapeAngle);
+      const rear = backup ? pc.backStop + Math.max(0, -v.forward) * 0.2 : pc.escapeBack; // 시작할 때는 여유 있게, 물러나는 중에는 멈출 거리까지
+      const blocked = rearGap <= rear;
+      if (ready || (blocked || backup >= pc.backTime * steps) && space >= room * 0.8) { escape.phase = 'go'; backup = 0; }
+      else if (blocked) backup = 0; // 뒤가 막혔으면 뒤차가 돌아 나갈 때까지 그 자리에서 기다린다 (자리 없이 다시 꺾지 않는다)
+      else if (backup >= pc.backTime * steps) { escape.tries += 1; backup = 0; } // 벽 등에 걸려 물러나지 못함
+      else { backup += 1; escape.wait = 0; }
+    }
+  } else backup = 0;
+  const blocker = escape ? jammer : stopped;
+  if (mode !== 'pass' && !spinning && !backup && (escape ? escape.phase === 'go' : waited)) {
     // 멈춘 줄 전체를 한 번에 돈다: 멈춘 차 앞으로 같은 줄(옆 거리 laneWidth 안)·느린 차(crawlSpeed + 1 미만)·바로 앞(빈 거리 queueGap 안)을 차례로 따라가 줄 맨 앞(head)을 찾는다.
     //   우회 라인 = 줄에서 가장 바깥 차 옆 ± offset. 그 라인은 줄 맨 앞 앞 crawlFront 까지 비어야 한다 → 이미 누가 돌고 있으면 그 뒤에서 기다린다(한 번에 한 줄씩)
-    const chain = chainOf(stopped);
+    const chain = chainOf(blocker);
     const head = chain[chain.length - 1];
     const ids = new Set(chain.map((c) => c.id));
-    const queueFree = (x) => traffic.every((c) => ids.has(c.id) || !(c.ds >= -pc.clearBack && c.ds <= head.ds + pc.crawlFront && Math.abs(c.lateral - x) < pc.laneWidth && !(c.ds < 0 && c.speed < pc.crawlSpeed + 2))) && laneFree(x, stopped, true);
+    const queueFree = (x) => traffic.every((c) => ids.has(c.id) || leaving(c, head) || !(c.ds >= -pc.clearBack && c.ds <= head.ds + pc.crawlFront && Math.abs(c.lateral - x) < pc.laneWidth && !(c.ds < 0 && c.speed < pc.crawlSpeed + 2))) && laneFree(x, blocker, true);
     let best = null;
     // 틀어진 멈춘 차는 다시 출발하면 앞(코 쪽)으로 움직인다: 양쪽이 다 비었으면 꼬리 쪽으로 돈다
-    const nose = Math.abs(Math.sin(stopped.rel || 0)) > Math.sin(pc.obstacleAngle) ? Math.sign(Math.sin(stopped.rel)) : 0;
+    const nose = Math.abs(Math.sin(blocker.rel || 0)) > Math.sin(pc.obstacleAngle) ? Math.sign(Math.sin(blocker.rel)) : 0;
+    let short = false; // 도로는 있지만 돌아 나갈 빈 거리가 모자란 쪽이 있음
     for (const sd of [1, -1]) {
       // 줄에서 가장 바깥 차 상자 옆면(틀어진 차는 넓게) + 내 폭 절반 + 옆 여유 (나란한 차면 옆 거리 ± offset 과 같다)
       const x = bypassX(chain, sd);
-      if ((v.lateral - stopped.lateral) * sd < -pc.crawlCross) continue; // 멈춘 차를 가로질러 반대쪽으로 가지 않는다
-      if (Math.abs(x) > limit || !queueFree(x)) continue;
-      const score = Math.abs(x - v.lateral) + (sd === nose ? 100 : 0);
+      if (Math.abs(x) > limit) continue;
+      if (spaceTo(blocker) < roomTo(x, sd) * 0.8 || (!escape && (v.lateral - blocker.lateral) * sd < -pc.crawlCross)) { short = true; continue; } // 자리가 모자라면 꺾지 않는다. 멈춘 차를 가로지르는 쪽은 물러난 뒤에만
+      if (!queueFree(x)) continue;
+      const score = Math.abs(x - v.lateral) + (sd === nose ? 100 : 0) - (escape && escape.tries === 1 && sd === escape.side ? 10 : 0); // 처음 끼였을 때는 가던 쪽으로 (번갈아 꺾지 않는다)
       if (!best || score < best.score) best = { sd, score, x };
     }
-    if (best) { mode = 'pass'; target = head.id; side = best.sd; modeTick = tick; crawl = true; wait = null; stall = 0; backup = 0; crawlX = best.x; }
+    if (best) { mode = 'pass'; target = head.id; side = best.sd; modeTick = tick; crawl = true; wait = null; stall = 0; backup = 0; crawlX = best.x; jam = 0;
+      lane = clampLane(v.lateral); dir = 0; // 기다리는 동안 가운데로 돌아가 있던 목표 라인 대신 지금 자리에서 시작한다 (반대쪽으로 먼저 꺾지 않는다)
+    }
+    else if (short) escape = { ...(escape || { id: blocker.id, tries: 0, side: 0, wait: 0 }), phase: 'back' };
   }
   // 2-3b-2b. 직선 전 바깥쪽 준비 또는 제동 전 안쪽 방어를 한 번만 선택한다.
   // 공격·방어 모두 옆차·정지차보다 낮은 우선순위. 상대의 좌우 움직임을 쫓지 않는다.
@@ -917,7 +966,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(mode==='yield' ? {refuge} : {}), ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(escape ? { escape: Object.freeze(escape) } : {}), ...(mode==='yield' ? {refuge} : {}), ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
@@ -942,6 +991,8 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), P, cfg);
       nextBlend = 0;
       pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior, blueFlag) : plan;
+      // 마지막 수단: 사람의 복구 단추와 같은 입력. 위치·고스트는 경기 계산(session.js recover)이 정한다
+      if (pending.recover) return makeInputFrame({ carId, tick, seq: seq + 1, steer: 0, throttle: 0, brake: 0, recover: 1 });
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
       let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, P, cfg, pass) : lead;
       if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), P, cfg);
@@ -950,11 +1001,13 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       if (tc) near = { id: tc.id, space: 0, speed: Math.max(0, tc.speed) };
       // 멈춘 차 뒤에서 기다림: 그 차 뒤 stallSpace 에 선다 (followSpace 대신)
       if (pending.wait && near && near.id === pending.wait) near = { ...near, space: near.space - (pass.stallSpace - cfg.followSpace) - skewRoom(traffic.find((c) => c.id === near.id), pass) };
-      // 물러나기: 코스 방향으로 펴며 후진 속도 backSpeed 까지만 제동(=후진)을 누른다
+      // 물러나기: 코스 방향으로 펴며 후진 속도 escapeSpeed 까지만 제동(=후진)을 누른다
       if (pending.backup) {
         const rel = wrapAngle(state.heading - poseAt(track, state.s).heading); // 후진 중 조향 + 는 방향각을 줄인다 → 코스와 나란하게 펴며 물러남
-        return makeInputFrame({ carId, tick, seq: seq + 1, steer: clamp(2 * rel, -1, 1), throttle: 0, brake: state.forward > -pass.backSpeed ? 1 : 0 });
+        return makeInputFrame({ carId, tick, seq: seq + 1, steer: clamp(2 * rel, -1, 1), throttle: 0, brake: state.forward > -pass.escapeSpeed ? 1 : 0 });
       }
+      // 빠져나오기 중 돌 자리가 아직 비지 않음: 그 자리에 선다 (앞으로도 뒤로도 가지 않는다)
+      if (pending.escape && pending.mode !== 'pass') return makeInputFrame({ carId, tick, seq: seq + 1, steer: 0, throttle: state.forward < -0.3 ? 1 : 0, brake: state.forward > 0.3 ? 1 : 0 });
       // 멈춘 차 우회 중: 짧은 목표점으로 crawlSpeed 이하, 내 몸과 겹치는 앞차와는 crawlGap 을 남기고 선다
       if (pending.crawl) {
         let cap = pass.crawlSpeed;

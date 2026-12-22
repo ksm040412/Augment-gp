@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "b0ae6639d4e5a6cb";
-const BYTES = 23833365;
+const REVISION = "668e6b1f45c3680e";
+const BYTES = 23838837;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -239,7 +239,7 @@ const FILES = [
 ["js/render/layout.js","sha256-/JHPAqUm/PHnEDjdSoUz1wTvKwvrVi8FW5P2ZF9lmRQ="],
 ["js/render/start-lights.js","sha256-EwtSLs3kPHrb2bN4e4QEdnYLFm+CrlpwcMbkI+dqBu0="],
 ["js/render/track-view.js","sha256-VUNQbfrKoPT1V/Tm3Vz2M8bjNh1ZPLsm17oSad26O98="],
-["js/sim/ai.js","sha256-akGR/KJuog+m75lStIpRScwUXgWdjboOar4TdYIGIFQ="],
+["js/sim/ai.js","sha256-cN/lCcqymGWC1lTgPYw2ZVCyE6tMqn6rG1k+WJmy2e8="],
 ["js/sim/augment-catalog.js","sha256-FuRdGlfS4FzJOcy3TK6Umq4q4azhMTe4s+G9jjeiuIc="],
 ["js/sim/augment-feedback.js","sha256-3vYAvGWTWDpUgnUALjc9kCFbvlsrVfnoWnJJH6dwfVs="],
 ["js/sim/augment-selection.js","sha256-c51a1ewWAoTh3cnUF0wU6B7BM6ql/r8IV63BTUCTXwA="],
