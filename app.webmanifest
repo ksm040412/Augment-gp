@@ -1,0 +1,7 @@
+{
+ "id":"./app.html","start_url":"./app.html","scope":"./",
+ "name":"Augment GP","short_name":"Augment GP","lang":"ko",
+ "display":"standalone","orientation":"landscape",
+ "theme_color":"#0b151b","background_color":"#0b151b",
+ "icons":[{"src":"./ag-192.png","sizes":"192x192","type":"image/png"},{"src":"./ag-512.png","sizes":"512x512","type":"image/png"},{"src":"./ag-safe.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]
+}

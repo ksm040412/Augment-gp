@@ -1,0 +1,573 @@
+// 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
+const REVISION = "73a129031489fe59";
+const BYTES = 23046960;
+const FILES = [
+["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
+["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
+["ag-192.png","sha256-EZsY28eEQwSqtPZ6f0WwGPT+cG0akrW2vfAmQC37ksk="],
+["ag-512.png","sha256-QXP60k6/YlrtrBZ72Hmqhm6KMfULP0MvRozEedvYkmg="],
+["ag-safe.png","sha256-JnWAw5kQCDYDXHO/y55wQK9HDEBLHnf/tHiO2pmFn+s="],
+["ag07.html","sha256-mlKIIH7gzAlSVSxzXTLWMowb1fnx6936WKAY3K2C5rk="],
+["app.html","sha256-mMUT5pJHrFP1lyMbVUDgz9feZsImLU4BBfCgkA7uOxs="],
+["app.webmanifest","sha256-HyzR5mvM3dGmzD0Z9hmLszce3miViOXGnsWcFLoU4Dw="],
+["art/ag03/car-colors.json","sha256-y+bXEyuzssVwQcQqxGq0IeSvLSiWKJrFuMtOL6kqFJM="],
+["art/ag03/car-positions.bin","sha256-qJC6UWaILtGOMahOGU9v3wgvNqU3/RTVwDoZTfmDTGQ="],
+["art/ag03/map-scenery.bin","sha256-YGDbF8KYNzPCARX+KvsKIhgg5iNUQ/D/CkJTTk3Pj3I="],
+["art/ag03/map-scenery.json","sha256-SEUza0Fvf0Lg2T7SWqmgqh6aua4M1gNlUYlUNolDDJU="],
+["art/ag04/ag04-cockpit.bin","sha256-3JMpDrvSyJsuzcuQfXtGAVx2SrnDavzJ7630DTltzB0="],
+["art/ag04/ag04-cockpit.json","sha256-zYtHLAawMRghNU7TwiV5yKsLhvxslCWglZcgF3JsptA="],
+["art/ag04/car-geometry.bin","sha256-VXvbnqcrd3FUQ5Iel7rF/SZY71xvUc342qVY+nNEPaQ="],
+["art/ag04/car-model.json","sha256-f4vPlDsFI9OKNi9xe4yPdqgHyKvKU8LrfzVKkMur8sw="],
+["art/ag05/ag05-cockpit.bin","sha256-E50kH08ta1o0JiLulkRFxNqqO+iQHOdRer+R+OCdLoQ="],
+["art/ag05/ag05-cockpit.json","sha256-2/86zTK4GEa5Yh+57HGCn8ov8w5mt7wiBGiUG7QHbXQ="],
+["art/ag06/ag06-gloves.bin","sha256-ld/49CXbSsFYpQEf1v9C3rO2vTIYbe9gfkhnCQPAAv8="],
+["art/ag06/icons/augment-c01.svg","sha256-WsLIbcGOpBA2qEpaD3oDVwya9Mi28XrzJs1woKJV1Z8="],
+["art/ag06/icons/augment-c02.svg","sha256-XcoyNJMY02zUvYkkqa55zRodhoQP9rObB6uWde2VGac="],
+["art/ag06/icons/augment-c03.svg","sha256-Ijp0TO1tkniLZDhx8aEuHBPGdXIMY/iepbHFBhJrL9s="],
+["art/ag06/icons/augment-c04.svg","sha256-Lk4ZhXGYvMtktEhjk4v2a7p1tlndkb1Ouxe56YcCODE="],
+["art/ag06/icons/augment-c05.svg","sha256-MF/iLKb8gUjeUcigINF6hC0jaC3DPaMuL5AAmjg+Fxk="],
+["art/ag06/icons/augment-c07.svg","sha256-sKXozsoiADRcrCpp6sDfDFkhV5Ust9uiPwm8hmNQzw4="],
+["art/ag06/icons/augment-l01.svg","sha256-eZHFnBr18DAf8UfigOYzgRhE5WLXOlrS6NeM9I0UqNI="],
+["art/ag06/icons/augment-l02.svg","sha256-UnxRI2uLSv9yGu533Z1eEeIfU1HvwLiVtuaNtfmRwzo="],
+["art/ag06/icons/augment-l03.svg","sha256-Lg2wREvno2tUeZTPUVPk/tDMLc8FxhAiJGoVLLxUb94="],
+["art/ag06/icons/augment-l05.svg","sha256-XTOxwY8idAC3wj8ouZtvngZgcOQpOmJkyUBXyq4/43c="],
+["art/ag06/icons/augment-l06.svg","sha256-525BG4RJ9UlqxWwm0aONstObqoUjSR0BxHxKAvjJl4M="],
+["art/ag06/icons/augment-l07.svg","sha256-ml0HvK9Q9bB/jtETADzjrdZ8HoTAilDOU7fksM8871A="],
+["art/ag06/icons/augment-r01.svg","sha256-YT6qz/G8xfFtPqYTRs9qC56nutA5+1/eVKeeMO2gy3A="],
+["art/ag06/icons/augment-r02.svg","sha256-fTIHCoZMt2ksLFo9bjbIzJ52XxDkIbfyQ8hmRHS00IE="],
+["art/ag06/icons/augment-r03.svg","sha256-zhMqn6E9TSIRd4V1Yc7WMuIHhIwyqV2fkPT269ONl8I="],
+["art/ag06/icons/augment-r04.svg","sha256-bcSXhhWlWlrbEWQ0eBzvX5EP0+JBOc0+Q999m6ZUU3s="],
+["art/ag06/icons/augment-r06.svg","sha256-XkKPG0HMKx/GNp58lttuAn6Dy8n5v4R1MeTYitCdMdw="],
+["art/ag07/achievements/a01.svg","sha256-NdcnyEVpx4zYxMVqzkVzr0zGYqHwRVdk1TP7/cYnJ74="],
+["art/ag07/achievements/a02.svg","sha256-CbEgkaZMDmk/YXSqj1Pb7oXCN650IIPsRnmy9AM4Gak="],
+["art/ag07/achievements/a03.svg","sha256-0IKyRNn5zsBOZE2Fu+rVD319lgRAv6c4D1Y1BwvkJCY="],
+["art/ag07/achievements/a04.svg","sha256-smjHuj2n6ufxGUps513VwwJiRZa51g4ft8I//KGvRrQ="],
+["art/ag07/achievements/a05.svg","sha256-aKdK961tqD7ttyn8kaIV1y6tp4mNuGRKYnt/kZ/+rYE="],
+["art/ag07/achievements/a06.svg","sha256-BkznXW8VE2So7OuUuDO+gT6zi6Mog24DYjIoiSPMobw="],
+["art/ag07/achievements/a07.svg","sha256-7GfCP0QdGEH0vZgeVMTp58F1euZH6zpu59QyuIFGiuM="],
+["art/ag07/achievements/a08.svg","sha256-LLbu38noPZJhwjnniTAwLFPuNddsHUDw3vz4Pn68B1o="],
+["art/ag07/achievements/a09.svg","sha256-7jUSTwdUZ5kqP2R+U/XLrB22gRXfbBo+NlxC+GKVXqI="],
+["art/ag07/achievements/a10.svg","sha256-4LkOlDRbY7aIt2xrfsicgAGS6rJGWuEfMhcTddinGIE="],
+["art/ag07/achievements/a11.svg","sha256-m4hFZRNBxViF1nyvIZKrGtJ7VAElnly/E1Kdp/dCVG4="],
+["art/ag07/achievements/a12.svg","sha256-njwnOt2cdcN0t8Tv769Xvm4WACp1mLx61rhpPOzuSsA="],
+["art/ag07/achievements/a13.svg","sha256-khSmwA+SMcikQXPfSBS9h8pEhjA2hpw+5819Qo3htV0="],
+["art/ag07/achievements/a14.svg","sha256-DP9fKtKwwI5jnReiRM374drkvyVi7rAfb1hdrQG2WPE="],
+["art/ag07/achievements/a15.svg","sha256-jhLG3d3VIwhkNXTVMl+58CiqE3bEPvOHGdq2cmOBfCA="],
+["art/ag07/achievements/a16.svg","sha256-Km/ukEajYNDlF7Xg4k+BY0iNgFm8ezfLU9gyOeVUPEA="],
+["art/ag07/achievements/a17.svg","sha256-nv8sYf7SDDgeg9J9s90W2GFglISYIsVt9CCNtgNNI/g="],
+["art/ag07/achievements/a18.svg","sha256-ALOl6t/NeOvHp2Y2NaQPKAL1hb/XfXu+9MpTE1kbpNY="],
+["art/ag07/achievements/a19.svg","sha256-u+V/TZPUsXIR6RUZ7SQUa4FQnt2JL1R3b4l1jtiG6dw="],
+["art/ag07/achievements/a20.svg","sha256-MV38O6jVc1KuNIexKsJNzQr/WPiIp6jt+0okBKagN6M="],
+["art/ag07/achievements/a21.svg","sha256-5EwATLKTlO7kjnKIpbQ6cXn37VxEqAdM/N5iNY6tkJU="],
+["art/ag07/achievements/a22.svg","sha256-mraAy0eZTfPfdyb+EdbXSYGWHMobFWXehq69uh2PVF4="],
+["art/ag07/achievements/a23.svg","sha256-ceKKXRl/jxglruOo3aFix9N0sMmGt7tPPQPzuOVjF4k="],
+["art/ag07/achievements/a24.svg","sha256-exJi8LApxQLWtPwFAHzE9gqaiaA17TMGm/rRzGCvPu0="],
+["art/ag07/achievements/a25.svg","sha256-wRHYjeLlDyPGCQoi4PH6r7fEtU3mwtSvjxDoj+uLK40="],
+["art/ag07/achievements/a26.svg","sha256-H1aPU6Do3p1lNwwjhnmwFI8cgWIadVQrdDNAdUAR73I="],
+["art/ag07/achievements/a27.svg","sha256-r/78tBgDJptSYeKW09xua0enJ1bv0jKx/EVC3Eoa7qI="],
+["art/ag07/achievements/a28.svg","sha256-2jGlfYFYrpcXFbrNCiPIDB08YVynXly9UEspYnmTBsY="],
+["art/ag07/achievements/a29.svg","sha256-ScSBeakPG9ClYZfKwaDtCxtXk93NlaGp2c5crEYmlwc="],
+["art/ag07/achievements/a30.svg","sha256-UiG3VaRd/H8qzKFxs1W4guqjzEOnXneKR9llJIeBzGY="],
+["art/ag07/ag07-cockpit.bin","sha256-x4umWqO5iFzQrQZhhuu3Ft2sM6SC/Aj2DFhN87O0qKo="],
+["art/ag07/ag07-cockpit.json","sha256-AeiXhVMbiRpvm5WQ/DXwhVlB/jhuFqaGXrKVt8jy00k="],
+["art/ag07/catalog30-icons/augment-c09.svg","sha256-sC71TJ0dKe5AF/EPRe6BrLlpIv4gxOsTdG5raQVVUdQ="],
+["art/ag07/catalog30-icons/augment-c12.svg","sha256-IDLg0AvFN8GqhWaC0gdfR4iO6saxMAZgcNnrK21uxrU="],
+["art/ag07/catalog30-icons/augment-c16.svg","sha256-nyH4+2tDvvGunQOh390xNKQtLQXfaQcqt9Q/Btfcvag="],
+["art/ag07/catalog30-icons/augment-l08.svg","sha256-08x7lSS3oKmSF6/NFP0neF6AjsZ7UHkwhIMM4DMPxkQ="],
+["art/ag07/catalog30-icons/augment-l09.svg","sha256-vjH29SRvJH2Dh4vblYXxl+aKKw5hbd9rlKpcPOKDRBY="],
+["art/ag07/catalog30-icons/augment-r07.svg","sha256-c0dTvH7OH5RhtsJfE70peh0anxMzwUH4S0xB5Xw/7Ac="],
+["art/ag07/catalog30-icons/augment-r08.svg","sha256-4h5jBVQoSXiB6KSXBncbAtVZf8/ufjmKxzvOyYfAKj0="],
+["art/ag07/catalog30-icons/augment-r19.svg","sha256-7q0OAr0yI0GLGBDQNzoNTBiM4kB2qM4AdICgc0GKtM0="],
+["art/ag07/catalog30-icons/augment-r21.svg","sha256-IPl/lEkynxXrPJy1GC2WvxjrPGu+kUKXcn+KM56q88U="],
+["art/ag07/catalog30-icons/augment-r22.svg","sha256-12ilQPvmgdILa/SCmhRofjalhwuedss0VVrXJDscL7Q="],
+["art/ag07/courses/aero-field.glb","sha256-Y/k1ifjLAguWO72iPH3dL0ZdzBzEX4B8R9EFrfEr65o="],
+["art/ag07/courses/copper-works.glb","sha256-fGcfhLW+zLZxvYR8pwkVMs63Z56qxoRc5R8yrQiR+s0="],
+["art/ag07/courses/crescent-bay.glb","sha256-Ld4K3RJojB1+vb7PfaK+osbUltGU8/I5FaXWCJq7oRA="],
+["art/ag07/courses/glass-gate-district.glb","sha256-FlgSxVAlnjQYMzMiIGZjCbJnP4GHn9czCR6jadxoMbc="],
+["art/ag07/courses/glass-gate.glb","sha256-NfHZi1lCwqT7rQrYfunk3u6TJXfEEB30Cp+vqfPie60="],
+["art/ag07/courses/lumen-city.glb","sha256-1lRsZ6c8D2hQ547xyD5ueFnjtN2gmyXoNenusjnei5E="],
+["art/ag07/courses/meridian-gp.glb","sha256-EozqsJBcMmMW+V8GW6mmBQFRxIsjJ2faeLh/Tf2Gneo="],
+["art/ag07/courses/red-quarry.glb","sha256-av5BcNy5KfP/4ZpTJTX2EWIq/7nr7vwkLrr3fByRoiM="],
+["art/ag07/courses/ridge-park.glb","sha256-Up4ADQDvc8K1zoPJkhFowqNMwqL+DC3ORtPVbOQEZ0E="],
+["art/ag07/courses/salt-run.glb","sha256-kRj+FYgr1/XMFvggSfHmbYr8Jf39ciZU/qGD2H/jWCI="],
+["art/ag07/helmets/ascension.webp","sha256-I7+dnhKgOnkU78KrW42wYW84IPL6FzrR9luRZwBlCAI="],
+["art/ag07/helmets/crown.webp","sha256-yNtyDV20rinAGtOg0lfQiZ/olc624jRDxvBoOk5/vsY="],
+["art/ag07/helmets/emerald.webp","sha256-YNv9bMdWw96vMEHTSFDmTqXhGEGDeAuPHbBelRpKQEQ="],
+["art/ag07/helmets/helmet-original.webp","sha256-BjKQEwQ0kdcGH9OO4MuogWSFF0Mbeq4KTBMVZIB3xeI="],
+["art/ag07/helmets/inferno.webp","sha256-RgNiNcakYWuts5WI6Mg8VyAB4+/IfeG5Dm2VUUyfBew="],
+["art/ag07/helmets/midnight.webp","sha256-OjkBi0IOZC7M9wJV6eNBmCazRKkdCV8mugRAJvNky6o="],
+["art/ag07/helmets/phantom.webp","sha256-fef1MJgLKPskII9+pB/klKTE/6Zbt+ktZSZKhc+1V50="],
+["art/ag07/helmets/polar.webp","sha256-zCQTZePd3aN9t7CRosFKEsoSbH/MHevVWL5gyvnzPoM="],
+["art/ag07/helmets/redline.webp","sha256-SPVAOCC6tmTJJ8GDLlbGT2FgpTYx/JN9t3RBpG6HETo="],
+["art/ag07/helmets/supernova.webp","sha256-/sk3CDo+uvuK86LI2b5oIxSBeBbX2AGi//Ydn13HCv8="],
+["art/ag07/helmets/venom.webp","sha256-qc5fOmtrI3o9spFa+arOJEX3MDcVO1LZClCNrlBtynY="],
+["art/ag07/helmets/voltage.webp","sha256-m8dF6zgDA9zg1rH2jUEjn997/uUbmt/HHzfrOn35HZg="],
+["art/ag07/legendary-trial-icons/augment-l12.svg","sha256-B1kw8uy5tJEpStYBjUi1bpIHrR7ZwQjrj9xu2AVCrQY="],
+["art/ag07/legendary-trial-icons/augment-l13.svg","sha256-HNJqwv96nTW5ElzAB801jMnJ2BY4e3hPMFuT8tnlOxA="],
+["art/ag07/lumen-district.bin","sha256-hbJ5yiVdLZ/5djJ5RzeCb1ls8txYqNErgGX44a9JxQE="],
+["art/ag07/lumen-district.json","sha256-+wIRO3aUddL5zEILBk1Cj2CB3B31OWqcS8LYLdx6uXY="],
+["art/ag07/stage4-icons/augment-c06.svg","sha256-bDG9PfOW5RW+KOSW0DA7ObYeW33gSjdBrGfT3Dm3cK0="],
+["art/ag07/stage4-icons/augment-l04.svg","sha256-EhHkn6iLKYjBvK7SXmawtveoQ9vRHP6GjNqX4rub8lk="],
+["art/ag07/stage4-icons/augment-r05.svg","sha256-o84aaxmHU4BHb7jMgg0vhAKDfQwVdIV8LdlWD6Zbdtk="],
+["art/ag07/synergy-icons/acceleration.svg","sha256-37GvTDlGcfYrf43aQ3BYHGrgWyRBNoSZG4CyXL2hHMU="],
+["art/ag07/synergy-icons/comeback.svg","sha256-lLYRsj0aTiEejUOuUuRU/446pAtuOyDtg3lb/rn0DFI="],
+["art/ag07/synergy-icons/corner-master.svg","sha256-yJsClqif+QH9gwW7wi5tGrAiWaLj81F+Xk0hvhSqjt8="],
+["art/ag07/synergy-icons/cornering.svg","sha256-+9YxV7iTEbIZbwQDTYVQ1a1LVkFDn2W8B5maIQcNZ7w="],
+["art/ag07/synergy-icons/defense.svg","sha256-KGEOxE688hVG3PidSM+9qCoNDMOukCz4V2IsBNd2k48="],
+["art/ag07/synergy-icons/engine.svg","sha256-TH2VuZZM4p3F3gWch4f6w/HKP8gGdPxycHgJq/2JpUo="],
+["art/ag07/synergy-icons/final-sprint.svg","sha256-Pmr6E+FiiWP0ExunIphOMYz03Zw8Y2kPbVHWQEUAIxY="],
+["art/ag07/synergy-icons/gambling.svg","sha256-gty5wQpaycSUB78OexLWTZfXW+0d7OPA6OENDWHVbo8="],
+["art/ag07/synergy-icons/growth.svg","sha256-jjDmFEw+WLlmbVUnrAtojj4qRiRR2H1qNNOQbQe14LU="],
+["art/ag07/synergy-icons/hunting-season.svg","sha256-RQYDBnJJh2UfMq7ia5hUV/V9PvebF19GIsRvsj8TOmg="],
+["art/ag07/synergy-icons/overcharge.svg","sha256-b7jzVFVbF879nZnFG3BLfN3HYExAB7rOp/3GRGtOPCk="],
+["art/ag07/synergy-icons/overtaking.svg","sha256-sz1PXrjn8zuLwzAT/GEaULG2DoElnKVaJqCxGo3khUI="],
+["art/ag07/synergy-icons/perfect-machine.svg","sha256-ThIoU64MctDwyVxYB2g+6Km70m6VLProh8YMSRZ+j0k="],
+["art/ag07/synergy-icons/redzone.svg","sha256-S8vvi4fpIyaG/D0i8G7avHZxaGI6a3pr/9WD5MOHM3U="],
+["art/ag07/ui/championship-garage.webp","sha256-fsRD4MFlJbm2oCycV93exv2wFEjZu2l87o17bdDazvo="],
+["art/ag07/ui/championship-mark.svg","sha256-GT8G8kg8kPDVPDiod+0sa1z+nygAmqsCmnIKehVeQ04="],
+["art/ag07/ui/championship-track.webp","sha256-HpwNQJ45ChSKITYzDp+gFwJuXt0bqiXtaD/q6Ywl2UA="],
+["art/ag07/ui/pedal-accelerator.svg","sha256-XRmZ+7zcINHxgpPM9tGkwZBp2ge5UNqwcbnXJKYoiRw="],
+["art/ag07/ui/pedal-brake.svg","sha256-azsfqnHHCJORgWYUv3z1sBXw09vzcGOGGOBYiDMDnX4="],
+["art/career/champion.svg","sha256-qAHCw0eDHIvvzrM8fkZyR75e81UIDFa3MQkvQdJzgCE="],
+["assets/academy/garage.webp","sha256-Bb6cUERRd9N+UXTj6q+4LPYN5DenJAartlAyGlyDPtQ="],
+["assets/academy/lesson-01.webp","sha256-0xdpXJgPQdVHfnoM1ix0+h7SCXHf0/Zh46ucVnsk3W8="],
+["assets/academy/lesson-02.webp","sha256-wFgGDUPTfPhQsAkGqY2/vnjszQIuG90k4VkkycGgCSU="],
+["assets/academy/lesson-03.webp","sha256-u2/Z+nmV7EcAKvTF3Zlr+kYVj2DRiTowSlOpFRqHBl4="],
+["assets/academy/lesson-04.webp","sha256-euZP1Rfsl7Gjw39yVQAFCYEOWiwb7B+12RcwQNN4N6Y="],
+["assets/academy/lesson-05.webp","sha256-MQq0EIb2fuYSNY7glM9mkbJ0v4PCZGhB1MaX870z6ao="],
+["assets/academy/lesson-06.webp","sha256-Ac54IV75kl5hW43IE0lTTr3xssXAF4uvqnjBhVxa4x0="],
+["assets/academy/lesson-07.webp","sha256-1Kw4VACcjeo2nJX0WtblmYR1ATp9acC8rRaWGfJMfy8="],
+["assets/academy/lesson-08.webp","sha256-GTAsBBTvltd/duur/jt3sol55Acim8mOC680Qsr3F/A="],
+["assets/academy/ui/restart.svg","sha256-0dX2p4O5pf2IkI8QQFujA/+qnkf1mmimdO12UdGLURE="],
+["assets/academy/ui/view.svg","sha256-f/ToSf+mrh9Z6/iaDAVLfJw9qCKBIaV69gQHl+qYza0="],
+["career.html","sha256-fAFOPS70qTeEshQbMCHaD0yElQ2nByyS9NNdmkP115k="],
+["css/academy-coach.css","sha256-Ss+kQHwzYMJWU4XuuDOC5MMn5CyuSJs80GTPQ6xxjZ4="],
+["css/academy-hub.css","sha256-dzAhmVFZDW9U1jQaIzNd+HP9B/Pb0fiVjTZuubesCN8="],
+["css/academy.css","sha256-hKMnsxpROa5hljQFnOLyQ6cfS0MQRxlwqd91EuTPMV0="],
+["css/ag06-augments.css","sha256-xT1wQRhMe/utjI0KVB/DaJ0QFFrx1IezZDJlOobIHLk="],
+["css/ag06-hud.css","sha256-ldVMXeRJ43r54oztanaRJu+sNQJ49L0lPJ6s35KmMCI="],
+["css/ag06-menu.css","sha256-mgEFxrdauIKw4aH1mYJK0odHeoGe5kP3nT5DbAsdQPQ="],
+["css/ag07-career-awards.css","sha256-cmTIuuP3+3sY3GE1Vlhlo0LL2XuWz8x9AfwvQSCO7K8="],
+["css/ag07-career-progress.css","sha256-zgqcPLhSh0M4DWzSQrUHY71twGBlV2m1dVG9iKemy2Q="],
+["css/ag07-career.css","sha256-ouIRMTVgS7+05Ehq8mvaBDgyLklPGmK1nTY1rA0KasY="],
+["css/ag07-garage.css","sha256-Qh61XiG+q/h1GbCzfrT471LO3sUtUuOvjZsEPGDlBbU="],
+["css/ag07-race.css","sha256-ookYSJosk0vUBu58DZQUFFscRoGxgfYIHao3SC2N9RY="],
+["css/ag07-selector.css","sha256-kyWd3aM+EZTt+Ro0YjCNCoVMMsNNaI/ZkBBqFDf2WBE="],
+["css/app-home.css","sha256-1v2aaj2c57IhhlidUdBFVc4uHpyBtoJRRiiuiwsU2yk="],
+["css/championship.css","sha256-6P99AITH82OAJMok41R2s3pvL96+rbRELctQLoSGRsc="],
+["css/main.css","sha256-5NeyaRGNOVoM/D5cpFWGNsDl4A0c7Ev2/RV7ORBw6z8="],
+["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
+["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
+["garage.html","sha256-0YMEOhBtRGrdQoM2wORLcrzk+19LLQJuTFdoHspDvBg="],
+["index.html","sha256-HSPtuo9NY7h6AhRrHQxgPdK8Emp4O5P4ip8CZ3Z6pPk="],
+["js/boot.js","sha256-8CtZSGbiqk1/bhjYtsLPR5dXCh2Mp5Uu/Eg+77Yk0RA="],
+["js/input/click-source.js","sha256-Q4NoLpaPV1fbHo3IgFTp8/PX6pHA/42/ShHL5/BSLTA="],
+["js/input/combine.js","sha256-V5XtUqK+r+gSaz8OfmDuf5V1udU49Is0jA41nWrJ0gs="],
+["js/input/controls.js","sha256-UB7psRH8Oynjg9wstbnrjdoZVIC6EfQqXyvJNCWHpxM="],
+["js/input/dom-bindings.js","sha256-AsI7x8kSIwbvyD61pyxEnV5TkxEfQbe+K06NQSAQ+qk="],
+["js/input/key-state.js","sha256-UhF/rLPIxVUxurMEytuA02t3iLIoHmTaFlTx4jM6UR8="],
+["js/input/pointer-tracker.js","sha256-5Fm1KZzn7kR51p4JEPVfraJPygbL5a0/oLGelvpfsiw="],
+["js/input/race-selection-boundary.js","sha256-Lqx/FSq35LDkY054JgZSBSntFOIHTiHvF9k8762RUuw="],
+["js/input/tap-button.js","sha256-tdYU/j5Hvy97QGBHQnDriZKyAkyHpl2nKe0LTaDmZS4="],
+["js/main.js","sha256-WQp5fQLc6fUc2GaEkXUXGKrNc1ZbrSicBdeBgYCX2ZU="],
+["js/render/3d/academy-road-guides.js","sha256-PDUik2NTsPBfaEgDggbDwdWTaHGinaekYVv48Ewe/9E="],
+["js/render/3d/academy-road-ink.js","sha256-WISlCZ17XANifvr642Mrw+wl1dXS+6fwSzQa6CXpGHo="],
+["js/render/3d/academy-road-plan.js","sha256-YsVhX2Ha3tVo3aCzUWt4E7yEnFNfPokxAIh0+7YRHk8="],
+["js/render/3d/ag03-cockpit.js","sha256-FGOXgyPVfhHTKaBSWtFx6NdmsH50wD//ekHieR4YvFo="],
+["js/render/3d/ag03-landscape.js","sha256-qYlV5ttP+Kjxxb0b8bKBDjbLlDkzhvh9/Cyh3pFCjRA="],
+["js/render/3d/ag03-pack.js","sha256-nl9PVLDybtMNM4ftshN3/sZB7UXUGQQk9c+/Ruoh7hM="],
+["js/render/3d/ag03-vehicles.js","sha256-JOIgMIX4WfUlssamz195YejpbAUzVPZqcNk+b27rsS4="],
+["js/render/3d/ag04-cockpit.js","sha256-+Jll78hCYUEeO3iRe7Qzn459uktHAthO1vOynNuWXEw="],
+["js/render/3d/ag04-landscape.js","sha256-3+v33gEtxndaZ59yBcfxVBFFXpKKhlvfpONXTPsogUc="],
+["js/render/3d/ag04-lighting.js","sha256-68rRAOWBoeM1X6g1U7VmZla/u3ndZC3rRb8y5n4KnOM="],
+["js/render/3d/ag04-pack.js","sha256-dXAUGdVxqjyGEiSjcbQ0B2F1DPetB35fifBwGLmOk4s="],
+["js/render/3d/ag04-vehicles.js","sha256-MeMRzPmtHFwyb0Br9bIw0UXb1Efxd3nnKj2yvz9nB8Q="],
+["js/render/3d/ag05-atmosphere.js","sha256-vDL3wc4IGMB74IrYsHnO0XiNbUP4YrgAsZghVJ7X9tE="],
+["js/render/3d/ag05-cockpit.js","sha256-M23auqGKrp/81x0taPvqYfq3T3nzppBrR9USJH/CGPQ="],
+["js/render/3d/ag05-district-models.js","sha256-iaJwhGt2WDmJw3MUU9w3uj4wRjYo36/A1k7wYMtfdQE="],
+["js/render/3d/ag05-districts.js","sha256-2fNxe3myHAaA+gCARm/57y2PfaQ9/Don4HBx5gky1I0="],
+["js/render/3d/ag05-pack.js","sha256-39Hiu9d/GrHHCqh6M4aZiUVIzYbxY4JKsja3vGEK33A="],
+["js/render/3d/ag05-surface.js","sha256-b5hjkUutfxu9r6KjyNyqmBy/EcLO61T39RcGQpuFn9U="],
+["js/render/3d/ag07-board-plan.js","sha256-RjcKMoq+pVsTgBDtmDX3H0XEnNrrW0v4SOQ/lD37H+c="],
+["js/render/3d/ag07-cockpit.js","sha256-ckkrUjQsiyppmntX3OATYEzMJMt87Wdz6FX69ZKpTrI="],
+["js/render/3d/ag07-course-art.js","sha256-l0hjB1iHGB7SIF6bJMIrA69Qy7fTEkdVZqItFJc1PY0="],
+["js/render/3d/ag07-distance-boards.js","sha256-znB2zDJCBit5ySuoayk6BlIEIEnm2YdIBvN6Z29+gN8="],
+["js/render/3d/ag07-distance-ink.js","sha256-8b+sLmeSbASYrTPYyCWuHcNeCgSwK9TfSpr+sU/baaQ="],
+["js/render/3d/ag07-garage-livery.js","sha256-wylTI6ZyFgiI+aawXQNFnUi3IRdmbT/xvH7zlCMKzHs="],
+["js/render/3d/ag07-garage-scene.js","sha256-rMTyoG2j8DSX9i3TV0NpDzM1HUAfb+8ckii/ySrQkvg="],
+["js/render/3d/ag07-glass-district.js","sha256-ehEilHfSAwCNH8OkBSyB8HoGEtM2iaFPu4NUFjiKxmg="],
+["js/render/3d/ag07-helmet-ink.js","sha256-uYvMXeTwaJ5u21oZTiOsAK5DudHVKZPnuYjuOB3tQzw="],
+["js/render/3d/ag07-helmet-mount.js","sha256-wekqtrCFfCBu+GEnIIY8tjE4w8uUwmY+tikqFliQt7I="],
+["js/render/3d/ag07-helmet.js","sha256-nLXRk9lct7ZcDUCmlBlUQkKqHv2VE4NPe5aLCCZgZs8="],
+["js/render/3d/ag07-lumen-district.js","sha256-UQ03k/vgXMlNyIi/IndP1l7e6QYEsyjdRKiOVFRwc/g="],
+["js/render/3d/ag07-pack.js","sha256-iq43fAfVKXY/WD7c/Vphu0ivSqCGChDTZwFy3aiQlK8="],
+["js/render/3d/car-livery.js","sha256-ESa5vHQp856u9hZEE5/pueJUdvpaUPPJRcYaWjr05+c="],
+["js/render/3d/car-model.js","sha256-lNtHw6zzlp3TKQhKqgRbs0KD1VKU1k2bYEdqaHhBteo="],
+["js/render/3d/car-wheels.js","sha256-bJQZheSZ4IqNuTvcSzHm86HWuI2osXkwX5GPqDDRDN0="],
+["js/render/3d/chase-camera.js","sha256-o72QcLtRO4Z/WChi/mL7kjWpFoPQvn6WZA3juw0WLFM="],
+["js/render/3d/cockpit-wheel.js","sha256-mLMV6351FcrvPRBt94zB5d5AYpftunOdVpI2LbG+lAk="],
+["js/render/3d/cockpit.js","sha256-CX8TZEwz1MKnMk4rgxPvNFPDh4V7Q3UlYiOYljxnbag="],
+["js/render/3d/harbor-palette.js","sha256-HNnB649czx1bJeTfPxiPOH6iawTB5uhMZo6Atr4f/AU="],
+["js/render/3d/harbor-scene.js","sha256-fU8L7cWMGiIXoVLjvuTfRkE03eK6kzH2J1lpxvpRtro="],
+["js/render/3d/rear-mirror.js","sha256-qE/B9uYx9rLb2YONLkMro4II0C+V2F34VsXIJy6EBBQ="],
+["js/render/3d/tcam.js","sha256-Tn9+t2BD3S28UeKXYxPXkQiE5jUxH7T7c1JkmoFCHlc="],
+["js/render/3d/test-scene.js","sha256-HOW8NlCdqmZgjXOkUpp/e7+BNz0cP7ae/OOMh0sSD3Q="],
+["js/render/3d/track-geometry.js","sha256-UQSBnWga38KNf78qiR8DEM3zkg2AFy+qVcX+SkWbLhc="],
+["js/render/camera.js","sha256-PBbDxGiQkyMb2+bMa18+X2KsNoHEwthY+O3HSMAmzXA="],
+["js/render/drive-hud.js","sha256-OZYhaQj0PGUDts5+ST0uErwWYWhyBJm3CEZ7xqIqpIY="],
+["js/render/hud.js","sha256-mLTSA6GKOgrysuudz7o6epsrZxqKlJfU5ngTbUId99w="],
+["js/render/layout.js","sha256-/JHPAqUm/PHnEDjdSoUz1wTvKwvrVi8FW5P2ZF9lmRQ="],
+["js/render/start-lights.js","sha256-EwtSLs3kPHrb2bN4e4QEdnYLFm+CrlpwcMbkI+dqBu0="],
+["js/render/track-view.js","sha256-VUNQbfrKoPT1V/Tm3Vz2M8bjNh1ZPLsm17oSad26O98="],
+["js/sim/ai.js","sha256-akGR/KJuog+m75lStIpRScwUXgWdjboOar4TdYIGIFQ="],
+["js/sim/augment-catalog.js","sha256-FuRdGlfS4FzJOcy3TK6Umq4q4azhMTe4s+G9jjeiuIc="],
+["js/sim/augment-feedback.js","sha256-3vYAvGWTWDpUgnUALjc9kCFbvlsrVfnoWnJJH6dwfVs="],
+["js/sim/augment-selection.js","sha256-c51a1ewWAoTh3cnUF0wU6B7BM6ql/r8IV63BTUCTXwA="],
+["js/sim/augment-synergy.js","sha256-MAymKFLAI1pmtpC0Kw9cr1BVRrlGqQ2hxRb2VcBTTNA="],
+["js/sim/augment-trial-effects.js","sha256-1X/2uPOY6Urb/Q/tF1ewI8fzMr0D3wKtfm3NmIRzsY8="],
+["js/sim/augment.js","sha256-EARFNzZq6Ogrz5za3LPEHrbJVFZWd6G9ynKD8OnoV2g="],
+["js/sim/blue-flags.js","sha256-ejXamfT04Jmy3HQl+0Ef36R8tC75Tug+XaQhDW23Jm4="],
+["js/sim/car.js","sha256-5rw4SHHv0xelcfTNQ87SiDzlU1eBk4tNYbKJ0t8/mZM="],
+["js/sim/career-achievements.js","sha256-xV5xIrmJ7HO8CURCy4qNDnhgKBk2u3/9qw9eQUscOUQ="],
+["js/sim/career.js","sha256-wzso9bif069MFGJFc5b70Tgylz5wgF5G7FD0mdKHOU0="],
+["js/sim/catalog30-effects.js","sha256-4Vq/xGa7Vx/rEEnBlF3YdKtv2werpjJQJcA0uKpecnc="],
+["js/sim/championship.js","sha256-GoMJOkBD0APAsQ3GjY95BtEpCxzRwYdi10tp53e/SNg="],
+["js/sim/clock.js","sha256-ldDTZ0Bt9ykLRgU+jbhkbx014FHMbcUtKiAZMQ+60H0="],
+["js/sim/contact.js","sha256-FHV4XbOobqbM3jJzOvkUVUW8LLCA5hH8XdLuspDxxW0="],
+["js/sim/damage-recovery.js","sha256-Nn1nQmcM7rVTArRn7a3xFwfaAxiEKjaAGtLmsAOXMD0="],
+["js/sim/damage.js","sha256-/fnfjz6fUq5AAz1b2mCFhhJIrIvyLrpYJM7FIYsMhLA="],
+["js/sim/drive-loop.js","sha256-7F+Pk8NAc8IyJ5VpUKuBCCFSVAzokL7RhZ0I+Xa/9J4="],
+["js/sim/drivers.js","sha256-poF7h7jO50+Nzb80nfXS5Fl05QAY+JTKIqVXQMl2O7Y="],
+["js/sim/evolution-corners.js","sha256-Aq2vx4+dtc62BccATzAdgc3866PGKyGEjo6HkJF8oTg="],
+["js/sim/evolution-course-gates.js","sha256-pGXppsy88hI0meVbo2ivv0Kuo9+m4c8o45fU+UOGaHM="],
+["js/sim/evolution-curb-data.js","sha256-bSCEfs34v9i+zgs5kg50mCE/Q8h7utJT+949HpNvA5w="],
+["js/sim/evolution-curb.js","sha256-0nhxQV22ZnwapOwVK0ZpFZ8qXU/Ychd2edk2H5Fh1JA="],
+["js/sim/evolution.js","sha256-Y1khrBcAsFGX/NqbTYK6Y9GeE/djM6NaV0Xvf8HRHhU="],
+["js/sim/garage-helmets.js","sha256-Jp8hC/gOIhv+LMLZla6XFkaXg2sLPzLZK8CNiFblc68="],
+["js/sim/garage-liveries.js","sha256-POUfrjonnOOX1ESnEPRoAlRvOBCI1PhzwrGau97GvVU="],
+["js/sim/hairpin.js","sha256-eB5h17XohO81q1jkzvCrwGAUvCMgF2XybruXuzp64o4="],
+["js/sim/input-frame.js","sha256-ab1+0il93HMATia+k2M5cM8skXPWn0771aHF+Z1j1zw="],
+["js/sim/lap-checkpoint.js","sha256-DZYMvD9iygV/xAtAR1hEGbFtcumXpuAz1nzqymnH3AQ="],
+["js/sim/opponent-augments.js","sha256-lyLPj8IJd5N+JuoeshvPHSuH0QI7jxwA1TYsMhAQtJM="],
+["js/sim/overtake.js","sha256-tgvJ95rQuOVkKAo0Ow+/b4tlfxdDzjv4YkukiKH9Du4="],
+["js/sim/params.js","sha256-sNAVMQDt1tfa0xA/BzAIXC8h9hldJzCuhVj08moSaj0="],
+["js/sim/race-loop.js","sha256-VHAj0BqkXqsOXBpkCro/C86BhRv6AUKp/pHw430MnX0="],
+["js/sim/race-results.js","sha256-GyAXoQQv1kXiur8eZ7x9j49FQZdXHlEWH1hQ7YdW+xU="],
+["js/sim/race-selection.js","sha256-AtCEbjKqXWp/iXVgoU8q/lg20nJ8nsCVQcHEdyKK+e8="],
+["js/sim/race.js","sha256-q44UKv33o9LVvjdU0t2LYJXlVWm5yZYdEod6NsKIHYg="],
+["js/sim/repair-budget.js","sha256-NJZmfm8TFJEn9qQ/8ZryF6sAQFwTWvUvwHhJIXsIw4E="],
+["js/sim/repair-driving.js","sha256-ew3qmJmeBV9ufQjh255pUNwXIIQEKwNEg2hNBjJpO3c="],
+["js/sim/repair-trade.js","sha256-F65yhV41dKaXT7v9ZAChazYOlFh2laDDxgaP47Y2gQU="],
+["js/sim/rng.js","sha256-CYd/xMWMjPBmD5abii9D4NrvIRQ02zStqGSS/DSPCZU="],
+["js/sim/season-grid.js","sha256-9c2jSEEoOpaJRM58ogtXz7K3twBAcjiBfVijjyJ+fIg="],
+["js/sim/session.js","sha256-c347uiZL0lHGuqN2b2Dr300K4VMUA3CSoZi0PLeLS6g="],
+["js/sim/sporting-review.js","sha256-KnpsM1qXWo76pGO8ibE8yQNsx4qTy87wNuE4I3TXfM4="],
+["js/sim/stage4-restart.js","sha256-YRqfTkG0SMTJpa+WEgvX02jDHBlHV9qjsOvfoP7/qg8="],
+["js/sim/start-reaction.js","sha256-bZxEjkfwugsLAwwK4YpWgtOmxiUzH77qHLz5v7f+CTs="],
+["js/sim/synergy-runtime.js","sha256-v6rFKyWWhrwXo06Jy+Od/ZCVz0kWKRWskPgFUhnGAGQ="],
+["js/sim/tap-latch.js","sha256-R2F2iEp1iOgkdi9mgq1iQijwvLlgCKNu5Lmi/qqncxM="],
+["js/sim/teams.js","sha256-BocFl1lg3CQrVxwRv8KL/StloZ0ExSLVTg+wlYQTklI="],
+["js/sim/track.js","sha256-OPIGzSfTbvv3qpQosAUHPpgEr/NDgDDH7WOK8SRlWls="],
+["js/sim/tuning.js","sha256-/ec2HzN8kReQhVJ87g9oVtIeMm3qv/7dJipbNaekzvw="],
+["js/ui/academy-coach-copy.js","sha256-R+12yVmc9gFZooQgRk3uPl0LAsYaloDQZzNq/U8lRuQ="],
+["js/ui/academy-coach.js","sha256-Cx22W3Kukt5XMcVrw+UgZKuyEgzMxanVTXC0oO8d1tE="],
+["js/ui/academy-hub.js","sha256-3VpszAKA7Ptj8cAXcCs18GzCGfBqVumdWBnfEms/8s0="],
+["js/ui/academy-invite.js","sha256-IPv5AWgwnvmG4g0DxK2cASua4V+hoxuv3lC64kfQXWE="],
+["js/ui/academy-lessons.js","sha256-pZVwB2KwwTBIp0bFLzpwyYggwIYVMwRAGr6LsB9Yv7s="],
+["js/ui/academy-session.js","sha256-fpAIzlGNhv1n5QIOBs9NNNu5T/DKpa+rlGZ9VZOpE8s="],
+["js/ui/academy-storage.js","sha256-sAz+AVGdNQajT0AVcVZDH8OrVjXEc7eBt2En4JRf198="],
+["js/ui/academy-targets.js","sha256-QHZm2SruKNjrVZqxV9UcDa89fsOiIA3VsXLf31uqG30="],
+["js/ui/ag06-augments.js","sha256-LyOa0trcS7Ce61su2tsUXQq9XAsiRKx1DFcZMhjQKj4="],
+["js/ui/ag06-entry.js","sha256-FFSH28boPj/2ZgfHSuftL9Zom1jhVDGNM0UCi8wsdGs="],
+["js/ui/ag06-hud.js","sha256-1meKSwAXwUxSTm01OuONs2+ECvdbnw08Aa5IqoYdTJI="],
+["js/ui/ag06-menu.js","sha256-MzK7DsN3DDwmvGSxzsC1SVCDq8tfpz+76wHWQYQ13KE="],
+["js/ui/ag06-race-state.js","sha256-AYXvbe6NlOm59yCc7FySrLrm920QVAREnjQv8Hb3fCQ="],
+["js/ui/ag07-ahead.js","sha256-CClo2YI8U3hLIaTTP/nxh2E8G7VPPJaJJKzJQZ/3x9U="],
+["js/ui/ag07-applied-label.js","sha256-vtc+xgnseD8SrmhZuypZH5JkKps54BWXy2bKA2Slcuk="],
+["js/ui/ag07-audio.js","sha256-fVm+B94Y2VUHXQfQubWDw85YRp3W0W+rDv7Ob8KV7TA="],
+["js/ui/ag07-augment-feedback.js","sha256-8qP7/vKr3dKRIK64Au+387spqj+pM3tV17bU3IoaeNA="],
+["js/ui/ag07-augment-status.js","sha256-q24Md9h57EQHL5vH5XNErQHiJR8gcaPcH7yb8pH1GuM="],
+["js/ui/ag07-catalog-route.js","sha256-qXqLm49ElmdwIb5dmZlwJ+u8d4bmZmV5EyRT4cDHUUg="],
+["js/ui/ag07-courses.js","sha256-2W0GGdmgRlPnLjh8ZA4VuiMh5Gzmx+3xteUM5isYqUY="],
+["js/ui/ag07-damage-hud.js","sha256-d1F5Lo6Skl/5qwkENf2+iwqf69rzhL2+CxoAZ2APesU="],
+["js/ui/ag07-evolution-view.js","sha256-GZBZk6KuKtjL2mNq+xk7r1WUP3QU8b2jKnqh9hOydyk="],
+["js/ui/ag07-launch.js","sha256-hb57+O7Ggr2Yy64MCfMLwWNB2YZ8iuRhIbMdK8cInJ8="],
+["js/ui/ag07-preferences.js","sha256-v0270Txf9WykpAVwp6FZQwSKN1xi8Y+Z1+AXcXrBZIY="],
+["js/ui/ag07-presentation.js","sha256-sYU/vGrh23EkEc+Ow/xi9lMs5xdpB+aYSlxfzf64fFw="],
+["js/ui/ag07-race-options.js","sha256-HgDF5pULbGYdrScHtiiWCfohDXEqZVEyb8nxK6QDhwQ="],
+["js/ui/ag07-repair-route.js","sha256-lPTJIUlVPQ9rfVn/7ggak1gA9Ht7nGbTpPHqTS8xTa0="],
+["js/ui/ag07-repair-selection.js","sha256-I6OFCtyTn1zjJfPzi5GtsNibX3gN3Vtfq2oXqT1WkdY="],
+["js/ui/ag07-selector.js","sha256-CEc1V0KXXt2fSViEUlwetJUnXo5YHSo8Thfm68wiO4k="],
+["js/ui/ag07-synergy-icons.js","sha256-g0w8PVpefQ8bYzN6dQiSe7wE4TyYII9eVVJydz4cv4k="],
+["js/ui/ag07-synergy-view.js","sha256-+dVTWnar0regQAbpdo0AcI82gpt6bsuyRaZwYksBGTo="],
+["js/ui/app-home.js","sha256-SGVenyl60uXfYXZwnz6VmDsqOvncXqCAeJgtjYGUwZU="],
+["js/ui/app-return.js","sha256-wu/i0/IEzm+JFLK5bmlNrnto95MjTEWNVDl/RBuaVUo="],
+["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
+["js/ui/career-page.js","sha256-aWxPHSsEJoGslaPqDkDaCDanplob4c4ACL0gX0WsqJU="],
+["js/ui/career-reward-view.js","sha256-0ZBCwgr8LvqMqFQZ280xBtKleyD1Ew0hNpxWFbmFTf4="],
+["js/ui/career-storage.js","sha256-/PUpJ+eArvKPuph6GBMfKfKByHouAAH46xFrS12f19g="],
+["js/ui/championship-checkpoint.js","sha256-qUbKcS5HwueREmtQOYwCaKX1PEEFdv1k6pLCacXSq0A="],
+["js/ui/championship-race.js","sha256-hiU25zdC8j2ABlzsfCW3oVlwbZGWlPCkbHAs+p9UKgo="],
+["js/ui/championship-storage.js","sha256-M/78jMfgaSK9FmpXNKQG1NIzT+9Bh57ehYCdndS+nv4="],
+["js/ui/championship.js","sha256-65bhlSpG7aqbee24KDAq50xWdgcQTEf1Ab68ZgchZWg="],
+["js/ui/device.js","sha256-B1A6rW3MccQ32+gDmQivwBmEGTTmIv5eXnbs6EvQzac="],
+["js/ui/garage-storage.js","sha256-nvCSmmX25zzwxI4TwIa+PF+r65sUmXwVwV6BXuH7rog="],
+["js/ui/garage.js","sha256-NMFs1lw+v+1dEPAWardDEaAb3uwtC+XGwpJAfCUDVe0="],
+["js/ui/hairpin-records.js","sha256-va3RiX/exy+2je1zBS9fnUEU/S9VY5W5rbI3cK6JrHY="],
+["js/ui/hud3d.js","sha256-pglQurPsfRYzO3nXXdyoGStqgDUphb9MHGkWLz/q7Rs="],
+["js/ui/perf3d.js","sha256-0prpGQO44ujhWTJcbvdHDo9XipZ2fbUkm4K3VV9tJcs="],
+["js/ui/proximity-model.js","sha256-N4MdneLeEX44ey0EciNCPuxgl4q/TgphLSSTGcun7A0="],
+["js/ui/race-augment-selection.js","sha256-3rqGR6S9k+rXEhSkH9dmMG4MsPYWPD+B82a6sNVDL0w="],
+["js/ui/race-minimap.js","sha256-2WdNoDDfadqgWUMdW6NzFtWYUBu2sTaixki+nPya6+c="],
+["js/ui/race-proximity.js","sha256-9s7ixjSXuDHXMDjEI0dsRusMYNzxFpVpZhJW9WgXYbE="],
+["js/ui/race-result-augments.js","sha256-7c0kCGH1W228l0jYQb0MF8UcsAo2AdI55xPY9DEkKUk="],
+["js/ui/race-results.js","sha256-BfS6wT7OHDbjSsfT4wvwdCTT1vF1p/sCFkxidw7UU9Y="],
+["js/ui/race-resume-countdown.js","sha256-0Ctz5ya3B40ulEK5cZ9Ge0NZ+g1AmHdaYUADlwlcEb0="],
+["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],
+["js/ui/touch-test.js","sha256-QGlJDcCFO8KO4Um9Y6bhgNSCLIpnHjAoIsfs/GdiSns="],
+["js/ui/view3d.js","sha256-RqRMCFeUTh/tpOAHtuZhgfTHALQwQNBq3KvHRFKOp54="],
+["js/version.js","sha256-l2OBoAP5pvydXQPR0wF4YSqJJvWcJBK6TKb0ajFocmk="],
+["season.html","sha256-QxtaTgjthr58v0hotY1APbHQRFB05yOw5SWgyUTMVrQ="],
+["trial-ui/art.js","sha256-7oZa3TZgkvdPDt53y65c3VStOArFM7HjMH0/35pbv2s="],
+["trial-ui/assets/barlow-subset.ttf","sha256-Mhm2ki/G0/9j9VNFC4wGkCr7/+UBdLUcvajNl5CrlKI="],
+["trial-ui/style.css","sha256-VG3YXD0jPDTd22NwtNaTLn93ONLbzN3u/jd6+S+f/jo="],
+["vendor/three/loaders/GLTFLoader.js","sha256-nDtrJ3hNzx8fZg7AuHLQ17K/i9rzHx2cJ1dj8ANgQIg="],
+["vendor/three/three.core.js","sha256-YT43D3Zjj974OSZkK/JW3JYVaEki3hzh9jqFg+XXhXg="],
+["vendor/three/three.module.js","sha256-EE9WFFiZciCUVWSQ14eq4GF8wvwzgvMd8C1yTqGu40E="],
+["vendor/three/utils/BufferGeometryUtils.js","sha256-HGXye6Q3Jd+4CIdputmsedToAuBuF2QR047sXaSf2Q0="],
+["vendor/three/utils/SkeletonUtils.js","sha256-btBok6QTrqYbYDGGfLFFoub3m5Kk9w9csktAPCYukwg="]
+];
+// ── 아래부터는 tools/app-worker.template.js 원본이다. ag-worker.js 를 직접 고치지 말고 `npm run app:pack` 을 실행한다. ──
+// 규칙: ① 저장은 사용자가 앱 홈에서 누를 때만 시작한다 ② 새 버전은 전부 받은 뒤에만 준비되고, 실패하면 이전 버전을 그대로 쓴다
+//      ③ 한 화면은 한 버전의 파일만 쓴다. 활성화된 뒤 자기 저장본이 온전하지 않으면 이전 버전 '전체'를 대신 제공한다 ④ 시즌·차고·커리어·아카데미·설정(localStorage)은 읽지도 지우지도 않는다
+const ROOT = self.registration.scope;
+const PREFIX = 'agp-pwa:' + ROOT + ':';
+const NAME = PREFIX + REVISION;
+const MARK = ROOT + '.agp-complete'; // 끝까지 받은 저장본 표시 (중단된 저장본과 구분). 다음 버전이 이 저장본을 대신 제공할 수 있게 파일 목록을 담는다
+const SERVE = ROOT + '.agp-serving'; // 이 버전의 워커가 실제로 제공하기로 정한 저장본 이름 (워커가 멈췄다 켜져도 같은 결정)
+const HASH = new Map(FILES.map(([path, hash]) => [ROOT + path, hash]));
+const HOME = ROOT + 'app.html';
+const SHELL = new Set(['app.html', 'js/ui/app-home.js', 'css/app-home.css'].map((p) => ROOT + p));
+const TOTAL = HASH.size;
+const OWN = { name: NAME, hash: HASH };
+
+const bare = (href) => { const u = new URL(href); u.search = ''; u.hash = ''; return u.href === ROOT ? ROOT + 'index.html' : u.href; };
+const pages = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.url.startsWith(ROOT));
+const isHome = (c) => bare(c.url) === HOME;
+const isRace = (c) => bare(c.url) === ROOT + 'index.html';
+const tellHomes = async (data) => { for (const c of await pages()) if (isHome(c)) c.postMessage({ agp: true, revision: REVISION, ...data }); };
+const sha = async (response) => {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+  return 'sha256-' + btoa(String.fromCharCode(...bytes));
+};
+const reasonOf = (error) => error?.name === 'QuotaExceededError' ? 'space' : ['missing', 'deferred'].includes(error?.message) ? error.message : 'network';
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// 서버 파일이 목록의 해시와 다르면(배포 중간·다른 버전) fetch 자체가 실패한다
+async function fromServer(url, integrity = HASH.get(url)) {
+  for (let tries = 0; ; tries++) {
+    let response;
+    try { response = await fetch(url, { cache: 'no-store', integrity, redirect: 'error' }); }
+    catch (error) { if (tries >= 2) throw error; await wait(400 * 3 ** tries); continue; }
+    if (!response.ok) throw Error(response.status >= 500 ? 'network' : 'missing');
+    return response;
+  }
+}
+// 이 버전의 저장본을 채운다. 이미 있는 파일도 모두 지문을 확인하므로 완전성 검사를 겸한다. 이미 맞는 파일은 두고, 이전 버전과 내용이 같은 파일은 내려받지 않고 옮긴다
+// local: 네트워크 없이 확인만 하고, 이전 버전과 같은 파일로 메울 수 있는 것만 메운다
+async function fill({ clean = false, local = false } = {}) {
+  const cache = await caches.open(NAME), older = [];
+  for (const key of await caches.keys()) {
+    if (!key.startsWith(PREFIX) || key === NAME) continue;
+    if (await caches.match(MARK, { cacheName: key })) older.push(await caches.open(key));
+    else if (clean) await caches.delete(key); // 예전에 중단된 저장본. 복구 중에는 받고 있는 새 버전일 수 있어 두고 본다
+  }
+  const queue = [...HASH];
+  let done = 0, failure = null;
+  const next = async () => {
+    while (queue.length && !failure) {
+      const [url, hash] = queue.shift();
+      try {
+        const kept = await cache.match(url, { ignoreVary: true });
+        if (!kept || await sha(kept) !== hash) {
+          let response = null;
+          for (const old of older) {
+            const same = await old.match(url, { ignoreVary: true });
+            if (same && await sha(same.clone()) === hash) { response = same; break; }
+          }
+          if (!response && local) throw Error('missing');
+          await cache.put(url, response ?? await fromServer(url));
+        }
+        if (++done % 10 === 0 && !local || done === TOTAL && !local) await tellHomes({ type: 'progress', done, total: TOTAL });
+      } catch (error) { failure ??= error; }
+    }
+  };
+  await Promise.all(Array.from({ length: 5 }, next));
+  if (failure) throw failure;
+  if ((await inspect(OWN, false)).missing) throw Error('missing'); // 받는 동안 저장본이 지워진 경우
+  if (!await readVersion(NAME)) await cache.put(MARK, new Response(JSON.stringify({ files: FILES })));
+}
+async function inspect({ name, hash }, deep) {
+  let missing = 0, damaged = 0;
+  const saved = await caches.has(name);
+  const cache = saved ? await caches.open(name) : null;
+  for (const [url, want] of hash) {
+    const hit = await cache?.match(url, { ignoreVary: true });
+    if (!hit) missing++;
+    else if (deep && await sha(hit) !== want) damaged++;
+  }
+  return { type: 'status', saved, missing, damaged, total: hash.size, bytes: BYTES, deep: !!deep };
+}
+
+// ── 어느 버전을 제공할지 정한다 ──
+// 활성화는 취소할 수 없으므로, 활성화된 워커가 이전 버전도 온전히 제공할 수 있어야 한다.
+let serving = null; // 정하는 중이거나 정한 버전 (Promise). 정하는 동안 화면 요청은 기다린다
+let settled = null; // 정해진 버전 (목록 밖 요청을 바로 넘길지 판단)
+async function readVersion(name) {
+  try {
+    if (!await caches.has(name)) return null;
+    const { files } = await (await caches.match(MARK, { cacheName: name })).json();
+    return { name, hash: new Map(files.map(([path, hash]) => [ROOT + path, hash])) };
+  } catch { return null; }
+}
+const readChoice = async (name) => (await caches.has(name)) ? (await caches.match(SERVE, { cacheName: name }))?.text() : undefined;
+const choose = async (name) => (await caches.open(NAME)).put(SERVE, new Response(name));
+// 새 저장본을 확인했고 그 결정까지 저장된 뒤에만 이전 저장본을 지운다. 더 새로운 버전을 받는 중이면 정리는 그 버전에 맡긴다
+async function commit() {
+  await choose(NAME);
+  if (self.registration.installing || self.registration.waiting) return;
+  for (const key of await caches.keys()) if (key.startsWith(PREFIX) && key !== NAME) await caches.delete(key).catch(() => {});
+}
+async function previous() {
+  const usable = [];
+  for (const key of await caches.keys()) {
+    if (!key.startsWith(PREFIX) || key === NAME) continue;
+    const version = await readVersion(key);
+    if (!version) continue;
+    const s = await inspect(version, true);
+    if (!s.missing && !s.damaged) usable.push([version, await readChoice(key) === key]);
+  }
+  return (usable.find(([, used]) => used) ?? usable[0])?.[0]; // 받기만 한 버전보다 실제로 쓰던 버전을 먼저
+}
+async function settle() {
+  if (await caches.has(NAME)) {
+    let whole = false;
+    try { await fill({ local: true }); whole = true; } catch { /* 아래에서 이전 버전을 찾는다 */ }
+    if (whole) { await commit().catch(() => {}); return OWN; }
+  }
+  const old = await previous();
+  if (old) { await choose(old.name).catch(() => {}); return old; }
+  return await caches.has(NAME) ? OWN : null; // 온전한 버전이 없음: 자기 저장본에서 빠진 것만 같은 지문으로 메운다. null 이면 보통 웹사이트처럼 동작
+}
+async function recall() {
+  const name = await readChoice(NAME);
+  if (name === NAME) return OWN;
+  return name ? readVersion(name) : null;
+}
+const decide = (work) => {
+  settled = null;
+  serving = work().then((v) => { settled = v; if (!v) serving = null; return v; }, (error) => { serving = null; throw error; });
+  return serving;
+};
+const current = () => serving ?? decide(async () => await recall() ?? await settle());
+// 이전 버전으로 실행 중인지(아직 활성화 전이면 자기 저장본 기준)
+const using = async () => await serving ?? await recall() ?? OWN;
+async function report(deep) {
+  const version = await using(), s = await inspect(version, deep);
+  if (version.name === NAME) return s;
+  const own = await inspect(OWN, true);
+  return { ...s, pending: true, ready: !own.missing && !own.damaged }; // ready: 새 버전을 다시 받아 적용할 수 있음
+}
+const openGames = async () => (await pages()).filter((c) => !isHome(c)).length;
+
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const whole = !!await readVersion(NAME);
+  try {
+    // 업데이트는 경기 화면이 열려 있으면 내려받지 않는다 (다음에 앱 홈을 열 때 다시 시도)
+    if (self.registration.active && (await pages()).some(isRace)) throw Error('deferred');
+    await fill({ clean: true });
+  } catch (error) {
+    const reason = reasonOf(error);
+    if (reason === 'space' && !whole) await caches.delete(NAME); // 공간이 모자라면 부분 저장본을 남기지 않는다. 끊김이면 이어받게 남긴다. 전에 다 받은 저장본은 지금 쓰는 중일 수 있어 지우지 않는다
+    await tellHomes({ type: 'failed', reason, update: !!self.registration.active });
+    throw error;
+  }
+})()));
+
+// 저절로는 모든 창이 닫힌 뒤에만 이 단계에 온다. 열린 화면을 새 버전으로 끌어오지 않으려고 clients.claim() 을 쓰지 않는다
+// 받은 뒤에 저장본이 유실·손상됐을 수 있으므로 여기서 다시 확인하고, 온전하지 않으면 이전 버전을 계속 제공한다 (수동·자동 공통)
+self.addEventListener('activate', (e) => e.waitUntil(decide(settle)));
+
+self.addEventListener('message', (e) => e.waitUntil((async () => {
+  const reply = (data) => (e.ports[0] ?? e.source)?.postMessage({ agp: true, revision: REVISION, ...data });
+  const type = e.data?.agp;
+  if (type === 'status' || type === 'verify') return reply(await report(type === 'verify'));
+  if (type === 'repair') {
+    const update = (await using()).name !== NAME; // 이전 버전으로 실행 중이면 새 버전을 다시 받는 것이므로 업데이트와 같은 규칙
+    try {
+      if (update && (await pages()).some(isRace)) throw Error('deferred');
+      await fill(); return reply(await report(false));
+    } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update }); }
+  }
+  // 게임 화면이 하나라도 열려 있으면 버전 전환과 저장본 삭제를 하지 않는다
+  if (!['activate', 'promote', 'remove'].includes(type)) return;
+  let open = await openGames();
+  if (open) return reply({ type: 'busy', open });
+  if (type === 'remove') {
+    for (const key of await caches.keys()) if (key.startsWith(PREFIX)) await caches.delete(key);
+    serving = settled = null;
+    return reply({ type: 'removed' });
+  }
+  // 적용 직전에 모든 파일을 다시 확인하고, 문제 있는 파일은 다시 받는다. 안 되면 전환하지 않는다
+  try { await fill(); } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update: true }); }
+  open = await openGames();
+  if (open) return reply({ type: 'busy', open });
+  if (type === 'activate') { reply({ type: 'activating' }); return self.skipWaiting(); } // 대기 중인 워커
+  // 이미 활성화됐지만 이전 버전을 제공하던 워커: 전환하는 동안 새로 여는 화면은 기다렸다가 한 버전만 받는다
+  const before = await using();
+  let full = false;
+  await decide(async () => {
+    if (await openGames()) return before;
+    try { await commit(); } catch { full = true; return before; }
+    return OWN;
+  });
+  if (full) return reply({ type: 'failed', reason: 'space', update: true });
+  if (settled !== OWN) return reply({ type: 'busy', open: await openGames() || 1 });
+  reply({ type: 'switched' });
+  await tellHomes({ type: 'switched' });
+})()));
+
+const blocked = () => new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Augment GP</title>' +
+  '<body style="font:16px system-ui;background:#0c131a;color:#f5fafc;padding:12vh 8vw;line-height:1.7"><h1 style="font-size:22px">저장된 게임 파일이 빠졌습니다</h1>' +
+  '<p>시즌·차고·커리어 기록은 그대로입니다. 앱 홈에서 오프라인 저장을 다시 눌러 주세요.</p><p><a style="color:#5ef5ec" href="' + HOME + '">앱 홈으로</a></p></body></html>',
+  { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+
+async function serve(e, url) {
+  const request = e.request;
+  let version = await current().catch(() => null);
+  if (version && !await caches.has(version.name)) { serving = null; version = await current().catch(() => null); }
+  if (!version || !version.hash.has(url)) return fetch(request); // 저장본을 지운 뒤이거나 제공 중인 버전에 없는 파일
+  if (request.mode !== 'navigate' && e.clientId) {
+    // 저장 목록에 없는 화면(온라인 대전 등)은 화면과 부품 모두 서버의 같은 버전을 쓴다
+    const page = await self.clients.get(e.clientId);
+    if (page && !version.hash.has(bare(page.url))) return fetch(request);
+  }
+  const hit = await caches.match(url, { cacheName: version.name, ignoreVary: true });
+  if (hit) return hit;
+  try {
+    const response = await fromServer(url, version.hash.get(url)); // 같은 버전일 때만 메운다
+    const copy = response.clone();
+    e.waitUntil(caches.open(version.name).then((c) => c.put(url, copy)).catch(() => {}));
+    return response;
+  } catch {
+    if (SHELL.has(url)) return fetch(request); // 앱 홈은 복구 버튼을 눌러야 하므로 항상 열리게 한다
+    return request.mode === 'navigate' ? blocked() : Response.error(); // 다른 버전 파일을 섞지 않는다
+  }
+}
+self.addEventListener('fetch', (e) => {
+  const r = e.request;
+  if (r.method !== 'GET' || r.headers.has('range') || !r.url.startsWith(ROOT)) return;
+  const url = bare(r.url);
+  // 아직 버전을 정하기 전이면 이전 버전에만 있는 파일일 수 있어 정한 뒤에 판단한다
+  if (settled ? settled.hash.has(url) : HASH.has(url) || serving || self.registration.active) e.respondWith(serve(e, url));
+});
