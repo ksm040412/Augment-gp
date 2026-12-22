@@ -7,12 +7,12 @@ import {extname,resolve,sep} from 'node:path';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8',
   '.json':'application/json','.bin':'application/octet-stream','.glb':'model/gltf-binary','.svg':'image/svg+xml',
-  '.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2'};
+  '.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
 export async function serveDriveAsset(raw,res){
   const path=raw.split('?')[0];
   if(!/^\/[A-Za-z0-9_./-]+$/.test(path)||path.slice(1).split('/').some(part=>!part||part[0]==='.'))return false;
   const ext=extname(path);
-  if(!(path==='/online-o1.html'||path==='/css/online-o1.css'||
+  if(!(path==='/online-o1.html'||['/css/main.css','/css/online-o1.css','/css/ag06-hud.css','/css/ag07-race.css','/trial-ui/assets/barlow-subset.ttf'].includes(path)||
        (path.startsWith('/js/')&&ext==='.js')||(path.startsWith('/vendor/three/')&&ext==='.js')||
        (path==='/data/tracks.json'||path==='/data/ag07-courses.json')||(path.startsWith('/art/')&&['.bin','.json','.glb','.svg','.png','.jpg','.webp','.woff2'].includes(ext))))return false;
   let f;

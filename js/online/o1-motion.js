@@ -29,16 +29,22 @@ const cleanOffset=()=>({x:0,y:0,h:0,at:0,tau:65});
 
 // Use the SAME fixed-step car and wall code as an authoritative session; take the track
 // projection from that routine. No settleSession: lap, recovery and collisions are authoritative.
-function predict(anchor,steps,pending,anchorLocal,track){
+function predict(anchor,steps,pending,anchorLocal,track,alpha=0,renderAt=Infinity){
   const row=anchor.self,car=copyPose(row);
-  if(!running(anchor)||row.done||!steps)return car;
+  if(!running(anchor)||row.done||!steps&&!alpha)return {pose:car,display:car};
   const session={track,car,tick:anchor.tick,s:0,index:row.idx??-1,surface:row.surface??'asphalt',
     wallContact:Infinity,lastSeq:row.ack??0};
   const params=anchor.params;
   let held=controls(row.input),launched=Boolean(row.launched),down=held.throttle>0||row.awaitRelease,i=0;
-  for(let n=1;n<=steps;n++){
+  const complete=p=>{p.speed=Math.hypot(p.vx,p.vy);p.input=held;p.launched=launched;return p;};
+  let tickPose;
+  for(let n=1;n<=steps+Number(alpha>0);n++){
+    if(n>steps)tickPose=complete({...car});
     let press=false;
-    while(i<pending.length && pending[i].at<=anchorLocal+n*MS+1e-6){
+    // The fractional endpoint is display-only. It may use inputs already observed at
+    // this render instant, but never our later inputs or the next server state.
+    const inputCutoff=n>steps?renderAt:anchorLocal+n*MS;
+    while(i<pending.length && pending[i].at<=inputCutoff+1e-6){
       const input=pending[i++];
       if(input.fenced)continue; // retained in sequence ledger; only the server consumes it
       if(!launched&&input.go&&!down&&input.throttle>0&&input.brake===0)press=true;
@@ -52,15 +58,21 @@ function predict(anchor,steps,pending,anchorLocal,track){
     const p=session.pending.p;
     session.index=p.index;session.s=p.s;session.surface=Math.abs(p.lateral)<=p.halfWidth?'asphalt':'grass';
   }
-  car.speed=Math.hypot(car.vx,car.vy);car.input=held;car.launched=launched;
-  return car;
+  const end=complete(car);
+  if(!tickPose)return {pose:end,display:end};
+  // Same linear / shortest-angle pose interpolation as the single-player render.
+  // Integer pose stays exact for ACK, correction and trace metrics.
+  return {pose:tickPose,display:blendVisualPose(tickPose,end,alpha)};
 }
 
-function remotePose(a,b,t){
-  if(!b||b.recoveries!==a.recoveries||impactOf(b)!==impactOf(a))return copyPose(a);
+function blendVisualPose(a,b,t){
   const lerp=(p,q)=>p+(q-p)*t;
   return {...a,x:lerp(a.x,b.x),y:lerp(a.y,b.y),heading:a.heading+angle(a.heading,b.heading)*t,
     vx:lerp(a.vx,b.vx),vy:lerp(a.vy,b.vy),speed:lerp(a.speed,b.speed),steer:lerp(a.steer,b.steer)};
+}
+
+function remotePose(a,b,t){
+  return !b||b.recoveries!==a.recoveries||impactOf(b)!==impactOf(a)?copyPose(a):blendVisualPose(a,b,t);
 }
 
 // A delayed remote car and a predicted local car are normally shown on different clocks.
@@ -112,7 +124,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   if(!track||typeof selfId!=='string')throw new TypeError('track and selfId required');
   let anchor=null,blocked=null,lastSeq=-1,offset=cleanOffset(),history=[],pending=[],trace=new Map();
   let clockSamples=[],rtts=[],arrivalNoise=0,cursor=-Infinity,starved=false,underruns=0,resets=0;
-  let errors=[],maxCorrection=0,totalCorrections=0,frames=[],lastFrame=null,overflow=0,sameTickSamples=0;
+  let errors=[],maxCorrection=0,totalCorrections=0,correctionsOver10cm=0,lastCorrectionM=null,frames=[],lastFrame=null,overflow=0,sameTickSamples=0;
   let firstInput=null,responseMs=null,pair=null;
   let impactRebases=0,impactMaxCorrectionM=0,impactResidualM=0,fencedInputs=0;
   const clock=()=>clockSamples.length?clockSamples.reduce((a,b)=>a.rtt<b.rtt?a:b).offset:null;
@@ -120,8 +132,9 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   function projectAt(s,t){
     if(!s)return null;
     const time=anchorTime(s);
-    const steps=clamp(Math.floor((t-time)/MS+1e-6),0,MAX_REPLAY);
-    return {pose:predict(s,steps,pending,time,track),tick:s.tick+(running(s)?steps:0)};
+    const elapsed=clamp((t-time)/MS,0,MAX_REPLAY);
+    const steps=Math.min(MAX_REPLAY,Math.floor(elapsed+1e-6)),alpha=Math.max(0,elapsed-steps);
+    return {...predict(s,steps,pending,time,track,alpha,t),tick:s.tick+(running(s)?steps:0)};
   }
   function offsetPose(p,t){
     const f=Math.exp(-Math.max(0,t-offset.at)/offset.tau);
@@ -145,7 +158,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     if(!changed&&running(anchor)&&running(next)&&m.tick===anchor.tick)return false;
     const old=anchor,impact=!changed&&running(next)&&impactOf(self)>impactOf(old?.self);
     const oldProjected=!changed&&running(anchor)&&running(next)?projectAt(anchor,t):null;
-    let prior=oldProjected?offsetPose(oldProjected.pose,t):null;
+    let prior=oldProjected?offsetPose(oldProjected.display,t):null;
     const tickRef=trace.get(m.tick);
     if(!changed&&running(next)&&tickRef){
       push(errors,dist(tickRef,self),4096);sameTickSamples++;
@@ -179,8 +192,9 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
       }
     }
     if(prior){
-      const corrected=projectAt(anchor,t).pose, correction=dist(oldProjected.pose,corrected);
+      const projected=projectAt(anchor,t),corrected=projected.display,correction=dist(oldProjected.pose,projected.pose);
       maxCorrection=Math.max(maxCorrection,correction);totalCorrections++;
+      lastCorrectionM=correction;if(correction>.10)correctionsOver10cm++;
       if(impact)impactMaxCorrectionM=Math.max(impactMaxCorrectionM,correction);
       if(old.self.recoveries!==self.recoveries||correction>5||Math.abs(angle(corrected.heading,prior.heading))>0.65){
         offset=cleanOffset();resets++;trace.clear();if(impact)impactResidualM=0;
@@ -227,7 +241,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     const dynamic=running(anchor)&&!blocked;
     const pred=dynamic?projectAt(anchor,t):{pose:copyPose(anchor.self),tick:anchor.tick};
     if(dynamic&&!trace.has(pred.tick)){trace.set(pred.tick,pred.pose);if(trace.size>64)trace.delete(trace.keys().next().value);}
-    const self=dynamic?offsetPose(pred.pose,t):pred.pose;
+    const self=dynamic?offsetPose(pred.display,t):pred.pose;
     if(firstInput&&t>=firstInput.t&&dist(firstInput,self)>0.0001){responseMs=t-firstInput.t;firstInput=null;}
     let others;
     if(!dynamic||!history.length)others=anchor.cars.filter(c=>c.id!==selfId).map(copyPose);
@@ -270,12 +284,12 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   function freeze(phase){blocked=phase??'PAUSED';clearMotion();}
   function reset(){
     anchor=null;blocked=null;lastSeq=-1;clearMotion();clockSamples=[];rtts=[];errors=[];frames=[];
-    lastFrame=null;responseMs=null;impactRebases=impactMaxCorrectionM=impactResidualM=fencedInputs=0;maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
+    lastFrame=null;responseMs=lastCorrectionM=null;correctionsOver10cm=0;impactRebases=impactMaxCorrectionM=impactResidualM=fencedInputs=0;maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
   }
   function metrics(){
     const er=sorted(errors),rs=sorted(rtts),f=mean(frames);
     return {errorMeanM:mean(er),errorP95M:quantile(er,0.95),errorSamples:sameTickSamples,maxCorrectionM:maxCorrection,
-      corrections:totalCorrections,impactRebases,impactMaxCorrectionM,impactResidualM,fencedInputs,interpolationStops:underruns,hardResets:resets,meanRttMs:mean(rs),p95RttMs:quantile(rs,0.95),
+      corrections:totalCorrections,correctionsOver10cm,lastCorrectionM,impactRebases,impactMaxCorrectionM,impactResidualM,fencedInputs,interpolationStops:underruns,hardResets:resets,meanRttMs:mean(rs),p95RttMs:quantile(rs,0.95),
       fps:f?1000/f:null,firstThrottleFrameMs:responseMs,pending:pending.length,droppedInputs:overflow};
   }
   return {snapshot,input,pong,frame,freeze,reset,metrics};

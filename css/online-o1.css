@@ -5,21 +5,33 @@
 .strip b{font-size:20px;font-style:italic;white-space:nowrap}.strip b span{color:var(--teal)}.strip small{font:700 10px system-ui;letter-spacing:.09em;color:#9bb8c4}
 #o1-online-state{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strip nav{margin-left:auto;display:flex;gap:4px}.strip button{padding:4px 9px;font-weight:650;white-space:nowrap;font-size:12px}
 .race-ui{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}#o1-stage:not([data-rendered]) .race-ui{visibility:hidden}
-#o1-map,.instruments,.speed-unit,#o1-message:not(:empty){background:#0b1926db;color:white;border:1px solid #76919b70;border-radius:7px;box-shadow:0 2px 5px #07101640}
-#o1-map,.instruments,#o1-rear{position:absolute;top:calc(var(--top) + 42px)}
-#o1-map{width:clamp(86px,12vw,145px);left:var(--left);padding:3px 5px}#o1-map svg{display:block;width:100%}.instruments{right:var(--right);padding:5px 10px;display:grid;text-align:right;font-variant-numeric:tabular-nums}.instruments small{font-size:8px;letter-spacing:.12em;color:#9fbfc9}.instruments strong{font-size:14px}.instruments span{font-size:11px;color:#a7dadb}
-#o1-rear{left:50%;width:clamp(112px,18vw,236px);aspect-ratio:4.8;transform:translateX(-50%);border:2px solid #142630;border-radius:4px;box-shadow:0 0 0 1px #b2c9d05e}
-.signal{position:absolute;top:calc(var(--top) + 49px);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
-#o1-message:not(:empty){display:inline-block;padding:4px 8px;font-size:13px}
-#o1-lights{display:flex;gap:5px;padding:6px;background:#09121ce8;border-radius:15px;justify-content:center}#o1-lights i{width:14px;height:14px;border-radius:50%;border:1px solid #7a544e;background:#462425}#o1-lights i.lit{background:#ff4935}
-.speed-unit{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:5px;padding:3px 10px;font-variant-numeric:tabular-nums}.speed-unit b{font-size:24px;line-height:1.3}.speed-unit small{font-size:10px;color:#92cad0}
-#o1-controls>div{position:absolute;bottom:var(--bottom);display:flex;align-items:flex-end;gap:5px;pointer-events:auto;touch-action:none}#o1-controls button{touch-action:none;-webkit-touch-callout:none;user-select:none;background:linear-gradient(160deg,#213645da,#0a1924e6);border:1px solid #a4bcc47a;color:white;font-weight:bold;-webkit-tap-highlight-color:transparent}#o1-controls button[data-held]{background:#155459e6;border-color:#55f3e6}
-.steering{left:var(--left)}.steering button{width:clamp(58px,9.5vw,120px);height:clamp(54px,13vh,96px);font-size:22px}
-.pedals{right:var(--right)}.pedals button{width:clamp(55px,8.5vw,96px);height:clamp(66px,16vh,124px);display:grid;grid-template-rows:1fr auto;justify-items:center;padding:5px;font-size:11px}
-.pedals button::before{content:"";width:100%;height:100%;background:center / contain no-repeat url("../art/ag07/ui/pedal-accelerator.svg")}.pedals [data-control=brake]::before{background-image:url("../art/ag07/ui/pedal-brake.svg")}
+/* The race overlay uses the same local #pads, minimap/rear stack and AG06/AG07
+   stylesheets as the official cockpit. Only network-specific instruments live here. */
+html,body{touch-action:auto}
+#o1-canvas,#o1-controls,.race-ui{touch-action:none}
+#o1-lobby,#o1-quality-panel{touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#o1-stage[data-rendered] .strip{left:50%;right:auto;transform:translateX(-50%);max-width:calc(100% - 365px);gap:5px}
+#o1-stage[data-rendered] .strip>b{display:none}
+#o1-stage[data-rendered] .strip nav{gap:3px}
+#o1-stage[data-rendered] .strip button{padding:4px 6px}
+#o1-stage[data-rendered] #o1-online-state{max-width:11em;min-width:0}
+#view3d.ag06 .ag06-timing{height:auto}
+#view3d.ag06 .ag06-lapline{border:0;margin-bottom:0}
+/* The wire has no lap-clock/best split or ahead gap yet. Never invent one. */
+#view3d.ag06 .ag06-timing-data,#view3d.ag06 .ag06-best,#view3d.ag06 .ag06-gap{display:none}
+.instruments{position:absolute;right:var(--right);top:calc(max(10px,env(safe-area-inset-top)) + 40px);z-index:3;display:grid;text-align:right;padding:3px 8px;border:1px solid #a0b8c15c;border-radius:5px;color:#e1eaf5;background:#11202de6;font-variant-numeric:tabular-nums}
+#o1-rival-input{font-size:10px}
+.signal{position:absolute;top:calc(var(--top) + 45px);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#o1-message:not(:empty){display:inline-block;padding:4px 8px;font-weight:700;color:#79f2dc;background:#101c2bed;border-radius:4px}
+#o1-lights{display:flex;gap:5px;padding:5px 7px;border:1px solid #bdcddd64;border-radius:5px;background:linear-gradient(136deg,#172431ed,#101a22ef)}
+#o1-lights i{width:clamp(12px,2.3vw,24px);height:clamp(12px,2.3vw,24px);border:2px solid #10161d;border-radius:50%;background:#243140}
+#o1-lights i.lit{background:#fb5458;box-shadow:0 0 7px #ff5863b9}
+#pads .cluster{align-items:flex-end}
+@media(max-width:900px){#o1-stage[data-rendered] .strip{max-width:calc(100% - 335px)}#o1-stage[data-rendered] #o1-online-state{max-width:6em}}
+@media(max-width:650px){#o1-stage[data-rendered] .strip{left:50%;max-width:calc(100% - 230px)}#o1-stage[data-rendered] .strip #o1-online-state{display:none}}
 #o1-lobby{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,600px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;background:#101f2cf7;border:1px solid #496371;border-top:3px solid var(--teal);border-radius:12px;padding:clamp(12px,2.3vw,23px);box-shadow:0 16px 60px #020810aa}#o1-lobby h1,#o1-lobby h2{margin:0 0 7px}#o1-lobby p{margin:.55em 0}#o1-lobby button{padding:6px 12px;min-height:36px}#o1-lobby button:disabled{opacity:.55;cursor:default}#o1-lobby input{border:1px solid #527282;background:#071721;color:#f4fafb;border-radius:5px;padding:6px;max-width:100%;min-width:0}
-@media(max-height:400px){.strip{min-height:28px}.strip b{font-size:16px}.strip button{font-size:11px;padding:2px 7px}#o1-map,.instruments,#o1-rear{top:calc(var(--top) + 32px)}.signal{top:calc(var(--top) + 36px)}.instruments{padding:3px 6px}.instruments small{display:none}.speed-unit b{font-size:19px}#o1-lobby{font-size:13px}}
-@media(max-width:470px){.strip small{display:none}.strip{gap:5px}.strip button{padding:4px}.steering button,.pedals button{width:47px}.strip nav{gap:2px}}
+@media(max-height:400px){.strip{min-height:28px}.strip b{font-size:16px}.strip button{font-size:11px;padding:2px 7px}.signal{top:calc(var(--top) + 36px)}.instruments{padding:3px 6px}#o1-lobby{font-size:13px}}
+@media(max-width:470px){.strip small{display:none}.strip{gap:5px}.strip button{padding:4px}.strip nav{gap:2px}}
 #o1-rival-input{border-top:1px solid #46616a;margin-top:3px;padding-top:2px;font-size:10px;min-width:74px;color:#f1c8a4}
 #o1-lobby>small:first-child{color:#72ded6;letter-spacing:.1em;font-weight:750;font-size:10px}#o1-lobby>small:last-child{display:block;color:#aabac5;margin-top:8px;font-size:11px}
 #o1-open>label{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:6px;margin:6px 0}
@@ -42,3 +54,13 @@
 .condition-details p{margin:3px 0 0}.condition-details p:empty{display:none}
 #o1-service:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:#cbddd7;font-size:12px}
 #o1-service #o1-service-button{background:#263736;border-color:#548980}
+
+/* Operator-opened lab diagnostic, not a gameplay HUD panel. */
+#o1-quality-panel{position:fixed;z-index:90;top:max(.5rem,env(safe-area-inset-top));right:max(.5rem,env(safe-area-inset-right));box-sizing:border-box;padding:.7rem 1rem;color:#e4f2f4;background:#0b1924f7;border:1px solid #46848a;border-radius:.65rem;max-width:94vw;max-height:86vh;overflow:auto;}
+#o1-quality-panel[hidden]{display:none}
+#o1-quality-panel header{display:flex;justify-content:space-between;gap:1rem;align-items:center;color:#5ce4db}
+#o1-quality-panel p,#o1-quality-panel pre{font:400 .8rem/1.45 system-ui,sans-serif;white-space:pre-wrap;margin:.4rem 0}
+#o1-quality-panel button{padding:.3rem .6rem;color:#fff;background:#193b46;border:1px solid #4a777c;border-radius:.3rem}
+#o1-quality-panel textarea{width:100%}
+
+@media(max-height:400px){.instruments{top:calc(var(--top) + 34px)}.condition-details{top:0;right:calc(100% + 5px)}}

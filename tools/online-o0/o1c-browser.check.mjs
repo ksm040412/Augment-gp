@@ -2,7 +2,7 @@
 // is positioned ONCE on the server, after both drivers launch via trusted browser controls.
 // No browser prediction hooks, injected collision/health values, AI or network frames.
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -14,6 +14,7 @@ const poll=async(fn,why,ms=45000)=>{const end=performance.now()+ms;while(perform
 const shot=p=>p.evaluate(()=>window.__agpO1?.snapshot());
 const server=await startO0Server({manual:true,seed:73}), browsers=[],pages=[],errors=[],wires=[];
 const url=server.url.replace('ws:','http:')+'/online-o1.html?check=1';
+const cockpitBuild=JSON.parse(await readFile(new URL('../../art/ag07/ag07-cockpit.json',import.meta.url),'utf8'));
 const step=room=>room.step(performance.now());
 let room,unblock;const marks={};
 try{
@@ -81,6 +82,12 @@ try{
     const s=await shot(p);assert.deepEqual(s.authority.cars,published.cars);
     assert.equal(s.view.self.id,room.seats[i].carId);assert.equal(s.view.others[0].id,room.seats[1-i].carId);
     assert.ok(s.view.rendered&&s.view.frames>1);
+    assert.deepEqual(s.view.visualBuild,{pack:'ag07',body:'AG04-Blender',mounted:2,
+      cockpitTriangles:cockpitBuild.stats.visibleTriangles,boards:3,halo:.25,helmet:'helmet-original'});
+    for(const selector of ['.ag06-rank','.ag06-speed','#view3d-minimap [data-start-finish]','#view3d-rear-mirror']){
+      assert.ok(await p.locator(selector).isVisible(),selector);
+    }
+    assert.equal(await p.locator('#view3d-minimap .race-minimap__player').getAttribute('data-car-id'),s.carId);
     const authoritative=s.authority.cars.find(c=>c.id===s.carId);
     const hud=await p.locator('#o1-condition').evaluate(el=>({visible:!el.hidden,worst:Number(el.dataset.worst),summary:el.querySelector('summary').textContent}));
     assert.ok(hud.visible);assert.equal(hud.worst,Math.max(...authoritative.damage));
