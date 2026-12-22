@@ -1,0 +1,221 @@
+{
+  "kind": "fixed 20Hz packets, deterministic rAF times; no WebGL or network I/O",
+  "rows": [
+    {
+      "rttMs": 0,
+      "cadence": "30",
+      "old": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581681,
+        "maxOwnVisualErrorM": 0.269024
+      },
+      "updated": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581865,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 0,
+      "cadence": "60",
+      "old": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.134558
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791292,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 0,
+      "cadence": "120",
+      "old": {
+        "frames": 240,
+        "repeated": 120,
+        "repeatedOpponent": 120,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.463037
+      },
+      "updated": {
+        "frames": 240,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.395758,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 0,
+      "cadence": "irregular",
+      "old": {
+        "frames": 120,
+        "repeated": 44,
+        "repeatedOpponent": 44,
+        "maxStepM": 0.779271,
+        "maxOwnVisualErrorM": 0.53009
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.779328,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 119,
+      "cadence": "30",
+      "old": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581681,
+        "maxOwnVisualErrorM": 0.269024
+      },
+      "updated": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581865,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 119,
+      "cadence": "60",
+      "old": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.134558
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791292,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 119,
+      "cadence": "120",
+      "old": {
+        "frames": 240,
+        "repeated": 120,
+        "repeatedOpponent": 120,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.463037
+      },
+      "updated": {
+        "frames": 240,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.395758,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 119,
+      "cadence": "irregular",
+      "old": {
+        "frames": 120,
+        "repeated": 44,
+        "repeatedOpponent": 44,
+        "maxStepM": 0.779271,
+        "maxOwnVisualErrorM": 0.53009
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.779328,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 139,
+      "cadence": "30",
+      "old": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581681,
+        "maxOwnVisualErrorM": 0.269024
+      },
+      "updated": {
+        "frames": 60,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 1.581865,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 139,
+      "cadence": "60",
+      "old": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.134558
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.791292,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 139,
+      "cadence": "120",
+      "old": {
+        "frames": 240,
+        "repeated": 120,
+        "repeatedOpponent": 120,
+        "maxStepM": 0.791246,
+        "maxOwnVisualErrorM": 0.463037
+      },
+      "updated": {
+        "frames": 240,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.395758,
+        "maxOwnVisualErrorM": 0
+      }
+    },
+    {
+      "rttMs": 139,
+      "cadence": "irregular",
+      "old": {
+        "frames": 120,
+        "repeated": 44,
+        "repeatedOpponent": 44,
+        "maxStepM": 0.779271,
+        "maxOwnVisualErrorM": 0.53009
+      },
+      "updated": {
+        "frames": 120,
+        "repeated": 0,
+        "repeatedOpponent": 0,
+        "maxStepM": 0.779328,
+        "maxOwnVisualErrorM": 0
+      }
+    }
+  ]
+}

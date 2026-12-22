@@ -61,12 +61,12 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
     ws.handleUpgrade(req,socket,head,client=>ws.emit('connection',client));
   });
   ws.on('connection',socket=>{
-    let room,seat,alive=true,authorized=!external;let windowAt=now(),messages=0;
+    let room,seat,closeCause=null,alive=true,authorized=!external;let windowAt=now(),messages=0;
     const authLimit=external?setTimeout(()=>{if(!authorized)socket.close(1008,'authorization required');},12_000):null;
     authLimit?.unref();
     const send=msg=>{
       if(socket.readyState!==WebSocket.OPEN)return;
-      if(socket.bufferedAmount>65536){socket.close(1013,'slow client');return;}
+      if(socket.bufferedAmount>65536){closeCause='backpressure';socket.close(1013,'slow client');return;}
       const json=JSON.stringify(msg);
       socket.send(json);
       if(room&&seat&&!TRAFFIC_EXCLUDED.has(msg.type))telemetry.get(room)?.traffic('out',Buffer.byteLength(json));
@@ -77,7 +77,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
     const heartbeat=setInterval(()=>{
       // No protocol traffic just to keep a free host awake in an idle lobby.
       if(!room||!seat||!ACTIVE_PHASES.has(room.phase)){alive=true;return;}
-      if(!alive){socket.terminate();return;}
+      if(!alive){closeCause='native-heartbeat';socket.terminate();return;}
       alive=false;socket.ping();
     },5000);
     heartbeat.unref();
@@ -145,7 +145,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
           if(![0,6].includes(count))return reject('ai-count');
           let code;do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
           room=new O0Room(code,{seed,mode,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
-          telemetry.set(room,createRaceTelemetry({runId:room.runId,now}));
+          telemetry.set(room,createRaceTelemetry({runId:room.runId,now,includeCloseReason:room.o1}));
           observe(room,t);
           rooms.set(code,room);seat=room.add(send);
         }else if(m.type==='join'||m.type==='resume'){
@@ -171,10 +171,10 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
     socket.on('message',(data,binary)=>{
       try{onMessage(data,binary);}catch{room?.abandon();reject('room-unavailable');}
     });
-    socket.on('error',()=>socket.terminate());
-    socket.on('close',()=>{
+    socket.on('error',()=>{closeCause??='socket-error';socket.terminate();});
+    socket.on('close',code=>{
       clearTimeout(authLimit);clearInterval(heartbeat);
-      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now());room.detach(seat);room.diagnosticStatus();room.lobbyPresence();}
+      if(seat&&seat.send===send){telemetry.get(room)?.disconnect(now(),closeCause??(code===1006?'transport-lost':'peer-closed'));room.detach(seat);room.diagnosticStatus();room.lobbyPresence();}
     });
   });
   const clocks=new WeakMap();

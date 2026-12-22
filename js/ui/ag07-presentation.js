@@ -21,13 +21,28 @@ export function acquireAG07Styles() {
   });
 }
 
-export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
-  root.classList.add('ag07');
+// Shared AG07 speed cue. No audio, gameplay state, or extra render pass.
+export function mountPaceRibbons(root) {
   const aura=document.createElement('div');
   aura.className='ag07-pace-ribbons';
   aura.setAttribute('aria-hidden','true');
   for (let i=0;i<6;i++)aura.append(document.createElement('i'));
   root.append(aura);
+  let prior=-1;
+  function update(active,speed){
+    const level=active?Math.round(Math.max(0,Math.min(1,(speed*3.6-110)/150))*16)/16:0;
+    if(prior===level)return;
+    prior=level;
+    aura.toggleAttribute('data-active',level>0);
+    aura.style.setProperty('--ag07-intensity',level);
+    aura.style.setProperty('--ag07-cycle',(1.16-level*.67)+'s');
+  }
+  return {update,destroy:()=>aura.remove()};
+}
+
+export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
+  root.classList.add('ag07');
+  const pace=mountPaceRibbons(root);
   const raceType=document.createElement('span');
   raceType.className='ag07-race-type';
   raceType.textContent=practice?'연습 · 증강 없음':catalogSize>0?'증강 '+catalogSize+'종':'AG07';
@@ -41,7 +56,6 @@ export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
   sound.setAttribute('aria-pressed','false');
   sound.addEventListener('click',event=>{if(event.isTrusted)onAudio(event);});
   driveBar.append(sound);
-  let prior=-1;
   function update({managed=true,audible=false,starting=false,waiting=false,retry=false,active=false,enabled=true,speed=0}={}){
     sound.hidden=!managed;
     const on=String(audible&&!retry);
@@ -53,12 +67,7 @@ export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
     }
     if(sound.getAttribute('aria-busy')!==String(starting))sound.setAttribute('aria-busy',String(starting));
     sound.toggleAttribute('data-ag07-retry',retry&&!starting);
-    const level=active&&enabled?Math.round(Math.max(0,Math.min(1,(speed*3.6-110)/150))*16)/16:0;
-    if(prior===level)return;
-    prior=level;
-    aura.toggleAttribute('data-active',level>0);
-    aura.style.setProperty('--ag07-intensity',level);
-    aura.style.setProperty('--ag07-cycle',(1.16-level*.67)+'s');
+    pace.update(active&&enabled,speed);
   }
   return {sound,update};
 }
