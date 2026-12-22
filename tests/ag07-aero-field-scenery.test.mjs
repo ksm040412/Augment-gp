@@ -3,6 +3,11 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import * as THREE from '../vendor/three/three.module.js';
 import {buildTrack,poseAt,project} from '../js/sim/track.js';
+import {AG07_BRAKING_PLAN} from '../js/render/3d/ag07-board-plan.js';
+import {ag07BoardPose,ag07BoardPoint,ag07BoardVolumes} from '../js/render/3d/ag07-distance-boards.js';
+import {cockpitPose} from '../js/render/3d/cockpit.js';
+import {tcamPose} from '../js/render/3d/tcam.js';
+import {cockpitView,tcamView} from '../js/render/3d/ag05-cockpit.js';
 import {installAeroFieldScenery} from '../js/render/3d/ag07-aero-field-scenery.js';
 
 const defs=JSON.parse(readFileSync(new URL('../data/ag07-courses.json',import.meta.url))).tracks;
@@ -64,4 +69,31 @@ test('Repeated entry/exit releases both buffers and the shared material exactly 
     art.dispose();art.dispose();
     assert.deepEqual([scene.children.length,buffers,materials],[0,2,1]);
   }
+});
+
+
+test('The east runway fixtures never intersect the forward sightline to an official T1 braking plate',()=>{
+  const {scene,art}=fixture(),root=scene.children[0],ray=new THREE.Raycaster(),dir=new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  const zone=AG07_BRAKING_PLAN['aero-field'].zones[0];
+  let rays=0;
+  for(const [dist,side,offset,b0,b1] of zone.boards){
+    const s=zone.s-dist,plate=ag07BoardPose(track,s,side,offset);
+    const [, ,r0,r1,h0,h1]=ag07BoardVolumes(b0,b1,zone.faceScale)[0];
+    const targets=[[r0,h0],[r0,h1],[r1,h0],[r1,h1],[0,(h0+h1)/2]]
+      .map(([r,h])=>new THREE.Vector3(...ag07BoardPoint(plate,0,r,h)));
+    for(let back=5;back<=175;back+=5){
+      const car=poseAt(track,s-back);
+      for(const eye of [cockpitPose(car,cockpitView.eye,cockpitView.optics),tcamPose(car,tcamView.optics)]){
+        const origin=new THREE.Vector3(eye.x,eye.height,eye.y);
+        for(const target of targets){
+          dir.subVectors(target,origin);ray.near=.02;ray.far=dir.length()-.02;
+          ray.set(origin,dir.normalize());rays++;
+          assert.equal(ray.intersectObjects(root.children,false).length,0,'blocked official '+dist+'m plate at '+back+'m; side '+side);
+        }
+      }
+    }
+  }
+  assert.equal(rays,2100);
+  art.dispose();
 });

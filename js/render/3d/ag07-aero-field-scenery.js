@@ -98,7 +98,29 @@ function operationsRow(g){
   airframeTrim(g,frame(199.76,108.41,2.01),C.orange);
 }
 
-function approach(g){
+// Airport pictograms belong to the infield, not to the race signal system.
+// No distance, number, arrow, red/green lamp, texture atlas or copied brand.
+function thresholdMarker(g,track){
+  const p=poseAt(track,558),lat=43;
+  const f=frame(p.x-Math.sin(p.heading)*lat,p.y+Math.cos(p.heading)*lat,Math.PI/2-p.heading);
+  for(const u of [-2.95,2.95])g.box(f,u,GROUND,0,.23,2.15,.35,C.slate);
+  g.box(f,0,.65,0,7.8,2.33,.35,C.navy);
+  g.box(f,0,.86,-.195,7.47,1.94,.08,C.gold);
+  const v=(u,h)=>f(u,h,-.26);
+  // A stencilled airframe: continuous fuselage, two swept wings, small tail.
+  g.quad(v(-1.08,.99),v(-1.06,2.38),v(-.79,2.38),v(-.78,.99),C.navy);
+  g.tri(v(-1.06,2.38),v(-.94,2.68),v(-.79,2.38),C.navy);
+  for(const d of [-1,1]){
+    const w=(x,h)=>v(-.93+x*d,h);
+    g.quad(w(.09,1.91),w(.11,2.20),w(1.9,1.49),w(1.82,1.31),C.navy);
+    g.quad(w(.1,1.12),w(.12,1.35),w(.72,1.07),w(.66,.99),C.navy);
+  }
+  // Threshold "piano keys" on a contrasting end panel, not a racing chevron.
+  g.quad(v(1.47,1.05),v(1.47,2.58),v(3.53,2.58),v(3.53,1.05),C.navy);
+  for(let i=0;i<4;i++){const x=1.64+i*.46;g.quad(v(x,1.23),v(x+.10,2.31),v(x+.32,2.31),v(x+.29,1.23),C.cream);}
+}
+function approach(g,track){
+  thresholdMarker(g,track);
   // Original piano keys run x623..632; keep their paint and frame it instead.
   g.rect(identity,634.1,-.493,129,1.2,38.85,C.chalk);
   for(const z of [136,160]){
@@ -121,7 +143,42 @@ function approach(g){
   }
 }
 
-function apron(g){
+// Short airside-only service spur from the existing southern taxiway end
+// (x288..327, z285) to a small clipped hardstand. Never touches the road.
+function serviceStand(g,track){
+  const p=poseAt(track,1340),lat=51;
+  const x=p.x-Math.sin(p.heading)*lat,z=p.y+Math.cos(p.heading)*lat;
+  const start=[314,284.6],angle=Math.atan2(x-start[0],z-start[1]),f=frame(x,z,angle);
+  const L=Math.hypot(x-start[0],z-start[1]);
+  const surf=(u,v)=>f(u,-.54,v);
+  g.quad(surf(-3.3,-L),surf(-3.3,-5),surf(3.3,-5),surf(3.3,-L),0x89938b);
+  g.rect(f,-.13,-.485,-L,.26,L-7,C.gold);
+  const edge=[[-4,-6],[-6.5,-3],[-6.5,4.4],[-4.6,6.2],[4.7,6.2],[6.5,3.8],[6.5,-3.8],[4,-6]];
+  for(let j=0;j<edge.length;j++)g.tri(surf(0,0),surf(...edge[j]),surf(...edge[(j+1)%edge.length]),0x949a91);
+  // Side-on mobile boarding stairs. The orange stringers, open underside and
+  // little top deck distinguish this equipment from roadside furniture.
+  const v=frame(x,z,angle+Math.PI*.35);
+  g.box(v,0,GROUND+.50,0,2.55,.67,9.7,C.metal);
+  for(const l of [-2.98,2.6])for(const side of [-1,1])g.box(v,side*1.22,GROUND+.05,l,.45,.99,1.14,C.rubber);
+  g.box(v,0,.43,3.43,1.85,1.23,2.38,C.gold);
+  g.box(v,0,1.66,3.65,1.69,.73,1.57,C.glass);
+  g.box(v,0,2.38,3.65,1.86,.15,1.74,C.chalk);
+  for(const side of [-1,1]){
+    const q=(h,l)=>v(side*1.16,h,l);
+    g.quad(q(.62,-4.4),q(1.12,-4.4),q(3.85,1.64),q(3.34,1.64),C.orange);
+    for(let i=0;i<=4;i++){
+      const vPos=-4.32+i*1.48,top=1.05+i*.668;
+      g.box(v,side*1.16,top,vPos,.11,1.0,.12,C.chalk);
+    }
+    g.quad(q(1.96,-4.36),q(2.11,-4.36),q(4.80,1.68),q(4.65,1.68),C.slate);
+  }
+  for(let i=0;i<10;i++)g.rect(v,-1.14,1.03+i*.291,-4.36+i*.62,2.28,.63,C.chalk);
+  g.box(v,0,3.53,2.21,2.5,.31,1.65,C.orange);
+  g.box(v,0,4.68,2.26,2.56,.085,1.84,C.chalk);
+  for(const side of [-1,1])g.box(v,side*1.13,3.82,2.89,.10,.91,.1,C.slate);
+}
+function apron(g,track){
+  serviceStand(g,track);
   // Rear apron: two different existing low-poly airframes, not new copies.
   airframeTrim(g,frame(319.07,240,-.008),C.orange);
   airframeTrim(g,frame(317,197,.002),C.mint);
@@ -162,7 +219,7 @@ export function installAeroFieldScenery({scene,track,scenery}){
   if(!scenery||track?.name!=='에어로 필드')return {stats:()=>({batches:0,triangles:0,textures:0,zones:[]}),dispose(){}};
   const west=batch(),east=batch();
   west.zone('A',()=>operationsRow(west));west.zone('D',()=>maintenance(west,track));
-  east.zone('B',()=>approach(east));east.zone('C',()=>apron(east));
+  east.zone('B',()=>approach(east,track));east.zone('C',()=>apron(east,track));
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   mat.name='AG07 airfield painted metal';
   const root=new THREE.Group();root.name='ag07-aero-field-landmarks';
