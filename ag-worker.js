@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "789d7a4f336531bf";
-const BYTES = 23740176;
+const REVISION = "d236254a0e633e93";
+const BYTES = 23741661;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -217,7 +217,7 @@ const FILES = [
 ["js/render/3d/ag07-lumen-district.js","sha256-UQ03k/vgXMlNyIi/IndP1l7e6QYEsyjdRKiOVFRwc/g="],
 ["js/render/3d/ag07-pack.js","sha256-iq43fAfVKXY/WD7c/Vphu0ivSqCGChDTZwFy3aiQlK8="],
 ["js/render/3d/ag07-race-surfaces.js","sha256-P4IYxCrnNX8xIvb73xcG1Jan8w66X/t49+pK05Z8ZLg="],
-["js/render/3d/ag07-trackside-kit.js","sha256-AaXixy3UJoJz0qfImPptIPiPJzYixHlQ7cELGW5gJ1g="],
+["js/render/3d/ag07-trackside-kit.js","sha256-zeVgEREya9Tr20NOTzRcZ3VGXowezwQYxVQeVEo32EU="],
 ["js/render/3d/ag07-trackside-sites.js","sha256-gXuSYvckhnPVU4CaG0osaGiFA51dW48IjYvbmV3rFPI="],
 ["js/render/3d/car-livery.js","sha256-ESa5vHQp856u9hZEE5/pueJUdvpaUPPJRcYaWjr05+c="],
 ["js/render/3d/car-model.js","sha256-lNtHw6zzlp3TKQhKqgRbs0KD1VKU1k2bYEdqaHhBteo="],

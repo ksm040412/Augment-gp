@@ -21,7 +21,19 @@ for(const course of AG07_COURSES.slice(1))test(course.en+': facilities remain tr
     globalThis.document={createElement:canvasStub};
     const {stats,dispose}=installTracksideKit({track:t,scene},course);
     for(const k of KITS)assert.ok(stats.counts[k]>0);
-    assert.ok(stats.draws<=5&&stats.triangles<22_000);
+    assert.equal(stats.sectors.length,4);assert.ok(stats.draws<=20&&stats.triangles<22_000);
+    // Exercise Three's real frustum predicate with 36 canonical forward views.
+    const camera=new T.PerspectiveCamera(50,667/320,.5,4000),fr=new T.Frustum(),matrix=new T.Matrix4();
+    const fractions=[],rootForViews=scene.getObjectByName('ag07-common-trackside');
+    for(let v=0;v<36;v++){
+      const i=Math.floor(t.count*v/36);
+      camera.position.set(t.xs[i],1.53,t.ys[i]);camera.lookAt(t.xs[i]+30*t.tx[i],1.36,t.ys[i]+30*t.ty[i]);
+      camera.updateMatrixWorld(true);fr.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      const n=rootForViews.children.filter(o=>fr.intersectsObject(o)).reduce((sum,m)=>sum+m.geometry.index.count/3*(m.isInstancedMesh?m.count:1),0);
+      fractions.push(n/stats.triangles);
+    }
+    assert.ok(Math.max(...stats.sectors.flatMap(s=>s.bounds))<t.length*.17);
+    assert.ok(fractions.filter(f=>f<.85).length>=18,course.id+': '+fractions);
     const root=scene.getObjectByName('ag07-common-trackside'),disposed=new Map(),all=new Set();
     for(const o of root.children){
       assert.equal(o.layers.mask,1);assert.equal(o.castShadow,false);

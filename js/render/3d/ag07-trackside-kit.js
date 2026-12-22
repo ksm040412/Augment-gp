@@ -33,7 +33,7 @@ function meshWire(){
     }
   },'AG07 open catch mesh',true);
 }
-function faces(job,root,tex,name,wire){
+function faces(job,root,material,name){
   if(!job.length)return null;
   const verts=[],uv=[],ix=[];
   for(const {points,tiling,region} of job){
@@ -43,9 +43,21 @@ function faces(job,root,tex,name,wire){
     uv.push(0,lo,u,lo,u,hi,0,hi);ix.push(b,b+1,b+2,b,b+2,b+3);
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();geo.computeBoundingSphere();
-  const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,forceSinglePass:true,
+  const m=new T.Mesh(geo,material);m.name=name;root.add(m);return m;
+}
+// Two spatial splits on each course's actual principal extents. Nearby legs
+// may share one sector; distant sections never share a circuit-wide batch.
+function sectors(sites,depth=0){
+  if(depth===2||sites.length<2)return [sites];
+  const coords=['x','z'].map(k=>sites.map(r=>r[k]));
+  const axis=Math.max(...coords[0])-Math.min(...coords[0])>=Math.max(...coords[1])-Math.min(...coords[1])?'x':'z';
+  const sorted=[...sites].sort((a,b)=>a[axis]-b[axis]),mid=(sorted.at(-1)[axis]+sorted[0][axis])/2;
+  const i=sorted.findIndex(r=>r[axis]>mid),split=i>0?i:Math.ceil(sites.length/2);
+  return [...sectors(sorted.slice(0,split),depth+1),...sectors(sorted.slice(split),depth+1)];
+}
+function printedMat(t,wire){
+  return new T.MeshBasicMaterial({map:t,side:T.DoubleSide,forceSinglePass:true,
     ...(wire?{alphaTest:.29,alphaToCoverage:true,depthWrite:true,color:0xbac8ce}:{color:0xeef4ee})});
-  const m=new T.Mesh(geo,mat);m.name=name;root.add(m);return m;
 }
 export function installTracksideKit({scene,track},course){
   const spec=SITES[course.id],root=new T.Group();root.name='ag07-common-trackside';
@@ -57,8 +69,8 @@ export function installTracksideKit({scene,track},course){
     [.51,.495],[.479,.531],[.51,.562],[.51,.752],[.47,.79],[.32,.79],[.28,.75],[.28,.67]];
   const tyreGeo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),8);
   resources.push(block,wheel,tyreGeo);
-  const boxes=[],round=[],tyres=[],prints=[],nets=[],rows=[];
-  const build=(r,id)=>{
+  const rows=[];
+  const build=(r,id,{boxes,round,tyres,prints,nets})=>{
     const {heading:a,x,z,side}=r,angle=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-a);
     const local=(f,h,l)=>new T.Vector3(f,h,l*side).applyQuaternion(angle).add(new T.Vector3(x,r.base,z));
     const prim=(list,f,h,l,dx,dy,dz,color)=>list.push({m:new T.Matrix4().compose(local(f,h,l),angle,new T.Vector3(dx,dy,dz)),color});
@@ -132,22 +144,37 @@ export function installTracksideKit({scene,track},course){
     for(const [i,s,side,offset,base] of spec.rows){
       const p=poseAt(track,s),q=offsetPointAt(track,s,side*offset);
       const r={kind:KITS[i],s,side,offset,base,x:q.x,z:q.y,heading:p.heading};
-      build(r,rows.length);rows.push(r);
+      r.index=rows.length;rows.push(r);
     }
   }
-  const buckets=[[boxes,block,'frames'],[round,wheel,'hardware'],[tyres,tyreGeo,'tyre-stacks']];
-  for(const [batch,g,name] of buckets)if(batch.length){
-    const o=new T.InstancedMesh(g,mat,batch.length);o.name='ag07-kit-'+name;
-    batch.forEach((r,i)=>{o.setMatrixAt(i,r.m);o.setColorAt(i,new T.Color(r.color));});
-    o.computeBoundingSphere();root.add(o);
+  const printed=signage(),net=meshWire(),printMat=printedMat(printed,false),netMat=printedMat(net,true);
+  resources.push(printed,net,printMat,netMat);
+  const summary=[];
+  for(const [si,group] of sectors(rows).entries()){
+    if(!group.length)continue;
+    const bucket={boxes:[],round:[],tyres:[],prints:[],nets:[]},section=[];
+    for(const r of group){r.sector=si;build(r,r.index,bucket);}
+    for(const [batch,g,name] of [[bucket.boxes,block,'frames'],[bucket.round,wheel,'hardware'],[bucket.tyres,tyreGeo,'tyre-stacks']]){
+      if(!batch.length)continue;
+      const o=new T.InstancedMesh(g,mat,batch.length);o.name='ag07-kit-'+name+'-'+si;
+      batch.forEach((r,i)=>{o.setMatrixAt(i,r.m);o.setColorAt(i,new T.Color(r.color));});
+      // Tight sector box includes all transformed instance geometry. Unioning
+      // long-radius spheres incrementally would overestimate this bound.
+      o.computeBoundingBox();o.boundingSphere=o.boundingBox.getBoundingSphere(new T.Sphere());
+      root.add(o);section.push(o);
+    }
+    for(const [job,m,n] of [[bucket.prints,printMat,'signboards'],[bucket.nets,netMat,'wire']]){
+      if(!job.length)continue;
+      const o=faces(job,root,m,'ag07-kit-'+n+'-'+si);resources.push(o.geometry);section.push(o);
+    }
+    summary.push({sites:group.length,draws:section.length,
+      bounds:section.map(m=>+((m.boundingSphere??m.geometry.boundingSphere).radius).toFixed(1))});
   }
-  if(prints.length){const t=signage(),o=faces(prints,root,t,'ag07-kit-signboards',false);resources.push(t,o.geometry,o.material);}
-  if(nets.length){const t=meshWire(),o=faces(nets,root,t,'ag07-kit-wire',true);resources.push(t,o.geometry,o.material);}
   scene.add(root);
   const counts=Object.fromEntries(KITS.map(k=>[k,rows.filter(r=>r.kind===k).length]));
   const triangles=root.children.reduce((sum,m)=>sum+m.geometry.index.count/3*(m.isInstancedMesh?m.count:1),0);
   let disposed=false;
-  return {stats:{counts,sites:rows,draws:root.children.length,triangles,textures:+!!prints.length+ +!!nets.length},
+  return {stats:{counts,sites:rows,sectors:summary,draws:root.children.length,triangles,textures:2},
     dispose(){if(disposed)return;disposed=true;root.removeFromParent();
       for(const o of root.children)if(o.isInstancedMesh)o.dispose();root.clear();for(const r of resources)r.dispose();}};
 }
