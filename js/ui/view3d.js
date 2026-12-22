@@ -460,7 +460,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running')) ||
       !!(ag06Ui&&(paused||portrait||document.hidden||ag06MenuOpen()));
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
-    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel&&ACADEMY!==4);
+    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel&&!academyModule?.manualOnly(ACADEMY));
     // Draw pressed pads during preparation but never seed the short-tap latch
     // or feed controls to a paused vehicle. GO publishes this live held set.
     if (blocked || input.brake || autoAccel || keys.pressed().has('throttle')) {
@@ -493,10 +493,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
     renderPreparation();
   }
   function confirmAugment(action) {
-    if(ACADEMY===5&&drive.selection.snapshot().remainingRerolls===4)return {ok:false,error:'academy-reroll-first'};
     const x=drive.confirmSelection(action);
     if(x?.ok&&ag06Api){ag06Api.recordAG06Receipt(drive,x.receipt);ag06CardsTick=-1;comboTick=-1;}
-    if(x?.ok&&!drive.staged&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
+    if(x?.ok&&(!ACADEMY||ACADEMY===8)&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
     return x;
   }
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
@@ -628,7 +627,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function setAG06Setting(key,value,event){
     if(!ag06Ui||!paused||!ag06MenuOpen()||inputBlocked()||selectionHeld())return false;
-    if(ACADEMY===4&&key==='autoAccel')return false;
+    if(key==='autoAccel'&&academyModule?.manualOnly(ACADEMY))return false;
     if(ag07Presentation&&key==='ag07Sound')return setAG07Sound(value,event);
     if(ag07Presentation&&key==='ag07SoundTest')return setAG07Sound(true,event,true);
     if(ag07Presentation&&key==='ag07Volume'&&Object.hasOwn(ag07Presentation.AG07_VOLUME,value)){
@@ -945,7 +944,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
     // 복구·자동 가속도 정지 버튼과 같은 방식 (가속을 누른 채 다른 손가락으로 눌러도 동작, v0.2.48 독립 검토 P2-1)
     bindTapButton(recoverBtn, requestRecover);
-    if(ACADEMY!==4)bindTapButton(autoBtn, () => {
+    if(!academyModule?.manualOnly(ACADEMY))bindTapButton(autoBtn, () => {
       if(inputBlocked()||selectionHeld())return;
       autoAccel = !autoAccel;
       if(ag06Ui)ag06State={...ag06State,autoAccel};
@@ -1148,7 +1147,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
           ? (PARAMS.get('recovery')==='clean'?'auto':PARAMS.get('recovery')) : 'off',
         fixture:PARAMS.get('damagetest'),
       } : null);
-    if(drive.staged){ // 아카데미 단계표 수업: 공식 파손·복구를 단계마다 새 경기에 이미 켰다
+    if(ACADEMY){ // 아카데미 단계표 수업: 공식 파손·복구를 단계마다 새 경기에 이미 켰다
       damageTrial=true;repairApi=await import('../sim/damage-recovery.js');
     }else if(damagePlan?.enabled){
       damageTrial=enableDamage(drive.race,damageTrialOptions(damagePlan.profile));
@@ -1171,19 +1170,16 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (RACE && ag07Presentation && !championship && !ACADEMY) installBlueFlags(drive.race);
     if(ACADEMY){
       try{
-        if(ACADEMY===4&&!drive.race.blueFlags){
-          installBlueFlags(drive.race);
-        }
         academy=academyModule.createAcademySession(ACADEMY,drive);
         coach=(await import('./academy-coach.js')).mountAcademyCoach(root,{lesson:ACADEMY,
           onBegin:()=>{
-            if(paused||portrait||inputBlocked()||selectionHeld()||ag06MenuOpen()||!academy.begin?.())return false;
+            if(paused||portrait||inputBlocked()||selectionHeld()||ag06MenuOpen()||!academy.begin())return false;
             if(academy.clearOnBegin())clearAll();
             return true;
           },
-          onRetry:()=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&!!academy.retry?.(),
-          onChoose:id=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&!!academy.choose?.(id)});
-        drive.onStage?.(onAcademyStage);
+          onRetry:()=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&academy.retry(),
+          onChoose:id=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&academy.choose(id)});
+        drive.onStage(onAcademyStage);
         coach.update(academy.update());
       }catch(error){fail('academy','교육 시나리오를 시작할 수 없습니다.','이전 기록은 바뀌지 않았습니다.',String(error));return;}
     }
@@ -1412,15 +1408,15 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
-    if(ACADEMY===4){
+    if(academyModule?.manualOnly(ACADEMY)){
       // Keep the common pause menu and preferences intact; only this drill's
       // auto switch is unavailable. No stored setting is changed.
       const automatic=ag06Ui.menu.node.querySelector('[data-ag06-setting="autoAccel"]');
       if(automatic){
         automatic.disabled=true;
-        automatic.title='4강에서는 수동 가속으로 훈련합니다.';
+        automatic.title='이 수업에서는 수동 가속으로 훈련합니다.';
         const label=ag06Ui.menu.node.querySelector('#ag06-setting-autoAccel .ag06-menu-symbol + span');
-        if(label)label.textContent='자동 가속 (4강 사용 불가)';
+        if(label)label.textContent='자동 가속 (이 수업 사용 불가)';
       }
     }
     if(ag07Presentation){
@@ -1498,7 +1494,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       }
       const active = drivable && !preparing() && !academy?.stopped && !academy?.holding;
       stepsTotal += drive.frame(virtualNow, active, RACE);
-      if(academy){const prior=academy.stopped;coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
+      if(academy){const prior=academy.stopped;academy.showPage(ag06MenuOpen()?ag06Ui.menu.page():null);coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
       syncSelection();
       if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
       if (perfRec) {

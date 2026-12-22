@@ -6,7 +6,6 @@ import {createStagedDrive,PLAYER} from './academy-rig.js';
 import {SCRIPTS} from './academy-script.js';
 import {HANDS_ON_TICKS} from './academy-rules.js';
 
-export const isStaged=lesson=>Object.hasOwn(SCRIPTS,lesson);
 const copy=o=>structuredClone(o);
 export function createScriptDrive(track,base,lesson){
   const first=SCRIPTS[lesson].stages[0],memo={};
@@ -20,7 +19,7 @@ export function createScriptSession(lesson,drive){
   const {stages,summary}=SCRIPTS[lesson],track=drive.race.track;
   let phase=0,held=false,failed=null,done=false,note='',details=null,last=null,dirty=true;
   let lastTick=0,total=0,entry=null,saved=null;
-  const x={drive,track,id:PLAYER,memo:drive.memo,tries:0,lights:()=>lightsAt(drive.race)};
+  const x={drive,track,id:PLAYER,memo:drive.memo,tries:0,page:null,lights:()=>lightsAt(drive.race)};
   const stage=()=>stages[phase];
   // 물리 상태를 읽어 단계 판정용 값으로 정리한다 (읽기만)
   function read(ticks){
@@ -77,9 +76,9 @@ export function createScriptSession(lesson,drive){
   }
   function update(){
     const tick=drive.race.tick,ticks=tick-lastTick;
-    if(!done&&!failed&&!held&&!stage().frozen){
+    if(!done&&!failed&&!held&&(!stage().frozen||stage().always)){
       if(ticks>0){total+=ticks;dirty=true;}
-      const live=drive.selection?.held||stage().always;
+      const live=drive.selection?.held||stage().always||!!stage().guard;
       if(ticks>0||live){
         read(Math.max(0,ticks));lastTick=tick;
         const r=stage().step(x);
@@ -98,13 +97,14 @@ export function createScriptSession(lesson,drive){
     return last={phase:done?stages.length:phase,stageCount:stages.length,stageNo:Math.min(phase+1,stages.length),
       mode:d.mode,name:d.name,goal:failed||(done?'교육 목표 달성':d.goal),hint:done?'다음 과정으로 이동할 수 있어요.':d.hint,
       control:done||failed||d.quiet?null:d.control??null,done,failed:!!failed,detail:details??[],tick:total,
-      staged:true,lesson,holding:!done&&!failed&&(held||!!d.frozen),canBegin:held&&!done&&!failed,pedalBegin:!d.clearOnBegin,brief:!done&&!failed&&(held||d.frozen)?d.brief:null,
+      lesson,holding:!done&&!failed&&(held||!!d.frozen),canBegin:held&&!done&&!failed,pedalBegin:!d.clearOnBegin&&(lesson===4?'throttle':'any'),brief:!done&&!failed&&(held||d.frozen)?d.brief:null,
       choices:!done&&!failed&&d.frozen?d.choices??null:null,note,info,pickerNote:d.pickerNote??null,quiet:!!d.quiet,
-      progress:done?1:Math.max(0,Math.min(.99,d.progress?.(x)||0)),marks:d.quiet?null:d.marks??null,
-      target:null,targetDistanceM:null,targetInside:false,waitingForManual:false};
+      progress:done?1:Math.max(0,Math.min(.99,d.progress?.(x)||0)),marks:done||d.quiet?null:d.marks??null};
   }
   enter();
   return {update,snapshot:()=>last,begin,retry,choose,clearOnBegin:()=>!!stage().clearOnBegin,
+    // 화면이 지금 열려 있는 일시정지 메뉴 쪽 이름을 알려 준다 (닫혀 있으면 null)
+    showPage(page){x.page=page;},
     get holding(){return !done&&!failed&&(held||!!stage().frozen);},
     get stopped(){return done||!!failed;}};
 }

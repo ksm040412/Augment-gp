@@ -45,7 +45,7 @@ export const LESSON_7={stages:[
     brief:['같은 코너를 다시 돌아요.','차가 덜 돌아서 더 일찍 줄여야 해요.'],
     result:x=>'파손 차 '+sec(x.memo.hurt.ticks)+' · 한계 '+kmh(x.memo.fresh.limit)+' → '+kmh(x.memo.hurt.limit)+'km/h'}),
   {mode:'배우기',name:'응급 수리',goal:'결승선을 넘어 긴급 정비',hint:'증강 선택 화면의 “긴급 정비”를 누르고 리롤 1회로 정비하세요.',control:'throttle',
-    build:x=>({offer:{seed:28,prior:true},car:{s:x.track.length-26,mps:30,lap:1},damage:x.memo.damage}),
+    build:x=>({offer:{seed:28,picks:['C01']},car:{s:x.track.length-26,mps:30,lap:1},damage:x.memo.damage}),
     brief:['3·5·7랩 증강 선택 때 리롤 1회로 고칠 수 있어요. 결승선을 넘어 “긴급 정비”를 누르세요.'],
     // 교육에서는 정비를 해 본 뒤 끝낸다. 카드 장착은 5강에서 다룬다.
     guard:(name)=>name==='confirm'?{ok:false,error:'academy',message:'이번에는 카드 대신 “긴급 정비”를 먼저 눌러 보세요.'}:

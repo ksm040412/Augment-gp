@@ -21,6 +21,7 @@ function stopAt(x,[from,to]){
   if(x.s>to)return {fail:'정지 구역을 지나쳤어요. 조금 더 일찍 브레이크를 눌러 보세요.'};
   return x.frame.brake>0&&Math.abs(x.speed)<.9&&x.s>=from&&x.session.surface==='asphalt';
 }
+const toStop=(x,[from])=>x.s>=from?'정지 구역 안':(x.speed<2?'조금 모자라요. 살짝 가속 · ':'정지 구역까지 ')+Math.ceil(from-x.s)+'m';
 export const LESSON_1={stages:[
   {mode:'배우기',name:'가속하기',goal:'시속 100km까지 가속',hint:'가속을 계속 누르고 계기판의 속도를 보세요.',control:'throttle',
     brief:['가속을 꾹 눌러 시속 100km까지 올려 보세요.'],
@@ -35,8 +36,8 @@ export const LESSON_1={stages:[
     step(x){const f=cleanFail(x);if(f)return {fail:f};return gates(x,GATES)??x.data.gate>=GATES.length;},
     info(x){const g=GATES[x.data.gate??0];return g?side(g.l)+' 고깔까지 '+Math.max(0,Math.ceil(g.s-x.s))+'m':'';},
     progress:x=>(x.data.gate??0)/GATES.length,result:()=>'표시 지점 4곳 모두 통과'},
-  {mode:'연습',name:'속도 줄이기',goal:'시속 80km 이하로 감속',hint:'가속을 놓고 브레이크를 누르세요. 노란 구역 안에서 80km/h 아래면 성공이에요.',control:'brake',
-    brief:['노란 구역 안에서 시속 80km 이하로 줄여 보세요. 멈추지는 않아도 돼요.'],
+  {mode:'연습',name:'속도 줄이기',goal:'시속 80km 이하로 감속',hint:'가속을 놓고 브레이크를 누르세요. 주황 구역 안에서 80km/h 아래면 성공이에요.',control:'brake',
+    brief:['주황 구역 안에서 시속 80km 이하로 줄여 보세요. 멈추지는 않아도 돼요.'],
     build:()=>({car:{s:400,mps:46}}),
     marks:{brake:[540,SLOW_ZONE[1]],patches:[['brake',...SLOW_ZONE]],run:[[410,690,6.5]],boards:[[500,-1,'100'],[550,-1,'50'],[600,-1,'0']]},
     step(x){
@@ -52,7 +53,7 @@ export const LESSON_1={stages:[
     build:()=>({car:{s:440,mps:28}}),
     marks:{brake:STOP_ZONE,patches:[['stop',...STOP_ZONE]],run:[[450,620,6.5]],boards:[[STOP_ZONE[0],1,'target'],[STOP_ZONE[1],1,'end']],banners:[[STOP_ZONE[1]+7,-1],[STOP_ZONE[1]+7,1]]},
     step(x){const f=cleanFail(x);return f?{fail:f}:stopAt(x,STOP_ZONE);},
-    info:x=>x.s<STOP_ZONE[0]?'정지 구역까지 '+Math.ceil(STOP_ZONE[0]-x.s)+'m':'정지 구역 안',
+    info:x=>toStop(x,STOP_ZONE),
     progress:x=>(x.s-440)/(STOP_ZONE[0]-440),result:()=>'정지 성공'},
   {mode:'도전',name:'한 번에 이어서',goal:'가속 → 고깔 2곳 → 정지',hint:'시속 100km를 넘긴 뒤 고깔 두 곳을 지나 정지 구역에 멈추세요.',
     brief:['이번에는 화살표가 없어요. 100km/h까지 가속하고, 고깔 두 곳을 지나 구역 안에 멈추세요.'],
@@ -68,7 +69,7 @@ export const LESSON_1={stages:[
     },
     info(x){
       const g=LINK.gates[x.data.gate??0];
-      return !x.data.fast?'가속 '+kmh(x.speed)+' / 100km/h':g?side(g.l)+' 고깔까지 '+Math.max(0,Math.ceil(g.s-x.s))+'m':x.s<LINK.stop[0]?'정지 구역까지 '+Math.ceil(LINK.stop[0]-x.s)+'m':'정지 구역 안';
+      return !x.data.fast?'가속 '+kmh(x.speed)+' / 100km/h':g?side(g.l)+' 고깔까지 '+Math.max(0,Math.ceil(g.s-x.s))+'m':toStop(x,LINK.stop);
     },
     progress:x=>(x.s-20)/(LINK.stop[0]-20)},
 ],

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {stagedRig} from './helpers/academy-rig.mjs';
 import {damageOf} from '../js/sim/damage.js';
 import {readRepair} from '../js/sim/damage-recovery.js';
+import {augmentFeedbackView} from '../js/sim/augment-feedback.js';
+import {augmentationView} from '../js/sim/augment.js';
+import {synergyRaceView} from '../js/sim/synergy-runtime.js';
 import {SCRIPTS} from '../js/ui/academy-script.js';
 import {playLesson,playStage} from './helpers/academy-driver.mjs';
 import {GATES,GATE_HALF} from '../js/ui/academy-lesson-1.js';
@@ -51,9 +54,8 @@ test('조작 없이, 또는 자동 가속만으로는 어떤 수업의 첫 주�
   for(const n of Object.keys(SCRIPTS).map(Number)){
     const first=SCRIPTS[n].stages.findIndex(d=>!d.frozen&&!d.guard);
     for(const input of [{},{throttle:1,autoAccel:true,manualThrottle:false}]){
-      if(input.throttle&&![1,4].includes(n))continue;
+      if(input.throttle&&![4,5].includes(n))continue;
       const {r}=playLesson(n,1,first);assert.equal(r.phase,first);r.begin();r.run(input,2400);
-      if(n===1&&input.throttle)continue;
       assert.equal(r.phase,first,n+'강');assert.equal(r.lesson.snapshot().done,false);
     }
   }
@@ -161,6 +163,64 @@ test('4강: 단계마다 실패 → 여덟 대 모두 그 단계 시작 상태�
   }
 });
 
+// ── 5강
+const at=(n,i,k=.8)=>{const {r}=playLesson(n,k,i);assert.equal(r.phase,i);return r;};
+test('5강: 카본 브레이크를 남기고 다른 한 장만 리롤한 뒤에만 장착된다. 거절할 때마다 이유를 알려 준다',()=>{
+  const r=at(5,2),sel=r.drive.selection,o=sel.snapshot().offer,c04=o.candidates.indexOf('C04');assert.ok(c04>=0);
+  const tick=r.drive.race.tick;r.run({throttle:1},120);assert.equal(r.drive.race.tick,tick);
+  const early=r.drive.confirmSelection({offerId:o.id,cardId:'C04'});assert.equal(early.ok,false);assert.match(early.message,/먼저/);
+  const keep=sel.reroll({offerId:o.id,index:c04,expectedCardId:'C04'});assert.equal(keep.ok,false);assert.match(keep.message,/다른 카드/);
+  assert.equal(sel.snapshot().remainingRerolls,4);
+  assert.equal(sel.reroll({offerId:o.id,index:0,expectedCardId:o.candidates[0]}).ok,true);r.lesson.update();assert.equal(r.phase,3);
+  const n=sel.snapshot().offer;assert.notEqual(n.candidates[0],o.candidates[0]);assert.deepEqual(n.candidates.slice(1),o.candidates.slice(1));
+  const wrong=r.drive.confirmSelection({offerId:n.id,cardId:n.candidates[0]});assert.equal(wrong.ok,false);assert.match(wrong.message,/카본 브레이크/);
+  assert.equal(sel.reroll({offerId:n.id,index:0,expectedCardId:n.candidates[0]}).ok,false);assert.equal(r.phase,3);
+  assert.equal(r.drive.confirmSelection({offerId:n.id,cardId:'C04'}).ok,true);r.lesson.update();assert.equal(r.phase,4);
+  assert.deepEqual(augmentationView(r.drive.race,'car-0').cards.map(c=>c.id),['C04']);
+});
+test('5강: 장착 전후 제동 거리는 실제 주행으로 재고, 제동력 15%만큼 짧아진다',()=>{
+  const d=playLesson(5,1).r.lesson.snapshot().detail.slice(0,2).map(t=>Number(/([\d.]+)m/.exec(t)[1]));
+  assert.ok(Math.abs(d[0]/d[1]-1.15)<.01,d.join(' '));
+});
+test('5강: 200km/h 전에 밟기, 중간에 놓기, 밟지 않기는 다시 잰다',()=>{
+  for(const [input,why] of [[r=>()=>r.drive.view().forward<45?{throttle:1}:{brake:1},/200km/],
+    [r=>{let hit=false;return i=>{hit||=r.drive.view().forward>=57;return !hit?{throttle:1}:i%20<8?{}:{brake:1};};},/놓으면/],[()=>()=>({throttle:1}),/직선이 끝/]]){
+    const r=stagedRig(5);retryIsClean(r,carOf(r),()=>{r.run(input(r),2000);assert.match(r.lesson.snapshot().goal,why);});
+  }
+});
+test('5강: 보유 증강 쪽을 열었다가 닫아야 끝난다',()=>{
+  const r=at(5,5);r.run({throttle:1},60);assert.equal(r.lesson.snapshot().done,false);
+  for(const page of ['home',null,'settings',null]){r.lesson.showPage(page);r.lesson.update();}assert.equal(r.lesson.snapshot().done,false);
+  r.lesson.showPage('owned');r.lesson.update();assert.equal(r.lesson.snapshot().done,false);r.lesson.showPage(null);assert.equal(r.lesson.update().done,true);
+});
+
+// ── 6강
+const evo=r=>augmentationView(r.drive.race,'car-0').cards.find(c=>c.id==='C01')?.evolution;
+test('6강: 완성된 상태로 시작하지 않는다. 마지막 카드는 공식 7랩 선택에서 직접 고른다',()=>{
+  const r=at(6,1);assert.deepEqual(r.drive.selection.snapshot().owned,['R04','L01','C04']);
+  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.some(x=>x.id==='engine'),false);
+  r.begin();r.run({throttle:1},300,()=>r.drive.selection.held);const sel=r.drive.selection,o=sel.snapshot().offer;
+  assert.equal(o.lap,7);assert.ok(o.candidates.includes('C01'));
+  const no=r.drive.confirmSelection({offerId:o.id,cardId:o.candidates.find(c=>c!=='C01')});assert.equal(no.ok,false);assert.match(no.message,/고회전 엔진/);
+  assert.equal(sel.reroll({offerId:o.id,index:0,expectedCardId:o.candidates[0]}).ok,false);assert.equal(r.phase,1);
+  assert.equal(r.drive.confirmSelection({offerId:o.id,cardId:'C01'}).ok,true);
+  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.some(x=>x.id==='engine'),true);assert.equal(evo(r).evolved,false);assert.equal(evo(r).required,5);
+  r.lesson.update();assert.equal(r.phase,2);
+});
+test('6강: 진화는 코너를 지나며 280km/h 이상 5초를 실제로 채워야 한다. 비교 단계만 진화한 차로 시작한다',()=>{
+  const r=at(6,3);assert.equal(evo(r).current,0);assert.equal(evo(r).evolved,false);
+  let corner=false,need=0,race=r.drive.race;const d=r.line(1);r.begin();
+  r.run(()=>{const s=r.drive.session.s,a=d();if(s>2150&&s<2280)corner=true;return s<760||s>1600&&s<1960?{...a,throttle:1,brake:0}:a;},4000,()=>{if(r.drive.race===race&&r.drive.view().forward>=280/3.6)need++;return r.phase!==3;});
+  assert.equal(r.phase,4);assert.equal(corner,true);assert.ok(Math.abs(need-300)<=2,String(need));
+  assert.equal(evo(r).evolved,true);assert.equal(r.drive.session.s<30,true);
+  const t=/전 ([\d.]+)초 → 진화 후 ([\d.]+)초/.exec(playLesson(6,1).r.lesson.snapshot().detail[2]);assert.ok(Number(t[2])<Number(t[1])-.2);
+});
+test('6강: 단계마다 실패 → 그 단계만 깨끗하게 다시, 진화 시간도 0으로',()=>{
+  for(const i of [2,3,4]){
+    const r=at(6,i),before=evo(r)?.current;retryIsClean(r,carOf(r),()=>r.run({throttle:1,steer:.35,brake:0},3000));assert.equal(evo(r)?.current,before);
+  }
+});
+
 // ── 7강
 test('7강: 정상 → 부위 확인 → 파손 주행 → 응급 수리 → 자동 수리 → 비교까지 공식 규칙으로 끝난다',()=>{
   const r=stagedRig(7),k=r.line(.8);
@@ -200,4 +260,22 @@ test('7강: 단계마다 실패 → 그 단계만 깨끗하게 다시',()=>{
   retryIsClean(r,start,()=>{r.run(k,700);assert.ok(readRepair(r.drive.race,'car-0').meters>100);crash();});
   assert.equal(readRepair(r.drive.race,'car-0').meters,0);assert.equal(partsOf(r).frontWing,44);
   r.begin();next(r,k);retryIsClean(r,carOf(r),crash);r.begin();next(r,k);assert.equal(r.lesson.snapshot().done,true);
+});
+
+// ── 8강
+test('8강: 여덟 대 1랩 경기를 실제로 완주하면 항목별 통과가 나온다. 순위는 보지 않는다',()=>{
+  const {r}=playLesson(8,.75),s=r.lesson.snapshot();assert.equal(r.drive.race.laps,1);assert.equal(r.drive.race.cars.length,8);
+  assert.equal(r.drive.race.byId['car-0'].finished,true);assert.equal(r.drive.session.lapTimes.length,1);assert.equal(s.done,true,s.goal);
+  assert.deepEqual(s.detail.slice(0,4),['✓ 정상 출발','✓ 첫 헤어핀 무접촉','✓ 증강 효과 발동','✓ 1랩 완주']);
+  assert.ok(augmentFeedbackView(r.drive.race,'car-0'));
+});
+test('8강: 부정 출발로 완주하면 빠진 항목을 알려 주고, 다시 하면 새 경기다',()=>{
+  const r=stagedRig(8),first=carOf(r),o=r.drive.selection.snapshot().offer;
+  r.drive.confirmSelection({offerId:o.id,cardId:o.candidates[0]});r.run({},100);r.run({throttle:1},30);r.run(()=>go(r)?r.line(.45,4)():{},12000);
+  const s=r.lesson.snapshot();assert.equal(s.failed,true);assert.match(s.goal,/완주.*정상 출발/);assert.doesNotMatch(s.goal,/무접촉/);
+  assert.ok(r.retry());assert.deepEqual(carOf(r),first);assert.equal(r.drive.selection.snapshot().offer.lap,1);assert.equal(r.drive.selection.snapshot().remainingRerolls,4);
+});
+test('8강: 출발하지 않고 기다리면 졸업하지 않는다',()=>{
+  const r=stagedRig(8),o=r.drive.selection.snapshot().offer;r.drive.confirmSelection({offerId:o.id,cardId:o.candidates[0]});
+  r.run({},6000);assert.equal(r.lesson.snapshot().done,false);
 });

@@ -61,28 +61,24 @@ try {
     for (let n = 1; n <= 8; n++) {
       const q = await mode3d(`?view=3d&race=1&academy=${n}`, () => { const s = window.__agp3d?.snapshot(); return s?.academy && s.status === 'running' && document.querySelector('#academy-coach'); }); // running: 키 입력까지 연결된 뒤. 불러오는 중에 누른 키는 게임이 받지 않는다
       assert.equal((await q.evaluate(() => __agp3d.snapshot())).academy.phase, 0, String(n));
-      if (n === 4) { // 직접 가속하기 전에는 경기가 시작되지 않는다 (시간이 아니라 실제로 그린 프레임 수로 확인)
+      const go = async () => { await q.waitForTimeout(400); await q.keyboard.press('Enter'); await q.waitForFunction(() => !__agp3d.snapshot().academy.holding); };
+      if (n === 4) { // 안내를 읽는 동안에는 경기가 시작되지 않는다 (시간이 아니라 실제로 그린 프레임 수로 확인)
         await q.evaluate(() => new Promise((ok) => { let left = 40; const f = () => --left ? requestAnimationFrame(f) : ok(); requestAnimationFrame(f); }));
         assert.equal((await academy(q)).tick, 0);
-        await q.keyboard.down('ArrowUp'); await advance(q, (s) => s.tick > 5, 60); await q.keyboard.up('ArrowUp');
+        await q.waitForTimeout(400); await q.keyboard.down('ArrowUp'); await advance(q, (s) => s.tick > 5, 60); await q.keyboard.up('ArrowUp');
       }
-      if (n === 1) {
-        // 한 프레임에 물리 2틱. 느린 렌더에서도 같은 틱 흐름이 되고, 조작 판단도 틱이 나아갈 때마다 한 번 한다
-        await q.evaluate(() => __agp3d.setFrameStep(1000 / 30)); const phase = (k) => advance(q, (s) => s.phase >= k, 1200);
-        await q.keyboard.down('ArrowUp'); await phase(1); await q.keyboard.down('ArrowLeft'); await phase(2); await q.keyboard.up('ArrowLeft'); await q.keyboard.down('ArrowRight'); await phase(3); await q.keyboard.up('ArrowRight'); await q.keyboard.up('ArrowUp');
-        // 1강은 표시된 정지 구역 안에서 서야 한다: 남은 거리와 제동 거리를 견주어 밟는다
-        let gas = false, brake = false;
-        await advance(q, async (s) => {
-          if (s.done || s.failed) return true;
-          const left = 295 - s.dist, needBrake = s.speed ** 2 / 30 > left - 2, needGas = !needBrake && s.speed < 14 && left > 6;
-          if (needBrake !== brake) { brake = needBrake; await q.keyboard[brake ? 'down' : 'up']('ArrowDown'); } if (needGas !== gas) { gas = needGas; await q.keyboard[gas ? 'down' : 'up']('ArrowUp'); }
-        }, 3600);
-        const last = await q.evaluate(() => ({ a: __agp3d.snapshot().academy, d: __agp3d.snapshot().drive })); assert.ok(last.a.done, JSON.stringify(last).slice(0, 900));
-        assert.equal(await q.evaluate(() => localStorage.getItem('agp:academy:v1:pass1')), '1');
+      if (n === 2) { // 2강을 끝까지: 세 번 모두 불이 꺼진 뒤에 가속한다. 오프라인에서 단계 전환과 수료 저장까지 이어진다
+        await q.evaluate(() => __agp3d.setFrameStep(1000 / 30));
+        for (let k = 0; k < 3; k++) {
+          await go(); await q.waitForFunction(() => __agp3d.snapshot().drive.race.lights.phase === 'go'); await q.keyboard.down('ArrowUp');
+          await q.waitForFunction((k) => { const a = __agp3d.snapshot().academy; return a.failed || a.done || a.phase > k; }, k); await q.keyboard.up('ArrowUp');
+          const a = await q.evaluate(() => __agp3d.snapshot().academy); assert.equal(a.failed, false, a.goal); assert.ok(a.done || a.phase === k + 1);
+        }
+        await q.getByRole('heading', { name: '스타트 완료' }).waitFor(); assert.equal(await q.evaluate(() => localStorage.getItem('agp:academy:v1:pass2')), '1');
       }
       await q.close();
     }
-    await p.goto(site.url + 'app.html'); assert.match(await p.locator('#lessons').innerText(), /1 \/ 8/); console.log('OK 아카데미 8강 진입 · 4강 수동 출발 · 1강 수료 저장');
+    await p.goto(site.url + 'app.html'); assert.match(await p.locator('#lessons').innerText(), /1 \/ 8/); console.log('OK 아카데미 8강 진입 · 4강 읽는 동안 정지 · 2강 완주와 수료 저장');
   }
   const out = [...asked].filter((x) => !listed.has(x)); assert.deepEqual(out, [], '목록에 없는 실행 요청'); assert.deepEqual(bad.filter((x) => !/ERR_ABORTED/.test(x)), []); assert.deepEqual(errors, []);
   console.log(`PASS app-offline ${only ?? 'all'} · 실제 요청한 파일 ${asked.size}개가 모두 저장 목록 안`);

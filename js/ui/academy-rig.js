@@ -2,11 +2,12 @@
 // 단계를 시작하거나 다시 할 때마다 교육용 경기를 새로 만든다 → 차 위치·속도·파손·카드·타이머가 이전 시도에서 남지 않는다.
 // 저장·시즌·커리어·업적과 연결하지 않는다. DOM 없음 (Node 에서 그대로 검사한다).
 import {createRaceLoop} from '../sim/race-loop.js?v=checkpoint-1';
+import {AI_BASIC,aiDecide} from '../sim/ai.js';
 import {createStationaryDriver} from '../sim/drivers.js';
 import {setDriver} from '../sim/race.js';
 import {gridPose} from '../sim/session.js';
 import {project} from '../sim/track.js';
-import {enableCatalog30,enableEvolution,grantTrialAugment} from '../sim/augment.js';
+import {enableCatalog30,enableEvolution,grantTrialAugment,augmentationView} from '../sim/augment.js';
 import {enableAugmentFeedback} from '../sim/augment-feedback.js';
 import {enableSynergies} from '../sim/synergy-runtime.js';
 import {applyDamage,enableDamage,damageTrialOptions} from '../sim/damage.js';
@@ -43,7 +44,8 @@ function takePole(race){
   for(const k of ['x','y','heading'])[front.car[k],me.car[k]]=[me.car[k],front.car[k]];
 }
 
-// spec: { lights?, pole?, reactionSeed?, offer?:{seed,prior}, car?:{s,offset,mps,lap}, cars?:{id:{…}}, cards?:[id], damage?:{부위:값}, blueFlags?, laps?, traffic? }
+// spec: { lights?, pole?, reactionSeed?, offer?:{seed,picks?:[앞선 랩에 고른 카드]}, car?:{s,offset,mps,lap}, cars?:{id:{…}}, cards?:[{card,lap}], evolved?:{s,mps}, damage?:{부위:값}, blueFlags?, laps?, traffic? }
+const readyTicks=new WeakMap(); // 단계를 연 순간의 계산 순번 (보통 0)
 export function buildStage(track,base,lesson,spec){
   const withCards=CARD_LESSONS.has(lesson),picker=!!spec.offer;
   const loop=createRaceLoop(track,{...base,seed:1,selectionSeed:spec.offer?.seed??1,
@@ -63,9 +65,13 @@ export function buildStage(track,base,lesson,spec){
   enableAugmentFeedback(race,PLAYER);
   if(spec.blueFlags)installBlueFlags(race);
   if(spec.laps)race.laps=spec.laps;
-  if(spec.offer?.prior){ // 앞선 랩의 증강 선택은 공식 선택기로 미리 마친다
+  // 앞선 랩의 증강 선택은 공식 선택기로 미리 마친다 (후보·등급·영수증은 공식 추첨 그대로)
+  for(const [i,card] of (spec.offer?.picks??[]).entries()){
+    const s=loop.session;
+    if(i){s.lap=2*i;s.lapTimes=Array(2*i).fill(0);race.tick=1;loop.selection.afterRaceStep(2*i-1);}
     const o=loop.selection.snapshot().offer;
-    if(!loop.confirmSelection({offerId:o.id,cardId:o.candidates[0]}).ok)throw new Error('교육용 앞선 선택 준비 실패');
+    if(!o||!loop.confirmSelection({offerId:o.id,cardId:card}).ok)throw new Error('교육용 앞선 선택 준비 실패: '+card);
+    race.tick=0;
   }
   if(spec.pole)takePole(race);
   if(spec.car){
@@ -85,7 +91,17 @@ export function buildStage(track,base,lesson,spec){
     }
     s.lap=lap;
   }
+  if(spec.evolved){ // 이미 진화한 차: 값을 적어 넣지 않고, 안 보이는 준비 주행으로 공식 조건을 실제로 채운 뒤 출발 자리로 옮긴다
+    const lap=loop.session.lap,done=()=>augmentationView(race,PLAYER).cards.some(c=>c.evolution?.evolved);
+    placeCar(race,PLAYER,{...spec.evolved,lap});
+    loop.frame(0,true);
+    for(let i=1;i<=600&&!done();i++){loop.setInput(aiDecide(track,loop.session.params,loop.view(),AI_BASIC,1,null,0,Infinity,0));loop.frame(i*1000/60,true);}
+    loop.setInput({});loop.show();
+    if(!done())throw new Error('교육용 진화 준비 실패');
+    placeCar(race,PLAYER,spec.car);
+  }
   for(const [part,value] of Object.entries(spec.damage??{}))applyDamage(race,PLAYER,part,value,{source:'academy'});
+  readyTicks.set(loop,race.tick);
   return loop;
 }
 
@@ -96,14 +112,14 @@ const NO_SELECTION=Object.freeze({offer:null,owned:Object.freeze([]),remainingRe
 // 화면이 쓰는 주행 고리. 이름은 그대로 두고 안쪽 경기만 단계마다 바꾼다.
 export function createStagedDrive(track,base,lesson,firstSpec){
   let loop=buildStage(track,base,lesson,firstSpec),generation=0,manualGas=false,guard=null;
-  const listeners=new Set();
+  const listeners=new Set(),untouched=()=>loop.race.tick===readyTicks.get(loop);
   const guarded=(name)=>action=>guard?.(name,action,loop)??loop.selection[name](action);
   const pickerApi={reroll:guarded('reroll'),emergencyRepair:guarded('emergencyRepair'),
     snapshot:()=>loop.selection?.snapshot()??NO_SELECTION,synergyPreview:id=>loop.selection?.synergyPreview(id)??null};
   const selection=!CARD_LESSONS.has(lesson)?null:new Proxy({},{get:(_,k)=>
     Object.hasOwn(pickerApi,k)?pickerApi[k]:loop.selection?loop.selection[k]:k==='held'?false:k==='trackName'?track.name:undefined});
   const own={
-    staged:true,selection,
+    selection,
     get generation(){return generation;},
     get manualGas(){return manualGas;},
     restage(spec){loop=buildStage(track,base,lesson,spec);generation++;manualGas=false;for(const f of listeners)f();},
@@ -114,9 +130,9 @@ export function createStagedDrive(track,base,lesson,firstSpec){
       manualGas=(input.manualThrottle??(!input.autoAccel&&input.throttle>0))===true;
       loop.setInput(input);
     },
-    // 차를 옮겨 놓은 직후(0틱)에는 그리기용 자세도 실제 위치로 맞춘다. 이를 위해 물리를 한 칸 돌리지 않는다.
-    poses:()=>loop.race.tick===0?still(loop.poses(),loop.session.car):loop.poses(),
-    others:()=>loop.race.tick===0?loop.others().map(q=>still(q,loop.race.byId[q.id].session.car)):loop.others(),
+    // 차를 옮겨 놓은 직후에는 그리기용 자세도 실제 위치로 맞춘다. 이를 위해 물리를 한 칸 돌리지 않는다.
+    poses:()=>untouched()?still(loop.poses(),loop.session.car):loop.poses(),
+    others:()=>untouched()?loop.others().map(q=>still(q,loop.race.byId[q.id].session.car)):loop.others(),
   };
   return new Proxy(own,{get:(o,k)=>k in o?o[k]:loop[k]});
 }

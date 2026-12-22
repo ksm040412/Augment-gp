@@ -12,10 +12,21 @@ export async function academySite(){
     const source=readFileSync(new URL('../../js/ui/view3d.js',import.meta.url),'utf8'),site="  if (document.hidden) st.status = 'hidden';",draw="    scene.frame(dt, rearViewFrame(now));";
     assert.equal(source.split(site).length,2);assert.equal(source.split(draw).length,2);
     const body=source.replace(draw,"    if(!window.__ac||window.__ac.paint)scene.frame(dt,rearViewFrame(now));").replace(site,`
-  window.__ac={paint:false,driver:null,async line(k){const {aiDecide,AI_BASIC}=await import('../sim/ai.js');this.k=k;this.driver=k?()=>aiDecide(track,drive.session.params,drive.view(),AI_BASIC,this.k,null,null,Infinity,0):null;},
+  window.__ac={paint:false,driver:null,held:new Set(),
+    // 운전자는 원하는 값만 정하고, 실제로는 게임의 키 처리에 누름·뗌으로 넣는다. 조향은 앞바퀴가 원하는 각에 닿을 때까지 누른다
+    key(code,on){if(this.held.has(code)===on)return;on?this.held.add(code):this.held.delete(code);window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,key:code,bubbles:true}));},
+    want(){return this.driver?.(this)??{};},
+    turn(w){const gap=(w.steer??0)-drive.session.car.steer;return gap>.06?1:gap<-.06?-1:0;},
+    press(w){const t=this.turn(w);
+      this.key('ArrowLeft',t<0);this.key('ArrowRight',t>0);this.key('ArrowUp',(w.throttle??0)>.05);this.key('ArrowDown',(w.brake??0)>.05);},
+    free(){for(const c of [...this.held])this.key(c,false);},
+    get g(){return {drive,academy,track,s:drive.session.s,v:drive.view().forward,info:drive.raceInfo()};},
+    async drive(body){const {aiDecide,AI_BASIC}=await import('../sim/ai.js');const {deltaS}=await import('../sim/track.js');this.mem={};
+      const line=(k=.8,o=null)=>aiDecide(track,drive.session.params,drive.view(),AI_BASIC,k,null,o,Infinity,0),fn=new Function('g','line','m','deltaS',body);this.driver=body?()=>fn(this.g,line,this.mem,deltaS):null;},
     run(n,paint=false,until=null){frameStepForTest=1000/60;const stop=until&&new Function('a','d','return '+until);let i=0;
       for(;i<n;i++){if(raf){cancelAnimationFrame(raf);raf=0;}if(stop&&stop(academy.snapshot(),drive))break;
-        if(this.driver&&!academy.stopped&&!academy.holding)drive.setInput(this.driver());this.paint=paint&&i===n-1;loop(performance.now());}
+        if(this.driver&&!academy.stopped&&!academy.holding&&!drive.selection?.held)this.press(this.want());this.paint=paint&&i===n-1;loop(performance.now());}
+      if(this.driver&&(academy.stopped||academy.holding||drive.selection?.held))this.free();
       if(raf){cancelAnimationFrame(raf);raf=0;}this.paint=false;return i;}};
 `+site);
     await page.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,r=>r.fulfill({contentType:'application/javascript',body}));
@@ -23,7 +34,7 @@ export async function academySite(){
       run:(n,paint=false,until=null)=>page.evaluate(([n,p,u])=>__ac.run(n,p,u),[n,paint,until]),
       state:()=>page.evaluate(()=>__agp3d.snapshot()),
       lesson:()=>page.evaluate(()=>__agp3d.snapshot().academy),
-      line:k=>page.evaluate(k=>__ac.line(k),k),
+      drive:body=>page.evaluate(b=>__ac.drive(b),body),
       async enter(n){await page.goto(origin+'?view=3d&race=1&academy='+n,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__ac&&document.getElementById('academy-coach'));await api.run(2);},
       async shot(path){await page.evaluate(()=>document.fonts.ready);await api.run(1,true);await page.screenshot({path});},
       // 안내 창은 0.35초 뒤부터 입력을 받는다

@@ -45,10 +45,10 @@ export function cornerAdvice(first,last){
 }
 export const LESSON_3={stages:[
   corner('first',HAIRPIN,{mode:'배우기',name:'헤어핀 배우기',goal:'줄이고 → 안쪽 → 다시 가속',hint:'직선에서 먼저 브레이크, 안쪽을 지나면서 조향을 풀고 가속하세요.',control:'brake',
-    brief:['크게 도는 헤어핀이에요. 노란 구역에서 브레이크, 안쪽을 지나 나오면서 가속하세요.']}),
+    brief:['크게 도는 헤어핀이에요. 주황 구역에서 브레이크, 안쪽을 지나 나오면서 가속하세요.']}),
   corner('other',LAST,{mode:'연습',name:'다른 코너',goal:'마지막 오른쪽 코너 통과',hint:'헤어핀보다 짧은 코너예요. 줄인 뒤 결승선 쪽으로 가속하세요.',control:'steer',
     brief:['헤어핀보다 짧게 꺾이는 코너예요. 순서는 똑같아요. 감속 → 안쪽 → 가속.']}),
-  corner('last',HAIRPIN,{mode:'도전',name:'헤어핀 혼자서',goal:'안내 없이 헤어핀 통과',hint:'처음과 같은 헤어핀이에요. 감속 → 안쪽 → 가속.',quiet:true,marks:null,
+  corner('last',HAIRPIN,{mode:'도전',name:'헤어핀 혼자서',goal:'안내 없이 헤어핀 통과',hint:'처음과 같은 헤어핀이에요. 감속 → 안쪽 → 가속.',quiet:true,marks:null,info:()=>'배운 대로 혼자 돌아 보세요',
     brief:['처음 그 헤어핀이에요. 이번에는 도로 안내가 없어요.']}),
 ],
 summary:x=>{const {first:a,last:b}=x.memo;return [

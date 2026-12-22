@@ -43,25 +43,26 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
   root.querySelector('#view3d-drive')?.append(restart);
   root.append(brand,ribbon,box);
   const disposals=[]; const on=(target,type,fn,opts)=>{target.addEventListener(type,fn,opts);disposals.push(()=>target.removeEventListener(type,fn,opts));};
-  let current=null, modality=matchMedia('(pointer:coarse)').matches?'touch':'key', since=null, previousPhase=null, finished=false,lastControl=null, pickerTools=null;
-  const suggestedControl=()=>n===4&&current?.phase===0?'throttle':n===4&&current?.phase===1?null:current?.control;
-  const inputText=()=>{const s=n===4&&current?.phase===1?'가속을 놓거나 가볍게 유지하세요':(modality==='touch'?TOUCH:KEY)[suggestedControl()]??'';if(prompt.textContent!==s)prompt.textContent=s;};
+  let current=null, modality=matchMedia('(pointer:coarse)').matches?'touch':'key', finished=false,lastControl=null, pickerTools=null;
+  const inputText=()=>{const s=(modality==='touch'?TOUCH:KEY)[current?.control]??'';if(prompt.textContent!==s)prompt.textContent=s;};
   on(window,'keydown',e=>{if(/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Digit[123])$/.test(e.code)){modality='key';inputText();}},{capture:true,passive:true});
   on(window,'pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){modality='touch';inputText();}},{capture:true,passive:true});
   // 안내가 뜨자마자 조작 중이던 손가락이 '시작'을 누르지 않게 새로 누른 입력만, 그것도 0.35초 뒤부터 받는다(제안). 차는 그동안 멈춰 있다.
   let heldSince=0;
   const press=()=>{
-    if(!current?.staged||finished||performance.now()-heldSince<350)return false;
+    if(!current||finished||performance.now()-heldSince<350)return false;
     return current.failed?onRetry():current.canBegin?onBegin():false;
   };
   on(go,'click',press);
   on(choices,'click',e=>{const id=e.target.closest('button')?.dataset.choice;if(id)onChoose(id);});
   // 출발 수업(pedalBegin=false)은 시작하려고 누른 가속이 곧바로 부정 출발이 되지 않게 '시작' 버튼·Enter 로만 연다
-  on(window,'pointerdown',e=>{if(current?.canBegin&&current.pedalBegin&&e.target instanceof Element&&e.target.closest('#pads [data-control]'))press();},{capture:true,passive:true});
+  // 4강(pedalBegin='throttle')은 가속을 눌러야 연다. 조향·브레이크로는 시작하지 않는다 (#146 규칙 유지)
+  const opens=control=>!!current?.canBegin&&(current.pedalBegin==='any'||current.pedalBegin==='throttle'&&control==='throttle');
+  on(window,'pointerdown',e=>{const pad=e.target instanceof Element&&e.target.closest('#pads [data-control]');if(pad&&opens(pad.dataset.control))press();},{capture:true,passive:true});
   on(window,'keydown',e=>{
-    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!current?.staged)return;
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!current)return;
     if(e.code==='Enter'&&!(document.activeElement?.closest?.('.ac-coach'))){if(press())e.preventDefault();}
-    else if(current.canBegin&&current.pedalBegin&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))press();
+    else if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)&&opens(/^(KeyW|ArrowUp)$/.test(e.code)?'throttle':'other'))press();
   },{passive:false});
   const markControl=control=>{
     if(control===lastControl)return;lastControl=control;
@@ -75,7 +76,7 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
     const menu=el('button','','수업 목록');
     menu.type='button';menu.addEventListener('click',()=>{location.href='./academy.html';});
     menu.style.cssText='background:#17232d;color:#dff9f7;border:1px solid #376e76;border-radius:5px;padding:4px 7px;font:700 11px system-ui;min-height:32px';
-    const help=el('span','',n===5?'후보 한 장 리롤 → 장착':'증강 한 장 선택 → 장착');
+    const help=el('span','','증강 한 장 선택 → 장착');
     help.style.cssText='margin-left:6px;color:#74efdb;font:700 clamp(10px,1.2vw,14px) system-ui';
     brand.append(menu,help);pickerTools=menu;
   }
@@ -99,7 +100,7 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
   }
   let cardKey='',overlayNote=null;
   function updateStaged(state){
-    set(step,'연습 '+state.stageNo+' / '+state.stageCount);step.hidden=false;
+    set(step,n===8?'졸업 경기':'연습 '+state.stageNo+' / '+state.stageCount);step.hidden=false;
     const waiting=state.holding||state.failed;
     const key=[state.stageNo,state.holding,state.failed,state.note,state.goal].join('|');
     if(key!==cardKey){
@@ -124,48 +125,14 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
     markControl(waiting?null:state.control);
     if(state.pickerNote){
       if(!pickerTools)equipInstructions();
-      if(pickerTools){overlayNote=pickerTools.nextElementSibling;set(overlayNote,'연습 '+state.stageNo+' / '+state.stageCount+' · '+state.pickerNote);}
+      if(pickerTools){overlayNote=pickerTools.nextElementSibling;set(overlayNote,step.textContent+' · '+state.pickerNote);}
     }
   }
   return {
     update(state) {
       if(!state||finished)return;
       current=state;if(state.done){done(state.detail);return;}
-      if(state.staged){updateStaged(state);return;}
-      if((n===5||n===8)&&!pickerTools)equipInstructions();
-      if(state.failed){
-        if(box.dataset.failed)return;
-        box.dataset.failed='true'; tools.open=true;
-        set(cue,'다시 도전할 수 있어요');set(cueEn,'Retry this lesson or return to the hub');
-        set(live,'목표 미달성');set(unit,'RETRY AVAILABLE');set(action,state.goal);
-        extra.textContent='이 수업만 다시 시작하거나 건너뛸 수 있어요.';
-        prompt.textContent='다시 도전 또는 건너뛰기';markControl(null);return;
-      }
-      if(previousPhase!==state.phase){previousPhase=state.phase;since=state.tick??0;box.removeAttribute('data-idle');}
-      if(state.tick-since>=60*12)box.dataset.idle='1';
-      const step=drill.steps[state.phase]??drill.steps[0], total=state.stageCount??drill.steps.length;
-      if(n===4&&state.waitingForManual){
-        set(cue,'준비되면 [ACCEL]을 누르세요');set(cueEn,'Press and hold ACCEL when ready');
-        set(action,'수동 가속으로 시작하세요');
-      }else{set(cue,step[0]);set(cueEn,step[1]);set(action,step[2]);}
-      const dist=state.targetDistanceM;
-      if(Number.isFinite(dist)&&((n===1&&state.phase===3)||n===3)){
-        const metres=Math.max(0,Math.ceil(dist)),area=n===1?'정지 구역':(['제동 구역','코너 정점','탈출 구간'][state.phase]??'목표 구간');
-        set(live,state.targetInside?area+' 안':area+'까지 '+metres+'m');set(unit,state.targetInside?'INSIDE TARGET ZONE':'TARGET ZONE: '+metres+'m');
-      }else if(n===6||n===7){
-        const info=state.hint?.split(' · ').at(-1);
-        set(live,info&&info!==state.hint?info:state.goal);set(unit,n===6?'HIGH-SPEED TIME / ENGINE':'CLEAN RECOVERY DISTANCE');
-      }else{
-        set(live,state.goal||title);set(unit,'OBJECTIVE '+String(Math.min(state.phase+1,total)).padStart(2,'0')+' / '+String(total).padStart(2,'0'));
-      }
-      const value=Math.max(0,Math.min(1,Number.isFinite(state.progress)?state.progress:state.phase/total));
-      if(Number(meter.getAttribute('value'))!==value||!meter.hasAttribute('value'))meter.value=value;
-      if(extra.textContent!==state.hint)extra.textContent=state.hint||'실수해도 같은 수업만 다시 시작할 수 있어요.';
-      // Hint is repeated in-place, not a modal. Blocked storage never blocks driving.
-      const label=box.dataset.idle && state.hint?'힌트 보기 · 수업 도구':'수업 도구';
-      if (tools.firstElementChild.textContent!==label)tools.firstElementChild.textContent=label;
-      inputText();
-      markControl(suggestedControl());
+      updateStaged(state);
     },
     dispose(){for(const d of disposals)d();box.remove();ribbon.remove();brand.remove();restart.remove();markControl(null);delete root.dataset.academyLesson;delete root.dataset.academyCompleted;}
   };
