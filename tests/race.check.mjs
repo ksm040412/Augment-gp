@@ -352,7 +352,7 @@ check('30FPS와 60FPS: 출발 뒤 같은 순번의 위치·진행 거리가 같�
   const q = await Q.snap();
   const want3 = racePaces({ round: 3, difficulty: 'hard' });
   check('[2-2b] ?round=3&diff=hard: 3전·어려움, 상위 1.03 · 중위 0.9991 · 하위 0.9682', q.race.setup.round === 3 && q.race.setup.difficulty === 'hard'
-    && q.race.cars.filter((c) => !c.isPlayer).every((c) => c.pace === want3[c.id]) && q.race.cars[0].pace === 1.03 && q.race.cars[6].pace === 0.9682,
+    && q.race.cars.filter((c) => !c.isPlayer).every((c) => c.pace === want3[c.id]) && JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((n) => q.race.cars.find((c) => c.id === 'car-' + n).pace)) === '[1.03,1.03,0.9991,0.9991,0.9991,0.9682,0.9682]', // 출발 칸 순서는 시드마다 달라 차량 ID 로 비교
     q.race.cars.map((c) => c.pace).join('/'));
   const R = await open(PC, { query: '?round=99&diff=bad' });
   const rr = await R.snap();

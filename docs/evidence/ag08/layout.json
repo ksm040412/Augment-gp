@@ -1,0 +1,82 @@
+[
+  {
+    "w": 1536,
+    "h": 709,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 1280,
+    "h": 720,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 1366,
+    "h": 768,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 1920,
+    "h": 1080,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 1194,
+    "h": 834,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 844,
+    "h": 390,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 667,
+    "h": 320,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "links": 6,
+    "spill": 0,
+    "bad": [],
+    "detailInBody": true,
+    "size": "미저장",
+    "frame": "ready"
+  }
+]

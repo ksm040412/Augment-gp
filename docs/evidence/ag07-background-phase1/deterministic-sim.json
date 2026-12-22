@@ -1,0 +1,167 @@
+{
+  "base": "2fb9cbdf9adfeb5c9ffb183204eb48df8a57bc60",
+  "workingTreeHead": "573af1f9f54ec14df7701846b359a4bada831392",
+  "method": "1500 deterministic frames, seeded player inputs and seven unchanged AI",
+  "tracks": {
+    "harbor-ring": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2302.3999,
+      "allFrames": "deb8c70b110a0d32cb3f00207fa2d08907a7330388ebf3182090da39fce57c1b",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "aero-field": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2698.9401,
+      "allFrames": "554ef1bca5311dc22700ff090df2b77613001e28d8e766fbbd47e2b773a0b702",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "ridge-park": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2742.2664,
+      "allFrames": "5314cda97564ef0528655918185b0778ed0d10c418b56321642e6e9629199bb4",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "copper-works": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2828.8437,
+      "allFrames": "06a39faea1318c79522558cc22de5ac881c06aed685702f7370f80ad158026f7",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "salt-run": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2956.0436,
+      "allFrames": "d14624326532f232d2f93cf96cae66c3a26013f74f32c1721ab9749a06b3f750",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "crescent-bay": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2371.9828,
+      "allFrames": "2ea7c549f5f9acfc673ff3c3d149463d81f8cd671b0dc77e3b5c45490224c006",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "red-quarry": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 2753.6025,
+      "allFrames": "669ea025ae080fce61be275edcebc80c949bcb9e0fc92e240f53f25129785f44",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "lumen-city": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 3058.4194,
+      "allFrames": "06770ca952989842667851a71735cff6f96a2d91f87fbacacb93d902ee0d52c4",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "glass-gate": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 3582.325,
+      "allFrames": "40f93572aa5d57e9d64730d6e88f666f7932634d4b8f5e623c3f4b10f50b7cc5",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    },
+    "meridian-gp": {
+      "ticks": 1500,
+      "cars": 8,
+      "metres": 3247.5791,
+      "allFrames": "9312143f9bb29de1ff13a49331c4ef26701e64eeabd3fe38bc7d8630b9f721ab",
+      "order": [
+        "car-1",
+        "car-2",
+        "car-3",
+        "car-4",
+        "car-5",
+        "car-6",
+        "car-7",
+        "car-0"
+      ]
+    }
+  }
+}

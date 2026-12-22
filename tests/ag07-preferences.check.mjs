@@ -41,7 +41,7 @@ try {
   const fresh=await open(scenario);
   assert.equal(fresh.raceSelection.offer.lap,1);
   assert.equal(fresh.ag07.stage4,true);
-  assert.equal(fresh.ag07.catalogSize,30);
+  assert.equal(fresh.ag07.catalogSize,32); // v0.2.72 정규: 하버 링 32종 (docs/AG07.md)
   assert.equal(fresh.view,'cockpit');
   assert.equal(fresh.car.pillar.opacity,.25);
   assert.equal((fresh.rearMirror?.frames??0),0);
@@ -149,7 +149,7 @@ try {
   assert.equal(solo.view,'tcam');
   assert.equal(solo.ag07,undefined);
   assert.ok(!requests.some(u=>u.includes('/js/ui/ag07-preferences.js')),'legacy routes do not request AG07 preferences');
-  await p.route('**/js/render/3d/ag07-pack.js',route=>route.abort());
+  await p.route('**/js/render/3d/ag07-pack.js*',route=>route.abort());
   const fallback=await open(scenario);
   assert.equal(fallback.art,'ag06');
   assert.equal(fallback.view,'tcam');

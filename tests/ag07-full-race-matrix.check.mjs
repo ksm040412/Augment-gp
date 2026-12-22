@@ -83,7 +83,7 @@ async function verifyPicker(){
     const aero=await awaitRace(p);
     assert.equal(aero.ag07.course,'aero-field');
     assert.equal(aero.ag07.practice,false);
-    assert.equal(aero.ag07.catalogSize,29);
+    assert.equal(aero.ag07.catalogSize,31);
     assert.equal(aero.view,'cockpit');
     assert.equal(aero.drive.race.setup.difficulty,'hard');
     assert.equal(aero.raceSelection.offer.lap,1);
@@ -125,7 +125,6 @@ async function verifyUnregisteredRoute(){
 }
 
 const browserHook=`
-  let drive = null;
   window.__ag07RaceWitness=Object.freeze({
     model:()=>drive,
     segment(){
@@ -153,13 +152,13 @@ async function installHarness(p){
   await p.route(url=>url.href.startsWith(base)&&url.pathname.endsWith('/js/ui/view3d.js'),async route=>{
     const response=await route.fetch();
     const source=await response.text();
-    const needle='  let drive = null;';
+    const needle='  let drive = null,';
     const startup='    if(drive.selection){';
     assert.equal(source.split(needle).length,2,'Race witness injection anchor changed');
     assert.equal(source.split(startup).length,2,'Race construction injection anchor changed');
     const draw='    scene.frame(dt, rearViewFrame(now));';
     assert.equal(source.split(draw).length,2,'Scene draw injection anchor changed');
-    await route.fulfill({response,body:source.replace(needle,browserHook)
+    await route.fulfill({response,body:source.replace(needle,()=>browserHook+needle)
       .replace(startup,'    await window.__ag07InstallProxy(drive);\n'+startup)
       .replace(draw,'    if(!window.__ag07NoMoreSceneDraws){ '+draw.trim()+' }')});
   });

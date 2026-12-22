@@ -50,7 +50,7 @@ try{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(...a){const c=get.apply(this,a);if(c&&a[0]==='webgl2')window.qaGl=c;return c;};
   });
-  await p.route('**/js/sim/race-loop.js',async route=>{
+  await p.route(/\/js\/sim\/race-loop\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(),source=await response.text(),mark='export function createRaceLoop(';
     assert.equal(source.split(mark).length,2);
     const setup=d=>{

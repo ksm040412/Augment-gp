@@ -18,7 +18,8 @@ test('[앱] 오프라인 저장 목록이 지금 파일과 맞다 (다르면 npm
 test('[앱] 목록은 실제 실행 파일만: 10코스·모든 화면 포함, 온라인·개발·문서 파일 제외', () => {
   const files = new Set(app.paths);
   for (const p of ['app.html', 'index.html', 'season.html', 'ag07.html', 'academy.html', 'garage.html', 'career.html', 'app.webmanifest', 'ag-180.png', 'ag-192.png', 'ag-512.png', 'ag-safe.png',
-    'data/tracks.json', 'data/ag07-courses.json', 'js/ui/view3d.js', 'vendor/three/three.core.js', 'trial-ui/style.css', 'trial-ui/assets/barlow-subset.ttf']) assert.ok(files.has(p), p);
+    'data/tracks.json', 'data/ag07-courses.json', 'js/ui/view3d.js', 'vendor/three/three.core.js', 'trial-ui/style.css', 'trial-ui/assets/barlow-subset.ttf',
+    'css/ag08.css', 'js/ui/ag08-home.js', 'js/render/3d/ag08-home-scene.js', 'assets/academy/garage.webp']) assert.ok(files.has(p), p);
   for (const id of Object.keys(JSON.parse(read('data/ag07-courses.json')).tracks)) assert.ok(files.has(`art/ag07/courses/${id}.glb`), id);
   for (const { id } of AG07_COURSES) assert.ok(files.has(`art/ag07/circuits/${id}.webp`), id);
   assert.equal([...files].filter((p) => p.startsWith('art/ag07/circuits/')).length, AG07_COURSES.length);

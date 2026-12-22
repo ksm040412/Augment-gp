@@ -89,3 +89,43 @@
 /* The dark wordmark also crosses the real Harbor buildings. A feathered light
    backing, rather than a solid panel, preserves its silhouette over both sky and roof. */
 .ac-track-brand::before{content:"";position:absolute;z-index:-1;inset:-5px -12px;border-radius:45%;background:radial-gradient(ellipse at center,#d8eaf1ad,transparent 77%);pointer-events:none}
+/* 단계표 수업: 진행 표시는 항상 보이고, 안내 카드는 차가 멈춘 동안에만 오른쪽 패널 안에서 열린다(도로 가운데·조작 버튼을 가리지 않음). */
+.ac-step{display:block;color:#0a2630;background:#65e6e1;border-radius:4px;padding:1px 7px;width:max-content;font-size:clamp(12px,1vw,15px);font-weight:850;line-height:1.35;margin-bottom:3px}
+.ac-card{padding:8px clamp(10px,1vw,17px) 6px;display:grid;gap:6px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0}
+.ac-card[hidden],.ac-choices[hidden],.ac-go[hidden],.ac-note[hidden],.ac-step[hidden],.ac-board-task[hidden],.ac-board-foot[hidden]{display:none!important}
+.ac-brief p,.ac-note{margin:0;font-size:clamp(12px,1.05vw,15px);line-height:1.35;word-break:keep-all}
+.ac-brief p+p{margin-top:3px}.ac-note{color:#a9f3e6;font-weight:700;border-left:3px solid #47ccc8;padding-left:7px;font-size:clamp(11px,.95vw,14px)}
+#view3d[data-academy-lesson] .ac-card button{font:800 14px/1.2 var(--ac-font);border-radius:7px;min-height:44px;padding:4px 8px;cursor:pointer;touch-action:manipulation}
+#view3d[data-academy-lesson] .ac-go{background:#65e6e1;color:#07232b;border:0;width:100%}
+#view3d[data-academy-lesson] .ac-coach[data-failed] .ac-go{background:#ffc05c}
+.ac-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#view3d[data-academy-lesson] .ac-choices button{background:#273d4b;color:#f0f8fa;border:1px solid #6b8797;font-size:13px}
+#view3d[data-academy-lesson] .ac-card button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#view3d[data-academy-lesson] .ac-coach[data-hold]{width:clamp(210px,27vw,330px);max-width:34vw;display:flex;flex-direction:column}
+.ac-result-list{margin:.8rem 0 0;padding:.7rem 0 0 1.1rem;border-block-start:1px solid #87a1ab40;display:grid;gap:3px;font-size:.92rem;line-height:1.4}
+@media(max-height:480px),(max-width:880px){
+ .ac-step{font-size:12px;margin-bottom:1px}.ac-card{padding:5px 8px 4px;gap:4px}.ac-brief p,.ac-note{font-size:12px;line-height:1.28}.ac-note{font-size:11px}
+ #view3d[data-academy-lesson] .ac-card button{min-height:40px;font-size:13px}#view3d[data-academy-lesson] .ac-choices button{min-height:36px;font-size:12px;padding:2px 4px}
+ #view3d[data-academy-lesson] .ac-coach[data-hold] .ac-eyebrow{display:none}
+ .ac-result-list{font-size:12px;margin-top:.4rem;padding-top:.4rem}
+}
+.ac-card,.ac-card>*{min-width:0}.ac-choices{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-height:480px),(max-width:880px){
+ #view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])){--ac-top:max(14%,calc(var(--ac-edge-y) + var(--ac-tools-h) + 6px));max-height:calc(100vh - var(--ac-edge-y) - var(--ac-tools-h) - 14px - max(4.9vh,env(safe-area-inset-bottom)) - max(77px,25.5vh));display:flex;flex-direction:column}
+ .ac-coach:has(.ac-step:not([hidden])) .ac-eyebrow{display:none}
+ #view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])) .ac-tools:not([open]){position:absolute;right:0;top:0;padding:0 8px}
+ #view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])) .ac-tools[open]{max-height:none;min-height:0;flex:0 1 auto}
+ .ac-coach:has(.ac-tools[open]) .ac-card,.ac-coach:has(.ac-tools[open]) .ac-board-foot{display:none}
+}
+/* 낮은 화면: 달리는 동안 긴 도움말은 '수업 도구' 안에서 본다. 목표·남은 거리·진행 막대는 그대로 */
+@media(max-height:380px){.ac-coach:has(.ac-step:not([hidden])) .ac-board-foot{display:none}}
+#view3d.ag06.ag07[data-academy-lesson] .ac-card button{min-width:0;width:100%}
+.ac-go{position:sticky;bottom:0}
+@media(min-width:881px) and (min-height:481px){#view3d[data-academy-lesson="7"] .ag07-damage{margin-top:clamp(20px,3.4vh,34px)}}
+@media(max-height:480px){
+ #view3d[data-academy-lesson] .ac-done{padding:12px 20px}.ac-done h2{font-size:19px;margin:4px 0}.ac-done:has(.ac-result-list) h2+p{display:none}
+ .ac-done .ac-complete-tag{margin-top:2px}.ac-done .academy-actions{margin-top:8px}
+}
+@media(max-height:340px){#view3d[data-academy-lesson] .ac-coach[data-hold]{width:240px;max-width:36.5vw}.ac-brief p,.ac-note{font-size:11.5px;line-height:1.24}#view3d[data-academy-lesson] .ac-coach[data-hold] .ac-goal{font-size:12.5px;line-height:1.2}.ac-card{padding-top:3px}#view3d[data-academy-lesson] .ac-card button{min-height:34px}#view3d[data-academy-lesson] .ac-choices button{min-height:30px}.ac-card{gap:3px}}
+.ac-ribbon[hidden]{display:none}
+@media(max-height:480px){.ac-result-list{grid-template-columns:1fr 1fr;column-gap:22px}.ac-result-list:has(li:nth-child(-n+4):last-child){grid-template-columns:1fr}.ac-done .ac-license-remaining{margin:4px 0;font-size:12px}}

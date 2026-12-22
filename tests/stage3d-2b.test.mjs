@@ -140,9 +140,16 @@ test('[3D-2b] 주행 모드 화면 흐름: ?view=3d&drive=1 만 실제 주행, �
   const v = read('js/ui/view3d.js');
   assert.match(v, /evolutionActive=catalog\.evolution===true/);
   assert.match(v, /evolutionActive=evolutionActive&&augmentRuntime\.isEvolutionRace\?\.\(drive\.race\)===true/);
-  assert.match(v, /const DRIVE = SCENE === 'harbor' && \(PARAMS\.get\('drive'\) === '1' \|\| RACE\)/); // 2-2c: &race=1 도 실제 주행(8대 경기)
+  assert.match(v, /const DRIVE = SCENE === 'harbor' && \(PARAMS\.get\('drive'\) === '1' \|\| CIRCUIT\)/); // 2-2c: &race=1(8대 경기)과 &free=1(자유주행)도 실제 주행
+  assert.match(v, /const CIRCUIT = RACE \|\| FREE;/);
   assert.match(v, /const RACE = SCENE === 'harbor' && PARAMS\.get\('race'\) === '1'/);
-  assert.match(v, /drive = RACE \? createRaceLoop\(track, \{ carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles\(\), order: RACE_GRID\.order,[\s\S]*?selectAugments: !ag07Practice,\s*selectionSeed: raceCardSeed\(RACE_GRID\.seasonSeed,RACE_SETUP\.round,ag07Launch\?\.seed\),\s*selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch\?\.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, enableSynergy:synergyApi\?\.enableSynergies \}\) : createDriveLoop\(track, \{ carId: PLAYER_CAR \}\)/); // ?view=3d&drive=1 은 그대로 단독 세션
+  // 경기 설정(raceOptions)은 경기일 때만 만들고, 경기 · 자유주행 · 단독 주행이 서로 다른 고리를 쓴다. ?view=3d&drive=1 은 그대로 단독 세션
+  const options = /const raceOptions = RACE \? \{([\s\S]*?)\} : null;/.exec(v)?.[1]; assert.ok(options);
+  assert.match(options, /carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles\(\), order: RACE_GRID\.order,/);
+  assert.match(options, /selectAugments: !ag07Practice,\s*selectionSeed: raceCardSeed\(RACE_GRID\.seasonSeed,RACE_SETUP\.round,ag07Launch\?\.seed\),\s*selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch\?\.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi\?\.enableSynergies $/);
+  assert.match(v, /drive=RACE\?createRaceLoop\(track,raceOptions\):FREE\?createFreeDrive\(track,\{carId:PLAYER_CAR\}\):createDriveLoop\(track,\{carId:PLAYER_CAR\}\);/);
+  assert.match(v, /const FREE = SCENE === 'harbor' && !RACE && !SEASON_ROUTE && PARAMS\.get\('free'\) === '1';/);
+  assert.deepEqual([...v.matchAll(/createRaceLoop\(track,([^;]*)\);/g)].map((m) => m[1]).slice(1), ['{...raceOptions,legendaryTrial:null,legendaryOverrides:null}'], '경기 고리를 다시 만드는 곳은 전설 시험값을 끄는 한 곳뿐');
   assert.match(v, /extendedEvolution=evolutionActive&&\(catalog\.extendedEvolution\?\?\(evolutionOption==='extended'\)\)/);
   assert.match(v, /if\(RACE&&catalog30Active&&\(catalog\.synergy\?\?\(synergyOption==='1'\)\)\)/);
   assert.match(v, /const PLAYER_CAR = 'car-0'/);

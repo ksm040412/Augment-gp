@@ -138,9 +138,12 @@ try{
  const explicitStage4=await open(p,'?view=3d&race=1&stage4=1&dpr=1&seasonSeed=2718&launchSeed=11');
  assert.equal(explicitStage4.ag07.stage4,true);
  assert.ok(explicitStage4.raceSelection.offer.candidates.includes('C06'));
+ localRequests.clear(); // 앞의 두 화면은 AG07 이 맞다. 여기부터가 옛 화면이다
  const classic=await open(p,'?view=3d&race=1&art=ag06&dpr=1');
  assert.equal(classic.art,'ag06');assert.equal(classic.ag07,undefined);assert.equal(classic.track.name,old['harbor-ring'].name);
- assert.ok(![...localRequests].some(x=>/ag07/.test(x)));
+ // 옛 화면은 AG07 그림·소리·HUD 를 받지 않는다. 2D 와 함께 쓰는 작은 규칙·이름표 파일만, 정확히 이 목록이다
+ assert.deepEqual([...localRequests].filter(x=>/ag07/.test(x)).map(x=>x.slice(base.length).split('?')[0]).sort(),['js/render/3d/ag07-garage-livery.js',
+  ...['applied-label','augment-status','evolution-view','race-options','repair-route','repair-selection'].map(n=>'js/ui/ag07-'+n+'.js')]);
  // A single blocked scenic file may not change the circuit's actual place.
  await p.route('**/art/ag07/courses/glass-gate.glb',route=>route.abort());
  const fallback=await open(p,'?view=3d&race=1&art=ag07&track=glass-gate&dpr=1');
@@ -148,7 +151,7 @@ try{
  assert.equal(fallback.art,'ag07');assert.equal(fallback.artDetail.landscape.courseScenery,'fallback');
  assert.equal(fallback.track.length,buildTrack(newer['glass-gate']).length);
  await p.unroute('**/art/ag07/courses/glass-gate.glb');
- await p.route('**/js/render/3d/ag07-pack.js',route=>route.abort());
+ await p.route('**/js/render/3d/ag07-pack.js*',route=>route.abort());
  const harborFallback=await open(p,'?view=3d&race=1&cam=cockpit&launchSeed=86');
  assert.equal(harborFallback.art,'ag06');
  assert.equal(harborFallback.ag07,undefined);
@@ -160,7 +163,7 @@ try{
  assert.equal(practiceFallback.track.length,buildTrack(newer['glass-gate']).length);
  assert.equal(practiceFallback.raceSelection,null);
  assert.equal(practiceFallback.ag07,undefined);
- await p.unroute('**/js/render/3d/ag07-pack.js');
+ await p.unroute('**/js/render/3d/ag07-pack.js*');
  const solo=await open(p,'?view=3d&drive=1&art=ag07');
  assert.equal(solo.art,'classic');assert.equal(solo.ag07,undefined);
  await p.goto(base+'?art=ag07');

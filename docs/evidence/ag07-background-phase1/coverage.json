@@ -1,0 +1,123 @@
+{
+  "metric": "~1m centerline sites within 40m horizontal XZ distance of an upright scenic face reaching at least 0.6m above its connected foot. Geometry proxy, not a line-of-sight test.",
+  "filters": "No runtime road/wall/boards/cars; reject wide merged components (>200m long and >65m wide), slopes and flat roofs/terrain. Legacy GLB semantic ambiguity remains; do not compare absolute figures with a different survey.",
+  "courses": {
+    "aero-field": {
+      "sampleCount": 2699,
+      "before": {
+        "samples": 292,
+        "percent": 10.8,
+        "longestUncoveredM": 2329.9
+      },
+      "after": {
+        "samples": 1184,
+        "percent": 43.9,
+        "longestUncoveredM": 365
+      }
+    },
+    "ridge-park": {
+      "sampleCount": 2743,
+      "before": {
+        "samples": 2447,
+        "percent": 89.2,
+        "longestUncoveredM": 91
+      },
+      "after": {
+        "samples": 2609,
+        "percent": 95.1,
+        "longestUncoveredM": 42
+      }
+    },
+    "copper-works": {
+      "sampleCount": 2829,
+      "before": {
+        "samples": 2001,
+        "percent": 70.7,
+        "longestUncoveredM": 262
+      },
+      "after": {
+        "samples": 2400,
+        "percent": 84.8,
+        "longestUncoveredM": 109
+      }
+    },
+    "salt-run": {
+      "sampleCount": 2957,
+      "before": {
+        "samples": 1519,
+        "percent": 51.4,
+        "longestUncoveredM": 441.9
+      },
+      "after": {
+        "samples": 2117,
+        "percent": 71.6,
+        "longestUncoveredM": 139
+      }
+    },
+    "crescent-bay": {
+      "sampleCount": 2372,
+      "before": {
+        "samples": 88,
+        "percent": 3.7,
+        "longestUncoveredM": 1381
+      },
+      "after": {
+        "samples": 1078,
+        "percent": 45.4,
+        "longestUncoveredM": 278
+      }
+    },
+    "red-quarry": {
+      "sampleCount": 2754,
+      "before": {
+        "samples": 0,
+        "percent": 0,
+        "longestUncoveredM": 2753.6
+      },
+      "after": {
+        "samples": 831,
+        "percent": 30.2,
+        "longestUncoveredM": 796.9
+      }
+    },
+    "lumen-city": {
+      "sampleCount": 3059,
+      "before": {
+        "samples": 3059,
+        "percent": 100,
+        "longestUncoveredM": 0
+      },
+      "after": {
+        "samples": 3059,
+        "percent": 100,
+        "longestUncoveredM": 0
+      }
+    },
+    "glass-gate": {
+      "sampleCount": 3583,
+      "before": {
+        "samples": 3583,
+        "percent": 100,
+        "longestUncoveredM": 0
+      },
+      "after": {
+        "samples": 3583,
+        "percent": 100,
+        "longestUncoveredM": 0
+      }
+    },
+    "meridian-gp": {
+      "sampleCount": 3248,
+      "before": {
+        "samples": 2236,
+        "percent": 68.8,
+        "longestUncoveredM": 177
+      },
+      "after": {
+        "samples": 2258,
+        "percent": 69.5,
+        "longestUncoveredM": 177
+      }
+    }
+  }
+}

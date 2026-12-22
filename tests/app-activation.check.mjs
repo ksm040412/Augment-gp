@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { browserArgs, makeVersion, openSite, status } from './helpers/app-site.mjs';
+import { waitUntil } from './helpers/wait-until.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 // 화면(html)과 부품(js)에 버전을 함께 적어 한 화면이 두 버전을 섞어 쓰는지 본다
 const mark = (n) => ({ 'js/version.js': (s) => s + '\nglobalThis.__part = ' + n + ';\n', 'season.html': (s) => s.replace('</body>', '<i data-v="' + n + '"></i></body>'), 'career.html': (s) => s.replace('</body>', '<i data-v="' + n + '"></i></body>') });
@@ -28,7 +29,7 @@ async function scenario(path, harm, auto) {
     site.stop();
     if (auto) { // 다른 주소의 창만 남기고 앱 창을 모두 닫는다 → 브라우저가 저절로 활성화
       await home.close(); home = await c.newPage(); await home.goto('about:blank'); await home.waitForTimeout(800); await home.goto(site.url + 'app.html');
-      await home.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r.active?.state === 'activated' && !r.waiting; });
+      await waitUntil(home, async () => { const r = await navigator.serviceWorker.getRegistration(); return r.active?.state === 'activated' && !r.waiting; });
       await status(home, /이전 버전으로 실행/);
     } else { await home.click('#save'); await status(home, /적용하지 못했습니다.*지금 버전/); }
     const plays = async (n) => { const p = await c.newPage();

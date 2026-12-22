@@ -212,7 +212,8 @@ test('[2-2c] 파일 규칙: race-loop 는 sim 안 순수 계산, 장면은 경�
   const code = rl.replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /Math\.random|Date\.now|performance|window|document|requestAnimationFrame|THREE/);
   assert.doesNotMatch(rl, /결승선 전|출발 대기|hud3d|view3d|mock|perf3d/);
-  assert.deepEqual([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존 */);
+  assert.deepEqual([...new Set([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]))].sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './lap-checkpoint.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './start-reaction.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존, 출발 반응·랩 이어하기(아래에서 순수인지 함께 검사) */);
+  for (const f of ['start-reaction', 'lap-checkpoint']) assert.doesNotMatch(read(`js/sim/${f}.js`).replace(/\/\/.*$/gm, ''), /Math\.random|Date\.now|performance\.now|window|document|localStorage|requestAnimationFrame|THREE|ui\/|render\//, f);
   const scene = read('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(scene, /race-loop|race\.js|stepRace|createAiDriver|raceStandings/);
   assert.match(scene, /if \(rivals && Array\.isArray\(mock\) && mock\.length\) throw/);
@@ -222,7 +223,7 @@ test('[2-2c] 파일 규칙: race-loop 는 sim 안 순수 계산, 장면은 경�
   assert.match(v, /const RACE_PACES = RACE \? racePaces\(RACE_SETUP\) : null;/); // 2D 와 같은 계수 함수 (계수 변경 없음)
   assert.match(v.replace(/\/\/.*$/gm, '').replace(/\s+/g, ' '), /rivals: RACE \? \{ ids: drive\.others\(\)\.map\(\(o\) => o\.id\), poses: \(\) => \{ const a = drive\.poses\(\)\.alpha; mapRivalPoses = drive\.others\(\)\.map\(\(o\) => \(\{ id: o\.id, \.\.\.lerpPose\(o\.prev, o\.cur, a\)(, steer: lerpSteer\(o\.prevSteer, o\.curSteer, a\), roll: lerpRoll\(o\.prevRoll, o\.curRoll, a\))?(, ghost: !!o\.ghost)? \}\)\); return mapRivalPoses; \} \} : null/); // 2-2d: 같은 alpha 로 조향·굴림도 보간, 2-3a: 고스트 표시
   // 단독 주행 고리는 그대로 (경기 계산을 읽지 않음)
-  assert.doesNotMatch(read('js/sim/drive-loop.js'), /race|ai\.js/);
+  assert.doesNotMatch(read('js/sim/drive-loop.js').replace(/\/\/.*$/gm, ''), /race|ai\.js/); // 주석 속 파일 이름은 빼고 코드만
   const D = createDriveLoop(track);
   assert.equal(D.race, undefined);
   assert.equal(D.session.locked, false);

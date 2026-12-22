@@ -1,0 +1,502 @@
+{
+  "aero-field": {
+    "aero-field-0-cockpit.png": {
+      "differentAnyRGB": 89359,
+      "anyChannelDifferenceOver2": 88802
+    },
+    "aero-field-0-tcam.png": {
+      "differentAnyRGB": 112397,
+      "anyChannelDifferenceOver2": 111346
+    },
+    "aero-field-1-cockpit.png": {
+      "differentAnyRGB": 132673,
+      "anyChannelDifferenceOver2": 128758
+    },
+    "aero-field-1-tcam.png": {
+      "differentAnyRGB": 172198,
+      "anyChannelDifferenceOver2": 165980
+    },
+    "aero-field-2-cockpit.png": {
+      "differentAnyRGB": 125536,
+      "anyChannelDifferenceOver2": 120449
+    },
+    "aero-field-2-tcam.png": {
+      "differentAnyRGB": 160053,
+      "anyChannelDifferenceOver2": 154872
+    },
+    "aero-field-3-cockpit.png": {
+      "differentAnyRGB": 133280,
+      "anyChannelDifferenceOver2": 130263
+    },
+    "aero-field-3-tcam.png": {
+      "differentAnyRGB": 171129,
+      "anyChannelDifferenceOver2": 166515
+    },
+    "aero-field-4-cockpit.png": {
+      "differentAnyRGB": 134521,
+      "anyChannelDifferenceOver2": 131178
+    },
+    "aero-field-4-tcam.png": {
+      "differentAnyRGB": 174463,
+      "anyChannelDifferenceOver2": 171995
+    },
+    "aero-field-5-cockpit.png": {
+      "differentAnyRGB": 134037,
+      "anyChannelDifferenceOver2": 131434
+    },
+    "aero-field-5-tcam.png": {
+      "differentAnyRGB": 173312,
+      "anyChannelDifferenceOver2": 169182
+    }
+  },
+  "copper-works": {
+    "copper-works-0-cockpit.png": {
+      "differentAnyRGB": 66185,
+      "anyChannelDifferenceOver2": 65496
+    },
+    "copper-works-0-tcam.png": {
+      "differentAnyRGB": 88409,
+      "anyChannelDifferenceOver2": 87601
+    },
+    "copper-works-1-cockpit.png": {
+      "differentAnyRGB": 115397,
+      "anyChannelDifferenceOver2": 114558
+    },
+    "copper-works-1-tcam.png": {
+      "differentAnyRGB": 148386,
+      "anyChannelDifferenceOver2": 147654
+    },
+    "copper-works-2-cockpit.png": {
+      "differentAnyRGB": 109808,
+      "anyChannelDifferenceOver2": 109196
+    },
+    "copper-works-2-tcam.png": {
+      "differentAnyRGB": 155611,
+      "anyChannelDifferenceOver2": 154771
+    },
+    "copper-works-3-cockpit.png": {
+      "differentAnyRGB": 110029,
+      "anyChannelDifferenceOver2": 109373
+    },
+    "copper-works-3-tcam.png": {
+      "differentAnyRGB": 139300,
+      "anyChannelDifferenceOver2": 138681
+    },
+    "copper-works-4-cockpit.png": {
+      "differentAnyRGB": 112628,
+      "anyChannelDifferenceOver2": 111811
+    },
+    "copper-works-4-tcam.png": {
+      "differentAnyRGB": 144938,
+      "anyChannelDifferenceOver2": 144073
+    },
+    "copper-works-5-cockpit.png": {
+      "differentAnyRGB": 112161,
+      "anyChannelDifferenceOver2": 111453
+    },
+    "copper-works-5-tcam.png": {
+      "differentAnyRGB": 136642,
+      "anyChannelDifferenceOver2": 135902
+    }
+  },
+  "crescent-bay": {
+    "crescent-bay-0-cockpit.png": {
+      "differentAnyRGB": 102842,
+      "anyChannelDifferenceOver2": 101895
+    },
+    "crescent-bay-0-tcam.png": {
+      "differentAnyRGB": 127625,
+      "anyChannelDifferenceOver2": 126608
+    },
+    "crescent-bay-1-cockpit.png": {
+      "differentAnyRGB": 128311,
+      "anyChannelDifferenceOver2": 124895
+    },
+    "crescent-bay-1-tcam.png": {
+      "differentAnyRGB": 171069,
+      "anyChannelDifferenceOver2": 167835
+    },
+    "crescent-bay-2-cockpit.png": {
+      "differentAnyRGB": 135067,
+      "anyChannelDifferenceOver2": 131732
+    },
+    "crescent-bay-2-tcam.png": {
+      "differentAnyRGB": 175202,
+      "anyChannelDifferenceOver2": 174317
+    },
+    "crescent-bay-3-cockpit.png": {
+      "differentAnyRGB": 107834,
+      "anyChannelDifferenceOver2": 104400
+    },
+    "crescent-bay-3-tcam.png": {
+      "differentAnyRGB": 144176,
+      "anyChannelDifferenceOver2": 142524
+    },
+    "crescent-bay-4-cockpit.png": {
+      "differentAnyRGB": 136255,
+      "anyChannelDifferenceOver2": 135776
+    },
+    "crescent-bay-4-tcam.png": {
+      "differentAnyRGB": 175960,
+      "anyChannelDifferenceOver2": 175327
+    },
+    "crescent-bay-5-cockpit.png": {
+      "differentAnyRGB": 134885,
+      "anyChannelDifferenceOver2": 134385
+    },
+    "crescent-bay-5-tcam.png": {
+      "differentAnyRGB": 174212,
+      "anyChannelDifferenceOver2": 173491
+    }
+  },
+  "glass-gate": {
+    "glass-gate-0-cockpit.png": {
+      "differentAnyRGB": 69112,
+      "anyChannelDifferenceOver2": 68577
+    },
+    "glass-gate-0-tcam.png": {
+      "differentAnyRGB": 88436,
+      "anyChannelDifferenceOver2": 87855
+    },
+    "glass-gate-1-cockpit.png": {
+      "differentAnyRGB": 94460,
+      "anyChannelDifferenceOver2": 93581
+    },
+    "glass-gate-1-tcam.png": {
+      "differentAnyRGB": 121570,
+      "anyChannelDifferenceOver2": 120417
+    },
+    "glass-gate-2-cockpit.png": {
+      "differentAnyRGB": 97287,
+      "anyChannelDifferenceOver2": 96582
+    },
+    "glass-gate-2-tcam.png": {
+      "differentAnyRGB": 130442,
+      "anyChannelDifferenceOver2": 129389
+    },
+    "glass-gate-3-cockpit.png": {
+      "differentAnyRGB": 102080,
+      "anyChannelDifferenceOver2": 101051
+    },
+    "glass-gate-3-tcam.png": {
+      "differentAnyRGB": 127260,
+      "anyChannelDifferenceOver2": 126333
+    },
+    "glass-gate-4-cockpit.png": {
+      "differentAnyRGB": 101207,
+      "anyChannelDifferenceOver2": 100216
+    },
+    "glass-gate-4-tcam.png": {
+      "differentAnyRGB": 128652,
+      "anyChannelDifferenceOver2": 127208
+    },
+    "glass-gate-5-cockpit.png": {
+      "differentAnyRGB": 100562,
+      "anyChannelDifferenceOver2": 99446
+    },
+    "glass-gate-5-tcam.png": {
+      "differentAnyRGB": 134939,
+      "anyChannelDifferenceOver2": 134082
+    }
+  },
+  "harbor-ring": {
+    "harbor-ring-0-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-0-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-1-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-1-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-2-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-2-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-3-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-3-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-4-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-4-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-5-cockpit.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    },
+    "harbor-ring-5-tcam.png": {
+      "differentAnyRGB": 0,
+      "anyChannelDifferenceOver2": 0
+    }
+  },
+  "lumen-city": {
+    "lumen-city-0-cockpit.png": {
+      "differentAnyRGB": 58404,
+      "anyChannelDifferenceOver2": 57919
+    },
+    "lumen-city-0-tcam.png": {
+      "differentAnyRGB": 81616,
+      "anyChannelDifferenceOver2": 81039
+    },
+    "lumen-city-1-cockpit.png": {
+      "differentAnyRGB": 88490,
+      "anyChannelDifferenceOver2": 87923
+    },
+    "lumen-city-1-tcam.png": {
+      "differentAnyRGB": 120925,
+      "anyChannelDifferenceOver2": 120377
+    },
+    "lumen-city-2-cockpit.png": {
+      "differentAnyRGB": 86906,
+      "anyChannelDifferenceOver2": 86483
+    },
+    "lumen-city-2-tcam.png": {
+      "differentAnyRGB": 125628,
+      "anyChannelDifferenceOver2": 125105
+    },
+    "lumen-city-3-cockpit.png": {
+      "differentAnyRGB": 88927,
+      "anyChannelDifferenceOver2": 88436
+    },
+    "lumen-city-3-tcam.png": {
+      "differentAnyRGB": 120980,
+      "anyChannelDifferenceOver2": 120382
+    },
+    "lumen-city-4-cockpit.png": {
+      "differentAnyRGB": 93103,
+      "anyChannelDifferenceOver2": 92516
+    },
+    "lumen-city-4-tcam.png": {
+      "differentAnyRGB": 130263,
+      "anyChannelDifferenceOver2": 129766
+    },
+    "lumen-city-5-cockpit.png": {
+      "differentAnyRGB": 92384,
+      "anyChannelDifferenceOver2": 90738
+    },
+    "lumen-city-5-tcam.png": {
+      "differentAnyRGB": 121930,
+      "anyChannelDifferenceOver2": 120139
+    }
+  },
+  "meridian-gp": {
+    "meridian-gp-0-cockpit.png": {
+      "differentAnyRGB": 58073,
+      "anyChannelDifferenceOver2": 57907
+    },
+    "meridian-gp-0-tcam.png": {
+      "differentAnyRGB": 85777,
+      "anyChannelDifferenceOver2": 85587
+    },
+    "meridian-gp-1-cockpit.png": {
+      "differentAnyRGB": 129545,
+      "anyChannelDifferenceOver2": 129385
+    },
+    "meridian-gp-1-tcam.png": {
+      "differentAnyRGB": 166676,
+      "anyChannelDifferenceOver2": 166510
+    },
+    "meridian-gp-2-cockpit.png": {
+      "differentAnyRGB": 127123,
+      "anyChannelDifferenceOver2": 126878
+    },
+    "meridian-gp-2-tcam.png": {
+      "differentAnyRGB": 164575,
+      "anyChannelDifferenceOver2": 164309
+    },
+    "meridian-gp-3-cockpit.png": {
+      "differentAnyRGB": 127542,
+      "anyChannelDifferenceOver2": 127311
+    },
+    "meridian-gp-3-tcam.png": {
+      "differentAnyRGB": 165120,
+      "anyChannelDifferenceOver2": 164878
+    },
+    "meridian-gp-4-cockpit.png": {
+      "differentAnyRGB": 128222,
+      "anyChannelDifferenceOver2": 128075
+    },
+    "meridian-gp-4-tcam.png": {
+      "differentAnyRGB": 165443,
+      "anyChannelDifferenceOver2": 165264
+    },
+    "meridian-gp-5-cockpit.png": {
+      "differentAnyRGB": 128128,
+      "anyChannelDifferenceOver2": 127865
+    },
+    "meridian-gp-5-tcam.png": {
+      "differentAnyRGB": 169149,
+      "anyChannelDifferenceOver2": 168806
+    }
+  },
+  "red-quarry": {
+    "red-quarry-0-cockpit.png": {
+      "differentAnyRGB": 90775,
+      "anyChannelDifferenceOver2": 88606
+    },
+    "red-quarry-0-tcam.png": {
+      "differentAnyRGB": 104773,
+      "anyChannelDifferenceOver2": 102405
+    },
+    "red-quarry-1-cockpit.png": {
+      "differentAnyRGB": 122021,
+      "anyChannelDifferenceOver2": 119723
+    },
+    "red-quarry-1-tcam.png": {
+      "differentAnyRGB": 163000,
+      "anyChannelDifferenceOver2": 160932
+    },
+    "red-quarry-2-cockpit.png": {
+      "differentAnyRGB": 111812,
+      "anyChannelDifferenceOver2": 109597
+    },
+    "red-quarry-2-tcam.png": {
+      "differentAnyRGB": 143724,
+      "anyChannelDifferenceOver2": 141186
+    },
+    "red-quarry-3-cockpit.png": {
+      "differentAnyRGB": 103669,
+      "anyChannelDifferenceOver2": 102790
+    },
+    "red-quarry-3-tcam.png": {
+      "differentAnyRGB": 139108,
+      "anyChannelDifferenceOver2": 137625
+    },
+    "red-quarry-4-cockpit.png": {
+      "differentAnyRGB": 122613,
+      "anyChannelDifferenceOver2": 118234
+    },
+    "red-quarry-4-tcam.png": {
+      "differentAnyRGB": 169050,
+      "anyChannelDifferenceOver2": 163690
+    },
+    "red-quarry-5-cockpit.png": {
+      "differentAnyRGB": 118979,
+      "anyChannelDifferenceOver2": 117380
+    },
+    "red-quarry-5-tcam.png": {
+      "differentAnyRGB": 147290,
+      "anyChannelDifferenceOver2": 145282
+    }
+  },
+  "ridge-park": {
+    "ridge-park-0-cockpit.png": {
+      "differentAnyRGB": 67873,
+      "anyChannelDifferenceOver2": 66608
+    },
+    "ridge-park-0-tcam.png": {
+      "differentAnyRGB": 85930,
+      "anyChannelDifferenceOver2": 83704
+    },
+    "ridge-park-1-cockpit.png": {
+      "differentAnyRGB": 80545,
+      "anyChannelDifferenceOver2": 74696
+    },
+    "ridge-park-1-tcam.png": {
+      "differentAnyRGB": 120829,
+      "anyChannelDifferenceOver2": 111879
+    },
+    "ridge-park-2-cockpit.png": {
+      "differentAnyRGB": 82129,
+      "anyChannelDifferenceOver2": 76453
+    },
+    "ridge-park-2-tcam.png": {
+      "differentAnyRGB": 123787,
+      "anyChannelDifferenceOver2": 115227
+    },
+    "ridge-park-3-cockpit.png": {
+      "differentAnyRGB": 106598,
+      "anyChannelDifferenceOver2": 96728
+    },
+    "ridge-park-3-tcam.png": {
+      "differentAnyRGB": 136684,
+      "anyChannelDifferenceOver2": 129424
+    },
+    "ridge-park-4-cockpit.png": {
+      "differentAnyRGB": 82712,
+      "anyChannelDifferenceOver2": 77611
+    },
+    "ridge-park-4-tcam.png": {
+      "differentAnyRGB": 120276,
+      "anyChannelDifferenceOver2": 114507
+    },
+    "ridge-park-5-cockpit.png": {
+      "differentAnyRGB": 91865,
+      "anyChannelDifferenceOver2": 79598
+    },
+    "ridge-park-5-tcam.png": {
+      "differentAnyRGB": 124377,
+      "anyChannelDifferenceOver2": 114702
+    }
+  },
+  "salt-run": {
+    "salt-run-0-cockpit.png": {
+      "differentAnyRGB": 108150,
+      "anyChannelDifferenceOver2": 104690
+    },
+    "salt-run-0-tcam.png": {
+      "differentAnyRGB": 131052,
+      "anyChannelDifferenceOver2": 127770
+    },
+    "salt-run-1-cockpit.png": {
+      "differentAnyRGB": 131948,
+      "anyChannelDifferenceOver2": 128950
+    },
+    "salt-run-1-tcam.png": {
+      "differentAnyRGB": 174440,
+      "anyChannelDifferenceOver2": 171741
+    },
+    "salt-run-2-cockpit.png": {
+      "differentAnyRGB": 130386,
+      "anyChannelDifferenceOver2": 127655
+    },
+    "salt-run-2-tcam.png": {
+      "differentAnyRGB": 169402,
+      "anyChannelDifferenceOver2": 167173
+    },
+    "salt-run-3-cockpit.png": {
+      "differentAnyRGB": 130853,
+      "anyChannelDifferenceOver2": 128819
+    },
+    "salt-run-3-tcam.png": {
+      "differentAnyRGB": 170072,
+      "anyChannelDifferenceOver2": 168413
+    },
+    "salt-run-4-cockpit.png": {
+      "differentAnyRGB": 129198,
+      "anyChannelDifferenceOver2": 127668
+    },
+    "salt-run-4-tcam.png": {
+      "differentAnyRGB": 171548,
+      "anyChannelDifferenceOver2": 169560
+    },
+    "salt-run-5-cockpit.png": {
+      "differentAnyRGB": 125840,
+      "anyChannelDifferenceOver2": 122937
+    },
+    "salt-run-5-tcam.png": {
+      "differentAnyRGB": 164289,
+      "anyChannelDifferenceOver2": 161183
+    }
+  }
+}
