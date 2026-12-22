@@ -1,0 +1,145 @@
+{
+  "model": "Intermediate O1-c predictor with impact rebase and normal delayed opponent rendering; before paired-space visual correction. Same room/seed and physical paths. Captured while developing; not O1-b/WAN evidence.",
+  "rows": [
+    {
+      "scene": "rear",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 139,
+        "over10cmAfterImpactKnown": 124,
+        "maxAfterImpactKnownM": 1.822,
+        "maxM": 1.822,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "headOn",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 5,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.015,
+        "maxM": 1.854,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "sideBySide",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0.034,
+        "maxM": 0.034,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "cornerRam",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 140,
+        "over10cmAfterImpactKnown": 124,
+        "maxAfterImpactKnownM": 1.947,
+        "maxM": 1.948,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "cornerBrake",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "cleanPass",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 0,
+        "over10cmAfterImpactKnown": 0,
+        "maxAfterImpactKnownM": 0,
+        "maxM": 0,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "countersteer",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 76,
+        "over10cmAfterImpactKnown": 68,
+        "maxAfterImpactKnownM": 2.216,
+        "maxM": 2.216,
+        "allViews": 352
+      }
+    },
+    {
+      "scene": "spinResume",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 20,
+        "over10cmAfterImpactKnown": 17,
+        "maxAfterImpactKnownM": 2.146,
+        "maxM": 2.146,
+        "allViews": 341
+      }
+    },
+    {
+      "scene": "damageResume",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 103,
+        "over10cmAfterImpactKnown": 96,
+        "maxAfterImpactKnownM": 1.8,
+        "maxM": 1.8,
+        "allViews": 340
+      }
+    },
+    {
+      "scene": "preImpactStall",
+      "rttMs": [
+        170,
+        170
+      ],
+      "renderOverlap": {
+        "over10cm": 139,
+        "over10cmAfterImpactKnown": 118,
+        "maxAfterImpactKnownM": 1.838,
+        "maxM": 1.838,
+        "allViews": 352
+      }
+    }
+  ]
+}

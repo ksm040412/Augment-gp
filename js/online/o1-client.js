@@ -1,8 +1,11 @@
 // Standalone O1 lab. This entry is not imported by any single-player route.
 // The tab owns a single live seat; leaving the page discards its in-memory recovery token.
 import {createO1Session,suggestedSocketURL} from './o1-session.js';
+import {diagnosticPanel} from './o1-diagnostic-panel.js';
+import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
 import {createO1View} from './o1-view.js';
+import {mountO1Condition,serviceOf} from './o1-condition.js';
 import {buildTrack} from '../sim/track.js';
 import {trialCard} from '../sim/augment-catalog.js';
 
@@ -22,7 +25,7 @@ lobby.innerHTML=`
   </div>
   <div id="o1-picking" hidden><h2 id="o1-pick-heading">증강 선택</h2>
     <p><span id="o1-time"></span> · <span id="o1-rolls"></span></p>
-    <div id="o1-select"></div><p id="o1-held"></p>
+    <div id="o1-select"></div><p id="o1-service" hidden><span id="o1-service-preview"></span><button id="o1-service-button" type="button"></button></p><p id="o1-held"></p>
   </div>
   <div id="o1-last" hidden></div>
   <p id="o1-actions" hidden><button type="button" id="o1-reconnect">같은 차량으로 재접속</button>
@@ -31,7 +34,7 @@ lobby.innerHTML=`
 const status=t=>{$('o1-status').textContent=t;};
 const name=id=>trialCard(id,'integrated')?.name??id;
 const visible=(id,show)=>{$(id).hidden=!show;};
-const barState=$('o1-online-state');
+const barState=$('o1-online-state'),setCondition=mountO1Condition($('o1-condition'));
 const disconnectBtn=document.createElement('button');
 disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textContent='연결 해제';
 disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectBtn.hidden=true;
@@ -43,6 +46,10 @@ let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
 const trackURL=new URL('../../data/tracks.json',import.meta.url);
 const session=createO1Session({onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
 $('o1-endpoint').value=suggestedSocketURL(location.href);
+const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
+const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
+  render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
+const quality=diagnosticPanel(report);
 disconnectBtn.onclick=()=>session.disconnect('manual');
 function paint(){
   const s=session.state(),racing=['RACING','RESUME'].includes(phase);
@@ -59,13 +66,13 @@ function paint(){
 }
 function applyPhase(p){
   if(typeof p!=='string'||p===phase)return;
-  phase=p;motion?.freeze(p);view?.setPhase(p);
+  cadence.boundary();phase=p;motion?.freeze(p);view?.setPhase(p);
   if(!['RESUME','RACING'].includes(p)){view?.clearInput();input=neutral();}
   if(p!=='PICK'){offer=null;requestPending=false;deadline=null;}
   paint();
 }
 function resetView(){
-  epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
+  setCondition(null);epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
   input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';
 }
@@ -74,13 +81,14 @@ function connectionChanged({status:next,reason,canResume}){
   if(next==='connecting')status('서버 응답을 기다리고 있습니다. 무료 서버가 절전 중이면 기동에 시간이 걸립니다.');
   if(next==='offline'){
     if(!view)epoch++; // invalidate any unresolved asset/view creation
-    applyPhase('OFFLINE');view?.clearInput();motion?.reset();input=neutral();frame=null;authority=null;
-    barState.textContent='서버 연결 끊김';
+    finishedMotion=motion?.metrics()??finishedMotion;applyPhase('OFFLINE');view?.clearInput();motion?.reset();input=neutral();frame=null;authority=null;
+    setCondition(null);barState.textContent='서버 연결 끊김';
     const map={'authorization-required':'접속 키를 확인하세요.','invalid-access':'접속 키를 확인하세요.','room-limit':'다른 시험방이 사용 중입니다.',
       'invalid-room':'방 코드를 확인하세요.','invalid-seat':'차량이 사용 중이거나 재접속 유예가 끝났습니다.',
       'wrong-room-mode':'O1 주행용 방 코드를 입력하세요.','drive-disabled':'이 서버에는 O1 주행 모드가 활성화되지 않았습니다.',
       'room-unavailable':'방을 찾을 수 없거나 정원이 찼습니다.','not-o1':'O1 주행을 지원하는 서버가 아닙니다.',
-      'resume-denied':'재접속 유예가 끝났거나 차량을 복구할 수 없습니다.','timeout':'서버 응답 시간이 초과됐습니다.'};
+      'resume-denied':'재접속 유예가 끝났거나 차량을 복구할 수 없습니다.','timeout':'서버 응답 시간이 초과됐습니다.',
+      'heartbeat':'서버 상태가 응답하지 않았습니다.','server-backpressure':'서버 전송 대기열이 밀려 연결을 닫았습니다.'};
     status((map[reason]??'서버 연결이 끊겼습니다.')+(canResume?' 같은 방의 15초 유예 내에 재접속하세요.':' 서버 주소와 연결을 확인하세요.'));
   }
   if(next==='ended'){applyPhase('OFFLINE');resetView();status(reason==='left'?'방에서 나왔습니다.':'재접속 유예가 끝나 시험이 종료됐습니다.');}
@@ -105,6 +113,7 @@ async function prepare(m){
     motion=createO1Motion({track,selfId:m.carId});
     if(authority)motion.snapshot(authority,authorityAt);
     const instance=await createO1View({selfId:m.carId,track,trackDef,onInput,isCurrent:()=>ticket===epoch,
+      onRenderSubmitted:t=>{if(phase==='RACING'&&authority?.go)cadence.draw(t);},
       readFrame:t=>{lastFrameAt=t;frame=motion?.frame(t)??null;return frame;},
       onFault:()=>{
         sceneFailed=true;session.disconnect('webgl');
@@ -125,6 +134,13 @@ function drawOffer(){
   $('o1-pick-heading').textContent=(offer.seq===1?'출발 전':('선두 '+[0,1,3,5,7][offer.seq]+'랩 진입'))+' · 증강 '+offer.seq+'/4';
   $('o1-rolls').textContent='리롤 '+(deck?.rolls??offer.rolls)+'회';
   $('o1-held').textContent='보유: '+(deck?.owned?.map(name).join(' · ')||'없음');
+  const service=serviceOf(offer.service);
+  visible('o1-service',!!service);
+  if(service){
+    $('o1-service-preview').textContent=service.preview;
+    $('o1-service-button').textContent=service.caption;
+    $('o1-service-button').disabled=locked||requestPending||!service.available;
+  }
   for(const [i,id] of offer.offers.entries()){
     const group=document.createElement('div'),pick=document.createElement('button'),reroll=document.createElement('button');
     pick.type=reroll.type='button';pick.dataset.slot=i;reroll.dataset.reroll=i;
@@ -145,7 +161,9 @@ function message(m,at){
     paint();return;
   }
   if(m.type==='snapshot'){
-    authority=m;authorityAt=at;applyPhase(m.phase);motion?.snapshot(m,at);view?.setSignal?.(m);
+    if(authority&&(m.tick<authority.tick||(m.tick===authority.tick&&m.serverNow<authority.serverNow)))return;
+    setCondition(m.cars?.find(c=>c.id===session.state().carId));
+    authority=m;authorityAt=at;applyPhase(m.phase);if(m.phase==='RACING'&&m.go)cadence.snapshot(at,m);motion?.snapshot(m,at);view?.setSignal?.(m);
     if(phase==='LOBBY')$('o1-seats').textContent=(m.seats??[]).map(s=>s.carId+' '+(!s.connected?'연결 끊김':s.ready?'준비 완료':'접속')).join(' / ');
     return;
   }
@@ -176,13 +194,17 @@ function message(m,at){
 }
 for(const action of ['create','join']){
   $('o1-'+action).onclick=()=>{
-    try{session.open({mode:action,endpoint:$('o1-endpoint').value.trim(),access:$('o1-key').value,code:$('o1-code').value.trim().toUpperCase()})}
+    try{session.open({mode:action,endpoint:$('o1-endpoint').value.trim(),access:$('o1-key').value,code:$('o1-code').value.trim().toUpperCase()});endpointLabel=new URL($('o1-endpoint').value.trim()).host;cadence.reset();finishedMotion=null;}
     catch(e){status({'insecure-key':'접속 키는 WSS 주소에서만 전송합니다.','invalid-room':'8자리 방 코드를 입력하세요.',busy:'먼저 현재 방에서 나가세요.'}[e.message]??'주소를 확인하세요. WSS 서버의 기본 주소만 입력할 수 있습니다.');}
   };
 }
 $('o1-ready').onclick=()=>{if(session.ready())status('준비 완료. 다른 운전자를 기다립니다.');paint();};
 $('o1-leave').onclick=()=>session.forget();
 $('o1-reconnect').onclick=()=>{try{session.resume()}catch{status('서버에 다시 연결하지 못했습니다.');}};
+$('o1-service-button').onclick=()=>{
+  if(!offer||requestPending||$('o1-service-button').disabled||!serviceOf(offer.service)?.available)return;
+  if(session.pick({type:'service',seq:offer.seq,revision:offer.revision,op:(offer.op??-1)+1})){requestPending=true;drawOffer();}
+};
 $('o1-select').onclick=e=>{
   const btn=e.target.closest('button');if(!btn||btn.disabled||!offer)return;
   const reroll=btn.dataset.reroll!==undefined;
@@ -196,6 +218,7 @@ addEventListener('offline',()=>session.disconnect('offline'));
 addEventListener('pagehide',()=>session.disconnect('hidden'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)session.disconnect('hidden');});
 addEventListener('blur',()=>{view?.clearInput();if(input.steer||input.throttle||input.brake)onInput(neutral());});
+setInterval(()=>quality.refresh(),1000);
 setInterval(()=>{if(phase==='PICK'&&deadline!==null)$('o1-time').textContent='남은 시간 '+(Math.max(0,deadline-performance.now())/1000).toFixed(1)+'초';},100);
 if(new URLSearchParams(location.search).get('check')==='1'){
   // Read-only telemetry, sampled *after* rendering. Never expose the socket, token, key, or mutators.
@@ -203,7 +226,7 @@ if(new URLSearchParams(location.search).get('check')==='1'){
     const s=session.state();
     return structuredClone({phase,tick:authority?.tick??0,runId:s.runId,carId:s.carId,role:s.role,connected:s.connected,
       owned:deck?.owned??[],rolls:deck?.rolls??null,lastSeq:s.lastSeq,ack:authority?.cars.find(c=>c.id===s.carId)?.ack??null,
-      authority,frame,view:view?.stats()??null,metrics:motion?.metrics()??null,network:session.metrics(),input,lastInputAt,lastFrameAt});
+      authority,frame,view:view?.stats()??null,metrics:motion?.metrics()??null,network:session.metrics(),quality:report(),input,lastInputAt,lastFrameAt});
   }})});
 }
 paint();

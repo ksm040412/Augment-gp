@@ -1,0 +1,122 @@
+{
+  "utc": "2026-12-21T17:27:44.968Z",
+  "arch": "x64",
+  "node": "v24.24.0",
+  "method": "Same host, fresh Node process per row; first straight after GO, two scripted native WS clients, no GPU. O0 2 vs 8 uses identical lightweight protocol, O1 2 includes the richer driving snapshot. O1 8 not implemented. RSS = 1s sampling, not a hard maximum; CPU = server process only; bytes = server race telemetry excluding measurement/handshake, not TCP/TLS/billing. Short samples are not a whole race.",
+  "rows": [
+    {
+      "kind": "o0-2",
+      "activeMs": 6011.05,
+      "seed": 73,
+      "location": "loopback",
+      "physicsHz": 59.89,
+      "snapshotHz": 19.96,
+      "roomAppBytes": {
+        "rx": 144,
+        "tx": 76418
+      },
+      "rttMs": {
+        "n": 6,
+        "mean": 0.66,
+        "median": 0.6,
+        "p95": 0.88,
+        "max": 0.88,
+        "jitter": 0.27
+      },
+      "snapshotArrivalMs": {
+        "n": 119,
+        "mean": 50,
+        "median": 50.06,
+        "p95": 55.11,
+        "max": 125.85,
+        "jitter": 7
+      },
+      "arrivalGapsOver150ms": 0,
+      "disconnects": 0,
+      "serverProcess": {
+        "wallMs": 6008.95,
+        "cpuMs": 673.32,
+        "cpuPercentOfOneCore": 11.21,
+        "rssStartMiB": 56.46,
+        "rssEndMiB": 58.22,
+        "rssPeakSampledMiB": 58.22
+      }
+    },
+    {
+      "kind": "o0-8",
+      "activeMs": 6007.59,
+      "seed": 73,
+      "location": "loopback",
+      "physicsHz": 59.92,
+      "snapshotHz": 19.97,
+      "roomAppBytes": {
+        "rx": 217,
+        "tx": 217238
+      },
+      "rttMs": {
+        "n": 6,
+        "mean": 0.87,
+        "median": 0.71,
+        "p95": 1.59,
+        "max": 1.59,
+        "jitter": 0.54
+      },
+      "snapshotArrivalMs": {
+        "n": 119,
+        "mean": 50.01,
+        "median": 50,
+        "p95": 53.61,
+        "max": 68.86,
+        "jitter": 3.75
+      },
+      "arrivalGapsOver150ms": 0,
+      "disconnects": 0,
+      "serverProcess": {
+        "wallMs": 6005.49,
+        "cpuMs": 753.99,
+        "cpuPercentOfOneCore": 12.55,
+        "rssStartMiB": 63.11,
+        "rssEndMiB": 71.1,
+        "rssPeakSampledMiB": 71.1
+      }
+    },
+    {
+      "kind": "o1-2",
+      "activeMs": 6013.59,
+      "seed": 73,
+      "location": "loopback",
+      "physicsHz": 59.86,
+      "snapshotHz": 19.95,
+      "roomAppBytes": {
+        "rx": 217,
+        "tx": 231895
+      },
+      "rttMs": {
+        "n": 6,
+        "mean": 0.69,
+        "median": 0.47,
+        "p95": 1.96,
+        "max": 1.96,
+        "jitter": 0.37
+      },
+      "snapshotArrivalMs": {
+        "n": 119,
+        "mean": 50.01,
+        "median": 49.77,
+        "p95": 53.32,
+        "max": 73.4,
+        "jitter": 3.06
+      },
+      "arrivalGapsOver150ms": 0,
+      "disconnects": 0,
+      "serverProcess": {
+        "wallMs": 6003.24,
+        "cpuMs": 399.76,
+        "cpuPercentOfOneCore": 6.66,
+        "rssStartMiB": 56.66,
+        "rssEndMiB": 58.91,
+        "rssPeakSampledMiB": 58.91
+      }
+    }
+  ]
+}
