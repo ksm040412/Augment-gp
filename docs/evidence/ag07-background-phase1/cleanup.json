@@ -1,0 +1,53 @@
+[
+  {
+    "trusted": true,
+    "persisted": false,
+    "namesGone": true,
+    "before": {
+      "geometries": 107,
+      "textures": 16
+    },
+    "after": {
+      "geometries": 93,
+      "textures": 9
+    },
+    "resources": 35,
+    "missed": 0,
+    "duplicates": 0,
+    "idempotent": true
+  },
+  {
+    "trusted": true,
+    "persisted": false,
+    "namesGone": true,
+    "before": {
+      "geometries": 107,
+      "textures": 16
+    },
+    "after": {
+      "geometries": 93,
+      "textures": 9
+    },
+    "resources": 35,
+    "missed": 0,
+    "duplicates": 0,
+    "idempotent": true
+  },
+  {
+    "trusted": true,
+    "persisted": false,
+    "namesGone": true,
+    "before": {
+      "geometries": 107,
+      "textures": 16
+    },
+    "after": {
+      "geometries": 93,
+      "textures": 9
+    },
+    "resources": 35,
+    "missed": 0,
+    "duplicates": 0,
+    "idempotent": true
+  }
+]

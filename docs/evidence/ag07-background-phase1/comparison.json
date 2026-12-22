@@ -1,0 +1,2887 @@
+{
+  "base": "2fb9cbdf9adfeb5c9ffb183204eb48df8a57bc60",
+  "viewport": [
+    640,
+    360
+  ],
+  "fractions": [
+    0,
+    0.16666666666666666,
+    0.3333333333333333,
+    0.5,
+    0.6666666666666666,
+    0.8333333333333334
+  ],
+  "cameras": [
+    "cockpit",
+    "tcam"
+  ],
+  "format": "3D canvas + actual rear mirror; input/physics replay and native HUD screenshots separate",
+  "count": 120,
+  "nonHarbor": 108,
+  "unchangedHarbor": 12,
+  "highestCall": 19,
+  "highestTri": 14518,
+  "byCourse": {
+    "aero-field": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "fa4e9e3b936e23baaf513c3c0da9d971e91bf72e290106a5811411e98abbfaa4",
+      "firstFrameMs": [
+        11571.5,
+        8719.299999999814
+      ],
+      "views": [
+        {
+          "name": "aero-field-0-cockpit",
+          "dc": 15,
+          "dt": 8301,
+          "beforeCalls": 106,
+          "afterCalls": 121,
+          "beforeTri": 230211,
+          "afterTri": 238512,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            49.1,
+            22.9
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/aero-field-0-cockpit.png",
+            "after/aero-field-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-0-tcam",
+          "dc": 15,
+          "dt": 8301,
+          "beforeCalls": 102,
+          "afterCalls": 117,
+          "beforeTri": 218253,
+          "afterTri": 226554,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            36,
+            45.3
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/aero-field-0-tcam.png",
+            "after/aero-field-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-1-cockpit",
+          "dc": 10,
+          "dt": 5969,
+          "beforeCalls": 106,
+          "afterCalls": 116,
+          "beforeTri": 230919,
+          "afterTri": 236888,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            8.1,
+            6.3
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/aero-field-1-cockpit.png",
+            "after/aero-field-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-1-tcam",
+          "dc": 10,
+          "dt": 5969,
+          "beforeCalls": 102,
+          "afterCalls": 112,
+          "beforeTri": 218961,
+          "afterTri": 224930,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4,
+            7.3
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/aero-field-1-tcam.png",
+            "after/aero-field-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-2-cockpit",
+          "dc": 5,
+          "dt": 1932,
+          "beforeCalls": 98,
+          "afterCalls": 103,
+          "beforeTri": 246555,
+          "afterTri": 248487,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            2.8,
+            5.4
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/aero-field-2-cockpit.png",
+            "after/aero-field-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-2-tcam",
+          "dc": 5,
+          "dt": 1932,
+          "beforeCalls": 87,
+          "afterCalls": 92,
+          "beforeTri": 222515,
+          "afterTri": 224447,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            21.2,
+            14.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/aero-field-2-tcam.png",
+            "after/aero-field-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-3-cockpit",
+          "dc": 11,
+          "dt": 6338,
+          "beforeCalls": 104,
+          "afterCalls": 115,
+          "beforeTri": 230703,
+          "afterTri": 237041,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.4,
+            7.1
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/aero-field-3-cockpit.png",
+            "after/aero-field-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-3-tcam",
+          "dc": 8,
+          "dt": 2658,
+          "beforeCalls": 100,
+          "afterCalls": 108,
+          "beforeTri": 218745,
+          "afterTri": 221403,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.3,
+            4.1
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/aero-field-3-tcam.png",
+            "after/aero-field-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-4-cockpit",
+          "dc": 8,
+          "dt": 5728,
+          "beforeCalls": 104,
+          "afterCalls": 112,
+          "beforeTri": 230703,
+          "afterTri": 236431,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            9.3,
+            16
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/aero-field-4-cockpit.png",
+            "after/aero-field-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-4-tcam",
+          "dc": 7,
+          "dt": 2656,
+          "beforeCalls": 100,
+          "afterCalls": 107,
+          "beforeTri": 218745,
+          "afterTri": 221401,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            5.3,
+            13.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/aero-field-4-tcam.png",
+            "after/aero-field-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-5-cockpit",
+          "dc": 7,
+          "dt": 5884,
+          "beforeCalls": 104,
+          "afterCalls": 111,
+          "beforeTri": 230703,
+          "afterTri": 236587,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            11.5,
+            6.1
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/aero-field-5-cockpit.png",
+            "after/aero-field-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "aero-field-5-tcam",
+          "dc": 7,
+          "dt": 5884,
+          "beforeCalls": 100,
+          "afterCalls": 107,
+          "beforeTri": 218745,
+          "afterTri": 224629,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            2.7,
+            12.1
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/aero-field-5-tcam.png",
+            "after/aero-field-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "ridge-park": {
+      "actualCaptureCommit": "1f6bd2f111cc84455a488ea0190cb5dd5ad5337f",
+      "matchedSites": "aabf15c97e8738f58764b7e8daa7cd7cbc93cb853cdb9abe12a3e3f89030acaa",
+      "firstFrameMs": [
+        11895.599999999627,
+        17424.39999999944
+      ],
+      "views": [
+        {
+          "name": "ridge-park-0-cockpit",
+          "dc": 13,
+          "dt": 5946,
+          "beforeCalls": 106,
+          "afterCalls": 119,
+          "beforeTri": 250902,
+          "afterTri": 256848,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            117,
+            104.9
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/ridge-park-0-cockpit.png",
+            "after/ridge-park-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-0-tcam",
+          "dc": 10,
+          "dt": 5420,
+          "beforeCalls": 102,
+          "afterCalls": 112,
+          "beforeTri": 238944,
+          "afterTri": 244364,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            87.1,
+            6.1
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/ridge-park-0-tcam.png",
+            "after/ridge-park-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-1-cockpit",
+          "dc": 6,
+          "dt": 5004,
+          "beforeCalls": 98,
+          "afterCalls": 104,
+          "beforeTri": 266766,
+          "afterTri": 271770,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            7.7,
+            16.7
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/ridge-park-1-cockpit.png",
+            "after/ridge-park-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-1-tcam",
+          "dc": 5,
+          "dt": 1932,
+          "beforeCalls": 102,
+          "afterCalls": 107,
+          "beforeTri": 240492,
+          "afterTri": 242424,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            54.7,
+            60.6
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/ridge-park-1-tcam.png",
+            "after/ridge-park-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-2-cockpit",
+          "dc": 5,
+          "dt": 1932,
+          "beforeCalls": 97,
+          "afterCalls": 102,
+          "beforeTri": 265998,
+          "afterTri": 267930,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            16.3,
+            16.1
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/ridge-park-2-cockpit.png",
+            "after/ridge-park-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-2-tcam",
+          "dc": 5,
+          "dt": 1932,
+          "beforeCalls": 93,
+          "afterCalls": 98,
+          "beforeTri": 254040,
+          "afterTri": 255972,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.3,
+            10.7
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/ridge-park-2-tcam.png",
+            "after/ridge-park-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-3-cockpit",
+          "dc": 12,
+          "dt": 5938,
+          "beforeCalls": 107,
+          "afterCalls": 119,
+          "beforeTri": 252114,
+          "afterTri": 258052,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            6.2,
+            23
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/ridge-park-3-cockpit.png",
+            "after/ridge-park-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-3-tcam",
+          "dc": 12,
+          "dt": 5938,
+          "beforeCalls": 103,
+          "afterCalls": 115,
+          "beforeTri": 240156,
+          "afterTri": 246094,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            6.4,
+            8.6
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/ridge-park-3-tcam.png",
+            "after/ridge-park-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-4-cockpit",
+          "dc": 8,
+          "dt": 5004,
+          "beforeCalls": 107,
+          "afterCalls": 115,
+          "beforeTri": 252114,
+          "afterTri": 257118,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            10.5,
+            14.7
+          ],
+          "sightRays": 33,
+          "paths": [
+            "before/ridge-park-4-cockpit.png",
+            "after/ridge-park-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-4-tcam",
+          "dc": 5,
+          "dt": 1086,
+          "beforeCalls": 103,
+          "afterCalls": 108,
+          "beforeTri": 240156,
+          "afterTri": 241242,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            9.1,
+            17.4
+          ],
+          "sightRays": 31,
+          "paths": [
+            "before/ridge-park-4-tcam.png",
+            "after/ridge-park-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-5-cockpit",
+          "dc": 6,
+          "dt": 4920,
+          "beforeCalls": 107,
+          "afterCalls": 113,
+          "beforeTri": 252114,
+          "afterTri": 257034,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            13.8,
+            3.8
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/ridge-park-5-cockpit.png",
+            "after/ridge-park-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "ridge-park-5-tcam",
+          "dc": 6,
+          "dt": 4920,
+          "beforeCalls": 103,
+          "afterCalls": 109,
+          "beforeTri": 240156,
+          "afterTri": 245076,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            20.6,
+            10.3
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/ridge-park-5-tcam.png",
+            "after/ridge-park-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "copper-works": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "1b53a1a46da9427f68cbf83bc06d4aa14f05a20fcde8a64008b80988030c4bf4",
+      "firstFrameMs": [
+        9090.299999999814,
+        7703.399999999441
+      ],
+      "views": [
+        {
+          "name": "copper-works-0-cockpit",
+          "dc": 14,
+          "dt": 5966,
+          "beforeCalls": 107,
+          "afterCalls": 121,
+          "beforeTri": 252328,
+          "afterTri": 258294,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            65.4,
+            49
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/copper-works-0-cockpit.png",
+            "after/copper-works-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-0-tcam",
+          "dc": 13,
+          "dt": 2894,
+          "beforeCalls": 103,
+          "afterCalls": 116,
+          "beforeTri": 240370,
+          "afterTri": 243264,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.4,
+            69.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/copper-works-0-tcam.png",
+            "after/copper-works-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-1-cockpit",
+          "dc": 5,
+          "dt": 1080,
+          "beforeCalls": 91,
+          "afterCalls": 96,
+          "beforeTri": 254490,
+          "afterTri": 255570,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            20.4,
+            19.8
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/copper-works-1-cockpit.png",
+            "after/copper-works-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-1-tcam",
+          "dc": 2,
+          "dt": 912,
+          "beforeCalls": 84,
+          "afterCalls": 86,
+          "beforeTri": 242372,
+          "afterTri": 243284,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            24.4,
+            10.6
+          ],
+          "sightRays": 19,
+          "paths": [
+            "before/copper-works-1-tcam.png",
+            "after/copper-works-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-2-cockpit",
+          "dc": 5,
+          "dt": 1080,
+          "beforeCalls": 107,
+          "afterCalls": 112,
+          "beforeTri": 253024,
+          "afterTri": 254104,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.8,
+            9.6
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/copper-works-2-cockpit.png",
+            "after/copper-works-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-2-tcam",
+          "dc": 5,
+          "dt": 1080,
+          "beforeCalls": 101,
+          "afterCalls": 106,
+          "beforeTri": 240202,
+          "afterTri": 241282,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            49.6,
+            4.4
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/copper-works-2-tcam.png",
+            "after/copper-works-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-3-cockpit",
+          "dc": 15,
+          "dt": 9890,
+          "beforeCalls": 107,
+          "afterCalls": 122,
+          "beforeTri": 253024,
+          "afterTri": 262914,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            17.1,
+            3.7
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/copper-works-3-cockpit.png",
+            "after/copper-works-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-3-tcam",
+          "dc": 14,
+          "dt": 6818,
+          "beforeCalls": 96,
+          "afterCalls": 110,
+          "beforeTri": 236844,
+          "afterTri": 243662,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            5,
+            3.8
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/copper-works-3-tcam.png",
+            "after/copper-works-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-4-cockpit",
+          "dc": 6,
+          "dt": 5004,
+          "beforeCalls": 98,
+          "afterCalls": 104,
+          "beforeTri": 266572,
+          "afterTri": 271576,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.8,
+            7.1
+          ],
+          "sightRays": 35,
+          "paths": [
+            "before/copper-works-4-cockpit.png",
+            "after/copper-works-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-4-tcam",
+          "dc": 6,
+          "dt": 5004,
+          "beforeCalls": 94,
+          "afterCalls": 100,
+          "beforeTri": 254614,
+          "afterTri": 259618,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            22,
+            3.3
+          ],
+          "sightRays": 31,
+          "paths": [
+            "before/copper-works-4-tcam.png",
+            "after/copper-works-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-5-cockpit",
+          "dc": 5,
+          "dt": 5000,
+          "beforeCalls": 90,
+          "afterCalls": 95,
+          "beforeTri": 254394,
+          "afterTri": 259394,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            17.4,
+            3.9
+          ],
+          "sightRays": 21,
+          "paths": [
+            "before/copper-works-5-cockpit.png",
+            "after/copper-works-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "copper-works-5-tcam",
+          "dc": 4,
+          "dt": 4480,
+          "beforeCalls": 86,
+          "afterCalls": 90,
+          "beforeTri": 242436,
+          "afterTri": 246916,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            22.4,
+            4.8
+          ],
+          "sightRays": 19,
+          "paths": [
+            "before/copper-works-5-tcam.png",
+            "after/copper-works-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "salt-run": {
+      "actualCaptureCommit": "1f6bd2f111cc84455a488ea0190cb5dd5ad5337f",
+      "matchedSites": "2eed2e4b9e07ab24c80bd9779d587f2c0468f6d867af05680c7f6a989bfa8523",
+      "firstFrameMs": [
+        9085.200000000186,
+        14325.600000000559
+      ],
+      "views": [
+        {
+          "name": "salt-run-0-cockpit",
+          "dc": 13,
+          "dt": 6070,
+          "beforeCalls": 106,
+          "afterCalls": 119,
+          "beforeTri": 245849,
+          "afterTri": 251919,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            21.3,
+            146.5
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-0-cockpit.png",
+            "after/salt-run-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-0-tcam",
+          "dc": 13,
+          "dt": 6070,
+          "beforeCalls": 102,
+          "afterCalls": 115,
+          "beforeTri": 233891,
+          "afterTri": 239961,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            7.2,
+            11.1
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-0-tcam.png",
+            "after/salt-run-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-1-cockpit",
+          "dc": 6,
+          "dt": 5188,
+          "beforeCalls": 106,
+          "afterCalls": 112,
+          "beforeTri": 246545,
+          "afterTri": 251733,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            26.9,
+            4.6
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/salt-run-1-cockpit.png",
+            "after/salt-run-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-1-tcam",
+          "dc": 6,
+          "dt": 5188,
+          "beforeCalls": 102,
+          "afterCalls": 108,
+          "beforeTri": 234587,
+          "afterTri": 239775,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            28.5,
+            4.9
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/salt-run-1-tcam.png",
+            "after/salt-run-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-2-cockpit",
+          "dc": 18,
+          "dt": 11526,
+          "beforeCalls": 107,
+          "afterCalls": 125,
+          "beforeTri": 247313,
+          "afterTri": 258839,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            20.9,
+            50.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-2-cockpit.png",
+            "after/salt-run-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-2-tcam",
+          "dc": 18,
+          "dt": 11526,
+          "beforeCalls": 103,
+          "afterCalls": 121,
+          "beforeTri": 235355,
+          "afterTri": 246881,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            6.5,
+            12.4
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-2-tcam.png",
+            "after/salt-run-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-3-cockpit",
+          "dc": 12,
+          "dt": 9886,
+          "beforeCalls": 106,
+          "afterCalls": 118,
+          "beforeTri": 246545,
+          "afterTri": 256431,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            63.3,
+            77.4
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-3-cockpit.png",
+            "after/salt-run-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-3-tcam",
+          "dc": 12,
+          "dt": 9886,
+          "beforeCalls": 102,
+          "afterCalls": 114,
+          "beforeTri": 234587,
+          "afterTri": 244473,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            26.2,
+            28.1
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/salt-run-3-tcam.png",
+            "after/salt-run-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-4-cockpit",
+          "dc": 6,
+          "dt": 8928,
+          "beforeCalls": 106,
+          "afterCalls": 112,
+          "beforeTri": 246545,
+          "afterTri": 255473,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            42.1,
+            14.8
+          ],
+          "sightRays": 30,
+          "paths": [
+            "before/salt-run-4-cockpit.png",
+            "after/salt-run-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-4-tcam",
+          "dc": 6,
+          "dt": 8928,
+          "beforeCalls": 102,
+          "afterCalls": 108,
+          "beforeTri": 234587,
+          "afterTri": 243515,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            28.4,
+            2.9
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/salt-run-4-tcam.png",
+            "after/salt-run-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-5-cockpit",
+          "dc": 18,
+          "dt": 14518,
+          "beforeCalls": 107,
+          "afterCalls": 125,
+          "beforeTri": 247313,
+          "afterTri": 261831,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            6.4,
+            8.7
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/salt-run-5-cockpit.png",
+            "after/salt-run-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "salt-run-5-tcam",
+          "dc": 18,
+          "dt": 14518,
+          "beforeCalls": 103,
+          "afterCalls": 121,
+          "beforeTri": 235355,
+          "afterTri": 249873,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            11.5,
+            10.8
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/salt-run-5-tcam.png",
+            "after/salt-run-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "crescent-bay": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "eee5899916fd38e9062d8d4c8e3c053bb673afd919234a126373a950f0ac2f6e",
+      "firstFrameMs": [
+        21014.60000000056,
+        7253.200000000186
+      ],
+      "views": [
+        {
+          "name": "crescent-bay-0-cockpit",
+          "dc": 13,
+          "dt": 6394,
+          "beforeCalls": 106,
+          "afterCalls": 119,
+          "beforeTri": 225324,
+          "afterTri": 231718,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            78.8,
+            123.8
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/crescent-bay-0-cockpit.png",
+            "after/crescent-bay-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-0-tcam",
+          "dc": 9,
+          "dt": 5794,
+          "beforeCalls": 102,
+          "afterCalls": 111,
+          "beforeTri": 213366,
+          "afterTri": 219160,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            38.9,
+            24.4
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/crescent-bay-0-tcam.png",
+            "after/crescent-bay-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-1-cockpit",
+          "dc": 5,
+          "dt": 4004,
+          "beforeCalls": 106,
+          "afterCalls": 111,
+          "beforeTri": 225684,
+          "afterTri": 229688,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            19.2,
+            64
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/crescent-bay-1-cockpit.png",
+            "after/crescent-bay-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-1-tcam",
+          "dc": 5,
+          "dt": 4004,
+          "beforeCalls": 102,
+          "afterCalls": 107,
+          "beforeTri": 213726,
+          "afterTri": 217730,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            29.9,
+            25.5
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/crescent-bay-1-tcam.png",
+            "after/crescent-bay-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-2-cockpit",
+          "dc": 5,
+          "dt": 4004,
+          "beforeCalls": 105,
+          "afterCalls": 110,
+          "beforeTri": 226020,
+          "afterTri": 230024,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            65.2,
+            4.6
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/crescent-bay-2-cockpit.png",
+            "after/crescent-bay-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-2-tcam",
+          "dc": 5,
+          "dt": 4004,
+          "beforeCalls": 101,
+          "afterCalls": 106,
+          "beforeTri": 214062,
+          "afterTri": 218066,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            21.7,
+            14.9
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/crescent-bay-2-tcam.png",
+            "after/crescent-bay-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-3-cockpit",
+          "dc": 14,
+          "dt": 6266,
+          "beforeCalls": 106,
+          "afterCalls": 120,
+          "beforeTri": 225684,
+          "afterTri": 231950,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            10.3,
+            3.2
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/crescent-bay-3-cockpit.png",
+            "after/crescent-bay-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-3-tcam",
+          "dc": 14,
+          "dt": 6266,
+          "beforeCalls": 102,
+          "afterCalls": 116,
+          "beforeTri": 213726,
+          "afterTri": 219992,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            35.6,
+            12.3
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/crescent-bay-3-tcam.png",
+            "after/crescent-bay-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-4-cockpit",
+          "dc": 9,
+          "dt": 5586,
+          "beforeCalls": 104,
+          "afterCalls": 113,
+          "beforeTri": 225252,
+          "afterTri": 230838,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            28.2,
+            15.6
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/crescent-bay-4-cockpit.png",
+            "after/crescent-bay-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-4-tcam",
+          "dc": 7,
+          "dt": 4978,
+          "beforeCalls": 100,
+          "afterCalls": 107,
+          "beforeTri": 213294,
+          "afterTri": 218272,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            22.2,
+            2.8
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/crescent-bay-4-tcam.png",
+            "after/crescent-bay-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-5-cockpit",
+          "dc": 5,
+          "dt": 2270,
+          "beforeCalls": 104,
+          "afterCalls": 109,
+          "beforeTri": 225252,
+          "afterTri": 227522,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            18.1,
+            3.3
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/crescent-bay-5-cockpit.png",
+            "after/crescent-bay-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "crescent-bay-5-tcam",
+          "dc": 5,
+          "dt": 2270,
+          "beforeCalls": 100,
+          "afterCalls": 105,
+          "beforeTri": 213294,
+          "afterTri": 215564,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            21.7,
+            5.3
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/crescent-bay-5-tcam.png",
+            "after/crescent-bay-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "red-quarry": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "fcba8a05ea4f755b9292aad96609257e4665e1f051f377e7583cf8cdcc19db55",
+      "firstFrameMs": [
+        14694.799999999814,
+        6101.4000000003725
+      ],
+      "views": [
+        {
+          "name": "red-quarry-0-cockpit",
+          "dc": 17,
+          "dt": 11016,
+          "beforeCalls": 107,
+          "afterCalls": 124,
+          "beforeTri": 239684,
+          "afterTri": 250700,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            84.9,
+            42.9
+          ],
+          "sightRays": 31,
+          "paths": [
+            "before/red-quarry-0-cockpit.png",
+            "after/red-quarry-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-0-tcam",
+          "dc": 13,
+          "dt": 10154,
+          "beforeCalls": 103,
+          "afterCalls": 116,
+          "beforeTri": 227726,
+          "afterTri": 237880,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            32.2,
+            8.7
+          ],
+          "sightRays": 30,
+          "paths": [
+            "before/red-quarry-0-tcam.png",
+            "after/red-quarry-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-1-cockpit",
+          "dc": 9,
+          "dt": 5644,
+          "beforeCalls": 107,
+          "afterCalls": 116,
+          "beforeTri": 240056,
+          "afterTri": 245700,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            10.6,
+            21.9
+          ],
+          "sightRays": 37,
+          "paths": [
+            "before/red-quarry-1-cockpit.png",
+            "after/red-quarry-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-1-tcam",
+          "dc": 9,
+          "dt": 5644,
+          "beforeCalls": 103,
+          "afterCalls": 112,
+          "beforeTri": 228098,
+          "afterTri": 233742,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            15.5,
+            5
+          ],
+          "sightRays": 33,
+          "paths": [
+            "before/red-quarry-1-tcam.png",
+            "after/red-quarry-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-2-cockpit",
+          "dc": 9,
+          "dt": 5832,
+          "beforeCalls": 109,
+          "afterCalls": 118,
+          "beforeTri": 241592,
+          "afterTri": 247424,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            55.3,
+            11.6
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/red-quarry-2-cockpit.png",
+            "after/red-quarry-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-2-tcam",
+          "dc": 8,
+          "dt": 5124,
+          "beforeCalls": 105,
+          "afterCalls": 113,
+          "beforeTri": 229634,
+          "afterTri": 234758,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4,
+            5.1
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/red-quarry-2-tcam.png",
+            "after/red-quarry-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-3-cockpit",
+          "dc": 5,
+          "dt": 1960,
+          "beforeCalls": 106,
+          "afterCalls": 111,
+          "beforeTri": 239288,
+          "afterTri": 241248,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            93.3,
+            4.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/red-quarry-3-cockpit.png",
+            "after/red-quarry-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-3-tcam",
+          "dc": 4,
+          "dt": 904,
+          "beforeCalls": 102,
+          "afterCalls": 106,
+          "beforeTri": 227330,
+          "afterTri": 228234,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            17.8,
+            14.9
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/red-quarry-3-tcam.png",
+            "after/red-quarry-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-4-cockpit",
+          "dc": 4,
+          "dt": 904,
+          "beforeCalls": 106,
+          "afterCalls": 110,
+          "beforeTri": 239288,
+          "afterTri": 240192,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.6,
+            12.9
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/red-quarry-4-cockpit.png",
+            "after/red-quarry-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-4-tcam",
+          "dc": 4,
+          "dt": 904,
+          "beforeCalls": 102,
+          "afterCalls": 106,
+          "beforeTri": 227330,
+          "afterTri": 228234,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            71.5,
+            5.7
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/red-quarry-4-tcam.png",
+            "after/red-quarry-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-5-cockpit",
+          "dc": 5,
+          "dt": 2148,
+          "beforeCalls": 106,
+          "afterCalls": 111,
+          "beforeTri": 239288,
+          "afterTri": 241436,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            8.2,
+            3.5
+          ],
+          "sightRays": 24,
+          "paths": [
+            "before/red-quarry-5-cockpit.png",
+            "after/red-quarry-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "red-quarry-5-tcam",
+          "dc": 1,
+          "dt": 480,
+          "beforeCalls": 100,
+          "afterCalls": 101,
+          "beforeTri": 226502,
+          "afterTri": 226982,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            42.3,
+            8.6
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/red-quarry-5-tcam.png",
+            "after/red-quarry-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "lumen-city": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "db7abbd7f1d57077eb7694ebf08acabd1bfac19bb4a846d745b2e8d103c3dd37",
+      "firstFrameMs": [
+        8454.699999999255,
+        7318.299999999814
+      ],
+      "views": [
+        {
+          "name": "lumen-city-0-cockpit",
+          "dc": 12,
+          "dt": 5812,
+          "beforeCalls": 110,
+          "afterCalls": 122,
+          "beforeTri": 263790,
+          "afterTri": 269602,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            78.9,
+            28.6
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/lumen-city-0-cockpit.png",
+            "after/lumen-city-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-0-tcam",
+          "dc": 12,
+          "dt": 5812,
+          "beforeCalls": 106,
+          "afterCalls": 118,
+          "beforeTri": 251832,
+          "afterTri": 257644,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            48.2,
+            27.7
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/lumen-city-0-tcam.png",
+            "after/lumen-city-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-1-cockpit",
+          "dc": 6,
+          "dt": 4888,
+          "beforeCalls": 107,
+          "afterCalls": 113,
+          "beforeTri": 259828,
+          "afterTri": 264716,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            9.1,
+            26.2
+          ],
+          "sightRays": 31,
+          "paths": [
+            "before/lumen-city-1-cockpit.png",
+            "after/lumen-city-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-1-tcam",
+          "dc": 5,
+          "dt": 4448,
+          "beforeCalls": 103,
+          "afterCalls": 108,
+          "beforeTri": 247870,
+          "afterTri": 252318,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            2,
+            13.9
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/lumen-city-1-tcam.png",
+            "after/lumen-city-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-2-cockpit",
+          "dc": 12,
+          "dt": 5812,
+          "beforeCalls": 111,
+          "afterCalls": 123,
+          "beforeTri": 264198,
+          "afterTri": 270010,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.3,
+            4.6
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/lumen-city-2-cockpit.png",
+            "after/lumen-city-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-2-tcam",
+          "dc": 12,
+          "dt": 5812,
+          "beforeCalls": 107,
+          "afterCalls": 119,
+          "beforeTri": 252240,
+          "afterTri": 258052,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            8.6,
+            9.4
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/lumen-city-2-tcam.png",
+            "after/lumen-city-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-3-cockpit",
+          "dc": 8,
+          "dt": 5656,
+          "beforeCalls": 109,
+          "afterCalls": 117,
+          "beforeTri": 260920,
+          "afterTri": 266576,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            10,
+            3.5
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/lumen-city-3-cockpit.png",
+            "after/lumen-city-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-3-tcam",
+          "dc": 8,
+          "dt": 5656,
+          "beforeCalls": 104,
+          "afterCalls": 112,
+          "beforeTri": 247462,
+          "afterTri": 253118,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.2,
+            10.7
+          ],
+          "sightRays": 28,
+          "paths": [
+            "before/lumen-city-3-tcam.png",
+            "after/lumen-city-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-4-cockpit",
+          "dc": 6,
+          "dt": 4888,
+          "beforeCalls": 107,
+          "afterCalls": 113,
+          "beforeTri": 258652,
+          "afterTri": 263540,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            22,
+            4.6
+          ],
+          "sightRays": 35,
+          "paths": [
+            "before/lumen-city-4-cockpit.png",
+            "after/lumen-city-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-4-tcam",
+          "dc": 6,
+          "dt": 4888,
+          "beforeCalls": 103,
+          "afterCalls": 109,
+          "beforeTri": 246694,
+          "afterTri": 251582,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            11.4,
+            6.9
+          ],
+          "sightRays": 33,
+          "paths": [
+            "before/lumen-city-4-tcam.png",
+            "after/lumen-city-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-5-cockpit",
+          "dc": 5,
+          "dt": 1258,
+          "beforeCalls": 108,
+          "afterCalls": 113,
+          "beforeTri": 259138,
+          "afterTri": 260396,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            4.1,
+            13
+          ],
+          "sightRays": 32,
+          "paths": [
+            "before/lumen-city-5-cockpit.png",
+            "after/lumen-city-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "lumen-city-5-tcam",
+          "dc": 3,
+          "dt": 1248,
+          "beforeCalls": 104,
+          "afterCalls": 107,
+          "beforeTri": 247180,
+          "afterTri": 248428,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.4,
+            2.3
+          ],
+          "sightRays": 31,
+          "paths": [
+            "before/lumen-city-5-tcam.png",
+            "after/lumen-city-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "glass-gate": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "748fa6faf6ed7002d63e5181dc1a6ec87f5e42add1e632a5cea6cfa3e6cf9f59",
+      "firstFrameMs": [
+        11960.600000000559,
+        5979.799999999814
+      ],
+      "views": [
+        {
+          "name": "glass-gate-0-cockpit",
+          "dc": 13,
+          "dt": 7124,
+          "beforeCalls": 110,
+          "afterCalls": 123,
+          "beforeTri": 272588,
+          "afterTri": 279712,
+          "textures": [
+            11,
+            16
+          ],
+          "finishMs": [
+            42.6,
+            29
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/glass-gate-0-cockpit.png",
+            "after/glass-gate-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-0-tcam",
+          "dc": 13,
+          "dt": 7124,
+          "beforeCalls": 106,
+          "afterCalls": 119,
+          "beforeTri": 260630,
+          "afterTri": 267754,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            15.8,
+            56.8
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/glass-gate-0-tcam.png",
+            "after/glass-gate-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-1-cockpit",
+          "dc": 6,
+          "dt": 5004,
+          "beforeCalls": 107,
+          "afterCalls": 113,
+          "beforeTri": 269462,
+          "afterTri": 274466,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            153.6,
+            11
+          ],
+          "sightRays": 33,
+          "paths": [
+            "before/glass-gate-1-cockpit.png",
+            "after/glass-gate-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-1-tcam",
+          "dc": 6,
+          "dt": 5004,
+          "beforeCalls": 103,
+          "afterCalls": 109,
+          "beforeTri": 257504,
+          "afterTri": 262508,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            41.5,
+            4.3
+          ],
+          "sightRays": 33,
+          "paths": [
+            "before/glass-gate-1-tcam.png",
+            "after/glass-gate-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-2-cockpit",
+          "dc": 9,
+          "dt": 2532,
+          "beforeCalls": 93,
+          "afterCalls": 102,
+          "beforeTri": 271700,
+          "afterTri": 274232,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            8,
+            6.2
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/glass-gate-2-cockpit.png",
+            "after/glass-gate-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-2-tcam",
+          "dc": 5,
+          "dt": 1080,
+          "beforeCalls": 81,
+          "afterCalls": 86,
+          "beforeTri": 246598,
+          "afterTri": 247678,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            5.7,
+            3.9
+          ],
+          "sightRays": 20,
+          "paths": [
+            "before/glass-gate-2-tcam.png",
+            "after/glass-gate-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-3-cockpit",
+          "dc": 19,
+          "dt": 11650,
+          "beforeCalls": 103,
+          "afterCalls": 122,
+          "beforeTri": 288320,
+          "afterTri": 299970,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            21.5,
+            3.1
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/glass-gate-3-cockpit.png",
+            "after/glass-gate-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-3-tcam",
+          "dc": 14,
+          "dt": 7126,
+          "beforeCalls": 98,
+          "afterCalls": 112,
+          "beforeTri": 274334,
+          "afterTri": 281460,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.8,
+            8
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/glass-gate-3-tcam.png",
+            "after/glass-gate-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-4-cockpit",
+          "dc": 11,
+          "dt": 9598,
+          "beforeCalls": 107,
+          "afterCalls": 118,
+          "beforeTri": 268202,
+          "afterTri": 277800,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.2,
+            6.9
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/glass-gate-4-cockpit.png",
+            "after/glass-gate-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-4-tcam",
+          "dc": 10,
+          "dt": 9596,
+          "beforeCalls": 103,
+          "afterCalls": 113,
+          "beforeTri": 256244,
+          "afterTri": 265840,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            19.6,
+            9.6
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/glass-gate-4-tcam.png",
+            "after/glass-gate-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-5-cockpit",
+          "dc": 16,
+          "dt": 8572,
+          "beforeCalls": 104,
+          "afterCalls": 120,
+          "beforeTri": 289584,
+          "afterTri": 298156,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            29.9,
+            7.6
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/glass-gate-5-cockpit.png",
+            "after/glass-gate-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "glass-gate-5-tcam",
+          "dc": 15,
+          "dt": 8568,
+          "beforeCalls": 108,
+          "afterCalls": 123,
+          "beforeTri": 263310,
+          "afterTri": 271878,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            3.4,
+            4.5
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/glass-gate-5-tcam.png",
+            "after/glass-gate-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "meridian-gp": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": "d9eeaf52af16a1da4061dfdeab45899fe009f4e91e6b9731971f7b552bf04087",
+      "firstFrameMs": [
+        3939.9000000003725,
+        5682.899999999441
+      ],
+      "views": [
+        {
+          "name": "meridian-gp-0-cockpit",
+          "dc": 13,
+          "dt": 9432,
+          "beforeCalls": 108,
+          "afterCalls": 121,
+          "beforeTri": 263474,
+          "afterTri": 272906,
+          "textures": [
+            12,
+            17
+          ],
+          "finishMs": [
+            35.8,
+            85
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/meridian-gp-0-cockpit.png",
+            "after/meridian-gp-0-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-0-tcam",
+          "dc": 9,
+          "dt": 5912,
+          "beforeCalls": 104,
+          "afterCalls": 113,
+          "beforeTri": 251516,
+          "afterTri": 257428,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            34.8,
+            15.6
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/meridian-gp-0-tcam.png",
+            "after/meridian-gp-0-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-1-cockpit",
+          "dc": 5,
+          "dt": 4558,
+          "beforeCalls": 107,
+          "afterCalls": 112,
+          "beforeTri": 263186,
+          "afterTri": 267744,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            10.9,
+            33.6
+          ],
+          "sightRays": 30,
+          "paths": [
+            "before/meridian-gp-1-cockpit.png",
+            "after/meridian-gp-1-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-1-tcam",
+          "dc": 5,
+          "dt": 4558,
+          "beforeCalls": 103,
+          "afterCalls": 108,
+          "beforeTri": 251228,
+          "afterTri": 255786,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            27.2,
+            31.2
+          ],
+          "sightRays": 30,
+          "paths": [
+            "before/meridian-gp-1-tcam.png",
+            "after/meridian-gp-1-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-2-cockpit",
+          "dc": 6,
+          "dt": 4888,
+          "beforeCalls": 108,
+          "afterCalls": 114,
+          "beforeTri": 264710,
+          "afterTri": 269598,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            3.8,
+            5.5
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/meridian-gp-2-cockpit.png",
+            "after/meridian-gp-2-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-2-tcam",
+          "dc": 6,
+          "dt": 4888,
+          "beforeCalls": 104,
+          "afterCalls": 110,
+          "beforeTri": 252752,
+          "afterTri": 257640,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            12,
+            5.5
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/meridian-gp-2-tcam.png",
+            "after/meridian-gp-2-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-3-cockpit",
+          "dc": 13,
+          "dt": 2662,
+          "beforeCalls": 107,
+          "afterCalls": 120,
+          "beforeTri": 263942,
+          "afterTri": 266604,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            15.1,
+            7.1
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/meridian-gp-3-cockpit.png",
+            "after/meridian-gp-3-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-3-tcam",
+          "dc": 13,
+          "dt": 2662,
+          "beforeCalls": 89,
+          "afterCalls": 102,
+          "beforeTri": 235882,
+          "afterTri": 238544,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            6.5,
+            8.7
+          ],
+          "sightRays": 19,
+          "paths": [
+            "before/meridian-gp-3-tcam.png",
+            "after/meridian-gp-3-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-4-cockpit",
+          "dc": 9,
+          "dt": 1326,
+          "beforeCalls": 106,
+          "afterCalls": 115,
+          "beforeTri": 263174,
+          "afterTri": 264500,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            6.1,
+            2.5
+          ],
+          "sightRays": 34,
+          "paths": [
+            "before/meridian-gp-4-cockpit.png",
+            "after/meridian-gp-4-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-4-tcam",
+          "dc": 8,
+          "dt": 1246,
+          "beforeCalls": 102,
+          "afterCalls": 110,
+          "beforeTri": 251216,
+          "afterTri": 252462,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            38.4,
+            6.4
+          ],
+          "sightRays": 34,
+          "paths": [
+            "before/meridian-gp-4-tcam.png",
+            "after/meridian-gp-4-tcam.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-5-cockpit",
+          "dc": 1,
+          "dt": 480,
+          "beforeCalls": 105,
+          "afterCalls": 106,
+          "beforeTri": 262634,
+          "afterTri": 263114,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            8.9,
+            4.5
+          ],
+          "sightRays": 29,
+          "paths": [
+            "before/meridian-gp-5-cockpit.png",
+            "after/meridian-gp-5-cockpit.png"
+          ],
+          "pngChanged": true
+        },
+        {
+          "name": "meridian-gp-5-tcam",
+          "dc": 1,
+          "dt": 480,
+          "beforeCalls": 101,
+          "afterCalls": 102,
+          "beforeTri": 250676,
+          "afterTri": 251156,
+          "textures": [
+            13,
+            18
+          ],
+          "finishMs": [
+            23.9,
+            6.7
+          ],
+          "sightRays": 26,
+          "paths": [
+            "before/meridian-gp-5-tcam.png",
+            "after/meridian-gp-5-tcam.png"
+          ],
+          "pngChanged": true
+        }
+      ]
+    },
+    "harbor-ring": {
+      "actualCaptureCommit": "573af1f9f54ec14df7701846b359a4bada831392",
+      "matchedSites": null,
+      "firstFrameMs": [
+        20737.799999999814,
+        13344
+      ],
+      "views": [
+        {
+          "name": "harbor-ring-0-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 275,
+          "afterCalls": 275,
+          "beforeTri": 404604,
+          "afterTri": 404604,
+          "textures": [
+            23,
+            23
+          ],
+          "finishMs": [
+            756.4,
+            86.1
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-0-cockpit.png",
+            "after/harbor-ring-0-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-0-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 258,
+          "afterCalls": 258,
+          "beforeTri": 375870,
+          "afterTri": 375870,
+          "textures": [
+            24,
+            24
+          ],
+          "finishMs": [
+            22.6,
+            49.2
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-0-tcam.png",
+            "after/harbor-ring-0-tcam.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-1-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 195,
+          "afterCalls": 195,
+          "beforeTri": 296723,
+          "afterTri": 296723,
+          "textures": [
+            24,
+            24
+          ],
+          "finishMs": [
+            14.6,
+            10.8
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-1-cockpit.png",
+            "after/harbor-ring-1-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-1-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 185,
+          "afterCalls": 185,
+          "beforeTri": 284639,
+          "afterTri": 284639,
+          "textures": [
+            24,
+            24
+          ],
+          "finishMs": [
+            4.5,
+            10
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-1-tcam.png",
+            "after/harbor-ring-1-tcam.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-2-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 144,
+          "afterCalls": 144,
+          "beforeTri": 239578,
+          "afterTri": 239578,
+          "textures": [
+            24,
+            24
+          ],
+          "finishMs": [
+            66.6,
+            8.3
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/harbor-ring-2-cockpit.png",
+            "after/harbor-ring-2-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-2-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 136,
+          "afterCalls": 136,
+          "beforeTri": 227594,
+          "afterTri": 227594,
+          "textures": [
+            24,
+            24
+          ],
+          "finishMs": [
+            24.1,
+            6.9
+          ],
+          "sightRays": 27,
+          "paths": [
+            "before/harbor-ring-2-tcam.png",
+            "after/harbor-ring-2-tcam.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-3-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 281,
+          "afterCalls": 281,
+          "beforeTri": 400353,
+          "afterTri": 400353,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            14.9,
+            29.9
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/harbor-ring-3-cockpit.png",
+            "after/harbor-ring-3-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-3-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 264,
+          "afterCalls": 264,
+          "beforeTri": 384837,
+          "afterTri": 384837,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            6,
+            23.4
+          ],
+          "sightRays": 23,
+          "paths": [
+            "before/harbor-ring-3-tcam.png",
+            "after/harbor-ring-3-tcam.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-4-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 193,
+          "afterCalls": 193,
+          "beforeTri": 317261,
+          "afterTri": 317261,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            49.5,
+            14.3
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-4-cockpit.png",
+            "after/harbor-ring-4-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-4-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 163,
+          "afterCalls": 163,
+          "beforeTri": 271710,
+          "afterTri": 271710,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            17.5,
+            5.4
+          ],
+          "sightRays": 22,
+          "paths": [
+            "before/harbor-ring-4-tcam.png",
+            "after/harbor-ring-4-tcam.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-5-cockpit",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 182,
+          "afterCalls": 182,
+          "beforeTri": 322346,
+          "afterTri": 322346,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            8.9,
+            14.8
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/harbor-ring-5-cockpit.png",
+            "after/harbor-ring-5-cockpit.png"
+          ],
+          "pngChanged": false
+        },
+        {
+          "name": "harbor-ring-5-tcam",
+          "dc": 0,
+          "dt": 0,
+          "beforeCalls": 163,
+          "afterCalls": 163,
+          "beforeTri": 288405,
+          "afterTri": 288405,
+          "textures": [
+            25,
+            25
+          ],
+          "finishMs": [
+            17.8,
+            4.9
+          ],
+          "sightRays": 25,
+          "paths": [
+            "before/harbor-ring-5-tcam.png",
+            "after/harbor-ring-5-tcam.png"
+          ],
+          "pngChanged": false
+        }
+      ]
+    }
+  }
+}

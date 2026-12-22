@@ -74,3 +74,79 @@ npm run app:check
 ```
 
 실물 시험: 기존 AG07 단일 경기 화면에서 에어로 필드를 선택하고 양쪽 기본 시점을 번갈아 주행한다. 격납고 직선 → 오른쪽 활주로 → 유도로 계류장 → 왼쪽 정비소 순으로 알아볼 수 있는지, 후방 화면을 켜도 정지 표식·차·표지가 읽히는지 확인한다. 루멘에서는 야간 분위기와 어두운 차량을 구분할 수 있는지 비교한다.
+
+
+## 5. 최종 실제 전후 검수
+
+기준 공식 main `2fb9cbd`와 최종 런타임 `573af1f`의 동일 640×360, 8대 + 240×80 실제 후방 미러를 사용했다. 0, 1/6, 2/6, 3/6, 4/6, 5/6 지점에서 공식 콕핏/T-Cam을 각각 1회 고정한 실제 렌더 캔버스 비교(실제 3D 렌더러·모델; 시각적 자세를 시험 도구로 고정, 공식 경기 틱/저장 변경 없음). 9코스 108쌍 모두 통과, 하버 링 대조 12쌍의 PNG 파일 바이트와 draw/삼각형 모두 동일. 다른 트랙의 위치 데이터가 바뀐 경우 실제 재촬영했다. 실제 경기 HUD는 별도 무주입 공식 진입에서 확인했다: 적색 신호, 8대/P8, 출발 대기 0km/h, 앞차·미니맵·후방·페달 [실제 시작 화면](evidence/ag07-background-phase1/aero-real-grid.webp). 별도 무주입 가속 검사는 이 소프트웨어 렌더 환경에서 GO 대기 60초 초과(종료 1; 원인 확정하지 않음). 가속 입력은 GO 이후에만 보낼 예정이므로 실행되지 않았고, 실제 움직이는 무주입 HUD/완주 통과로 세지 않는다. [종료 상태 원자료](evidence/ag07-background-phase1/live-result.json).
+
+- 8대+후방 전체 draw 81~111 → 86~125, 삼각형 213,294~289,584 → 215,564~299,970. **동일 구도 최대 증가 +19 draw, +14,518 삼각형** (서로 다른 장면의 최댓값을 빼지 않음). 제안 한도 +25/+60,000 이내. 실제 렌더 3패스 유지, 새 그림자/반사 없음. 텍스처 +5개는 실제 GPU 객체 수이고 GPU byte/FPS 실기기 측정은 별도다.
+- 실제 카메라 시야 2,842/2,842 추가 차폐 0. 총 104,769 신규 시설 삼각형의 공식 도로/잔디/벽 경계 교차 0. 별도 4m 간격 49,050개 공식 거리판/정점 등 전방 접근 광선에서 교차 332→0; 실제 Copper/Crescent 재촬영에서 기존 1/8건 간섭 모두 0. 지시판이나 물리 변경 없이 신규 시설 18곳만 옮겼다.
+- 실제 SwiftShader 최초 프레임 시간(서로 다른 CPU 부하 상태의 측정값, FPS 개선이나 iPad 성능 보장 아님) 및 렌더 수치:
+
+| 코스 | 8대+후방 draw(최소~최대) | 삼각형(최소~최대) | 동일 구도 최대 증가 draw / tri | 텍스처 개수 | 첫 프레임 초 |
+|---|---:|---:|---:|---:|---:|
+| 에어로 필드 | 87–106 → 92–121 | 218253–246555 → 221401–248487 | +15 / +8,301 | 11–12 → 16–17 | 11.57 → 8.72 |
+| 리지 파크 | 93–107 → 98–119 | 238944–266766 → 241242–271770 | +13 / +5,946 | 11–12 → 16–17 | 11.90 → 17.42 |
+| 코퍼 웍스 | 84–107 → 86–122 | 236844–266572 → 241282–271576 | +15 / +9,890 | 11–12 → 16–17 | 9.09 → 7.70 |
+| 솔트 런 | 102–107 → 108–125 | 233891–247313 → 239775–261831 | +18 / +14,518 | 11–12 → 16–17 | 9.09 → 14.33 |
+| 크레센트 베이 | 100–106 → 105–120 | 213294–226020 → 215564–231950 | +14 / +6,394 | 11–12 → 16–17 | 21.01 → 7.25 |
+| 레드 쿼리 | 100–109 → 101–124 | 226502–241592 → 226982–250700 | +17 / +11,016 | 11–12 → 16–17 | 14.69 → 6.10 |
+| 루멘 시티 | 103–111 → 107–123 | 246694–264198 → 248428–270010 | +12 / +5,812 | 11–12 → 16–17 | 8.45 → 7.32 |
+| 글라스 게이트 | 81–110 → 86–123 | 246598–289584 → 247678–299970 | +19 / +11,650 | 11–12 → 16–17 | 11.96 → 5.98 |
+| 메리디언 GP | 89–108 → 102–121 | 235882–264710 → 238544–272906 | +13 / +9,432 | 12–13 → 17–18 | 3.94 → 5.68 |
+| 하버 링(대조) | 136–281 → 136–281 | 227594–404604 → 227594–404604 | +0 / +0 | 23–25 → 23–25 | 20.74 → 13.34 |
+
+### 노면과 가까운 배경
+
+차량·연석을 피해 동일 공식 카메라에서 실노면을 투영해 추출한 12쌍의 RGB 중앙값. 근접도는 공식 중심선 약 1m 표본 26,244개에서 반경 40m, 발치 대비 0.6m 이상 수직 장식면의 근사 존재율이다. 원래 GLB 구분 한계로 이전 독립 검수 추정치와 직접 비교하지 않으며 실제 가시율/품질 점수가 아니다. 9코스 전체 58.0→72.9%, 안전 시야 최우선. 레드 쿼리 등 아직 긴 빈 구간은 이후 개별 배경 승인 단계에서 처리한다. 루멘 시티/글라스 게이트 100%는 기존 건물의 물리적 근접도 상한이며 신규 미적 개선의 증거가 아니다.
+
+| 코스 | RGB(전→후) | 근접도(전→후) |
+|---|---:|---:|
+| 에어로 필드 | 28/45/66 → 83/93/97 | 10.8% → 43.9% |
+| 리지 파크 | 20/38/54 → 72/84/88 | 89.2% → 95.1% |
+| 코퍼 웍스 | 34/15/15 → 74/69/64 | 70.7% → 84.8% |
+| 솔트 런 | 32/37/54 → 80/82/77 | 51.4% → 71.6% |
+| 크레센트 베이 | 18/39/52 → 73/84/87 | 3.7% → 45.4% |
+| 레드 쿼리 | 20/16/20 → 72/68/63 | 0% → 30.2% |
+| 루멘 시티 | 2/19/58 → 23/44/85 | 100% → 100% |
+| 글라스 게이트 | 20/43/59 → 74/82/83 | 100% → 100% |
+| 메리디언 GP | 19/38/55 → 79/88/92 | 68.8% → 69.5% |
+| 하버 링(대조) | 98/107/116 → 98/107/116 | 대조군 제외 |
+
+### 캡처와 원자료
+
+저장소용 비교 시트는 실제 원본 640×360을 50% 축소한 4열×6행 비교(원본 전체 크기 시트는 사용자에게 별도 전달)이며, 새 이미지 리소스로 게임/PWA에 포함하지 않는다.
+
+[에어로 필드](evidence/ag07-background-phase1/aero-field-preview.webp) / [리지 파크](evidence/ag07-background-phase1/ridge-park-preview.webp) / [코퍼 웍스](evidence/ag07-background-phase1/copper-works-preview.webp) / [솔트 런](evidence/ag07-background-phase1/salt-run-preview.webp) / [크레센트 베이](evidence/ag07-background-phase1/crescent-bay-preview.webp) / [레드 쿼리](evidence/ag07-background-phase1/red-quarry-preview.webp) / [루멘 시티](evidence/ag07-background-phase1/lumen-city-preview.webp) / [글라스 게이트](evidence/ag07-background-phase1/glass-gate-preview.webp) / [메리디언 GP](evidence/ag07-background-phase1/meridian-gp-preview.webp) / [하버 링(대조)](evidence/ag07-background-phase1/harbor-ring-preview.webp)
+
+- [120쌍 측정 원자료](evidence/ag07-background-phase1/comparison.json), [RGB](evidence/ag07-background-phase1/road-color.json), [근접도](evidence/ag07-background-phase1/coverage.json), [실제 색상 변화/해시](evidence/ag07-background-phase1/native-pixels.json), [Aero 40m 접근 18개 화면 측정](evidence/ag07-background-phase1/aero-40m-samples.json).
+- [결정론 10코스 15,000틱/120,000대-프레임](evidence/ag07-background-phase1/deterministic-sim.json), [독립 가시성 사전검사](evidence/ag07-background-phase1/sightlines.json).
+- 공항 구역 A의 관제탑/격납고, 수정 B 450/470/490m(콕핏 신규 표시 픽셀 205/296/450, T-Cam 416/618/984), C1220/1240/1260m(248/337/402, 476/592/489), D2035/2055/2075m(99/156/283, 237/403/721). 40m 양 끝/중앙 표본을 실제 카메라에서 비교한 값이며 연속 가시율은 아님. B490 동일 자세 46/146→450/984. 추가 438개 시야 광선 교차 0. 공항 고유 1,183tri, 최대 2 draw, 새 텍스처 0.
+
+### 실행 상태 및 재현 명령
+
+- 최종 `npm run app:pack`/check 355개 23,745,273B (+41,278B), revision `9b7b85f35c875ac5`. 버전 v0.2.75 보존, 공식 배포 없음.
+- 전체 `npm test` 1145/1151 (최종 공간 분할·로딩 격리 이후, B/C 시야 보완 전) 및 그 전 1144/1150; 알려진 공식 main과 같은 기존 6개 구조 단언 실패, 신규 실패 없음. 최종 보완 이후 집중 Node 48/48(신규 17/17), 기존 3D 집중 101/104, 같은 main 아카이브에서 정확히 동일한 기존 3개 실패, 새 실패 0. 공식 물리/AI/코스 데이터 무변경. 최종 오프라인 코스 명령 실제 PASS(종료0): 서버 종료/재시작, 10코스 및 2곳 자유주행, 실제 요청 자산 179개 모두 캐시 목록 포함.
+- GLB 실제 네트워크 요청 실패 주입: Aero `fallback`에서 실제 8대/32바퀴·공식 코스 및 후방 렌더 정상, 신규 모델 의존 공항/시설 생략, 신규 노면/기본 하늘 안전 유지. [실제 캡처](evidence/ag07-background-phase1/blocked-aero-field.webp) · [관측](evidence/ag07-background-phase1/blocked-aero-field.json).
+- 실제 비-BFCache pagehide 3회 반복 모두 통과: 새 시설 이름 해제, geometry 107→93, texture 16→9, 대상 자원 35개 모두 1회 해제(누락 0/중복 0), 반복 해제 멱등성. [실제 정리 기록](evidence/ag07-background-phase1/cleanup.json). 드라이버/GPU 전역 메모리 바이트·실기기 성능 측정과 구분한다.
+- 실제 iPad/iPhone Safari의 GPU/FPS/발열, 사용자 실기기 8대 장거리 주행은 미검증. 공식 Pages 및 main을 직접 변경/배포하지 않았다.
+
+```sh
+npm test
+npm run app:pack
+npm run app:check
+node tools/course-scenery/bake.mjs --check
+node tools/course-scenery/check-loading.mjs
+node --test tests/ag07-course-art-phase1.test.mjs tests/ag07-aero-field-scenery.test.mjs
+node tests/ag07-background-phase1-sim.check.mjs
+AGP_BG_MODE=before AGP_BG_OUT=/tmp/ag07-background-phase1 node tests/ag07-background-phase1.check.mjs
+AGP_BG_MODE=after AGP_BG_OUT=/tmp/ag07-background-phase1 node tests/ag07-background-phase1.check.mjs
+AGP_BG_MODE=compare AGP_BG_OUT=/tmp/ag07-background-phase1 node tests/ag07-background-phase1.check.mjs
+AGP_BG_MODE=fallback AGP_BG_OUT=/tmp/ag07-background-phase1 node tests/ag07-background-phase1.check.mjs
+AGP_BG_MODE=cleanup AGP_BG_OUT=/tmp/ag07-background-phase1 node tests/ag07-background-phase1.check.mjs
+node tests/ag07-background-phase1-live.check.mjs
+AGP_ONLY=courses node tests/app-offline.check.mjs
+```
+
+브라우저 테스트는 개발용 Playwright·Chromium 경로를 사용한다(게임 실행 설치·외부 CDN 필요 없음).
