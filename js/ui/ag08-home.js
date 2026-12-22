@@ -6,7 +6,6 @@ import { CHAMPIONSHIP_SCHEDULE, championshipStandings, upcomingChampionshipRace 
 import { careerView } from '../sim/career.js?v=helmet4';
 import { CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=helmet4';
 import { AG07_COURSES, ag07CourseFor } from './ag07-courses.js';
-import { AG07_PREFS_KEY, readAG07Preferences, resolveAG07Preferences } from './ag07-preferences.js';
 import { academyStore } from './academy-storage.js';
 import { LESSONS, lessonHref } from './academy-lessons.js';
 import { VERSION } from '../version.js';
@@ -16,23 +15,22 @@ const seasonTotal = CHAMPIONSHIP_SCHEDULE.length;
 const noCareer = '커리어에서 저장 상태를 확인하세요.';
 const tryRead = (fn, fallback = null) => { try { return fn(); } catch { return fallback; } };
 
-// Metadata shared by the six detail views. Native links in the menu stay usable
+// Metadata shared by the five detail views. Native links in the menu stay usable
 // without the telemetry module; the Academy detail CTA starts the actual lesson.
 const destinations = Object.freeze({
-  season: ['CURRENT EVENT', 'SEASON CHAMPIONSHIP', '시즌 챔피언십', '시즌 메뉴', './season.html'],
-  quick: ['RACE WEEKEND', 'QUICK RACE', '단일 경기', '서킷 선택', './ag07.html'],
-  academy: ['TRAINING PASS', 'DRIVING ACADEMY', '드라이빙 아카데미', '아카데미 입장', './academy.html'],
-  garage: ['TEAM PADDOCK', 'FACTORY GARAGE', '차고', '차고 입장', './garage.html'],
-  career: ['DRIVER PROFILE', 'CAREER HUB', '커리어', '커리어 보기', './career.html'],
-  settings: ['DRIVER CONFIGURATION', 'DRIVER SETUP', '설정', '설정 열기', './season.html#settings'],
+  season: ['시즌 진행', '다음 경기', 'NEXT ROUND', '시즌 메뉴 열기', './season.html'],
+  quick: ['서킷 트레이닝', '경기 방식', 'RACE FORMAT', '서킷 선택', './ag07.html'],
+  academy: ['드라이빙 아카데미', '다음 수업', 'TRAINING PASS', '아카데미 입장', './academy.html'],
+  garage: ['차고', '장착한 외형', 'CURRENT LOADOUT', '차고 입장', './garage.html'],
+  career: ['커리어', '드라이버 기록', 'DRIVER PROFILE', '커리어 보기', './career.html'],
 });
-const enterEN = {season:'ENTER SEASON MENU', quick:'TRACK SELECT', academy:'START TRAINING', garage:'ENTER GARAGE', career:'VIEW CAREER', settings:'DRIVER SETUP'};
+const enterEN = {season:'ENTER SEASON MENU', quick:'TRACK SELECT', academy:'START TRAINING', garage:'ENTER GARAGE', career:'VIEW CAREER'};
 function detail(which, text, meter = null, cta = null, href = null) {
   const [kicker, title, subtitle, label, link] = destinations[which];
   return { kicker, title, subtitle, text, meter, label: cta || label, labelEN: enterEN[which], href: href || link };
 }
 function seasonData(saved) {
-  if (!saved?.ok) return { summary: '기록 확인 필요', next: '시즌 기록 확인 필요',
+  if (!saved?.ok) return { summary: '기록 확인 필요',
     card: detail('season', '시즌 메뉴에서 저장 상태를 확인하세요.') };
   const s = saved.state, done = s?.results.length ?? 0;
   const next = s ? upcomingChampionshipRace(s) : { round: 1, trackId: CHAMPIONSHIP_SCHEDULE[0] };
@@ -42,10 +40,9 @@ function seasonData(saved) {
   const standing = me ? ' · P' + me.rank + (me.provisionalTie ? ' (동률)' : '') + ' · ' + me.points + '점' : '';
   const record = done + ' / ' + seasonTotal + '경기';
   return {
-    summary: next ? 'RD ' + pad(next.round) + ' / ' + seasonTotal + ' · ' + track.en.toUpperCase() : '시즌 완료',
-    next: next ? (s ? 'RD ' + pad(next.round) : '첫 경기') + ' · ' + track.ko : '시즌 완료',
-    card: detail('season', (s ? '' : '새 시즌 · ') + record + ' 완료' +
-      (track ? ' · ' + track.ko : '') + standing, [done, seasonTotal]),
+    summary: next ? done + '/' + seasonTotal + ' 완료 · ' + track.ko : '10/10 완료',
+    card: { ...detail('season', (s ? '' : '새 시즌 · ') + record + ' 완료' +
+      standing, [done, seasonTotal]), title: track ? next.round + '전 · ' + track.ko : '시즌 완료', subtitle: track ? track.en.toUpperCase() : 'SEASON COMPLETE' },
   };
 }
 function academyData(saved) {
@@ -71,21 +68,18 @@ export function projectHubCareer(saved) {
     paints: garage.unlocked.length, paintsTotal: garage.liveries.length,
     helmets: garage.unlockedHelmets.length, helmetsTotal: garage.helmets.length };
 }
-export function buildHomeView({season, academy, career, prefs}) {
+export function buildHomeView({season, academy, career}) {
   const s = seasonData(season), a = academyData(academy), p = career?.progress;
   const cards = { season: s.card, academy: a.card,
-    quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · 10랩 단일 경기'),
+    quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · 10랩 또는 AI 없는 자유주행'),
     garage: detail('garage', career ? career.livery + ' · ' + career.helmet + ' | 리버리 ' + career.paints + '/' + career.paintsTotal +
       ' · 헬멧 ' + career.helmets + '/' + career.helmetsTotal : '기본 차량 미리보기 · ' + noCareer),
     career: detail('career', career ? 'Lv. ' + p.level + ' · 누적 ' + p.totalXp + ' XP · 업적 ' + career.earned + '/' + career.total + ' · ' + career.title :
       noCareer, p ? [p.ratio, 1] : null),
-    settings: detail('settings', prefs ? (prefs.camera === 'cockpit' ? '콕핏' : 'T-Cam') + ' · 후방 ' + (prefs.rearView ? '켜짐' : '꺼짐') +
-      ' · 사운드 ' + (prefs.ag07Sound ? '켜짐' : '꺼짐') : '설정에서 현재 값을 확인하세요.'),
   };
-  return { cards, seasonSummary: s.summary, academySummary: a.summary, next: s.next, career };
+  return { cards, seasonSummary: s.summary, academySummary: a.summary, career };
 }
-const activePrefs = () => resolveAG07Preferences(new URLSearchParams(), readAG07Preferences());
-const relevantKey = k => !k || [CHAMPIONSHIP_KEY, CAREER_KEY, PREVIEW_CAREER_KEY, AG07_PREFS_KEY].includes(k) || k.startsWith('agp:academy:v1:');
+const relevantKey = k => !k || [CHAMPIONSHIP_KEY, CAREER_KEY, PREVIEW_CAREER_KEY].includes(k) || k.startsWith('agp:academy:v1:');
 
 export function bootHome(doc = document, win = window) {
   const at = id => doc.getElementById(id);
@@ -123,14 +117,14 @@ export function bootHome(doc = document, win = window) {
     if (!saved?.ok) { cachedCareer = null; oldCareerRaw = undefined; }
     else if (oldCareerRaw !== saved.raw) { cachedCareer = tryRead(() => projectHubCareer(saved)); oldCareerRaw = saved.raw; }
     model = buildHomeView({ season: tryRead(() => readChampionship()), academy: tryRead(() => academyStore().snapshot()),
-      career: cachedCareer, prefs: tryRead(activePrefs) });
+      career: cachedCareer });
     if (stage) stage.setAttribute('aria-label', cachedCareer ? '차고 · '+cachedCareer.livery+' · '+cachedCareer.helmet : '커리어 확인 불가 · 기본 차량 미리보기');
     const p = cachedCareer?.progress;
     text('hub-season-summary', model.seasonSummary); text('lessons', model.academySummary);
     text('hub-driver', cachedCareer?.nickname ?? '기록 확인 필요'); text('hub-level', p ? 'LV. ' + pad(p.level) : 'LV. —');
     text('hub-xp', p ? p.totalXp + ' XP / ' + (p.level === p.maxLevel ? '최대 레벨' : '다음까지 ' + p.toNext + ' XP') : 'XP —');
     meter('hub-xp-meter', p ? [p.ratio, 1] : null);
-    text('hub-next', model.next); text('hub-version', 'v' + VERSION);
+    text('hub-version', 'v' + VERSION);
     select(current); scene?.setAppearance(appearance());
   }
   function queue() {

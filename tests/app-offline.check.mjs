@@ -28,11 +28,12 @@ try {
     await p.click('.cta'); await p.locator('#championship').getByText('새 시즌', { exact: true }).first().click(); await p.getByText('시즌 생성', { exact: true }).first().click();
     await p.waitForFunction((k) => localStorage.getItem(k), KEY); const season = await p.evaluate((k) => localStorage.getItem(k), KEY);
     await c.close(); c = await open(); p = watch(c.pages()[0]); await c.setOffline(true); await p.goto(site.url + 'app.html');
-    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); assert.match(await p.locator('#record').innerText(), /0 \/ 10경기/);
+    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); assert.ok(await p.locator('#hub-season-summary').isVisible()); assert.match(await p.locator('#hub-season-summary').innerText(), /0\/10 완료 · 하버 링/);
     console.log('OK 오프라인 재시작 · 새 시즌 저장 유지');
     await p.goto(site.url + 'garage.html'); await p.waitForFunction(() => document.querySelectorAll('#garage-collection button, #garage-collection img').length > 3); await p.waitForTimeout(2500);
     await p.goto(site.url + 'career.html'); await p.locator('h1').first().waitFor(); await p.waitForTimeout(500);
-    await p.goto(site.url + 'ag07.html'); await p.locator('#ag07-course-grid[aria-busy="false"], #ag07-course-grid a').first().waitFor(); 
+    await p.goto(site.url + 'ag07.html'); await p.locator('#ag07-course-grid[aria-busy="false"]').waitFor();
+    await p.waitForFunction(() => { const all = [...document.querySelectorAll('.course img')]; return all.length === 10 && all.every((i) => i.complete && i.naturalWidth > 0); });
     await p.goto(site.url + 'academy.html'); await p.locator('#academy-lessons a').first().waitFor();
     await p.goto(site.url + '?race=1&seasonSeed=7&round=3&diff=hard'); await p.locator('#screen').waitFor(); assert.match(p.url(), /seasonSeed=7&round=3&diff=hard/); await p.waitForTimeout(500);
     console.log('OK 차고 · 커리어 · 빠른 경기 · 아카데미 목록 · 2D 비교 주소');
@@ -50,6 +51,11 @@ try {
       const s = await q.evaluate(() => __agp3d.snapshot()); assert.equal(s.ag07.course, id); assert.equal(s.msgShown, false); await q.close();
     }
     console.log('OK 3D 10코스: ' + ids.join(' '));
+    for (const id of ['harbor-ring', 'glass-gate']) {
+      const q = await mode3d(`?view=3d&free=1&track=${id}`, () => { const s = window.__agp3d?.snapshot(); return s?.drive?.free && s.ag07?.sceneryReady; });
+      const s = await q.evaluate(() => __agp3d.snapshot()); assert.equal(s.ag07.course, id); assert.equal(s.drive.free.cars, 1); assert.equal(s.msgShown, false); await q.close();
+    }
+    console.log('OK 오프라인 자유주행');
   }
   if (!only || only === 'academy') {
     for (let n = 1; n <= 8; n++) {

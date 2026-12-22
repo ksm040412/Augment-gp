@@ -12,13 +12,19 @@ const lazy = () => Promise.all([
 
 // +X is the actual chassis nose. Turn the entire physical model (including the
 // wheels and seat), not its texture or the screen: insignia remain readable.
-// Frame the *world-space* body bounds independently of the shell's menu width.
-function compose(T, camera, w, h) {
-  const portrait = matchMedia('(orientation: portrait)').matches;
-  const width = portrait ? .96 : w/h < 1.65 ? .68 : .635;
-  const maxHeight = portrait ? .61 : .64;
-  const cx = portrait ? .51 : w/h < 1.65 ? .63 : .615;
-  const cy = .54;
+// Fit the physical envelope to the space actually left by the live UI. Using
+// the measured rail rather than a hardcoded phone width also honors notches,
+// font scaling and rotated tablets. This runs only on a still-frame resize.
+function compose(T, camera, w, h, canvas) {
+  const hub = canvas.closest('.hub'), portrait = matchMedia('(orientation: portrait)').matches;
+  const rail = hub?.querySelector('.hub-rail')?.getBoundingClientRect();
+  const stage = canvas.getBoundingClientRect();
+  const left = portrait ? .007 * w : Math.max(.27 * w, (rail?.right ?? .3*w) - stage.left + Math.max(5,.009*w));
+  const right = w - Math.max(5,.016*w);
+  const width = Math.min((right-left)/w, portrait ? .985 : .70);
+  const cx = (left+right)/(2*w);
+  const maxHeight = portrait ? .60 : .65;
+  const cy = portrait ? .59 : .54;
   const dir = new T.Vector3(-.56,.197,.83).normalize(), target = new T.Vector3(0,.68,0);
   const points=[];
   for (const x of [-2.55,2.55]) for (const y of [0,1.20]) for (const z of [-.99,.99]) points.push(new T.Vector3(x,y,z));
@@ -124,7 +130,7 @@ async function prepare(wanted, isCurrent) {
       const dpr=Math.min(window.devicePixelRatio||1,1.35,1600/w,1000/h);
       if(w!==width||h!==height||pixelRatio!==dpr){
         width=w;height=h;pixelRatio=dpr;
-        renderer.setDrawingBufferSize(w,h,dpr);compose(T,camera,w,h);
+        renderer.setDrawingBufferSize(w,h,dpr);compose(T,camera,w,h,canvas);
       }
       renderer.render(scene,camera);
       return !renderer.getContext().isContextLost();

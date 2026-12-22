@@ -25,7 +25,7 @@ try {
   for (const [width, height] of [[1366, 768], [1194, 834], [1024, 768], [844, 390], [667, 320], [390, 844], [834, 1194]]) {
     await home.setViewportSize({ width, height });
     const m = await home.evaluate(() => ({ w: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight - innerHeight,
-      out: [...document.querySelectorAll('header button,.cta,nav a')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || r.width < 44 || r.height < 40; }).length }));
+      out: [...document.querySelectorAll('header button,.cta,nav a')].filter((e) => { const r = e.getBoundingClientRect(); if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return false; return r.left < 0 || r.right > innerWidth + 1 || r.width < 44 || r.height < 44; }).length }));
     assert.deepEqual([m.w <= 0, m.out], [true, 0], width + '×' + height + JSON.stringify(m));
     if (width > height && height >= 390) assert.ok(m.h <= 1, `세로 넘침 ${width}×${height}: ${m.h}`);
     if (shots) await home.screenshot({ path: `${shots}/home-${width}x${height}.jpg`, type: 'jpeg', quality: 80 });
@@ -51,7 +51,7 @@ try {
     await (await caches.open('other-game-v9')).put('./x', new Response('keep')); });
   const records = () => home.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
   await home.goto(site.url + 'app.html'); const before = await records();
-  assert.match(await home.locator('#record').innerText(), /0 \/ 10경기/); assert.match(await home.locator('#lessons').innerText(), /1 \/ 8/);
+  assert.ok(await home.locator('#hub-season-summary').isVisible()); assert.match(await home.locator('#hub-season-summary').innerText(), /0\/10 완료 · 하버 링/); assert.match(await home.locator('#lessons').innerText(), /1 \/ 8/);
   site.reset(); site.downAfter = 150; await press();
   await status(home, /저장하지 못했습니다/); assert.equal(await home.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), false);
   site.reset(); await press(); await status(home, /오프라인 준비 완료/);

@@ -1,4 +1,5 @@
 // Verify shipped entry points with Chromium / software WebGL, not device FPS.
+import { readCircuits } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
@@ -37,16 +38,15 @@ try{
   assert.deepEqual(dmgOff.opponentAugments.receipts,normal.opponentAugments.receipts);
   const back=page.locator('a[href="./ag07.html?damage=0"]'); assert.equal(await back.count(),1);
   await page.goto(new URL(await back.getAttribute('href'),base).href);
-  await page.locator('#ag07-course-grid a.course').last().waitFor();
-  assert.ok(await page.locator('#ag07-course-grid a.course').evaluateAll(as=>as.length===10&&as.every(a=>new URL(a.href).searchParams.get('damage')==='0')));
+  const undamaged=await readCircuits(page);
+  assert.ok(undamaged.length===10&&undamaged.every(c=>new URL(c.href,base).searchParams.get('damage')==='0'));
   await open(common+'&track=aero-field&damagetest=severe',{evolution:true,catalog:29});
   const rollback=await open(common+'&evolution=0',{evolution:false,catalog:30});
   assert.deepEqual(rollback.raceSelection.offer.candidates,normal.raceSelection.offer.candidates);
   assert.deepEqual(rollback.opponentAugments.receipts,normal.opponentAugments.receipts);
   assert.equal(await page.locator('a[href="./ag07.html?evolution=0"]').count(),1);
   await page.goto(base+'ag07.html?evolution=0');
-  await page.locator('#ag07-course-grid a.course').last().waitFor({timeout:30000});
-  const links=await page.locator('#ag07-course-grid a.course').evaluateAll(nodes=>nodes.map(n=>new URL(n.href).searchParams.get('evolution')));
+  const links=(await readCircuits(page)).map(c=>new URL(c.href,base).searchParams.get('evolution'));
   assert.deepEqual(links,Array(10).fill('0'));
   await open(common+'&catalog=20&evolution=1');
   const practice=await open(common+'&track=aero-field&catalog=20&evolution=1');

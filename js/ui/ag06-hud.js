@@ -101,12 +101,17 @@ export function createAG06Hud({root,dash,minimapNode,rearSlot,pauseBtn,recoverBt
     const n=Number.isInteger(s.total)&&s.total>=1?s.total:null;
     if(p!=null&&lastRank!=null&&p!==lastRank&&!s.finished)changeEffect(rank,'rank',p>lastRank);
     lastRank=p;
-    txt(rankMain,p!=null?'P'+p:'P–');
+    attr(root,'data-free',s.free?'':null);
+    txt(rankMain,s.free?'FREE':p!=null?'P'+p:'P–');
+    shown(rankField,!s.free);shown(lapMax,!s.free);
+    if(s.free)attr(rank,'aria-label','자유주행과 직전 랩');
     txt(rankField,'/ '+(n??'–'));
     const classified=s.finished&&(num(s.finishGap)!=null||s.gapKind==='finish');
     const liveDistance=s.ahead&&!s.grid&&!s.finished;
     const metres=liveDistance&&s.ahead.kind==='distance'?num(s.ahead.metres):null;
-    if(liveDistance){
+    if(s.free){
+      txt(gapLabel,'직전 랩');txt(gapMain,formatAG06Time(s.last));attr(gapLabel,'title',null);
+    }else if(liveDistance){
       txt(gapLabel,'앞차 거리');
       txt(gapMain,s.ahead.kind==='leader'?'선두':metres==null?'—':metres<1?'<1m':Math.round(metres)+'m');
       attr(gapLabel,'title','바로 앞 순위 차량까지의 코스 진행 거리');

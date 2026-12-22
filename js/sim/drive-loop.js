@@ -32,10 +32,15 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
   let script = null, scriptAt = 0, scriptStop = false;
 
   const tap = createTapLatch(); // 짧은 조향 탭 보존 (v0.2.47): 두 계산 사이에 누르고 뗀 조향을 다음 계산 한 번에 싣는다
+  let throttleTap = false, throttleTapUsed = 0; // 짧은 가속 탭 (race-loop.js 와 같은 규칙). queueThrottleTap 을 부르는 화면(AG07 자유주행)만 쓴다
   function onStep(tick) {
     let drive = input, recover = pendingRecover;
-    if (!script) drive = { ...input, steer: tap.take(input.steer) };
-    else tap.clear();
+    if (!script) {
+      const pulse = throttleTap && !input.throttle && !input.brake && !recover && !session.locked;
+      drive = { ...input, steer: tap.take(input.steer), throttle: pulse ? 1 : input.throttle };
+      if (pulse) throttleTapUsed++;
+    } else tap.clear();
+    throttleTap = false;
     if (script) {
       if (scriptAt >= script.length) {
         if (scriptStop) return; // 재생이 끝나면 계산하지 않는다 (같은 순번에서 결과 비교)
@@ -67,15 +72,19 @@ export function createDriveLoop(track, { carId = 'car-0', hz = 60 } = {}) {
     get input() { return { ...input }; },
     // 복구 요청 (일회성). 다음 계산에서 실행된다. 출발 잠금 중이면 받지 않는다
     requestRecover() { if (!session.locked) pendingRecover = true; return pendingRecover; },
-    clearPending() { pendingRecover = false; },
+    clearPending() { pendingRecover = false; throttleTap = false; },
+    queueThrottleTap() { if (session.locked || pendingRecover || script) return false; throttleTap = true; return true; },
+    clearThrottleTap() { throttleTap = false; },
+    get throttleTapPending() { return throttleTap; },
+    get throttleTapUsed() { return throttleTapUsed; },
     get pendingRecover() { return pendingRecover; },
     // 화면 프레임마다 부른다. active = 계산해도 되는 상태(정지·세로 화면이면 false). 돌린 계산 횟수를 돌려준다
     frame(now, active) {
-      if (!active) { prev = cur; prevSteer = curSteer; prevRoll = curRoll; } // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
+      if (!active) { throttleTap = false; prev = cur; prevSteer = curSteer; prevRoll = curRoll; } // 멈춘 동안은 마지막 계산 자세 그대로 (보간 비율이 0으로 돌아가도 뒤로 튀지 않게)
       return timer.frame(now, active, onStep);
     },
-    hide() { timer.hide(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
-    show() { timer.show(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
+    hide() { throttleTap = false; timer.hide(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
+    show() { throttleTap = false; timer.show(); prev = cur; prevSteer = curSteer; prevRoll = curRoll; },
     // 그리기용: 마지막 두 계산 자세와 보간 비율
     poses() { return { prev, cur, alpha: clock.alpha, recoveries: session.recoveries, tick: session.tick, prevSteer, curSteer, prevRoll, curRoll }; },
     view() { return sessionView(session); },

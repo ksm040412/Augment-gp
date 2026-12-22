@@ -5,7 +5,6 @@ import { buildHomeView, projectHubCareer } from '../js/ui/ag08-home.js';
 import { CAREER_KEY, readCareer } from '../js/ui/career-storage.js?v=helmet4';
 import { createChampionship, recordChampionshipResult, upcomingChampionshipRace } from '../js/sim/championship.js';
 import { CAREER_RECORD_VERSION } from '../js/sim/career.js?v=helmet4';
-import { resolveAG07Preferences } from '../js/ui/ag07-preferences.js';
 
 const readOnly = raw => ({ getItem(k) { assert.equal(k, CAREER_KEY); return raw; }, setItem() { throw Error('unexpected write'); } });
 const fresh = () => readCareer(readOnly(null));
@@ -13,7 +12,7 @@ const event = { runId:'home1', round:1, trackId:'harbor-ring', difficulty:'norma
   elapsedMs:410001, bestLapMs:40100, fastestLap:true, augments:['C01','R01','C07','L01'], overtakes:13, recordVersion:CAREER_RECORD_VERSION, final:null };
 const opts = {
   season:{ok:true, state:null}, academy:{current:1, rows:Array(8).fill('new')},
-  career:projectHubCareer(fresh()), prefs:resolveAG07Preferences(new URLSearchParams(),{}),
+  career:projectHubCareer(fresh()),
 };
 function round(s) {
   const {round, trackId} = upcomingChampionshipRace(s);
@@ -21,21 +20,21 @@ function round(s) {
     finishTime:405+k,augments:['C01','L04','R05','C03']}));
   return recordChampionshipResult(s,{round,trackId,result:{entries,pointsTotal:39}});
 }
-test('AG08 fresh player: six real actions, no fictional placing or earned goals',()=>{
+test('AG08 fresh player: five destinations and header settings, no fictional placing or earned goals',()=>{
   const v = buildHomeView(opts);
-  assert.equal(Object.keys(v.cards).length,6); assert.equal(v.career.nickname,'루키 드라이버');
+  assert.deepEqual(Object.keys(v.cards).sort(),['academy','career','garage','quick','season']); assert.equal(v.career.nickname,'루키 드라이버');
   assert.equal(v.career.progress.totalXp,0); assert.equal(v.career.progress.toNext,100);
   assert.equal(v.career.earned,0); assert.equal(v.career.paints,3); assert.equal(v.career.helmets,3);
-  assert.match(v.next,/첫 경기 · 하버 링/); assert.doesNotMatch(v.cards.season.text,/P[1-8]/);
+  assert.equal(v.cards.season.title,'1전 · 하버 링'); assert.doesNotMatch(v.cards.season.text,/P[1-8]/);
   assert.deepEqual(v.cards.season.meter,[0,10]); assert.equal(v.cards.academy.href,'./?view=3d&race=1&academy=1');
   assert.match(v.cards.quick.text,/10개 서킷 · 8대 · 10랩/); assert.equal(v.cards.quick.href,'./ag07.html');
-  assert.match(v.cards.settings.text,/콕핏 · 후방 켜짐 · 사운드 켜짐/);
+  assert.ok(!('next' in v)); assert.match(v.cards.quick.text,/자유주행/);
 });
 test('AG08 accepted progress: official player ranking and next track use the ledger, not array position',()=>{
   let s=round(createChampionship({seed:7})); let v=buildHomeView({...opts,season:{ok:true,state:s}});
-  assert.match(v.cards.season.text,/1 \/ 10경기 완료 · 에어로 필드 · P8 · 1점/); assert.equal(v.next,'RD 02 · 에어로 필드');
+  assert.equal(v.cards.season.title,'2전 · 에어로 필드'); assert.match(v.cards.season.text,/1 \/ 10경기 완료 · P8 · 1점/); assert.match(v.seasonSummary,/에어로 필드/);
   for(let i=1;i<10;i++)s=round(s); v=buildHomeView({...opts,season:{ok:true,state:s}});
-  assert.equal(v.next,'시즌 완료'); assert.match(v.cards.season.text,/P8 · 10점/); assert.deepEqual(v.cards.season.meter,[10,10]);
+  assert.equal(v.cards.season.title,'시즌 완료'); assert.match(v.cards.season.text,/P8 · 10점/); assert.deepEqual(v.cards.season.meter,[10,10]);
 });
 test('AG08 projected retro awards and original equipped paint/helmet do not mutate a legacy ledger',()=>{
   const original={...fresh().data,version:1,events:[event],nickname:'테스트 드라이버'};
@@ -60,10 +59,10 @@ test('AG08 skipped and uncompleted lessons do not issue a license; all completed
   rows[2]='completed';const left=buildHomeView({...opts,academy:{rows,current:1}});assert.equal(left.academySummary,'7 / 8');assert.match(left.cards.academy.href,/academy=2$/);
   rows[1]='completed';const all=buildHomeView({...opts,academy:{rows,current:1}});assert.match(all.cards.academy.text,/라이선스 발급 완료/);
 });
-test('AG08 unreadable sources stay unknown independently; authoritative preference defaults apply',()=>{
+test('AG08 unreadable sources stay unknown independently; do not invent saved progress',()=>{
   assert.equal(projectHubCareer(readCareer(readOnly('broken'))),null);
-  const v=buildHomeView({...opts,career:null,season:{ok:false},prefs:resolveAG07Preferences(new URLSearchParams(),{camera:'tcam',rearView:false,ag07Sound:false})});
+  const v=buildHomeView({...opts,career:null,season:{ok:false}});
   assert.equal(v.career,null);assert.equal(v.cards.season.meter,null);assert.doesNotMatch(v.cards.season.text,/0 \/|하버 링/);
   assert.match(v.cards.garage.text,/기본 차량 미리보기/);assert.doesNotMatch(v.cards.garage.text,/3\/12/);
-  assert.match(v.cards.settings.text,/T-Cam · 후방 꺼짐 · 사운드 꺼짐/);assert.match(v.cards.quick.text,/10개/);
+  assert.ok(!('settings' in v.cards));assert.match(v.cards.quick.text,/10개/);
 });

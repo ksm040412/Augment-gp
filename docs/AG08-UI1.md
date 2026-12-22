@@ -2,7 +2,35 @@
 
 **범위:** UI-0 공통 디자인(#151) 위의 실제 `app.html` 메인 홈. AG07 엔진·차량, 경기 진입 주소, 기존 저장 구조, #149 자동 업데이트/패치노트 규칙은 유지한다. UI-2~7은 사용자의 이번 홈 디자인 승인 뒤 별도로 개발한다.
 
-## 화면과 동작
+## #152 가독성 재검수 (v0.2.76 후보)
+
+독립 검수 대상 `be9c037` 이후 최종 `ef41aba`의 PWA 보완도 포함한 상태에서 최신 공식 main `2fb9cbd` (#149 및 #150 병합 완료)를 작업 브랜치에 합쳤다. 충돌 3개는 app.html (AG08 홈 + #150의 실제 단일 경기 진입), ag-worker.js (자동 재생성), PROGRESS.md (양쪽 기록 보존)로 해결했다. 차고와 경기 엔진, 저장 키, 공식 Pages는 변경하지 않는다.
+
+- 한국어를 앞에 크게, 영어는 보조로 표시. 시즌은 가장 큰 행. 설정은 우측 상단 한 곳, 메뉴는 5개.
+- 휴대폰 가로에는 상세 카드와 별도 정보 버튼이 없다. 시즌 진행과 다음 코스를 한 줄로 표시하며 하단은 실제 닉네임·레벨·XP·버전만 표시한다. 데스크톱·태블릿의 상세 카드에서만 시즌 상세를 보여 준다.
+- 실제 장착 차량/헬멧/착석 드라이버를 화면에서 메뉴와 겹치지 않는 공간에 맞춰 카메라를 구성한다. 정적 폴백, 유휴 정지 렌더와 PWA 양보 유지.
+- 버전은 #150의 0.2.75 다음인 0.2.76으로 올린다. 날짜는 2026-12-23(한국 시간)을 후보로 기록; 아직 배포하지 않았으므로 승인 후 실제 배포일이 달라지면 날짜와 무결성 목록을 확정한다. UI-2~7은 착수하지 않았다.
+
+### 새 실제 화면 비교 및 계측
+
+위가 기존 독립 검수본(be9c037), 아래가 수정본이며 두 캡처의 뷰포트는 동일하다.
+
+- [667×320](evidence/ag08/readability/home-667x320.jpg) · [844×390](evidence/ag08/readability/home-844x390.jpg) · [390×844](evidence/ag08/readability/home-390x844.jpg)
+- [1194×834](evidence/ag08/readability/home-1194x834.jpg) · [1280×720](evidence/ag08/readability/home-1280x720.jpg) · [1366×768](evidence/ag08/readability/home-1366x768.jpg)
+- [실제 계측 원자료](evidence/ag08/readability/layout.json)
+
+| 해상도 | 시즌 제목 | 다른 메뉴 제목 | 최소 표시 글자 | 차량 폭/화면 폭 | UI 교차 |
+|---|---:|---:|---:|---:|---:|
+| 667×320 | 20px | 16px | 11px | 62.4% | 0 |
+| 844×390 | 20px | 16px | 11px | 61.6% | 0 |
+| 390×844 | 23px | 18px | 11px | 88.6% | 0 |
+| 1194×834 | 23px | 18px | 11px | 60.5% | 0 |
+| 1280×720 | 23.68px | 18px | 11px | 60.2% | 0 |
+| 1366×768 | 25.27px | 18.44px | 11px | 60.1% | 0 |
+
+Chromium 145 SwiftShader 실제 렌더 장면에서 차량/운전자/헬멧/바퀴의 35,611개 투영 삼각형과 UI 사각형 교차를 검사했다. 요구 해상도 6개 및 1536×709, 1920×1080까지 8/8 통과. 가로 넘침, 차량 잘림, 44px 미만 터치영역, 메뉴 글자 잘림, 11px 미만 표시 글자, 제목/서킷 상세 중복 위치 모두 0. 667×320에서 메뉴/페이지 스크롤 0, 메뉴 5개와 유일 설정 톱니바퀴 확인. 실제 WebGL 데이터 절약 폴백도 6개 해상도에서 0개 캔버스, 전체 차량과 조작영역 분리. 실제 하드웨어·Safari 성능으로 해석하지 않는다.
+
+## 첫 검수 당시 화면과 동작 (역사 기록)
 
 - 실제 장착 차량/헬멧과 차고용 착석 드라이버를 기존 렌더러 자산으로 표시한다. 메인 홈에서만 낮은 전방 사선 카메라와 타이어 랙을 배치하며 실제 주행 카메라, 기존 차고의 구성·조명, 물리는 바꾸지 않는다.
 - 승인 레퍼런스의 좌측 메뉴 6행·사선 청록 선택 테두리·현재 이벤트 정보 패널·우측 장착 차·하단 프로필을 재현한다. 실측 전적/XP/오프라인 저장 상태만 표시한다. 클라우드 연결, 배터리, 임의의 기록은 표시하지 않는다.
@@ -25,7 +53,7 @@
 
 3회 외형 전환, context loss/restore, pagehide/pageshow, 실제 차고 진입/복귀에서 외형 유지 및 기존 원장 바이트 동일. Save-Data에서는 모델 파일 요청과 WebGL 컨텍스트 생성 0. 기존 차고 실제 경로 37 draw 측정. 새로운 이미지·모델·폰트 바이너리 추가 0B. 기존 차체 BIN 2,521,656B, 설명 JSON 28,172B, 착석 GLB 281,104B 재사용(신규 온라인 첫 화면에서 해당 3개 약 2.83MB 요청); 폴백 기존 garage.webp 72,236B. 홈 정지 프레임을 실제 주행 FPS 성능이라고 해석하지 않는다.
 
-## 실제 캡처
+## 첫 검수 당시 실제 캡처
 
 - [레퍼런스 동일 해상도 1536×709](evidence/ag08/home-1536x709.jpg)
 - [변경 전 1366×768](evidence/ag08/before-home-1366x768.jpg) → [변경 후](evidence/ag08/home-1366x768.jpg)
@@ -35,22 +63,26 @@
 
 소형 가로 화면은 44px 터치 높이를 지키기 위해 메뉴 영역을 스크롤한다. 6개 행 모두 접근 가능하다. 기존 AG07 로우폴리 차체 형상 및 조명 재질은 사용자 레퍼런스의 사진풍 표현과 차이가 있으며, 기존 PWA 설치·저장 동작이 필요하므로 헤더 우측 배치가 다르다.
 
-## 재현 명령
+## 재현 명령 (기존 + 재검수)
 
 ```sh
+npm run app:pack
 npm run app:check
+npm test
 node --test tests/static.test.mjs tests/app-pack.test.mjs tests/ag08-home.test.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-layout.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-data.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-scene.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
+AGP_CHROMIUM=<Chromium> node tests/app-update.check.mjs
+AGP_CHROMIUM=<Chromium> node tests/app-offline.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-update-order.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-pwa-save.check.mjs
 AGP_ONLY=multi AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
 AGP_ONLY=break AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
 ```
 
-기준 공식 main `494a01c`; #149 `3cd0e39` → UI-0 #151 → 이 UI-1. #150 `0dd1dd5` 단일 경기는 별도 브랜치로 보존하고 홈의 단일 경기 링크 `./ag07.html`을 유지한다. 통합 시 app.html (홈 레이아웃 유지·실제 패키지 용량 다시 계산), ag-worker.js (양쪽 runtime 파일 포함 자동 재생성), PROGRESS.md 및 PWA 문서를 함께 검토한다. 버전/패치노트는 실제 승인된 출시에서 한 번 확정하며 이번 시험판 버전은 0.2.74 그대로다.
+첫 검수 기준 공식 main `494a01c`; #149 `3cd0e39` → UI-0 #151 → 이 UI-1. #150 `0dd1dd5` 단일 경기는 별도 브랜치로 보존하고 홈의 단일 경기 링크 `./ag07.html`을 유지한다. 통합 시 app.html (홈 레이아웃 유지·실제 패키지 용량 다시 계산), ag-worker.js (양쪽 runtime 파일 포함 자동 재생성), PROGRESS.md 및 PWA 문서를 함께 검토한다. 버전/패치노트는 실제 승인된 출시에서 한 번 확정하며 이번 시험판 버전은 0.2.74 그대로다.
 
 검사 상태: 정적·앱 패키지·데이터 Node 26/26. 실제 홈 데이터·장면·레이아웃 검사 통과. 기존 차고 본 검사 통과, 전체 차고 드라이버 브라우저 검사는 소프트웨어 부하 시간 초과.
 

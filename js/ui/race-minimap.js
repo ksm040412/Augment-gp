@@ -47,8 +47,9 @@ export function createRaceMinimap(track, race) {
   header.setAttribute('aria-hidden', 'true');
   header.textContent = track.name;
 
+  const alone = race.cars.length === 1; // AI 없는 자유주행
   const map = svg('svg', { viewBox: `0 0 ${geometry.width} ${geometry.height}`, role: 'img',
-    'aria-label': `${track.name} 미니맵. 청록 화살표는 내 차, 색 점은 AI 팀, 격자선은 출발·결승선.` });
+    'aria-label': `${track.name} 미니맵. 청록 화살표는 내 차,${alone ? '' : ' 색 점은 AI 팀,'} 격자선은 출발·결승선.` });
   const checker = 'minimap-finish-checker';
   map.append(
     svg('defs', {}, svg('pattern', { id: checker, width: 3.2, height: 3.2, patternUnits: 'userSpaceOnUse' },

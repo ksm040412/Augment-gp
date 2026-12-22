@@ -3,6 +3,7 @@
 // only car-0 uses the stock AI proxy. A real WebGL first frame is required;
 // between checkpoints the test may suppress draws while retaining real UI,
 // timers, physics and results. This is not real-device FPS QA.
+import { menuReady, readCircuits } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -60,17 +61,13 @@ async function verifyPicker(){
   const log=watch(p);
   try {
     await p.goto(base+'ag07.html');
-    const links=p.locator('#ag07-course-grid a.course');
-    await links.last().waitFor();
-    const readLinks=()=>links.evaluateAll(a=>a.map(x=>({
-      href:x.getAttribute('href'),label:x.getAttribute('aria-label'),shape:x.querySelector('path.track')?.getAttribute('d'),
-    })));
+    const readLinks=()=>readCircuits(p);
     const normal=await readLinks();
     assert.equal(normal.length,10);
     assert.equal(new Set(normal.map(x=>x.shape)).size,10);
     assert.ok(normal.every(x=>x.shape?.length>200));
     for(const [i,c] of inventory.entries()){
-      assert.equal(normal[i].label,c.ko+' 경기 열기');
+      assert.equal(normal[i].name,c.ko);
       assert.equal(normal[i].href,'./?'+pickerQuery(c.id));
     }
     await p.locator('input[name=camera][value=tcam]').check();
@@ -80,7 +77,9 @@ async function verifyPicker(){
     alternate.forEach((a,i)=>assert.equal(a.href,'./?'+pickerQuery(inventory[i].id,{camera:'cockpit',difficulty:'hard'})));
     // One genuine chooser click and the real driver's menu return, without
     // the replay hook or a seeded query override.
-    await p.getByRole('link',{name:'에어로 필드 경기 열기'}).tap();
+    await p.locator('.course[data-course=aero-field]').tap();
+    assert.ok(new URL(p.url()).pathname.endsWith('ag07.html'),'카드만 골라서는 경기로 가지 않는다');
+    await p.locator('#ag07-go').tap();
     const aero=await awaitRace(p);
     assert.equal(aero.ag07.course,'aero-field');
     assert.equal(aero.ag07.practice,false);
@@ -99,11 +98,12 @@ async function verifyPicker(){
     const confirm=menu.locator('[data-ag06-action="return-confirm"]');
     await confirm.waitFor({state:'visible'});
     await Promise.all([
-      p.waitForURL(base+'ag07.html',{waitUntil:'domcontentloaded',timeout:60000}),
+      p.waitForURL(base+'ag07.html?track=aero-field&diff=hard',{waitUntil:'domcontentloaded',timeout:60000}),
       confirm.press('Enter'),
     ]);
-    await p.locator('#ag07-course-grid a.course').last().waitFor();
-    assert.equal(await p.locator('#ag07-course-grid a.course').count(),10);
+    await menuReady(p);
+    assert.equal(await p.locator('.course').count(),10);
+    assert.equal(await p.locator('.course input:checked').getAttribute('value'),'aero-field');
     log.assertClean();
     return normal.map(x=>x.href);
   } finally { await p.close(); }

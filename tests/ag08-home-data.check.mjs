@@ -15,8 +15,13 @@ try {
   const select = async key => { await p.locator('[data-hub-menu="'+key+'"]').focus();
     assert.equal(await p.locator('[data-hub-menu].is-selected').getAttribute('data-hub-menu'),key); };
   const txt = async sel => await p.locator(sel).textContent();
+  const koreanFirst=await p.evaluate(()=>['#hub-title,#hub-subtitle','#hub-enter-label,#hub-enter-en'].map(pair=>{
+    const [ko,en]=document.querySelectorAll(pair);return /[가-힣]/.test(ko.textContent)&&
+      Number.parseFloat(getComputedStyle(ko).fontSize)>Number.parseFloat(getComputedStyle(en).fontSize);
+  }));assert.deepEqual(koreanFirst,[true,true], 'Korean title / CTA precede and outweigh English');
+
   assert.equal(await txt('#hub-driver'),'루키 드라이버'); assert.match(await txt('#record'),/0 \/ 10경기/);
-  assert.equal(await txt('#lessons'),'0 / 8'); assert.match(await txt('#hub-next'),/첫 경기 · 하버 링/);
+  assert.equal(await txt('#lessons'),'0 / 8'); assert.equal(await txt('#hub-title'),'1전 · 하버 링'); assert.equal(await p.locator('#hub-next').count(),0);
   await select('quick'); assert.match(await txt('#record'),/10개 서킷/); assert.equal(await p.locator('#hub-enter').getAttribute('href'),'./ag07.html');
   const fixture=await p.evaluate(async () => {
     const st=await import('./js/ui/championship-storage.js?v=helmet4'), cs=await import('./js/ui/career-storage.js?v=helmet4');
@@ -35,11 +40,11 @@ try {
     return [st.CHAMPIONSHIP_KEY,cs.CAREER_KEY,prefs.AG07_PREFS_KEY].map(k=>[k,localStorage.getItem(k)]);
   });
   await p.reload();assert.equal(await txt('#hub-driver'),'검수 드라이버');assert.match(await txt('#hub-xp'),/143 XP/);
-  assert.match(await txt('#record'),/1 \/ 10경기 완료 · 에어로 필드 · P8 · 1점/);
+  assert.equal(await txt('#hub-title'),'2전 · 에어로 필드'); assert.match(await txt('#record'),/1 \/ 10경기 완료 · P8 · 1점/);
   await select('garage');assert.match(await txt('#record'),/ARCTIC WHITE · POLAR/);
   await select('academy');assert.match(await txt('#record'),/1 \/ 8강 수료 · 03 코너 공략/);
   assert.match(await p.locator('#hub-enter').getAttribute('href'),/academy=3$/);
-  await select('settings');await p.keyboard.press('Enter');await p.waitForURL('**/season.html#settings');
+  assert.equal(await p.locator('[data-hub-menu=settings]').count(),0); await p.locator('.settings-link').focus();await p.keyboard.press('Enter');await p.waitForURL('**/season.html#settings');
   assert.ok(await p.getByRole('button',{name:'패치노트 보기'}).isVisible());
   await p.goto(url(home));assert.deepEqual(await p.evaluate(f=>f.map(([k])=>[k,localStorage.getItem(k)]),fixture),fixture);
   const remote=await c.newPage(); await remote.goto(url('app.html'));await p.bringToFront();
@@ -51,8 +56,11 @@ try {
   await remote.close();await c.close();
   const mobile=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const tp=await mobile.newPage();await tp.goto(url(home));
-  await tp.locator('[data-hub-preview=garage]').tap();assert.equal(tp.url(),url(home));
-  assert.match(await tp.locator('#record').textContent(),/리버리 3\/12 · 헬멧 3\/12/);
+  assert.equal(await tp.locator('.menu-inspect:visible').count(),0); assert.ok(await tp.locator('#hub-season-summary').isVisible());
+  assert.match(await tp.locator('#hub-season-summary').innerText(),/하버 링/);
+  // Touch tablets have room to preview without entering, phones open the link directly.
+  await tp.setViewportSize({width:1194,height:834});await tp.locator('[data-hub-preview=garage]').tap();assert.equal(tp.url(),url(home));
+  assert.match(await tp.locator('#record').innerText(),/리버리 3\/12 · 헬멧 3\/12/);await tp.setViewportSize({width:844,height:390});
   await tp.locator('[data-hub-menu=academy]').tap();await tp.waitForURL('**/academy.html');
   assert.equal(await tp.locator('#academy-lessons a').count(),4);await tp.locator('a[data-app-return][href="./app.html"]').first().tap();
   await tp.waitForURL('**/app.html');assert.equal(await tp.locator('#hub-driver').textContent(),'루키 드라이버');
