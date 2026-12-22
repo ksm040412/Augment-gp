@@ -3,6 +3,7 @@
 import {poseAt,wrapS,deltaS} from '../../js/sim/track.js';
 import {findCorners,offsetPointAt,WALL} from '../../js/render/3d/track-geometry.js';
 import {AG07_BRAKING_PLAN} from '../../js/render/3d/ag07-board-plan.js';
+import {sightlineSurvey} from './sightlines.mjs';
 const SPECS=Object.freeze({
   fence:[20,1.2,5],ad:[9,1.4,5.5],tyres:[9,2.4,5.2],marshal:[3.4,3.4,8],
   lamp:[3,2.4,7],stand:[16,8,12],start:[6.2,1.45,4.8],
@@ -117,6 +118,22 @@ export function planTrackside(course,t,height=()=>0,legacyBoards){
   for(const kind of FACILITIES)if(!sites.some(p=>p.kind===kind)){
     if(kind==='start')continue;
     for(let i=0;i<85;i++)if(add(kind,t.length*((i*29+seed)%85)/85,1,[0]))break;
+  }
+  // Relocate ONLY kits in an audited viewing corridor, after all original
+  // reservations are fixed. This does not cascade later unaffected sites.
+  const visible=sightlineSurvey(t,course.id);
+  for(let i=0;i<sites.length;i++){
+    const old=sites[i];if(visible(old))continue;
+    const others=sites.filter((_,j)=>j!==i);let replacement;
+    for(const shift of [0,12,-12,26,-26,44,-44,70,-70,105,-105,150,-150]){
+      choose:for(const sign of [old.side,-old.side])for(const extra of [0,3.2,7,12,18]){
+        const r=pad(t,old.s+shift,sign,old.kind,extra,height,floor,boards,others);
+        if(r&&visible(r)){replacement=r;break choose;}
+      }
+      if(replacement)break;
+    }
+    if(!replacement)throw Error(course.id+': cannot find open sightline for '+old.kind+' at '+old.s);
+    sites[i]=replacement;
   }
   return sites;
 }

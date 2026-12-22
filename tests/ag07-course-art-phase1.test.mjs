@@ -8,6 +8,7 @@ import {buildTrack} from '../js/sim/track.js';
 import {AG07_COURSES} from '../js/ui/ag07-courses.js';
 import {installTracksideKit} from '../js/render/3d/ag07-trackside-kit.js';
 import {KITS,SITES} from '../js/render/3d/ag07-trackside-sites.js';
+import {officialSightRays} from '../tools/course-scenery/sightlines.mjs';
 import {roadInk} from '../js/render/3d/ag07-race-surfaces.js';
 const defs=JSON.parse(readFileSync(new URL('../data/ag07-courses.json',import.meta.url))).tracks;
 const canvasStub=()=>({width:0,height:0,getContext:()=>new Proxy({},{get:()=>()=>{}})});
@@ -75,4 +76,28 @@ test('surface teardown forgets borrowed mesh attributes, shaders and maps; BFCac
     assert.equal(road.material.color.getHex(),c);assert.equal(road.geometry.hasAttribute('courseInk'),false);
     assert.equal(sea.material.map,null);assert.equal(meshes.grass.material.map,null);assert.equal(sea.geometry.attributes.uv,oldUV);
   }
+});
+
+test('new scenery leaves the actual printed braking faces and surveyed switchback apexes visible',()=>{
+  const prior=globalThis.document;
+  globalThis.document={createElement:canvasStub};
+  try{
+    for(const course of AG07_COURSES.slice(1)){
+      const track=buildTrack(defs[course.id]),scene=new T.Scene(),kit=installTracksideKit({scene,track},course);
+      try {
+        scene.updateMatrixWorld(true);
+        const ray=new T.Raycaster(),origin=new T.Vector3(),dir=new T.Vector3();
+        const approachRays=officialSightRays(track,course.id);
+        assert.ok(approachRays.length>600,course.id);
+        for(const [x,y,z,dx,dy,dz] of approachRays){
+          origin.set(x,y,z);dir.set(dx,dy,dz);ray.near=.06;ray.far=dir.length()-.12;
+          ray.set(origin,dir.normalize());
+          // Three ignores the catch net alpha texture for ray-triangle tests:
+          // an open diamond in the mesh does not excuse a bad placement.
+          const [hit]=ray.intersectObjects(scene.children,true);
+          assert.ok(!hit,course.id+' '+(hit?.object.name||'')+' at '+x.toFixed(1)+','+z.toFixed(1));
+        }
+      }finally{kit.dispose();}
+    }
+  }finally{if(prior)globalThis.document=prior;else delete globalThis.document;}
 });
