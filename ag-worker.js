@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "8b9168d57104062f";
-const BYTES = 23337708;
+const REVISION = "b0c34a893801ab62";
+const BYTES = 23337795;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -328,7 +328,7 @@ const FILES = [
 ["js/ui/race-resume-countdown.js","sha256-0Ctz5ya3B40ulEK5cZ9Ge0NZ+g1AmHdaYUADlwlcEb0="],
 ["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],
 ["js/ui/touch-test.js","sha256-QGlJDcCFO8KO4Um9Y6bhgNSCLIpnHjAoIsfs/GdiSns="],
-["js/ui/view3d.js","sha256-UP9n9La0Rrl4iVXJ+NrkEuOXJx5vmb+hGu3BrpthwuM="],
+["js/ui/view3d.js","sha256-fo4PWpQ229CQziYenkfM+dJVkQgzCHaabYvbHJCR034="],
 ["js/version.js","sha256-IDXHST4XVSWIBNYnCkKc7RoOPhC4afHYxPPym8L4V3A="],
 ["season.html","sha256-QxtaTgjthr58v0hotY1APbHQRFB05yOw5SWgyUTMVrQ="],
 ["trial-ui/art.js","sha256-7oZa3TZgkvdPDt53y65c3VStOArFM7HjMH0/35pbv2s="],

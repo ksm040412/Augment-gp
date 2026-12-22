@@ -79,8 +79,8 @@ const PLAYER_CAR = 'car-0';     // js/main.js 와 같은 플레이어 차량 ID
 // &mock=8 = 모형 차를 더해 8대 예비 측정(실제 주행에서만, 그림만) · &perf=1 = 주행 시작 뒤 60초 FPS 기록·판정 · &dpr=1|1.5|2 = 해상도 상한(저사양 시험)
 const PERF = perfOptions(PARAMS);
 // 경기 모드에서는 모형 차를 쓰지 않는다 (실제 AI 7대와 같은 자리에 겹쳐 그리지 않게). 주소에 &mock 이 있어도 무시하고 진단창에 적는다
-const MOCK_IGNORED = CIRCUIT && PERF.mock > 1;
-const MOCK_COUNT = CIRCUIT ? 1 : PERF.mock;
+const MOCK_IGNORED = RACE && PERF.mock > 1;
+const MOCK_COUNT = RACE ? 1 : PERF.mock;
 const MAX_DPR = PERF.dpr;       // 렌더링 해상도 상한 (제안: 기본 1.5, 저사양 시험은 &dpr=1)
 
 // 코스 자료: 2D 경기와 같은 파일·같은 계산(buildTrack)을 쓴다. 좌표를 따로 정의하지 않는다
@@ -130,7 +130,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   // 고른 서킷·난이도·AI 유무로 돌아온다. 기본값은 적지 않아 기존 복귀 주소가 그대로다
   if(AG07&&TRACK_ID!=='harbor-ring')chooserParams.set('track',TRACK_ID);
-  if(RACE&&['easy','hard'].includes(PARAMS.get('diff')))chooserParams.set('diff',PARAMS.get('diff'));
+  if(CIRCUIT&&['easy','hard'].includes(PARAMS.get('diff')))chooserParams.set('diff',PARAMS.get('diff'));
   if(FREE)chooserParams.set('ai','off');
   const chooserQuery=chooserParams.toString();
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
@@ -753,20 +753,21 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function updateDash() {
     const shown = !!scene && showsHud(scene.view);
     if (shown !== dashText.shown) { dash.hidden = !shown; dashText.shown = shown; }
-    const raceNow = CIRCUIT ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
+    const raceNow = RACE ? drive.raceInfo() : null; // 한 프레임에 한 번만 읽는다
     if (RACE) updateLights(raceNow);
-    if(ag07Hud)updateAG07(raceNow);
+    const hudRace=FREE?drive.raceInfo():raceNow; // 자유주행은 순위 없는 상태만 HUD 에 준다
+    if(ag07Hud)updateAG07(hudRace);
     if(freeStart)freeStart.hidden=!(shown&&drive.waiting&&st.status==='running'&&!paused&&!portrait&&!inputBlocked());
     if (!shown) return;
     if (scene.view !== dashText.view) { dash.dataset.view = scene.view; dashText.view = scene.view; }
     const view=drive.view();
-    const d = dashState(view, { locked: drive.session.locked, paused, autoAccel, race: RACE ? raceNow : null });
+    const d = dashState(view, { locked: drive.session.locked, paused, autoAccel, race: raceNow });
     if(ag06Ui){
       const stats=ag06Api.ag06Telemetry({
-        raceInfo:raceNow,view,car:drive.race.byId[drive.carId],artView:scene.view,dash:d,
+        raceInfo:hudRace,view,car:drive.race.byId[drive.carId],artView:scene.view,dash:d,
         trackName:drive.race.track.name==='하버 링'?'HARBOR RING':drive.race.track.name,paused,
       });
-      if(ag07Presentation)stats.ahead=ag07Presentation.ag07Ahead({raceInfo:raceNow,track:drive.race.track,
+      if(ag07Presentation)stats.ahead=ag07Presentation.ag07Ahead({raceInfo:hudRace,track:drive.race.track,
         byId:drive.race.byId,carId:drive.carId});
       ag06Ui.hud.update(stats);
       ag06Ui.owned.update(currentAG06Cards());
