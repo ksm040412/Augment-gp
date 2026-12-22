@@ -10,7 +10,7 @@
 
 | 검사 | 원인 | 근거 | 한 일 | 결과 |
 |---|---|---|---|---|
-| `race3d` `race3d-layout` `race-proximity` | 검사 도우미가 찾는 코드 줄이 바뀜 | 경기 설정이 `raceOptions` 한 곳으로 합쳐짐 | 도우미의 찾는 줄 갱신 | 통과 |
+| `race3d` `race3d-layout` `race-proximity` `wheels3d` `collision3d` `button-tap` `steer-tap` `stage2-contact-replay` `stage2-full-race` | 검사 도우미가 찾는 코드 줄이 바뀜 | 경기 설정이 `raceOptions` 한 곳으로 합쳐짐 | 도우미의 찾는 줄 갱신 | 통과 |
 | `ag07-preferences` `ag07-release-picker` `evolution-release-routes` | 카드 수 30/29, 버전 0.2.71을 기대. `ag07-pack.js` 뒤에 `?v=`가 붙어 실패 흉내가 안 걸림 | v0.2.72부터 하버 링 32종·나머지 31종(`docs/AG07.md`, `docs/AUGMENTS.md`) | 32/31, 버전은 `js/version.js`에서 읽기, 주소 무늬 갱신 | 통과 |
 | `ag07-full-race-matrix` | 위와 같은 카드 수, `let drive` 줄 모양 | 위와 같음 | 갱신 | 10개 코스 모두 통과 |
 | `ag07-official` | 옛 화면이 `ag07` 이름의 파일을 하나도 안 받는다고 기대 | 규칙·이름표용 작은 파일 7개를 공용으로 씀. 그림·소리·HUD는 받지 않음 | 정확히 그 7개만 허용. 요청 기록을 옛 화면을 열기 직전에 비움 | 통과 |
@@ -20,6 +20,7 @@
 | `ag07-throttle-tap` (두 번째 원인) | 빨간불에 밟고 GO 직후 바로 나간다고 기대 | `a18c12c` 부정 출발 규칙: GO 뒤 60틱 정지 | GO 직후 정지, 60틱 뒤 출발을 검사 | 통과 |
 | `race-results` | `let drive` 줄 모양. 연습 경기를 여는 주소가 바뀜 | 이제 증강이 기본이고 `catalog=20`이 연습 | 갱신 | 통과 |
 | `race-rear-mirror` | `pngjs`가 없어 시작도 못 함. 출발 전 카드 선택 중에는 버튼이 숨음 | 이 저장소는 설치 없이 검사 | Playwright에 들어 있는 해석기 사용, 카드 없는 경기로 열기 | **1곳 실패(아래 B)** |
+| `spin3d` | 도우미와 같은 원인. 고친 뒤에는 컴퓨터가 바쁠 때 가끔 실패 | 60프레임씩 끊어 요청하는 사이에 기록 안 된 프레임이 지나감(실측: 계산 1581 → 1586, 정확히 60번째 프레임) | 그 경계에서만 실제로 지난 계산 수로 한계를 잼. 나머지 프레임 기준은 그대로 | 통과 |
 | `race-minimap` | 도우미와 같은 원인 | 위와 같음 | 갱신 | **1곳 실패(아래 B)** |
 | `championship-design` | 검사가 맞음 | 아래 A | 첫 실패에서 멈추지 않고 모든 크기를 잰 뒤 실패하도록만 바꿈 | **실패 유지(아래 A)** |
 
@@ -53,4 +54,4 @@
 
 ## 4. 실행 범위
 
-실행한 것은 위 표의 검사와 `npm test`다. 전체 브라우저 검사(`npm run test:browser`)는 **미실행**이다. Chromium 결과이며 실제 iPad·Safari 결과가 아니다.
+실행한 것은 위 표의 검사와 `npm test`다. 전체 브라우저 검사(`npm run test:browser`)와, WebKit이 이 환경에 없는 `stage2-webkit-input`은 **미실행**이다. Chromium 결과이며 실제 iPad·Safari 결과가 아니다.
