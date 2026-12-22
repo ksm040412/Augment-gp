@@ -48,6 +48,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   if(course?.id==='harbor-ring'||!course?.palette)throw new TypeError('AG07 alternative scenery must not replace Harbor');
   const night=course.id==='lumen-city',p=course.palette;
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
+  const previousBackground=scene.background;
   scene.background=skyTexture(p,night);
   scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:1150);
   renderer.toneMapping=THREE.NeutralToneMapping;
@@ -78,7 +79,8 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   const textureBudget=8192+surfaces.stats.textureBaseBytes+(facilities?(512*256+64*64)*4:0);
   let disposed=false;
   return {
-    disposeCourseArt(){if(disposed)return;disposed=true;airfield?.dispose();surfaces.dispose();facilities?.dispose();backdrop.dispose();},
+    disposeCourseArt(){if(disposed)return;disposed=true;airfield?.dispose();surfaces.dispose();facilities?.dispose();
+      if(scene.background===backdrop)scene.background=previousBackground;backdrop.dispose();},
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,

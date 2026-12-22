@@ -39,3 +39,28 @@ test('road map has course-specific deterministic linework, remains matte and is 
   let lo=255,hi=0;for(let i=0;i<a.length;i+=4){assert.equal(a[i],a[i+2]);lo=Math.min(a[i],lo);hi=Math.max(a[i],hi);}
   assert.ok(lo>=190&&hi<=252&&hi-lo>18);
 });
+
+test('surface teardown forgets borrowed mesh attributes, shaders and maps; BFCache host can remount',async()=>{
+  const {installRaceSurfaces}=await import('../js/render/3d/ag07-race-surfaces.js');
+  const course=AG07_COURSES[1],track=buildTrack(defs[course.id]),scene=new T.Scene();
+  const road=new T.Mesh(new T.BufferGeometry(),new T.MeshLambertMaterial());
+  road.geometry.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(6*track.count),3));
+  const plain=()=>new T.Mesh(new T.PlaneGeometry(),new T.MeshLambertMaterial());
+  const meshes={asphalt:road,grass:plain()},sea=plain(),oldUV=sea.geometry.attributes.uv;
+  const painted=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({vertexColors:true}));
+  painted.geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(4*24),4));
+  const shader=road.material.onBeforeCompile,stable=painted.material.onBeforeCompile,c=road.material.color.getHex();
+  for(let k=0;k<3;k++){
+    const art=installRaceSurfaces({scene,track,meshes,sea,renderer:{capabilities:{getMaxAnisotropy:()=>4}}},course,painted);
+    const shaderValues={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>'};
+    road.material.onBeforeCompile(shaderValues);
+    const assets=new Set([shaderValues.uniforms.agInk.value,shaderValues.uniforms.agGrain.value,meshes.grass.material.map,
+      scene.getObjectByName('ag07-cloud-dome').material.map]);
+    assert.equal(assets.size,4);let drops=0;for(const t of assets)t.addEventListener('dispose',()=>drops++);
+    art.dispose();art.dispose();
+    assert.equal(drops,4);assert.equal(scene.children.length,0);
+    assert.equal(road.material.onBeforeCompile,shader);assert.equal(painted.material.onBeforeCompile,stable);
+    assert.equal(road.material.color.getHex(),c);assert.equal(road.geometry.hasAttribute('courseInk'),false);
+    assert.equal(sea.material.map,null);assert.equal(meshes.grass.material.map,null);assert.equal(sea.geometry.attributes.uv,oldUV);
+  }
+});

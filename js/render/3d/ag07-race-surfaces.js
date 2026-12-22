@@ -115,6 +115,18 @@ function fitUV(mesh,scale,groundPlane=false){
 }
 export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,scenery){
   const night=course.id==='lumen-city',p=course.palette;
+  // Keep no shader closure/map/attribute pointing at a disposed texture when
+  // a host reuses this scene. GPU attributes must be released BEFORE replacing
+  // them: WebGLGeometries only sees the attributes still attached on dispose.
+  const restore=[];
+  function remember(mesh,name){
+    const g=mesh.geometry,m=mesh.material,old=g.getAttribute(name),map=m.map,color=m.color.clone();
+    const program=m.onBeforeCompile,cacheKey=m.customProgramCacheKey;
+    restore.push(()=>{g.dispose();if(old)g.setAttribute(name,old);else g.deleteAttribute(name);
+      m.map=map;m.color.copy(color);m.onBeforeCompile=program;m.customProgramCacheKey=cacheKey;m.needsUpdate=true;});
+  }
+  remember(meshes.asphalt,'courseInk');remember(meshes.grass,'uv');
+  if(p.sea===p.grass)remember(sea,'uv');
   // Keep each base pigment's hue; lift only road albedo, not the common lamp
   // powers, AG07 optics, painted lines, HUD or the whole scene exposure.
   const roadTint=new T.Color(p.asphalt).lerp(new T.Color(night?'#7c8396':'#888a88'),night?.48:.73);
@@ -142,6 +154,8 @@ export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,sce
     for(const m of Array.isArray(o.material)?o.material:[o.material]){
       if(restored.has(m)||!m.isMeshStandardMaterial)continue;
       restored.add(m);
+      const program=m.onBeforeCompile,cacheKey=m.customProgramCacheKey;
+      restore.push(()=>{m.onBeforeCompile=program;m.customProgramCacheKey=cacheKey;m.needsUpdate=true;});
       m.onBeforeCompile=s=>{
         s.uniforms.agField={value:groundTab};
         s.vertexShader='varying vec3 vAgLand;\n'+s.vertexShader;
@@ -153,7 +167,7 @@ export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,sce
         const pigment=stony?'smoothstep(.03,.13,vColor.r-vColor.b)':'smoothstep(.007,.045,vColor.g-max(vColor.r,vColor.b))';
         s.fragmentShader='uniform sampler2D agField; varying vec3 vAgLand;\n'+s.fragmentShader;
         s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-          #ifdef USE_COLOR
+          #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
           diffuseColor.rgb *= mix(vec3(1.), texture2D(agField,vAgLand.xy/21.).rgb,
             .65*vAgLand.z*${pigment});
           #endif
@@ -164,8 +178,9 @@ export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,sce
   });
   const clouds=makeClouds(course,renderer);scene.add(clouds.dome);
   const textures=[grain,ink,groundTab,clouds.texture];
+  let disposed=false;
   return {stats:{asphalt:roadTint.getHexString(),skyTriangles:clouds.dome.geometry.index.count/3,
     textures:textures.length,textureBaseBytes:textures.reduce((s,t)=>s+t.image.width*t.image.height*4,0)},
-    dispose(){clouds.dome.removeFromParent();clouds.dome.geometry.dispose();clouds.dome.material.dispose();
+    dispose(){if(disposed)return;disposed=true;for(const fn of restore)fn();restore.length=0;clouds.dome.removeFromParent();clouds.dome.geometry.dispose();clouds.dome.material.dispose();
       for(const t of textures)t.dispose();}};
 }
