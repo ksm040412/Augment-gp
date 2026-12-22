@@ -47,7 +47,11 @@ export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
   raceType.className='ag07-race-type';
   raceType.textContent=practice?'연습 · 증강 없음':catalogSize>0?'증강 '+catalogSize+'종':'AG07';
   const mapHeader=root.querySelector('.race-minimap__header');
-  if(mapHeader){mapHeader.removeAttribute('aria-hidden');mapHeader.replaceChildren(raceType);}
+  const blueFlag=document.createElement('span');
+  blueFlag.className='ag07-blue-flag';
+  blueFlag.hidden=true;
+  blueFlag.setAttribute('role','status');
+  if(mapHeader){mapHeader.removeAttribute('aria-hidden');mapHeader.replaceChildren(raceType,blueFlag);}
   const sound=document.createElement('button');
   sound.id='ag07-sound';
   sound.type='button';
@@ -56,7 +60,14 @@ export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
   sound.setAttribute('aria-pressed','false');
   sound.addEventListener('click',event=>{if(event.isTrusted)onAudio(event);});
   driveBar.append(sound);
-  function update({managed=true,audible=false,starting=false,waiting=false,retry=false,active=false,enabled=true,speed=0}={}){
+  function update({managed=true,audible=false,starting=false,waiting=false,retry=false,active=false,enabled=true,speed=0,blue=null}={}){
+    if(blue){
+      const side=blue.direction==='left'?'좌':blue.direction==='right'?'우':'';
+      const label='BLUE FLAG · '+(blue.phase==='passing'?'통과 중':side+'후방 양보')+(blue.count>1?' ×'+blue.count:'');
+      if(blueFlag.textContent!==label)blueFlag.textContent=label;
+      blueFlag.toggleAttribute('data-urgent',blue.urgent);
+    }
+    if(blueFlag.hidden===!!blue){blueFlag.hidden=!blue;raceType.hidden=!!blue;}
     sound.hidden=!managed;
     const on=String(audible&&!retry);
     if(sound.getAttribute('aria-pressed')!==on)sound.setAttribute('aria-pressed',on);

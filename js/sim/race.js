@@ -175,6 +175,7 @@ export function stepRace(race) {
     const base = augment?.rows[k]?.params ?? c.session.params;
     const effectiveParams = damagedParams(race, c.id, base);
     if (augment?.rows[k]?.params || effectiveParams !== base) view.effectiveParams = effectiveParams;
+    if (race.blueFlags) view.blueFlag = race.blueFlags.get(c.id);
     const f = c.driver.peek(view);
     checkFrame(f, c.id, tick);
     // 고스트 중 수동 복구 요청은 실행하지 않고 버린다 (반복 복구로 고스트를 끝없이 늘리지 못하게, Codex v0.2.37 P2).
@@ -230,6 +231,7 @@ export function stepRace(race) {
   settleRepairDriving(race, clean, passMotion, severe, validProgress);
   settleAugmentStep(race, augment);
   settleOpponentAugments(race, opponentLapEdges, raceStandings);
+  race.blueFlags?.update();
   return race;
 }
 

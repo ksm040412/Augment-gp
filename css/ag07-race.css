@@ -201,3 +201,12 @@
 #view3d.ag07 .ag07-jump small{color:#fff0e4;font-size:.92em}
 #view3d.ag07 #view3d-lights[data-jump=red] .ag07-jump{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%)}
 #view3d.ag07 #view3d-lights[data-jump=countdown] .dot{display:none}
+/* The existing map caption slot doubles as race control; no floating obstacle.
+   A disabled map must not hide an active safety message. */
+#view3d.ag07 .ag07-blue-flag:not([hidden]) {
+  display:block; visibility:visible; white-space:nowrap; overflow:hidden; border-radius:2px;
+  background:#143a63; border-left:3px solid #66b6ff; padding:0 3px; color:#e6f4ff;
+  font:750 clamp(9px,1vw,11px)/13px system-ui,sans-serif; letter-spacing:0;
+}
+#view3d.ag07 .ag07-blue-flag[data-urgent] {background:#1356a0;color:#fff;border-color:#a6e1ff}
+#view3d.ag07 .ag07-race-type[hidden],#view3d.ag07 .ag07-blue-flag[hidden]{display:none}

@@ -27,6 +27,7 @@ import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js?v=helmet4';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
+import { installBlueFlags } from '../sim/blue-flags.js';
 import { createRaceProximityHUD } from './race-proximity.js';
 import { parseRaceSetup, raceGridSettings, raceCardSeed, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
@@ -700,7 +701,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ag07Hud.update({managed:!!ag07Audio,audible:audioOn,starting:ag07Enabling,
       waiting:audioOn&&audioStatus?.context===null&&audioStatus.available,
       retry:audioOn&&(!audioStatus?.enabled||!!audioStatus.needsGesture),
-      active:live,enabled:ag06State.ag07Motion,speed});
+      active:live,enabled:ag06State.ag07Motion,speed,blue:live && showsHud(scene.view) ? drive.race?.blueFlags?.get(drive.carId) : null});
     // Read the exact same committed lamp state painted by updateLights.
     // Consume it even when inaudible, with no sound queued for later.
     const audible=live&&audioOn&&audioStatus?.enabled&&audioStatus.context==='running'&&
@@ -1123,6 +1124,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       const preset=damageTrial&&Object.hasOwn(DAMAGE_TEST_PRESETS,damagePlan.fixture)?DAMAGE_TEST_PRESETS[damagePlan.fixture]:null;
       if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
     }
+    if (RACE && ag07Presentation && !championship) installBlueFlags(drive.race);
     if(championship) {
       try {
         if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
@@ -1165,6 +1167,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
           checkpointRetry.hidden=!latestCheckpoint||!(result.temporary||['read-failed','unavailable'].includes(result.code));
           checkpointStatus.hidden=!progressMessage;
         }
+        // An admitted pre-feature checkpoint must keep its original AI decisions.
+        const saved=checkpointStore.initial;
+        if (saved.ok && ag07Presentation && (saved.kind!=='checkpoint'||saved.payload.blueFlagsVersion===1))
+          installBlueFlags(drive.race);
         const checkpoint=drive.enableLapCheckpoints({
           resumeCheckpoint:checkpointStore.initial.payload,
           onCheckpoint(payload){void saveCheckpoint(payload);},
@@ -1172,7 +1178,6 @@ export async function startView3d({ backTo2d = './' } = {}) {
         });
         // Scorer is bound on the pristine admitted race. Replay mutates that
         // object before input, renderer or a result screen can use it.
-        const saved=checkpointStore.initial;
         if(saved.kind==='checkpoint'){playerLivery=saved.liveryId??'original';playerHelmet=saved.helmetId??'helmet-original';}
         if(!saved.ok){
           showCheckpointFailure(saved.message,saved.code==='read-failed');return;
