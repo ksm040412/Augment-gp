@@ -40,12 +40,12 @@ export function mountPaceRibbons(root) {
   return {update,destroy:()=>aura.remove()};
 }
 
-export function mountAG07Hud(root,driveBar,{practice,catalogSize=0,onAudio}) {
+export function mountAG07Hud(root,driveBar,{practice,free=false,catalogSize=0,onAudio}) {
   root.classList.add('ag07');
   const pace=mountPaceRibbons(root);
   const raceType=document.createElement('span');
   raceType.className='ag07-race-type';
-  raceType.textContent=practice?'연습 · 증강 없음':catalogSize>0?'증강 '+catalogSize+'종':'AG07';
+  raceType.textContent=free?'자유주행 · AI 없음':practice?'연습 · 증강 없음':catalogSize>0?'증강 '+catalogSize+'종':'AG07';
   const mapHeader=root.querySelector('.race-minimap__header');
   const blueFlag=document.createElement('span');
   blueFlag.className='ag07-blue-flag';

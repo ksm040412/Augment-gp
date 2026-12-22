@@ -1,7 +1,7 @@
 // AG06 separately mountable presentation. Application physics, WebGL
 // cameras, control devices and clocks remain owned by the existing race view.
 import { createAG06Hud } from './ag06-hud.js';
-import { createAG06Menu } from './ag06-menu.js?v=checkpoint-1';
+import { createAG06Menu } from './ag06-menu.js?v=free1';
 import { createAG06OwnedHud, createAG06OwnedDetails, readAG06Owned, recordAG06Receipt } from './ag06-augments.js';
 export { ag06Settings, acceptedAG06Setting, ag06Telemetry } from './ag06-race-state.js';
 export { readAG06Owned, recordAG06Receipt };

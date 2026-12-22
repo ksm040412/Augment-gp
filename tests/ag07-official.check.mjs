@@ -1,3 +1,4 @@
+import { menuReady, pick } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -24,17 +25,17 @@ async function open(page,query){
 const screenshot=(page,name)=>!process.env.AG07_SHOTS?null:page.screenshot({path:'captures/'+name+'.png'});
 try{
  await p.goto(base+'ag07.html');
- await p.locator('#ag07-course-grid .course').last().waitFor();
+ await menuReady(p);
  assert.equal(await p.locator('#ag07-course-grid .course').count(),10);
  const shapes=await p.locator('#ag07-course-grid svg path.track').evaluateAll(nodes=>nodes.map(x=>x.getAttribute('d')));
  assert.equal(shapes.length,10);assert.equal(new Set(shapes).size,10);assert.ok(shapes.every(x=>x.length>200));
- assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate');
+ assert.equal(await pick(p,'glass-gate'),'./?view=3d&race=1&art=ag07&track=glass-gate');
  assert.equal(await p.locator('input[name=camera][value=cockpit]').isChecked(),true);
  await p.locator('input[name=camera][value=tcam]').check();
- assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=tcam');
+ assert.equal(await pick(p,'glass-gate'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=tcam');
  await p.locator('input[name=camera][value=cockpit]').check();
  await p.locator('input[name=difficulty][value=hard]').check();
- assert.equal(await p.locator('#ag07-course-grid .course').nth(8).getAttribute('href'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=cockpit&diff=hard');
+ assert.equal(await pick(p,'glass-gate'),'./?view=3d&race=1&art=ag07&track=glass-gate&cam=cockpit&diff=hard');
  await p.locator('input[name=camera][value=tcam]').check();
  await p.locator('input[name=difficulty][value=normal]').check();
  await screenshot(p,'ag07-course-picker');

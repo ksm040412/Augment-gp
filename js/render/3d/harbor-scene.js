@@ -543,7 +543,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       renderer.render(scene, camera);
       mainCalls = renderer.info.render.calls;
       mainTriangles = renderer.info.render.triangles;
-      if (rear && player && rivalCars.length && ONBOARD.includes(current)) {
+      // rear 는 미러 칸이 있는 주행(8대 경기·자유주행)만 넘긴다
+      if (rear && player && ONBOARD.includes(current)) {
         if (!rearMirror) prepareRearMirror(rear.fps);
         rearMirror.frame(rear.now, drawnPose, rear.box);
       } else rearMirror?.reset();

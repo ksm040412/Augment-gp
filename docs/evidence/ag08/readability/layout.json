@@ -1,0 +1,706 @@
+[
+  {
+    "w": 667,
+    "h": 320,
+    "phone": true,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 20,
+        "enPx": null,
+        "first": true,
+        "height": 54
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": false,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 212.39102157549527,
+        "r": 628.5318807865469,
+        "t": 87.60283984368084,
+        "b": 257.2414993819519
+      },
+      "widthFraction": 0.6238993391470039,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 844,
+    "h": 390,
+    "phone": true,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 20,
+        "enPx": null,
+        "first": true,
+        "height": 54
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 16,
+        "enPx": null,
+        "first": true,
+        "height": 44
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": false,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 270.37571897894026,
+        "r": 790.4294472039705,
+        "t": 102.82080753539591,
+        "b": 316.71674757847904
+      },
+      "widthFraction": 0.6161774031102254,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "phone": true,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 23,
+        "enPx": null,
+        "first": true,
+        "height": 70.046875
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 18,
+        "enPx": null,
+        "first": true,
+        "height": 57.390625
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 18,
+        "enPx": null,
+        "first": true,
+        "height": 57.390625
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 18,
+        "enPx": null,
+        "first": true,
+        "height": 57.390625
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 18,
+        "enPx": null,
+        "first": true,
+        "height": 57.390625
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": false,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 16.042834811344864,
+        "r": 361.73279853288705,
+        "t": 150.26507839645342,
+        "b": 280.8993843068235
+      },
+      "widthFraction": 0.8863845223629288,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 1194,
+    "h": 834,
+    "phone": false,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 23,
+        "enPx": 11,
+        "first": true,
+        "height": 76.71875
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 55.03125
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 55.03125
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 55.03125
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 55.03125
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 5,
+    "trackCopies": 1,
+    "detailShown": true,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 407.34325377707836,
+        "r": 1129.4727757053663,
+        "t": 319.97621216749667,
+        "b": 588.589527397848
+      },
+      "widthFraction": 0.6047985945798056,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 1280,
+    "h": 720,
+    "phone": false,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 23.68,
+        "enPx": 11,
+        "first": true,
+        "height": 67
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 48.34375
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 48.34375
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 48.34375
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 18,
+        "enPx": 11,
+        "first": true,
+        "height": 48.34375
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": true,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 439.77393512340814,
+        "r": 1209.8325003209652,
+        "t": 241.80777479196382,
+        "b": 539.7803611311524
+      },
+      "widthFraction": 0.6016082540605915,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 1366,
+    "h": 768,
+    "phone": false,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 25.271,
+        "enPx": 11,
+        "first": true,
+        "height": 70.640625
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 18.441,
+        "enPx": 11,
+        "first": true,
+        "height": 50.6875
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 18.441,
+        "enPx": 11,
+        "first": true,
+        "height": 50.6875
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 18.441,
+        "enPx": 11,
+        "first": true,
+        "height": 50.6875
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 18.441,
+        "enPx": 11,
+        "first": true,
+        "height": 50.6875
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": true,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 469.5247599649688,
+        "r": 1290.9205628423633,
+        "t": 257.92829311142805,
+        "b": 575.7657185398959
+      },
+      "widthFraction": 0.6013146433948715,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 1536,
+    "h": 709,
+    "phone": false,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 28.416,
+        "enPx": 12.1344,
+        "first": true,
+        "height": 67
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 20.736,
+        "enPx": 12.1344,
+        "first": true,
+        "height": 52.953125
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 20.736,
+        "enPx": 12.1344,
+        "first": true,
+        "height": 52.953125
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 20.736,
+        "enPx": 12.1344,
+        "first": true,
+        "height": 52.953125
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 20.736,
+        "enPx": 12.1344,
+        "first": true,
+        "height": 52.953125
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": true,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 532.651506044806,
+        "r": 1450.11967649818,
+        "t": 195.41068222161417,
+        "b": 568.8311372892226
+      },
+      "widthFraction": 0.5973100068055821,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  },
+  {
+    "w": 1920,
+    "h": 1080,
+    "phone": false,
+    "keys": [
+      "season",
+      "quick",
+      "academy",
+      "garage",
+      "career"
+    ],
+    "korean": [
+      {
+        "key": "season",
+        "ko": "시즌 챔피언십",
+        "shown": true,
+        "px": 35,
+        "enPx": 15,
+        "first": true,
+        "height": 98
+      },
+      {
+        "key": "quick",
+        "ko": "단일 경기",
+        "shown": true,
+        "px": 25,
+        "enPx": 15,
+        "first": true,
+        "height": 71.265625
+      },
+      {
+        "key": "academy",
+        "ko": "드라이빙 아카데미",
+        "shown": true,
+        "px": 25,
+        "enPx": 15,
+        "first": true,
+        "height": 71.265625
+      },
+      {
+        "key": "garage",
+        "ko": "차고",
+        "shown": true,
+        "px": 25,
+        "enPx": 15,
+        "first": true,
+        "height": 71.265625
+      },
+      {
+        "key": "career",
+        "ko": "커리어",
+        "shown": true,
+        "px": 25,
+        "enPx": 15,
+        "first": true,
+        "height": 71.265625
+      }
+    ],
+    "minFont": 11,
+    "small": [],
+    "clippedText": [],
+    "spill": 0,
+    "badTargets": [],
+    "targetOverlaps": [],
+    "scroll": {
+      "nav": 0,
+      "page": 0
+    },
+    "gearCount": 1,
+    "infoKeys": 0,
+    "trackCopies": 1,
+    "detailShown": true,
+    "detailInBody": true,
+    "chassis": {
+      "bounds": {
+        "l": 623.0221616335214,
+        "r": 1811.9097193400828,
+        "t": 354.20008588575615,
+        "b": 817.2778709317095
+      },
+      "widthFraction": 0.6192122696388341,
+      "parts": 13,
+      "wheelBatches": 4,
+      "triangles": 35611,
+      "overlays": []
+    },
+    "size": "미저장"
+  }
+]

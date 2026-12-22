@@ -9,6 +9,12 @@ export function acceptedAG06Setting(key,value) {
   return ['autoAccel','minimap','rearView','touchControls','fps'].includes(key)&&typeof value==='boolean';
 }
 export function ag06Telemetry({raceInfo,view,car,artView,dash,trackName,paused}) {
+  // AI 없는 자유주행: 순위·상대·총 랩 수가 없다. 직전 랩을 대신 보여 준다
+  if(raceInfo?.free)return {free:true,rank:null,total:null,trackName,grid:false,locked:false,tick:raceInfo.tick,
+    lap:view.started?view.lap+1:null,maxLaps:null,elapsed:view.started?seconds(view.lapTime):null,
+    best:seconds(view.bestLap),last:seconds(view.lastLap),gap:null,finishTime:null,
+    speed:Number(dash.speed)||0,reverse:!!dash.rev,autoAccel:!!dash.auto,paused:!!paused,
+    view:artView,finished:false,spin:false,recoveries:view.recoveries??0,visible:artView==='tcam'||artView==='cockpit'};
   const rank=Number.isInteger(raceInfo?.position)?raceInfo.position:null;
   const total=Number.isInteger(raceInfo?.cars)?raceInfo.cars:null;
   const maxLaps=Number.isInteger(raceInfo?.laps)?raceInfo.laps:null;
