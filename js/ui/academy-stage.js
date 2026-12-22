@@ -98,7 +98,7 @@ export function createScriptSession(lesson,drive){
     return last={phase:done?stages.length:phase,stageCount:stages.length,stageNo:Math.min(phase+1,stages.length),
       mode:d.mode,name:d.name,goal:failed||(done?'교육 목표 달성':d.goal),hint:done?'다음 과정으로 이동할 수 있어요.':d.hint,
       control:done||failed||d.quiet?null:d.control??null,done,failed:!!failed,detail:details??[],tick:total,
-      staged:true,lesson,holding:!done&&!failed&&(held||!!d.frozen),canBegin:held&&!done&&!failed,brief:!done&&!failed&&(held||d.frozen)?d.brief:null,
+      staged:true,lesson,holding:!done&&!failed&&(held||!!d.frozen),canBegin:held&&!done&&!failed,pedalBegin:!d.clearOnBegin,brief:!done&&!failed&&(held||d.frozen)?d.brief:null,
       choices:!done&&!failed&&d.frozen?d.choices??null:null,note,info,pickerNote:d.pickerNote??null,quiet:!!d.quiet,
       progress:done?1:Math.max(0,Math.min(.99,d.progress?.(x)||0)),marks:d.quiet?null:d.marks??null,
       target:null,targetDistanceM:null,targetInside:false,waitingForManual:false};

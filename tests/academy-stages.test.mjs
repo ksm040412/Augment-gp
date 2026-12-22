@@ -37,6 +37,32 @@ test('모든 수업의 진행 표시와 안내 문구: 단계 번호, 두 줄 �
   }
 });
 
+// ── 2강
+const launch=(r,delay)=>{r.begin();r.run({},2000,()=>go(r));r.run({},delay);return next(r,{throttle:1},600);};
+test('2강: 세 번 출발하고 매번 반응 시간, 끝에 최고 기록을 남긴다',()=>{
+  const r=stagedRig(2),holds=new Set();
+  for(const [i,d] of [20,14,9].entries()){
+    holds.add(r.drive.race.lights.holdTicks);assert.equal(r.lesson.snapshot().stageNo,i+1);launch(r,d);
+  }
+  const s=r.lesson.snapshot();assert.equal(s.done,true);
+  assert.deepEqual(s.detail.map(x=>x.split(' ').at(-1)),['0.333s','0.233s','0.150s','0.150s']);
+  assert.match(s.detail.at(-1),/최고 기록/);assert.equal(holds.size,3,'소등 시점은 매번 다르다');
+});
+test('2강: 부정 출발은 이유를 알려 주고 그 회차만 다시 한다. 앞선 기록은 남는다',()=>{
+  const r=stagedRig(2);launch(r,20);
+  assert.equal(r.phase,1);r.begin();r.run({},100);r.step({throttle:1});r.run({},30);
+  const s=r.lesson.snapshot();assert.equal(s.failed,true);assert.match(s.goal,/부정 출발/);assert.equal(s.phase,1);
+  assert.ok(r.retry());assert.equal(r.phase,1);assert.equal(r.drive.race.tick,0);
+  assert.equal(r.drive.race.launchReaction.jumpStatus('car-0',0).penalized,false);
+  launch(r,12);launch(r,12);assert.equal(r.lesson.snapshot().done,true);
+  assert.deepEqual(r.lesson.snapshot().detail.slice(0,3).map(x=>x.split(' ').at(-1)),['0.333s','0.200s','0.200s']);
+});
+test('2강: 무입력, 출발만 하고 놓기, 소등 전부터 누른 가속은 통과하지 않는다',()=>{
+  const idle=stagedRig(2);idle.begin();idle.run({},3000);assert.equal(idle.phase,0);assert.equal(idle.lesson.snapshot().done,false);
+  const tap=stagedRig(2);tap.begin();tap.run({},2000,()=>go(tap));tap.run({},10);tap.step({throttle:1});tap.run({},1200);assert.equal(tap.phase,0);
+  const early=stagedRig(2);early.begin();early.run({throttle:1},3000);assert.equal(early.phase,0);assert.equal(early.lesson.snapshot().failed,true);
+});
+
 // ── 7강
 test('7강: 정상 → 부위 확인 → 파손 주행 → 응급 수리 → 자동 수리 → 비교까지 공식 규칙으로 끝난다',()=>{
   const r=stagedRig(7),k=r.line(.8);

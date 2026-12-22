@@ -127,3 +127,4 @@
  .ac-done .ac-complete-tag{margin-top:2px}.ac-done .academy-actions{margin-top:8px}
 }
 @media(max-height:340px){#view3d[data-academy-lesson] .ac-coach[data-hold]{width:240px;max-width:36.5vw}.ac-brief p,.ac-note{font-size:11.5px;line-height:1.24}#view3d[data-academy-lesson] .ac-coach[data-hold] .ac-goal{font-size:12.5px;line-height:1.2}.ac-card{padding-top:3px}#view3d[data-academy-lesson] .ac-card button{min-height:34px}#view3d[data-academy-lesson] .ac-choices button{min-height:30px}.ac-card{gap:3px}}
+.ac-ribbon[hidden]{display:none}

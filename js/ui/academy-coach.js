@@ -56,11 +56,12 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
   };
   on(go,'click',press);
   on(choices,'click',e=>{const id=e.target.closest('button')?.dataset.choice;if(id)onChoose(id);});
-  on(window,'pointerdown',e=>{if(current?.canBegin&&e.target instanceof Element&&e.target.closest('#pads [data-control]'))press();},{capture:true,passive:true});
+  // 출발 수업(pedalBegin=false)은 시작하려고 누른 가속이 곧바로 부정 출발이 되지 않게 '시작' 버튼·Enter 로만 연다
+  on(window,'pointerdown',e=>{if(current?.canBegin&&current.pedalBegin&&e.target instanceof Element&&e.target.closest('#pads [data-control]'))press();},{capture:true,passive:true});
   on(window,'keydown',e=>{
     if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!current?.staged)return;
     if(e.code==='Enter'&&!(document.activeElement?.closest?.('.ac-coach'))){if(press())e.preventDefault();}
-    else if(current.canBegin&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))press();
+    else if(current.canBegin&&current.pedalBegin&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))press();
   },{passive:false});
   const markControl=control=>{
     if(control===lastControl)return;lastControl=control;
@@ -106,7 +107,7 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
       box.toggleAttribute('data-hold',waiting);box.toggleAttribute('data-failed',state.failed);
       set(goal,state.failed?'다시 해 볼까요?':state.goal);
       set(cue,state.failed?'다시 도전할 수 있어요':state.holding?state.name:state.goal);set(cueEn,state.mode);
-      card.hidden=!waiting;task.hidden=foot.hidden=waiting;
+      ribbon.hidden=state.failed;card.hidden=!waiting;task.hidden=foot.hidden=waiting;
       note.hidden=!waiting||!state.note;set(note,state.note);
       brief.replaceChildren(...(state.failed?[state.goal]:state.brief??[]).map(t=>el('p','',t)));
       choices.hidden=!state.choices;

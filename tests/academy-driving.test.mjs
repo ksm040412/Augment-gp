@@ -46,10 +46,6 @@ test('01: requires driven distance, both real steering directions then a brake t
   repeat({...gas,steer:1},30);assert.equal(lesson.snapshot().phase,3);
   approachStop(r);repeat({brake:1},200);assert.ok(lesson.snapshot().done);assert.ok(session.dist>30);
 });
-test('02: launch needs a fresh post-lights press; the lesson reads the official reaction clock',async()=>{
-  const {race,lesson,repeat}=await rig(2);repeat({},goTickOf(race.lights)+4);assert.equal(lesson.snapshot().done,false);
-  repeat(gas,12);assert.ok(lesson.snapshot().done);assert.ok(race.launchReaction.view('car-0').delayTicks>=0);
-});
 test('03: slow on entry, steer across first Harbor apex, then accelerate on asphalt',async()=>{
   const {drive,lesson,repeat}=await rig(3);
   repeat(()=>{const s=drive.session;const planned=aiDecide(track,s.params,drive.view(),AI_BASIC,.57);
@@ -86,10 +82,6 @@ test('final: easy eight-car one-lap race, actual offer, reaction start, real ape
   assert.equal(drive.race.byId[drive.carId].finished,true);
   assert.equal(drive.session.lapTimes.length,1);
   assert.equal(lesson.snapshot().done,true,JSON.stringify([lesson.snapshot(),race.byId[drive.carId].contact.count]));
-});
-test('02: early physical gas and a post-GO retry experience the penalty but cannot earn a normal start',async()=>{
-  const {race,lesson,repeat}=await rig(2),go=goTickOf(race.lights);repeat({},go-3);repeat(gas,5);repeat({},2);repeat(gas,110);
-  assert.equal(race.launchReaction.jumpStatus('car-0',race.tick).penalized,true);assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().failed,true);
 });
 test('03: ignoring the braking target does not earn a safe corner by elapsed time',async()=>{
   const {lesson,repeat}=await rig(3);repeat(gas,2000);
