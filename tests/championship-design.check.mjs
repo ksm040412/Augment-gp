@@ -7,6 +7,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const server=await startServer(0);
 const address='http://127.0.0.1:'+server.address().port+BASE+'season.html';
 let browser;
+const layoutErrors=[];
 const seasonKey='augment-gp.championship.v1';
 try{
  browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox']});
@@ -48,12 +49,13 @@ try{
       return {rail:box('.season-rail'),sheet:box('.round-sheet'),deck:box('.action-deck'),garage:box('.garage-stage'),viewport:innerHeight};
     });
     assert.ok(layout.rail.right<=layout.garage.left && layout.rail.bottom<=layout.sheet.top && layout.sheet.bottom<=layout.deck.top,'reference order on landscape/tablet: timeline and track left of garage; actions below');
-    assert.ok(layout.deck.bottom<=layout.viewport,JSON.stringify(layout));
+    if(layout.deck.bottom>layout.viewport)layoutErrors.push(width+'×'+height+': action deck must fit the viewport, bottom '+layout.deck.bottom);
   }
   if(width<930){
     await p.evaluate(()=>window.scrollTo(0,0));
     const deck=p.locator('.action-deck');
-    assert.ok(await deck.evaluate(d=>d.getBoundingClientRect().top+44<=innerHeight),'primary controls must be reachable in the first viewport');
+    // 나머지 크기도 모두 검사한 뒤 끝에서 실패시킨다
+    const top=await deck.evaluate(d=>d.getBoundingClientRect().top);if(top+44>height)layoutErrors.push(width+'×'+height+': primary controls must be reachable in the first viewport, top '+top);
     assert.ok(await p.evaluate(()=>Boolean(document.querySelector('.action-deck').compareDocumentPosition(document.querySelector('.season-rail')) & Node.DOCUMENT_POSITION_FOLLOWING)),'compact tab order follows visual order');
   }
   assert.equal(await p.getByRole('link',{name:/단일 경기/}).getAttribute('href'),'./ag07.html');
@@ -85,6 +87,7 @@ try{
  await p.getByRole('button',{name:'2전 경기 소개'}).waitFor();
  assert.match(new URL(p.url()).searchParams.get('id')??'',new RegExp(id));
  console.log('Saved-round display — timeline preview never changes which round Continue opens.');
+ assert.deepEqual(layoutErrors,[]);
 }finally{
  await browser?.close();
  await new Promise(r=>server.close(r));
