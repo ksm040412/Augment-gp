@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "d236254a0e633e93";
-const BYTES = 23741661;
+const REVISION = "59372df11a9e5b83";
+const BYTES = 23742164;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -204,7 +204,7 @@ const FILES = [
 ["js/render/3d/ag07-aero-field-scenery.js","sha256-UFJF+ibk6eLD+8c3XSx6nHdj1bFGpSixky/sjycZYhg="],
 ["js/render/3d/ag07-board-plan.js","sha256-RjcKMoq+pVsTgBDtmDX3H0XEnNrrW0v4SOQ/lD37H+c="],
 ["js/render/3d/ag07-cockpit.js","sha256-ckkrUjQsiyppmntX3OATYEzMJMt87Wdz6FX69ZKpTrI="],
-["js/render/3d/ag07-course-art.js","sha256-kgYEmgyp1opXOfJuKIWfWUJhfsJfOkk9BVpsCzpSRbs="],
+["js/render/3d/ag07-course-art.js","sha256-ASF9WENfjEz3eM3J4Jl68pID9PbDrepuoaqzl114Muo="],
 ["js/render/3d/ag07-distance-boards.js","sha256-znB2zDJCBit5ySuoayk6BlIEIEnm2YdIBvN6Z29+gN8="],
 ["js/render/3d/ag07-distance-ink.js","sha256-8b+sLmeSbASYrTPYyCWuHcNeCgSwK9TfSpr+sU/baaQ="],
 ["js/render/3d/ag07-garage-driver.js","sha256-x0AnFCXQC0L4kCncd/IvxkSdf3oUrg4+XGAnpB08wts="],
@@ -215,7 +215,7 @@ const FILES = [
 ["js/render/3d/ag07-helmet-mount.js","sha256-wekqtrCFfCBu+GEnIIY8tjE4w8uUwmY+tikqFliQt7I="],
 ["js/render/3d/ag07-helmet.js","sha256-nLXRk9lct7ZcDUCmlBlUQkKqHv2VE4NPe5aLCCZgZs8="],
 ["js/render/3d/ag07-lumen-district.js","sha256-UQ03k/vgXMlNyIi/IndP1l7e6QYEsyjdRKiOVFRwc/g="],
-["js/render/3d/ag07-pack.js","sha256-iq43fAfVKXY/WD7c/Vphu0ivSqCGChDTZwFy3aiQlK8="],
+["js/render/3d/ag07-pack.js","sha256-uIq47fXPbe7dPfsNzvovFB1WmZGTI27QqNYbHvJrqE0="],
 ["js/render/3d/ag07-race-surfaces.js","sha256-P4IYxCrnNX8xIvb73xcG1Jan8w66X/t49+pK05Z8ZLg="],
 ["js/render/3d/ag07-trackside-kit.js","sha256-zeVgEREya9Tr20NOTzRcZ3VGXowezwQYxVQeVEo32EU="],
 ["js/render/3d/ag07-trackside-sites.js","sha256-gXuSYvckhnPVU4CaG0osaGiFA51dW48IjYvbmV3rFPI="],

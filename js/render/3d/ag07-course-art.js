@@ -3,7 +3,6 @@
 import * as THREE from '../../../vendor/three/three.module.js';
 import {createAG04MaterialMaps} from './ag04-lighting.js';
 import {installRaceSurfaces} from './ag07-race-surfaces.js';
-import {installAeroFieldScenery} from './ag07-aero-field-scenery.js';
 import {installTracksideKit} from './ag07-trackside-kit.js';
 import {ag07CourseFor} from '../../ui/ag07-courses.js';
 
@@ -44,7 +43,7 @@ function recolorCurbs(markings,color){
   }
   attr.needsUpdate=true;
 }
-export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea}){
+export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea},mountAirfield=null){
   if(course?.id==='harbor-ring'||!course?.palette)throw new TypeError('AG07 alternative scenery must not replace Harbor');
   const night=course.id==='lumen-city',p=course.palette;
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
@@ -63,7 +62,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   meshes.wall.material.color.set(p.wall);
   const surfaces=installRaceSurfaces({renderer,scene,track,meshes,sea},course,scenery);
   const facilities=scenery?installTracksideKit({scene,track},course):null;
-  const airfield=course.id==='aero-field'?installAeroFieldScenery({scene,track,renderer,scenery}):null;
+  const airfield=mountAirfield?.({scene,track,renderer,scenery})??null;
   recolorCurbs(meshes.markings,p.curbRed);
   let triangles=0,draws=0;
   if(scenery){
@@ -99,8 +98,15 @@ export async function loadAG07CourseArt(id){
   } catch (error) {
     console.warn('AG07 backdrop unavailable for '+id+'; canonical route is still playable.',error);
   }
+  // Optional local code is fetched only for an existing Aero art substrate;
+  // a failed add-on can never remove the canonical route or common scenery.
+  let mountAirfield=null;
+  if(source&&id==='aero-field'){
+    try{({installAeroFieldScenery:mountAirfield}=await import('./ag07-aero-field-scenery.js'));}
+    catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
+  }
   return {
     id,title:course.en,course,ready:!!source,
-    landscape(context){return installAG07CourseLandscape(course,source,context);},
+    landscape(context){return installAG07CourseLandscape(course,source,context,mountAirfield);},
   };
 }
