@@ -1,4 +1,5 @@
 // Software Chromium route and mixed-cache checks with real AG07 boot.
+import { readCircuits } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -40,8 +41,7 @@ try {
   for(const [suffix,sizes] of [['',[32,31]],['?legendary=0',[30,29]],['?legendary=candidate',[32,31]],['?catalog=20',[20,0]]]){
     const page=await browser.newPage();
     await page.goto(base+'ag07.html'+suffix,{waitUntil:'domcontentloaded',timeout:120000});
-    const grid=page.locator('#ag07-course-grid[aria-busy=false]');await grid.waitFor({timeout:120000});
-    const entries=await grid.locator('a.course').evaluateAll(ns=>ns.map(a=>[a.search,a.querySelector('.availability').textContent]));
+    const entries=(await readCircuits(page)).map(c=>[c.href.slice(2),c.availability]);
     assert.equal(entries.length,10);assert.equal(entries[0][1],'증강 '+sizes[0]+'종');
     for(const [q,label] of entries.slice(1))assert.equal(label,sizes[1]?'증강 '+sizes[1]+'종':'연습 · 증강 없음',q);
     assert.equal(new URLSearchParams(entries[0][0]).get('legendary'),new URLSearchParams(suffix).get('legendary'));

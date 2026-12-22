@@ -1,6 +1,7 @@
 // See real picker hrefs, then exercise the exact shipped boot route for each.
 // Chrome SwiftShader can be expensive; stop a run as soon as the first WebGL
 // frame is verified. This is not an FPS or physical-device test.
+import { menuReady, readCircuits } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
@@ -24,8 +25,7 @@ try{
  try{
    const p=await menuBrowser.newPage({viewport:{width:1024,height:640}});
    await p.goto(base+'ag07.html',{waitUntil:'domcontentloaded',timeout:60000});
-   await p.locator('#ag07-course-grid a.course').last().waitFor({timeout:30000});
-   menuLinks=await p.locator('#ag07-course-grid a.course').evaluateAll(es=>es.map(e=>({url:e.href,label:e.getAttribute('aria-label')})));
+   menuLinks=(await readCircuits(p)).map(c=>({url:new URL(c.href,base).href,label:c.name}));
    assert.equal(menuLinks.length,10);
    assert.deepEqual(menuLinks.map(l=>new URL(l.url).searchParams.get('track')),AG07_COURSES.map(c=>c.id));
    assert.ok(menuLinks.every(l=>!new URL(l.url).searchParams.has('catalog')));
@@ -41,7 +41,7 @@ try{
      // follow the exact DOM href observed above, using a fresh WebGL process.
      if(i===0){
        await p.goto(base+'ag07.html',{waitUntil:'domcontentloaded',timeout:60000});
-       await p.getByRole('link',{name:menuLinks[i].label}).tap({timeout:30000});
+       await menuReady(p);await p.getByRole('radio',{name:menuLinks[i].label}).check();await p.locator('#ag07-go').tap({timeout:30000});
      }else{
        await p.goto(menuLinks[i].url,{waitUntil:'commit',timeout:60000});
      }

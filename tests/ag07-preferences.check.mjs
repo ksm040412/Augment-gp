@@ -1,6 +1,7 @@
 // Actual static /Augment-gp/ entry, native mouse/key/touch gestures, and
 // Chromium software WebGL. The visibility override is a controlled lifecycle
 // event, not a physical app-switch or a physical Safari audio device.
+import { menuReady, pick } from './helpers/circuit-menu.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { AG07_PREFS_KEY } from '../js/ui/ag07-preferences.js';
@@ -132,12 +133,11 @@ try {
   console.log('native pause/restart + controlled background return: no duplicate graph and no stale steering, preference retained');
 
   await p.goto(base+'ag07.html');
-  const course=p.locator('#ag07-course-grid .course').nth(1);
-  await course.waitFor();
+  await menuReady(p);
   assert.equal(await p.locator('input[name=camera][value=tcam]').isChecked(),true);
-  assert.equal((await course.getAttribute('href')).includes('&cam='),false);
+  assert.equal((await pick(p,'aero-field')).includes('&cam='),false);
   await p.locator('input[name=camera][value=cockpit]').check();
-  assert.match(await course.getAttribute('href'),/&cam=cockpit/);
+  assert.match(await pick(p,'aero-field'),/&cam=cockpit/);
   assert.equal((await saved()).camera,'cockpit');
 
   requests.length=0;
