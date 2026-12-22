@@ -38,7 +38,7 @@ const sides = ['left', 'right'], sideText = ['왼쪽','오른쪽'];
 const warningText = ['', '뒤쪽 접근', '나란히 주행', '충돌 위험'];
 
 export function createRaceProximityHUD(root, race) {
-  const model = createProximityModel(race);
+  let model = createProximityModel(race);
   const playerId = race.cars.find(c=>c.isPlayer)?.id;
   const markers = sides.map(side => {
     const node = document.createElement('span');
@@ -95,5 +95,7 @@ export function createRaceProximityHUD(root, race) {
       }
     }
   }
-  return { invalidateLayout, update, includeLayoutBoxes };
+  // 아카데미 전용: 단계마다 새로 만든 경기를 읽게 한다 (일반 경기는 부르지 않는다)
+  const setRace = next => { model.clear(); race = next; model = createProximityModel(next); };
+  return { invalidateLayout, update, includeLayoutBoxes, setRace };
 }

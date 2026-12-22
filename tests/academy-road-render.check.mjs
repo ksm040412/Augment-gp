@@ -25,26 +25,19 @@ try{
     window.__roadTest={draw(on){
       if(window.__roadGroup)window.__roadGroup.visible=on;
       scene.frame(0,null);const t=scene.stats();return {draws:t.calls,triangles:t.triangles,tick:drive.race.tick,view:t.view,s:drive.session.s};
-    },approachStop(to){
-      // Script real driving inputs, then capture before crossing the marked boundary.
+    },async play(phase,to){
+      // 실제 입력으로 달려 그 단계·위치까지 간다. 위치 옮기기나 통과 주입은 없다
       if(raf){cancelAnimationFrame(raf);raf=0;}
-      for(let i=0;i<1200&&drive.session.s<to&&!academy.stopped;i++){
-        const p=academy.snapshot().phase;
-        drive.setInput({throttle:drive.view().forward<37?1:0,steer:p===1?-.45:p===2?.5:0});
-        virtualNow+=1000/60;drive.frame(virtualNow,true,true);
-        coach.update(academy.update());academyArt.update();
-      }
-      updateDash();return {s:drive.session.s,lesson:academy.snapshot()};
-    },async enterApex(to){
-      if(raf){cancelAnimationFrame(raf);raf=0;}
-      // Seeded actual controls; no teleport, fabricated pass or injected lesson result.
       const {aiDecide,AI_BASIC}=await import('../sim/ai.js');
-      let i=0;while(drive.session.s<to&&i++<1100){
-        const v=drive.view(),s=drive.session.s,p=aiDecide(track,drive.session.params,v,AI_BASIC,.57);
-        drive.setInput(s>740&&s<810&&v.forward>30?{...p,throttle:0,brake:.75}:p);
+      for(let i=0;i<6000;i++){
+        const a=academy.snapshot(),v=drive.view(),s=drive.session.s,g=[[150,-3.5],[250,3.5],[350,-3.5],[450,3.5]].find(q=>q[0]>s);
+        if(a.failed||a.done||a.phase===phase&&!a.holding&&s>=to)break;
+        if(a.holding)academy.begin();
+        const p=aiDecide(track,drive.session.params,v,AI_BASIC,ACADEMY===3?.57:.8,null,ACADEMY===1&&a.phase===1&&g?g[1]:null,Infinity,0);
+        drive.setInput(ACADEMY===3?p:a.phase===0?{throttle:1}:a.phase===1?{...p,throttle:v.forward<25?1:0,brake:0}:{...p,throttle:0,brake:a.phase===2&&s>575||a.phase===3&&s>554?1:0});
         virtualNow+=1000/60;drive.frame(virtualNow,true,true);coach.update(academy.update());academyArt.update();
       }
-      updateDash();return {s:drive.session.s,lesson:academy.snapshot()};
+      updateDash();return {s:drive.session.s,lesson:academy.snapshot(),guides:window.__agp3d.snapshot().academyGuides};
     }};
     if(raf){cancelAnimationFrame(raf);raf=0;}
   `+"  if (document.hidden) st.status = 'hidden';");
@@ -58,22 +51,12 @@ try{
     if(n===1||n===3){
       assert.equal(pair.guides.lesson,n);assert.ok(pair.marked.draws>pair.bare.draws);assert.ok(pair.marked.triangles>pair.bare.triangles);
       assert.ok(pair.marked.draws-pair.bare.draws<=5);assert.equal(pair.guides.extraPasses,0);
-      if(n===1){
-        assert.deepEqual(pair.guides.zones,[{kind:'stop',start:250,end:340}]);
-        for(const [to,name] of [[202,'lesson01-braking-transition-1280'],[229,'lesson01-braking-approach-1280']]){
-          const x=await page.evaluate(to=>__roadTest.approachStop(to),to);
-          assert.equal(x.lesson.phase,3);assert.ok(Math.abs(x.lesson.targetDistanceM-(250-to))<2,JSON.stringify(x));
-          await page.evaluate(()=>__roadTest.draw(true));
-          if(evidence)await page.screenshot({path:evidence+'/'+name+'.jpg',type:'jpeg',quality:88});
-        }
-      }
-      if(n===3){
-        for(const [to,name] of [[961,'lesson03-apex-entry-1280'],[1004,'lesson03-apex-1280']]){
-          const st=await page.evaluate(to=>__roadTest.enterApex(to),to);assert.equal(st.lesson.failed,false);assert.ok(st.s>=to&&st.s<to+1);
-          if(to===961)assert.equal(st.lesson.phase,1);else assert.equal(st.lesson.phase,2);
-          await page.evaluate(()=>__roadTest.draw(true));
-          if(evidence)await page.screenshot({path:evidence+'/'+name+'.jpg',type:'jpeg',quality:86});
-        }
+      const stops=n===1?[[1,120,[]],[2,570,[{kind:'brake',start:600,end:690}]],[3,520,[{kind:'stop',start:560,end:620}]]]:[[0,961,null],[0,1004,null]];
+      for(const [phase,to,zones] of stops){
+        const x=await page.evaluate(([p,to])=>__roadTest.play(p,to),[phase,to]);assert.equal(x.lesson.failed,false,x.lesson.goal);assert.equal(x.lesson.phase,phase);assert.ok(x.s>=to&&x.s<to+2,String(x.s));
+        if(zones)assert.deepEqual(x.guides.zones,zones,'그림은 그 단계의 판정 구역만');if(n===1&&phase===1)assert.equal(x.guides.cones,8);
+        const [off,on]=await page.evaluate(()=>[__roadTest.draw(false),__roadTest.draw(true)]);assert.ok(on.draws>off.draws&&on.draws-off.draws<=5);
+        if(evidence)await page.screenshot({path:evidence+'/road-'+n+'-'+phase+'-'+to+'.jpg',type:'jpeg',quality:86});
       }
     }else{assert.equal(pair.bare.draws,pair.marked.draws);assert.equal(pair.bare.triangles,pair.marked.triangles);
       if(n===8)assert.equal(pair.guides.atlas,0);else{assert.equal(pair.guides,null);assert.ok(!requests.some(u=>u.includes('/academy-road-')));}}

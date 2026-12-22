@@ -272,7 +272,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(b.dataset.pick!==undefined){pick(Number(b.dataset.pick));return;}
     if(b.dataset.roll===undefined||(pointer(e)&&performance.now()-lastRollAt<175))return;
     const i=Number(b.dataset.roll),x=selection.reroll({offerId,index:i,expectedCardId:view.offer.candidates[i]});
-    if(!x.ok){el('notice').textContent=lockText[x.error]??'교체할 수 없어요.';return;}
+    if(!x.ok){el('notice').textContent=x.message??lockText[x.error]??'교체할 수 없어요.';return;}
     lastRollAt=performance.now();view=selection.snapshot();offerId=view.offer.id;
     paintCard(i,'reroll');paintState();
     el('notice').textContent=(i+1)+'번 후보가 '+resolve(x.replaced.to).name+'으로 바뀌었어요.';
@@ -286,7 +286,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!open||!ready||detailsOpen||selected===null||echo(e))return;
     ready=false;
     const x=confirm({offerId,cardId:view.offer.candidates[selected],...(view.actionToken?{actionToken:view.actionToken}:{})});
-    if(!x?.ok){ready=true;el('notice').textContent=x?.error==='academy-reroll-first'?'이 수업에서는 후보 한 장을 먼저 교체해 보세요.':'장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
+    if(!x?.ok){ready=true;el('notice').textContent=x?.message??'장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
     memo(e);
     onTransition(e);
   });
