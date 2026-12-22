@@ -13,7 +13,7 @@ function walk(dir) {
 }
 // vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
 // 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
-const shipped = ['index.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', 'online-o1.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const shipped = ['index.html', 'app.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', 'online-o1.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 const o1Only=f=>f==='online-o1.html'||f==='css/online-o1.css'||f.startsWith('js/online/');
 
@@ -79,7 +79,12 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
     if(o1Only(f))continue;
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|indexedDB/, f);
-    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js','js/ui/academy-storage.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
+    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js','js/ui/academy-storage.js','app.html','js/ui/app-return.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
+    if(f==='app.html'||f==='js/ui/app-return.js'){ // 앱 홈 표시·첫 연출: 이 창에서만 남는 표시 두 개뿐, 기록 저장소는 쓰지 않는다
+      const uses=[...s.matchAll(/sessionStorage\.(\w+)\(([^,)]+)/g)].map((m)=>m[1]+' '+m[2]);
+      assert.deepEqual(uses,f==='app.html'?["setItem 'augment-gp.app.home'","getItem 'augment-gp.app.intro'","setItem 'augment-gp.app.intro'"]:['getItem APP_HOME_KEY'],f);
+      assert.equal([...s.matchAll(/sessionStorage/g)].length,uses.length,f);
+    }
     if(f==='js/ui/championship-storage.js'){
       assert.match(s,/CHAMPIONSHIP_KEY\s*=\s*['"]augment-gp\.championship\.v1['"]/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);

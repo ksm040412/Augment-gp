@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Augment GP</title>
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./ag-180.png">
+<link rel="icon" href="./ag-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Augment GP">
+<meta name="theme-color" content="#0b151b">
+<link rel="stylesheet" href="./css/app-home.css">
+<link rel="preload" href="./assets/academy/garage.webp" as="image">
+</head><body>
+<div id="intro" hidden aria-hidden="true"><img src="./art/ag07/ui/championship-mark.svg" alt=""><strong>AUGMENT <i>GP</i></strong></div>
+<script>
+// 화면이 그려지기 전에 정한다: 첫 실행 연출(창마다 한 번)과 '앱 홈에서 들어옴' 표시(js/ui/app-return.js)
+try{
+  sessionStorage.setItem('augment-gp.app.home','1');
+  if(!sessionStorage.getItem('augment-gp.app.intro')||location.hash==='#intro'){
+    const el=document.querySelector('#intro');el.hidden=false;
+    setTimeout(()=>el.remove(),1550);el.onclick=()=>el.remove();
+    sessionStorage.setItem('augment-gp.app.intro','1');
+  }
+}catch{}
+</script>
+<main>
+<header><strong><img src="./art/ag07/ui/championship-mark.svg" alt=""> AUGMENT GP</strong>
+<button id="install" type="button">앱 설치</button><button id="save" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>오프라인 저장</span></button></header>
+<section>
+<small><b></b> SEASON CHAMPIONSHIP</small>
+<h1>시즌 챔피언십</h1>
+<p id="record">10개 서킷에서 챔피언에 도전하세요.</p>
+<a class="cta" href="./season.html"><span>시즌 메뉴</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</section>
+<nav aria-label="게임 메뉴">
+<a href="./ag07.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28 10 5q6-3 10 0t9-1l-3 13q-4 3-9 0t-10 0M9 10q6-2 10 1t9-1M16 5l-3 11m10-9-3 10"/></svg><div>빠른 경기<small>QUICK RACE</small></div></a>
+<a href="./academy.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 8v9l-4 6-9 7-9-7-4-6V8ZM9 13l7-4 7 4-7 4zm3 3v4l4 2 4-2v-4"/></svg><div>드라이빙 아카데미<small id="lessons">ACADEMY</small></div></a>
+<a href="./garage.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V10l13-7 13 7v17H3Zm5 0V13h16v14M9 18h14M9 23h14"/></svg><div>차고<small>GARAGE</small></div></a>
+<a href="./career.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h16v6q0 10-8 10T8 10ZM8 7H3q0 10 7 9M24 7h5q0 10-7 9m-6 4v7m-7 1h14"/></svg><div>커리어<small>CAREER</small></div></a>
+</nav>
+<progress id="progress" max="1" value="0" hidden aria-label="오프라인 저장 진행률"></progress>
+<footer><output id="status">오프라인 저장 상태를 확인하고 있습니다.</output><span>AG07　 /　 <span data-app-size>23.0 MB</span></span></footer>
+</main>
+
+<dialog id="install-help" aria-labelledby="install-title"><b id="install-title">홈 화면에 Augment GP 추가</b>
+<p><mark>1</mark> 먼저 기록을 보관하세요. 설치한 앱과 브라우저는 저장 공간이 다를 수 있습니다.</p>
+<p class="row"><a href="./season.html#codes">시즌 코드 내보내기</a><a href="./career.html">커리어 코드 내보내기</a></p>
+<p id="how"><mark>2</mark> iPhone · iPad: Safari 공유 메뉴 → ‘홈 화면에 추가’. ‘웹 앱으로 열기’가 보이면 켜 주세요. Chrome · Edge: 브라우저 메뉴 → 앱 설치.</p>
+<p><mark>3</mark> 설치한 앱을 열어 ‘오프라인 저장’을 누르고, 시즌이 보이지 않으면 같은 두 화면에서 코드를 가져오세요. 아카데미 수료와 조작 설정은 코드로 옮길 수 없습니다.</p>
+<form method="dialog"><button>닫기</button></form></dialog>
+
+<dialog id="storage" aria-labelledby="storage-title"><b id="storage-title">오프라인 저장 관리</b>
+<p id="storage-state" role="status"></p>
+<p>저장 파일을 지워도 시즌 · 차고 · 커리어 · 아카데미 기록과 설정은 지워지지 않습니다.</p>
+<p class="row"><button id="verify" type="button">파일 검사</button><button id="repair" type="button">다시 저장</button><button id="remove" type="button">저장 파일 삭제</button></p>
+<form method="dialog"><button>닫기</button></form></dialog>
+<noscript>게임을 실행하려면 JavaScript가 필요합니다.</noscript>
+<script type="module" src="./js/ui/app-home.js"></script></body></html>
