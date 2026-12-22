@@ -98,14 +98,14 @@ function installRoad({scene,renderer,track},lesson,drive,academy){
     cones:basic({vertexColors:true}),trim:basic({vertexColors:true,side:THREE.DoubleSide}),
     zones:basic({vertexColors:true,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   };
-  let installedTarget=undefined,disposed=false,report=null;
+  let installedTarget=undefined,installedMarks=undefined,disposed=false,report=null;
   const paint=(value)=>new THREE.Color(value);
   function clearMeshes(){
     for(const o of [...group.children]){group.remove(o);if(o.isInstancedMesh)o.dispose();o.geometry.dispose();}
   }
-  function rebuild(target){
+  function rebuild(target,marks){
     clearMeshes();
-    const plan=roadPlan(track,lesson,target),{arrows,boards,banners,cones,patches}=plan;
+    const plan=roadPlan(track,lesson,target,marks),{arrows,boards,banners,cones,patches}=plan;
     const a=makeBuffer(),labels=makeBuffer(),trim=makeBuffer(),zones=makeBuffer();
     for(const {s,l} of arrows)roadQuad(a,track,s-1.45,s+1.45,l-1.07,l+1.07,l-1.07,l+1.07,PAINT+.012,{uv:sharedQuadUV,arc:s});
     mesh(group,'Academy • road guidance arrows',a,materials.arrows,4);
@@ -166,20 +166,21 @@ function installRoad({scene,renderer,track},lesson,drive,academy){
     mesh(group,'Academy • marked driving zones',zones,materials.zones,2);
     if(cones.length){
       const m=new THREE.InstancedMesh(coneGeometry(),materials.cones,cones.length),matrix=new THREE.Matrix4();
-      cones.forEach(({s,side},i)=>{
-        const [x,y,z]=world(track,s,side*(poseAt(track,s).halfWidth+.34));
+      cones.forEach(({s,side,l},i)=>{
+        const [x,y,z]=world(track,s,l??side*(poseAt(track,s).halfWidth+.34));
         matrix.makeTranslation(x,y+.015,z);m.setMatrixAt(i,matrix);
       });
       m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.name='Academy • reflective verge pylons';group.add(m);
     }
     report={lesson,arrows:arrows.length,cones:cones.length,boards:boards.length,banners:banners.length,
       zones:patches.map(({kind,start,end})=>({kind,start,end})),draws:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.index.count/3*(m.isInstancedMesh?m.count:1),0),atlas:1,extraPasses:0};
-    installedTarget=target;
+    installedTarget=target;installedMarks=marks;
   }
   function update(){
     if(disposed)return;
     const snap=academy.snapshot(),target=lesson===1&&snap?.target?snap.target:installedTarget??null;
-    if(installedTarget===undefined||target?.start!==installedTarget?.start||target?.end!==installedTarget?.end)rebuild(target);
+    const marks=snap?.staged?snap.marks:undefined;
+    if(installedTarget===undefined||marks!==installedMarks||target?.start!==installedTarget?.start||target?.end!==installedTarget?.end)rebuild(target,marks);
     const car=drive.session.car,u=materials.arrows.uniforms;
     u.carS.value=drive.session.s;
     u.stopDistance.value=advisoryStoppingDistance(forwardSpeed(car),drive.session.params.brakeDecel);

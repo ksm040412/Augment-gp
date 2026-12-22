@@ -79,12 +79,6 @@ test('06: real engine family becomes active; no free evolution during pause or i
   repeat(gas,850);assert.ok(lesson.snapshot().done,JSON.stringify([lesson.snapshot(),e()]));
   assert.equal(e().evolved,true);assert.ok(synergyRaceView(race,drive.carId).completed.find(x=>x.id==='engine').activeTicks>0);
 });
-test('07: official damage, remaining clean driving, actual auto repair receipt',async()=>{
-  const {drive,race,lesson,repeat}=await rig(7);const before=damageOf(race,drive.carId).parts.frontWing;
-  repeat({},80);assert.equal(readRepair(race,drive.carId).history.length,0);assert.equal(lesson.snapshot().done,false);
-  repeat(gas,600);assert.equal(lesson.snapshot().done,true,JSON.stringify(readRepair(race,drive.carId)));
-  assert.equal(damageOf(race,drive.carId).parts.frontWing,before-5);
-});
 test('final: easy eight-car one-lap race, actual offer, reaction start, real apex and physical finish, no rank gate',async()=>{
   const {drive,race,lesson,repeat,pick}=await rig(8);pick(0);assert.equal(race.laps,1);
   repeat({},goTickOf(race.lights)+1);

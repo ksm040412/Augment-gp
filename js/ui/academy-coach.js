@@ -12,7 +12,7 @@ function stylesheet(){
     const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('../../css/'+name+'.css',import.meta.url).href;sheet.dataset.academyCss=name;document.head.append(sheet);
   }
 }
-export function mountAcademyCoach(root,{lesson}) {
+export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>false,onChoose=()=>false}) {
   const n=Number(lesson), [title]=LESSONS[n-1], path=lessonHref(n),store=academyStore();store.start(n);
   stylesheet();root.dataset.academyLesson=String(n);
   const box=el('aside','ac-coach');box.id='academy-coach';box.setAttribute('aria-label','교육 목표');
@@ -34,7 +34,10 @@ export function mountAcademyCoach(root,{lesson}) {
   skip.addEventListener('click',()=>store.skip(n));
   const retry=link('다시 도전',path,'');
   const tools=el('details','ac-tools');tools.dataset.scroll='';tools.append(el('summary','','수업 도구'),extra,retry,skip,toc);
-  box.append(head,task,foot,tools);
+  // 단계표 수업: 진행 표시는 항상, 안내·선택지·시작 버튼은 차가 멈춘 동안에만 보인다
+  const step=el('strong','ac-step'),card=el('div','ac-card'),note=el('p','ac-note'),brief=el('div','ac-brief'),choices=el('div','ac-choices'),go=el('button','ac-go');
+  step.id='ac-step';go.type='button';go.id='ac-go';step.hidden=card.hidden=true;card.append(note,brief,choices,go);head.prepend(step);
+  box.append(head,task,foot,card,tools);
   const restart=el('button','ac-restart');restart.type='button';restart.id='ac-restart';restart.title='이 수업 다시 시작';restart.setAttribute('aria-label',restart.title);
   restart.addEventListener('click',()=>{location.assign(path);});
   root.querySelector('#view3d-drive')?.append(restart);
@@ -45,6 +48,20 @@ export function mountAcademyCoach(root,{lesson}) {
   const inputText=()=>{const s=n===4&&current?.phase===1?'가속을 놓거나 가볍게 유지하세요':(modality==='touch'?TOUCH:KEY)[suggestedControl()]??'';if(prompt.textContent!==s)prompt.textContent=s;};
   on(window,'keydown',e=>{if(/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Digit[123])$/.test(e.code)){modality='key';inputText();}},{capture:true,passive:true});
   on(window,'pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){modality='touch';inputText();}},{capture:true,passive:true});
+  // 안내가 뜨자마자 조작 중이던 손가락이 '시작'을 누르지 않게 새로 누른 입력만, 그것도 0.35초 뒤부터 받는다(제안). 차는 그동안 멈춰 있다.
+  let heldSince=0;
+  const press=()=>{
+    if(!current?.staged||finished||performance.now()-heldSince<350)return false;
+    return current.failed?onRetry():current.canBegin?onBegin():false;
+  };
+  on(go,'click',press);
+  on(choices,'click',e=>{const id=e.target.closest('button')?.dataset.choice;if(id)onChoose(id);});
+  on(window,'pointerdown',e=>{if(current?.canBegin&&e.target instanceof Element&&e.target.closest('#pads [data-control]'))press();},{capture:true,passive:true});
+  on(window,'keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!current?.staged)return;
+    if(e.code==='Enter'&&!(document.activeElement?.closest?.('.ac-coach'))){if(press())e.preventDefault();}
+    else if(current.canBegin&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))press();
+  },{passive:false});
   const markControl=control=>{
     if(control===lastControl)return;lastControl=control;
     for(const b of root.querySelectorAll('#pads [data-control]'))b.classList.toggle('ac-target',control===b.dataset.control||(control==='steer'&&['left','right'].includes(b.dataset.control)));
@@ -70,7 +87,8 @@ export function mountAcademyCoach(root,{lesson}) {
       el('h2','',n===8?'교육 수료':title+' 완료'),
       el('p','',n===8?'이제 첫 시즌에 도전할 준비가 되었습니다.':'바로 다음 수업을 시작하거나 이 구간을 다시 달릴 수 있어요.'));
     if(n===8&&passCount<8)result.append(el('p','ac-license-remaining','현재 '+passCount+' / 8 수료 · 라이선스는 8개 수업을 모두 수료하면 발급됩니다.'));
-    if(detail)result.append(el('p','ac-result-detail',detail));
+    if(Array.isArray(detail)&&detail.length){const ul=el('ul','ac-result-list');ul.append(...detail.map(t=>el('li','',t)));result.append(ul);}
+    else if(detail?.length)result.append(el('p','ac-result-detail',detail));
     const nav=el('nav','academy-actions');
     if(n===8)nav.append(link('시즌 시작','./season.html#new','academy-btn primary'),link('빠른 경기','./ag07.html','academy-btn'),link('메인 메뉴','./season.html','academy-btn'));
     else nav.append(link('다음 수업',lessonHref(n+1),'academy-btn primary'));
@@ -78,10 +96,41 @@ export function mountAcademyCoach(root,{lesson}) {
     result.append(nav);if(saved!=='local')result.append(el('small','ac-save-warning',saved==='tab'?'기기 저장이 차단되어 이 탭에만 보관했습니다.':'기기에 저장할 수 없습니다. 페이지를 나가면 이 기록이 사라질 수 있어요.'));
     root.append(result);result.querySelector('a')?.focus({preventScroll:true});disposals.push(()=>result.remove());
   }
+  let cardKey='',overlayNote=null;
+  function updateStaged(state){
+    set(step,'연습 '+state.stageNo+' / '+state.stageCount);step.hidden=false;
+    const waiting=state.holding||state.failed;
+    const key=[state.stageNo,state.holding,state.failed,state.note,state.goal].join('|');
+    if(key!==cardKey){
+      cardKey=key;heldSince=performance.now();
+      box.toggleAttribute('data-hold',waiting);box.toggleAttribute('data-failed',state.failed);
+      set(goal,state.failed?'다시 해 볼까요?':state.goal);
+      set(cue,state.failed?'다시 도전할 수 있어요':state.holding?state.name:state.goal);set(cueEn,state.mode);
+      card.hidden=!waiting;task.hidden=foot.hidden=waiting;
+      note.hidden=!waiting||!state.note;set(note,state.note);
+      brief.replaceChildren(...(state.failed?[state.goal]:state.brief??[]).map(t=>el('p','',t)));
+      choices.hidden=!state.choices;
+      choices.replaceChildren(...(state.choices??[]).map(c=>{const b=el('button','',c.label);b.type='button';b.dataset.choice=c.id;return b;}));
+      go.hidden=!(state.failed||state.canBegin);set(go,state.failed?'이 단계 다시':'시작');
+      card.scrollTop=0;
+    }
+    if(!waiting){
+      set(live,state.info||state.goal);set(unit,state.mode);set(action,state.quiet?'안내 없이 달려 보세요':state.hint);
+      if(Number(meter.getAttribute('value'))!==state.progress||!meter.hasAttribute('value'))meter.value=state.progress;
+      if(state.quiet)set(prompt,'');else inputText();
+    }
+    set(extra,state.hint);
+    markControl(waiting?null:state.control);
+    if(state.pickerNote){
+      if(!pickerTools)equipInstructions();
+      if(pickerTools){overlayNote=pickerTools.nextElementSibling;set(overlayNote,'연습 '+state.stageNo+' / '+state.stageCount+' · '+state.pickerNote);}
+    }
+  }
   return {
     update(state) {
       if(!state||finished)return;
       current=state;if(state.done){done(state.detail);return;}
+      if(state.staged){updateStaged(state);return;}
       if((n===5||n===8)&&!pickerTools)equipInstructions();
       if(state.failed){
         if(box.dataset.failed)return;

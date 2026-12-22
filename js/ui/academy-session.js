@@ -10,6 +10,7 @@ import {augmentFeedbackView} from '../sim/augment-feedback.js';
 import {enableSynergies,synergyRaceView} from '../sim/synergy-runtime.js';
 import {applyDamage} from '../sim/damage.js';
 import {readRepair,creditRepairDistance} from '../sim/damage-recovery.js';
+import {isStaged,createScriptDrive,createScriptSession} from './academy-stage.js';
 import {CORNER_TARGETS,STOP_TARGET,insideStopTarget} from './academy-targets.js';
 
 // Training car starts at an actual asphalt coordinate, with consistent checkpoint anchors.
@@ -66,6 +67,7 @@ function manualLesson4(drive){
 }
 export function createAcademyDrive(track,base,lesson){
   if(!Number.isInteger(lesson)||lesson<1||lesson>8||track.name!=='하버 링')throw new Error('지원하지 않는 교육 세션');
+  if(isStaged(lesson))return createScriptDrive(track,base,lesson);
   const picker=lesson===5||lesson===8, signals=lesson===2||lesson===8;
   const opts={...base,seed:1,selectionSeed:SANDBOX_SEED,
     startReaction:signals?{seed:59,difficulty:'easy'}:null,jumpStart:signals,
@@ -129,6 +131,7 @@ const STEPS={
   8:[['하버 링 1랩 미니 레이스 완주','카드를 고르고 정상 출발하세요. 노면 안에서 코너 하나를 안전하게 통과하세요. 순위는 상관없어요.','throttle']]
 };
 export function createAcademySession(lesson,drive){
+  if(isStaged(lesson))return createScriptSession(lesson,drive);
   const {race,session:s,carId:id}=drive, me=race.byId[id];
   let phase=0,lastTick=-1,prevSpeed=forwardSpeed(s.car),prevS=s.s,brakedFrom=null;
   let startDist=s.dist,contactBase=me.contact.count,recoveryBase=s.recoveries,routeOK=true;

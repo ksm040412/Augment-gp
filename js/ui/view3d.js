@@ -18,6 +18,7 @@ import { createDriveLoop } from '../sim/drive-loop.js';
 import { createFreeDrive } from '../sim/free-drive.js';
 import { createRaceLoop } from '../sim/race-loop.js?v=checkpoint-1';
 import { formatReactionTime,REACTION_HZ } from '../sim/start-reaction.js';
+import { goTickOf } from '../sim/race.js';
 import * as augmentRuntime from '../sim/augment.js';
 import { opponentAugmentReport } from '../sim/opponent-augments.js';
 import { enableSportingReview,sportingReviewOf } from '../sim/sporting-review.js';
@@ -226,10 +227,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
-  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,evolutionActive=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null;
+  let ag07Presentation=null,ag07Hud=null,ag07Audio=null,ag07Enabling=false,stage4Active=false,catalog30Active=false,evolutionActive=false,augmentNotice=null,sportingTrial=false,damageTrial=false,damageHud=null,mountDamageHud=null;
   let ag07Practice=AG07_PRACTICE,ag07CatalogSize=0,legendaryTrial=null,legendaryPicker=null,legendaryOverrides=null,legendaryPreset=null;
   let ag07EnableGeneration=0,ag07Prefs=null,ag07PrefsApi=null,ag07CatalogApi=null;
-  let ag07Launch=null,ag07LaunchSignal=null,ag07Cue=null,ag07ResumeCount=0;
+  let ag07Launch=null,ag07LaunchSignal=null,ag07LaunchApi=null,ag07Cue=null,ag07ResumeCount=0;
   let ag06CardsTick=-1, ag06Cards=[];
   let ag06PauseRelease=null;
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
@@ -242,6 +243,16 @@ export async function startView3d({ backTo2d = './' } = {}) {
     return comboState;
   };
   let repairApi=null; // present only when this race actually enabled recovery
+  // 아카데미가 새 단계의 경기로 바꾼 순간: 남은 입력과 이전 경기를 보던 표시만 비운다
+  function onAcademyStage(){
+    clearAll();
+    ag06CardsTick=-1;comboTick=-1;rearRecoveries=-1;
+    if(ag07LaunchSignal&&ag07LaunchApi)ag07LaunchSignal=ag07LaunchApi.createAG07LaunchSignal(
+      drive.race.lights?{lights:drive.race.lights,goTick:goTickOf(drive.race.lights)}:ag07Launch);
+    mountDamageHud?.();
+    proximity?.setRace(drive.race);
+    if(ag06Ui)ag06Ui.menu.update(ag06State,currentAG06Cards());
+  }
   const selectionHeld=()=>!!drive?.selection?.held;
   const preparing=()=>!!preparation?.holding;
   let preparationFocused=true;
@@ -485,7 +496,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if(ACADEMY===5&&drive.selection.snapshot().remainingRerolls===4)return {ok:false,error:'academy-reroll-first'};
     const x=drive.confirmSelection(action);
     if(x?.ok&&ag06Api){ag06Api.recordAG06Receipt(drive,x.receipt);ag06CardsTick=-1;comboTick=-1;}
-    if(x?.ok&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
+    if(x?.ok&&!drive.staged&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
     return x;
   }
   // 탭 이탈·창 포커스 잃음·화면 회전·입력 취소: 모든 눌림과 아직 계산되지 않은 복구 요청을 비운다 (입력 고착 방지, PRD 3쪽)
@@ -715,7 +726,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function updateAG07(r){
     if(!ag07Hud||!r)return;
     const live=st.status==='running'&&!document.hidden&&preparationFocused&&!paused&&!portrait&&
-      !inputBlocked()&&!selectionHeld()&&!preparing()&&!raceEnded();
+      !inputBlocked()&&!selectionHeld()&&!preparing()&&!raceEnded()&&!academy?.holding;
     const car=drive.session.car,speed=Math.hypot(car.vx,car.vy);
     const audioOn=!!ag06State.ag07Sound;
     const audioStatus=ag07Audio?.status();
@@ -1085,6 +1096,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     document.title=FREE?'Augment GP · 자유주행':'Augment GP · AG07';
     if(RACE)try{
       const launch=await import('./ag07-launch.js');
+      ag07LaunchApi=launch;
       ag07Launch=launch.ag07LaunchPlan(PARAMS);
       ag07LaunchSignal=launch.createAG07LaunchSignal(ag07Launch);
     }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
@@ -1136,7 +1148,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
           ? (PARAMS.get('recovery')==='clean'?'auto':PARAMS.get('recovery')) : 'off',
         fixture:PARAMS.get('damagetest'),
       } : null);
-    if(damagePlan?.enabled){
+    if(drive.staged){ // 아카데미 단계표 수업: 공식 파손·복구를 단계마다 새 경기에 이미 켰다
+      damageTrial=true;repairApi=await import('../sim/damage-recovery.js');
+    }else if(damagePlan?.enabled){
       damageTrial=enableDamage(drive.race,damageTrialOptions(damagePlan.profile));
       const mode=damagePlan.recovery;
       if(damageTrial&&mode!=='off'){
@@ -1161,7 +1175,15 @@ export async function startView3d({ backTo2d = './' } = {}) {
           installBlueFlags(drive.race);
         }
         academy=academyModule.createAcademySession(ACADEMY,drive);
-        coach=(await import('./academy-coach.js')).mountAcademyCoach(root,{lesson:ACADEMY});
+        coach=(await import('./academy-coach.js')).mountAcademyCoach(root,{lesson:ACADEMY,
+          onBegin:()=>{
+            if(paused||portrait||inputBlocked()||selectionHeld()||ag06MenuOpen()||!academy.begin?.())return false;
+            if(academy.clearOnBegin())clearAll();
+            return true;
+          },
+          onRetry:()=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&!!academy.retry?.(),
+          onChoose:id=>!paused&&!portrait&&!inputBlocked()&&!ag06MenuOpen()&&!!academy.choose?.(id)});
+        drive.onStage?.(onAcademyStage);
         coach.update(academy.update());
       }catch(error){fail('academy','교육 시나리오를 시작할 수 없습니다.','이전 기록은 바뀌지 않았습니다.',String(error));return;}
     }
@@ -1314,7 +1336,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
       if(damageTrial){
         try{
           const {mountAG07DamageHud}=await import('./ag07-damage-hud.js');
-          damageHud=mountAG07DamageHud({root,race:drive.race,carId:drive.carId,repairApi});
+          mountDamageHud=()=>{damageHud?.node.remove();damageHud=mountAG07DamageHud({root,race:drive.race,carId:drive.carId,repairApi});};
+          mountDamageHud();
         }catch(error){console.warn('파손 HUD를 열지 못했습니다. 경기는 그대로 진행합니다.',error);}
       }
       if(RACE)proximity = createRaceProximityHUD(root, drive.race);
@@ -1473,7 +1496,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
           refreshInput(); // exactly the held controls, not a previously released tap
         }
       }
-      const active = drivable && !preparing() && !academy?.stopped;
+      const active = drivable && !preparing() && !academy?.stopped && !academy?.holding;
       stepsTotal += drive.frame(virtualNow, active, RACE);
       if(academy){const prior=academy.stopped;coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
       syncSelection();
