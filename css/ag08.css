@@ -1,0 +1,42 @@
+/* AG08 menu kit: opt in at the menu root. No gameplay, HUD, canvas or save selectors. */
+@font-face{font-family:AG08 Display;src:url(../trial-ui/assets/barlow-subset.ttf) format("truetype");font-weight:700;font-style:italic;font-display:swap}
+.ag08 {
+  --ag-accent:#00ccca;--ag-active:#19e1dd;--ag-base:#090f16;--ag-panel:#111c26;--ag-selected:#12313b;
+  --ag-line:#354551;--ag-ink:#f5f8fc;--ag-muted:#a8bac6;--ag-success:#35d99b;--ag-warning:#ffb547;--ag-error:#ff5865;
+  --ag-glass:linear-gradient(112deg,#16232eec,#111c26d9);--ag-hairline:1px solid var(--ag-line);
+  --ag-sans:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;--ag-latin:"Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --ag-display:"AG08 Display",var(--ag-latin);--ag-react:100ms;--ag-reveal:180ms;--ag-change:240ms;
+  --ag-cut:10px;--ag-shape:polygon(var(--ag-cut) 0,100% 0,100% calc(100% - var(--ag-cut)),calc(100% - var(--ag-cut)) 100%,0 100%,0 var(--ag-cut));
+  --ag-safe-top:env(safe-area-inset-top,0px);--ag-safe-bottom:env(safe-area-inset-bottom,0px);
+  --ag-safe-left:env(safe-area-inset-left,0px);--ag-safe-right:env(safe-area-inset-right,0px);
+  color:var(--ag-ink);color-scheme:dark;font-family:var(--ag-sans);line-height:1.35;
+}
+.ag08 :where(.ag-panel,.ag-action,.ag-key,.ag-tab,.ag-toggle,.ag-state,.ag-meter,.ag-icon,.ag-brand){box-sizing:border-box}
+.ag08 .ag-panel{position:relative;background:var(--ag-glass);border:var(--ag-hairline);clip-path:var(--ag-shape)}
+.ag08 .ag-panel::before,.ag08 .ag-panel::after{content:"";position:absolute;width:calc(var(--ag-cut)*1.45);height:1px;background:var(--ag-line);pointer-events:none;transform:rotate(-45deg)}
+.ag08 .ag-panel::before{top:calc(var(--ag-cut)/2 - 1px);left:-3px}
+.ag08 .ag-panel::after{bottom:calc(var(--ag-cut)/2 - 1px);right:-3px}
+.ag08 .ag-action,.ag08 .ag-key,.ag08 .ag-tab,.ag08 .ag-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:44px;padding:0 .85em;
+  color:var(--ag-ink);border:var(--ag-hairline);background:#13212bd9;font:650 .875rem/1.12 var(--ag-sans);
+  text-decoration:none;cursor:pointer;touch-action:manipulation;transition:background-color var(--ag-react),border-color var(--ag-react),color var(--ag-react);
+}
+.ag08 .ag-action{background:var(--ag-accent);border-color:#60f3ee;color:#032127;clip-path:var(--ag-shape);font-weight:800}
+.ag08 .ag-action:hover{background:var(--ag-active)}
+.ag08 :where(.ag-key,.ag-tab,.ag-toggle):hover,.ag08 :where(.ag-tab[aria-selected=true],.ag-toggle[aria-pressed=true]){border-color:var(--ag-accent);background:var(--ag-selected)}
+.ag08 :where(button:disabled,[aria-disabled=true]){opacity:.55;cursor:not-allowed}
+.ag08 :where(a,button,summary,input,select):focus-visible{outline:2px solid #72faf3;outline-offset:-3px}
+.ag08 .ag-action:active,.ag08 .ag-key:active{filter:brightness(.86)}
+.ag08 .ag-icon{display:block;width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ag08 .ag-brand{display:inline-flex;align-items:center;gap:.65em}
+.ag08 .ag-brand img{width:2.5em;height:auto}
+.ag08 .ag-brand strong{font:italic 700 1.75em/.96 var(--ag-display);letter-spacing:.01em}
+.ag08 .ag-caption,.ag08 .ag-state{font:600 .72rem/1.1 var(--ag-latin);letter-spacing:.065em;text-transform:uppercase;color:var(--ag-muted)}
+.ag08 .ag-state{display:inline-flex;align-items:center;gap:.4em;padding:.4em .6em;border:var(--ag-hairline)}
+.ag08 .ag-state[data-state=ready]{color:var(--ag-success)}.ag08 .ag-state[data-state=warning]{color:var(--ag-warning)}.ag08 .ag-state[data-state=error]{color:var(--ag-error)}
+.ag08 .ag-meter{display:block;appearance:none;border:0;width:100%;height:5px;background:#40515d;overflow:hidden;border-radius:1px;color:var(--ag-accent)}
+.ag08 .ag-meter::-webkit-progress-bar{background:#40515d}.ag08 .ag-meter::-webkit-progress-value{background:var(--ag-accent)}
+.ag08 .ag-meter::-moz-progress-bar{background:var(--ag-accent)}.ag08 input[type=range].ag-slider{accent-color:var(--ag-accent)}
+.ag08 .ag-ellipsis{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ag08 .ag-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.ag08{--ag-react:0ms;--ag-reveal:0ms;--ag-change:0ms}}
