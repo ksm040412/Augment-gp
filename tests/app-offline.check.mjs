@@ -28,7 +28,7 @@ try {
     await p.click('.cta'); await p.locator('#championship').getByText('새 시즌', { exact: true }).first().click(); await p.getByText('시즌 생성', { exact: true }).first().click();
     await p.waitForFunction((k) => localStorage.getItem(k), KEY); const season = await p.evaluate((k) => localStorage.getItem(k), KEY);
     await c.close(); c = await open(); p = watch(c.pages()[0]); await c.setOffline(true); await p.goto(site.url + 'app.html');
-    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); assert.match(await p.locator('#record').innerText(), /0 \/ 10경기/);
+    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); assert.ok(await p.locator('#hub-season-summary').isVisible()); assert.match(await p.locator('#hub-season-summary').innerText(), /0\/10 완료 · 하버 링/);
     console.log('OK 오프라인 재시작 · 새 시즌 저장 유지');
     await p.goto(site.url + 'garage.html'); await p.waitForFunction(() => document.querySelectorAll('#garage-collection button, #garage-collection img').length > 3); await p.waitForTimeout(2500);
     await p.goto(site.url + 'career.html'); await p.locator('h1').first().waitFor(); await p.waitForTimeout(500);
@@ -42,6 +42,16 @@ try {
     const href = await p.evaluate(async () => { const [{ championshipRaceHref }, { readChampionship }] = await Promise.all([import('./js/ui/championship-race.js?v=helmet4'), import('./js/ui/championship-storage.js?v=helmet4')]); const s = readChampionship(); return championshipRaceHref(s.state, s.branchId); });
     assert.match(href, /view=3d/); await p.goto(new URL(href, site.url).href); await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.drive && s.raceSelection?.offer; });
     assert.equal(await p.evaluate(() => __agp3d.snapshot().msgShown), false); assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); console.log('OK 시즌 1전 3D 진입 · 시즌 기록 동일');
+    // The season-entry scenario is finished. Do not leave a live 8-car renderer
+    // competing with every independent offline course/academy scene in the full run.
+    const racePage = p;
+    p = watch(await c.newPage());
+    await racePage.close();
+    assert.ok(racePage.isClosed()); assert.deepEqual(c.pages(), [p]);
+    await p.goto(site.url + 'season.html');
+    await p.locator('#championship').getByText('새 시즌', { exact: true }).first().waitFor();
+    assert.equal(await p.evaluate(() => typeof window.__agp3d), 'undefined');
+    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season, '닫은 시즌 경기의 저장 원문 유지');
   }
   if (!only || only === 'courses') {
     const ids = ['harbor-ring', ...Object.keys(JSON.parse(readFileSync(join(v.root, 'data/ag07-courses.json'), 'utf8')).tracks)];

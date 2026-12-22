@@ -411,3 +411,8 @@ export async function createGarageScene({canvas,initialLivery='original',initial
         geometries:renderer.info.memory.geometries,loadMs:info.loadMs,model:rig.stats(),driver:seatMount?.metrics(),resources:garageSceneResources()})};
   }catch(error){dispose();throw error;}
 }
+
+// The passive home portrait uses the actual inspection bay and seat, not a
+// second interpretation of the AG07 assets. The interactive garage is unchanged.
+export {buildRoom as buildAG07GarageRoom, studioReflection as garageReflection,
+  mountGarageDriver, disposeTree as disposeGarageTree};
