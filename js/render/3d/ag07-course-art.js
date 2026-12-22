@@ -3,6 +3,7 @@
 import * as THREE from '../../../vendor/three/three.module.js';
 import {createAG04MaterialMaps} from './ag04-lighting.js';
 import {installRaceSurfaces} from './ag07-race-surfaces.js';
+import {installAeroFieldScenery} from './ag07-aero-field-scenery.js';
 import {installTracksideKit} from './ag07-trackside-kit.js';
 import {ag07CourseFor} from '../../ui/ag07-courses.js';
 
@@ -61,6 +62,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   meshes.wall.material.color.set(p.wall);
   const surfaces=installRaceSurfaces({renderer,scene,track,meshes,sea},course,scenery);
   const facilities=scenery?installTracksideKit({scene,track},course):null;
+  const airfield=course.id==='aero-field'?installAeroFieldScenery({scene,track,renderer,scenery}):null;
   recolorCurbs(meshes.markings,p.curbRed);
   let triangles=0,draws=0;
   if(scenery){
@@ -76,10 +78,11 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   const textureBudget=8192+surfaces.stats.textureBaseBytes+(facilities?(512*256+64*64)*4:0);
   let disposed=false;
   return {
-    disposeCourseArt(){if(disposed)return;disposed=true;surfaces.dispose();facilities?.dispose();backdrop.dispose();},
+    disposeCourseArt(){if(disposed)return;disposed=true;airfield?.dispose();surfaces.dispose();facilities?.dispose();backdrop.dispose();},
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
+      ...(airfield?{airfield:airfield.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
