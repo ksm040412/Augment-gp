@@ -459,7 +459,7 @@ export function lowerLead(a, b, P, cfg = AI_BASIC) {
 // 2-3b-1 추월 계획 한 걸음 (순수): 이번 계산의 목표 라인과 다음 추월 상태를 정한다.
 //   P: 차 수치, v: 자기 차 상태, traffic: 주변 차 요약(없으면 null → 기본 라인 그대로), lead: 같은 줄 바로 앞차(2-3a 와 같은 값),
 //   plan: 지금 상태, tick: 계산 순번, pace: 내 속도 계수. 돌려주는 plan 은 commit 때 운전자가 저장한다.
-export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null) {
+export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg = AI_BASIC, pc = AI_PASS, style = null, blue = null) {
   if (!traffic) return plan;
   let { mode, lane, target, side, dir, dirTick, modeTick, held, press, wait, stall, crawl, backup, crawlX, jam = 0, dodge = false } = plan;
   let tuck = null;
@@ -685,6 +685,11 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     }
     return 0;
   };
+  // Blue is advisory: never defend against a lap-up car. Keep ordinary
+  // obstacle avoidance, the passing car's own line and all side guards.
+  if (blue && mode === 'defend') {
+    mode='back'; modeTick=tick;
+  }
   if (exit && mode === 'pass' && !crawl && !dodge) {
     const t = find(target);
     const separated = (v.lateral - t.lateral) * exit.side >= pc.sideRoom + 0.15;
@@ -772,7 +777,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
         mode = 'stage'; modeTick = tick; tactic = Object.freeze({ id: front.id, lane: x });
       }
     }
-    if (mode === 'line' && rear && rear.ds < -10 && rear.ds >= -28 &&
+    if (mode === 'line' && rear && !blue && rear.ds < -10 && rear.ds >= -28 &&
         Math.abs(rear.lateral - v.lateral) <= 1 && rear.speed >= u - 0.15 &&
         Math.abs(rear.rel || 0) <= 0.16 && tick >= defendRetry) {
       // 직선·조기 방어 모두 같은 상대를 관찰한 뒤 같은 안전 관문을 통과한다.
@@ -805,8 +810,37 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     }
   }
   if (defendRetry && tick >= defendRetry) defendRetry = 0;
+  // Keep a predictable refuge for a train; no lane change under braking, in
+  // a bend, beside another car or through the approaching driver's line.
+  let refuge=plan.refuge ?? null;
+  if(mode==='yield' && (!blue || still || wait || tuck || spinning || backup)){
+    mode='back'; modeTick=tick; refuge=null;
+  }
+  if(blue && (mode==='line' || mode==='back' || mode==='yield') && !still && !wait && !spinning && !backup &&
+     !tuck && v.surface==='asphalt' && u>=12 && blue.phase==='approach' && blue.gap>pc.sideLen+3 &&
+     (blue.gap-pc.sideLen)/Math.max(blue.closing,.1)>1 &&
+     Math.abs(v.yaw||0)<0.22 && Math.abs(bendNow)<=pc.startCurv*0.7 &&
+     curveAhead(track,v.s,Math.max(52, u*1.15 + u*u/(2*P.brakeDecel*cfg.brakeMargin))).kMax<=pc.startCurv*0.7 &&
+     !traffic.some(c=>Math.abs(c.ds)<=pc.sideLen+1)) {
+    // If the fast car is already in its own lane, hold rather than chase it.
+    const preferred = Math.abs(blue.lateral-v.lateral)>0.5 ? Math.sign(v.lateral-blue.lateral) :
+      Math.abs(v.lateral)>0.5 ? Math.sign(v.lateral) : 1;
+    const sign = Math.sign(refuge) || preferred;
+    const next = sign*Math.min(3.15,limit);
+    const corridorClear=traffic.every(c=>{
+      if(c.id===blue.id) return Math.abs(next-c.lateral)>=pc.sideRoom &&
+        !((c.lateral-v.lateral)*sign>0.45 && (next-c.lateral)*sign>0);
+      if(c.ds < -pc.clearBack-Math.max(0,c.speed-u)*2 || c.ds>pc.clearFront+Math.max(0,u-c.speed)*1.6)return true;
+      return c.lateral < Math.min(next,v.lateral)-pc.sideRoom || c.lateral > Math.max(next,v.lateral)+pc.sideRoom;
+    });
+    if(Math.abs(next-blue.lateral)>=pc.laneWidth && (blue.lateral-v.lateral)*sign<=.45 && corridorClear &&
+       (Math.abs(blue.lateral-v.lateral)<pc.laneWidth || mode==='yield') && !aheadBlocked(lane,next)) {
+      refuge=next; if(mode!=='yield')modeTick=tick; mode='yield';
+    }else if(mode==='yield')refuge=lane; // blocked: hold, don't retarget across traffic
+  }else if(mode==='yield')refuge=lane; // alongside / corner: stable line until clear
+
   // 2) 추월 시작: 막힌 상태가 press 초 이어졌고, 직선·완만한 곳, 빈 줄이 있을 때만
-  if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && !spinning) {
+  if (mode !== 'pass' && mode !== 'defend' && mode !== 'stage' && mode !== 'yield' && !spinning) {
     // 추월을 끝낼 직선이 남았는지: 앞차 앞 done m 까지 가는 동안 달릴 거리(지금 다가가는 속도, 최소 passGain) + 제동 거리
     const run = blk ? passRun(blk) : 0;
     const bend = blk && press >= (style?.press ?? pc.press) * steps ? curveAhead(track, v.s, brakeLook + run) : null;
@@ -837,6 +871,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
       goal = clampLane(exit ? exit.lane : t.lateral + side * pc.offset);
       if (!laneFree(goal, t)) goal = lane;
     }
+  } else if (mode === 'yield') {
+    goal=refuge;
   } else if (mode === 'stage' || mode === 'defend') {
     goal = tactic.lane;
   } else if (mode === 'back') {
@@ -869,7 +905,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && yieldNow) modeTick = tick;
   // 4) 목표 라인을 rate 빠르기로 옮긴다. 시작한 방향과 반대로는 hold 초 뒤에만(좌우 흔들기 방지),
   //    나란한 차 쪽으로 sideRoom 안까지는 옮기지 않는다(밀어내기 금지). 멈추는 것은 언제나 된다
-  const d = goal - lane, max = (yieldNow ? pc.yieldRate : crawl ? pc.crawlRate : dodge ? pc.dodgeRate : pc.rate) / steps;
+  const d = goal - lane, max = (yieldNow ? pc.yieldRate : mode==='yield' ? 1.65 : crawl ? pc.crawlRate : dodge ? pc.dodgeRate : pc.rate) / steps;
   if (Math.abs(d) < pc.deadband && !(goal === 0 && mode === 'back') && !yieldNow) goal = lane;
   const dd = goal - lane;
   let step = dd > max ? max : dd < -max ? -max : dd;
@@ -881,7 +917,7 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
   if (mode === 'back' && lane === 0) { mode = 'line'; modeTick = tick; side = 0; }
   if (mode === 'line' && lane !== 0) { mode = 'back'; modeTick = tick; } // 비켜서 기본 라인을 벗어났으면 길이 비면 돌아간다
   if (mode !== 'pass') dodge = false;
-  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
+  return Object.freeze({ mode, lane, target, side, dir, dirTick, modeTick, held, press, tuck, wait, stall, crawl, backup, crawlX, jam, dodge, tactic: mode === 'stage' || mode === 'defend' ? tactic : null, exit, exitRetry, ...(mode==='yield' ? {refuge} : {}), ...(defendRetry ? { defendRetry } : {}), ...(defenseReady && mode === 'line' ? { defenseReady } : {}), ...(cornerReady ? { cornerReady } : {}) });
 }
 
 // AI 운전자 (drivers.js 와 같은 모양: peek / commit / next / release)
@@ -901,11 +937,11 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
     carId,
     pace,
     get plan() { return plan; },
-    peek({ tick, state, lead = null, traffic = null, effectiveParams: P = carParams }) {
+    peek({ tick, state, lead = null, traffic = null, blueFlag = null, effectiveParams: P = carParams }) {
       // 정지 장애물(방향이 틀어진 멈춘 차)이 내 길에 있으면 같은 방향 앞차와 둘 중 감속 상한이 낮은 쪽을 앞차로 본다 (없으면 그대로)
       if (traffic) lead = lowerLead(lead, obstacleLead(state, traffic, plan.lane, pass), P, cfg);
       nextBlend = 0;
-      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior) : plan;
+      pending = traffic ? planPass(track, P, state, traffic, lead, plan, tick, pace, cfg, pass, behavior, blueFlag) : plan;
       // 기본 라인(중심선)을 달리는 동안은 2-3a 와 같은 앞차(lead)만 본다. 라인을 옮기는 중·옮긴 뒤에는 목표 라인 쪽 앞차도 본다
       let near = traffic && (pending.mode !== 'line' || pending.lane !== 0) ? laneLead(state, traffic, pending.lane, lead, P, cfg, pass) : lead;
       if (traffic) near = lowerLead(near, obstacleLead(state, traffic, pending.lane, pass), P, cfg);
@@ -971,7 +1007,14 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
         freedom = Math.min(freedom, clamp(room, 0, 1));
       }
       nextBlend = freedom;
-      return makeInputFrame({ carId, tick, seq: seq + 1, ...aiDecide(track, P, state, cfg, pace, near, pending.lane, Infinity, freedom) });
+      const pedals=aiDecide(track, P, state, cfg, pace, near, pending.lane, Infinity, freedom);
+      // Only after occupying a separate lane: small throttle lift, never brake
+      // for the flag. No reduction at low speed, in a corner or beside a car.
+      if(pending.mode==='yield' && blueFlag?.phase==='approach' && blueFlag.gap>pass.sideLen &&
+         blueFlag.gap<35 && state.forward>25 && Math.abs(state.lateral-blueFlag.lateral)>pass.laneWidth &&
+         Math.abs(state.yaw||0)<.18 && curveAhead(track,state.s,45).kMax<pass.startCurv*.7)
+        pedals.throttle*=.9;
+      return makeInputFrame({ carId, tick, seq: seq + 1, ...pedals });
     },
     commit() { seq += 1; plan = pending; blend = nextBlend; },
     release() {},

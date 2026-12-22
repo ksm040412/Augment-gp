@@ -67,6 +67,7 @@ export function createProximityModel(race) {
   }
   return {
     clear,
+    source(side){return latches[side==='left'?0:1].entry?.id;},
     sample() {
       if (player.session.locked || !eligible(player)) return clear();
       const tick = race.tick;

@@ -39,6 +39,7 @@ const warningText = ['', '뒤쪽 접근', '나란히 주행', '충돌 위험'];
 
 export function createRaceProximityHUD(root, race) {
   const model = createProximityModel(race);
+  const playerId = race.cars.find(c=>c.isPlayer)?.id;
   const markers = sides.map(side => {
     const node = document.createElement('span');
     node.className = 'race-proximity';
@@ -67,6 +68,7 @@ export function createRaceProximityHUD(root, race) {
   }
   function update(active) {
     const state = active ? model.sample() : model.clear();
+    const blue = active ? race.blueFlags?.get(playerId) : null;
     // 숫자나 차량 위치는 DOM에 쓰지 않는다. 켜질 때나 레이아웃이 바뀔 때만 상자를 잰다.
     if (dirty && (state.left || state.right)) {
       const boxes = obstacles.map(node => node.getBoundingClientRect()).filter(box => box.width && box.height);
@@ -81,7 +83,8 @@ export function createRaceProximityHUD(root, race) {
       dirty = false;
     }
     for (let k = 0; k < 2; k++) {
-      const risk = slots[k] ? state[sides[k]] : PROXIMITY.off;
+      const ordinaryRear = state[sides[k]] === PROXIMITY.approach && blue?.id === model.source(sides[k]);
+      const risk = slots[k] && !ordinaryRear ? state[sides[k]] : PROXIMITY.off;
       if (risk === shown[k]) continue;
       shown[k] = risk;
       const node = markers[k];
