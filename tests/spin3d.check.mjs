@@ -81,7 +81,7 @@ async function playUntil(page, to) {
 }
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 프레임 목록이 화면 없는 계산과 같은지, 그린 방향·카메라가 튀지 않는지
-function judge(seen, frameDt) {
+function judge(seen, step) {
   const bad = [], jumps = [];
   let compared = 0, maxTurn = 0, maxCam = 0;
   for (let i = 0; i < seen.length; i++) {
@@ -92,6 +92,8 @@ function judge(seen, frameDt) {
       if (!ok) bad.push(d.race.tick);
     }
     if (i === 0) continue;
+    // 60프레임 요청 사이에는 기록하지 않은 프레임이 지나갈 수 있다. 그 경계에서만 실제로 지난 계산 수로 한계를 잰다
+    const frameDt = i % 60 === 0 ? Math.max(step, (d.race.tick - seen[i - 1].drive.race.tick) / 60) : step;
     const a = seen[i - 1], dh = Math.abs(wrap(f.car.pose.heading - a.car.pose.heading));
     // 한 프레임에 돌 수 있는 최대: (충돌 회전 상한 + 조향 회전 최대) × 프레임 간격
     const turnLimit = (CONTACT.spinMax + P.maxYaw) * frameDt + 1e-6;

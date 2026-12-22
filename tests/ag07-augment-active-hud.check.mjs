@@ -242,7 +242,9 @@ async function inspect(id){
     if(process.env.AGP_HUD_SHOTS)await p.screenshot({path:process.env.AGP_HUD_SHOTS+'-'+id+'.png'});
     const whileActive=await layout();
     assert.deepEqual(whileActive,before,'indicators cannot move owned box or control areas');
-    await seek(from+64);
+    // 효과 알림은 1.5초(90틱) 보인다 (ag07-augment-feedback.js lifetime.effect). 정지했다 돌아온 알림은 다시 나오지 않는다
+    if(!feedbackOff&&cfg.cam!=='cockpit'){await seek(from+80);assert.equal(await notice.isVisible(),true,'notice stays for its whole window');}
+    await seek(from+94);
     assert.equal(await notice.isVisible(),false,'single notice expires in the configured window');
     await seek(from+duration-1);
     const last=await engine(),lastBadge=await status();

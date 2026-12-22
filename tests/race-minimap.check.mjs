@@ -53,6 +53,7 @@ function verify(frame,live=null) {
     if (m.id==='car-0') assert.ok(m.transform.endsWith(`rotate(${deg(q.heading)})`),m.transform);
   }
 }
+const layoutErrors=[];
 async function checkBox(p) {
   const painted = await p.locator(MAP).evaluate(n=>[...n.querySelectorAll('.race-minimap__rival')].map(group=>{
     const dot=group.querySelector('circle');
@@ -69,7 +70,7 @@ async function checkBox(p) {
   const boxes=await Promise.all(['#view3d-lights','#view3d-drive','#pads .cluster.left'].map(sel=>p.locator(sel).boundingBox()));
   for (const box of boxes.filter(Boolean)) {
     const overlap=map.x+map.width>box.x && box.x+box.width>map.x && map.y+map.height>box.y && box.y+box.height>map.y;
-    assert.equal(overlap,false,JSON.stringify({map,box}));
+    if(overlap)layoutErrors.push(JSON.stringify({viewport:p.viewportSize(),map,box})); // 나머지도 검사한 뒤 끝에서 실패시킨다
   }
   assert.ok(boxes[2].y - map.y - map.height >= 20,JSON.stringify({map,steer:boxes[2]}));
   const flag=await p.locator(MAP+' .race-minimap__finish-tag rect').boundingBox();
@@ -144,8 +145,8 @@ try {
   await f.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch();
     let body=await response.text();
-    assert.ok(body.includes('  let drive = null;'));
-    body=stage2TrackOnly(body).replace('  let drive = null;','  let drive = null; window.__mapFixture = () => drive?.race;');
+    assert.equal(body.split('  let drive = null,').length,2);
+    body=stage2TrackOnly(body).replace('  let drive = null,','  window.__mapFixture = () => drive?.race; let drive = null,');
     await route.fulfill({response,body});
   });
   await f.goto(url+actual);
@@ -185,6 +186,7 @@ try {
   }
   await scope.close();
   console.log('3D 8대 경기 전용이며 2D·3D 단독/순회에는 없음');
+  assert.deepEqual(layoutErrors,[],'지도가 버튼·신호와 겹치지 않는다');
 } finally {
   await browser.close();
   server.close();

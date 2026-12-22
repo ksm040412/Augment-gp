@@ -28,7 +28,7 @@ try{
     window.qaKeys=[];
     window.addEventListener('keydown',e=>qaKeys.push([e.code,e.repeat,e.isTrusted]),true);
   });
-  await p.route('**/js/sim/race-loop.js',async route=>{
+  await p.route(/\/js\/sim\/race-loop\.js(?:\?.*)?$/,async route=>{
     const response=await route.fetch(), source=await response.text(), mark='export function createRaceLoop(';
     assert.equal(source.split(mark).length,2);
     const body=source.replace(mark,'function createRealRaceLoop(')+`

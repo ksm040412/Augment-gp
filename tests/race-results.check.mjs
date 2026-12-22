@@ -20,9 +20,9 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
       let source = await response.text();
       // 테스트 러너에만 race 참조를 노출한다. 배포 코드에는 결승 지름길이 없다.
       if (is3d) {
-        assert.ok(source.includes('  let drive = null;'));
+        assert.ok(source.includes('  let drive = null,'));
         source = (practice ? source : stage2TrackOnly(source))
-          .replace('  let drive = null;', '  let drive = null; window.__finishFixture = () => drive?.race;');
+          .replace('  let drive = null,', '  window.__finishFixture = () => drive?.race; let drive = null,');
       } else source += '\nwindow.__finishFixture = () => race;\n';
       await route.fulfill({ response, body: source });
     });
@@ -123,7 +123,7 @@ async function checkSolo(query, is3d) {
 try {
   await checkRoute('', { width: 568, height: 320 }, false);
   await checkRoute('?view=3d&race=1&dpr=1', { width:844, height:390 }, true);
-  await checkRoute('?view=3d&race=1&track=aero-field&dpr=1', { width:667, height:320 }, true,
+  await checkRoute('?view=3d&race=1&track=aero-field&catalog=20&dpr=1', { width:667, height:320 }, true,
     { course:'에어로 필드', practice:true });
   await checkSolo('?solo=1', false);
   await checkSolo('?view=3d&drive=1&dpr=1', true);

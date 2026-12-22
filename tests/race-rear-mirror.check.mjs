@@ -1,5 +1,5 @@
 // 2-3c-2: 실제 3D 레이스 브라우저 검사. 소프트웨어 Chromium은 실기기 Safari가 아니다.
-import { stage2TrackOnly } from './helpers/stage2-track-only.mjs';
+import { installStage2TrackOnly, stage2TrackOnly } from './helpers/stage2-track-only.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -7,7 +7,8 @@ import { mkdirSync } from 'node:fs';
 import { startServer, BASE } from '../tools/serve.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const { PNG } = require('pngjs');
+// playwright 에 들어 있는 PNG 해석기를 쓴다. 따로 설치할 것이 없다
+const { PNG } = createRequire(require.resolve('playwright'))('playwright-core/lib/utilsBundle');
 const server = await startServer(0);
 const origin = `http://127.0.0.1:${server.address().port}${BASE}`;
 const chromiumPath = process.env.AGP_CHROMIUM;
@@ -21,6 +22,7 @@ const snap = p => p.evaluate(()=>window.__agp3d.snapshot());
 const nextFrames = p => p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
 const overlaps = (a,b) => a.x<b.x+b.width && b.x<a.x+a.width && a.y<b.y+b.height && b.y<a.y+a.height;
 const boxOf = (p,s) => p.locator(s).boundingBox();
+const layoutErrors=[];
 async function verifyBox(p) {
   const [m,r,b,l,d,s,inf,cam,back] = await Promise.all([map,panel,button,'#view3d-lights','#view3d-drive','#pads .cluster.left',
     '#view3d-info-toggle','#view3d-cam','#view3d-bar > a'].map(s=>boxOf(p,s)));
@@ -30,7 +32,7 @@ async function verifyBox(p) {
   assert.ok(Math.abs(r.width/r.height-3)<0.015);
   assert.ok(r.y-(m.y+m.height)>4 && r.y-(m.y+m.height)<6);
   assert.ok(s.y-r.y-r.height>=8);
-  assert.ok([l,d,s].every(q=>!overlaps(q,r)&&!overlaps(q,m)),JSON.stringify({m,r,l,d,s}));
+  if([l,d,s].some(q=>overlaps(q,r)||overlaps(q,m)))layoutErrors.push(JSON.stringify({viewport:p.viewportSize(),m,r,l,d,s})); // 나머지도 검사한 뒤 끝에서 실패시킨다
   assert.ok([l,inf,cam,back].every(q=>!overlaps(q,b)),JSON.stringify({b,l,inf,cam,back}));
   assert.ok(b.width>=44&&b.height>=44);
   assert.equal(await p.locator(panel).evaluate(n=>getComputedStyle(n).pointerEvents),'none');
@@ -275,12 +277,14 @@ try{
    assert.equal(await noMirror.locator(button).count(),0);
    assert.equal(await noMirror.locator(panel).count(),0);
  }
+ await installStage2TrackOnly(noMirror); // 출발 전 카드 선택 동안에는 버튼이 숨는다
  await noMirror.goto(origin+GAME+'&rear=15');
  await noMirror.locator(button).click();
  await noMirror.waitForFunction(()=>window.__agp3d.snapshot().rearMirror?.ready);
  assert.equal((await snap(noMirror)).rearMirror.fps,15);
  await plain.close();
  console.log('2D, 3D 단독/확인에는 없음 · 15장/초 저부하 선택 통과');
+ assert.deepEqual(layoutErrors,[],'지도·미러가 버튼·신호와 겹치지 않는다');
 } finally {
  await browser.close();
  server.close();

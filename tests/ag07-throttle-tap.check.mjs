@@ -1,5 +1,6 @@
 // Real AG07/browser controls. Only this test's served copies use RAF gating,
 // a one-lap checkpoint fixture, and no drawing after the native scene boots.
+import { JUMP_START_TICKS } from '../js/sim/start-reaction.js';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
@@ -32,7 +33,7 @@ try{
    assert.equal(source.split(mark).length,2);
    await route.fulfill({response:res,body:source.replace(mark,'    if (!window.qaSkipDraw) scene.frame(dt, rearViewFrame(now));')});
  });
- await p.route('**/js/sim/race-loop.js',async route=>{
+ await p.route(/\/js\/sim\/race-loop\.js(?:\?.*)?$/,async route=>{
    const res=await route.fetch(), source=await res.text(), mark='export function createRaceLoop(';
    assert.equal(source.split(mark).length,2);
    await route.fulfill({response:res,body:source.replace(mark,'function qaCreateRaceLoop(')+`
@@ -98,6 +99,9 @@ try{
      assert.equal(after.tick,go+1);assert.equal(after.speed,old.speed);assert.equal(after.throttleTapUsed,old.throttleTapUsed);
      // A deliberate fresh hold in the first unlocked steps remains ordinary.
      await dispatch('touchStart',[gas]);await frame();await input('throttle',1);
+     // 빨간불에서 이미 밟았으므로 부정 출발(a18c12c): GO 뒤 60틱은 못 나가고, 계속 누르면 그 뒤에 나간다
+     assert.equal((await snap()).d.speed,after.speed);
+     await frame(step,JUMP_START_TICKS);
      assert.ok((await snap()).d.speed>after.speed);
      await dispatch('touchEnd');await frame();await input('throttle',0);
      assert.equal((await snap()).d.throttleTapUsed,old.throttleTapUsed);

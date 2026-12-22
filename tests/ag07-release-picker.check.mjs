@@ -54,7 +54,7 @@ try{
      assert.equal(s.art,'ag07');
      assert.equal(s.ag07.course,course.id);
      assert.equal(s.ag07.practice,false);
-     assert.equal(s.ag07.catalogSize,i===0?30:29);
+     assert.equal(s.ag07.catalogSize,i===0?32:31);
      assert.deepEqual([s.view,s.ag06.settings.rearView,s.ag06.settings.ag07Sound],['cockpit',true,true]);
      assert.equal(s.ag07.audio.context,null,'no trusted in-race action yet');
      assert.equal(s.raceSelection.offer.lap,1);
