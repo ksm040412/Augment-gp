@@ -65,6 +65,8 @@ function run(trackId,seed,slow,blue){
   recoveries:r.cars.reduce((a,c)=>a+c.session.recoveries,0),officialPasses:r.overtakes.log.length,finishTick:r.tick,
   order:res.entries.map(x=>x.carId),totalLaps:80,points:res.pointsTotal};
 }
-for(const [course,seed,slow] of [['harbor-ring',43921,false],['meridian-gp',59371,true]]){
+// 인자 없음 = 기존 두 쌍. 추가 시드: node tools/verify-blue-flags.mjs harbor-ring:73 meridian-gp:7:slow
+const picks=process.argv.slice(2).map(x=>{const [course,seed,slow]=x.split(':');return [course,Number(seed),slow==='slow'];});
+for(const [course,seed,slow] of picks.length?picks:[['harbor-ring',43921,false],['meridian-gp',59371,true]]){
  for(const blue of [false,true])console.log(JSON.stringify(run(course,seed,slow,blue)));
 }
