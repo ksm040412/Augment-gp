@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "accb9327c51b2b34";
-const BYTES = 23745145;
+const REVISION = "e47dc8e1fd5d15b3";
+const BYTES = 23749756;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -290,6 +290,7 @@ const FILES = [
 ["js/ui/academy-invite.js","sha256-IPv5AWgwnvmG4g0DxK2cASua4V+hoxuv3lC64kfQXWE="],
 ["js/ui/academy-lesson-1.js","sha256-8VcEj5PiJXiap1z5xYcHravN6AFWPr2AgV/xrJAptm8="],
 ["js/ui/academy-lesson-2.js","sha256-dRfW0VzKSMC2AFRFrq1XCcXE1lFZ9y/ch9OGGewDqRk="],
+["js/ui/academy-lesson-3.js","sha256-mN3jJT9ryToiQMQzZ8jZzdLfJWSEGdMdHiWq+oluYTA="],
 ["js/ui/academy-lesson-7.js","sha256-yICLzaFiA0zhh/RQiKq1vMS1wnk1kTAoiI6daI0KBfc="],
 ["js/ui/academy-lessons.js","sha256-pZVwB2KwwTBIp0bFLzpwyYggwIYVMwRAGr6LsB9Yv7s="],
 ["js/ui/academy-rig.js","sha256-YvjduA6CSPA/c8GFM+3DeXRPKnX+DYz3tIYUayeFYbk="],
