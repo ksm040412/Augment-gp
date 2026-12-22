@@ -3,6 +3,7 @@
 const TARGETS = Object.freeze({ physicsHz: 60, snapshotHz: 20 });
 const BINS = 50;
 const MAX_DISCONNECTS = 12;
+const CLOSE_REASONS=new Set(['native-heartbeat','backpressure','socket-error','peer-closed','transport-lost']);
 const counter = n => Number.isSafeInteger(n) && n >= 0;
 
 function rates(raceMs, physicsTicks, snapshots) {
@@ -13,7 +14,7 @@ function rates(raceMs, physicsTicks, snapshots) {
   };
 }
 
-export function createRaceTelemetry({ runId, now = () => performance.now(), windowMs = 5000 } = {}) {
+export function createRaceTelemetry({ runId, now = () => performance.now(), windowMs = 5000, includeCloseReason = false } = {}) {
   if (!Number.isFinite(windowMs) || windowMs < BINS) throw new RangeError('invalid telemetry window');
   const createdAt = now();
   if (!Number.isFinite(createdAt)) throw new RangeError('invalid telemetry clock');
@@ -30,6 +31,7 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
   let raceMs = 0, physicsTicks = 0, snapshots = 0;
   let inBytes = 0, outBytes = 0, inMessages = 0, outMessages = 0, disconnectCount = 0;
   const disconnectedAt = [];
+  let lastCloseReason=null;
 
   // The old phase occupied (previous observation, at]. A stalled process consumes
   // real racing wall time even when the physics scheduler drops accumulated ticks.
@@ -76,9 +78,10 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
     },
 
     // Only confirmed room-seat disconnections should call this; no token/IP/URL.
-    disconnect(at = now()) {
+    disconnect(at = now(), reason) {
       if (!Number.isFinite(at)) return;
       disconnectCount++;
+      if(includeCloseReason)lastCloseReason=CLOSE_REASONS.has(reason)?reason:'transport-lost';
       if (disconnectedAt.length === MAX_DISCONNECTS) disconnectedAt.shift();
       disconnectedAt.push(at);
     },
@@ -100,7 +103,8 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
         recent: { sinceMs: Math.max(createdAt, first * width), windowMs, ...rates(recentMs, recentSteps, recentShots) },
         total: { sinceMs: createdAt, ...rates(raceMs, physicsTicks, snapshots) },
         traffic: { inBytes, outBytes, inMessages, outMessages },
-        disconnects: { count: disconnectCount, lastAtMs: disconnectedAt.at(-1) ?? null, recentAtMs: [...disconnectedAt] },
+        disconnects: { count: disconnectCount, lastAtMs: disconnectedAt.at(-1) ?? null, recentAtMs: [...disconnectedAt],
+          ...(includeCloseReason?{lastCloseReason}:{}) },
       };
     },
   };

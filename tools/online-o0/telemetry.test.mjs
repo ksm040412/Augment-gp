@@ -98,3 +98,13 @@ test('absolute counters on initial observation are a baseline; nonzero clock ori
   assert.equal(m.phase, 'RACING');
   assert.throws(()=>createRaceTelemetry({windowMs:0}), RangeError);
 });
+
+test('opt-in O1 telemetry adds only a whitelisted close category; O0 shape stays unchanged',()=>{
+  const make=includeCloseReason=>createRaceTelemetry({runId:'one',now:()=>0,includeCloseReason});
+  const old=make(false),o1=make(true);
+  old.disconnect(1,'native-heartbeat');o1.disconnect(1,'native-heartbeat');
+  assert.equal('lastCloseReason' in old.sample(1).disconnects,false);
+  assert.equal(o1.sample(1).disconnects.lastCloseReason,'native-heartbeat');
+  o1.disconnect(2,'not an allowed string');
+  assert.equal(o1.sample(2).disconnects.lastCloseReason,'transport-lost');
+});

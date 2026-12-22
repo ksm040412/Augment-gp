@@ -28,3 +28,17 @@
 #o1-select{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#o1-select>div{display:grid;gap:4px}#o1-select [data-slot]{min-height:43px;background:#193e50;font-weight:750;border-color:#449b9d}#o1-select [data-reroll]{min-height:30px;padding:3px;font-size:12px}#o1-held{color:#c4d5df}
 @media(max-height:400px){#o1-rival-input{font-size:9px;margin:1px 0 0;padding:1px 0 0}}
 #o1-stage:not([data-rendered])::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#071420ed,#07142085),url("../art/ag07/ui/championship-track.webp") center / cover no-repeat;pointer-events:none;z-index:1}
+
+/* Fold away part-by-part telemetry rather than covering the center of the track. */
+#o1-condition{position:relative;pointer-events:auto;text-align:right;border-top:1px solid #46616a;margin-top:2px}
+#o1-condition summary{cursor:pointer;font-size:10px;padding:3px 1px;color:#9dd3d1}
+#o1-condition summary:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+#o1-condition summary span{font-size:inherit;color:inherit}
+#o1-condition[data-severity=minor] summary{color:#ffe29b}
+#o1-condition[data-severity=moderate] summary,#o1-condition[data-severity=severe] summary{color:#ffac95}
+#o1-repair-summary:not(:empty){display:block;font-size:9px;color:#bcddd9}
+.condition-details{position:absolute;right:0;top:100%;z-index:2;width:min(195px,46vw);text-align:left;line-height:1.4;background:#10212df5;border:1px solid #627f87;border-radius:5px;padding:6px 8px;font-size:11px;color:#e5f1f5}
+.condition-details b{font-size:10px;color:#91e0d7}
+.condition-details p{margin:3px 0 0}.condition-details p:empty{display:none}
+#o1-service:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:#cbddd7;font-size:12px}
+#o1-service #o1-service-button{background:#263736;border-color:#548980}

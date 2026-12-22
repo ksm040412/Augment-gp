@@ -12,7 +12,12 @@
 <header class="strip"><b>AG<span>07</span> <small>ONLINE / O1</small></b><span id="o1-online-state" role="status">서버 연결 대기</span><nav><button id="o1-camera" type="button">콕핏</button><button id="o1-sound" type="button" aria-pressed="true">소리</button><button id="o1-rear-toggle" type="button" aria-pressed="true">후방</button></nav></header>
 <div class="race-ui">
   <div id="o1-map"><svg role="img" aria-label="하버 링 · 화살표는 내 차, 원은 상대 차"></svg></div>
-  <div class="instruments"><small>HARBOR RING</small><strong id="o1-status-lap">LAP — / 10</strong><span id="o1-pos">POS — / 2</span><span id="o1-rival-input" aria-label="상대 운전자 입력">상대 · 대기</span></div>
+  <div class="instruments"><small>HARBOR RING</small><strong id="o1-status-lap">LAP — / 10</strong><span id="o1-pos">POS — / 2</span><span id="o1-rival-input" aria-label="상대 운전자 입력">상대 · 대기</span>
+    <details id="o1-condition" aria-label="내 차량 파손 및 수리" hidden>
+      <summary><span id="o1-damage-summary"></span><span id="o1-repair-summary"></span></summary>
+      <div class="condition-details"><b>내 차 · 서버 판정</b><p id="o1-condition-parts"></p><p id="o1-repair-counts"></p><p id="o1-repair-history"></p></div>
+    </details>
+  </div>
   <div id="o1-rear" aria-label="후방 카메라"></div>
   <div class="signal"><div id="o1-lights" aria-label="출발 신호" hidden><i></i><i></i><i></i><i></i><i></i></div><b id="o1-message"></b></div>
   <div class="speed-unit"><b id="o1-speed">0</b><small>km/h</small></div>
