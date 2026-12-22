@@ -17,11 +17,28 @@ try {
   const version = async (p) => { await p.goto(site.url + 'season.html'); return p.locator('[data-test-version]').getAttribute('data-test-version'); };
 
   // 1. 첫 방문: 등록 없음, 첫 연출은 창마다 한 번, 화면 크기
+  // The 1.55 s intro starts in the parser. A slow initial load can legitimately
+  // finish after it has gone; observe the real, styled element in that document.
+  await home.addInitScript(() => {
+    window.__introWasVisible = false;
+    const observe = new MutationObserver(() => {
+      const n = document.querySelector('#intro');
+      if (!n || n.hidden || !n.getClientRects().length) return;
+      const style = getComputedStyle(n);
+      if (style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0) {
+        window.__introWasVisible = true; observe.disconnect();
+      }
+    });
+    observe.observe(document, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden']});
+    addEventListener('load', () => observe.disconnect(), {once:true});
+  });
   await home.goto(site.url + 'app.html');
-  assert.equal(await home.locator('#intro').isVisible(), true);
+  assert.equal(await home.evaluate(() => window.__introWasVisible), true, 'first launch displayed the intro');
   await status(home, /저장 전.*인터넷이 있어야/);
   assert.equal(await home.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
-  await home.waitForTimeout(1700); await home.reload(); assert.equal(await home.locator('#intro').isVisible(), false);
+  await home.locator('#intro').waitFor({state:'detached'}); await home.reload();
+  assert.equal(await home.locator('#intro').isVisible(), false);
+  assert.equal(await home.evaluate(() => window.__introWasVisible), false, 'same window never replayed the intro');
   for (const [width, height] of [[1366, 768], [1194, 834], [1024, 768], [844, 390], [667, 320], [390, 844], [834, 1194]]) {
     await home.setViewportSize({ width, height });
     const m = await home.evaluate(() => ({ w: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight - innerHeight,

@@ -42,6 +42,16 @@ try {
     const href = await p.evaluate(async () => { const [{ championshipRaceHref }, { readChampionship }] = await Promise.all([import('./js/ui/championship-race.js?v=helmet4'), import('./js/ui/championship-storage.js?v=helmet4')]); const s = readChampionship(); return championshipRaceHref(s.state, s.branchId); });
     assert.match(href, /view=3d/); await p.goto(new URL(href, site.url).href); await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.drive && s.raceSelection?.offer; });
     assert.equal(await p.evaluate(() => __agp3d.snapshot().msgShown), false); assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season); console.log('OK 시즌 1전 3D 진입 · 시즌 기록 동일');
+    // The season-entry scenario is finished. Do not leave a live 8-car renderer
+    // competing with every independent offline course/academy scene in the full run.
+    const racePage = p;
+    p = watch(await c.newPage());
+    await racePage.close();
+    assert.ok(racePage.isClosed()); assert.deepEqual(c.pages(), [p]);
+    await p.goto(site.url + 'season.html');
+    await p.locator('#championship').getByText('새 시즌', { exact: true }).first().waitFor();
+    assert.equal(await p.evaluate(() => typeof window.__agp3d), 'undefined');
+    assert.equal(await p.evaluate((k) => localStorage.getItem(k), KEY), season, '닫은 시즌 경기의 저장 원문 유지');
   }
   if (!only || only === 'courses') {
     const ids = ['harbor-ring', ...Object.keys(JSON.parse(readFileSync(join(v.root, 'data/ag07-courses.json'), 'utf8')).tracks)];
