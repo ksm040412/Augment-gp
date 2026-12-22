@@ -193,3 +193,11 @@
     height:116px;
   }
 }
+
+/* Single-player launch: keep all red lamps visible; no new touch target. */
+#view3d.ag07 #view3d-lights .ag07-jump{pointer-events:none;display:grid;gap:1px;min-width:max-content;
+  padding:3px 8px;border-left:3px solid #ff8e4a;background:#201a17ee;color:#ffc08e;text-align:left;
+  font:700 clamp(10px,1.3vw,14px)/1.15 system-ui;font-variant-numeric:tabular-nums}
+#view3d.ag07 .ag07-jump small{color:#fff0e4;font-size:.92em}
+#view3d.ag07 #view3d-lights[data-jump=red] .ag07-jump{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%)}
+#view3d.ag07 #view3d-lights[data-jump=countdown] .dot{display:none}
