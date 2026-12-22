@@ -50,3 +50,5 @@ NODE_PATH=/path/to/node_modules AGP_CHROMIUM=/path/to/chromium SHOT=/tmp/blue-hu
 ## 통합 재현 (부정 출발 PR 이후)
 
 이 검수 PR은 #143과 겹치는 체크포인트 및 HUD를 단일 스택으로 합쳤다. 별도 변경 파일은 블루 플래그 범위에 한정한다. `node --test tests/single-rule-stack.test.mjs` (3/3): 태그 없는 옛 규칙, 부정 출발만, 블루 플래그만, 두 기능 모두의 저장 구분 및 실제 2랩 경계 복원 이후 600틱 일치.
+
+통합 전체 회귀에서 기존 러버밴딩 금지 소스 단언이 상대의 실제 후방 거리 필드 이름을 오인했다. 해당 내부 필드를 `distanceBehindM`으로 명시적으로 변경했다(값·발동·운전 판단은 동일). 테스트 단언은 변경하지 않았고 원본 회귀 1/1, 블루 플래그 및 복합 재생 10/10 재실행 통과.

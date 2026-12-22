@@ -37,7 +37,7 @@ export function installBlueFlags(race) {
   const ids = new Map(race.cars.map((c,i) => [c.id,i]));
   // Reused per tick; the HUD/driver read views only until the next physics step.
   const pairs = Array.from({length:n*n}, () => ({on:false,urgent:false,closingTick:0,closest:Infinity}));
-  const views = Array.from({length:n}, () => ({id:null,phase:null,direction:'center',urgent:false,count:0,gap:0,lateral:0,closing:0}));
+  const views = Array.from({length:n}, () => ({id:null,phase:null,direction:'center',urgent:false,count:0,distanceBehindM:0,lateral:0,closing:0}));
   const progress = new Float64Array(n), speed = new Float64Array(n), ok = new Uint8Array(n);
   const api = Object.freeze({
     version: BLUE_FLAGS_VERSION,
@@ -81,7 +81,7 @@ export function installBlueFlags(race) {
           const cost=(rear ? 0 : 200) + (p.urgent ? 0:64) + Math.abs(ds) -
             Math.min(8,Math.max(0,closing)*1.2) - (car.id===prior?4:0);
           if(cost>=best)continue;
-          best=cost; v.id=car.id; v.gap=-ds; v.closing=closing; v.lateral=o.lateral;
+          best=cost; v.id=car.id; v.distanceBehindM=-ds; v.closing=closing; v.lateral=o.lateral;
           // Side as seen from this driver's seat. Track lateral is for the AI's
           // lane plan, not for a behind-left/right HUD on a sweeping bend.
           const dx=o.car.x-me.car.x,dy=o.car.y-me.car.y;

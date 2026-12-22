@@ -49,7 +49,7 @@ function run(trackId,seed,slow,blue){
    d.frame(++ticks*1000/60+.00001,true,true);
    inspect();for(const car of r.cars){const f=r.blueFlags?.get(car.id),last=previous.get(car.id);
      if(f && f.id!==last){flags++;
-       if(process.env.FLAG_TRACE)console.error(trackId,r.tick,car.id,last||'-','->',f.id,f.phase,f.gap.toFixed(2),f.closing.toFixed(2),f.count);
+       if(process.env.FLAG_TRACE)console.error(trackId,r.tick,car.id,last||'-','->',f.id,f.phase,f.distanceBehindM.toFixed(2),f.closing.toFixed(2),f.count);
      }
      previous.set(car.id,f?.id);
      seen[car.id]=f ? (last===f.id?(seen[car.id]||0):0)+1 : 0;longest=Math.max(longest,seen[car.id]);

@@ -817,8 +817,8 @@ export function planPass(track, P, v, traffic, lead, plan, tick, pace = 1, cfg =
     mode='back'; modeTick=tick; refuge=null;
   }
   if(blue && (mode==='line' || mode==='back' || mode==='yield') && !still && !wait && !spinning && !backup &&
-     !tuck && v.surface==='asphalt' && u>=12 && blue.phase==='approach' && blue.gap>pc.sideLen+3 &&
-     (blue.gap-pc.sideLen)/Math.max(blue.closing,.1)>1 &&
+     !tuck && v.surface==='asphalt' && u>=12 && blue.phase==='approach' && blue.distanceBehindM>pc.sideLen+3 &&
+     (blue.distanceBehindM-pc.sideLen)/Math.max(blue.closing,.1)>1 &&
      Math.abs(v.yaw||0)<0.22 && Math.abs(bendNow)<=pc.startCurv*0.7 &&
      curveAhead(track,v.s,Math.max(52, u*1.15 + u*u/(2*P.brakeDecel*cfg.brakeMargin))).kMax<=pc.startCurv*0.7 &&
      !traffic.some(c=>Math.abs(c.ds)<=pc.sideLen+1)) {
@@ -1010,8 +1010,8 @@ export function createAiDriver(carId, track, { carParams = DEFAULT_CAR, cfg = AI
       const pedals=aiDecide(track, P, state, cfg, pace, near, pending.lane, Infinity, freedom);
       // Only after occupying a separate lane: small throttle lift, never brake
       // for the flag. No reduction at low speed, in a corner or beside a car.
-      if(pending.mode==='yield' && blueFlag?.phase==='approach' && blueFlag.gap>pass.sideLen &&
-         blueFlag.gap<35 && state.forward>25 && Math.abs(state.lateral-blueFlag.lateral)>pass.laneWidth &&
+      if(pending.mode==='yield' && blueFlag?.phase==='approach' && blueFlag.distanceBehindM>pass.sideLen &&
+         blueFlag.distanceBehindM<35 && state.forward>25 && Math.abs(state.lateral-blueFlag.lateral)>pass.laneWidth &&
          Math.abs(state.yaw||0)<.18 && curveAhead(track,state.s,45).kMax<pass.startCurv*.7)
         pedals.throttle*=.9;
       return makeInputFrame({ carId, tick, seq: seq + 1, ...pedals });
