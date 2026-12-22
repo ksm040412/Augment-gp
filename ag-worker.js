@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "ca886c32e015e373";
-const BYTES = 23746233;
+const REVISION = "9251afd16780340b";
+const BYTES = 23745467;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -169,7 +169,7 @@ const FILES = [
 ["css/main.css","sha256-0BbOzxjrSP1BRNMeWzVb+B4cgeK2t4tXMqJdekw9LBg="],
 ["css/patch-notes.css","sha256-k3plyWFz3rvA72oslj5Eh8pmKpnrD5hVVQPTwD22IwI="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
-["data/patch-notes.json","sha256-i8hWqTaOPSnCKNNfONluEynC6w7hmZKayuVAOaLQpJE="],
+["data/patch-notes.json","sha256-dSviu9rSH4HUFZJRF3XE90+9raEWE3NB0JzebuYDfiw="],
 ["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
 ["garage.html","sha256-uEFBjtFRwqjItS1Pr3ax7rLperh79yYgxdzqlJM+FI4="],
 ["index.html","sha256-hny5cWev1ZI0onXZuom1KJzwU20i+Pj+4vNOfFkr67E="],
@@ -354,7 +354,7 @@ const FILES = [
 ["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],
 ["js/ui/touch-test.js","sha256-QGlJDcCFO8KO4Um9Y6bhgNSCLIpnHjAoIsfs/GdiSns="],
 ["js/ui/view3d.js","sha256-8DUmhBk6gamznP80RnsE9gjjAkOXfRXXkMM21OgV07Q="],
-["js/version.js","sha256-jvVI2Egom/FOrsekooy1FPk/ISgNU1T7L7jEdsv4CIg="],
+["js/version.js","sha256-QlNKtSnfDNgoT7UJkzDH79LtSfpAXVaRGMr8zRuYIMI="],
 ["season.html","sha256-6ddwIQUnl0En8ZnGu03vzQZ8pu7Cg3ZlHp7ZaeBdBFU="],
 ["trial-ui/art.js","sha256-7oZa3TZgkvdPDt53y65c3VStOArFM7HjMH0/35pbv2s="],
 ["trial-ui/assets/barlow-subset.ttf","sha256-Mhm2ki/G0/9j9VNFC4wGkCr7/+UBdLUcvajNl5CrlKI="],
