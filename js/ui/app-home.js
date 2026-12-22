@@ -1,6 +1,4 @@
 // 앱 홈: 실제 저장 기록 표시, 설치 안내, 오프라인 저장·업데이트. 게임 기록은 읽기만 한다.
-import { academyStore } from './academy-storage.js';
-import { readChampionship } from './championship-storage.js?v=helmet4';
 import { openPatchNotes, showUpdateNotes } from './patch-notes.js';
 import { VERSION } from '../version.js';
 
@@ -8,17 +6,12 @@ const $ = (q) => document.querySelector(q);
 const save = $('#save'), install = $('#install'), statusLine = $('#status'), bar = $('#progress'), size = $('[data-app-size]').textContent;
 const standalone = () => !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
-// ── 실제 기록 ──
-function showRecords() {
-  try { $('#lessons').textContent = 'ACADEMY　' + academyStore().snapshot().rows.filter((s) => s === 'completed').length + ' / 8'; } catch { /* 기본 글자 유지 */ }
-  let season = null;
-  try { season = readChampionship(); } catch { /* 아래 안내 */ }
-  const done = season?.state?.results.length;
-  $('#record').textContent = season?.state ? (done === 10 ? '시즌 완료　10 / 10경기' : '시즌 진행도　' + done + ' / 10경기 완료') :
-    season?.ok ? '10개 서킷에서 챔피언에 도전하세요.' : '시즌 메뉴에서 저장 상태를 확인하세요.';
+// Show the verified package payload, not a browser-wide quota estimate. Never
+// present the expected download size as already saved before verifying status.
+function footprint(value) {
+  const node = $('#hub-offline-size');
+  if (node) node.textContent = value;
 }
-addEventListener('pageshow', showRecords);
-showRecords();
 
 // ── 설치 ──
 let installPrompt = null;
@@ -36,8 +29,17 @@ showInstall();
 
 // ── 오프라인 저장 ──
 const label = (text) => { save.querySelector('span').textContent = text; };
-function show(text) { statusLine.textContent = text; }
-function busy(on) { save.disabled = on; for (const id of ['#check', '#verify', '#repair', '#remove']) $(id).disabled = on; if (!on) bar.hidden = true; }
+// Nonessential rendering yields to the PWA, never the other way round. Publish
+// transitions only (not download progress events); no new worker or timer.
+let workerBusy = false, statusKnown = false;
+function notifyPresentation() {
+  const allowed = statusKnown && !workerBusy ? 'idle' : 'busy';
+  if (document.documentElement.dataset.ag08Pwa === allowed) return;
+  document.documentElement.dataset.ag08Pwa = allowed;
+  window.dispatchEvent(new Event('ag08-pwa-state'));
+}
+function show(text) { statusLine.textContent = text; statusKnown = true; notifyPresentation(); }
+function busy(on) { workerBusy = on; notifyPresentation(); save.disabled = on; for (const id of ['#check', '#verify', '#repair', '#remove']) $(id).disabled = on; if (!on) bar.hidden = true; }
 const REASON = {
   space: '저장 공간이 부족합니다', missing: '서버에서 일부 파일을 찾지 못했습니다', network: '연결이 끊겼거나 새 버전이 배포되는 중입니다',
 };
@@ -59,6 +61,7 @@ function ask(worker, type, ms = 60000, extra = {}) {
   });
 }
 function notSaved() {
+  footprint('미저장');
   busy(false); label('오프라인 저장'); action = start;
   show(navigator.onLine ? '오프라인 저장 전 · 지금은 인터넷이 있어야 열립니다 (약 ' + size + ')' : '오프라인 저장 전이라 인터넷 없이는 게임을 열 수 없습니다. 연결한 뒤 저장해 주세요.');
 }
@@ -79,14 +82,16 @@ async function refresh() {
   if (reg.installing) return track(reg.installing);
   const s = await ask(reg.active, 'status');
   if (reg.waiting || reg.installing) return;
-  if (!s) { busy(false); label('다시 시도'); action = start; return show('저장 상태를 확인하지 못했습니다. 다시 시도해 주세요.'); }
-  if (s.missing) { busy(false); label('다시 저장'); action = start; return show('저장 파일 ' + s.missing + '개가 없습니다. 다시 저장해 주세요.'); }
+  if (!s) { footprint('확인 필요'); busy(false); label('다시 시도'); action = start; return show('저장 상태를 확인하지 못했습니다. 다시 시도해 주세요.'); }
+  if (s.missing) { footprint('일부 누락'); busy(false); label('다시 저장'); action = start; return show('저장 파일 ' + s.missing + '개가 없습니다. 다시 저장해 주세요.'); }
   pending = !!s.pending;
   if (pending) {
+    footprint('이전 버전');
     if (s.ready) return offerUpdate();
     busy(false); label('다시 받기'); action = start;
     return show('새 버전 저장본에 문제가 있어 이전 버전으로 실행 중입니다. 기록은 그대로이며, 인터넷에 연결하면 다시 받습니다.');
   }
+  footprint(Number.isFinite(s.bytes) ? (s.bytes / 1e6).toFixed(1) + ' MB' : '저장됨');
   busy(false); label('저장 완료'); action = manage; show('오프라인 준비 완료 · 10개 서킷');
   // Activation and its fallback can finish after getRegistration's original callback.
   // A positive active-worker status is another notification boundary, not a timestamp.
@@ -190,7 +195,7 @@ $('#remove').onclick = async () => {
 };
 save.onclick = () => action?.();
 
-if (!sw) { showUpdateNotes(); action = null; save.disabled = true; show('이 브라우저에서는 오프라인 저장을 쓸 수 없습니다. 인터넷이 있으면 그대로 플레이할 수 있습니다.'); }
+if (!sw) { footprint('미지원'); showUpdateNotes(); action = null; save.disabled = true; show('이 브라우저에서는 오프라인 저장을 쓸 수 없습니다. 인터넷이 있으면 그대로 플레이할 수 있습니다.'); }
 else {
   sw.addEventListener('message', (e) => {
     const m = e.data; if (!m?.agp) return;
