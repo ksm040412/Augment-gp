@@ -24,6 +24,10 @@ test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () =>
     if (/^js\/ui\/(race-minimap|race-augment-selection|ag06-menu|ag07-selector|ag07-damage-hud|championship|career-page|garage)\.js$/.test(f)) {
       source = source.replace(/const (?:SVG|NS)\s*=\s*'http:\/\/www\.w3\.org\/2000\/svg';/, '');
     }
+    if (f === 'js/ui/patch-notes-view.js') {
+      // Exact local SVG namespace declaration only; every other URL remains forbidden.
+      source = source.replace("const ns = 'http://www.w3.org/2000/svg';", '');
+    }
     if (f === 'js/online/o1-view.js') source = source.replace("createElementNS('http://www.w3.org/2000/svg',", "createElementNS('svg-namespace',");
     if (f === 'css/ag06-hud.css' || f === 'css/ag07-race.css') {
       // The only CSS exception is an xmlns inside a locally embedded SVG.
@@ -117,9 +121,13 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
       assert.match(s,/\.setItem\(AG07_PREFS_KEY,/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
     }else if(f==='js/ui/patch-notes.js'){ // 확인한 패치노트 버전 하나만 적는다. 다른 기록은 있는지 이름만 본다
-      assert.equal([...s.matchAll(/localStorage/g)].length,1,f);
       assert.match(s,/PATCH_KEY = 'augment-gp\.patch-notes\.v1'/,f);
+      // Exactly these three storage accesses are permitted: the version key read/write
+      // and names-only enumeration for first-visit detection. No other storage alias,
+      // indexed access, value enumeration, deletion or game-record read is allowed.
       assert.deepEqual([...s.matchAll(/\.(getItem|setItem)\(\s*([^,)]+)/g)].map(m=>m[1]+' '+m[2]),['getItem PATCH_KEY','setItem PATCH_KEY'],f);
+      for (const use of ['localStorage.getItem(PATCH_KEY)', 'localStorage.setItem(PATCH_KEY,', 'Object.keys(localStorage)']) assert.ok(s.includes(use),f);
+      assert.doesNotMatch(s.replace('localStorage.getItem(PATCH_KEY)','').replace('localStorage.setItem(PATCH_KEY,','').replace('Object.keys(localStorage)',''),/localStorage/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
     }else assert.doesNotMatch(s,/localStorage/,f);
     const fetchCalls = [...s.matchAll(/fetch\(\s*([^,)]+)/g)];

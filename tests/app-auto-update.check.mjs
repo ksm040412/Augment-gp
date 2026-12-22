@@ -98,8 +98,12 @@ async function automatic() {
     let p = await c.newPage(); await p.goto(site.url + 'season.html#new'); await p.getByText('시즌 생성', { exact: true }).first().click(); await p.waitForFunction(() => localStorage.getItem('augment-gp.championship.v1')); await p.close(); // 새 플레이어가 시즌부터 시작한 경우
     await countLoads(c); p = await install(c, site); assert.equal(await popup(p).count(), 0, '처음 온 사람에게는 업데이트 창 없음'); assert.equal(await seen(p), '0.2.74');
     await p.click('#save'); await p.click('#check'); await status(p, /최신 버전입니다 · v0\.2\.74/);
-    site.reset(); site.version = v75; site.delay = 500; await p.evaluate(() => { window.__bar = []; new MutationObserver(() => { const b = document.querySelector('#progress'); if (!b.hidden) window.__bar.push([b.value, b.max, document.querySelector('#status').textContent]); }).observe(document.querySelector('main'), { subtree: true, childList: true, attributes: true, characterData: true }); });
-    await p.click('#save'); await p.click('#check'); await status(p, /새 버전이 준비.*자동으로 적용/); const bar = await p.evaluate(() => window.__bar);
+    // Open the management dialog while both server and app are still v74. After a release,
+    // the primary button may already mean ‘apply’, not ‘manage’, even between two clicks.
+    await p.click('#save'); await p.locator('#storage[open]').waitFor();
+    await p.evaluate(() => { window.__bar = []; new MutationObserver(() => { const b = document.querySelector('#progress'); if (!b.hidden) window.__bar.push([b.value, b.max, document.querySelector('#status').textContent]); }).observe(document.querySelector('main'), { subtree: true, childList: true, attributes: true, characterData: true }); });
+    site.reset(); site.delay = 500; site.version = v75;
+    await p.locator('#storage[open] #check').click(); await status(p, /새 버전이 준비.*자동으로 적용/); const bar = await p.evaluate(() => window.__bar);
     assert.ok(bar.length > 5 && bar.some(([, , t]) => /업데이트 받는 중 \d+ \/ \d+/.test(t)) && bar.at(-1)[0] <= bar.at(-1)[1]); assert.ok(files(site).length <= 5, files(site).join());
     // 같은 창에서 새로고침하거나 게임 화면에 다녀와도 저절로 바뀌지 않는다
     await p.reload(); await status(p, /새 버전이 준비/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0); await p.goto(site.url + 'app.html'); await status(p, /새 버전이 준비/);
@@ -148,12 +152,45 @@ async function broken() {
 // 4. 내려받는 도중 브라우저가 꺼짐 → 오프라인에서 이전 버전 → 이어받아 적용. 받는 사이 더 새로운 버전이 나온 경우 포함
 async function killed() {
   const site = await openSite(now), dir = mkdtempSync(join(tmpdir(), 'agp-kill-')); let c;
-  const start = async () => { c = await chromium.launchPersistentContext(dir, { ...browserArgs, viewport: { width: 844, height: 390 } }); c.setDefaultTimeout(30000); const p = c.pages()[0]; await p.goto(site.url + 'app.html'); return p; };
+  let holder;
+  const start = async (handoff = false) => {
+    c = await chromium.launchPersistentContext(dir, { ...browserArgs, viewport: { width: 844, height: 390 } });
+    c.setDefaultTimeout(30000); const p = c.pages()[0];
+    if (handoff) {
+      // A separate real document finishing an earlier admission: a held Web Lock, not a fake
+      // request result. Outside the worker scope so it cannot block actual package activation.
+      holder = await c.newPage();
+      const url = new URL('/test-note-handoff', site.url).href;
+      await holder.route(url, r => r.fulfill({ contentType: 'text/html', body: '<title>test</title>' })); await holder.goto(url);
+      await holder.evaluate(k => new Promise(ready => { navigator.locks.request(k, () => new Promise(() => ready())); }), SEEN);
+      await p.addInitScript(k => {
+        if (!navigator.locks) return;
+        const proto = Object.getPrototypeOf(navigator.locks), request = proto.request;
+        proto.request = function (name, ...args) {
+          if (name === k) window.__attemptedAdmission = true;
+          return request.call(this, name, ...args);
+        };
+      }, SEEN);
+    }
+    await p.goto(site.url + 'app.html'); return p;
+  };
   try {
     let p = await start(); await p.click('#save'); await status(p, /오프라인 준비 완료/); await p.evaluate(() => localStorage.setItem('agp:academy:v1:pass1', '1')); const before = await records(p); await p.waitForTimeout(1500);
     site.reset(); site.version = v75; site.hang.add('season.html'); await p.reload(); await status(p, /업데이트 받는 중|업데이트를 내려받는 중/); await p.waitForTimeout(1500); await c.close();
     site.stop(); p = await start(); await status(p, /오프라인 준비 완료|업데이트를 받지/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.74'); assert.equal(await records(p), before); await c.close();
-    site.reset(); site.version = v76; p = await start(); await status(p, /새 버전이 준비/); await c.close(); p = await start(); await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.76/); assert.equal(await records(p), before);
+    site.reset(); site.version = v76; p = await start(); await status(p, /새 버전이 준비/); await c.close(); p = await start();
+    await status(p, /오프라인 준비 완료/); await popup(p).waitFor();
+    assert.match(await popup(p).innerText(), /0\.2\.76/); assert.equal(await seen(p), '0.2.74');
+    assert.equal(await records(p), before);
+    // Keep the original cold restart scenario above. Close without acknowledgement, then
+    // exercise an unfavourable handoff on a second real launch of the same app/profile.
+    await c.close(); p = await start(true); await status(p, /오프라인 준비 완료/);
+    await p.waitForFunction(async () => (await import('./js/version.js')).VERSION === '0.2.76' && window.__attemptedAdmission);
+    assert.equal(await seen(p), '0.2.74'); assert.equal(await popup(p).count(), 0);
+    assert.deepEqual(await p.evaluate(() => caches.keys()), ['agp-pwa:' + site.url + ':' + v76.revision]);
+    await holder.close(); // automatic handoff, no click/reload or direct call to showUpdateNotes
+    await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.76/); assert.equal(await records(p), before);
+    await confirmSeen(p, '0.2.76');
     assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '76'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
   } finally { await c?.close().catch(() => {}); site.close(); rmSync(dir, { recursive: true, force: true }); }
 }
@@ -178,8 +215,8 @@ async function multipleHomes() {
     await b.goto(site.url + 'app.html'); await status(b, /오프라인 준비 완료/);
     assert.equal(await seen(a), '0.2.74');
     const before = await records(a);
-    site.version = v75;
-    await a.click('#save'); await a.click('#check'); await status(a, /새 버전이 준비/);
+    await a.click('#save'); await a.locator('#storage[open]').waitFor(); site.version = v75;
+    await a.locator('#storage[open] #check').click(); await status(a, /새 버전이 준비/);
     await status(b, /새 버전이 준비/);
     await a.click('#save'); // manual apply, both tab windows kept open through controller activation
     for (const p of [a, b]) {

@@ -88,6 +88,9 @@ async function refresh() {
     return show('새 버전 저장본에 문제가 있어 이전 버전으로 실행 중입니다. 기록은 그대로이며, 인터넷에 연결하면 다시 받습니다.');
   }
   busy(false); label('저장 완료'); action = manage; show('오프라인 준비 완료 · 10개 서킷');
+  // Activation and its fallback can finish after getRegistration's original callback.
+  // A positive active-worker status is another notification boundary, not a timestamp.
+  showUpdateNotes(true);
 }
 function offerUpdate() {
   busy(false); label('업데이트 적용'); action = apply;

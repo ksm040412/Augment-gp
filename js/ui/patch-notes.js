@@ -35,12 +35,22 @@ function writeSeen() {
 function hasRecords() {
   return Object.keys(localStorage).some((k) => k !== PATCH_KEY && /^(augment-gp\.|agp:)/.test(k));
 }
-// One short-lived, origin-scoped lock for all versions sharing PATCH_KEY. No persistent lease or timeouts:
-// a crashed/closed owner releases the lock in the browser, not in an unreliable unload handler.
-async function withAutoLock(callback) {
+// The first lock is a *queued* admission gate: a starting/tearing-down document must not
+// consume another home's only attempt. The second is non-queued and held only for a
+// visible dialog. Losing that one must not open a copy after the owner dismisses it.
+// Decide synchronously inside visit(); only the already visible dialog may return a lifetime.
+async function withAutoLock(visit) {
   try {
     const locks = globalThis.navigator?.locks;
-    if (locks) await locks.request(PATCH_KEY, { mode: 'exclusive', ifAvailable: true }, (lock) => lock && callback());
+    if (!locks) return;
+    await locks.request(PATCH_KEY, { mode: 'exclusive' }, () => new Promise((admitted, reject) => {
+      locks.request(PATCH_KEY + ':presentation', { mode: 'exclusive', ifAvailable: true }, (lease) => {
+        if (!lease) return;
+        const visibleLifetime = visit();
+        if (visibleLifetime) admitted(); // other homes can now see a real presentation owner
+        return visibleLifetime;
+      }).then(admitted, reject); // short baseline/no-op must fully release the lease before the next admission
+    }));
   } catch { /* 저장소 또는 Web Locks 차단: 자동 표시/기록만 보류. 수동 기록 보기는 그대로. */ }
 }
 export function rememberFirstVisit() {
@@ -60,22 +70,37 @@ export async function openPatchNotes() {
 }
 // Only explicit confirmation records the version. Even across an app update/reload, exactly one
 // home may present an automatic dialog. Manual history never takes a lock or acknowledges it.
+let checking = null, presented = false;
 export function showUpdateNotes(savedApp = false) {
-  return withAutoLock(async () => {
-    const before = readSeen();
-    if (before === undefined || (before && compareVersions(before, VERSION) >= 0)) return;
-    const released = await loadNotes(), seen = readSeen();
+  if (presented) return;
+  return checking ??= check(savedApp).finally(() => { checking = null; });
+}
+async function check(savedApp) {
+  const before = readSeen();
+  let released = [];
+  // Do not hold an origin lock during network / service-worker IO. The marker is read again
+  // under the lock, so another window can acknowledge or supersede this version meanwhile.
+  if (before !== undefined && (!before || compareVersions(before, VERSION) < 0)) {
+    try { released = await loadNotes(); } catch { return; }
+  }
+  return withAutoLock(() => {
+    const seen = readSeen();
     if (seen === undefined || (seen && compareVersions(seen, VERSION) >= 0)) return;
     const notes = unseenNotes(released, { seen, current: VERSION, returning: savedApp || hasRecords() });
-    if (!notes.length) { if (!seen && !savedApp && !hasRecords()) writeSeen(); return; }
-    if (document.querySelector('dialog[open]')) return;
-    await new Promise((resolve) => {
-      let box;
-      const release = () => { removeEventListener('pagehide', leave); resolve(); };
-      const leave = () => { if (box?.open) box.close(); release(); }; // BFCache navigation is not confirmation.
-      box = openDialog('업데이트 완료', notes, writeSeen, release);
-      if (!box?.open) return release();
-      addEventListener('pagehide', leave, { once: true });
-    });
+    if (!notes.length) { if (!seen && !savedApp && !hasRecords() && released.length) writeSeen(); return; }
+    const other = document.querySelector('dialog[open]');
+    if (other) {
+      other.addEventListener('close', () => Promise.resolve(checking).then(() => showUpdateNotes(savedApp)), { once: true });
+      return;
+    }
+    let end;
+    const closed = new Promise(resolve => { end = resolve; });
+    const release = () => { removeEventListener('pagehide', leave); end(); };
+    const leave = () => { if (box.open) box.close(); release(); }; // BFCache navigation is not confirmation.
+    const box = openDialog('업데이트 완료', notes, writeSeen, release);
+    if (!box?.open) return;
+    presented = true;
+    addEventListener('pagehide', leave, { once: true });
+    return closed;
   });
 }
