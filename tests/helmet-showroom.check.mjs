@@ -66,7 +66,7 @@ try{
  const after=await snap();assert.equal(after.helmet,before.helmet);assert.deepEqual(after.camera,before.camera);
  await p.reload();await p.waitForFunction(()=>window.garageMetrics?.()?.mode==='helmet'&&window.garageMetrics().frames>0);
  const fresh=await snap();assert.equal(fresh.seatedHelmet,'polar');assert.equal(fresh.helmet,'polar');assert.equal(fresh.livery,'arctic-white');
- await p.evaluate(async()=>{const {garageSceneResources}=await import('./js/render/3d/ag07-garage-scene.js?v=helmet4');window.addEventListener('pagehide',()=>sessionStorage.setItem('helmet-test-disposal',JSON.stringify(garageSceneResources())),{once:true});});
+ await p.evaluate(async()=>{const {garageSceneResources}=await import('./js/render/3d/ag07-garage-scene.js?v=driver1');window.addEventListener('pagehide',()=>sessionStorage.setItem('helmet-test-disposal',JSON.stringify(garageSceneResources())),{once:true});});
  await p.goto(root+'season.html');assert.deepEqual(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('helmet-test-disposal'))),{scenes:0,listeners:0,loops:0,observers:0});
  assert.deepEqual(errors,[]);console.log(JSON.stringify(evidence));
  if(dir)await writeFile(join(dir,'helmet-showroom-metrics.json'),JSON.stringify(evidence,null,2));

@@ -144,7 +144,7 @@ async function startScene(){
   next.addEventListener('pointermove',e=>{if(e.buttons===1||next.hasPointerCapture?.(e.pointerId)){if(auto)automatic(false);setPreset(null);}});
   document.documentElement.dataset.scene='loading';sceneMessage('AG07 차량을 불러오는 중…');
   try{
-    const {createGarageScene}=await import('../render/3d/ag07-garage-scene.js?v=helmet4');
+    const {createGarageScene}=await import('../render/3d/ag07-garage-scene.js?v=driver1');
     if(token!==sceneToken||!live)return;
     const s=await createGarageScene({canvas:next,initialLivery:preview.car,initialHelmet:snapshot.helmetEquipped||defaults.helmet,onStatus:k=>{if(live&&token===sceneToken)status(k);}});
     if(token!==sceneToken||!live){s.dispose();return;}

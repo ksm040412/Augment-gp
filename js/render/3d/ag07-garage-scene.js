@@ -211,6 +211,32 @@ function buildHelmetStation(){
   return g;
 }
 
+// The detailed driver is a showroom-only asset. The regular race path
+// continues to import the lightweight ag07-helmet-mount.js unchanged.
+// Keep the exact established helmet origin, coordinate frame and independent
+// helmet geometry; changing the selected helmet never reloads this body.
+async function mountGarageDriver(helmet,root){
+  let body=null,seat=null;
+  try{
+    const {createGarageDriverBody}=await import('./ag07-garage-driver.js');
+    body=await createGarageDriverBody();
+    seat=new T.Group();seat.name='ag07-garage-seated-driver';
+    seat.position.set(AG07_HELMET_SEAT.x,AG07_HELMET_SEAT.y,AG07_HELMET_SEAT.z);
+    seat.rotation.y=AG07_HELMET_SEAT.heading;
+    seat.add(body.object,helmet);root.add(seat);
+    let released=false;
+    return {object:seat,
+      metrics:()=>({detail:'garage',...(typeof body.metrics==='function'?body.metrics():body.metrics??{})}),
+      dispose(){if(released)return;released=true;seat.removeFromParent();seat.remove(helmet,body.object);body.dispose();}};
+  }catch{
+    // An absent/corrupt optional body must not make the garage or equipped
+    // helmet inaccessible. Preserve the previous low-cost seat presentation.
+    seat?.removeFromParent();seat?.remove(helmet);body?.dispose();
+    const legacy=mountAG07Helmet(helmet,root);
+    return {...legacy,metrics:()=>({detail:'legacy-fallback'})};
+  }
+}
+
 function disposeTree(scene){
   const geometries=new Set(),materials=new Set(),textures=new Set();
   scene.traverse(o=>{
@@ -355,7 +381,7 @@ export async function createGarageScene({canvas,initialLivery='original',initial
     buildRoom(scene,logo);
     carLayer=new T.Group();scene.add(carLayer);
     const root=new T.Group();carLayer.add(root);
-    seated=createAG07Helmet({id:seatedId,detail:'race'});seatMount=mountAG07Helmet(seated.object,root);
+    seated=createAG07Helmet({id:seatedId,detail:'race'});seatMount=await mountGarageDriver(seated.object,root);
     const roots=[{id:'car-0',own:true,root}];
     rig=mountAG04Vehicles(assets,{scene:carLayer,roots,mirrorLayer:1,materialProfile:(m,r)=>applyAG04MaterialProfile(m,r,maps)});
     rig.update({wheelOwners:roots,cockpitOwn:false,camera});if(initialLivery&&initialLivery!=='original')setLivery(initialLivery);
@@ -382,6 +408,6 @@ export async function createGarageScene({canvas,initialLivery='original',initial
     return {setLivery,setHelmet,setSeat,setMode,setPreset,zoomBy,reset:()=>setPreset('front-quarter'),setAutoRotate(v){autoRotate=!!v;lastTime=0;request();},
       dispose,metrics:()=>({camera:{yaw,pitch,distance,preset,zoom},livery,mode,helmet:previewId,seatedHelmet:seatedId,autoRotate,disposed,contextLost:lost,width:w,height:h,
         frames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,
-        geometries:renderer.info.memory.geometries,loadMs:info.loadMs,model:rig.stats(),resources:garageSceneResources()})};
+        geometries:renderer.info.memory.geometries,loadMs:info.loadMs,model:rig.stats(),driver:seatMount?.metrics(),resources:garageSceneResources()})};
   }catch(error){dispose();throw error;}
 }
