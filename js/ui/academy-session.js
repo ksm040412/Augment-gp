@@ -24,6 +24,9 @@ function position(race,id,s,offset=0,mps=0,lap=0){
     anchorDist:track.checkpoints[cp],anchorBehind:0,pushAhead:0,locked:false,wallContact:Infinity});
 }
 const PLAYER='car-0', SLOW='car-1', LEADER='car-2';
+// 제안 (4강 판정): 추월은 공식 확정 전에 직접 가속한 시간 0.5초, 양보는 2단계에서 실제로 조작한 시간 0.2초가 있어야 인정한다.
+// 가속 1틱이나 무입력은 운전으로 보지 않는다. 조향·제동을 강요하지 않으므로 가속만 유지하거나 가속을 놓아도 된다.
+const PASS_DRIVE_TICKS=30, YIELD_DRIVE_TICKS=12;
 const SANDBOX_SEED=28; // actual common three-card offer, one-card reroll works in any slot
 export function createAcademyDrive(track,base,lesson){
   if(!Number.isInteger(lesson)||lesson<1||lesson>8||track.name!=='하버 링')throw new Error('지원하지 않는 교육 세션');
@@ -80,7 +83,7 @@ const STEPS={
   3:[['헤어핀 전 직선에서 감속','약 740~900m의 제동 구간입니다. 먼저 속도를 줄이세요.','brake'],
     ['오른쪽으로 돌며 코너 정점 통과','노면 안쪽을 향해 부드럽게 조향하세요.','right'],
     ['조향을 풀며 출구에서 재가속','도로 안에서 속도가 다시 오르면 성공입니다.','throttle']],
-  4:[['느린 교습차를 접촉 없이 추월','상대 옆 공간을 확보하세요. 접촉하면 위험하고 차량이 손상될 수 있어요.','steer'],
+  4:[['느린 교습차를 접촉 없이 추월','시작하면 바로 가속해 상대 옆 공간으로 앞지르세요. 접촉하면 위험하고 차량이 손상될 수 있어요.','steer'],
     ['뒤에서 오는 랩 우위 차량에 양보','파란 깃발을 확인하세요. 직선에서 안전한 쪽을 유지하고 필요하면 가속을 놓으세요.','steer']],
   5:[['후보 한 장만 리롤','세 카드 중 한 장의 교체 버튼을 누르세요. 실버·골드·전설 등급이 있으며 정규 경기는 1·3·5·7랩에 선택합니다.','pick'],
     ['원하는 카드 선택 후 장착 확정','바뀐 후보를 확인하고 한 장을 장착하세요.','pick'],
@@ -93,7 +96,7 @@ export function createAcademySession(lesson,drive){
   const {race,session:s,carId:id}=drive, me=race.byId[id];
   let phase=0,lastTick=-1,prevSpeed=forwardSpeed(s.car),prevS=s.s,brakedFrom=null;
   let startDist=s.dist,contactBase=me.contact.count,recoveryBase=s.recoveries,routeOK=true;
-  let seenFlag=false,passedSlow=false,drovePass=false,yielding=false,allowedThrough=false,cardApplied=false,cornerClean=false,cornerVisited=false;
+  let seenFlag=false,leaderFlagged=false,passDrive=0,yieldDrive=0,cardApplied=false,cornerClean=false,cornerVisited=false;
   let failed=null,extra='',detail='',last=null;
   if(lesson===7){
     if(!readRepair(race,id))throw new Error('공식 자동 수리 모듈이 필요합니다.');
@@ -130,17 +133,23 @@ export function createAcademySession(lesson,drive){
         else if(phase===2&&routeOK&&s.s>=1050&&s.s<=1170&&f.throttle>0&&speed>prevSpeed&&speed>1)gate();
         if(phase<3&&(!routeOK||s.s>1170))failed='코너 연습 구간을 벗어났어요. 이 단계만 재시작할 수 있습니다.';
       }else if(lesson===4&&once){
-        const flag=race.blueFlags?.get(id),lead=race.byId[LEADER];
-        if(phase===0&&f.throttle>0&&speed>0)drovePass=true;
-        if(phase===1&&flag?.id===LEADER){
-          seenFlag=true;
-          if(Math.abs(f.steer)>.02||f.throttle<.25||f.brake>0)yielding=true;
-        }
-        if(seenFlag&&yielding&&clean&&!flag&&deltaS(race.track,s.s,lead.session.s)>7&&deltaS(race.track,s.s,lead.session.s)<120)allowedThrough=true;
+        const flag=race.blueFlags?.get(id),lead=race.byId[LEADER],ticks=lastTick<0?0:race.tick-lastTick;
+        if(phase===0&&f.throttle>0&&speed>0)passDrive+=ticks;
+        if(phase===1&&speed>0&&(f.throttle>0||f.brake>0||Math.abs(f.steer)>.02))yieldDrive+=ticks;
+        if(flag?.id===LEADER){leaderFlagged=true;if(phase===1)seenFlag=true;}
+        const gap=deltaS(race.track,s.s,lead.session.s),leaderGone=leaderFlagged&&!flag&&gap>7&&gap<120;
+        const passed=phase===0&&race.overtakes.log.some(e=>e.passerId===id&&e.passedId===SLOW);
+        if(phase===1)extra=seenFlag&&yieldDrive<YIELD_DRIVE_TICKS?'가속을 가볍게 써서 차를 직접 안정시키며 보내 주세요':'';
         if(!clean)failed='안전거리를 다시 확보해 보세요. 이 단계만 재시작하세요.';
-        else if(drovePass&&!passedSlow&&race.overtakes.log.some(e=>e.passerId===id&&e.passedId===SLOW)){
-          passedSlow=true;gate();
-        }else if(phase===1&&allowedThrough)gate();
+        else if(passed){
+          // 시작 속도만으로 앞선 추월은 나중에 가속해도 소급 인정하지 않는다.
+          if(passDrive>=PASS_DRIVE_TICKS)gate();
+          else failed='직접 가속하지 않은 추월은 인정되지 않아요. 다시 시작해 바로 가속하며 앞지르세요.';
+        }else if(leaderGone){
+          if(phase===0)failed='추월하기 전에 랩 우위 차량이 지나갔어요. 다시 시작해 바로 가속하세요.';
+          else if(seenFlag&&yieldDrive>=YIELD_DRIVE_TICKS)gate();
+          else failed='조작 없이 지나간 양보는 인정되지 않아요. 다시 시작해 직접 운전하며 보내 주세요.';
+        }
       }else if(lesson===5){
         if(phase===0&&drive.selection.snapshot().remainingRerolls<4)gate();
         else if(phase===1&&!drive.selection.held&&drive.selection.snapshot().owned.length===1)gate();

@@ -94,6 +94,42 @@ test('03: ignoring the braking target does not earn a safe corner by elapsed tim
   assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().failed,true);
 });
 test('04: coasting a positioned car without operating it earns neither the pass nor graduation',async()=>{
-  const {lesson,repeat}=await rig(4);repeat({},800);
+  const {race,lesson,repeat}=await rig(4);repeat({},800);
+  assert.ok(race.overtakes.log.some(e=>e.passerId==='car-0'&&e.passedId==='car-1'),'재현 조건: 시작 속도만으로 공식 추월이 기록된다');
   assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().phase,0);
+  assert.equal(lesson.snapshot().failed,true,'갇히지 않고 재도전 안내');
+});
+// 독립 검수 #145 P2: 무입력 N틱 → 가속 1틱 → 무입력으로 추월과 양보가 모두 통과하던 문제
+for(const idle of [0,60,120,180,240,300])test(`04: idle ${idle} ticks, one throttle tick, then idle earns no stage`,async()=>{
+  const {lesson,step}=await rig(4);
+  for(let i=0;i<1600;i++)step(i===idle?gas:{});
+  assert.equal(lesson.snapshot().phase,0);assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().failed,true);
+});
+test('04: driving that starts after the automatic pass is not credited retroactively',async()=>{
+  for(const idle of [120,180,240]){
+    const {lesson,repeat}=await rig(4);repeat({},idle);repeat(gas,200);
+    assert.equal(lesson.snapshot().phase,0,String(idle));assert.equal(lesson.snapshot().done,false);
+  }
+});
+const drivePass=(r)=>r.repeat(()=>r.lesson.snapshot().phase?{}:aiDecide(track,r.drive.session.params,r.drive.view(),AI_BASIC,.70,null,-4,Infinity,0),84);
+test('04: a genuine pass followed by pure no input does not graduate the blue-flag stage',async()=>{
+  for(const taps of [0,1]){
+    const r=await rig(4);drivePass(r);assert.equal(r.lesson.snapshot().phase,1);
+    r.repeat(gas,taps);r.repeat({},1500);
+    assert.ok(r.race.blueFlags,'blue');assert.equal(r.lesson.snapshot().phase,1);
+    assert.equal(r.lesson.snapshot().done,false);assert.equal(r.lesson.snapshot().failed,true);
+  }
+});
+test('04: natural yielding needs neither steering nor braking: lift, or keep light throttle on the safe side',async()=>{
+  // 2단계에서 조향 0·제동 0. (가) 0.25초 뒤 가속을 놓음 (나) 약한 가속 유지 (다) 깃발을 본 뒤 가속을 놓음
+  for(const [name,input] of [
+    ['release',(i)=>i<15?gas:{}],
+    ['light',()=>({throttle:.2})],
+    ['lift-on-flag',(i,r)=>r.race.blueFlags.get('car-0')?{}:{throttle:.3}],
+  ]){
+    const r=await rig(4);drivePass(r);assert.equal(r.lesson.snapshot().phase,1);
+    let flagged=false;r.repeat(i=>{flagged||=Boolean(r.race.blueFlags.get('car-0'));return input(i,r);},1500);
+    assert.ok(flagged,name);assert.ok(r.lesson.snapshot().done,name+JSON.stringify(r.lesson.snapshot()));
+    assert.equal(r.race.byId['car-0'].contact.count,0,name);
+  }
 });
