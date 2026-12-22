@@ -140,12 +140,18 @@ async function report(deep) {
   return { ...s, pending: true, ready: !own.missing && !own.damaged }; // ready: 새 버전을 다시 받아 적용할 수 있음
 }
 const openGames = async () => (await pages()).filter((c) => !isHome(c)).length;
+// 새 버전을 받을 자리가 있는지 먼저 본다. 모자랄 때마다 받았다 지우기를 되풀이하지 않게 한다. 알 수 없으면 그대로 진행
+async function roomFor() {
+  const room = await self.navigator?.storage?.estimate?.().catch(() => null);
+  return !room?.quota || room.quota - room.usage > BYTES * 1.05;
+}
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const whole = !!await readVersion(NAME);
   try {
     // 업데이트는 경기 화면이 열려 있으면 내려받지 않는다 (다음에 앱 홈을 열 때 다시 시도)
     if (self.registration.active && (await pages()).some(isRace)) throw Error('deferred');
+    if (self.registration.active && !await caches.has(NAME) && !await roomFor()) throw Object.assign(Error('space'), { name: 'QuotaExceededError' });
     await fill({ clean: true });
   } catch (error) {
     const reason = reasonOf(error);
@@ -164,7 +170,8 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
   const type = e.data?.agp;
   if (type === 'status' || type === 'verify') return reply(await report(type === 'verify'));
   if (type === 'repair') {
-    const update = (await using()).name !== NAME; // 이전 버전으로 실행 중이면 새 버전을 다시 받는 것이므로 업데이트와 같은 규칙
+    // 이 워커가 아직 대기 중이거나 이전 버전으로 실행 중이면 새 버전을 다시 받는 것이므로 업데이트와 같은 규칙
+    const update = !!self.registration.waiting || (await using()).name !== NAME;
     try {
       if (update && (await pages()).some(isRace)) throw Error('deferred');
       await fill(); return reply(await report(false));
@@ -172,7 +179,10 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
   }
   // 게임 화면이 하나라도 열려 있으면 버전 전환과 저장본 삭제를 하지 않는다
   if (!['activate', 'promote', 'remove'].includes(type)) return;
-  let open = await openGames();
+  // auto: 앱을 새로 열 때 저절로 적용하는 경우. 다른 앱 홈까지 포함해 다른 창이 하나라도 있으면 미루고, 시작이 늦어지지 않게 네트워크는 쓰지 않는다
+  const auto = !!e.data.auto;
+  const others = async () => auto ? (await pages()).filter((c) => c.id !== e.source?.id).length : openGames();
+  let open = await others();
   if (open) return reply({ type: 'busy', open });
   if (type === 'remove') {
     for (const key of await caches.keys()) if (key.startsWith(PREFIX)) await caches.delete(key);
@@ -180,20 +190,20 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
     return reply({ type: 'removed' });
   }
   // 적용 직전에 모든 파일을 다시 확인하고, 문제 있는 파일은 다시 받는다. 안 되면 전환하지 않는다
-  try { await fill(); } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update: true }); }
-  open = await openGames();
+  try { await fill({ local: auto }); } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update: true }); }
+  open = await others();
   if (open) return reply({ type: 'busy', open });
   if (type === 'activate') { reply({ type: 'activating' }); return self.skipWaiting(); } // 대기 중인 워커
   // 이미 활성화됐지만 이전 버전을 제공하던 워커: 전환하는 동안 새로 여는 화면은 기다렸다가 한 버전만 받는다
   const before = await using();
   let full = false;
   await decide(async () => {
-    if (await openGames()) return before;
+    if (await others()) return before;
     try { await commit(); } catch { full = true; return before; }
     return OWN;
   });
   if (full) return reply({ type: 'failed', reason: 'space', update: true });
-  if (settled !== OWN) return reply({ type: 'busy', open: await openGames() || 1 });
+  if (settled !== OWN) return reply({ type: 'busy', open: await others() || 1 });
   reply({ type: 'switched' });
   await tellHomes({ type: 'switched' });
 })()));

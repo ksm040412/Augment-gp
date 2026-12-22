@@ -15,6 +15,7 @@ import { readCareer } from './career-storage.js?v=helmet4';
 import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=helmet4';
 
 import { academyInvite } from './academy-invite.js';
+import { openPatchNotes } from './patch-notes.js';
 
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
@@ -266,6 +267,7 @@ function settings(){
     sel('후방 화면','rearView',[['true','켜기'],['false','끄기']],String(opts.rearView)),
     sel('경기 사운드','ag07Sound',[['true','켜기'],['false','끄기']],String(opts.ag07Sound)),
     sel('음량','ag07Volume',[['quiet','작게'],['normal','보통'],['loud','크게']],opts.ag07Volume)),
+    panel('업데이트',txt('현재 버전 v'+VERSION,'muted'),actions(button('패치노트 보기',openPatchNotes))),
     actions(button('메인 메뉴',rootHome)));
 }
 function archiveList(){

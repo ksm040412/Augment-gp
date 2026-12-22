@@ -1,0 +1,24 @@
+/* 패치노트 창 (앱 홈·시즌 설정 공용). 두 화면의 기본 태그 모양에 영향받지 않게 값을 모두 적는다 */
+dialog.patch-notes{box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-width:none;max-height:min(680px,calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));padding:0;margin:auto;overflow:hidden;background:#101c25;color:#f1f6f8;border:1px solid #38606b;border-top:3px solid #00ccca;border-radius:12px;font:15px/1.55 system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+dialog.patch-notes[open]{display:flex;flex-direction:column}
+dialog.patch-notes::backdrop{background:#03080cc9}
+.patch-notes *{box-sizing:border-box}
+.patch-notes header{display:block;flex:none;padding:14px 18px 10px;border:0;border-bottom:1px solid #2a4350}
+.patch-notes .patch-kicker{display:block;color:#5ef5ec;font:700 11px Arial,sans-serif;letter-spacing:.14em}
+.patch-notes h2{margin:3px 0 0;font:800 21px/1.3 system-ui,sans-serif;letter-spacing:-.03em}
+.patch-notes .patch-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 18px 10px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.patch-notes details{border-bottom:1px solid #22343f}.patch-notes details:last-child{border:0}
+.patch-notes summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}
+.patch-notes summary::-webkit-details-marker{display:none}
+.patch-notes summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid #5ef5ec;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.patch-notes details[open] summary::after{transform:rotate(-135deg)}
+.patch-notes .patch-version{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.patch-notes time{color:#a9bdc8;font-size:14px;font-variant-numeric:tabular-nums}
+.patch-notes .patch-now{color:#001d21;background:#00ccca;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:750}
+.patch-notes section{display:block;margin:0;padding:0 0 12px}
+.patch-notes h3{margin:0 0 4px;color:#5ef5ec;font:750 14px/1.4 system-ui,sans-serif;letter-spacing:0}
+.patch-notes ul{margin:0;padding:0 0 0 17px;list-style:disc}.patch-notes li{margin:0 0 4px;color:#dce7ec}.patch-notes li::marker{color:#00ccca}
+.patch-notes .none{color:#93a9b5}
+.patch-notes .patch-ok{display:block;flex:none;width:calc(100% - 36px);min-height:46px;margin:10px 18px 14px;padding:0 16px;background:#00ccca;color:#001d21;border:1px solid #67faf6;border-radius:8px;font:800 16px system-ui,sans-serif;cursor:pointer;text-align:center}
+.patch-notes .patch-ok:hover{background:#61f8ee}.patch-notes :focus-visible{outline:2px solid #40eee6;outline-offset:2px}
+@media(max-height:460px){.patch-notes header{display:flex;align-items:baseline;gap:12px;padding:8px 16px 6px}.patch-notes h2{margin:0;font-size:17px}.patch-notes .patch-ok{min-height:44px;margin:6px 16px 8px;width:calc(100% - 32px)}dialog.patch-notes{width:min(640px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 12px)}}

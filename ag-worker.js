@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "cbed9865c6b59694";
-const BYTES = 23331158;
+const REVISION = "ac2bdd568bceb4e0";
+const BYTES = 23345431;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -8,7 +8,7 @@ const FILES = [
 ["ag-512.png","sha256-QXP60k6/YlrtrBZ72Hmqhm6KMfULP0MvRozEedvYkmg="],
 ["ag-safe.png","sha256-JnWAw5kQCDYDXHO/y55wQK9HDEBLHnf/tHiO2pmFn+s="],
 ["ag07.html","sha256-mlKIIH7gzAlSVSxzXTLWMowb1fnx6936WKAY3K2C5rk="],
-["app.html","sha256-sX8N042gLPtf8mzOwhdeOpAFhnJXIqdRbMC2pPBCcO0="],
+["app.html","sha256-8Uv6c2gQfEXO4+7dc1tM64fAIm1eLaSRW+IqQhuLQ+M="],
 ["app.webmanifest","sha256-HyzR5mvM3dGmzD0Z9hmLszce3miViOXGnsWcFLoU4Dw="],
 ["art/ag03/car-colors.json","sha256-y+bXEyuzssVwQcQqxGq0IeSvLSiWKJrFuMtOL6kqFJM="],
 ["art/ag03/car-positions.bin","sha256-qJC6UWaILtGOMahOGU9v3wgvNqU3/RTVwDoZTfmDTGQ="],
@@ -157,7 +157,9 @@ const FILES = [
 ["css/app-home.css","sha256-1v2aaj2c57IhhlidUdBFVc4uHpyBtoJRRiiuiwsU2yk="],
 ["css/championship.css","sha256-6P99AITH82OAJMok41R2s3pvL96+rbRELctQLoSGRsc="],
 ["css/main.css","sha256-5NeyaRGNOVoM/D5cpFWGNsDl4A0c7Ev2/RV7ORBw6z8="],
+["css/patch-notes.css","sha256-eBQvfKDkMlC1kSsba79pAZwrGKWksDZSoQMl+5i3aEI="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
+["data/patch-notes.json","sha256-jBNWfWREhPsjPz2cZlTPXpwNH8AZeO4IvkCFYJ7QE8E="],
 ["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
 ["garage.html","sha256-uEFBjtFRwqjItS1Pr3ax7rLperh79yYgxdzqlJM+FI4="],
 ["index.html","sha256-HSPtuo9NY7h6AhRrHQxgPdK8Emp4O5P4ip8CZ3Z6pPk="],
@@ -302,8 +304,8 @@ const FILES = [
 ["js/ui/ag07-selector.js","sha256-CEc1V0KXXt2fSViEUlwetJUnXo5YHSo8Thfm68wiO4k="],
 ["js/ui/ag07-synergy-icons.js","sha256-g0w8PVpefQ8bYzN6dQiSe7wE4TyYII9eVVJydz4cv4k="],
 ["js/ui/ag07-synergy-view.js","sha256-+dVTWnar0regQAbpdo0AcI82gpt6bsuyRaZwYksBGTo="],
-["js/ui/app-home.js","sha256-SGVenyl60uXfYXZwnz6VmDsqOvncXqCAeJgtjYGUwZU="],
-["js/ui/app-return.js","sha256-wu/i0/IEzm+JFLK5bmlNrnto95MjTEWNVDl/RBuaVUo="],
+["js/ui/app-home.js","sha256-tCn3pmuAm4LBqxG8Iv2C1zlUOMl1atJ6JTFgw3ClqNQ="],
+["js/ui/app-return.js","sha256-Bldj8jCR/Ol8RGfnI1D7b94TLESzk5I2M4Ryv92gW0M="],
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
 ["js/ui/career-page.js","sha256-aWxPHSsEJoGslaPqDkDaCDanplob4c4ACL0gX0WsqJU="],
 ["js/ui/career-reward-view.js","sha256-0ZBCwgr8LvqMqFQZ280xBtKleyD1Ew0hNpxWFbmFTf4="],
@@ -311,12 +313,13 @@ const FILES = [
 ["js/ui/championship-checkpoint.js","sha256-qUbKcS5HwueREmtQOYwCaKX1PEEFdv1k6pLCacXSq0A="],
 ["js/ui/championship-race.js","sha256-hiU25zdC8j2ABlzsfCW3oVlwbZGWlPCkbHAs+p9UKgo="],
 ["js/ui/championship-storage.js","sha256-M/78jMfgaSK9FmpXNKQG1NIzT+9Bh57ehYCdndS+nv4="],
-["js/ui/championship.js","sha256-65bhlSpG7aqbee24KDAq50xWdgcQTEf1Ab68ZgchZWg="],
+["js/ui/championship.js","sha256-EvE9z2AmV9elnRgj8vTF34eIKvdzBjrC7l4CgREXyU0="],
 ["js/ui/device.js","sha256-B1A6rW3MccQ32+gDmQivwBmEGTTmIv5eXnbs6EvQzac="],
 ["js/ui/garage-storage.js","sha256-nvCSmmX25zzwxI4TwIa+PF+r65sUmXwVwV6BXuH7rog="],
 ["js/ui/garage.js","sha256-URXTJbuBPUqbLNFDQNy/dwI0TlNNzR4nE8kZLJOtCeE="],
 ["js/ui/hairpin-records.js","sha256-va3RiX/exy+2je1zBS9fnUEU/S9VY5W5rbI3cK6JrHY="],
 ["js/ui/hud3d.js","sha256-pglQurPsfRYzO3nXXdyoGStqgDUphb9MHGkWLz/q7Rs="],
+["js/ui/patch-notes.js","sha256-1MuwsphQaEDaJP2J8CmLBRG6mySba5rzBq1Ea6Xjjk4="],
 ["js/ui/perf3d.js","sha256-0prpGQO44ujhWTJcbvdHDo9XipZ2fbUkm4K3VV9tJcs="],
 ["js/ui/proximity-model.js","sha256-N4MdneLeEX44ey0EciNCPuxgl4q/TgphLSSTGcun7A0="],
 ["js/ui/race-augment-selection.js","sha256-3rqGR6S9k+rXEhSkH9dmMG4MsPYWPD+B82a6sNVDL0w="],
@@ -328,8 +331,8 @@ const FILES = [
 ["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],
 ["js/ui/touch-test.js","sha256-QGlJDcCFO8KO4Um9Y6bhgNSCLIpnHjAoIsfs/GdiSns="],
 ["js/ui/view3d.js","sha256-RqRMCFeUTh/tpOAHtuZhgfTHALQwQNBq3KvHRFKOp54="],
-["js/version.js","sha256-l2OBoAP5pvydXQPR0wF4YSqJJvWcJBK6TKb0ajFocmk="],
-["season.html","sha256-QxtaTgjthr58v0hotY1APbHQRFB05yOw5SWgyUTMVrQ="],
+["js/version.js","sha256-xXjZMmVA50asHplJB1Es5rGPOTl/8ES6v4hzL917Lwc="],
+["season.html","sha256-6ddwIQUnl0En8ZnGu03vzQZ8pu7Cg3ZlHp7ZaeBdBFU="],
 ["trial-ui/art.js","sha256-7oZa3TZgkvdPDt53y65c3VStOArFM7HjMH0/35pbv2s="],
 ["trial-ui/assets/barlow-subset.ttf","sha256-Mhm2ki/G0/9j9VNFC4wGkCr7/+UBdLUcvajNl5CrlKI="],
 ["trial-ui/style.css","sha256-VG3YXD0jPDTd22NwtNaTLn93ONLbzN3u/jd6+S+f/jo="],
@@ -481,12 +484,18 @@ async function report(deep) {
   return { ...s, pending: true, ready: !own.missing && !own.damaged }; // ready: 새 버전을 다시 받아 적용할 수 있음
 }
 const openGames = async () => (await pages()).filter((c) => !isHome(c)).length;
+// 새 버전을 받을 자리가 있는지 먼저 본다. 모자랄 때마다 받았다 지우기를 되풀이하지 않게 한다. 알 수 없으면 그대로 진행
+async function roomFor() {
+  const room = await self.navigator?.storage?.estimate?.().catch(() => null);
+  return !room?.quota || room.quota - room.usage > BYTES * 1.05;
+}
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const whole = !!await readVersion(NAME);
   try {
     // 업데이트는 경기 화면이 열려 있으면 내려받지 않는다 (다음에 앱 홈을 열 때 다시 시도)
     if (self.registration.active && (await pages()).some(isRace)) throw Error('deferred');
+    if (self.registration.active && !await caches.has(NAME) && !await roomFor()) throw Object.assign(Error('space'), { name: 'QuotaExceededError' });
     await fill({ clean: true });
   } catch (error) {
     const reason = reasonOf(error);
@@ -505,7 +514,8 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
   const type = e.data?.agp;
   if (type === 'status' || type === 'verify') return reply(await report(type === 'verify'));
   if (type === 'repair') {
-    const update = (await using()).name !== NAME; // 이전 버전으로 실행 중이면 새 버전을 다시 받는 것이므로 업데이트와 같은 규칙
+    // 이 워커가 아직 대기 중이거나 이전 버전으로 실행 중이면 새 버전을 다시 받는 것이므로 업데이트와 같은 규칙
+    const update = !!self.registration.waiting || (await using()).name !== NAME;
     try {
       if (update && (await pages()).some(isRace)) throw Error('deferred');
       await fill(); return reply(await report(false));
@@ -513,7 +523,10 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
   }
   // 게임 화면이 하나라도 열려 있으면 버전 전환과 저장본 삭제를 하지 않는다
   if (!['activate', 'promote', 'remove'].includes(type)) return;
-  let open = await openGames();
+  // auto: 앱을 새로 열 때 저절로 적용하는 경우. 다른 앱 홈까지 포함해 다른 창이 하나라도 있으면 미루고, 시작이 늦어지지 않게 네트워크는 쓰지 않는다
+  const auto = !!e.data.auto;
+  const others = async () => auto ? (await pages()).filter((c) => c.id !== e.source?.id).length : openGames();
+  let open = await others();
   if (open) return reply({ type: 'busy', open });
   if (type === 'remove') {
     for (const key of await caches.keys()) if (key.startsWith(PREFIX)) await caches.delete(key);
@@ -521,20 +534,20 @@ self.addEventListener('message', (e) => e.waitUntil((async () => {
     return reply({ type: 'removed' });
   }
   // 적용 직전에 모든 파일을 다시 확인하고, 문제 있는 파일은 다시 받는다. 안 되면 전환하지 않는다
-  try { await fill(); } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update: true }); }
-  open = await openGames();
+  try { await fill({ local: auto }); } catch (error) { return reply({ type: 'failed', reason: reasonOf(error), update: true }); }
+  open = await others();
   if (open) return reply({ type: 'busy', open });
   if (type === 'activate') { reply({ type: 'activating' }); return self.skipWaiting(); } // 대기 중인 워커
   // 이미 활성화됐지만 이전 버전을 제공하던 워커: 전환하는 동안 새로 여는 화면은 기다렸다가 한 버전만 받는다
   const before = await using();
   let full = false;
   await decide(async () => {
-    if (await openGames()) return before;
+    if (await others()) return before;
     try { await commit(); } catch { full = true; return before; }
     return OWN;
   });
   if (full) return reply({ type: 'failed', reason: 'space', update: true });
-  if (settled !== OWN) return reply({ type: 'busy', open: await openGames() || 1 });
+  if (settled !== OWN) return reply({ type: 'busy', open: await others() || 1 });
   reply({ type: 'switched' });
   await tellHomes({ type: 'switched' });
 })()));
