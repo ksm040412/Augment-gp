@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { ROOT, collectAppFiles, isExcluded } from '../tools/app-files.mjs';
+import { AG07_COURSES } from '../js/ui/ag07-courses.js';
 import { buildApp } from '../tools/app-pack.mjs';
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const app = buildApp();
@@ -19,6 +20,8 @@ test('[앱] 목록은 실제 실행 파일만: 10코스·모든 화면 포함, �
   for (const p of ['app.html', 'index.html', 'season.html', 'ag07.html', 'academy.html', 'garage.html', 'career.html', 'app.webmanifest', 'ag-180.png', 'ag-192.png', 'ag-512.png', 'ag-safe.png',
     'data/tracks.json', 'data/ag07-courses.json', 'js/ui/view3d.js', 'vendor/three/three.core.js', 'trial-ui/style.css', 'trial-ui/assets/barlow-subset.ttf']) assert.ok(files.has(p), p);
   for (const id of Object.keys(JSON.parse(read('data/ag07-courses.json')).tracks)) assert.ok(files.has(`art/ag07/courses/${id}.glb`), id);
+  for (const { id } of AG07_COURSES) assert.ok(files.has(`art/ag07/circuits/${id}.webp`), id);
+  assert.equal([...files].filter((p) => p.startsWith('art/ag07/circuits/')).length, AG07_COURSES.length);
   for (const dir of ['ag06/icons', 'ag07/stage4-icons', 'ag07/catalog30-icons', 'ag07/legendary-trial-icons', 'ag07/synergy-icons', 'ag07/achievements', 'ag07/helmets']) assert.ok([...files].some((p) => p.startsWith('art/' + dir)), dir);
   for (const p of files) {
     assert.ok(!isExcluded(p) && existsSync(join(ROOT, p)), p);

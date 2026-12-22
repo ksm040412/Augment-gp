@@ -3,29 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./css/ag07-selector.css">
-  <script type="module" src="./js/ui/ag07-selector.js?v=0.2.72"></script>
-  <title>Augment GP · AG07 서킷 선택</title>
+  <link rel="icon" href="./art/ag07/ui/championship-mark.svg">
+  <link rel="stylesheet" href="./css/ag07-selector.css?v=circuit-1">
+  <script type="module" src="./js/ui/ag07-selector.js?v=circuit-1"></script>
+  <title>Augment GP · 서킷 트레이닝</title>
 <script type="module" src="./js/ui/app-return.js"></script>
 </head>
 <body>
+  <header class="top">
+    <img src="./art/ag07/ui/championship-mark.svg" alt="" width="40" height="27">
+    <strong>AUGMENT <em>GP</em></strong>
+    <p class="section">SINGLE RACE<small>CIRCUIT TRAINING</small></p>
+    <p class="edition"><b>AG07</b> / 3D CIRCUITS</p>
+  </header>
   <main>
-    <header>
-      <div class="topline"><span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span><strong>AUGMENT GP</strong><span class="edition">AG07 · 3D 서킷</span></div>
-      <h1>어디서 달릴까?</h1>
-      <p class="lead">엔진 소리와 바람을 더한 8대·10랩 경기. 서킷을 골라 바로 출발하세요.</p>
-      <p class="hint">소리는 첫 터치·클릭·조작 입력 이후 시작됩니다. 경기에서 스피커 버튼을 누르거나 <b>일시정지 → 설정 → 경기 사운드</b>에서 바꿀 수 있습니다.</p>
-    </header>
+    <div class="title">
+      <h1>서킷 트레이닝 <span lang="en">CIRCUIT TRAINING</span></h1>
+      <p>원하는 서킷을 선택해 자유롭게 주행하세요.</p>
+    </div>
     <section class="controls" aria-label="경기 설정">
-      <fieldset><legend>시점</legend><label><input type="radio" name="camera" value="tcam"><span>T-Cam</span></label><label><input type="radio" name="camera" value="cockpit" checked><span>콕핏</span></label></fieldset>
-      <fieldset><legend>AI 난이도</legend><label><input type="radio" name="difficulty" value="easy"><span>쉬움</span></label><label><input type="radio" name="difficulty" value="normal" checked><span>보통</span></label><label><input type="radio" name="difficulty" value="hard"><span>어려움</span></label></fieldset>
-      <fieldset><legend>경기 방식</legend><label><input type="radio" name="catalog" value="expanded" checked><span>확장 증강</span></label><label><input type="radio" name="catalog" value="comparison"><span>기존 비교</span></label></fieldset>
+      <fieldset><legend>시점<small>CAMERA</small></legend><label><input type="radio" name="camera" value="tcam"><span>T-Cam</span></label><label><input type="radio" name="camera" value="cockpit" checked><span>콕핏</span></label></fieldset>
+      <fieldset><legend>AI 상대<small>AI OPPONENTS</small></legend><label><input type="radio" name="opponents" value="on" checked><span>있음</span></label><label><input type="radio" name="opponents" value="off"><span>없음</span></label></fieldset>
+      <fieldset data-race-only><legend>AI 난이도<small>AI DIFFICULTY</small></legend><label><input type="radio" name="difficulty" value="easy"><span>쉬움</span></label><label><input type="radio" name="difficulty" value="normal" checked><span>보통</span></label><label><input type="radio" name="difficulty" value="hard"><span>어려움</span></label></fieldset>
+      <fieldset data-race-only><legend>경기 방식<small>MODE</small></legend><label><input type="radio" name="catalog" value="expanded" checked><span>확장 증강</span></label><label><input type="radio" name="catalog" value="comparison"><span>기존 비교</span></label></fieldset>
     </section>
-    <p class="scope" id="ag07-catalog-note">하버 링은 증강 32종, 다른 9개 서킷은 파워 뱅크를 제외한 31종을 사용합니다. 시즌 점수에는 연결되지 않습니다.</p>
-    <section id="ag07-course-grid" aria-label="열 개 서킷" aria-busy="true"></section>
-    <p class="hint"><span data-app-only hidden><a href="./app.html">앱 홈</a> · </span><a href="./season.html">챔피언십 메인 메뉴</a> · <a href="./?race=1">하버 링 2D 경기로</a></p>
+    <p class="note" id="ag07-catalog-note" aria-live="polite">서킷 정보를 불러오는 중입니다.</p>
+    <section id="ag07-course-grid" role="radiogroup" aria-label="서킷 선택" aria-busy="true"></section>
     <noscript><p>브라우저에서 JavaScript를 켜면 서킷을 선택할 수 있습니다.</p></noscript>
   </main>
+  <footer>
+    <nav aria-label="다른 화면"><a data-app-only hidden href="./app.html">← 앱 홈</a><a href="./season.html">챔피언십 메인 메뉴</a><a href="./?race=1">하버 링 2D 경기</a></nav>
+    <output id="ag07-chosen"></output>
+    <a id="ag07-go" aria-describedby="ag07-chosen" hidden>레이스 출발</a>
+  </footer>
 </body>
 </html>

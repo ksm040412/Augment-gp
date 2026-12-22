@@ -1,5 +1,20 @@
 # 진행 기록
 
+### 2026-12-22 · 서킷 트레이닝 화면 전면 개편과 자유주행 — 독립 검수 후보
+
+- 이유: 사용자 요청. 기준 main `494a01c`, 브랜치 `claude/stoic-keller-j7u8uu`. 물리·AI·카드·서킷 3D 모델·조작·저장 형식 변경 없음.
+- 화면: `ag07.html`을 카드 선택 → 설정 확인 → 출발 순서로 바꿨다. 카드를 눌러도 경기가 시작되지 않는다. 서킷 그림은 받은 시안 한 장을 10장(326,756바이트)으로 나눴고 이름·길이·윤곽·증강 수·대수·랩 수는 게임 자료에서 읽는다. 경기에서 돌아오면 고른 서킷·난이도·AI 유무가 남는다.
+- 자유주행: `?view=3d&free=1&track=<ID>`. 차 1대, 첫 가속에 출발, 끝없는 랩, 이번 주행 최고 랩. AI·증강·출발 신호·순위 없음. 시즌·커리어·업적·경험치에 기록하지 않고 최고 랩은 나가면 사라진다(**제안**). `?view=3d&drive=1`은 기존 검사가 이전 화면으로 고정해 두어 새 주소를 썼다.
+- 함께 고친 것: 다른 차가 없을 때 후방 화면이 비어 보이던 문제.
+- 이미지: [개편 전후와 자유주행](docs/evidence/circuit-training/) (Chromium 캡처).
+- 전체 Node 1125/1131. 실패 6건은 main과 같은 [기존 구조 단언](docs/STATIC-ASSERTIONS-6.md)이고 신규 실패 없음.
+- 신규 Chromium 통과: `circuit-training`(6개 화면 크기 넘침·겹침·잘림, 10장 선택, 시점 2 × AI 2 × 난이도 3 × 방식 2 주소, 키보드, 터치 취소, 회전, 실제 출발·복귀), `free-drive`(10코스 진입, 실제 한 바퀴, 터치·복구·정지·회전, 저장값 불변, 주소 구분).
+- 회귀 통과: `app-offline` 3부분(오프라인 서킷 그림·자유주행 추가), `app-update`, `ag07-legendary-release`, `academy-ui`, `championship-browser`, `drive3d` 33/33, `drive3d-lost` 71/71, `hud3d-3c` 171/171, `cockpit3d` 138/138, `mobile3d` 123/123.
+- main에서도 같은 자리에서 실패(기대값·코드 주입 도우미가 오래됨. 기준은 고치지 않음): `ag07-official`, `ag07-preferences`, `ag07-release-picker`, `evolution-release-routes`, `ag07-full-race-matrix`, `race` 51/52, `race3d`, `race3d-layout`, `race-minimap`, `race-rear-mirror`, `championship-design`, `nightly-p0-input`. 앞의 다섯은 새 선택 순서에 맞게 메뉴 조작만 바꿨다. 오래된 값만 맞춘 임시 사본에서 `ag07-release-picker`는 끝까지 통과했고 `ag07-official`은 8대 경기 10코스 진입까지 통과한 뒤 main과 같은 대체 화면 단언에서 멈췄다.
+- 미실행: 전체 브라우저 검사, 3D 10랩 완주(검사 도우미가 main에서도 동작 안 함), 8대 경기 후방 화면 픽셀 검사(같은 이유). 미검증: 실제 iPhone·iPad·Safari, 실제 FPS, 실제 Pages.
+- 게임 버전은 0.2.73 그대로다. PR #149가 0.2.74와 패치노트 규칙을 넣으므로 #149 병합 뒤 이 브랜치에 main을 합치고 버전·패치노트를 올린다.
+- 다음 작업: 독립 검수와 실기기 확인. 병합·배포 없음.
+
 ### 2026-12-22 · #148 독립 검수 P3 자동 검사 안정화
 
 - 헬멧 탭 진입·디자인 선택·장착·차량 탭 복귀 후 각 동작 이전보다 실제 렌더 완료 프레임 수가 증가하고 대기 렌더가 0이며 기대 모드/헬멧 상태가 일치할 때만 자원 수를 비교하도록 `tests/garage-driver.check.mjs`를 수정. 기존 textures/geometries/triangles/drawCalls 동일성·카메라·자원 정리·GLB 요청 단언은 모두 유지. 모델/게임 실행 코드 수정 없음.

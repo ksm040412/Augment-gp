@@ -1,50 +1,79 @@
-@font-face{
-  font-family:Race;
-  src:url("../trial-ui/assets/barlow-subset.ttf") format("truetype");
-  font-style:italic;font-weight:700;font-display:swap
-}
-:root{color-scheme:dark;--teal:#00ccca;--text:#edf8ff;--muted:#a3b5c5;--line:#2c4355}
+/* 서킷 트레이닝(단일 경기) 메뉴. 색은 AG07 공통(청록 #00ccca · 다크 네이비 · 카본) */
+@font-face{font-family:Race;src:url("../trial-ui/assets/barlow-subset.ttf") format("truetype");font-style:italic;font-weight:700;font-display:swap}
+:root{color-scheme:dark;--teal:#00ccca;--text:#f4fbff;--muted:#a9bac6;--line:#33454f;
+  --left:max(2.1vw,14px,env(safe-area-inset-left));--right:max(2.1vw,14px,env(safe-area-inset-right));--gap:14px}
 *{box-sizing:border-box}
-body{margin:0;background:
- radial-gradient(ellipse at 85% 0%,#125b6a42,transparent 50%),
- linear-gradient(155deg,#152438,#09101c 66%);
- font:15px system-ui,-apple-system,sans-serif;color:var(--text);min-height:100dvh}
-main{max-width:1240px;margin:auto;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
-.topline{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.12em;color:#e5fcff}
-.topline strong{font:italic 700 19px Race,system-ui;color:#effdff}
-.stripes{display:inline-flex;gap:2px;transform:skew(-27deg);height:12px}
-.stripes i{display:block;width:4px;background:var(--teal)}
-.stripes i:nth-child(2){opacity:.74}.stripes i:nth-child(3){opacity:.40}
-.edition{background:#183244;border:1px solid #385b6b;border-radius:4px;padding:4px 7px;letter-spacing:0;color:#bff7f1}
-h1{margin:10px 0 5px;font-size:clamp(28px,4.5vw,52px);line-height:1.14;letter-spacing:-.056em}
-.lead,.hint,.scope{margin:0 0 8px;line-height:1.6}
-.lead{color:#d2e8ef;font-weight:600}.hint,.scope{color:var(--muted);font-size:.88rem}
-.controls{display:flex;flex-wrap:wrap;gap:7px 14px;margin:12px 0 10px;align-items:flex-end}
-fieldset{display:flex;align-items:center;gap:4px;border:1px solid #2b4454;border-radius:7px;padding:3px;margin:0}
-legend{padding:0 3px;color:#bbd9e2;font-size:.77rem;font-weight:700}
-.controls label{position:relative;display:flex;cursor:pointer;min-height:44px}
-.controls input{opacity:0;position:absolute;width:100%;height:100%;margin:0}
-.controls span{display:grid;place-items:center;padding:0 12px;border:1px solid transparent;border-radius:5px;color:#bdd1dc;min-width:52px;font-size:.86rem}
-.controls input:checked+span{border-color:#2b7f80;color:#e1ffff;background:#144c56}
-.controls input:focus-visible+span,.course:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-#ag07-course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,217px),1fr));gap:9px;margin-top:9px}
-.course{display:grid;grid-template-columns:1fr 70px;align-items:center;gap:6px;min-height:110px;padding:10px;
-  border:1px solid #304c5e;border-left:3px solid var(--accent,#50dad1);border-radius:8px;text-decoration:none;
-  color:inherit;background:linear-gradient(130deg,#1b3143,#101e2d);transition:background .14s ease,border-color .14s ease}
-.course:is(:hover,:focus-visible){background:#203b4a;border-top-color:#6a9b9e}
-.course h2{margin:3px 0 0;font-size:1.04rem;letter-spacing:-.045em}
-.course .latin{font:italic 700 .92rem Race,system-ui;color:#dceef4}
-.course .badge{display:inline-block;font-size:.69rem;color:var(--accent);font-weight:800;white-space:nowrap}
-.course .meta{display:block;margin-top:4px;color:#b3c9d5;font-size:.72rem;line-height:1.35}
-.course .availability{display:block;margin-top:4px;color:#a5eee5;font-size:.72rem;font-weight:700}
-.course .arrow{color:var(--accent);text-align:right;font-size:.9rem;margin-top:1px}
-.course svg{display:block;width:100%;height:auto}
-.course svg .halo{fill:none;stroke:#80a7bc23;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
-.course svg .track{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:700px){
-  main{padding-top:max(12px,env(safe-area-inset-top))}
-  #ag07-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  .course{grid-template-columns:1fr 56px;min-height:99px;padding:8px}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:var(--text);font:14px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;
+  background:radial-gradient(ellipse at 88% -10%,#0d5a6338,transparent 55%),repeating-linear-gradient(135deg,#ffffff06 0 2px,transparent 2px 6px),#0a1119}
+p,h1{margin:0}small{font-weight:500}
+.top,footer{display:flex;align-items:center;gap:14px;padding-left:var(--left);padding-right:var(--right);background:#101922f5}
+.top{min-height:54px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
+.top strong{font:italic 700 22px/1 Race,system-ui}.top em{color:var(--teal)}
+.section{padding-left:14px;border-left:1px solid #485a66;font-size:12px;font-weight:700;line-height:1.3}
+.section small{display:block;font-size:10px;color:var(--muted)}
+.edition{margin-left:auto;padding:5px 14px;border:1px solid #43535f;border-radius:20px;background:#1c2731;color:#c5d3dc;font-size:11px;white-space:nowrap}.edition b{color:var(--teal)}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:1600px;margin:auto;padding:14px var(--right) 16px var(--left)}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.045em}h1 span{font-size:14px;font-weight:500;letter-spacing:0;color:var(--muted)}
+.title p{margin:5px 0 13px;color:#bccad4}
+.controls{display:flex;flex-wrap:wrap;gap:8px 0;padding:8px 14px;border:1px solid var(--line);border-radius:3px 12px 3px 12px;background:linear-gradient(115deg,#121c26,#182630)}
+fieldset{display:flex;align-items:center;gap:6px;min-width:0;margin:0;padding:0 16px;border:0;border-left:1px solid #394a56;transition:opacity .15s}
+fieldset:first-child{padding-left:0;border-left:0}fieldset:disabled{opacity:.42}
+legend{float:left;padding:0;margin-right:6px;font-size:13px;font-weight:700;white-space:nowrap}legend small{display:block;font-size:9px;color:var(--muted)}
+.controls label{position:relative;display:flex}
+.controls input,.course input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:manipulation}
+.course input{z-index:3}
+.controls span{display:grid;place-items:center;min-width:56px;min-height:44px;padding:0 13px;border:1px solid #3a4c58;border-radius:6px;background:#111b24;color:#cbd8e0;font-size:13px;font-weight:600;white-space:nowrap}
+.controls input:checked+span{border-color:var(--teal);background:#0f3540;color:#fff;box-shadow:inset 0 0 10px #00cccb2b}
+fieldset:disabled :is(input,span){cursor:default}
+.controls input:focus-visible+span,.course:has(:focus-visible),footer a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.note{margin:10px 0 14px;padding:7px 12px;border-left:3px solid var(--teal);background:#0f222b;color:#bfd0d9;font-size:12px}
+#ag07-course-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)}
+#ag07-course-grid[aria-busy=true]{min-height:300px}
+.course{--tone:#23dcd4;position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #3b4c59;border-radius:3px 12px 3px 12px;background:linear-gradient(120deg,#16232d,#0f1922);transition:border-color .14s}
+.course[data-level="2"]{--tone:#4be089}.course[data-level="3"]{--tone:#ffd93f}.course[data-level="4"]{--tone:#ffa63c}.course[data-level="5"]{--tone:#ff6f7a}
+.pic{position:relative;display:block;aspect-ratio:2.2;overflow:hidden;background:#1a2a35}
+.pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.pic::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#08141fc7)}
+.badge{position:absolute;z-index:1;left:8px;top:8px;padding:3px 7px;border:1px solid;border-radius:4px;background:#07131eeb;color:var(--tone);font-size:12px;font-weight:700;line-height:1.3}
+.course svg{position:absolute;z-index:1;right:7px;bottom:5px;width:36%;height:auto;fill:none;stroke-linejoin:round}
+.course .halo{stroke:#07131ed9;stroke-width:8}.course .track{stroke:#eaf4f8;stroke-width:3}
+.name{padding:7px 11px 0;font-size:17px;font-weight:700;line-height:1.25;letter-spacing:-.03em}
+.meta{display:flex;flex-wrap:wrap;padding:2px 11px 9px;color:#bccad3;font-size:12px}
+.tag{flex:0 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.length:not(:empty)+span::before{content:"·";margin:0 5px;color:#738792}
+.availability{color:#7ee3dd}
+@media(hover:hover){.course:hover{border-color:#7da2a9}footer a:hover{filter:brightness(1.15)}}
+.course:has(:checked){border-color:var(--teal);background:linear-gradient(120deg,#0f3d48,#10232d);box-shadow:0 0 0 1px var(--teal),0 0 18px #00ccca4d}
+.course:has(:checked) .track{stroke:var(--teal)}
+.course:has(:checked) .pic::before{content:"✓";position:absolute;z-index:2;right:8px;top:8px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--teal);color:#04181c;font-weight:900}
+footer{position:sticky;bottom:0;z-index:3;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+footer nav{display:flex;gap:8px}
+footer a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid #3a4c58;border-radius:6px;background:#1a2630;color:#dce8ee;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+#ag07-chosen{margin-left:auto;color:#bfced7;font-size:13px;text-align:right}#ag07-chosen b{color:#fff}#ag07-chosen b::before{content:"✓ ";color:var(--teal)}#ag07-chosen span::before{content:"/";margin:0 7px;color:#647984}
+#ag07-go{min-width:150px;border:0;border-radius:3px;background:linear-gradient(100deg,#00ccca,#35e6df);color:#02191c;font-size:15px;font-weight:800;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+#ag07-go::after{content:"▶";margin-left:12px;font-size:12px}
+#ag07-go:focus-visible{outline:0;box-shadow:inset 0 0 0 3px #02191c}
+@media(min-width:1001px) and (min-height:800px){.pic{aspect-ratio:1.75}}
+@media(min-width:1001px) and (max-height:750px){main{padding-block:8px 10px}.title{display:flex;align-items:baseline;gap:18px;margin-bottom:9px}.title p{margin:0}.note{margin:8px 0 10px}:root{--gap:12px}}
+/* 태블릿 */
+@media(max-width:1240px){fieldset{padding:0 10px}.controls{padding-inline:10px}.controls span{padding:0 9px;min-width:48px}legend{margin-right:2px;font-size:12px}
+  .name{padding-inline:9px}.meta{padding-inline:9px}}
+@media(max-width:1000px){:root{--gap:10px}.controls{display:grid;grid-template-columns:1fr 1fr}fieldset{padding:0;border:0}legend{width:86px}}
+/* 휴대폰 가로: 5열 유지, 특징은 줄이고 고른 서킷은 아래 줄에 크게 */
+@media(orientation:landscape) and (max-height:540px){
+  :root{--gap:8px}.top{min-height:36px}.top img{width:30px;height:20px}.top strong{font-size:18px}.section small,.edition,.title p,h1 span{display:none}
+  main{justify-content:flex-start;padding-block:0 8px}.title{position:absolute;top:env(safe-area-inset-top);right:var(--right);line-height:36px}h1{font-size:16px;line-height:36px}
+  .controls{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:7px;padding:5px 8px}fieldset{gap:4px}legend{width:auto;font-size:11px}legend small{display:none}.controls span{min-width:44px;min-height:40px;padding:0 8px;font-size:12px}
+  #ag07-course-grid{margin-top:8px}.note{order:3;margin:10px 0 0}
+  .badge{left:4px;top:4px;padding:1px 5px;font-size:11px}.course:has(:checked) .pic::before{right:4px;top:4px;width:20px;height:20px;font-size:12px}
+  .name{padding:4px 7px 0;font-size:14px}.meta{padding:0 7px 6px;font-size:11px}.tag{display:none}
+  footer{padding-top:5px;padding-bottom:max(5px,env(safe-area-inset-bottom));gap:8px}footer nav{gap:6px}footer a{min-height:40px;padding:0 10px;font-size:11px}#ag07-go{min-width:128px;font-size:14px}
 }
-@media(max-width:360px){#ag07-course-grid{grid-template-columns:1fr}}
+/* 휴대폰 세로 */
+@media(max-width:620px) and (orientation:portrait){
+  .edition{display:none}h1{font-size:25px}h1 span{display:block}.controls{grid-template-columns:1fr}.controls label{flex:1}.controls span{width:100%;padding:0 4px}
+  #ag07-course-grid{grid-template-columns:1fr 1fr}.name{font-size:15px}.meta{font-size:11.5px}
+  footer{display:grid;grid-template-columns:1fr auto;gap:7px 10px}footer nav{grid-column:1/-1}footer nav a{flex:1;min-height:40px;padding:0 6px;font-size:11px}#ag07-chosen{margin:0;text-align:left}#ag07-chosen span{display:block;font-size:12px}#ag07-chosen span::before{content:none}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
