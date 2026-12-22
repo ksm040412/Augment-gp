@@ -5,6 +5,9 @@ import {stagedRig} from './helpers/academy-rig.mjs';
 import {damageOf} from '../js/sim/damage.js';
 import {readRepair} from '../js/sim/damage-recovery.js';
 import {SCRIPTS} from '../js/ui/academy-script.js';
+import {playLesson,playStage} from './helpers/academy-driver.mjs';
+import {GATES,GATE_HALF} from '../js/ui/academy-lesson-1.js';
+import {cornerAdvice} from '../js/ui/academy-lesson-3.js';
 
 const partsOf=r=>damageOf(r.drive.race,'car-0').parts;
 const carOf=r=>{const s=r.drive.session,c=s.car;return {x:c.x,y:c.y,heading:c.heading,vx:c.vx,vy:c.vy,steer:c.steer,yaw:c.yaw,s:s.s,lap:s.lap,tick:r.drive.race.tick,
@@ -37,6 +40,46 @@ test('모든 수업의 진행 표시와 안내 문구: 단계 번호, 두 줄 �
   }
 });
 
+// 실제 완주: 처음 하는 사람 흉내(0.6)부터 AI 기준 속도(1)까지
+for(const n of Object.keys(SCRIPTS).map(Number))test(n+'강: 입력만으로 모든 단계를 끝낸다 (느린·보통·빠른 운전)',()=>{
+  for(const k of [.6,.8,1]){
+    const {r,total}=playLesson(n,k),s=r.lesson.snapshot();
+    assert.equal(s.done,true,k+' '+JSON.stringify([s.stageNo,s.goal]));assert.ok(s.detail.length>=2);assert.ok(total>15);
+  }
+});
+test('조작 없이, 또는 자동 가속만으로는 어떤 수업의 첫 주행 단계도 통과하지 않는다',()=>{
+  for(const n of Object.keys(SCRIPTS).map(Number)){
+    const first=SCRIPTS[n].stages.findIndex(d=>!d.frozen&&!d.guard);
+    for(const input of [{},{throttle:1,autoAccel:true,manualThrottle:false}]){
+      if(input.throttle&&![1,4].includes(n))continue;
+      const {r}=playLesson(n,1,first);assert.equal(r.phase,first);r.begin();r.run(input,2400);
+      if(n===1&&input.throttle)continue;
+      assert.equal(r.phase,first,n+'강');assert.equal(r.lesson.snapshot().done,false);
+    }
+  }
+});
+
+// ── 1강
+const L1=(i,k=1)=>{const {r}=playLesson(1,k,i);assert.equal(r.phase,i);return r;};
+test('1강: 조향 버튼을 눌러도 차가 실제로 고깔 사이를 지나지 않으면 통과가 아니다',()=>{
+  const r=L1(1);r.begin();
+  r.run(i=>({throttle:0,steer:i%8<4?-.2:.2}),900);const s=r.lesson.snapshot();
+  assert.equal(s.failed,true);assert.match(s.goal,/놓쳤/);assert.equal(r.phase,1);
+  assert.ok(Math.abs(r.drive.session.lateral-GATES[0].l)>GATE_HALF);
+});
+test('1강: 감속은 구역 안의 실제 속도, 정지는 구역 안의 실제 정지만 인정한다',()=>{
+  const fast=L1(2);fast.begin();fast.run({throttle:1},900);assert.match(fast.lesson.snapshot().goal,/아직 빨라요/);
+  const early=L1(3);early.begin();early.run({brake:1},600);assert.equal(early.phase,3,'구역 앞에서 멈춘 것은 아직 통과가 아니다');assert.equal(early.lesson.snapshot().failed,false);
+  early.run(()=>early.drive.view().forward<6?{throttle:.6}:{},2000,()=>early.drive.session.s>565);early.run({brake:1},200);assert.equal(early.phase,4,'다시 움직여 구역 안에 멈추면 통과');
+  const over=L1(3);over.begin();over.run({throttle:1},600);assert.match(over.lesson.snapshot().goal,/지나쳤/);
+});
+test('1강: 단계마다 실패 → 그 단계만 깨끗하게 다시',()=>{
+  for(const i of [1,2,3,4]){
+    const r=L1(i);retryIsClean(r,carOf(r),()=>r.run({throttle:1,steer:i===1||i===4?1:0},2000));
+    playStage(r,1,1);assert.ok(r.phase===i+1,'다시 하면 통과: '+i);
+  }
+});
+
 // ── 2강
 const launch=(r,delay)=>{r.begin();r.run({},2000,()=>go(r));r.run({},delay);return next(r,{throttle:1},600);};
 test('2강: 세 번 출발하고 매번 반응 시간, 끝에 최고 기록을 남긴다',()=>{
@@ -61,6 +104,61 @@ test('2강: 무입력, 출발만 하고 놓기, 소등 전부터 누른 가속�
   const idle=stagedRig(2);idle.begin();idle.run({},3000);assert.equal(idle.phase,0);assert.equal(idle.lesson.snapshot().done,false);
   const tap=stagedRig(2);tap.begin();tap.run({},2000,()=>go(tap));tap.run({},10);tap.step({throttle:1});tap.run({},1200);assert.equal(tap.phase,0);
   const early=stagedRig(2);early.begin();early.run({throttle:1},3000);assert.equal(early.phase,0);assert.equal(early.lesson.snapshot().failed,true);
+});
+
+// ── 3강
+test('3강: 브레이크 없이, 또는 재가속 없이 지나가면 이유를 알려 주고 그 단계만 다시',()=>{
+  for(const i of [0,1,2]){
+    const {r}=playLesson(3,.8,i),first=carOf(r);
+    retryIsClean(r,first,()=>r.run({throttle:1},2000));
+    r.begin();r.run(()=>({...r.line(.45)(),brake:0}),3000);assert.equal(r.phase,i,'브레이크를 쓰지 않은 통과 없음');
+  }
+});
+test('3강: 진입·탈출 비교와 한 줄 조언은 실제 기록으로 정한다',()=>{
+  const a={entry:20,min:19,exit:48};
+  assert.match(cornerAdvice(a,{entry:34,min:20,exit:48}),/늦었/);assert.match(cornerAdvice(a,{entry:16,min:14,exit:40}),/너무 많이/);
+  assert.match(cornerAdvice(a,{entry:21,min:20,exit:24}),/탈출 가속/);assert.match(cornerAdvice(a,{entry:21,min:20,exit:50}),/빠르게/);
+  const s=playLesson(3,.8).r.lesson.snapshot();assert.match(s.detail[0],/진입 속도 · 처음 \d+ → 지금 \d+km\/h/);assert.equal(s.detail.length,3);
+});
+
+// ── 4강
+const L4=i=>{const {r}=playLesson(4,1,i);assert.equal(r.phase,i);return r;};
+const cars=r=>r.drive.race.cars.map(c=>({id:c.id,car:{...c.session.car},s:c.session.s,time:c.session.time}));
+test('4강: 시작을 누르기 전에는 여덟 대와 시간이 모두 멈추고, 그림도 실제 위치에 있다',()=>{
+  for(const i of [0,1,2,3]){
+    const r=L4(i),before=cars(r);
+    r.run({throttle:1,autoAccel:true,manualThrottle:false},600);r.run({},600);
+    assert.deepEqual(cars(r),before);assert.equal(r.drive.race.tick,0);
+    for(const q of r.drive.others()){const c=r.drive.race.byId[q.id].session.car;assert.deepEqual([q.cur.x,q.cur.y],[c.x,c.y]);}
+  }
+});
+test('4강: 추월은 시작 직후 1~2초에 끝나지 않고, 공식 기록과 직접 가속 0.5초가 모두 필요하다',()=>{
+  for(const i of [1,2]){
+    const r=L4(i);assert.ok(playStage(r,4,1)>4,'추월 연습 시간');assert.equal(r.phase,i+1);
+    for(const input of [()=>({}),n=>n<2?{throttle:1}:{},()=>({throttle:1,autoAccel:true,manualThrottle:false}),
+      n=>({...(n<20?{throttle:1}:{throttle:1,autoAccel:true,manualThrottle:false})})]){
+      const x=L4(i);x.begin();
+      x.run(n=>({...x.line(1,i===1?-4:4)(),brake:0,...input(n),throttle:input(n).throttle??0}),3000);
+      assert.equal(x.phase,i);assert.equal(x.lesson.snapshot().failed,true);
+    }
+  }
+});
+test('4강: 안전거리는 이어서 4초. 앞지르거나 너무 멀어지면 다시',()=>{
+  const r=L4(0);r.begin();r.run(()=>({...r.line(1,-5)(),throttle:1,brake:0}),2000);assert.match(r.lesson.snapshot().goal,/앞질렀/);
+  const far=L4(0);far.begin();far.run({brake:1},3000);assert.match(far.lesson.snapshot().goal,/멀어졌/);
+});
+test('4강: 양보는 실제 블루 플래그와 직접 조작 0.2초가 필요하다. 조향·제동은 강요하지 않는다',()=>{
+  for(const [name,input,ok] of [['무입력',()=>({}),false],['1틱',n=>n<1?{throttle:1}:{},false],['자동 가속',()=>({throttle:1,autoAccel:true,manualThrottle:false}),false],
+    ['가속 놓기',n=>n<15?{throttle:1}:{},true],['약한 가속',()=>({throttle:.2}),true],['깃발 보고 놓기',(n,r)=>r.drive.race.blueFlags.get('car-0')?{}:{throttle:.3},true]]){
+    const r=L4(3);r.begin();let seen=false;r.run(n=>{seen||=!!r.drive.race.blueFlags.get('car-0');return input(n,r);},2400);
+    assert.equal(r.lesson.snapshot().done,ok,name+JSON.stringify(r.lesson.snapshot().goal));assert.ok(seen||name==='자동 가속',name);
+    if(ok)assert.equal(r.drive.race.byId['car-0'].contact.count,0);
+  }
+});
+test('4강: 단계마다 실패 → 여덟 대 모두 그 단계 시작 상태로',()=>{
+  for(const i of [0,1,2,3]){
+    const r=L4(i),all=cars(r);retryIsClean(r,carOf(r),()=>r.run({throttle:1,steer:-1},3000));assert.deepEqual(cars(r),all);
+  }
 });
 
 // ── 7강

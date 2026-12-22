@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "e47dc8e1fd5d15b3";
-const BYTES = 23749756;
+const REVISION = "65ed4f67bfc1de80";
+const BYTES = 23755394;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -8,7 +8,7 @@ const FILES = [
 ["ag-512.png","sha256-QXP60k6/YlrtrBZ72Hmqhm6KMfULP0MvRozEedvYkmg="],
 ["ag-safe.png","sha256-JnWAw5kQCDYDXHO/y55wQK9HDEBLHnf/tHiO2pmFn+s="],
 ["ag07.html","sha256-sGZyBWBcEWIIv/iIWwNoaFAzm5fnqdzuGfIRtYuBgCA="],
-["app.html","sha256-WcXvuoc7Eq95j84wAUAXoof/kNt81T7gzvvz8TOp9hE="],
+["app.html","sha256-D92xghJNKZqW83uIMFRhWrw20zWf9hVWNLFsLnC5WPI="],
 ["app.webmanifest","sha256-HyzR5mvM3dGmzD0Z9hmLszce3miViOXGnsWcFLoU4Dw="],
 ["art/ag03/car-colors.json","sha256-y+bXEyuzssVwQcQqxGq0IeSvLSiWKJrFuMtOL6kqFJM="],
 ["art/ag03/car-positions.bin","sha256-qJC6UWaILtGOMahOGU9v3wgvNqU3/RTVwDoZTfmDTGQ="],
@@ -291,6 +291,7 @@ const FILES = [
 ["js/ui/academy-lesson-1.js","sha256-8VcEj5PiJXiap1z5xYcHravN6AFWPr2AgV/xrJAptm8="],
 ["js/ui/academy-lesson-2.js","sha256-dRfW0VzKSMC2AFRFrq1XCcXE1lFZ9y/ch9OGGewDqRk="],
 ["js/ui/academy-lesson-3.js","sha256-mN3jJT9ryToiQMQzZ8jZzdLfJWSEGdMdHiWq+oluYTA="],
+["js/ui/academy-lesson-4.js","sha256-j2BimWr5zXIJiWCFIl3hbMi0HjwcXVRZqakRX0nrlaE="],
 ["js/ui/academy-lesson-7.js","sha256-yICLzaFiA0zhh/RQiKq1vMS1wnk1kTAoiI6daI0KBfc="],
 ["js/ui/academy-lessons.js","sha256-pZVwB2KwwTBIp0bFLzpwyYggwIYVMwRAGr6LsB9Yv7s="],
 ["js/ui/academy-rig.js","sha256-YvjduA6CSPA/c8GFM+3DeXRPKnX+DYz3tIYUayeFYbk="],
