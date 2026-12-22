@@ -63,11 +63,27 @@ try {
    return GARAGE_HELMETS.map(h=>h.id);
  });
  await load();await preset('driver');const stableCamera=(await snap()).camera,initialRequests=glbRequests;
+ // The showroom renders on demand. A mode/helmet change updates logical state
+ // immediately, but Three.js uploads textures and updates resource counts in draw().
+ // Require a new completed, idle frame for each action, not just a DOM update.
+ const rendered=async(action,expected)=>{
+   const before=await p.evaluate(()=>window.garageMetrics().frames);
+   await action();
+   await p.waitForFunction(({before,expected})=>{
+     const m=window.garageMetrics?.();
+     return m&&m.frames>before&&m.resources.loops===0&&
+       Object.entries(expected).every(([key,value])=>m[key]===value);
+   },{before,expected});
+   return p.evaluate(()=>window.garageMetrics());
+ };
  for(const id of [...ids,ids[0]]){
-   await click('#garage-helmet-tab');await click('[data-helmet-id="'+id+'"]');
-   if(await p.locator('#garage-equip').isEnabled())await click('#garage-equip');
+   await rendered(()=>click('#garage-helmet-tab'),{mode:'helmet'});
+   await rendered(()=>click('[data-helmet-id="'+id+'"]'),{mode:'helmet',helmet:id});
+   if(await p.locator('#garage-equip').isEnabled())
+     await rendered(()=>click('#garage-equip'),{mode:'helmet',helmet:id,seatedHelmet:id});
    await p.waitForFunction(id=>document.querySelector('#garage').dataset.equippedHelmet===id,id);
-   await click('#garage-car-tab');const m=await snap();assert.equal(m.seatedHelmet,id);assert.deepEqual(m.camera,stableCamera);
+   const m=await rendered(()=>click('#garage-car-tab'),{mode:'car',seatedHelmet:id});
+   assert.equal(m.seatedHelmet,id);assert.deepEqual(m.camera,stableCamera);
    if(report.helmets.length){const prev=report.helmets[0];for(const k of ['textures','geometries','triangles','drawCalls'])assert.equal(m[k],prev[k],'resource drift: '+k);}
    assert.equal(m.resources.scenes,1);assert.equal(m.resources.loops,0);report.helmets.push({id,...fields(m)});
    if(out)await canv.screenshot({path:join(out,'fitted-'+id+'.png'),style:'.scene-frame > :not(canvas){visibility:hidden!important}'});
