@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
+import { waitUntil } from './helpers/wait-until.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const s=await startServer(),url='http://127.0.0.1:'+s.address().port+BASE;
 const opts={executablePath:process.env.AGP_CHROMIUM||undefined,
@@ -39,7 +40,7 @@ try{
       const r=await equipGarageLivery(livery,{expectedRaw:readGarage().raw});if(!r.ok)throw Error('livery equip '+r.error);
       const h=await equipGarageHelmet(helmet,{expectedRaw:readGarage().raw});if(!h.ok)throw Error('helmet equip '+h.error);
     },{base:url,livery,helmet});
-    await page.waitForFunction(async({livery,helmet})=>{
+    await waitUntil(page, async({livery,helmet})=>{
       const m=(await import('./js/render/3d/ag08-home-scene.js')).readAG08HomeSceneMetrics(document.querySelector('#ag08-showroom'));
       return m?.status==='ready'&&m.liveryId===livery&&m.helmetId===helmet&&!m.scheduled;
     },{livery,helmet});

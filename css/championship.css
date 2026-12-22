@@ -129,3 +129,26 @@ body[data-view="home"] main{padding-top:clamp(20px,2.6vw,41px)}
  .mast-inner{min-height:46px}.paddock-grid{row-gap:6px}
  .action-deck{margin-top:8px}.deck-action.menu-link{min-height:70px;padding-block:6px}
 }
+
+/* 첫 화면 안에 메뉴 버튼이 들어오게 한다. 차고 그림(.garage-stage)은 왼쪽 글 묶음 높이만큼 늘어나므로,
+   화면 높이가 모자랄 때는 왼쪽의 커리어 상자를 한 줄로 낮춰 차고와 버튼을 함께 끌어올린다. */
+@media(min-width:556px) and (max-height:900px) and (min-aspect-ratio:3/2){
+ .paddock-career{margin-top:6px}
+ .paddock-career .career-inline{display:grid;grid-template-columns:minmax(0,max-content) auto minmax(90px,1fr) auto;grid-template-areas:"name title meta link" "name title track link";column-gap:12px;align-items:center;padding:1px 6px 1px 10px}
+ .paddock-career .career-inline-head{display:contents}
+ .paddock-career .career-inline-name{grid-area:name;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .paddock-career .career-inline-link{grid-area:link;min-width:56px;white-space:nowrap}
+ .paddock-career .career-awards-title{grid-area:title}
+ .paddock-career .career-xp-track{grid-area:track;align-self:start}
+ .paddock-career .career-inline-meta{grid-area:meta;align-self:end;margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* 넓고 아주 낮은 화면: 커리어 상자를 제목 오른쪽 빈자리에 둔다. */
+@media(min-width:930px) and (max-height:500px) and (orientation:landscape){
+ .paddock-copy{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px}
+ .paddock-copy>:not(.paddock-career){grid-column:1}.paddock-copy>.season-lead{grid-column:1/-1}
+ .paddock-copy>.paddock-career{grid-area:1/2/4/3;align-self:center;margin:0}
+ .paddock-career .career-inline{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "meta link" "track link";padding-block:4px 0}
+ .paddock-career .career-awards-title{display:none}.paddock-career .career-inline-name{font-size:.92rem}.paddock-career .career-inline-meta{font-size:.74rem}
+}
+@media(max-width:735px) and (max-height:450px) and (orientation:landscape){.paddock-career .career-awards-title{display:none}.paddock-career .career-inline{grid-template-columns:minmax(0,max-content) minmax(90px,1fr) auto;grid-template-areas:"name meta link" "name track link";column-gap:9px}
+ .paddock-career .career-inline-name{font-size:.86rem}.paddock-career .career-inline-meta{font-size:.72rem}}

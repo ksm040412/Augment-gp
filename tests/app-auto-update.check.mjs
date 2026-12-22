@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { browserArgs, deployedVersion, makeVersion, openSite, status } from './helpers/app-site.mjs';
+import { waitUntil } from './helpers/wait-until.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const only = process.env.AGP_ONLY, shots = process.env.AGP_APP_CAPTURES; if (shots) mkdirSync(shots, { recursive: true });
 const next = (v, n) => ({ 'js/version.js': (s) => s.replace(/VERSION = '[\d.]+'/, `VERSION = '${v}'`), 'season.html': (s) => s.replace('</body>', `<i data-v="${n}"></i></body>`),
@@ -25,7 +26,7 @@ async function confirmSeen(p, version) {
 // A failed download message can arrive before the installing worker reaches 'redundant'.
 // Click retry only when the worker is gone AND the user-facing action has actually settled.
 async function settledDownload(p, allowReady = false) {
-  await p.waitForFunction(async (ready) => {
+  await waitUntil(p, async (ready) => {
     const reg = await navigator.serviceWorker.getRegistration(), button = document.querySelector('#save');
     const state = document.querySelector('#status').textContent, label = button.innerText;
     return reg?.active && !reg.installing && !reg.waiting && !button.disabled &&
@@ -190,7 +191,7 @@ async function killed() {
     // Keep the original cold restart scenario above. Close without acknowledgement, then
     // exercise an unfavourable handoff on a second real launch of the same app/profile.
     await c.close(); p = await start(true); await status(p, /오프라인 준비 완료/);
-    await p.waitForFunction(async () => (await import('./js/version.js')).VERSION === '0.2.78' && window.__attemptedAdmission);
+    await waitUntil(p, async () => (await import('./js/version.js')).VERSION === '0.2.78' && window.__attemptedAdmission);
     assert.equal(await seen(p), '0.2.76'); assert.equal(await popup(p).count(), 0);
     assert.deepEqual(await p.evaluate(() => caches.keys()), ['agp-pwa:' + site.url + ':' + v78.revision]);
     await holder.close(); // automatic handoff, no click/reload or direct call to showUpdateNotes
@@ -225,7 +226,7 @@ async function multipleHomes() {
     await status(b, /새 버전이 준비/);
     await a.click('#save'); // manual apply, both tab windows kept open through controller activation
     for (const p of [a, b]) {
-      await p.waitForFunction(async () => (await import('./js/version.js')).VERSION === '0.2.77' && window.__noteAttempts > 0);
+      await waitUntil(p, async () => (await import('./js/version.js')).VERSION === '0.2.77' && window.__noteAttempts > 0);
       await status(p, /오프라인 준비 완료/);
     }
     await Promise.any([a, b].map((p) => popup(p).waitFor()));

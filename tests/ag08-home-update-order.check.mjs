@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { makeVersion, openSite, browserArgs, status } from './helpers/app-site.mjs';
+import { waitUntil } from './helpers/wait-until.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const older=makeVersion(),newer=makeVersion({'js/version.js':s=>s+'\n// update ordering test\n'});
 const site=await openSite(older), browser=await chromium.launch({...browserArgs,args:[...browserArgs.args,'--disable-webgl']});
@@ -25,7 +26,7 @@ try {
   await b.goto(site.url+'app.html');await status(b,/오프라인 준비 완료/);
   await a.click('#save');await a.waitForSelector('#storage[open]');site.version=newer;await a.click('#check');
   await status(a,/새 버전이 준비/);
-  await b.waitForFunction(async()=>window.__lateProgress && (await navigator.serviceWorker.getRegistration())?.waiting?.state==='installed');
+  await waitUntil(b, async()=>window.__lateProgress && (await navigator.serviceWorker.getRegistration())?.waiting?.state==='installed');
   const evidence=await b.evaluate(async()=>{
     const {source,data,deliver}=window.__lateProgress, reg=await navigator.serviceWorker.getRegistration();
     const values=()=>({status:document.querySelector('#status').textContent,label:document.querySelector('#save span').textContent,barHidden:document.querySelector('#progress').hidden});

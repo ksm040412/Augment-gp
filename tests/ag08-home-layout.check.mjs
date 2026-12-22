@@ -7,6 +7,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT} from '../tools/app-files.mjs';
 import {openSite,browserArgs} from './helpers/app-site.mjs';
+import { waitUntil } from './helpers/wait-until.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const out=process.env.AGP_AG08_SHOTS,site=await openSite({root:ROOT}),browser=await chromium.launch(browserArgs);
 const rows=[];
@@ -119,7 +120,7 @@ try{
     assert.equal(await p.locator('#intro').isVisible(),false);
     for(const [w,h] of sizes){
       await p.setViewportSize({width:w,height:h});
-      await p.waitForFunction(async()=>{
+      await waitUntil(p, async()=>{
         const box=document.querySelector('#ag08-showroom');
         const m=(await import('./js/render/3d/ag08-home-scene.js')).readAG08HomeSceneMetrics(box);
         return window.__ag08Rendered&&box.dataset.sceneStatus==='ready'&&m?.width===box.clientWidth&&m?.height===box.clientHeight&&!m?.scheduled;

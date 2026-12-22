@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "95f97fee8e30faf3";
-const BYTES = 23830392;
+const REVISION = "b0ae6639d4e5a6cb";
+const BYTES = 23833365;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -166,11 +166,11 @@ const FILES = [
 ["css/ag07-selector.css","sha256-rk9GdSkQ3I5MLfKMtNVZhKcVKjpnm0qEBLqXQYmCxhA="],
 ["css/ag08.css","sha256-87lnpOu8EYwUL1vdmLal5MRAhM3UBn+HLh4gyk96BXc="],
 ["css/app-home.css","sha256-zJUyJZe86+K34xy3BDgjWNSBslIZZfB6iCyfzuOXVd4="],
-["css/championship.css","sha256-6P99AITH82OAJMok41R2s3pvL96+rbRELctQLoSGRsc="],
+["css/championship.css","sha256-ZDgPQdkDrWoAB6KUmKmmjZkXS4GVulYNjKfgpt5MZs8="],
 ["css/main.css","sha256-0BbOzxjrSP1BRNMeWzVb+B4cgeK2t4tXMqJdekw9LBg="],
 ["css/patch-notes.css","sha256-k3plyWFz3rvA72oslj5Eh8pmKpnrD5hVVQPTwD22IwI="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
-["data/patch-notes.json","sha256-ym6LAxNS0MBBDQy63LJj8Th31NviUwwp8Auc/YiE/Vs="],
+["data/patch-notes.json","sha256-7420bSl8cwWO6sMB6bFFy7poU1De51eUu0phsahr2d8="],
 ["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
 ["garage.html","sha256-uEFBjtFRwqjItS1Pr3ax7rLperh79yYgxdzqlJM+FI4="],
 ["index.html","sha256-hny5cWev1ZI0onXZuom1KJzwU20i+Pj+4vNOfFkr67E="],
