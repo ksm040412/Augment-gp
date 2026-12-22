@@ -437,7 +437,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running')) ||
       !!(ag06Ui&&(paused||portrait||document.hidden||ag06MenuOpen()));
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
-    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
+    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel&&ACADEMY!==4);
     // Draw pressed pads during preparation but never seed the short-tap latch
     // or feed controls to a paused vehicle. GO publishes this live held set.
     if (blocked || input.brake || autoAccel || keys.pressed().has('throttle')) {
@@ -605,6 +605,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function setAG06Setting(key,value,event){
     if(!ag06Ui||!paused||!ag06MenuOpen()||inputBlocked()||selectionHeld())return false;
+    if(ACADEMY===4&&key==='autoAccel')return false;
     if(ag07Presentation&&key==='ag07Sound')return setAG07Sound(value,event);
     if(ag07Presentation&&key==='ag07SoundTest')return setAG07Sound(true,event,true);
     if(ag07Presentation&&key==='ag07Volume'&&Object.hasOwn(ag07Presentation.AG07_VOLUME,value)){
@@ -919,7 +920,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
     // 복구·자동 가속도 정지 버튼과 같은 방식 (가속을 누른 채 다른 손가락으로 눌러도 동작, v0.2.48 독립 검토 P2-1)
     bindTapButton(recoverBtn, requestRecover);
-    bindTapButton(autoBtn, () => {
+    if(ACADEMY!==4)bindTapButton(autoBtn, () => {
       if(inputBlocked()||selectionHeld())return;
       autoAccel = !autoAccel;
       if(ag06Ui)ag06State={...ag06State,autoAccel};
@@ -1373,6 +1374,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
+    if(ACADEMY===4){
+      // Keep the common pause menu and preferences intact; only this drill's
+      // auto switch is unavailable. No stored setting is changed.
+      const automatic=ag06Ui.menu.node.querySelector('[data-ag06-setting="autoAccel"]');
+      if(automatic){
+        automatic.disabled=true;
+        automatic.title='4강에서는 수동 가속으로 훈련합니다.';
+        const label=ag06Ui.menu.node.querySelector('#ag06-setting-autoAccel .ag06-menu-symbol + span');
+        if(label)label.textContent='자동 가속 (4강 사용 불가)';
+      }
+    }
     if(ag07Presentation){
       ag07Hud=ag07Presentation.mountAG07Hud(root,document.getElementById('view3d-drive'),
         {practice:ag07Practice,catalogSize:ag07CatalogSize,onAudio:event=>{

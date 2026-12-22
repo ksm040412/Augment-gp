@@ -94,7 +94,10 @@ export function mountAcademyCoach(root,{lesson}) {
       if(previousPhase!==state.phase){previousPhase=state.phase;since=state.tick??0;box.removeAttribute('data-idle');}
       if(state.tick-since>=60*12)box.dataset.idle='1';
       const step=drill.steps[state.phase]??drill.steps[0], total=state.stageCount??drill.steps.length;
-      set(cue,step[0]);set(cueEn,step[1]);set(action,step[2]);
+      if(n===4&&state.waitingForManual){
+        set(cue,'준비되면 [ACCEL]을 누르세요');set(cueEn,'Press and hold ACCEL when ready');
+        set(action,'수동 가속으로 시작하세요');
+      }else{set(cue,step[0]);set(cueEn,step[1]);set(action,step[2]);}
       const dist=state.targetDistanceM;
       if(Number.isFinite(dist)&&((n===1&&state.phase===3)||n===3)){
         const metres=Math.max(0,Math.ceil(dist)),area=n===1?'정지 구역':(['제동 구역','코너 정점','탈출 구간'][state.phase]??'목표 구간');

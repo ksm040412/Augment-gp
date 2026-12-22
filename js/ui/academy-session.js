@@ -29,6 +29,41 @@ const PLAYER='car-0', SLOW='car-1', LEADER='car-2';
 // 가속 1틱이나 무입력은 운전으로 보지 않는다. 조향·제동을 강요하지 않으므로 가속만 유지하거나 가속을 놓아도 된다.
 const PASS_DRIVE_TICKS=30, YIELD_DRIVE_TICKS=12;
 const SANDBOX_SEED=28; // actual common three-card offer, one-card reroll works in any slot
+// Lesson 04 alone starts with staged rolling poses, but the common engine must
+// not advance ANY car or timer until a real, held accelerator input is ready.
+// Reject generated gas even if a caller forgets to suppress the auto setting.
+function manualLesson4(drive){
+  let started=false,manualHeld=false;
+  const rawFrame=drive.frame.bind(drive),rawInput=drive.setInput.bind(drive);
+  const rawPoses=drive.poses.bind(drive),rawOthers=drive.others.bind(drive);
+  const rawTap=drive.queueThrottleTap.bind(drive),rawRecover=drive.requestRecover.bind(drive);
+  const pose=c=>({x:c.x,y:c.y,heading:c.heading});
+  // The rolling scenario positions the cars after createRaceLoop initializes
+  // its interpolation cache. Render those actual physical positions at tick 0,
+  // without taking a gratuitous physics tick just to refresh the cache.
+  const initial=(q,car)=>({...q,prev:pose(car),cur:pose(car),prevSteer:car.steer,curSteer:car.steer});
+  const own=initial(rawPoses(),drive.session.car);
+  const others=rawOthers().map(q=>initial(q,drive.race.byId[q.id].session.car));
+  Object.defineProperty(drive,'waitingForManual',{get:()=>!started});
+  drive.poses=()=>drive.race.tick===0?own:rawPoses();
+  drive.others=()=>drive.race.tick===0?others:rawOthers();
+  drive.setInput=(input={})=>{
+    const manual=(input.manualThrottle??(!input.autoAccel&&input.throttle>0))===true&&input.throttle>0;
+    manualHeld=manual&&!(input.brake>0);
+    rawInput({...input,throttle:manual?input.throttle:0,autoAccel:false,manualThrottle:manual});
+  };
+  // A released/cancelled tap before the first frame cannot launch the drill.
+  // Once started, the normal one-tick touch latch is still a manual input.
+  drive.queueThrottleTap=()=>started&&rawTap();
+  drive.requestRecover=()=>started&&rawRecover();
+  drive.frame=(now,active,stopAtFinish=false)=>{
+    if(!started&&active&&manualHeld){
+      started=true;drive.show(); // discard all waiting time, even a long frame gap
+    }
+    return rawFrame(now,active&&started,stopAtFinish);
+  };
+  return drive;
+}
 export function createAcademyDrive(track,base,lesson){
   if(!Number.isInteger(lesson)||lesson<1||lesson>8||track.name!=='하버 링')throw new Error('지원하지 않는 교육 세션');
   const picker=lesson===5||lesson===8, signals=lesson===2||lesson===8;
@@ -72,7 +107,7 @@ export function createAcademyDrive(track,base,lesson){
       race.synergyTrial.receipt({raceId:id,offerId:'academy:'+lap,carId:PLAYER,lap,cardId});
     }
   }
-  return drive;
+  return lesson===4?manualLesson4(drive):drive;
 }
 
 const STEPS={
@@ -84,7 +119,7 @@ const STEPS={
   3:[['헤어핀 전 직선에서 감속','약 740~900m의 제동 구간입니다. 먼저 속도를 줄이세요.','brake'],
     ['오른쪽으로 돌며 코너 정점 통과','노면 안쪽을 향해 부드럽게 조향하세요.','right'],
     ['조향을 풀며 출구에서 재가속','도로 안에서 속도가 다시 오르면 성공입니다.','throttle']],
-  4:[['느린 교습차를 접촉 없이 추월','시작하면 바로 가속해 상대 옆 공간으로 앞지르세요. 접촉하면 위험하고 차량이 손상될 수 있어요.','throttle'],
+  4:[['느린 교습차를 접촉 없이 추월','준비되면 직접 가속해 상대 옆 공간으로 앞지르세요. 이 수업에서는 자동 가속을 사용하지 않습니다.','throttle'],
     ['뒤에서 오는 랩 우위 차량에 양보','파란 깃발을 확인하세요. 직선에서 안전한 쪽을 유지하고 필요하면 가속을 놓으세요.','steer']],
   5:[['후보 한 장만 리롤','세 카드 중 한 장의 교체 버튼을 누르세요. 실버·골드·전설 등급이 있으며 정규 경기는 1·3·5·7랩에 선택합니다.','pick'],
     ['원하는 카드 선택 후 장착 확정','바뀐 후보를 확인하고 한 장을 장착하세요.','pick'],
@@ -108,7 +143,7 @@ export function createAcademySession(lesson,drive){
   const snapshot=()=>last;
   function update(){
     const once=race.tick!==lastTick;
-    if(!once&&last&&lesson!==5&&lesson!==8)return last;
+    if(!once&&last&&lesson!==5&&lesson!==8&&last.waitingForManual===!!drive.waitingForManual)return last;
     const f=drive.lastFrame??{}, speed=forwardSpeed(s.car);
     const clean=s.surface==='asphalt'&&me.contact.count===contactBase&&s.recoveries===recoveryBase&&s.wallContact!==0;
     const effect=()=>augmentFeedbackView(race,id)?.states.some(x=>x.active||x.passive);
@@ -199,7 +234,7 @@ export function createAcademySession(lesson,drive){
       progress=Math.max(0,Math.min(.99,progress));
     }
     return last={phase,goal:failed||goal,hint:extra?hint+' · '+extra:hint,control:done||failed?null:control,done,detail,tick:race.tick,failed:!!failed,
-      stageCount,progress:done?1:progress,target,targetDistanceM,targetInside};
+      stageCount,progress:done?1:progress,target,targetDistanceM,targetInside,waitingForManual:!!drive.waitingForManual};
   }
   return {update,snapshot,get stopped(){return phase>=STEPS[lesson].length||!!failed;}};
 }

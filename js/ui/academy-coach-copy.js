@@ -12,7 +12,7 @@ export const DRILLS=[
     ['부드럽게 오른쪽 정점을 통과하세요','Turn right through the apex','코너 안쪽 노면을 유지하세요'],
     ['조향을 풀며 출구에서 가속하세요','Unwind the steering and accelerate','도로 안에서 재가속하세요']]},
   {title:'추월과 경기 매너',en:'PASS & YIELD',steps:[
-    ['바로 가속해 느린 교습차를 추월하세요','Accelerate now; pass without contact','앞차 옆에 충분한 공간을 두세요'],
+    ['가속을 유지해 느린 교습차를 추월하세요','Keep accelerating; pass without contact','앞차 옆에 충분한 공간을 두세요'],
     ['블루 플래그 · 뒤 차량을 보내세요','Blue flag: hold a safe line','접촉 없이 직접 운전하며 양보하세요']]},
   {title:'증강 한 장 선택 및 발동',en:'CHOOSE & ACTIVATE',steps:[
     ['원하는 후보 한 장을 리롤하세요','Reroll one of the three cards','다른 두 후보는 그대로 유지됩니다'],

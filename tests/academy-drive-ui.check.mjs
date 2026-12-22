@@ -110,15 +110,16 @@ async function check(){
  const ontrack=await state();assert.equal(ontrack.academy.done,true,JSON.stringify({a:ontrack.academy,offer:ontrack.raceSelection,drive:ontrack.drive.input,speed:ontrack.drive.speed}));
  for(const n of [6,7]){await enter(n);await page.keyboard.down('ArrowUp');await run(900);await page.keyboard.up('ArrowUp');const s=await state();assert.ok(s.academy.done,JSON.stringify(s.academy));}
  await enter(2);await run((await state()).ag07.launch.goTick+10);await page.keyboard.down('ArrowUp');await run(18);await page.keyboard.up('ArrowUp');assert.equal((await state()).academy.done,true);
- // #145 독립 검수 P2: 무입력 120틱 + 가속 1틱은 수료가 아니라 재도전 안내로 끝난다.
- await enter(4);await run(118);await page.keyboard.down('ArrowUp');await run(1);await page.keyboard.up('ArrowUp');await run(400);
+ // #146: 30초 준비 시간은 물리 0틱, 실제 가속 1틱은 여전히 미수료.
+ await enter(4);await run(1800);assert.equal((await state()).drive.race.tick,0);
+ await page.keyboard.down('ArrowUp');await run(2);assert.equal((await state()).drive.race.tick,1);await page.keyboard.up('ArrowUp');await run(400);
  {const s=(await state()).academy;assert.equal(s.done,false);assert.equal(s.phase,0);assert.equal(s.failed,true);}
  assert.equal(await page.locator('#academy-coach').getAttribute('data-failed'),'true');
  await page.locator('#academy-coach').getByRole('link',{name:/다시|재시작/}).waitFor();
  if(evidence){await run(1,true);await page.screenshot({path:evidence+'/academy-lesson4-retry-844.jpg',type:'jpeg',quality:77});}
  assert.equal(await page.evaluate(()=>localStorage.getItem('agp:academy:v1:pass4')),null);
  // 정상 완료: 실제 키로 가속해 추월하고, 조향·제동 없이 가속만 놓아 보내 준다.
- await enter(4);await page.keyboard.down('ArrowUp');
+ await enter(4);await run(1800);assert.equal((await state()).drive.race.tick,0);await page.keyboard.down('ArrowUp');
  for(let i=0;i<40&&(await state()).academy.phase===0;i++)await run(5);
  assert.equal((await state()).academy.phase,1);await run(12);await page.keyboard.up('ArrowUp');
  for(let i=0;i<130&&(await state()).academy.done===false;i++){
