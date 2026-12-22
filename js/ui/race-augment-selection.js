@@ -286,7 +286,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!open||!ready||detailsOpen||selected===null||echo(e))return;
     ready=false;
     const x=confirm({offerId,cardId:view.offer.candidates[selected],...(view.actionToken?{actionToken:view.actionToken}:{})});
-    if(!x?.ok){ready=true;el('notice').textContent='장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
+    if(!x?.ok){ready=true;el('notice').textContent=x?.error==='academy-reroll-first'?'이 수업에서는 후보 한 장을 먼저 교체해 보세요.':'장착하지 못했어요. 선택은 바뀌지 않았습니다.';return;}
     memo(e);
     onTransition(e);
   });

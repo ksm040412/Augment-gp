@@ -14,6 +14,8 @@ import { careerView, careerRoundView } from '../sim/career.js?v=helmet4';
 import { readCareer } from './career-storage.js?v=helmet4';
 import { makeCareerStrip, makeCareerReward, makeCareerIdentity } from './career-reward-view.js?v=helmet4';
 
+import { academyInvite } from './academy-invite.js';
+
 const NS='http://www.w3.org/2000/svg';
 const main=document.querySelector('#championship'), feedback=document.querySelector('#feedback');
 const el=(tag,cls='',value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
@@ -137,9 +139,11 @@ function home(){
   garage.append(img,caption);
   const primary=group('paddock-grid',intro,garage), mobileAtlas=group('compact-atlas');
   const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','메인 메뉴');
-  const tools=actions(link('차고','./garage.html'),button('저장 코드',()=>{refresh();go('codes');}));
+  const tools=actions(link('드라이빙 아카데미','./academy.html'),link('차고','./garage.html'),button('저장 코드',()=>{refresh();go('codes');}));
   if(snapshot.recovery)tools.append(button('저장본 선택 및 복구',manageCopies));tools.classList.add('save-actions');
   if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));
+  const academy=academyInvite();
+  if(academy)main.append(academy);
   arrangeHome=()=>{
     const focused=main.contains(document.activeElement)?document.activeElement:null;
     primary.classList.toggle('compact-hero',shortLandscape.matches);
@@ -148,6 +152,7 @@ function home(){
     }else{
       primary.append(rail,sheet);mobileAtlas.remove();main.append(primary,deck,tools);
     }
+    if(academy?.isConnected)main.insertBefore(academy,tools);
     if(focused?.isConnected&&focused!==document.activeElement)focused.focus({preventScroll:true});
   };
   arrangeHome();
