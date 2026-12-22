@@ -27,8 +27,9 @@ const out=resolve(process.env.AGP_BG_OUT||'/tmp/ag07-background-phase1'),mode=pr
 const selection=process.argv.slice(2);assert.ok(selection.every(id=>ids.includes(id))&&['both','before','after','compare','fallback','cleanup','before-detail','after-detail','before-approach','after-approach'].includes(mode));
 const tested=selection.length?selection:ids;
 const freshJSON=path=>readFile(path,'utf8').then(JSON.parse);
-const phase2=process.env.AGP_AERO_PHASE2==='1';
-const frac=phase2?Array.from({length:24},(_,i)=>i/24):[0,1/6,2/6,3/6,4/6,5/6],cams=['cockpit','tcam'];
+const phase2=process.env.AGP_AERO_PHASE2==='1',control=process.env.AGP_AERO_CONTROL==='1';
+if(control)assert.ok(!tested.includes('aero-field'),'control courses must exclude Aero');
+const frac=control?[0]:phase2?Array.from({length:24},(_,i)=>i/24):[0,1/6,2/6,3/6,4/6,5/6],cams=control?['tcam']:['cockpit','tcam'];
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'Test interception anchor: '+a);return s.replace(a,b);};
 // Compare actual world-space triangle footprints (including instances and thin
 // walls) against every canonical track corridor segment, not just its anchor.
@@ -378,4 +379,14 @@ async function compareAero2(){
   await writeFile(join(out,'comparison-aero2.json'),JSON.stringify(report,null,2)+'\n');
   console.log('PASS Aero Phase 2:',JSON.stringify(report));
 }
-if(mode==='both'||mode==='compare')await (phase2?compareAero2():compare());
+async function compareControl(){
+  const proof=[];
+  for(const id of tested){const [a,b]=await Promise.all(['before','after'].map(d=>freshJSON(join(out,d,id+'.json'))));
+    assert.equal(a.length,1);assert.equal(b.length,1);
+    for(const k of ['png','calls','triangles','textures','geometries','camera','marks','phaseRoots'])assert.deepEqual(a[0][k],b[0][k],id+' '+k);
+    proof.push({id,png:a[0].png,calls:a[0].calls,triangles:a[0].triangles,textures:a[0].textures});
+  }
+  await writeFile(join(out,'other-courses.json'),JSON.stringify(proof,null,2)+'\n');
+  console.log('PASS other courses byte-identical:',proof.map(p=>p.id).join(', '));
+}
+if(mode==='both'||mode==='compare')await (control?compareControl():phase2?compareAero2():compare());

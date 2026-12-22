@@ -1,0 +1,248 @@
+{
+  "method": "실제 PNG 640x360 직접 판독. y0/y1은 보이는 실루엣의 보수적 세로 범위(근사). 후방 미러 영역, 가려진 모델, 투영만 된 모델 제외. 일반 탱크/건물처럼 공항 식별이 애매한 세 화면 제외.",
+  "thresholdPixels": 18,
+  "qualified": 21,
+  "total": 24,
+  "views": [
+    {
+      "index": 0,
+      "metres": 0.0,
+      "object": "기존 관제탑",
+      "xApprox": 430,
+      "visibleTop": 14,
+      "visibleBottom": 104,
+      "visibleHeightApprox": 90,
+      "qualified": true
+    },
+    {
+      "index": 1,
+      "metres": 112.46,
+      "object": "진입등 지지대",
+      "xApprox": 174,
+      "visibleTop": 67,
+      "visibleBottom": 109,
+      "visibleHeightApprox": 42,
+      "qualified": true
+    },
+    {
+      "index": 2,
+      "metres": 224.91,
+      "object": "대형 항공기",
+      "xApprox": 139,
+      "visibleTop": 66,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 42,
+      "qualified": true
+    },
+    {
+      "index": 3,
+      "metres": 337.37,
+      "object": "관제탑/레이더",
+      "xApprox": 154,
+      "visibleTop": 67,
+      "visibleBottom": 111,
+      "visibleHeightApprox": 44,
+      "qualified": true
+    },
+    {
+      "index": 4,
+      "metres": 449.82,
+      "object": "관제탑",
+      "xApprox": 324,
+      "visibleTop": 74,
+      "visibleBottom": 110,
+      "visibleHeightApprox": 36,
+      "qualified": true
+    },
+    {
+      "index": 5,
+      "metres": 562.28,
+      "object": "관제탑",
+      "xApprox": 202,
+      "visibleTop": 36,
+      "visibleBottom": 107,
+      "visibleHeightApprox": 71,
+      "qualified": true
+    },
+    {
+      "index": 6,
+      "metres": 674.74,
+      "object": "보수적 제외: 낮은 터미널과 멀리 있는 진입등",
+      "xApprox": null,
+      "visibleTop": null,
+      "visibleBottom": null,
+      "visibleHeightApprox": null,
+      "qualified": false
+    },
+    {
+      "index": 7,
+      "metres": 787.19,
+      "object": "터미널과 탑승교",
+      "xApprox": 426,
+      "visibleTop": 77,
+      "visibleBottom": 107,
+      "visibleHeightApprox": 30,
+      "qualified": true
+    },
+    {
+      "index": 8,
+      "metres": 899.65,
+      "object": "터미널",
+      "xApprox": 177,
+      "visibleTop": 37,
+      "visibleBottom": 109,
+      "visibleHeightApprox": 72,
+      "qualified": true
+    },
+    {
+      "index": 9,
+      "metres": 1012.1,
+      "object": "항공기",
+      "xApprox": 112,
+      "visibleTop": 65,
+      "visibleBottom": 111,
+      "visibleHeightApprox": 46,
+      "qualified": true
+    },
+    {
+      "index": 10,
+      "metres": 1124.56,
+      "object": "항공기와 기존 관제탑",
+      "xApprox": 431,
+      "visibleTop": 85,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 23,
+      "qualified": true
+    },
+    {
+      "index": 11,
+      "metres": 1237.01,
+      "object": "터미널",
+      "xApprox": 320,
+      "visibleTop": 83,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 25,
+      "qualified": true
+    },
+    {
+      "index": 12,
+      "metres": 1349.47,
+      "object": "터미널과 탑승교",
+      "xApprox": 550,
+      "visibleTop": 38,
+      "visibleBottom": 110,
+      "visibleHeightApprox": 72,
+      "qualified": true
+    },
+    {
+      "index": 13,
+      "metres": 1461.93,
+      "object": "보수적 제외: 원거리 격납고와 프레임 끝 항공기",
+      "xApprox": null,
+      "visibleTop": null,
+      "visibleBottom": null,
+      "visibleHeightApprox": null,
+      "qualified": false
+    },
+    {
+      "index": 14,
+      "metres": 1574.38,
+      "object": "열린 정비 격납고",
+      "xApprox": 278,
+      "visibleTop": 80,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 28,
+      "qualified": true
+    },
+    {
+      "index": 15,
+      "metres": 1686.84,
+      "object": "열린 정비 격납고",
+      "xApprox": 211,
+      "visibleTop": 50,
+      "visibleBottom": 110,
+      "visibleHeightApprox": 60,
+      "qualified": true
+    },
+    {
+      "index": 16,
+      "metres": 1799.29,
+      "object": "정비 격납고",
+      "xApprox": 284,
+      "visibleTop": 65,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 43,
+      "qualified": true
+    },
+    {
+      "index": 17,
+      "metres": 1911.75,
+      "object": "레이더탑",
+      "xApprox": 298,
+      "visibleTop": 62,
+      "visibleBottom": 107,
+      "visibleHeightApprox": 45,
+      "qualified": true
+    },
+    {
+      "index": 18,
+      "metres": 2024.21,
+      "object": "보수적 제외: 연료 탱크가 작고 격납고가 멀다",
+      "xApprox": null,
+      "visibleTop": null,
+      "visibleBottom": null,
+      "visibleHeightApprox": null,
+      "qualified": false
+    },
+    {
+      "index": 19,
+      "metres": 2136.66,
+      "object": "정비 격납고",
+      "xApprox": 407,
+      "visibleTop": 82,
+      "visibleBottom": 106,
+      "visibleHeightApprox": 24,
+      "qualified": true
+    },
+    {
+      "index": 20,
+      "metres": 2249.12,
+      "object": "정비 격납고",
+      "xApprox": 319,
+      "visibleTop": 63,
+      "visibleBottom": 108,
+      "visibleHeightApprox": 45,
+      "qualified": true
+    },
+    {
+      "index": 21,
+      "metres": 2361.57,
+      "object": "레이더탑",
+      "xApprox": 355,
+      "visibleTop": 69,
+      "visibleBottom": 107,
+      "visibleHeightApprox": 38,
+      "qualified": true
+    },
+    {
+      "index": 22,
+      "metres": 2474.03,
+      "object": "기존 관제탑",
+      "xApprox": 475,
+      "visibleTop": 68,
+      "visibleBottom": 105,
+      "visibleHeightApprox": 37,
+      "qualified": true
+    },
+    {
+      "index": 23,
+      "metres": 2586.48,
+      "object": "기존 관제탑",
+      "xApprox": 393,
+      "visibleTop": 57,
+      "visibleBottom": 109,
+      "visibleHeightApprox": 52,
+      "qualified": true
+    }
+  ]
+}
