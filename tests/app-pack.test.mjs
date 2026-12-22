@@ -37,7 +37,7 @@ test('[앱] 하위 경로·외부 주소·저장 키 규칙', () => {
   for (const p of own) {
     const s = read(p);
     assert.doesNotMatch(s, /https?:\/\/|(?:src|href)\s*=\s*["']\/|localStorage\.|\.clear\(|removeItem|indexedDB/, p);
-    for (const m of s.matchAll(/sessionStorage\.(?:getItem|setItem)\(([^,)]+)/g)) assert.match(m[1], /^'augment-gp\.app\.(home|intro)'$|^APP_HOME_KEY$/, p);
+    for (const m of s.matchAll(/sessionStorage\.(?:getItem|setItem)\(([^,)]+)/g)) assert.match(m[1], /^'augment-gp\.app\.(home|intro|launch)'$|^APP_HOME_KEY$/, p);
   }
   assert.match(read('js/ui/app-return.js'), /APP_HOME_KEY = 'augment-gp\.app\.home'/);
   assert.match(read('js/ui/app-home.js'), /register\('\.\/ag-worker\.js', \{ scope: '\.\/', updateViaCache: 'none' \}\)/);
@@ -64,8 +64,8 @@ async function worker(contents, world) {
   const files = []; for (const [p, body] of Object.entries(contents)) files.push([p, await digest(Buffer.from(body))]);
   const revision = files.map((f) => f[1].slice(7, 10)).join(''), on = {};
   const state = { skipped: false, sent: [] };
-  const self = { registration: { scope: SCOPE, active: world.active ? {} : null }, skipWaiting: () => { state.skipped = true; }, addEventListener: (t, f) => { on[t] = f; },
-    clients: { matchAll: async () => world.pages.map((url) => ({ url, postMessage: (m) => state.sent.push(m) })), get: async (id) => ({ url: id }) } };
+  const self = { registration: { scope: SCOPE, active: world.active ? {} : null, waiting: null }, navigator: { storage: { estimate: async () => world.room ?? {} } }, skipWaiting: () => { state.skipped = true; }, addEventListener: (t, f) => { on[t] = f; },
+    clients: { matchAll: async () => world.pages.map((url, id) => ({ id, url, postMessage: (m) => state.sent.push(m) })), get: async (id) => ({ url: id }) } };
   const fetch = async (r, o) => {
     const url = (typeof r === 'string' ? r : r.url).split('?')[0], body = world.server[url.slice(SCOPE.length)]; world.fetched.push(url.slice(SCOPE.length));
     if (body === undefined) return new Response('', { status: 404 });
@@ -76,7 +76,7 @@ async function worker(contents, world) {
     { self, caches: world.caches, fetch, crypto: webcrypto, Response, URL, Map, Set, Uint8Array, btoa, setTimeout: (f) => setTimeout(f, 0), console });
   const run = async (type, extra = {}) => { const waits = []; let answer; on[type]({ waitUntil: (p) => waits.push(p), respondWith: (p) => { answer = p; }, ...extra }); await Promise.all(waits); return answer && await answer; };
   return { state, name: 'agp-pwa:' + SCOPE + ':' + revision, install: () => run('install'), activate: () => run('activate'),
-    ask: async (agp) => { let r = null; await run('message', { data: { agp }, ports: [{ postMessage: (m) => { r = m; } }] }); return r; },
+    ask: async (agp, extra = {}) => { let r = null; await run('message', { data: { agp, ...extra }, source: { id: 0 }, ports: [{ postMessage: (m) => { r = m; } }] }); return r; },
     get: (path, { client = SCOPE + 'season.html', mode = 'no-cors', method = 'GET' } = {}) => run('fetch', { clientId: client, request: { url: path.startsWith('https') ? path : SCOPE + path, mode, method, headers: new Headers() } }) };
 }
 const V1 = { 'app.html': 'home1', 'index.html': 'race1', 'season.html': 'season1', 'js/a.js': 'same', 'js/b.js': 'b1', 'js/ui/app-home.js': 'h', 'css/app-home.css': 'c' };
@@ -164,6 +164,32 @@ test('[앱 워커] 이전 버전으로 실행 중에 더 새로운 버전이 와
   // 서버가 이전 버전으로 되돌아간 경우: 지금 제공 중인 저장본을 공간 부족으로 지우지 않는다
   const b = await ready(); b.world.server = { ...V2 }; const bad = await worker(V2, b.world); await bad.install(); b.world.caches.store.get(bad.name).delete(SCOPE + 'js/b.js'); b.world.server = {}; await bad.activate();
   b.world.caches.store.get(b.one.name).delete(SCOPE + 'js/a.js'); b.world.server = { ...V1 }; b.world.caches.quota = 0; await assert.rejects((await worker(V1, b.world)).install()); assert.ok(b.world.caches.store.has(b.one.name)); await all(bad, V1, '되돌림 중 공간 부족');
+});
+test('[앱 워커] 자동 적용: 다른 창이 하나라도 있으면 미루고, 네트워크 없이 전체 확인 뒤에만 전환한다', async () => {
+  const { world, one } = await ready(); world.server = { ...V2 }; const two = await worker(V2, world); await two.install();
+  for (const other of ['app.html', 'season.html', 'academy.html', '?race=1']) { world.pages = [SCOPE + 'app.html', SCOPE + other]; assert.deepEqual([(await two.ask('activate', { auto: true })).type, two.state.skipped], ['busy', false], other); }
+  world.pages = [SCOPE + 'app.html']; world.caches.store.get(two.name).set(SCOPE + 'js/b.js', new Response('깨짐')); world.fetched.length = 0;
+  assert.deepEqual([(await two.ask('activate', { auto: true })).type, two.state.skipped, world.fetched.length], ['failed', false, 0]); await all(one, V1, '자동 적용 거절');
+  assert.equal((await two.ask('repair')).missing, 0); assert.equal((await two.ask('activate', { auto: true })).type, 'activating'); assert.equal(two.state.skipped, true);
+});
+test('[앱 워커] 공간이 모자라면 내려받기 전에 멈춰 받기를 되풀이하지 않는다', async () => {
+  const { world, one } = await ready(); world.server = { ...V2 }; world.room = { quota: 100, usage: 100 }; const two = await worker(V2, world);
+  for (let i = 0; i < 3; i++) await assert.rejects(two.install());
+  assert.equal(world.fetched.length, 0); assert.equal(two.state.sent.at(-1).reason, 'space'); await all(one, V1, '공간 부족');
+  world.room = {}; await two.install(); assert.ok(world.fetched.length > 0);
+});
+test('[패치노트] 자료 형식: 최신이 맨 위, 지금 버전의 노트가 반드시 있고, 자동 표시 규칙이 맞다', async () => {
+  const { SECTIONS, compareVersions, unseenNotes } = await import('../js/ui/patch-notes.js'); const { VERSION } = await import('../js/version.js');
+  const notes = JSON.parse(read('data/patch-notes.json'));
+  assert.equal(notes[0].version, VERSION, 'js/version.js 를 올리면 data/patch-notes.json 맨 위에 같은 버전을 추가한다');
+  notes.forEach((n, i) => {
+    assert.deepEqual(Object.keys(n), ['version', 'date', ...SECTIONS.map(([k]) => k)]); assert.match(n.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(new Date(n.date + 'T00:00:00Z').toISOString().slice(0, 10), n.date); if (i) assert.ok(compareVersions(notes[i - 1].version, n.version) > 0 && notes[i - 1].date >= n.date);
+    const lines = SECTIONS.flatMap(([k]) => n[k]); assert.ok(lines.length && lines.every((t) => typeof t === 'string' && t.trim() && t.length <= 120));
+  });
+  const list = ['0.2.10', '0.2.9', '0.2.8'].map((version) => ({ version })), v = (o) => unseenNotes(list, o).map((n) => n.version);
+  assert.deepEqual(v({ seen: '0.2.8', current: '0.2.10' }), ['0.2.10', '0.2.9']); assert.deepEqual(v({ seen: '0.2.10', current: '0.2.10' }), []);
+  assert.deepEqual(v({ seen: null, current: '0.2.9', returning: true }), ['0.2.9']); assert.deepEqual(v({ seen: null, current: '0.2.10', returning: false }), []); assert.deepEqual(v({ seen: '0.2.10', current: '0.2.9' }), []);
 });
 test('[앱 워커] 온라인 화면과 목록 밖 요청은 저장본을 쓰지 않고, 삭제는 자기 저장본만', async () => {
   const { world, one } = await ready(); world.server['js/a.js'] = '서버 새 파일';

@@ -18,8 +18,12 @@ export function createFreeDrive(track, { carId = 'car-0', hz = 60 } = {}) {
     waiting: { get: () => waiting },
     requestRecover: { value: () => !waiting && loop.requestRecover() },
     frame: { value(now, active) {
-      if (waiting && active && (loop.input.throttle > 0 || loop.throttleTapPending || loop.scriptLeft > 0)) waiting = false;
-      return loop.frame(now, active && !waiting);
+      if (!waiting) return loop.frame(now, active);
+      // 가속이 실제 물리 계산에 실렸을 때만 출발로 확정한다. 계산이 돌기 전에 취소된 입력은 출발이 아니다
+      const press = loop.input.throttle > 0 || (loop.throttleTapPending && !loop.input.brake) || loop.scriptLeft > 0;
+      const steps = loop.frame(now, active && press);
+      if (steps > 0) waiting = false;
+      return steps;
     } },
     raceInfo: { value: () => ({ free: true, tick: session.tick, lights: GO, laps: null, cars: 1, slot: null, position: null, finished: false, finishTime: null, finishOrder: [], standings: [] }) },
   });

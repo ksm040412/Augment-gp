@@ -59,7 +59,7 @@ try {
   }
   if (!only || only === 'academy') {
     for (let n = 1; n <= 8; n++) {
-      const q = await mode3d(`?view=3d&race=1&academy=${n}`, () => window.__agp3d?.snapshot().academy && document.querySelector('#academy-coach'));
+      const q = await mode3d(`?view=3d&race=1&academy=${n}`, () => { const s = window.__agp3d?.snapshot(); return s?.academy && s.status === 'running' && document.querySelector('#academy-coach'); }); // running: 키 입력까지 연결된 뒤. 불러오는 중에 누른 키는 게임이 받지 않는다
       assert.equal((await q.evaluate(() => __agp3d.snapshot())).academy.phase, 0, String(n));
       if (n === 4) { // 직접 가속하기 전에는 경기가 시작되지 않는다 (시간이 아니라 실제로 그린 프레임 수로 확인)
         await q.evaluate(() => new Promise((ok) => { let left = 40; const f = () => --left ? requestAnimationFrame(f) : ok(); requestAnimationFrame(f); }));

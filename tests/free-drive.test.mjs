@@ -35,6 +35,25 @@ test('첫 가속 전에는 계산이 돌지 않고, 기다린 시간은 기록�
   d.setInput({}); const t = d.race.tick; run(10); assert.ok(d.race.tick >= t + 9, '가속을 놓아도 주행은 이어진다');
 });
 
+test('물리 계산이 한 번도 돌기 전에 가속이 취소되면 계속 출발 대기다', () => {
+  // 240Hz 화면: 가속이 보이는 프레임이 있어도 60Hz 계산은 아직 돌지 않는다
+  for (const press of [(d) => d.setInput({ throttle: 1 }), (d) => d.queueThrottleTap()]) {
+    const d = createFreeDrive(trackOf('aero-field')); let now = 0, steps = 0; const run = (n) => { for (let i = 0; i < n; i++) steps += d.frame(now += 1000 / 240, true); };
+    run(8); press(d); run(2); assert.equal(steps, 0);
+    d.setInput({}); d.clearThrottleTap(); run(240);
+    assert.equal(d.waiting, true); assert.equal(steps, 0); assert.equal(d.race.tick, 0); assert.equal(d.lastFrame, null);
+    assert.equal(!!d.requestRecover(), false, '아직 출발 전이다');
+    press(d); run(8);
+    assert.equal(d.waiting, false); assert.ok(d.race.tick >= 1); assert.ok(d.view().speed > 0, '첫 계산에 가속이 실렸다');
+  }
+});
+
+test('제동을 밟은 채 친 가속 탭은 계산에 실리지 않으므로 출발시키지 않는다', () => {
+  const d = createFreeDrive(trackOf('aero-field')), run = driver(d);
+  d.setInput({ brake: 1 }); d.queueThrottleTap(); run(10);
+  assert.equal(d.waiting, true); assert.equal(d.race.tick, 0);
+});
+
 test('프레임 사이에 끝난 짧은 가속 탭은 한 틱만 실리고, 취소한 탭은 출발시키지 않는다', () => {
   const d = createFreeDrive(trackOf('aero-field')), run = driver(d);
   d.setInput({ throttle: 1 }); d.setInput({}); d.queueThrottleTap(); d.clearThrottleTap();

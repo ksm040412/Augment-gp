@@ -100,7 +100,11 @@ function card(c,t){
   const input=el('input');
   input.type='radio';input.name='course';input.value=c.id;input.checked=c===selectedAG07Course(params);
   input.setAttribute('aria-label',c.ko);
-  input.addEventListener('change',updateLinks);
+  input.addEventListener('change',()=>{
+    // 다른 화면에 갔다가 뒤로 와도 고른 서킷이 남게 주소의 track 만 바꾼다. 다른 주소 옵션과 방문 기록은 그대로
+    const url=new URL(location.href);url.searchParams.set('track',c.id);history.replaceState(history.state,'',url);
+    updateLinks();
+  });
   const art=el('span','pic'),img=el('img');
   img.src='./art/ag07/circuits/'+c.id+'.webp';img.alt='';img.width=408;img.height=303;img.decoding='async';
   art.append(img,el('span','badge',String(c.order).padStart(2,'0')+' · '+c.label),map(t));

@@ -1,4 +1,4 @@
-// 서킷 트레이닝 메뉴 브라우저 검사. AGP_ONLY=layout(6개 화면) | links(카드·시점·AI·난이도·방식 조합과 주소) | start(실제 출발·터치 취소·회전·복귀)
+// 서킷 트레이닝 메뉴 브라우저 검사. AGP_ONLY=layout(6개 화면) | links(카드·시점·AI·난이도·방식 조합과 주소) | back(고른 뒤 다른 화면 → 브라우저 뒤로 가기) | start(실제 출발·터치 취소·회전·복귀)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startServer, BASE } from '../tools/serve.mjs';
@@ -16,6 +16,7 @@ async function menu(width, height, query = '', app = false) {
   await p.goto(base + 'ag07.html' + query); await menuReady(p); return p;
 }
 const set = (p, name, value) => p.locator(`input[name=${name}][value=${value}]`).check();
+const onMenu = (p) => new URL(p.url()).pathname.endsWith('/ag07.html');
 const go = (p) => p.locator('#ag07-go').getAttribute('href');
 const running = async (p) => { await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'failed' || s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 60000 }); const s = await p.evaluate(() => __agp3d.snapshot()); assert.equal(s.status, 'running', s.msgBody); return s; };
 try {
@@ -59,7 +60,7 @@ try {
     }
     const free = await readCircuits(p); assert.ok(free.every((r) => r.availability === 'AI·증강 없음' && new URLSearchParams(r.href.slice(3)).get('free') === '1'));
     // 키보드: 화살표로 서킷을 옮긴다
-    await p.locator('.course input:checked').focus(); const before = await go(p); await p.keyboard.press('ArrowRight'); assert.notEqual(await go(p), before); assert.ok(p.url().endsWith('ag07.html'));
+    await p.locator('.course input:checked').focus(); const before = await go(p); await p.keyboard.press('ArrowRight'); assert.notEqual(await go(p), before); assert.ok(onMenu(p));
     await p.context().close();
     // 개발용 시험 주소와 복귀 주소
     const dev = await menu(1280, 720, '?evolution=0&synergy=0&start=1&legendary=0&damage=1&recovery=both&damageprofile=guard&stewards=trial&rear=15&sound=0&cam=tcam&track=lumen-city&diff=hard');
@@ -68,6 +69,23 @@ try {
     const bad = await menu(1280, 720, '?track=nope&ai=maybe&diff=zzz'); assert.equal(await go(bad), './?view=3d&race=1&art=ag07&track=harbor-ring'); await bad.context().close();
     console.log('OK 10코스 · 시점 2 × AI 2 × 난이도 3 × 방식 2 · 키보드 · 시험 주소 유지 · 잘못된 값');
   }
+  if (wants('back')) {
+    // 고른 서킷은 주소의 track 에만 적는다: 뒤로 가기에서 유지, 시험 주소는 그대로, 방문 기록은 늘지 않음
+    const keep = '?evolution=0&damage=1&diff=hard&cam=tcam&track=ridge-park&rear=15', p = await menu(1280, 720, keep);
+    const query = () => Object.fromEntries(new URL(p.url()).searchParams), before = query(), depth = await p.evaluate(() => history.length);
+    assert.equal(p.url(), base + 'ag07.html' + keep, '고르기 전에는 주소를 바꾸지 않는다');
+    await pick(p, 'aero-field'); const href = await pick(p, 'lumen-city');
+    assert.deepEqual(query(), { ...before, track: 'lumen-city' }); assert.equal(await p.evaluate(() => history.length), depth);
+    for (const leave of ['footer a[href*="season.html"]', '#ag07-go']) {
+      await p.locator(leave).click(); await p.waitForFunction(() => !location.pathname.endsWith('/ag07.html')); await p.goBack(); await menuReady(p);
+      assert.equal(await p.locator('.course input:checked').getAttribute('value'), 'lumen-city', leave); assert.equal(await go(p), href, leave); assert.deepEqual(query(), { ...before, track: 'lumen-city' }, leave);
+    }
+    await p.context().close();
+    // 주소 옵션 없이 들어온 보통 경우
+    const plain = await menu(1280, 720); await pick(plain, 'glass-gate'); await plain.locator('footer a[href*="season.html"]').click(); await plain.waitForURL(/season\.html/); await plain.goBack(); await menuReady(plain);
+    assert.equal(await plain.locator('.course input:checked').getAttribute('value'), 'glass-gate'); assert.equal(await go(plain), './?view=3d&race=1&art=ag07&track=glass-gate'); await plain.context().close();
+    console.log('OK 뒤로 가기에서 고른 서킷 유지 · 시험 주소 유지 · 방문 기록 그대로');
+  }
   if (wants('start')) {
     const p = await menu(844, 390), cdp = await p.context().newCDPSession(p), touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     const center = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
@@ -75,10 +93,10 @@ try {
     for (const q of ['.course[data-course=ridge-park]', '#ag07-go']) {
       const at = await center(q); await touch('touchStart', [at]); await touch('touchCancel', []);
       await touch('touchStart', [at]); await touch('touchMove', [{ x: at.x, y: at.y - 90 }]); await touch('touchEnd', []); await p.waitForTimeout(150);
-      assert.ok(p.url().endsWith('ag07.html'), q); assert.equal(await p.locator('.course input:checked').getAttribute('value'), 'harbor-ring', q);
+      assert.ok(onMenu(p), q); assert.equal(await p.locator('.course input:checked').getAttribute('value'), 'harbor-ring', q);
     }
     await p.evaluate(() => scrollTo(0, 0));
-    await p.locator('.course[data-course=copper-works]').tap(); await p.waitForTimeout(300); assert.ok(p.url().endsWith('ag07.html'), '카드만 고르면 출발하지 않는다');
+    await p.locator('.course[data-course=copper-works]').tap(); await p.waitForTimeout(300); assert.ok(onMenu(p), '카드만 고르면 출발하지 않는다');
     // 화면을 돌려도 고른 값이 남는다
     await p.setViewportSize({ width: 390, height: 844 }); await p.setViewportSize({ width: 844, height: 390 }); assert.match(await go(p), /track=copper-works/);
     await set(p, 'difficulty', 'hard'); await p.locator('#ag07-go').tap(); let s = await running(p);

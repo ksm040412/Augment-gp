@@ -1,4 +1,4 @@
-// AI 없는 자유주행 브라우저 검사. AGP_ONLY=a|b(10코스 진입 절반씩) | lap(실제 화면에서 한 랩) | flow(정지·회전·터치 취소·기록 보존·경로 분리)
+// AI 없는 자유주행 브라우저 검사. AGP_ONLY=a|b(10코스 진입 절반씩) | lap(실제 화면에서 한 랩) | prompt(출발 안내 배치) | flow(정지·회전·터치 취소·기록 보존·경로 분리)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -62,11 +62,33 @@ try {
     assert.match(t[0], /^\d\d:\d\d\.\d{3}$/); assert.equal(t[1], t[0]); assert.equal(t[2], '2');
     console.log('OK 한 랩', list.length, '틱 · 베스트', t[0]); await p.context().close();
   }
+  if (wants('prompt')) {
+    // 출발 안내가 버튼·기록·미니맵·조작 버튼과 겹치지 않는다 (좌우 안전 영역 포함, 두 시점)
+    const p = await page({ width: 667, height: 320 }), cdp = await p.context().newCDPSession(p); await open(p, '?view=3d&free=1&dpr=1&track=harbor-ring&cam=cockpit');
+    for (const [width, height, sides] of [[667, 320, [[0, 0], [59, 59], [59, 0], [0, 59]]], [568, 320, [[0, 0]]], [844, 390, [[0, 0], [59, 59], [47, 0]]], [932, 430, [[59, 59]]], [1194, 834, [[0, 0]]], [1366, 768, [[0, 0]]]])
+      for (const [left, right] of sides) for (const view of ['cockpit', 'tcam']) {
+        await p.setViewportSize({ width, height }); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left, right } });
+        if ((await snap(p)).view !== view) await p.keyboard.press('KeyC');
+        await p.waitForFunction((v) => __agp3d.snapshot().view === v, view); const n = (await snap(p)).frames; await p.waitForFunction((k) => __agp3d.snapshot().frames > k + 2, n);
+        const r = await p.evaluate(() => { const box = (e) => e.getBoundingClientRect(), a = box(document.querySelector('#view3d-free-start')), out = [];
+          for (const e of document.querySelectorAll('#view3d-drive button, #pads button, .ag06-timing, .ag06-rank, #view3d-left-hud, .ag06-speed-shell, #ag07-sound')) { const b = box(e); if (b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push((e.id || e.className || e.dataset.control) + ' ' + (Math.min(a.right, b.right) - Math.max(a.left, b.left)).toFixed(1) + 'px'); }
+          return { out, a: [a.left, a.right, a.width, a.height], inset: getComputedStyle(document.querySelector('#pads')).paddingRight }; });
+        assert.equal(r.inset, Math.max(20, right) + 'px', '안전 영역이 실제로 적용됨'); assert.deepEqual(r.out, [], `${width}×${height} ${left}/${right} ${view}`);
+        assert.ok(r.a[2] > 0 && r.a[0] >= left && r.a[1] <= width - right && r.a[3] < 45, `${width}×${height} 한 줄로 보임 ${r.a}`);
+      }
+    console.log('OK 출발 안내 겹침 없음'); await p.context().close();
+  }
   if (wants('flow')) {
     const p = await page(); await open(p, '?view=3d&free=1&dpr=1&track=salt-run');
     const seed = await p.evaluate(() => { for (const k of ['championship.v1', 'career.v1', 'garage.v1']) localStorage.setItem('augment-gp.' + k, '{"probe":"' + k + '"}'); return JSON.stringify(Object.entries(localStorage).sort()); });
     const cdp = await p.context().newCDPSession(p), box = await p.locator('[data-control=throttle]').boundingBox();
     const at = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }], touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    // 첫 물리 계산 전에 취소된 터치는 출발이 아니다: 화면 프레임을 1ms 로 늦춰 가속은 읽혔지만 계산은 0번인 상태를 만든다
+    await p.evaluate(() => __agp3d.setFrameStep(1)); await touch('touchStart', at); await p.waitForFunction(() => __agp3d.snapshot().drive.input.throttle === 1);
+    const shown = (await snap(p)).frames; await p.waitForFunction((n) => __agp3d.snapshot().frames >= n + 2, shown); assert.equal((await snap(p)).drive.tick, 0);
+    await touch('touchCancel', []); await p.waitForFunction(() => __agp3d.snapshot().drive.input.throttle === 0); await p.evaluate(() => __agp3d.setFrameStep(null));
+    const after = (await snap(p)).frames; await p.waitForFunction((n) => __agp3d.snapshot().frames >= n + 10, after);
+    const idle = (await snap(p)).drive; assert.deepEqual([idle.free.waiting, idle.tick, idle.speed], [true, 0, 0]); assert.equal(await p.locator('#view3d-free-start').isVisible(), true);
     // 실제 터치로 출발, 취소하면 가속이 남지 않는다
     await touch('touchStart', at); await tick(p, 20); await touch('touchCancel', []);
     assert.equal((await snap(p)).drive.input.throttle, 0); assert.equal((await snap(p)).drive.pointers, 0);
