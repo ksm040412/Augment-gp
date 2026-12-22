@@ -1,5 +1,17 @@
 # 진행 기록
 
+### 2026-12-23 · #151~#157 통합과 v0.2.76 — 재검수 요청
+
+- 이유: 사용자 요청. 최신 main `2fb9cbd`에서 `claude/integration-0.2.76`을 만들고 #152(#151 포함) → #155 → #153 → #154 → #156 → #157 순서로 합쳤다.
+- 충돌: `PROGRESS.md`는 모든 기록 보존, `ag-worker.js`는 `npm run app:pack` 재생성, `tests/app-auto-update.check.mjs`는 #152 쪽 사용.
+- 버전 0.2.76 하나. 패치노트에 홈·서킷·아카데미·시즌 버튼을 적었다. 날짜 2026-12-23은 한국 시간 오늘 배포를 전제로 한다. 다른 날 배포하면 `data/patch-notes.json`과 `tests/app-auto-update.check.mjs`의 날짜를 함께 바꾸고 `npm run app:pack`을 다시 실행한다.
+- [P3] Playwright `waitForFunction(async …)`은 Promise를 참으로 보고 바로 통과한다(`async()=>false`도 통과함을 확인). `tests/helpers/wait-until.mjs`의 `waitUntil`(page.evaluate 반복)로 5개 파일 7곳을 바꿨다: ag08-home-layout·scene·update-order, app-activation, app-auto-update(3곳). 검사 조건은 그대로다.
+- [P2] 시즌 버튼: `.garage-stage`는 왼쪽 글 묶음 높이만큼 늘어나므로 차고만 줄여서는 버튼이 올라오지 않는다. 원인은 왼쪽 커리어 상자(약 130px)다. **제안:** 가로세로비 3:2 이상·높이 900px 이하에서 커리어 상자를 한 줄로 낮추고, 폭 930px 이상·높이 500px 이하에서는 제목 오른쪽에 둔다. 667×320·폭 930px 이상 낮은 화면에서는 칭호를, 좁으면 긴 이름·XP 끝을 줄인다. 버튼 아래 끝: 667×320 387→315, 930×400 524→397, 1024×420 526→397, 1024×472 549→420, 1536×864 907→829. iPad 전체 화면 크기(1194×834 등)는 그대로다.
+- 제외(사용자 지시): AI 정지 문제, 에어로 필드 추가 작업.
+- 검사: `npm test` 1170/1170. Chromium 통과: `app-auto-update` 전체(한 번에 연속), `app-offline` 전체(3D 10코스·자유주행·아카데미 포함), `ag08-home` 5종 전부(layout·scene·data·update-order·pwa-save), `academy-drive-ui` 5부분 전부, `championship-design`(7개 크기), `championship-screens`, `app-activation`, `app-update`, `patch-notes-design`, `academy-ui`, `academy-lesson4`, `academy-road-render`, `circuit-training`, `ag07-official`, `free-drive`, `hud3d-3c`.
+- 미실행: 전체 `npm run test:browser`, WebKit, `ag07-background-phase1` 3종(#153에서 실행한 기록만 있음). 알려진 실패 유지: `race-minimap`·`race-rear-mirror`(480×280에서 4px 겹침, #155 기록). 미검증: 실제 iPad Safari와 실제 FPS.
+- 다음 작업: 독립 재검수와 iPad 확인. 병합·배포 없음.
+
 ### 2026-12-23 · #152 독립 검수 재보완 — AG08 가독성·#150 통합
 
 - 대상 독립 검수 `be9c037`, #152 최신 `ef41aba` 기준. #149와 #150이 병합된 공식 main `2fb9cbd`를 기존 #152 작업 브랜치에만 합침. app.html/PROGRESS.md/ag-worker.js 충돌 해결 및 #150 서킷 선택·자유주행 보존. UI-2~7 착수 없음. 공식 main 병합·공식 배포 없음.
