@@ -763,9 +763,29 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let litShown = -1;
   function updateLights(r) {
     const result=drive?.race?.launchReaction?.view(drive.carId);
-    const allowed=r.lights?.phase==='go'&&!paused&&!document.hidden&&!portrait&&!ag06MenuOpen();
+    const visible=!paused&&!document.hidden&&!portrait&&!ag06MenuOpen()&&!selectionHeld()&&!inputBlocked();
+    const allowed=r.lights?.phase==='go'&&visible;
+    const jump=result?.jumpStart&&drive.race.launchReaction.jumpStatus(drive.carId,r.tick);
+    const warning=visible&&jump?.remainingTicks>0;
+    if(warning){
+      const text=allowed?'출발까지 '+(Math.ceil(jump.remainingTicks/6)/10).toFixed(1)+'초':'출발 지연 +1.0초';
+      let note=lightsBox.querySelector('.ag07-jump');
+      if(!note){
+        note=el('span',{className:'ag07-jump'},el('strong',{textContent:'⚠ 부정 출발 · JUMP START'}),el('small'));
+        lightsBox.append(note);
+      }
+      if(note.lastChild.textContent!==text)note.lastChild.textContent=text;
+      lightsBox.dataset.jump=allowed?'countdown':'red';
+      lightsBox.removeAttribute('aria-hidden');
+    }else if(lightsBox.dataset.jump){
+      delete lightsBox.dataset.jump;lightsBox.querySelector('.ag07-jump')?.remove();
+      lightsBox.setAttribute('aria-hidden','true');litShown=-2;
+    }
+    if(warning&&allowed){
+      lightsBox.hidden=false;litShown=-2;return;
+    }
     const phase=allowed&&result&&(result.awaitRelease?'release':result.tick==null&&autoAccel?'waiting':
-      result.tick!=null&&r.tick>=result.tick&&r.tick-result.tick<REACTION_HZ*1.5?'measured':null);
+      !result.deferred&&result.tick!=null&&r.tick>=result.tick&&r.tick-result.tick<REACTION_HZ*1.5?'measured':null);
     if(phase){
       if(root.dataset.ag07StartGrade!==phase){
         root.dataset.ag07StartGrade=phase;
@@ -1050,6 +1070,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+      jumpStart:startReactionOn,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
@@ -1145,6 +1166,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
           checkpointStatus.hidden=!progressMessage;
         }
         const checkpoint=drive.enableLapCheckpoints({
+          resumeCheckpoint:checkpointStore.initial.payload,
           onCheckpoint(payload){void saveCheckpoint(payload);},
           onError(error){showCheckpoint({ok:false,message:String(error.message??error)});},
         });

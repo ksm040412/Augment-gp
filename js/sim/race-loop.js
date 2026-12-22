@@ -7,7 +7,7 @@
 //   복구로 옮겨진 차는 그 계산에서 prev = cur (예전 위치에서 끌려오지 않게).
 import { createFixedClock, createFrameTimer } from './clock.js';
 import { createStartReaction,inputTick } from './start-reaction.js';
-import { makeLapCheckpointControl } from './lap-checkpoint.js';
+import { makeLapCheckpointControl, LAP_CHECKPOINT_RULES } from './lap-checkpoint.js';
 import { createTapLatch } from './tap-latch.js';
 import { sessionView } from './session.js';
 import { createRace, stepRace, setDriver, lightsAt, goTickOf, raceStandings, PLAYER_ID } from './race.js';
@@ -29,7 +29,7 @@ const rolled = (a, b) => (b.x - a.x) * Math.cos(b.heading) + (b.y - a.y) * Math.
 export const legendaryRetestLoopVersion=1;
 
 // paces: 차량 ID → AI 속도 계수 (2-2b racePaces 결과). 없는 차는 계수 1
-export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null } = {}) {
+export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = null, hz = 60, seed = 1, order, selectAugments = false, selectOpponentAugments = false, selectionSeed = seed, lights, stage4 = false, catalog30 = false, legendaryTrial = null, legendaryOverrides = null, evolution = false, extendedEvolution = false, enableSynergy = null, startReaction = null, jumpStart = false } = {}) {
   if(legendaryTrial!==null&&!catalog30)throw new RangeError('Legendary experiment requires the expanded catalog');
   if(legendaryOverrides!==null&&(!catalog30||legendaryTrial!=='candidate'))throw new RangeError('Legendary retest requires the candidate catalog');
   if(typeof catalog30!=='boolean'||(catalog30&&stage4))throw new RangeError('Catalog modes are mutually exclusive');
@@ -50,7 +50,8 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const human = createHumanDriver(carId);
   setDriver(race, carId, human, { log: false });
   for (const c of race.cars) if (!c.isPlayer) setDriver(race, c.id, createAiDriver(c.id, track, { pace: paces[c.id] ?? 1, style: styles?.[c.id] ?? null }), { log: false });
-  const start=startReaction && hz===60 && race.lights ? createStartReaction(race.cars,goTickOf(race.lights),startReaction.seed,startReaction.difficulty,styles,startReaction.ranges,startReaction.gridOrder) : null;
+  const makeStart=jump=>startReaction && hz===60 && race.lights ? createStartReaction(race.cars,goTickOf(race.lights),startReaction.seed,startReaction.difficulty,styles,startReaction.ranges,startReaction.gridOrder,jump) : null;
+  let start=makeStart(jumpStart);
   if(start)race.launchReaction=start;
   let inputClock=null;
   const entry = race.byId[carId];
@@ -118,9 +119,14 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
   const api={
     enableLapCheckpoints(opts={}){
       if(checkpoint||race.tick!==0||!selection||!selectOpponentAugments||hz!==60)throw new Error('랩 체크포인트 시작 경계 오류');
+      // A race already started on the old build must replay the old launch
+      // even if its saved trace contains early accelerator edges.
+      if(jumpStart&&opts.resumeCheckpoint?.rules===LAP_CHECKPOINT_RULES){
+        jumpStart=false;start=makeStart(false);if(start)race.launchReaction=start;
+      }
       const settings={track:track.id??track.name,length:track.length,carId,paces,styles,hz,seed:race.seed,selectionSeed,
         grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,
-        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction};
+        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction,...(jumpStart&&start?{jumpStart:true}:{})};
       checkpoint=makeLapCheckpointControl(api,settings,opts,
         f=>clock.advance(clock.stepMs,tick=>commitFrame(tick,f,f.recover)),
         ()=>{input=ZERO;tap.clear();throttleTap=false;pendingRecover=false;inputClock=null;script=null;freeze();timer.show();});

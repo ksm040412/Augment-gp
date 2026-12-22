@@ -29,7 +29,7 @@ try{
   };
 `+at)}));
  await page.goto(base+'?view=3d&race=1&start=1&damage=0&cam=cockpit&track=harbor-ring&seasonSeed=19&launchSeed=59&dpr=1',{waitUntil:'domcontentloaded'});
- const overlay=page.locator('#race-augment-overlay'), card=overlay.locator('.card[data-card-id=L04]');
+ const overlay=page.locator('#race-augment-overlay'), card=overlay.locator('.card[data-card-id]:not([data-card-id=L03])').first();
  await card.tap();
  await overlay.locator('#confirm').tap();
  const snapshot=()=>page.evaluate(()=>__agp3d.snapshot());
