@@ -8,13 +8,15 @@
 <meta name="apple-mobile-web-app-title" content="Augment GP">
 <meta name="theme-color" content="#0b151b">
 <link rel="stylesheet" href="./css/app-home.css">
+<link rel="stylesheet" href="./css/patch-notes.css">
 <link rel="preload" href="./assets/academy/garage.webp" as="image">
 </head><body>
 <div id="intro" hidden aria-hidden="true"><img src="./art/ag07/ui/championship-mark.svg" alt=""><strong>AUGMENT <i>GP</i></strong></div>
 <script>
-// 화면이 그려지기 전에 정한다: 첫 실행 연출(창마다 한 번)과 '앱 홈에서 들어옴' 표시(js/ui/app-return.js)
+// 화면이 그려지기 전에 정한다: 앱을 새로 연 것인지(창마다 한 번, 자동 적용은 이때만), 첫 실행 연출, '앱 홈에서 들어옴' 표시(js/ui/app-return.js)
 try{
   sessionStorage.setItem('augment-gp.app.home','1');
+  if(!sessionStorage.getItem('augment-gp.app.launch')){sessionStorage.setItem('augment-gp.app.launch','1');document.documentElement.dataset.launch='1';}
   if(!sessionStorage.getItem('augment-gp.app.intro')||location.hash==='#intro'){
     const el=document.querySelector('#intro');el.hidden=false;
     setTimeout(()=>el.remove(),1550);el.onclick=()=>el.remove();
@@ -38,7 +40,7 @@ try{
 <a href="./career.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h16v6q0 10-8 10T8 10ZM8 7H3q0 10 7 9M24 7h5q0 10-7 9m-6 4v7m-7 1h14"/></svg><div>커리어<small>CAREER</small></div></a>
 </nav>
 <progress id="progress" max="1" value="0" hidden aria-label="오프라인 저장 진행률"></progress>
-<footer><output id="status">오프라인 저장 상태를 확인하고 있습니다.</output><span>AG07　 /　 <span data-app-size>23.3 MB</span></span></footer>
+<footer><output id="status">오프라인 저장 상태를 확인하고 있습니다.</output><span>AG07　 /　 <span data-app-size>23.4 MB</span></span></footer>
 </main>
 
 <dialog id="install-help" aria-labelledby="install-title"><b id="install-title">홈 화면에 Augment GP 추가</b>
@@ -50,7 +52,8 @@ try{
 
 <dialog id="storage" aria-labelledby="storage-title"><b id="storage-title">오프라인 저장 관리</b>
 <p id="storage-state" role="status"></p>
-<p>저장 파일을 지워도 시즌 · 차고 · 커리어 · 아카데미 기록과 설정은 지워지지 않습니다.</p>
+<p class="row"><button id="check" type="button">업데이트 확인</button><button id="notes" type="button">패치노트</button></p>
+<p>새 버전은 앱을 열 때 자동으로 확인하고, 다 받은 뒤 다음에 앱을 열면 적용합니다. 저장 파일을 지워도 시즌 · 차고 · 커리어 · 아카데미 기록과 설정은 지워지지 않습니다.</p>
 <p class="row"><button id="verify" type="button">파일 검사</button><button id="repair" type="button">다시 저장</button><button id="remove" type="button">저장 파일 삭제</button></p>
 <form method="dialog"><button>닫기</button></form></dialog>
 <noscript>게임을 실행하려면 JavaScript가 필요합니다.</noscript>

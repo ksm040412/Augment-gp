@@ -130,6 +130,7 @@
 |---|---|
 | `npm test` | 단위·정적 검사. Node 22 이상, 설치할 것 없음 |
 | `npm run app:pack` | **실행 파일(html·js·css·art·data 등)을 바꾸면 반드시 실행하고 `ag-worker.js`·`app.html`을 함께 커밋한다.** 오프라인 저장 목록 갱신. 잊으면 `npm test` 실패 (`docs/APP-PWA.md`) |
+| 패치노트 | `js/version.js`의 `VERSION`을 올리면 `data/patch-notes.json` 맨 위에 같은 버전 항목을 추가한다. 없으면 `npm test` 실패 (`docs/APP-PWA.md`) |
 | `npm run test:browser` | Chromium 브라우저 검사 (0단계 입력 확인 `?check=input` + 단독 주행 `?solo=1` + 8대 경기·출발 신호·2-1c 순위·랩 표시·2-2a AI 7대·2-2b 계수 + 3D-0 직선 시험 `?view=3d&scene=straight` + 휴대폰 크기 3D·2D 배치 + 3D-1 하버 링 `?view=3d`, 결승선·거리판 포함 + 3D-2 차량·T-Cam `?view=3d&cam=tcam` + 3D-2 실제 주행 `?view=3d&drive=1`, 화면 손실·초기화 실패 포함 + 3D-3a 콕핏 `?view=3d&drive=1&cam=cockpit` + 3D-3b 핸들·계기판 + 3D-3c HUD·입력·전환 통합 `hud3d-3c`·비대칭 안전 영역 `hud3d-3c-safearea` + 3D-4 성능 시험 경로 `perf3d-4`, 60초 측정 4회로 약 5분 + 측정 구간 집계 `perf3d-4b`, 약 1분 20초 + 모형 차 움직임 연속성 `mock3d-motion`, 약 15초 + 2-2c 3D 8대 경기 `race3d`, 60초 측정 포함 약 2분 + 신호 상자 배치 `race3d-layout`, 약 1분 + 2-2d 바퀴 조향·회전 `wheels3d`, 약 1분 30초 + 2-3a 3D 충돌·고스트 `collision3d`, 약 2분 30초 + 2-3a-2 3D 스핀·회복 `spin3d`, 약 3분 + P1 터치 해제 누락 `touch-stuck`, 약 1분 + v0.2.47 화면 정지 버튼 `pause-tap`·v0.2.48 복구·자동 가속 버튼 `button-tap`(약 5분)·짧은 조향 탭 `steer-tap`, 각 약 1~2분). **반드시 순차 실행한다** (병렬로 돌리면 실제 시간에 기대는 30FPS·0.8초 검사가 CPU 부족으로 가끔 실패할 수 있다). playwright가 있는 환경에서 실행. 이 환경의 WebGL은 SwiftShader(소프트웨어)라 FPS는 실기기 성능이 아니다 |
 | `node tools/measure.mjs` | 가속·제동·최고속도·잔디 수치와 하버 링 길이·자동 운전 랩 시간 출력 |
 | `node tools/curb-layout.mjs` | 하버 링 연석 배치도를 `docs/images/3d-1-curb-layout.png`로 다시 그림 (playwright 필요) |

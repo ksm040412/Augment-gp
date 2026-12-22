@@ -1,6 +1,8 @@
 // 앱 홈: 실제 저장 기록 표시, 설치 안내, 오프라인 저장·업데이트. 게임 기록은 읽기만 한다.
 import { academyStore } from './academy-storage.js';
 import { readChampionship } from './championship-storage.js?v=helmet4';
+import { openPatchNotes, showUpdateNotes } from './patch-notes.js';
+import { VERSION } from '../version.js';
 
 const $ = (q) => document.querySelector(q);
 const save = $('#save'), install = $('#install'), statusLine = $('#status'), bar = $('#progress'), size = $('[data-app-size]').textContent;
@@ -35,20 +37,25 @@ showInstall();
 // ── 오프라인 저장 ──
 const label = (text) => { save.querySelector('span').textContent = text; };
 function show(text) { statusLine.textContent = text; }
-function busy(on) { save.disabled = on; for (const id of ['#verify', '#repair', '#remove']) $(id).disabled = on; if (!on) bar.hidden = true; }
+function busy(on) { save.disabled = on; for (const id of ['#check', '#verify', '#repair', '#remove']) $(id).disabled = on; if (!on) bar.hidden = true; }
 const REASON = {
   space: '저장 공간이 부족합니다', missing: '서버에서 일부 파일을 찾지 못했습니다', network: '연결이 끊겼거나 새 버전이 배포되는 중입니다',
 };
 const sw = navigator.serviceWorker, SCOPE = new URL('./', location.href).href;
 let reg = null, action = null, retryOnline = false, applying = false, pending = false; // pending: 새 버전 저장본에 문제가 있어 이전 버전으로 실행 중
 const tracked = new WeakSet();
+const launched = document.documentElement.dataset.launch === '1'; // 이 창에서 앱 홈을 처음 연 것. 자동 적용은 이때 한 번뿐이라 새로고침이 되풀이되지 않는다
+const RECHECK = 30 * 60 * 1000;
+let checkedAt = 0, problem = false;
+// 버전을 바꾸는 동안에는 게임 화면으로 넘어가지 않게 막는다 (두 버전이 섞이지 않게)
+const lock = (on) => { applying = on; $('main').inert = on; };
 
 // 서비스 워커에게 묻고 답을 기다린다
-function ask(worker, type, ms = 60000) {
+function ask(worker, type, ms = 60000, extra = {}) {
   return new Promise((ok) => {
     const ch = new MessageChannel(), timer = setTimeout(() => ok(null), ms);
     ch.port1.onmessage = (e) => { clearTimeout(timer); ok(e.data); };
-    worker.postMessage({ agp: type }, [ch.port2]);
+    worker.postMessage({ agp: type, ...extra }, [ch.port2]);
   });
 }
 function notSaved() {
@@ -56,9 +63,10 @@ function notSaved() {
   show(navigator.onLine ? '오프라인 저장 전 · 지금은 인터넷이 있어야 열립니다 (약 ' + size + ')' : '오프라인 저장 전이라 인터넷 없이는 게임을 열 수 없습니다. 연결한 뒤 저장해 주세요.');
 }
 function failed(reason, update) {
+  problem = true;
   busy(false); retryOnline = reason === 'network' && !update;
   if (update) { // 이전 버전은 그대로 쓸 수 있다
-    label(pending ? '다시 받기' : '저장 완료'); action = pending ? start : manage;
+    label(pending ? '다시 받기' : reason === 'deferred' ? '저장 완료' : '다시 시도'); action = pending ? start : reason === 'deferred' ? manage : check;
     show(reason === 'deferred' ? '경기 창이 열려 있어 업데이트를 미뤘습니다. 지금 버전은 그대로 쓸 수 있습니다.' : (pending ? '이전 버전으로 실행 중입니다 · 새 버전을 다시 받지 못했습니다 · ' : '업데이트를 받지 못했습니다 · ') + REASON[reason] + '. 지금 버전은 그대로 쓸 수 있습니다.');
   } else {
     label('다시 시도'); action = start;
@@ -80,10 +88,13 @@ async function refresh() {
     return show('새 버전 저장본에 문제가 있어 이전 버전으로 실행 중입니다. 기록은 그대로이며, 인터넷에 연결하면 다시 받습니다.');
   }
   busy(false); label('저장 완료'); action = manage; show('오프라인 준비 완료 · 10개 서킷');
+  // Activation and its fallback can finish after getRegistration's original callback.
+  // A positive active-worker status is another notification boundary, not a timestamp.
+  showUpdateNotes(true);
 }
 function offerUpdate() {
   busy(false); label('업데이트 적용'); action = apply;
-  show('새 버전이 준비되었습니다. 경기를 마친 뒤 적용하세요.');
+  show('새 버전이 준비되었습니다. 다음에 앱을 열면 자동으로 적용됩니다.');
   if (reg.waiting) track(reg.waiting);
 }
 function track(worker) {
@@ -123,14 +134,47 @@ async function start() {
 }
 async function apply() {
   if (!reg.waiting && !pending) return refresh();
-  applying = true; busy(true); show('새 버전 파일을 확인하고 있습니다.');
+  busy(true); lock(true); show('새 버전 파일을 확인하고 있습니다.');
   const r = await ask(reg.waiting ?? reg.active, reg.waiting ? 'activate' : 'promote', 180000);
-  if (r?.type === 'activating' || r?.type === 'switched') return; // 전환되면 앱 홈을 다시 연다
-  applying = false; busy(false); label('업데이트 적용'); action = apply;
+  if (r?.type === 'activating' || r?.type === 'switched') return switching();
+  lock(false); busy(false); label('업데이트 적용'); action = apply;
   if (r?.type === 'busy') show('다른 게임 창 ' + r.open + '개가 열려 있습니다. 모두 닫은 뒤 다시 눌러 주세요.');
   else show('업데이트를 적용하지 못했습니다 · ' + (REASON[r?.reason] ?? REASON.network) + '. 지금 버전은 그대로 쓸 수 있습니다.');
 }
-function manage() { $('#storage-state').textContent = '저장됨 · 약 ' + size; $('#storage').showModal(); }
+// 전환되면 앱 홈을 다시 연다. 전환 알림이 오지 않아도 화면이 막힌 채로 남지 않게 한다
+function switching() { setTimeout(() => { lock(false); refresh(); }, 15000); return true; }
+// 앱을 새로 열었을 때: 이미 다 받아 둔 새 버전이 있고 다른 창이 없으면 바로 적용한다
+async function applyOnLaunch() {
+  const waiting = !!reg.waiting, worker = reg.waiting ?? reg.active;
+  if (waiting) track(worker); // 활성화되면 앱 홈을 다시 여는 알림
+  busy(true); lock(true); show('업데이트를 적용하고 있습니다.');
+  const r = await ask(worker, waiting ? 'activate' : 'promote', 20000, { auto: true });
+  if (r?.type === 'activating' || r?.type === 'switched') return switching();
+  lock(false); offerUpdate();
+  if (r?.type === 'busy') show('새 버전이 준비되었습니다. 다른 창이 열려 있어 적용을 미뤘습니다. 모두 닫고 다음에 앱을 열면 적용됩니다.');
+  else if (r?.type === 'failed') {
+    show('새 버전 파일에 문제가 있어 지금 버전으로 실행합니다. 인터넷에 연결되면 다시 받습니다.');
+    if (waiting && navigator.onLine) { // 대기 중인 새 버전에서 문제 있는 파일만 다시 받는다
+      busy(true); const s = await ask(worker, 'repair', 180000);
+      offerUpdate();
+      if (s?.type !== 'status' || s.missing) show('새 버전을 다시 받지 못했습니다 · ' + (REASON[s?.reason] ?? REASON.network) + '. 지금 버전은 그대로 쓸 수 있습니다.');
+    }
+  }
+  return false;
+}
+// 새 버전 확인: 앱 홈이 화면에 보일 때만 한다 (백그라운드 실행에 기대지 않는다)
+async function check() {
+  $('#storage').close(); busy(true); show('새 버전을 확인하고 있습니다.'); checkedAt = Date.now(); problem = false;
+  try { await reg.update(); } catch { return failed('network', true); }
+  if (reg.installing || reg.waiting || pending) return refresh();
+  if (problem) return; // 받기 시작하자마자 실패한 경우: 이미 이유를 보여 주고 있다
+  await refresh();
+  if (action === manage && !problem) show('최신 버전입니다 · v' + VERSION);
+}
+function checkQuietly() { checkedAt = Date.now(); reg.update().catch(() => {}); }
+$('#check').onclick = check;
+$('#notes').onclick = () => { $('#storage').close(); openPatchNotes(); };
+function manage() { $('#storage-state').textContent = '저장됨 · v' + VERSION + ' · 약 ' + size; $('#storage').showModal(); }
 $('#verify').onclick = async () => {
   busy(true); $('#storage-state').textContent = '파일을 검사하고 있습니다.';
   const s = await ask(reg.active, 'verify', 180000); busy(false);
@@ -146,7 +190,7 @@ $('#remove').onclick = async () => {
 };
 save.onclick = () => action?.();
 
-if (!sw) { action = null; save.disabled = true; show('이 브라우저에서는 오프라인 저장을 쓸 수 없습니다. 인터넷이 있으면 그대로 플레이할 수 있습니다.'); }
+if (!sw) { showUpdateNotes(); action = null; save.disabled = true; show('이 브라우저에서는 오프라인 저장을 쓸 수 없습니다. 인터넷이 있으면 그대로 플레이할 수 있습니다.'); }
 else {
   sw.addEventListener('message', (e) => {
     const m = e.data; if (!m?.agp) return;
@@ -155,12 +199,17 @@ else {
     if (m.type === 'switched') location.reload();
   });
   sw.startMessages?.();
-  addEventListener('online', () => { if (retryOnline || (pending && action === start && !save.disabled)) start(); else if (reg?.active) reg.update().catch(() => {}); else if (!save.disabled) notSaved(); });
+  addEventListener('online', () => { if (retryOnline || (pending && action === start && !save.disabled)) start(); else if (reg?.active) checkQuietly(); else if (!save.disabled) notSaved(); });
+  // 앱을 끄지 않고 다시 화면으로 돌아온 경우 (iOS 는 앱을 멈춰 두었다가 그대로 다시 보여 준다)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && reg?.active && !reg.waiting && !save.disabled && Date.now() - checkedAt > RECHECK) checkQuietly(); });
   addEventListener('offline', () => { if (!reg?.active && !save.disabled) notSaved(); });
   sw.getRegistration().then(async (r) => {
-    if (r?.scope !== SCOPE) return notSaved();
-    follow(r); await refresh();
+    if (r?.scope !== SCOPE) { notSaved(); return showUpdateNotes(); }
+    follow(r);
+    if (launched && r.active && r.waiting) { if (await applyOnLaunch()) return; }
+    else { await refresh(); if (launched && pending && action === apply && await applyOnLaunch()) return; }
+    showUpdateNotes(!!r.active);
     if (!navigator.onLine || !r.active) return;
-    if (pending && action === start) start(); else r.update().catch(() => {});
+    if (pending && action === start) start(); else if (!r.waiting) checkQuietly();
   }).catch(notSaved);
 }

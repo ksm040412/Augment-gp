@@ -1,4 +1,5 @@
 // 검사 전용: 저장소의 배포 파일을 임시 폴더에 복사해 '두 버전'을 만들고, 끊김·누락·변조를 흉내 내는 서버로 연다.
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,8 +21,16 @@ export function makeVersion(edits = {}) {
   writeFileSync(join(root, 'app.html'), app.home); writeFileSync(join(root, 'ag-worker.js'), app.worker);
   return { root, ...app, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
+// 실제로 배포됐던 커밋을 그대로 꺼낸다. 그 커밋에 있던 ag-worker.js 를 다시 만들지 않고 쓴다
+export function deployedVersion(commit) {
+  const root = mkdtempSync(join(tmpdir(), 'agp-old-'));
+  try { execFileSync('tar', ['x', '-C', root], { input: execFileSync('git', ['-C', ROOT, 'archive', commit, '--', '.', ':!docs', ':!tests', ':!tools'], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] }) }); }
+  catch (e) { rmSync(root, { recursive: true, force: true }); throw new Error('이전 배포 커밋 ' + commit + ' 을 꺼낼 수 없음 (얕은 복제면 git fetch 필요): ' + e.message); }
+  const revision = readFileSync(join(root, 'ag-worker.js'), 'utf8').match(/REVISION = "(\w+)"/)[1];
+  return { root, revision, remove: () => rmSync(root, { recursive: true, force: true }) };
+}
 export async function openSite(version) {
-  const site = { version, down: false, workerOf: null, missing: new Set(), broken: new Set(), downAfter: Infinity, log: [], served: 0 };
+  const site = { version, down: false, workerOf: null, missing: new Set(), broken: new Set(), hang: new Set(), delay: 0, downAfter: Infinity, log: [], served: 0 };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     // downAfter: 새 서비스 워커 파일은 받았지만 게임 파일을 받다가 끊긴 상황
@@ -32,14 +41,15 @@ export async function openSite(version) {
     site.log.push({ rel, referer: req.headers.referer ?? '' });
     if (site.missing.has(rel) || !existsSync(file)) return res.writeHead(404).end('not found');
     if (rel !== 'ag-worker.js') site.served++;
+    if (site.hang.has(rel)) return; // 응답이 끝나지 않는 느린 연결
     const body = readFileSync(file);
     // GitHub Pages 와 비슷하게 짧은 HTTP 캐시와 Vary 를 준다
     res.writeHead(200, { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream', 'cache-control': 'max-age=600', vary: 'Accept-Encoding' });
-    res.end(site.broken.has(rel) ? Buffer.concat([body, Buffer.from('\n')]) : body);
+    setTimeout(() => res.end(site.broken.has(rel) ? Buffer.concat([body, Buffer.from('\n')]) : body), rel === 'ag-worker.js' ? 0 : site.delay);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   site.url = 'http://127.0.0.1:' + server.address().port + BASE;
-  site.reset = () => { site.log.length = 0; site.served = 0; site.downAfter = Infinity; site.down = false; site.missing.clear(); site.broken.clear(); };
+  site.reset = () => { site.log.length = 0; site.served = 0; site.downAfter = Infinity; site.down = false; site.missing.clear(); site.hang.clear(); site.delay = 0; site.broken.clear(); };
   site.stop = () => { site.down = true; server.closeAllConnections(); };
   site.close = () => { server.close(); server.closeAllConnections(); };
   return site;
