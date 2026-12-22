@@ -211,7 +211,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let scene = null;
   let stats = null;
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
-  let drive = null, academy=null, coach=null, academyModule=null;
+  let drive = null, academy=null, coach=null, academyModule=null, academyArt=null;
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
@@ -243,7 +243,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let rearRequested = false, rearRecoveries = -1;
   const rearFrame = { now: 0, fps: rearFps, box: null };
   function rearViewFrame(now) {
-    if (!rearHud) return null;
+    if (!rearHud || (ACADEMY && ACADEMY!==4 && ACADEMY!==8)) return null;
     const available = st.status === 'running' && showsHud(scene.view) && !portrait && !infoOpen &&
       !inputBlocked() && !selectionHeld() && !raceEnded() && !rearTooSmall && window.innerHeight >= 270 && !ag06MenuOpen();
     const on = available && rearRequested;
@@ -340,7 +340,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
       raceResult: raceResults?.snapshot() ?? null,
-      ...(academy?{academy:academy.snapshot()}:{}),
+      ...(academy?{academy:academy.snapshot(),academyGuides:academyArt?.stats()}:{}),
       raceSelection: drive?.selection?.snapshot() ?? null,
       opponentAugments: RACE && drive ? opponentAugmentReport(drive.race) : null,
       raceResume: drive?.selection ? preparation.snapshot() : null,
@@ -437,7 +437,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running')) ||
       !!(ag06Ui&&(paused||portrait||document.hidden||ag06MenuOpen()));
     const pressed = blocked ? [new Set()] : [touch.pressed(), keys.pressed()];
-    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel);
+    input = blocked ? { steer: 0, throttle: 0, brake: 0 } : applyAutoAccel(combineInputs(...pressed), autoAccel&&ACADEMY!==4);
     // Draw pressed pads during preparation but never seed the short-tap latch
     // or feed controls to a paused vehicle. GO publishes this live held set.
     if (blocked || input.brake || autoAccel || keys.pressed().has('throttle')) {
@@ -605,6 +605,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   }
   function setAG06Setting(key,value,event){
     if(!ag06Ui||!paused||!ag06MenuOpen()||inputBlocked()||selectionHeld())return false;
+    if(ACADEMY===4&&key==='autoAccel')return false;
     if(ag07Presentation&&key==='ag07Sound')return setAG07Sound(value,event);
     if(ag07Presentation&&key==='ag07SoundTest')return setAG07Sound(true,event,true);
     if(ag07Presentation&&key==='ag07Volume'&&Object.hasOwn(ag07Presentation.AG07_VOLUME,value)){
@@ -919,7 +920,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     bindTapButton(pauseBtn, togglePause); // 가속을 누른 채 다른 손가락으로 눌러도 정지 (모바일은 이때 click 을 만들지 않음, v0.2.47)
     // 복구·자동 가속도 정지 버튼과 같은 방식 (가속을 누른 채 다른 손가락으로 눌러도 동작, v0.2.48 독립 검토 P2-1)
     bindTapButton(recoverBtn, requestRecover);
-    bindTapButton(autoBtn, () => {
+    if(ACADEMY!==4)bindTapButton(autoBtn, () => {
       if(inputBlocked()||selectionHeld())return;
       autoAccel = !autoAccel;
       if(ag06Ui)ag06State={...ag06State,autoAccel};
@@ -1321,6 +1322,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
   }
   try {
+    if(ACADEMY&&artPack){
+      const {createAcademyRoadArt}=await import('../render/3d/academy-road-guides.js');
+      academyArt=createAcademyRoadArt(artPack,{lesson:ACADEMY,drive,academy});artPack=academyArt.artPack;
+    }
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, artPack, playerLivery, playerHelmet, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
@@ -1369,6 +1374,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
       ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
+    if(ACADEMY===4){
+      // Keep the common pause menu and preferences intact; only this drill's
+      // auto switch is unavailable. No stored setting is changed.
+      const automatic=ag06Ui.menu.node.querySelector('[data-ag06-setting="autoAccel"]');
+      if(automatic){
+        automatic.disabled=true;
+        automatic.title='4강에서는 수동 가속으로 훈련합니다.';
+        const label=ag06Ui.menu.node.querySelector('#ag06-setting-autoAccel .ag06-menu-symbol + span');
+        if(label)label.textContent='자동 가속 (4강 사용 불가)';
+      }
+    }
     if(ag07Presentation){
       ag07Hud=ag07Presentation.mountAG07Hud(root,document.getElementById('view3d-drive'),
         {practice:ag07Practice,catalogSize:ag07CatalogSize,onAudio:event=>{
@@ -1454,6 +1470,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       }
     }
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
+    academyArt?.update();
     scene.frame(dt, rearViewFrame(now));
     if (rearRequested && scene.rearMirrorFailed?.()) {
       rearRequested = false;
@@ -1525,7 +1542,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   });
 
   if(ag07Presentation)window.addEventListener('pagehide',event=>{
-    if(event.isTrusted&&event.persisted===false)scene.disposeDriverAppearance?.();
+    if(event.isTrusted&&event.persisted===false){academyArt?.dispose();coach?.dispose();scene.disposeDriverAppearance?.();}
   });
   if(ag07Audio)window.addEventListener('pagehide',event=>{
     ag07Audio.setActive(false);

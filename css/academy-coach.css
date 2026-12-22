@@ -1,0 +1,91 @@
+/* Only imported by the training coach. Real AG07 control elements retain their
+   pointer-capture handlers, pressed state, sound authorization and camera callbacks. */
+#view3d[data-academy-lesson]{
+  --ac-ink:#f3f7fa;--ac-muted:#bccad3;--ac-teal:#65e6e1;
+  --ac-edge-x:max(2.3vw,env(safe-area-inset-left));--ac-edge-r:max(2.1vw,env(safe-area-inset-right));
+  --ac-edge-y:max(3.6vh,env(safe-area-inset-top));--ac-tools-h:44px;
+  --ac-pane:linear-gradient(118deg,rgba(19,36,48,.95),rgba(20,35,46,.86));
+  --ac-rule:1px solid rgba(191,207,218,.49);--ac-font:system-ui,-apple-system,"Malgun Gothic",sans-serif;
+}
+#view3d[data-academy-lesson] :is(.ac-track-brand,.ac-ribbon,.ac-coach,.ac-done){font-family:var(--ac-font);-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.ac-track-brand{position:absolute;z-index:5;left:var(--ac-edge-x);top:var(--ac-edge-y);display:flex;align-items:center;gap:8px;min-height:34px;color:#0d2431;text-decoration:none;filter:drop-shadow(0 1px 2px #dfedf0b0)}
+.ac-identity-mark{display:block;width:clamp(28px,3.2vw,49px);aspect-ratio:68/46;background:currentColor;mask:url('../art/ag07/ui/championship-mark.svg') center/contain no-repeat;-webkit-mask:url('../art/ag07/ui/championship-mark.svg') center/contain no-repeat}
+.ac-identity{display:grid;gap:2px}.ac-identity b{font-weight:950;font-size:clamp(15px,1.73vw,27px);line-height:1;letter-spacing:-.045em}.ac-identity small{font-weight:650;font-size:clamp(9px,.99vw,15px);line-height:1.2;letter-spacing:-.01em}
+.ac-ribbon{position:absolute;z-index:4;pointer-events:none;left:50%;top:13.4%;transform:translateX(-50%);padding:8px 26px 9px;width:min(41vw,570px);min-height:48px;display:grid;justify-items:center;align-content:center;gap:2px;text-align:center;color:#fff;line-height:1.2;background:linear-gradient(90deg,transparent,#152a38ce 20%,#142637e3 50%,#152a38ce 80%,transparent);text-shadow:0 1px 3px #071018}
+.ac-ribbon strong{font-size:clamp(13px,1.34vw,20px);font-weight:800;letter-spacing:-.04em;word-break:keep-all}.ac-ribbon small{color:#e0e9ed;font-size:clamp(10px,.99vw,15px);font-weight:500}
+#view3d[data-academy-lesson] .ac-coach{position:absolute;right:var(--ac-edge-r);top:max(13.65%,calc(var(--ac-edge-y) + var(--ac-tools-h) + 9px));width:clamp(202px,18vw,282px);max-width:32vw;min-height:0;max-height:60%;overflow:visible;padding:0;border:var(--ac-rule);border-radius:11px;color:#f3f7fa;background:var(--ac-pane);box-shadow:0 2px 10px #07131d42;line-height:1.25;z-index:6;font-size:clamp(12px,1vw,15px)}
+.ac-board-head,.ac-board-task,.ac-board-foot{padding:clamp(9px,1.23vh,14px) clamp(12px,1vw,17px)}
+.ac-board-head{border-bottom:1px solid #afc4cb35}.ac-eyebrow,.ac-drill-en,.ac-unit,.ac-input{display:block}.ac-eyebrow{color:var(--ac-teal);font-weight:750;font-size:clamp(9px,.86vw,13px);letter-spacing:.015em}
+.ac-goal{margin:5px 0 2px;color:#fff;font-size:clamp(16px,1.39vw,22px);font-weight:850;line-height:1.2;letter-spacing:-.04em;word-break:keep-all}
+.ac-drill-en,.ac-unit,.ac-input{color:#b8c8d1;font-size:clamp(10px,.9vw,13px);font-weight:500;line-height:1.25}
+.ac-board-task,.ac-board-foot{position:relative;padding-left:calc(clamp(12px,1vw,17px) + 24px)}.ac-board-task::before,.ac-board-foot::before{position:absolute;top:clamp(9px,1.23vh,14px);left:clamp(12px,1vw,17px);width:14px;height:14px;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font:850 11px/1 var(--ac-font);box-sizing:content-box}
+.ac-board-task::before{content:'✓';color:#65dfd6}.ac-board-foot::before{content:'!';color:#ffbc56}
+.ac-live,.ac-action{font-weight:760;line-height:1.22;display:block;letter-spacing:-.033em;word-break:keep-all}
+.ac-unit,.ac-input{margin:2px 0 0}.ac-meter{appearance:none;-webkit-appearance:none;display:block;margin:8px 0 0;width:100%;height:5px;border:none;border-radius:8px;overflow:hidden;background:#455461;color:#47ccc8}
+.ac-meter::-webkit-progress-bar{background:#455461}.ac-meter::-webkit-progress-value{background:linear-gradient(90deg,#13aaa8,#72e9d9);border-radius:6px}.ac-meter::-moz-progress-bar{background:#54d5d2}
+.ac-board-foot{border-top:1px solid #93a5af33;padding-bottom:2px}
+#view3d[data-academy-lesson] .ac-tools{padding:0 clamp(12px,1vw,17px) 4px;margin:0;text-align:right}
+#view3d[data-academy-lesson] .ac-tools summary{color:#b9cdd1;font:600 10px/1.3 var(--ac-font);display:inline-flex;align-items:center;justify-content:flex-end;min-height:24px;min-width:52px;padding:3px 0;list-style:none;cursor:pointer}
+.ac-tools summary::-webkit-details-marker{display:none}.ac-tools summary::after{content:'⌄';padding-left:5px}
+#view3d[data-academy-lesson] .ac-tools[open]{background:#142632;border-radius:0 0 10px 10px;border-top:1px solid #7f9ea344;text-align:left;max-height:31vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.ac-tools[open] .ac-hint{font-size:12px;color:#d9e3e8;font-weight:500;line-height:1.4}
+#view3d[data-academy-lesson] .ac-tools[open] a{border:1px solid #536b79;background:#273d4b;color:#f0f8fa;padding:5px;min-height:31px}
+#view3d[data-academy-lesson] .ac-tools[open] a:focus-visible,.ac-track-brand:focus-visible{outline:2px solid #6ef4e6}
+#view3d[data-academy-lesson] .ac-coach[data-failed]{border-color:#ffb443}
+#view3d[data-academy-lesson] .ac-coach[data-failed] .ac-board-task::before{content:'!';color:#ffb443}
+#view3d[data-academy-lesson] #view3d-drive{top:var(--ac-edge-y);right:var(--ac-edge-r);z-index:6;gap:0;padding:1px 2px;min-height:var(--ac-tools-h);border:var(--ac-rule);border-radius:9px;background:linear-gradient(120deg,#283e4ece,#1d3041de);box-shadow:0 2px 8px #06132142;align-items:center;justify-content:center}
+#view3d.ag06.ag07[data-academy-lesson] #view3d-drive button:not([hidden]):not(#view3d-auto){width:var(--ac-tools-h);min-width:var(--ac-tools-h);height:var(--ac-tools-h);min-height:var(--ac-tools-h);border:0;border-radius:6px;background:transparent;box-shadow:none;color:#edf6f9;display:grid;place-items:center}
+#view3d.ag06.ag07[data-academy-lesson] #view3d-drive button:active{background:#42d9d644!important}
+#view3d[data-academy-lesson] #view3d-drive #view3d-recover,#view3d[data-academy-lesson] #view3d-drive #view3d-auto{display:none!important}
+#view3d[data-academy-lesson] #view3d-view{order:0;--ag06-icon:url("../assets/academy/ui/view.svg")!important}
+#view3d[data-academy-lesson] #view3d-pause{order:1}#view3d[data-academy-lesson] #ac-restart{order:2;--ag06-icon:url("../assets/academy/ui/restart.svg")}
+#view3d[data-academy-lesson] #ag07-sound{order:3}
+#view3d[data-academy-lesson]:not([data-academy-lesson="4"]):not([data-academy-lesson="8"]) #view3d-left-hud,
+#view3d[data-academy-lesson]:not([data-academy-lesson="4"]):not([data-academy-lesson="8"]) .race-proximity,
+#view3d[data-academy-lesson]:not([data-academy-lesson="7"]):not([data-academy-lesson="8"]) .ag07-damage,
+#view3d[data-academy-lesson]:not([data-academy-lesson="5"]):not([data-academy-lesson="6"]):not([data-academy-lesson="8"]) .ag06-owned-dock,
+#view3d[data-academy-lesson] :is(.ag06-timing,.ag06-corner-brand){display:none}
+#view3d[data-academy-lesson="4"] .ag06-rank,#view3d[data-academy-lesson="4"] #view3d-minimap svg,#view3d[data-academy-lesson="4"] .ag07-race-type{display:none}
+#view3d[data-academy-lesson="4"] #view3d-left-hud,#view3d[data-academy-lesson="8"] #view3d-left-hud{--map-top:max(94px,14.8vh)}
+#view3d[data-academy-lesson="8"] #view3d-left-hud{top:calc(var(--map-top) + 31px)}
+#view3d.ag06.ag07[data-academy-lesson] .ag06-speed-shell{bottom:max(1.8vh,env(safe-area-inset-bottom));width:min(21vw,320px);left:50%;gap:3px}
+#view3d.ag06.ag07[data-academy-lesson] .ag06-speed{background:linear-gradient(105deg,#112532cf,#0c1d2ae6);border:var(--ac-rule);border-radius:7px;padding:0 9% 3px;min-height:0;clip-path:none;overflow:hidden}
+#view3d[data-academy-lesson] .ag06-speed-band{height:3px;width:97%;margin:0 auto 1px}
+#view3d.ag06.ag07[data-academy-lesson] .ag06-speed-value{font-size:clamp(22px,2.65vw,41px);line-height:1;min-width:0;font-weight:800}
+#view3d.ag06.ag07[data-academy-lesson] .ag06-unit{font-size:clamp(10px,1.05vw,16px)}#view3d[data-academy-lesson] .ag06-driving-badges{position:absolute;right:3px;bottom:2px}
+#view3d[data-academy-lesson] #pads{padding-inline:max(2.8vw,env(safe-area-inset-left)) max(2.8vw,env(safe-area-inset-right));padding-bottom:max(4.9vh,env(safe-area-inset-bottom))}
+#view3d[data-academy-lesson] #pads .cluster{gap:2.5vw;align-items:flex-start}
+#view3d.ag06.ag07[data-academy-lesson] #pads .cluster button{width:clamp(53px,10.5vw,160px);height:clamp(54px,18.5vh,160px);border-radius:11px}
+#view3d.ag06.ag07[data-academy-lesson] #pads .right button[data-control=throttle]{height:clamp(77px,25.5vh,220px)}
+#view3d.ag06.ag07[data-academy-lesson] #pads button::before{inset:0;border-radius:11px;border:1.5px solid #d7e5eca3;background:linear-gradient(135deg,#1b36434d,#17293665);box-shadow:inset 0 0 0 1px #d9eff819,0 2px 5px #10283826}
+#view3d.ag06.ag07[data-academy-lesson] #pads button.on::before{background:linear-gradient(148deg,#0a8f91a8,#104451aa);border-color:#7affea}
+#view3d.ag06.ag07[data-academy-lesson] #pads button.on[data-control=brake]::before{background:linear-gradient(145deg,#a93545ba,#642b35af);border-color:#ff9396}
+#view3d.ag06.ag07[data-academy-lesson] #pads button.ac-target{outline:2px solid #5bf0e7!important;outline-offset:3px;animation:ac-pulse 2.6s ease-in-out infinite}
+#view3d[data-academy-lesson] #pads button.ac-target::before{border:2px solid #63f4ef;box-shadow:0 0 8px #0ae9de6b,inset 0 0 10px #17d6ce36}
+#view3d[data-academy-lesson] #pads button.ac-target::after{filter:brightness(1.25) drop-shadow(0 0 5px #78fff8a6)}
+#view3d.ag06.ag07[data-academy-lesson] #pads .right button::after{background-size:auto 63%;padding-bottom:6%;font-size:clamp(9px,1.35vw,20px);font-weight:800}
+#view3d[data-academy-lesson] #pads .left button::after{width:54%;height:54%;left:23%;top:23%}
+@keyframes ac-pulse{0%,100%{box-shadow:0 0 4px 2px #00dcd84a}50%{box-shadow:0 0 14px 3px #00e6e182}}
+#view3d[data-academy-lesson] .ac-done{width:min(490px,86vw);padding:clamp(18px,3.5vw,44px);border:var(--ac-rule);border-radius:12px;background:linear-gradient(130deg,#1b313def,#101d29f5 78%);box-shadow:0 18px 65px #05101770;border-top:3px solid #4de0d9}
+.ac-complete-tag{display:block;margin-top:14px;color:#73e8dc;font-size:.72rem;letter-spacing:.1em}.ac-done .ac-result-detail{border-block-start:1px solid #87a1ab40;padding-block-start:.7rem}
+#view3d[data-academy-completed] :is(#pads,#view3d-drive,.ag06-live,#view3d-left-hud,.ag07-damage){visibility:hidden}
+#view3d[data-academy-lesson]:is([data-msg],[inert],[data-ag06-menu]) :is(.ac-ribbon,.ac-coach,.ac-track-brand,#view3d-drive),
+#view3d[data-academy-lesson]:has(#view3d-rotate:not([hidden])) :is(.ac-ribbon,.ac-coach,.ac-track-brand){visibility:hidden}
+@media(max-height:480px),(max-width:880px){
+ #view3d[data-academy-lesson]{--ac-tools-h:34px;--ac-edge-y:max(2.4vh,env(safe-area-inset-top))}
+ #view3d[data-academy-lesson] .ac-coach{width:clamp(150px,22vw,195px);top:max(14%,calc(var(--ac-edge-y) + var(--ac-tools-h) + 6px));border-radius:7px}
+ .ac-goal{font-size:clamp(13px,1.9vw,17px);margin:3px 0 0}.ac-board-head,.ac-board-task,.ac-board-foot{padding:5px 8px}
+ .ac-board-foot,.ac-board-task{padding-left:28px}.ac-board-task::before,.ac-board-foot::before{left:7px;top:5px;font-size:9px;border-width:1.5px;width:12px;height:12px}
+ .ac-drill-en,.ac-unit{display:none}.ac-eyebrow{font-size:8px}.ac-input{font-size:9px}.ac-live,.ac-action{font-size:11px}.ac-meter{margin-top:4px;height:3px}
+ #view3d[data-academy-lesson] .ac-tools{padding:0 8px 0}.ac-ribbon{top:15%;width:43vw;min-height:25px;padding:5px 12px}
+ .ac-ribbon small{display:none}.ac-ribbon strong{font-size:12px}.ac-identity small{font-size:8px}.ac-track-brand{gap:4px}.ac-identity b{font-size:15px}
+ #view3d[data-academy-lesson] #view3d-drive button::before{width:18px;height:18px}
+ #view3d[data-academy-lesson="8"] #view3d-left-hud{top:88px}
+ #view3d[data-academy-lesson="4"] #view3d-left-hud{top:52px}
+ #view3d[data-academy-lesson] .ac-tools[open]{max-height:36vh}
+}
+@media(max-height:340px){#view3d[data-academy-lesson] .ac-coach{max-width:24vw}.ac-ribbon{top:19%}.ac-ribbon strong{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#view3d[data-academy-lesson] #pads button.ac-target{animation:none!important;box-shadow:0 0 5px #00dcd8}}
+/* The dark wordmark also crosses the real Harbor buildings. A feathered light
+   backing, rather than a solid panel, preserves its silhouette over both sky and roof. */
+.ac-track-brand::before{content:"";position:absolute;z-index:-1;inset:-5px -12px;border-radius:45%;background:radial-gradient(ellipse at center,#d8eaf1ad,transparent 77%);pointer-events:none}

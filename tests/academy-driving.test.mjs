@@ -31,12 +31,20 @@ async function rig(n){
   function pick(i){const a=drive.selection.snapshot().offer;assert.ok(drive.confirmSelection({offerId:a.id,cardId:a.candidates[i]}).ok);lesson.update();}
   return {drive,race,session,lesson,step,repeat,pick};
 }
+function approachStop(r){ // Actual control frames, following the existing AI steering line, no teleports.
+  for(let i=0;i<1200&&r.session.dist<252&&!r.lesson.stopped;i++){
+    const speed=r.drive.view().forward;
+    const input=aiDecide(track,r.session.params,r.drive.view(),AI_BASIC,.65);
+    r.step({...input,throttle:speed<39?.6:0,brake:speed>43?.3:0});
+  }
+  assert.ok(r.session.dist>=250,'arrived in the real stop zone');
+}
 test('01: requires driven distance, both real steering directions then a brake to standstill',async()=>{
-  const {lesson,repeat,session}=await rig(1);repeat({},240);assert.equal(lesson.snapshot().phase,0);
+  const r=await rig(1),{lesson,repeat,session}=r;repeat({},240);assert.equal(lesson.snapshot().phase,0);
   repeat(gas,200);assert.equal(lesson.snapshot().phase,1);
   repeat({...gas,steer:-1},12);assert.equal(lesson.snapshot().phase,2);
   repeat({...gas,steer:1},30);assert.equal(lesson.snapshot().phase,3);
-  repeat({brake:1},200);assert.ok(lesson.snapshot().done);assert.ok(session.dist>30);
+  approachStop(r);repeat({brake:1},200);assert.ok(lesson.snapshot().done);assert.ok(session.dist>30);
 });
 test('02: launch needs a fresh post-lights press; the lesson reads the official reaction clock',async()=>{
   const {race,lesson,repeat}=await rig(2);repeat({},goTickOf(race.lights)+4);assert.equal(lesson.snapshot().done,false);
@@ -93,25 +101,54 @@ test('03: ignoring the braking target does not earn a safe corner by elapsed tim
   const {lesson,repeat}=await rig(3);repeat(gas,2000);
   assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().failed,true);
 });
-test('04: coasting a positioned car without operating it earns neither the pass nor graduation',async()=>{
-  const {race,lesson,repeat}=await rig(4);repeat({},800);
-  assert.ok(race.overtakes.log.some(e=>e.passerId==='car-0'&&e.passedId==='car-1'),'재현 조건: 시작 속도만으로 공식 추월이 기록된다');
-  assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().phase,0);
-  assert.equal(lesson.snapshot().failed,true,'갇히지 않고 재도전 안내');
+const carState=r=>r.race.cars.map(({id,session:s,contact})=>({
+  id,car:{...s.car},s:s.s,dist:s.dist,lap:s.lap,time:s.time,tick:s.tick,contacts:contact.count
+}));
+test('04: no input or generated auto acceleration leaves all eight cars and their rendered poses frozen',async()=>{
+  const r=await rig(4),{race,drive,lesson,repeat}=r;
+  const prior=carState(r),pose=drive.poses(),others=drive.others();
+  assert.equal(pose.cur.x,r.session.car.x);assert.equal(pose.cur.y,r.session.car.y);
+  for(const q of others)assert.deepEqual(q.cur,(({x,y,heading})=>({x,y,heading}))(race.byId[q.id].session.car));
+  repeat({},1800);repeat({throttle:1,autoAccel:true,manualThrottle:false},140);repeat({},655);
+  assert.equal(race.tick,0);assert.equal(drive.clock.tick,0);assert.deepEqual(carState(r),prior);
+  assert.deepEqual(drive.poses(),pose);assert.deepEqual(drive.others(),others);
+  assert.equal(race.overtakes.log.length,0);assert.equal(lesson.snapshot().done,false);
+  assert.equal(lesson.snapshot().failed,false);assert.equal(lesson.snapshot().waitingForManual,true);
+  assert.equal(drive.queueThrottleTap(),false);assert.equal(drive.requestRecover(),false);
 });
-// 독립 검수 #145 P2: 무입력 N틱 → 가속 1틱 → 무입력으로 추월과 양보가 모두 통과하던 문제
-for(const idle of [0,60,120,180,240,300])test(`04: idle ${idle} ticks, one throttle tick, then idle earns no stage`,async()=>{
-  const {lesson,step}=await rig(4);
-  for(let i=0;i<1600;i++)step(i===idle?gas:{});
+// Prior one-tick exploit: wait as long as desired, then commit exactly one real
+// manual-gas physics tick. It may launch the drill, but cannot count as a pass.
+for(const idle of [0,60,120,180,240,300,1800])test(`04: idle ${idle} frames, one genuine throttle tick, then idle earns no stage`,async()=>{
+  const r=await rig(4);const {lesson,step,race}=r;
+  r.repeat({},idle);assert.equal(race.tick,0);
+  step(gas);step(gas);assert.equal(race.tick,1);
+  r.repeat({},1600);
   assert.equal(lesson.snapshot().phase,0);assert.equal(lesson.snapshot().done,false);assert.equal(lesson.snapshot().failed,true);
 });
-test('04: driving that starts after the automatic pass is not credited retroactively',async()=>{
-  for(const idle of [120,180,240]){
-    const {lesson,repeat}=await rig(4);repeat({},idle);repeat(gas,200);
-    assert.equal(lesson.snapshot().phase,0,String(idle));assert.equal(lesson.snapshot().done,false);
-  }
+test('04: generated throttle after one manual tick cannot earn a pass, later manual gas cannot retroactively credit',async()=>{
+  const r=await rig(4);r.step(gas);r.step(gas);assert.equal(r.race.tick,1);
+  r.repeat({throttle:1,autoAccel:true,manualThrottle:false},140);r.repeat({},655);
+  assert.equal(r.lesson.snapshot().failed,true);assert.equal(r.lesson.snapshot().phase,0);
+  r.repeat(gas,200);assert.equal(r.lesson.snapshot().done,false);
 });
 const drivePass=(r)=>r.repeat(()=>r.lesson.snapshot().phase?{}:aiDecide(track,r.drive.session.params,r.drive.view(),AI_BASIC,.70,null,-4,Infinity,0),84);
+test('04: after waiting 30 seconds, real manual driving passes and yields through the actual blue flag',async()=>{
+  const r=await rig(4),before=carState(r);r.repeat({},1800);
+  assert.deepEqual(carState(r),before);assert.equal(r.race.tick,0);
+  drivePass(r);assert.equal(r.lesson.snapshot().phase,1);assert.equal(r.lesson.snapshot().waitingForManual,false);
+  r.repeat(gas,15);r.repeat({},1500);
+  assert.equal(r.lesson.snapshot().done,true);assert.equal(r.race.byId['car-0'].contact.count,0);
+});
+test('04: an active launch frame after a long rendering gap does not consume waiting time',async()=>{
+  const r=await rig(4);r.drive.setInput(gas);r.drive.frame(30000,true,true);r.lesson.update();
+  assert.equal(r.race.tick,0);assert.equal(r.lesson.snapshot().waitingForManual,false);
+  r.drive.frame(30000+1000/60,true,true);assert.equal(r.race.tick,1);
+});
+test('04: after a genuine pass auto-only throttle does not satisfy the manual yielding requirement',async()=>{
+  const r=await rig(4);drivePass(r);assert.equal(r.lesson.snapshot().phase,1);
+  r.repeat({throttle:1,autoAccel:true,manualThrottle:false},150);r.repeat({},1500);
+  assert.equal(r.lesson.snapshot().done,false);assert.equal(r.lesson.snapshot().failed,true);
+});
 test('04: a genuine pass followed by pure no input does not graduate the blue-flag stage',async()=>{
   for(const taps of [0,1]){
     const r=await rig(4);drivePass(r);assert.equal(r.lesson.snapshot().phase,1);
@@ -132,4 +169,23 @@ test('04: natural yielding needs neither steering nor braking: lift, or keep lig
     assert.ok(flagged,name);assert.ok(r.lesson.snapshot().done,name+JSON.stringify(r.lesson.snapshot()));
     assert.equal(r.race.byId['car-0'].contact.count,0,name);
   }
+});
+test('01: real stopping target stays fixed from lesson start and accepts only asphalt within its bounds',async()=>{
+  const r=await rig(1),{lesson,repeat,session}=r;
+  const before=lesson.snapshot().target;assert.deepEqual([before.start,before.end],[250,340]);
+  repeat(gas,200);repeat({...gas,steer:-1},12);repeat({...gas,steer:1},30);
+  const target=lesson.snapshot().target;assert.deepEqual(target,before);assert.equal(lesson.snapshot().phase,3);
+  assert.ok(target.startDist>=target.entryDist&&target.endDist>target.startDist);
+  repeat({},5);assert.deepEqual(lesson.snapshot().target,target);
+  repeat({brake:1},200);assert.equal(lesson.snapshot().done,false,'stopping before target does not pass');
+  approachStop(r);repeat({brake:1},200);assert.ok(lesson.snapshot().done);
+  assert.ok(session.dist>=target.startDist&&session.dist<=target.endDist);
+  assert.equal(session.surface,'asphalt');
+});
+test('01: speeding through the stop zone requires retry, not completion somewhere further along',async()=>{
+  const {lesson,repeat,session,drive}=await rig(1);
+  repeat(gas,200);repeat({...gas,steer:-1},12);repeat({...gas,steer:1},30);
+  const target=lesson.snapshot().target;repeat(()=>({...aiDecide(track,session.params,drive.view(),AI_BASIC,.65),throttle:1,brake:0}),800);
+  assert.ok(session.dist>target.endDist);assert.equal(lesson.snapshot().done,false);
+  assert.equal(lesson.snapshot().failed,true);
 });

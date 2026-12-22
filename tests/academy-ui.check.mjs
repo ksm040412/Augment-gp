@@ -9,7 +9,7 @@ const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||un
 const evidence=process.env.AGP_ACADEMY_CAPTURES;
 if(evidence)await mkdir(evidence,{recursive:true});
 try{
- for(const [width,height] of [[667,320],[844,390],[1194,834],[1366,768]]){
+ for(const [width,height] of [[667,320],[844,390],[1194,834],[1280,720],[1366,768]]){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:width<1200,hasTouch:width<1200});
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   const act=async loc=>width<1200?loc.tap():loc.click();
@@ -21,21 +21,38 @@ try{
    await page.locator('.save-actions').waitFor();assert.equal(await invite.count(),0);
    await act(page.locator('.save-actions a[href="./academy.html"]'));
   }else await act(invite.getByRole('link',{name:'시작하기'}));
-  await page.locator('#academy-lessons li:nth-child(8) a').waitFor();
-  assert.equal(await page.locator('#academy-lessons li').count(),8);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
-  for(const [i,a] of (await page.locator('#academy-lessons a').all()).entries()){
-   assert.equal(new URL(await a.getAttribute('href'),origin).searchParams.get('academy'),String(i+1));
-   const box=await a.boundingBox();assert.ok(box.width>=44&&box.height>=44);
+  await page.locator('#academy-lessons .academy-card').first().waitFor();
+  assert.equal(await page.locator('#academy-continue').textContent(),'첫 수업 시작');
+  assert.equal(await page.locator('#academy-progress .earned').count(),0);
+  assert.equal(await page.locator('#academy-prev').isDisabled(),true);
+  for(let n=1;n<=2;n++){
+   if(n===2)await act(page.getByRole('button',{name:'다음 페이지'}));
+   assert.equal(await page.locator('#academy-page-counter').textContent(),'PAGE '+n+' / 2');
+   assert.equal(await page.locator('#academy-lessons li').count(),4);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+   const links=await page.locator('#academy-lessons a').all(),boxes=[];
+   for(const [i,a] of links.entries()){
+    assert.equal(new URL(await a.getAttribute('href'),origin).searchParams.get('academy'),String(i+1+(n-1)*4));
+    const box=await a.boundingBox();assert.ok(box.width>=44&&box.height>=44);boxes.push(box);
+   }
+   assert.ok(Math.abs(boxes[0].y-boxes[1].y)<2&&boxes[1].x>boxes[0].x&&boxes[2].y>boxes[0].y); // real 2×2
+   await page.locator('#academy-lessons img').evaluateAll(es=>Promise.all(es.map(e=>e.decode())));
+   assert.equal(await page.locator('#academy-lessons img').evaluateAll(es=>es.every(e=>e.complete&&e.naturalWidth>0)),true);
+   if(evidence){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:evidence+'/academy-hub-'+width+'x'+height+'-p'+n+'.jpg',type:'jpeg',quality:86});}
   }
-  if(evidence&&width===844){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:evidence+'/academy-syllabus-844.jpg',type:'jpeg',quality:78});}
+  assert.equal(await page.locator('#academy-next').isDisabled(),true);
+  await act(page.getByRole('button',{name:'이전 페이지'}));
+  assert.equal(await page.locator('#academy-page-counter').textContent(),'PAGE 1 / 2');
   await page.evaluate(async()=>{
-   const {academyStore}=await import('./js/ui/academy-storage.js');const s=academyStore();s.start(4);s.complete(2);
+   const {academyStore}=await import('./js/ui/academy-storage.js');const s=academyStore();s.skip(3);s.start(4);s.complete(2);
    localStorage.setItem('academy-check-existing-season','unchanged');
   });
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#academy-continue').href.endsWith('academy=4'));
   assert.equal(await page.locator('#academy-count').textContent(),'1 / 8');
+  assert.equal(await page.locator('#academy-lessons li.skipped').count(),1);
+  assert.equal(await page.locator('#academy-progress .earned').count(),1); // a skip never fills a segment
+  assert.equal(await page.locator('#academy-license').textContent(),'IN PROGRESS');
   // Isolated view: use real storage and state transitions, a small detached
   // vehicle-controls fixture, not a fake game result or physical graduation.
   await page.evaluate(async()=>{
@@ -55,6 +72,15 @@ try{
   await act(page.locator('.ac-done a[href="./season.html#new"]'));await page.getByRole('heading',{name:'새 시즌'}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('academy-check-existing-season')),'unchanged');
   await page.goto(origin+'academy.html');await page.waitForFunction(()=>document.querySelector('#academy-count').textContent==='2 / 8');
+  assert.equal(await page.locator('#academy-license').textContent(),'IN PROGRESS'); // final lesson alone isn't a full pass
+  const second=await ctx.newPage();await second.goto(origin+'academy.html');
+  await second.evaluate(async()=>{
+   const s=(await import('./js/ui/academy-storage.js')).academyStore();
+   for(let n=1;n<=8;n++)s.complete(n);
+  });
+  await page.waitForFunction(()=>document.querySelector('#academy-license').textContent==='ISSUED'); // live cross-tab completion
+  await second.close();await page.reload();await page.waitForFunction(()=>document.querySelector('#academy-license').textContent==='ISSUED');
+  assert.equal(await page.locator('#academy-progress .earned').count(),8);
   assert.deepEqual(errors,[]);await ctx.close();console.log(width+'×'+height+': first visit / skip-or-start / 8 links / coach UI fixture / graduate navigation / storage OK');
  }
 }finally{await browser.close();srv.close();}
