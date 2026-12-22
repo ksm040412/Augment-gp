@@ -12,7 +12,7 @@
 |---|---|
 | `app.html`, `css/app-home.css`, `js/ui/app-home.js` | 앱 홈, 실제 기록 표시, 설치 안내, 저장·업데이트 화면 |
 | `js/ui/app-return.js` | 앱 진입 여부에 따른 복귀 동선 |
-| `js/ui/patch-notes.js`, `css/patch-notes.css`, `data/patch-notes.json` | 패치노트 화면과 내용 |
+| `js/ui/patch-notes.js`, `js/ui/patch-notes-view.js`, `css/patch-notes.css`, `data/patch-notes.json` | 패치노트 화면과 내용 |
 | `app.webmanifest`, `ag-*.png` | 설치 정보와 아이콘(시험판 그대로) |
 | `ag-worker.js` | **자동 생성.** 파일별 지문이 든 서비스 워커 |
 | `tools/app-files.mjs` | 7개 화면에서 실제로 참조하는 파일을 따라가 목록 산출 |
@@ -21,7 +21,7 @@
 실행 파일(html·js·css·art·data 등)을 바꾸면 `npm run app:pack`을 실행하고 결과를 함께 커밋한다. 잊으면 `npm test`가 실패한다. 플레이어에게는 설치·빌드가 필요 없다.
 
 ## 저장 규칙
-- 339개, 23,345,431바이트(약 23.3MB). 차고 상세 드라이버 GLB와 로더가 추가되었다. 편집용 Blender 원본과 문서의 비교 이미지들은 저장 대상이 아니다. 온라인 화면·API·WebSocket, 문서, 검사, 개발 도구, 개인 기록은 들어가지 않는다.
+- 340개, 23,360,100바이트(약 23.4MB), revision `ed0f1c237894158d`. 차고 상세 드라이버 GLB와 로더가 추가되었다. 편집용 Blender 원본과 문서의 비교 이미지들은 저장 대상이 아니다. 온라인 화면·API·WebSocket, 문서, 검사, 개발 도구, 개인 기록은 들어가지 않는다.
 - 저장은 사용자가 **오프라인 저장**을 눌러야 시작한다. 그 전에는 인터넷이 필요하다고 표시한다.
 - 캐시 이름은 `agp-pwa:<하위 경로 주소>:<버전>`이다. 자기 주소로 시작하는 캐시만 지운다.
 - 모든 파일은 지문(SHA-256)이 맞을 때만 저장한다. 모두 받아야 새 버전이 된다.
@@ -44,8 +44,11 @@
 이미 설치한 v0.2.73 앱도 다시 설치할 필요가 없다. 이전 앱 홈이 새 버전을 받아 두고, 창을 모두 닫았다 열면 바뀐다. 오프라인 저장을 하지 않은 사용자는 항상 인터넷의 최신 화면을 쓴다.
 
 ## 패치노트
-- 업데이트 뒤 앱 홈에서 한 번 보여 주고, **확인**을 누르거나 창을 닫으면 그 버전은 다시 나오지 않는다. 보기 전에 앱이 꺼지면 다음에 다시 나온다. 여러 버전을 건너뛰었으면 함께 보여 준다. 처음 온 플레이어에게는 나오지 않는다.
-- 다시 보기: 시즌 메인 메뉴 → **설정** → **패치노트 보기**, 또는 앱 홈 → **저장 완료** → **패치노트**.
+- 업데이트 뒤 앱 홈에서 한 번 보여 준다. **확인**을 명시적으로 누르고 저장이 성공했을 때만 본 버전으로 기록한다. 그 전 Escape·페이지 이동·창 종료 시 기록하지 않으므로 다음 실행에서 다시 보여 줄 수 있다. 여러 버전을 건너뛰었으면 함께 보여 준다. 처음 온 플레이어에게는 나오지 않는다.
+- 다중 창: 같은 저장 출처의 Web Locks 배타 잠금을 노트 확인부터 자동 팝업 종료까지 유지한다. 두 앱 홈이 수동 적용 뒤 함께 새로고침해도 한 곳만 자동 표시한다. 창 종료 시 브라우저가 잠금을 해제하며 영구 임대 키나 임의 만료 시간을 사용하지 않는다. 이미 더 최신 버전을 확인한 경우 과거 버전으로 덮어쓰지 않는다. Web Locks 또는 저장소에 접근할 수 없거나 확인 기록이 손상된 브라우저는 자동 표시만 보류하고, 기존 기록을 보존하며 수동 다시 보기는 허용한다.
+- 디자인: 실제 현재 게임 화면 위에 네이티브 모달로 표시한다. 고정 배경 이미지 없이 사선 AG07 패널·청록 배지·신규 콘텐츠/게임플레이 카드·버전/출시일, 오류 수정/밸런스 별도 접기·펼치기, 15px 본문 내부 스크롤과 44px 이상 하단 고정 확인 버튼을 적용한다. 과거 버전은 같은 카드의 버전별 접기·펼치기이며 노트 원문은 모두 유지한다. 안전 영역과 짧은 가로 화면을 지원한다.
+- 다시 보기: 시즌 메인 메뉴 → **설정** → **패치노트 보기**, 또는 앱 홈 → **저장 완료** → **패치노트**. 수동 보기에는 창 단위 제한이 없고 자동 확인 기록도 변경하지 않는다.
+- 실제 Chromium 화면: [현재 업데이트](evidence/patch-notes/AGP-patch-notes-actual.jpg), [6개 해상도](evidence/patch-notes/AGP-patch-notes-responsive.jpg), [상세 펼침](evidence/patch-notes/AGP-patch-notes-expanded.jpg). 원본 참고 배경 사진은 게임 및 PWA에 추가하지 않았다.
 - 확인한 버전은 새 키 `augment-gp.patch-notes.v1`에만 적는다. 기존 저장 형식은 바꾸지 않았다.
 - 시즌 메뉴만 쓰는 웹 사용자에게는 자동 창이 뜨지 않는다. 설정에서 볼 수 있다.
 
@@ -72,10 +75,12 @@ iPhone·iPad에서는 Safari와 설치한 앱의 저장 공간이 다를 수 있
 npm test
 AGP_CHROMIUM=<크로미엄 경로> node tests/app-update.check.mjs
 AGP_CHROMIUM=<크로미엄 경로> node tests/app-activation.check.mjs
-AGP_ONLY=old|auto|break|kill AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
+AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
+AGP_ONLY=old|auto|break|kill|multi AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
+AGP_PATCH_SHOTS=/tmp/agp-patch-shots AGP_CHROMIUM=<크로미엄 경로> node tests/patch-notes-design.check.mjs
 AGP_ONLY=menus|courses|academy AGP_CHROMIUM=<크로미엄 경로> node tests/app-offline.check.mjs
 ```
-`app-auto-update`는 실제 배포 커밋 `494a01c`(v0.2.73)를 이전 버전으로 쓰므로 전체 git 기록이 필요하다. `AGP_ONLY` 없이 실행하면 모든 부분을 차례로 검사한다. `app-offline`의 아카데미 주행은 초가 아니라 물리 틱 한도로 기다린다. 틱이 60초 동안 멈춰 있을 때만 시간 초과로 본다. 공간 부족은 실제 디스크가 아니라 모의 저장소로 검사했다.
+`app-auto-update`는 실제 배포 커밋 `494a01c`(v0.2.73)를 이전 버전으로 쓰므로 전체 git 기록이 필요하다. `AGP_ONLY` 없이 실행하면 모든 부분을 검사한다. `multi`는 실제 두 앱 홈 수동 적용, 한 창에서만 자동 표시, 미확인 상태 창 종료/Escape 뒤 재출시, 확인 저장 후 중복 표시 없음, 두 창의 수동 다시 보기 독립을 검증한다. 확인 테스트는 실제 localStorage 기록과 팝업 닫힘을 모두 기다리고, 중단·재시도는 서비스 워커 및 버튼의 실제 상태 전환을 확인한다. `app-offline`의 아카데미 주행은 초가 아니라 물리 틱 한도로 기다린다. 틱이 60초 동안 멈춰 있을 때만 시간 초과로 본다. 공간 부족은 실제 디스크가 아니라 모의 저장소로 검사했다.
 
 ## 미검증
 실제 iPhone·iPad·Android 설치와 비행기 모드, Safari/WebKit, 실제 저장 공간 부족, iOS의 장기 미사용 시 저장본 정리, 실제 GitHub Pages 배포본에서의 업데이트, iOS에서 앱을 껐다 켰을 때의 전환 시점과 창 구분, 실기기 FPS.

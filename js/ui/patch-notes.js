@@ -1,5 +1,6 @@
 // 패치노트: 내용은 data/patch-notes.json 한 파일에서 관리한다(맨 위가 최신). 게임 기록은 바꾸지 않고 '확인한 버전'만 따로 적는다.
 import { VERSION } from '../version.js';
+import { openDialog } from './patch-notes-view.js';
 
 const PATCH_KEY = 'augment-gp.patch-notes.v1';
 export const SECTIONS = [['added', '신규 콘텐츠'], ['gameplay', '게임플레이 개선'], ['balance', '밸런스 변경'], ['fixed', '오류 수정']];
@@ -16,63 +17,65 @@ export function unseenNotes(notes, { seen, current, returning }) {
   return returning ? released.filter((n) => n.version === current) : [];
 }
 
-const storage = () => { try { return globalThis.localStorage; } catch { return null; } };
+// '없음'(null)과 손상/접근 불가(undefined)를 구분한다. 읽지 못한 원본은 초기화하지 않는다.
 function readSeen() {
-  try { const v = JSON.parse(storage().getItem(PATCH_KEY))?.seen; return /^\d+(\.\d+)*$/.test(v) ? v : null; } catch { return null; }
+  try {
+    const raw = localStorage.getItem(PATCH_KEY);
+    if (raw === null) return null;
+    const value = JSON.parse(raw)?.seen;
+    return typeof value === 'string' && /^\d+(\.\d+)*$/.test(value) ? value : undefined;
+  } catch { return undefined; }
 }
 function writeSeen() {
-  try { storage().setItem(PATCH_KEY, JSON.stringify({ seen: VERSION })); return true; } catch { return false; }
+  const seen = readSeen();
+  if (seen === undefined) return false;
+  if (seen && compareVersions(seen, VERSION) >= 0) return true;
+  try { localStorage.setItem(PATCH_KEY, JSON.stringify({ seen: VERSION })); return true; } catch { return false; }
 }
 function hasRecords() {
-  try { return Object.keys(storage()).some((k) => k !== PATCH_KEY && /^(augment-gp\.|agp:)/.test(k)); } catch { return false; }
+  return Object.keys(localStorage).some((k) => k !== PATCH_KEY && /^(augment-gp\.|agp:)/.test(k));
 }
-// 기록이 하나도 없는 첫 방문이면 지금 버전을 기준으로 적어 둔다. 그래야 새 플레이어가 나중에 앱 홈에 와도 '업데이트'로 보지 않는다
-export function rememberFirstVisit() { if (!readSeen() && !hasRecords()) writeSeen(); }
+// One short-lived, origin-scoped lock for all versions sharing PATCH_KEY. No persistent lease or timeouts:
+// a crashed/closed owner releases the lock in the browser, not in an unreliable unload handler.
+async function withAutoLock(callback) {
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (locks) await locks.request(PATCH_KEY, { mode: 'exclusive', ifAvailable: true }, (lock) => lock && callback());
+  } catch { /* 저장소 또는 Web Locks 차단: 자동 표시/기록만 보류. 수동 기록 보기는 그대로. */ }
+}
+export function rememberFirstVisit() {
+  return withAutoLock(() => { if (readSeen() === null && !hasRecords()) writeSeen(); });
+}
 async function loadNotes() {
   const response = await fetch('./data/patch-notes.json', { cache: 'no-store' });
   if (!response.ok) throw Error('patch-notes');
   return response.json();
 }
 
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-function noteBody(note) {
-  const body = el('div', 'patch-body');
-  for (const [key, title] of SECTIONS) {
-    const list = el('ul'), items = note[key] ?? [];
-    list.append(...(items.length ? items.map((t) => el('li', '', t)) : [el('li', 'none', '변경 없음')]));
-    const part = el('section'); part.append(el('h3', '', title), list); body.append(part);
-  }
-  return body;
-}
-function openDialog(title, notes, onConfirm) {
-  document.querySelector('dialog.patch-notes')?.remove();
-  const box = el('dialog', 'patch-notes'), head = el('header'), scroll = el('div', 'patch-scroll'), ok = el('button', 'patch-ok', '확인');
-  const h = el('h2', '', title); h.id = 'patch-title'; box.setAttribute('aria-labelledby', h.id);
-  head.append(el('span', 'patch-kicker', 'PATCH NOTES'), h);
-  if (!notes.length) scroll.append(el('p', 'none', '패치노트를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'));
-  notes.forEach((note, i) => {
-    const item = el('details'), sum = el('summary'), time = el('time', '', note.date.replaceAll('-', '. ')); time.dateTime = note.date;
-    sum.append(el('span', 'patch-version', 'v' + note.version), time);
-    if (note.version === VERSION) sum.append(el('span', 'patch-now', '현재 버전'));
-    item.open = i === 0; item.append(sum, noteBody(note)); scroll.append(item);
-  });
-  ok.type = 'button'; ok.autofocus = true; ok.onclick = () => box.close();
-  box.addEventListener('close', () => { box.remove(); onConfirm?.(); }, { once: true });
-  scroll.tabIndex = 0; box.append(head, scroll, ok); document.body.append(box); box.showModal(); scroll.scrollTop = 0;
-}
 // 설정에서 다시 보기
 export async function openPatchNotes() {
   let notes = [];
   try { notes = (await loadNotes()).filter((n) => compareVersions(n.version, VERSION) <= 0); } catch { /* 안내 문구를 보여 준다 */ }
   openDialog('업데이트 기록', notes);
 }
-// 업데이트 뒤 최초 1회. 확인을 눌러야(또는 닫아야) 본 것으로 적으므로, 보기 전에 앱이 꺼지면 다음에 다시 나온다
-export async function showUpdateNotes(savedApp = false) {
-  const seen = readSeen();
-  if (seen && compareVersions(seen, VERSION) >= 0) return;
-  let notes;
-  try { notes = unseenNotes(await loadNotes(), { seen, current: VERSION, returning: savedApp || hasRecords() }); } catch { return; }
-  if (!notes.length) { if (!seen) writeSeen(); return; }
-  if (document.querySelector('dialog[open]')) return; // 다른 안내를 보고 있으면 다음에 앱 홈을 열 때
-  openDialog('업데이트 완료', notes, writeSeen);
+// Only explicit confirmation records the version. Even across an app update/reload, exactly one
+// home may present an automatic dialog. Manual history never takes a lock or acknowledges it.
+export function showUpdateNotes(savedApp = false) {
+  return withAutoLock(async () => {
+    const before = readSeen();
+    if (before === undefined || (before && compareVersions(before, VERSION) >= 0)) return;
+    const released = await loadNotes(), seen = readSeen();
+    if (seen === undefined || (seen && compareVersions(seen, VERSION) >= 0)) return;
+    const notes = unseenNotes(released, { seen, current: VERSION, returning: savedApp || hasRecords() });
+    if (!notes.length) { if (!seen && !savedApp && !hasRecords()) writeSeen(); return; }
+    if (document.querySelector('dialog[open]')) return;
+    await new Promise((resolve) => {
+      let box;
+      const release = () => { removeEventListener('pagehide', leave); resolve(); };
+      const leave = () => { if (box?.open) box.close(); release(); }; // BFCache navigation is not confirmation.
+      box = openDialog('업데이트 완료', notes, writeSeen, release);
+      if (!box?.open) return release();
+      addEventListener('pagehide', leave, { once: true });
+    });
+  });
 }

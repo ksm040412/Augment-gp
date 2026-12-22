@@ -1,5 +1,5 @@
 // 자동 업데이트·패치노트를 실제 Chromium 으로 확인. 이전 버전은 실제로 배포됐던 커밋(494a01c, v0.2.73)을 그대로 쓴다.
-//   AGP_ONLY=old|auto|break|kill 로 나눠 실행할 수 있다. '앱을 새로 연다' = 창을 모두 닫고 새 창을 연다.
+//   AGP_ONLY=old|auto|break|kill|multi 로 나눠 실행할 수 있다. '앱을 새로 연다' = 창을 모두 닫고 새 창을 연다.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +15,24 @@ const browser = await chromium.launch(browserArgs), ok = (t) => console.log('OK 
 const SEEN = 'augment-gp.patch-notes.v1', popup = (p) => p.locator('dialog.patch-notes[open]');
 const records = (p) => p.evaluate((k) => JSON.stringify(Object.entries(localStorage).filter(([n]) => n !== k).sort()), SEEN);
 const seen = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.seen ?? null, SEEN);
+// UI close and a durable confirmation are distinct. Check both, including the exact version.
+async function confirmSeen(p, version) {
+  await popup(p).getByRole('button', { name: '확인', exact: true }).click();
+  await p.waitForFunction(([k, v]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.seen === v, [SEEN, version]);
+  await popup(p).waitFor({ state: 'detached' });
+  assert.equal(await seen(p), version);
+}
+// A failed download message can arrive before the installing worker reaches 'redundant'.
+// Click retry only when the worker is gone AND the user-facing action has actually settled.
+async function settledDownload(p, allowReady = false) {
+  await p.waitForFunction(async (ready) => {
+    const reg = await navigator.serviceWorker.getRegistration(), button = document.querySelector('#save');
+    const state = document.querySelector('#status').textContent, label = button.innerText;
+    return reg?.active && !reg.installing && !reg.waiting && !button.disabled &&
+      ((/업데이트를 받지 못했습니다/.test(state) && /다시 시도/.test(label)) ||
+        (ready && /오프라인 준비 완료/.test(state) && /저장 완료/.test(label)));
+  }, allowReady);
+}
 const files = (site) => site.log.map((x) => x.rel).filter((p) => p !== 'ag-worker.js' && p !== 'favicon.ico');
 const countLoads = (c) => c.addInitScript(() => { if (location.pathname.endsWith('/app.html')) sessionStorage.setItem('test.loads', +(sessionStorage.getItem('test.loads') ?? 0) + 1); });
 const loads = (p) => p.evaluate(() => +sessionStorage.getItem('test.loads'));
@@ -56,17 +74,17 @@ async function fromDeployed() {
     // 모두 닫고 새로 열면 재설치 없이 새 버전 + 패치노트 한 번
     p = await launch(c, site); await popup(p).waitFor(); const text = await popup(p).innerText();
     for (const t of ['v0.2.74', '2026. 12. 22', '신규 콘텐츠', '게임플레이 개선', '밸런스 변경', '오류 수정', '확인']) assert.ok(text.includes(t), t);
-    assert.equal(await popup(p).locator('details').count(), 1); assert.equal(await seen(p), null, '확인 전에는 본 것으로 적지 않음');
+    assert.deepEqual(await popup(p).locator('[data-patch-version]').evaluateAll((rows) => rows.map((r) => r.dataset.patchVersion)), ['0.2.74']); assert.equal(await seen(p), null, '확인 전에는 본 것으로 적지 않음');
     await status(p, /오프라인 준비 완료/); assert.equal(await records(p), before); assert.equal(await facts(), data, '새 버전이 읽은 시즌·레벨·업적·리버리·헬멧·설정');
     // 확인 전에 앱이 꺼지면 다시 나오고, 확인한 뒤에는 나오지 않는다
-    p = await launch(c, site); await popup(p).waitFor(); await popup(p).getByRole('button', { name: '확인' }).click(); await popup(p).waitFor({ state: 'detached' }); assert.equal(await seen(p), '0.2.74');
+    p = await launch(c, site); await popup(p).waitFor(); await confirmSeen(p, '0.2.74');
     await countLoads(c); site.reset();
     for (let i = 0; i < 4; i++) { p = await launch(c, site); await status(p, /오프라인 준비 완료/); await p.waitForTimeout(400); assert.equal(await popup(p).count(), 0); assert.equal(await loads(p), 1, '새로고침 없음'); }
     assert.deepEqual(files(site), [], '같은 버전에서는 다시 받지 않음'); assert.equal(await records(p), before);
     // 서버 없이 다시 열기, 설정에서 지난 패치노트 보기
     site.stop(); p = await launch(c, site); await status(p, /오프라인 준비 완료/); await p.goto(site.url + 'season.html#settings'); await p.getByRole('button', { name: '패치노트 보기' }).click(); await popup(p).waitFor();
     assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.74', 'v0.2.73', 'v0.2.72']);
-    await popup(p).locator('summary').nth(2).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
+    await popup(p).locator('summary').nth(2).click(); await popup(p).locator('details').nth(2).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
     await p.keyboard.press('Escape'); await popup(p).waitFor({ state: 'detached' });
     for (const f of ['garage.html', 'career.html', 'academy.html', '?race=1&seasonSeed=7']) assert.equal((await p.goto(site.url + f)).status(), 200);
     assert.equal(await records(p), before); assert.ok((await p.evaluate(() => caches.keys())).includes('other-game-v9')); assert.deepEqual(c.problems, []);
@@ -87,7 +105,7 @@ async function automatic() {
     await p.reload(); await status(p, /새 버전이 준비/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0); await p.goto(site.url + 'app.html'); await status(p, /새 버전이 준비/);
     for (const f of ['?race=1&seasonSeed=7', '?view=3d&race=1&academy=1', 'season.html', 'app.html']) { const other = await c.newPage(); await other.goto(site.url + f); await other.evaluate(() => { window.__alive = 1; });
       await relaunchHeld(p); await status(p, /다른 창이 열려 있어 적용을 미뤘습니다/); await p.waitForTimeout(300); assert.equal(await other.evaluate(() => window.__alive), 1, f); assert.equal(await loads(p), 1); await other.close(); }
-    await relaunchHeld(p); await popup(p).waitFor(); assert.equal(await loads(p), 2, '적용 뒤 한 번만 다시 열림'); assert.match(await popup(p).innerText(), /v0\.2\.75/); await popup(p).getByRole('button', { name: '확인' }).click();
+    await relaunchHeld(p); await popup(p).waitFor(); assert.equal(await loads(p), 2, '적용 뒤 한 번만 다시 열림'); assert.match(await popup(p).innerText(), /v0\.2\.75/); await confirmSeen(p, '0.2.75');
     await p.waitForTimeout(1200); assert.equal(await loads(p), 2); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '75');
     // 확인한 적이 0.2.73 이면 사이에 놓친 노트를 함께
     await p.evaluate((k) => localStorage.setItem(k, '{"seen":"0.2.73"}'), SEEN); p = await launch(c, site); await popup(p).waitFor(); assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.75', 'v0.2.74']);
@@ -102,10 +120,24 @@ async function automatic() {
 async function broken() {
   const site = await openSite(now), c = await context();
   try {
-    let p = await install(c, site); site.reset(); site.version = v75; site.downAfter = 1; p = await launch(c, site); await status(p, /업데이트를 받지 못했습니다.*지금 버전/); assert.match(await p.locator('#save').innerText(), /다시 시도/);
-    await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0); await p.goto(site.url + 'app.html'); await status(p, /업데이트를 받지 못했습니다|오프라인 준비 완료/); await p.waitForTimeout(500);
-    if (/다시 시도/.test(await p.locator('#save').innerText())) await p.click('#save'); else { await p.click('#save'); await p.click('#check'); }
-    await status(p, /업데이트를 받지 못했습니다/); site.reset(); await p.click('#save'); await status(p, /새 버전이 준비/);
+    let p = await install(c, site); site.reset(); site.version = v75; site.downAfter = 1; p = await launch(c, site); await status(p, /업데이트를 받지 못했습니다.*지금 버전/); await settledDownload(p); assert.match(await p.locator('#save').innerText(), /다시 시도/);
+    await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0); await p.goto(site.url + 'app.html'); await settledDownload(p, true);
+    // Quiet update checks can change the primary action between DOM reads and input.
+    // Dispatch the genuine button click in the same browser turn as the state check,
+    // and inspect its synchronous effect before another worker event can replace it.
+    const choice = await p.waitForFunction(() => {
+      const save = document.querySelector('#save'), dialog = document.querySelector('#storage');
+      const title = save.innerText, state = document.querySelector('#status').textContent;
+      if (save.disabled || !(/저장 완료/.test(title) && /오프라인 준비 완료/.test(state) ||
+          /다시 시도/.test(title) && /업데이트를 받지 못했습니다/.test(state))) return false;
+      save.click();
+      return { title, manage: dialog.open, status: document.querySelector('#status').textContent };
+    });
+    const clicked = await choice.jsonValue(); await choice.dispose();
+    assert.ok(clicked.manage || /새 버전을 확인|업데이트를 내려받|업데이트 받는 중|업데이트를 받지 못했습니다/.test(clicked.status),
+      'retry button did not start the expected action: ' + JSON.stringify(clicked));
+    if (clicked.manage) await p.click('#check');
+    await status(p, /업데이트를 받지 못했습니다/); await settledDownload(p); site.reset(); await p.click('#save'); await status(p, /새 버전이 준비/);
     const harm = () => p.evaluate(async (rev) => { const k = await caches.open((await caches.keys()).find((n) => n.endsWith(':' + rev))); await k.put(new URL('season.html', location.href).href, new Response('손상')); }, v75.revision);
     await harm(); await relaunchHeld(p); await status(p, /새 버전이 준비/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0, '손상된 채로 적용하지 않음'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.74');
     await p.goto(site.url + 'app.html'); await status(p, /새 버전이 준비/); await harm(); site.stop(); await relaunchHeld(p); await status(p, /새 버전을 다시 받지 못했습니다.*지금 버전/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.74');
@@ -125,8 +157,70 @@ async function killed() {
     assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '76'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
   } finally { await c?.close().catch(() => {}); site.close(); rmSync(dir, { recursive: true, force: true }); }
 }
+// Two real windows in a single profile: a manual update may reload both homes. Use the real
+// lock callback as a completion barrier for negative assertions; never fake election or timing.
+async function multipleHomes() {
+  const site = await openSite(now), c = await context();
+  try {
+    await c.addInitScript((k) => {
+      if (!navigator.locks) return; // initial about:blank is not our secure app origin
+      const proto = Object.getPrototypeOf(navigator.locks), request = proto.request;
+      window.__noteAttempts = 0;
+      proto.request = function(name, ...args) {
+        if (name === k) {
+          const cb = args.pop();
+          args.push((lock) => { window.__noteAttempts++; return cb(lock); });
+        }
+        return request.call(this, name, ...args);
+      };
+    }, SEEN);
+    const a = await install(c, site), b = await c.newPage();
+    await b.goto(site.url + 'app.html'); await status(b, /오프라인 준비 완료/);
+    assert.equal(await seen(a), '0.2.74');
+    const before = await records(a);
+    site.version = v75;
+    await a.click('#save'); await a.click('#check'); await status(a, /새 버전이 준비/);
+    await status(b, /새 버전이 준비/);
+    await a.click('#save'); // manual apply, both tab windows kept open through controller activation
+    for (const p of [a, b]) {
+      await p.waitForFunction(async () => (await import('./js/version.js')).VERSION === '0.2.75' && window.__noteAttempts > 0);
+      await status(p, /오프라인 준비 완료/);
+    }
+    await Promise.any([a, b].map((p) => popup(p).waitFor()));
+    const count = await Promise.all([a,b].map((p) => popup(p).count()));
+    assert.equal(count[0] + count[1], 1, '양쪽 자동 팝업은 한 곳에서만 표시');
+    const [owner, other] = count[0] ? [a,b] : [b,a];
+    assert.equal(await seen(owner), '0.2.74');
+    async function manual(p) {
+      await p.click('#save'); await p.click('#notes'); await popup(p).waitFor();
+      assert.equal(await popup(p).getByRole('heading', { name: '업데이트 기록' }).count(), 1);
+      assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
+    }
+    await manual(other); // history remains available while the other tab owns its automatic popup
+    await popup(other).getByRole('button', { name: '확인', exact: true }).click(); await popup(other).waitFor({ state: 'detached' });
+    assert.equal(await seen(other), '0.2.74'); assert.equal(await popup(owner).count(), 1);
+    await owner.close(); // actual window termination without confirm (not a synthetic lock release)
+    const fresh = await c.newPage(); await fresh.goto(site.url + 'app.html'); await popup(fresh).waitFor();
+    assert.equal(await seen(fresh), '0.2.74'); await fresh.keyboard.press('Escape'); await popup(fresh).waitFor({ state: 'detached' });
+    assert.equal(await seen(fresh), '0.2.74', 'Escape는 확인이 아님');
+    await fresh.reload(); await popup(fresh).waitFor(); await confirmSeen(fresh, '0.2.75');
+    for (const p of [fresh, other]) {
+      await p.reload(); await status(p, /오프라인 준비 완료/); await p.waitForFunction(() => window.__noteAttempts > 0);
+      assert.equal(await popup(p).count(), 0, '확인 후 두 창 모두 자동 표시하지 않음');
+    }
+    await Promise.all([fresh,other].map(manual));
+    assert.equal(await records(fresh), before); assert.deepEqual(c.problems, []);
+    ok('두 앱 홈 수동 적용 → 자동 표시 한 곳 · 미확인 창 종료/Escape 후 복구 · 확인 이후 억제 · 양 창 수동 기록 독립');
+  } finally { await c.close(); site.close(); }
+}
 try {
-  const jobs = { old: fromDeployed, auto: automatic, break: broken, kill: killed }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
-  const results = await Promise.allSettled(run.map((k) => jobs[k]())); results.forEach((r, i) => { if (r.status === 'rejected') { console.log('FAIL ' + run[i], r.reason?.stack); process.exitCode = 1; } });
+  const jobs = { old: fromDeployed, auto: automatic, break: broken, kill: killed, multi: multipleHomes }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
+  // Exercise the same five complete scenarios without starving each other's worker
+  // installations (each independently hashes and writes ~23 MB). The multi case
+  // itself still keeps both application windows open concurrently.
+  for (const k of run) {
+    try { await jobs[k](); }
+    catch (error) { console.log('FAIL ' + k, error?.stack); process.exitCode = 1; }
+  }
   if (!process.exitCode) console.log('PASS app-auto-update ' + (only ?? 'all'));
 } finally { await browser.close(); for (const v of [old, now, v75, v76]) v.remove(); }
