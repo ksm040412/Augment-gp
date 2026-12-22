@@ -211,7 +211,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let scene = null;
   let stats = null;
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
-  let drive = null, academy=null, coach=null, academyModule=null;
+  let drive = null, academy=null, coach=null, academyModule=null, academyArt=null;
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
@@ -243,7 +243,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let rearRequested = false, rearRecoveries = -1;
   const rearFrame = { now: 0, fps: rearFps, box: null };
   function rearViewFrame(now) {
-    if (!rearHud) return null;
+    if (!rearHud || (ACADEMY && ACADEMY!==4 && ACADEMY!==8)) return null;
     const available = st.status === 'running' && showsHud(scene.view) && !portrait && !infoOpen &&
       !inputBlocked() && !selectionHeld() && !raceEnded() && !rearTooSmall && window.innerHeight >= 270 && !ag06MenuOpen();
     const on = available && rearRequested;
@@ -340,7 +340,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
       raceResult: raceResults?.snapshot() ?? null,
-      ...(academy?{academy:academy.snapshot()}:{}),
+      ...(academy?{academy:academy.snapshot(),academyGuides:academyArt?.stats()}:{}),
       raceSelection: drive?.selection?.snapshot() ?? null,
       opponentAugments: RACE && drive ? opponentAugmentReport(drive.race) : null,
       raceResume: drive?.selection ? preparation.snapshot() : null,
@@ -1321,6 +1321,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
   }
   try {
+    if(ACADEMY&&artPack){
+      const {createAcademyRoadArt}=await import('../render/3d/academy-road-guides.js');
+      academyArt=createAcademyRoadArt(artPack,{lesson:ACADEMY,drive,academy});artPack=academyArt.artPack;
+    }
     scene = SCENE === 'straight' ? mod.createTestScene(canvas, { maxDpr: MAX_DPR })
       : mod.createHarborScene(canvas, { maxDpr: MAX_DPR, artPack, playerLivery, playerHelmet, mock: DRIVE && MOCK_COUNT > 1 ? mockSlots(MOCK_COUNT) : null,
         // 2-2c 실제 경쟁 차 7대: 경기 고리의 마지막 두 계산 자세 사이 보간 (내 차와 같은 alpha)
@@ -1454,6 +1458,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       }
     }
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
+    academyArt?.update();
     scene.frame(dt, rearViewFrame(now));
     if (rearRequested && scene.rearMirrorFailed?.()) {
       rearRequested = false;
@@ -1525,7 +1530,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   });
 
   if(ag07Presentation)window.addEventListener('pagehide',event=>{
-    if(event.isTrusted&&event.persisted===false)scene.disposeDriverAppearance?.();
+    if(event.isTrusted&&event.persisted===false){academyArt?.dispose();coach?.dispose();scene.disposeDriverAppearance?.();}
   });
   if(ag07Audio)window.addEventListener('pagehide',event=>{
     ag07Audio.setActive(false);

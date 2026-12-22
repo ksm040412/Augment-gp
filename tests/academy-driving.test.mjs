@@ -31,12 +31,20 @@ async function rig(n){
   function pick(i){const a=drive.selection.snapshot().offer;assert.ok(drive.confirmSelection({offerId:a.id,cardId:a.candidates[i]}).ok);lesson.update();}
   return {drive,race,session,lesson,step,repeat,pick};
 }
+function approachStop(r){ // Actual control frames, following the existing AI steering line, no teleports.
+  for(let i=0;i<1200&&r.session.dist<252&&!r.lesson.stopped;i++){
+    const speed=r.drive.view().forward;
+    const input=aiDecide(track,r.session.params,r.drive.view(),AI_BASIC,.65);
+    r.step({...input,throttle:speed<39?.6:0,brake:speed>43?.3:0});
+  }
+  assert.ok(r.session.dist>=250,'arrived in the real stop zone');
+}
 test('01: requires driven distance, both real steering directions then a brake to standstill',async()=>{
-  const {lesson,repeat,session}=await rig(1);repeat({},240);assert.equal(lesson.snapshot().phase,0);
+  const r=await rig(1),{lesson,repeat,session}=r;repeat({},240);assert.equal(lesson.snapshot().phase,0);
   repeat(gas,200);assert.equal(lesson.snapshot().phase,1);
   repeat({...gas,steer:-1},12);assert.equal(lesson.snapshot().phase,2);
   repeat({...gas,steer:1},30);assert.equal(lesson.snapshot().phase,3);
-  repeat({brake:1},200);assert.ok(lesson.snapshot().done);assert.ok(session.dist>30);
+  approachStop(r);repeat({brake:1},200);assert.ok(lesson.snapshot().done);assert.ok(session.dist>30);
 });
 test('02: launch needs a fresh post-lights press; the lesson reads the official reaction clock',async()=>{
   const {race,lesson,repeat}=await rig(2);repeat({},goTickOf(race.lights)+4);assert.equal(lesson.snapshot().done,false);
@@ -132,4 +140,23 @@ test('04: natural yielding needs neither steering nor braking: lift, or keep lig
     assert.ok(flagged,name);assert.ok(r.lesson.snapshot().done,name+JSON.stringify(r.lesson.snapshot()));
     assert.equal(r.race.byId['car-0'].contact.count,0,name);
   }
+});
+test('01: real stopping target stays fixed from lesson start and accepts only asphalt within its bounds',async()=>{
+  const r=await rig(1),{lesson,repeat,session}=r;
+  const before=lesson.snapshot().target;assert.deepEqual([before.start,before.end],[250,340]);
+  repeat(gas,200);repeat({...gas,steer:-1},12);repeat({...gas,steer:1},30);
+  const target=lesson.snapshot().target;assert.deepEqual(target,before);assert.equal(lesson.snapshot().phase,3);
+  assert.ok(target.startDist>=target.entryDist&&target.endDist>target.startDist);
+  repeat({},5);assert.deepEqual(lesson.snapshot().target,target);
+  repeat({brake:1},200);assert.equal(lesson.snapshot().done,false,'stopping before target does not pass');
+  approachStop(r);repeat({brake:1},200);assert.ok(lesson.snapshot().done);
+  assert.ok(session.dist>=target.startDist&&session.dist<=target.endDist);
+  assert.equal(session.surface,'asphalt');
+});
+test('01: speeding through the stop zone requires retry, not completion somewhere further along',async()=>{
+  const {lesson,repeat,session,drive}=await rig(1);
+  repeat(gas,200);repeat({...gas,steer:-1},12);repeat({...gas,steer:1},30);
+  const target=lesson.snapshot().target;repeat(()=>({...aiDecide(track,session.params,drive.view(),AI_BASIC,.65),throttle:1,brake:0}),800);
+  assert.ok(session.dist>target.endDist);assert.equal(lesson.snapshot().done,false);
+  assert.equal(lesson.snapshot().failed,true);
 });
