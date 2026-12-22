@@ -175,6 +175,10 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
 #view3d-lights .dot { width: 26px; height: 26px; border-radius: 50%; background: #2a3442; border: 2px solid #11161d; }
 #view3d-lights .dot.on { background: #e5383b; box-shadow: 0 0 10px rgba(229, 56, 59, 0.8); }
 #view3d[data-msg] #view3d-lights { display: none; }
+/* 자유주행: 첫 가속 전 안내 (신호등 자리, 손가락을 가로채지 않음) */
+#view3d-free-start { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 64px); z-index: 4; pointer-events: none;
+  padding: 9px 16px; border: 1px solid #00ccca; border-radius: 6px; background: rgba(9, 18, 28, 0.86); color: #f2fdff; font-size: 15px; font-weight: 700; white-space: nowrap; }
+#view3d-free-start[hidden], #view3d[data-msg] #view3d-free-start { display: none; }
 /* 중간 크기 화면 (Codex v0.2.33 검토 P2): 가로 1100px 이하에서는 위 가운데 상자가 오른쪽 둘째 줄(시점·정지 버튼)과 겹친다
    (800×600 콕핏 76px, 1024×768 콕핏 + 좌우 여백 48px 에서 2px) → 오른쪽 버튼 두 줄 아래로 내린다. 가로 위치(가운데)와 크기는 그대로.
    1100px 는 제안값(1024 경계에서 여백이 있으면 겹쳐 여유를 둠). 휴대폰 크기(짧은 변 600 미만)는 아래 규칙, 큰 화면은 그대로 */
