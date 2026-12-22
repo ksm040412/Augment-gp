@@ -43,7 +43,12 @@ const STATUS_EVERY_MS = 250;  // 상태 글자 갱신 간격 (제안)
 const MAX_DT = 0.1;           // 표시용 움직임 한 프레임 최대 시간(초). 탭 복귀 때 밀린 시간을 몰아 쓰지 않는다
 
 export const CHAMPIONSHIP_ROUTE_VERSION = 3;
-const PARAMS = new URLSearchParams(location.search);
+const ROUTE_PARAMS = new URLSearchParams(location.search);
+// Any academy token precludes admission to season/checkpoint/reward storage, even if a link is malformed.
+const ACADEMY_REQUESTED=ROUTE_PARAMS.has('academy');
+const academyValue=ROUTE_PARAMS.get('academy');
+const ACADEMY=ACADEMY_REQUESTED&&ROUTE_PARAMS.getAll('academy').length===1&&/^[1-8]$/.test(academyValue)?Number(academyValue):0;
+const PARAMS=ACADEMY_REQUESTED?new URLSearchParams({view:'3d',race:'1',track:'harbor-ring',diff:'easy',launchSeed:'59'}):ROUTE_PARAMS;
 const SEASON_ROUTE = PARAMS.has('season') || PARAMS.has('seasonRound');
 // 파손 시험판 검증 경로(&damage=1&damagetest=…): 시작부터 내 차에 넣는 파손(0~100). 일반 경기 주소에는 없다.
 const DAMAGE_TEST_PRESETS = Object.freeze({
@@ -110,6 +115,7 @@ function probeWebGL() {
 }
 
 export async function startView3d({ backTo2d = './' } = {}) {
+  if(ACADEMY_REQUESTED&&!ACADEMY){location.replace('./academy.html');return;}
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
   const comparison=PARAMS.get('catalog')==='20'||(!PARAMS.has('catalog')&&PARAMS.get('stage4')==='1');
@@ -119,8 +125,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   ag07RaceOptions.carryAG07RaceOptions(PARAMS,chooserParams,{comparison});
   const chooserQuery=chooserParams.toString();
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
-  const leaveHref=SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
-  const leaveText=SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
+  const leaveHref=ACADEMY?'./academy.html':SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
+  const leaveText=ACADEMY?'교육 목록으로':SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
@@ -145,7 +151,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const msgTitle = el('p', { className: 'title' });
   const msgBody = el('p');
   const msgDetail = el('p', { className: 'detail' });
-  const msgBack = el('a', { className: 'btn', href: SEASON_ROUTE?leaveHref:backTo2d, textContent: SEASON_ROUTE?'← '+leaveText:'← 2D 화면으로' });
+  const msgBack = el('a', { className: 'btn', href: (ACADEMY||SEASON_ROUTE)?leaveHref:backTo2d, textContent: (ACADEMY||SEASON_ROUTE)?'← '+leaveText:'← 2D 화면으로' });
   const retry = el('button', { type: 'button', textContent: '다시 시도' });
   const resume = el('button', { type: 'button', textContent: '▶ 다시 그리기' });
   const msg = el('div', { id: 'view3d-msg', hidden: true }, msgTitle, msgBody, msgDetail, el('div', { className: 'row' }, msgBack, retry, resume));
@@ -205,7 +211,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   let scene = null;
   let stats = null;
   // 실제 주행 모드 상태 (DRIVE 가 아니면 쓰지 않음)
-  let drive = null;
+  let drive = null, academy=null, coach=null, academyModule=null;
   // Only the AG06 presentation profile populates these. Existing race/pad
   // elements and every simulation object remain the same on all art routes.
   let ag06Api=null, ag06Ui=null, ag06State=null, ag06MenuVisible=false;
@@ -334,6 +340,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       canvasW: canvas.width, canvasH: canvas.height, ...(scene && scene.stats ? scene.stats() : stats || {}),
       drive: drive ? driveInfo() : null,
       raceResult: raceResults?.snapshot() ?? null,
+      ...(academy?{academy:academy.snapshot()}:{}),
       raceSelection: drive?.selection?.snapshot() ?? null,
       opponentAugments: RACE && drive ? opponentAugmentReport(drive.race) : null,
       raceResume: drive?.selection ? preparation.snapshot() : null,
@@ -463,6 +470,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     renderPreparation();
   }
   function confirmAugment(action) {
+    if(ACADEMY===5&&drive.selection.snapshot().remainingRerolls===4)return {ok:false,error:'academy-reroll-first'};
     const x=drive.confirmSelection(action);
     if(x?.ok&&ag06Api){ag06Api.recordAG06Receipt(drive,x.receipt);ag06CardsTick=-1;comboTick=-1;}
     if(x?.ok&&preparation.start(x.receipt.lap,frameStepForTest===null?performance.now():virtualNow))renderPreparation();
@@ -535,7 +543,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     root.dataset.ag06Density=ag06State.hudSize;
   }
   function rememberAG07(key,value){
-    if(ag07Prefs)ag07PrefsApi.saveAG07Preference(key,value);
+    if(ag07Prefs&&!ACADEMY)ag07PrefsApi.saveAG07Preference(key,value);
   }
   function syncAG07Setting(patch){
     ag06State={...ag06State,...patch};
@@ -1077,8 +1085,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
       selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi?.enableSynergies } : null;
-    drive=RACE?createRaceLoop(track,raceOptions):createDriveLoop(track,{carId:PLAYER_CAR});
-    if(legendaryPreset){
+    if(ACADEMY){
+      if(!ag07Presentation||!catalog30Active){fail('academy','교육용 AG07을 열 수 없습니다.','새로고침 후 다시 시도해 주세요.');return;}
+      try{
+        academyModule=await import('./academy-session.js');
+        drive=academyModule.createAcademyDrive(track,raceOptions,ACADEMY);
+      }catch(error){fail('academy','교육용 주행 모듈을 시작할 수 없습니다.','이전 수업 기록은 바뀌지 않았습니다.',String(error));return;}
+    }else drive=RACE?createRaceLoop(track,raceOptions):createDriveLoop(track,{carId:PLAYER_CAR});
+    if(legendaryPreset&&!ACADEMY){
       const applied=augmentRuntime.legendaryOverridesOf?.(drive.race);
       if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'){
         // Admission occurs before the selector/renderer starts. Old loop
@@ -1124,7 +1138,17 @@ export async function startView3d({ backTo2d = './' } = {}) {
       const preset=damageTrial&&Object.hasOwn(DAMAGE_TEST_PRESETS,damagePlan.fixture)?DAMAGE_TEST_PRESETS[damagePlan.fixture]:null;
       if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
     }
-    if (RACE && ag07Presentation && !championship) installBlueFlags(drive.race);
+    if (RACE && ag07Presentation && !championship && !ACADEMY) installBlueFlags(drive.race);
+    if(ACADEMY){
+      try{
+        if(ACADEMY===4&&!drive.race.blueFlags){
+          installBlueFlags(drive.race);
+        }
+        academy=academyModule.createAcademySession(ACADEMY,drive);
+        coach=(await import('./academy-coach.js')).mountAcademyCoach(root,{lesson:ACADEMY});
+        coach.update(academy.update());
+      }catch(error){fail('academy','교육 시나리오를 시작할 수 없습니다.','이전 기록은 바뀌지 않았습니다.',String(error));return;}
+    }
     if(championship) {
       try {
         if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
@@ -1258,7 +1282,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
       renderPreparation();
     }
     if (RACE) {
-      raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
+      if(!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
@@ -1342,7 +1366,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         return checkpointStore.restart().then(result=>{if(!result.ok)return false;location.reload();});
       },
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
-      ...(AG07?{menuOptions:{backToCourses:!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+      ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
     if(ag07Presentation){
@@ -1418,8 +1442,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
           refreshInput(); // exactly the held controls, not a previously released tap
         }
       }
-      const active = drivable && !preparing();
+      const active = drivable && !preparing() && !academy?.stopped;
       stepsTotal += drive.frame(virtualNow, active, RACE);
+      if(academy){const prior=academy.stopped;coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
       syncSelection();
       if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
       if (perfRec) {

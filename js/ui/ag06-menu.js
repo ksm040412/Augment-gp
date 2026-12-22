@@ -78,10 +78,10 @@ function buttonEnabled(el){
 }
 
 export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPage,createDetails,
-  trackName='HARBOR RING',backToCourses=false,backToSeason=false,practice=false,extraSettings=[]}){
+  trackName='HARBOR RING',backToCourses=false,backToSeason=false,backToAcademy=false,practice=false,extraSettings=[]}){
   const base={...BASE,...Object.fromEntries(extraSettings.filter(row=>!row.action).map(row=>[row.key,row.initial]))};
   const commands=[...COMMANDS,...extraSettings];
-  const returnTitle=backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':TITLES.return;
+  const returnTitle=backToAcademy?'교육 목록으로':backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':TITLES.return;
   if(!host?.ownerDocument)throw new TypeError('AG06 menu requires the race host');
   const d=host.ownerDocument,w=d.defaultView;
   const node=element(d,'dialog','ag06-menu');
@@ -177,13 +177,15 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
     const panel=pages[name];
     const info=element(d,'div','ag06-menu-warn');
     info.append(symbol(d,'warning'),element(d,'p',null,
+      name==='restart'&&backToAcademy?'현재 수업을 다시 시작합니다. 이전에 수료한 단계는 유지됩니다.':
       name==='restart'?'처음부터 다시 시작하면 이번 경기 기록과 장착한 증강을 잃습니다.':
+        backToAcademy?'다음 방문에는 이 수업의 시작 지점부터 다시 도전할 수 있습니다.':
         backToSeason?'이번 경기 진행은 저장되지 않습니다. 시즌 일정에서 같은 라운드를 다시 시작할 수 있습니다.':
         backToCourses?'서킷 선택으로 돌아가면 이번 경기 진행을 잃습니다.':
           '메인 화면으로 돌아가면 이번 경기 진행과 장착한 증강을 잃습니다.'));
     const choices=element(d,'div','ag06-menu-confirm');
     choices.append(control(d,'back','취소',null,'ag06-menu-cancel'),
-      control(d,name+'-confirm',name==='restart'?'다시 시작':backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':'메인 화면으로',null,'ag06-menu-danger'));
+      control(d,name+'-confirm',name==='restart'?'다시 시작':backToAcademy?'교육 목록으로':backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':'메인 화면으로',null,'ag06-menu-danger'));
     panel.append(info,choices);
   }
 

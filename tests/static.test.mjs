@@ -74,12 +74,12 @@ const artFetch = {
     files: ['lumen-district.json', 'lumen-district.bin'] },
 };
 
-test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어 키만, fetch 는 저장소 안의 상대 경로만', () => {
+test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어·아카데미 키만, fetch 는 저장소 안의 상대 경로만', () => {
   for (const f of shipped) {
     if(o1Only(f))continue;
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|indexedDB/, f);
-    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
+    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js','js/ui/academy-storage.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
     if(f==='js/ui/championship-storage.js'){
       assert.match(s,/CHAMPIONSHIP_KEY\s*=\s*['"]augment-gp\.championship\.v1['"]/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
@@ -96,6 +96,13 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
       assert.match(s,/PREVIEW_CAREER_KEY\s*=\s*['"]augment-gp\.preview\.career\.v1['"]/);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
       for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))assert.ok(['p.key','key'].includes(m[1].trim()),f);
+    }else if(f==='js/ui/academy-storage.js'){
+      assert.match(s,/const PREFIX = 'agp:academy:v1:'/);
+      assert.match(s,/createAcademyStore\(getStore\('localStorage'\),getStore\('sessionStorage'\),cache\)/);
+      assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
+      for(const m of s.matchAll(/\.(?:getItem|setItem)\(\s*([^,)]+)/g))
+        assert.equal(m[1].replace(/\s/g,''),'PREFIX+k',f);
+      assert.doesNotMatch(s,/^\s*import\s/m,f);
     }else if(f==='js/ui/ag07-preferences.js'){
       assert.equal([...s.matchAll(/localStorage/g)].length,1,f);
       assert.match(s,/return globalThis\.localStorage/,f);
