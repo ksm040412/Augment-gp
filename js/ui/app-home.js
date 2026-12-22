@@ -40,7 +40,7 @@ const REASON = {
   space: '저장 공간이 부족합니다', missing: '서버에서 일부 파일을 찾지 못했습니다', network: '연결이 끊겼거나 새 버전이 배포되는 중입니다',
 };
 const sw = navigator.serviceWorker, SCOPE = new URL('./', location.href).href;
-let reg = null, action = null, retryOnline = false, applying = false;
+let reg = null, action = null, retryOnline = false, applying = false, pending = false; // pending: 새 버전 저장본에 문제가 있어 이전 버전으로 실행 중
 const tracked = new WeakSet();
 
 // 서비스 워커에게 묻고 답을 기다린다
@@ -58,8 +58,8 @@ function notSaved() {
 function failed(reason, update) {
   busy(false); retryOnline = reason === 'network' && !update;
   if (update) { // 이전 버전은 그대로 쓸 수 있다
-    label('저장 완료'); action = manage;
-    show(reason === 'deferred' ? '경기 창이 열려 있어 업데이트를 미뤘습니다. 지금 버전은 그대로 쓸 수 있습니다.' : '업데이트를 받지 못했습니다 · ' + REASON[reason] + '. 지금 버전은 그대로 쓸 수 있습니다.');
+    label(pending ? '다시 받기' : '저장 완료'); action = pending ? start : manage;
+    show(reason === 'deferred' ? '경기 창이 열려 있어 업데이트를 미뤘습니다. 지금 버전은 그대로 쓸 수 있습니다.' : (pending ? '이전 버전으로 실행 중입니다 · 새 버전을 다시 받지 못했습니다 · ' : '업데이트를 받지 못했습니다 · ') + REASON[reason] + '. 지금 버전은 그대로 쓸 수 있습니다.');
   } else {
     label('다시 시도'); action = start;
     show('저장하지 못했습니다 · ' + REASON[reason] + (reason === 'space' ? '. 공간을 비운 뒤 다시 시도해 주세요.' : '. 다시 시도하면 받은 만큼 이어서 받습니다.'));
@@ -73,12 +73,18 @@ async function refresh() {
   if (reg.waiting || reg.installing) return;
   if (!s) { busy(false); label('다시 시도'); action = start; return show('저장 상태를 확인하지 못했습니다. 다시 시도해 주세요.'); }
   if (s.missing) { busy(false); label('다시 저장'); action = start; return show('저장 파일 ' + s.missing + '개가 없습니다. 다시 저장해 주세요.'); }
+  pending = !!s.pending;
+  if (pending) {
+    if (s.ready) return offerUpdate();
+    busy(false); label('다시 받기'); action = start;
+    return show('새 버전 저장본에 문제가 있어 이전 버전으로 실행 중입니다. 기록은 그대로이며, 인터넷에 연결하면 다시 받습니다.');
+  }
   busy(false); label('저장 완료'); action = manage; show('오프라인 준비 완료 · 10개 서킷');
 }
 function offerUpdate() {
   busy(false); label('업데이트 적용'); action = apply;
   show('새 버전이 준비되었습니다. 경기를 마친 뒤 적용하세요.');
-  track(reg.waiting);
+  if (reg.waiting) track(reg.waiting);
 }
 function track(worker) {
   if (worker.state === 'installing') { busy(true); show(reg.active ? '업데이트를 내려받는 중입니다.' : '저장하는 중입니다. 이 창을 열어 두세요.'); }
@@ -104,21 +110,25 @@ async function start() {
     navigator.storage?.persist?.().catch(() => {}); // 브라우저가 기록·저장본을 임의로 비우지 않게 요청 (거절돼도 계속)
     if (reg?.active && !reg.installing && !reg.waiting) {
       const s = await ask(reg.active, 'repair', 600000);
-      if (s?.type !== 'failed' && s && !s.missing) return refresh();
+      if (s?.type !== 'failed' && s && (s.pending ? s.ready : !s.missing)) return refresh();
+      if (s?.reason === 'deferred') return failed('deferred', true);
       // 저장된 버전이 더는 서버에 없으면 새 버전으로 받는다
       await reg.update().catch(() => {});
       if (reg.installing || reg.waiting) return refresh();
-      return failed(s?.reason ?? 'network', false);
+      return failed(s?.reason ?? 'network', pending);
     }
     follow(await sw.register('./ag-worker.js', { scope: './', updateViaCache: 'none' }));
     if (!reg.installing) refresh();
   } catch { failed('network', false); }
 }
 async function apply() {
-  if (!reg.waiting) return refresh();
-  applying = true;
-  const r = await ask(reg.waiting, 'activate', 8000);
-  if (r?.type === 'busy') { applying = false; show('다른 게임 창 ' + r.open + '개가 열려 있습니다. 모두 닫은 뒤 다시 눌러 주세요.'); }
+  if (!reg.waiting && !pending) return refresh();
+  applying = true; busy(true); show('새 버전 파일을 확인하고 있습니다.');
+  const r = await ask(reg.waiting ?? reg.active, reg.waiting ? 'activate' : 'promote', 180000);
+  if (r?.type === 'activating' || r?.type === 'switched') return; // 전환되면 앱 홈을 다시 연다
+  applying = false; busy(false); label('업데이트 적용'); action = apply;
+  if (r?.type === 'busy') show('다른 게임 창 ' + r.open + '개가 열려 있습니다. 모두 닫은 뒤 다시 눌러 주세요.');
+  else show('업데이트를 적용하지 못했습니다 · ' + (REASON[r?.reason] ?? REASON.network) + '. 지금 버전은 그대로 쓸 수 있습니다.');
 }
 function manage() { $('#storage-state').textContent = '저장됨 · 약 ' + size; $('#storage').showModal(); }
 $('#verify').onclick = async () => {
@@ -142,13 +152,15 @@ else {
     const m = e.data; if (!m?.agp) return;
     if (m.type === 'progress') { bar.hidden = false; bar.max = m.total; bar.value = m.done; show((reg?.active ? '업데이트 받는 중 ' : '저장하는 중 ') + m.done + ' / ' + m.total); }
     if (m.type === 'failed') failed(m.reason, m.update);
+    if (m.type === 'switched') location.reload();
   });
   sw.startMessages?.();
-  addEventListener('online', () => { if (retryOnline) start(); else if (reg?.active) reg.update().catch(() => {}); else if (!save.disabled) notSaved(); });
+  addEventListener('online', () => { if (retryOnline || (pending && action === start && !save.disabled)) start(); else if (reg?.active) reg.update().catch(() => {}); else if (!save.disabled) notSaved(); });
   addEventListener('offline', () => { if (!reg?.active && !save.disabled) notSaved(); });
   sw.getRegistration().then(async (r) => {
     if (r?.scope !== SCOPE) return notSaved();
     follow(r); await refresh();
-    if (navigator.onLine && r.active) r.update().catch(() => {});
+    if (!navigator.onLine || !r.active) return;
+    if (pending && action === start) start(); else r.update().catch(() => {});
   }).catch(notSaved);
 }

@@ -78,10 +78,10 @@ async function worker(contents, world) {
 }
 const V1 = { 'app.html': 'home1', 'index.html': 'race1', 'season.html': 'season1', 'js/a.js': 'same', 'js/b.js': 'b1', 'js/ui/app-home.js': 'h', 'css/app-home.css': 'c' };
 const V2 = { ...V1, 'js/b.js': 'b2', 'index.html': 'race2' };
-async function ready() {
-  const world = { caches: fakeCaches(), server: { ...V1 }, pages: [SCOPE + 'app.html'], fetched: [], active: false };
+async function ready(V = V1) {
+  const world = { caches: fakeCaches(), server: { ...V }, pages: [SCOPE + 'app.html'], fetched: [], active: false };
   for (const n of ['other-game-v1', 'agp-pwa:https://example.test/Augment-gp/preview/:x']) await world.caches.open(n);
-  const one = await worker(V1, world); await one.install(); await one.activate(); world.active = true; world.fetched.length = 0;
+  const one = await worker(V, world); await one.install(); await one.activate(); world.active = true; world.fetched.length = 0;
   return { world, one };
 }
 test('[앱 워커] 업데이트 성공: 바뀐 파일만 받고, 전환 전에는 이전 버전, 전환 뒤 자기 옛 저장본만 지운다', async () => {
@@ -119,6 +119,48 @@ test('[앱 워커] 손상·누락: 같은 버전일 때만 메우고, 서버가 
   assert.equal((await one.get('js/b.js')).type, 'error');
   assert.equal((await one.get('?race=1', { mode: 'navigate' })).status, 503);
   assert.equal(await (await one.get('app.html', { mode: 'navigate' })).text(), 'home2', '앱 홈은 복구하러 열려야 함');
+});
+// ── P2(#147 독립 검수): 다 받은 뒤 활성화 직전에 새 저장본이 유실·손상된 경우 ──
+const all = async (w, want, tag) => { for (const p of Object.keys(want)) assert.equal(await (await w.get(p, { mode: p.endsWith('.html') ? 'navigate' : 'no-cors' })).text(), want[p], tag + ' ' + p); };
+test('[앱 워커] 활성화 때 새 저장본이 누락·손상이면 이전 버전 전체를 제공하고, 다시 받은 뒤에만 바꾼다', async () => {
+  const OLD = { ...V1, 'js/old-only.js': 'old' }, NEW = { ...V2, 'js/new-only.js': 'new' };
+  for (const [tag, harm] of [['누락', (m) => m.delete(SCOPE + 'index.html')], ['손상', (m) => m.set(SCOPE + 'js/b.js', new Response('깨짐'))], ['전체 유실', (m, w, n) => w.caches.store.delete(n)]]) {
+    const { world, one } = await ready(OLD); world.server = { ...NEW };
+    let two = await worker(NEW, world); await two.install(); harm(world.caches.store.get(two.name), world, two.name); world.server = {};
+    // 수동 적용: 전환 자체를 하지 않는다
+    assert.deepEqual([(await two.ask('activate')).type, two.state.skipped], ['failed', false], tag); await all(one, OLD, tag + ' 수동');
+    // 자동 활성화: 취소할 수 없지만 이전 버전만 제공
+    await two.activate(); await all(two, OLD, tag + ' 자동'); assert.ok(world.caches.store.has(one.name));
+    let s = await two.ask('status'); assert.deepEqual([s.missing, s.pending, s.ready], [0, true, false], tag);
+    two = await worker(NEW, world); await all(two, OLD, tag + ' 워커 재시작');
+    // 경기 중에는 다시 받지도 바꾸지도 않는다
+    world.server = { ...NEW }; world.pages = [SCOPE + 'app.html', SCOPE + '?race=1']; assert.deepEqual([(await two.ask('repair')).reason, (await two.ask('promote')).type], ['deferred', 'busy']); await all(two, OLD, tag + ' 경기 중');
+    world.pages = [SCOPE + 'app.html']; s = await two.ask('repair'); assert.deepEqual([s.pending, s.ready], [true, true], tag); await all(two, OLD, tag + ' 받은 뒤 적용 전');
+    two = await worker(NEW, world); await all(two, OLD, tag + ' 받은 뒤 재시작해도 적용 전');
+    assert.equal((await two.ask('promote')).type, 'switched'); world.server = {}; await all(two, NEW, tag + ' 적용 뒤');
+    two = await worker(NEW, world); await all(two, NEW, tag + ' 적용 뒤 재시작'); assert.ok(!world.caches.store.has(one.name) && world.caches.store.has('other-game-v1'));
+  }
+});
+test('[앱 워커] 활성화 도중 워커가 죽거나 결정을 저장하지 못해도 이전 저장본을 잃지 않는다', async () => {
+  let { world, one } = await ready(); world.server = { ...V2 }; let two = await worker(V2, world); await two.install(); world.caches.store.get(two.name).delete(SCOPE + 'js/b.js'); world.server = {};
+  await all(await worker(V2, world), V1, 'activate 를 마치지 못하고 새로 켜진 워커'); // activate 없이 첫 요청
+  ({ world, one } = await ready()); world.server = { ...V2 }; two = await worker(V2, world); await two.install(); world.caches.quota = 0; await two.activate();
+  await all(two, V2, '공간 부족'); assert.ok(world.caches.store.has(one.name), '결정이 저장되기 전에는 지우지 않음');
+  ({ world, one } = await ready()); world.server = { ...V2 }; two = await worker(V2, world); await two.install(); world.caches.store.get(two.name).delete(SCOPE + 'js/b.js'); world.server = {}; await two.activate();
+  world.server = { ...V2 }; await two.ask('repair'); world.caches.quota = 0; assert.equal((await two.ask('promote')).reason, 'space'); await all(two, V1, '적용 중 공간 부족'); assert.ok(world.caches.store.has(one.name));
+  // 이전 버전과 똑같은 파일이 빠졌다면 네트워크 없이 메워 정상 적용
+  ({ world, one } = await ready()); world.server = { ...V2 }; two = await worker(V2, world); await two.install(); world.caches.store.get(two.name).delete(SCOPE + 'season.html'); world.server = {}; await two.activate(); await all(two, V2, '같은 파일');
+});
+test('[앱 워커] 이전 버전으로 실행 중에 더 새로운 버전이 와도 쓰던 버전을 먼저 고르고 지우지 않는다', async () => {
+  const { world, one } = await ready(), V3 = { ...V1, 'js/b.js': 'b3', 'index.html': 'race3' }; world.server = { ...V2 };
+  const two = await worker(V2, world); await two.install(); world.caches.store.get(two.name).delete(SCOPE + 'js/b.js'); world.server = {}; await two.activate();
+  world.server = { ...V3 }; const three = await worker(V3, world); await three.install(); await all(two, V1, 'v3 를 받은 뒤');
+  world.caches.store.get(three.name).delete(SCOPE + 'index.html'); world.server = {}; await three.activate(); await all(three, V1, 'v3 도 유실');
+  world.server = { ...V3 }; await three.ask('repair'); assert.equal((await three.ask('promote')).type, 'switched'); await all(three, V3, 'v3 적용');
+  assert.deepEqual((await world.caches.keys()).filter((k) => k.startsWith('agp-pwa:' + SCOPE + ':')), [three.name]);
+  // 서버가 이전 버전으로 되돌아간 경우: 지금 제공 중인 저장본을 공간 부족으로 지우지 않는다
+  const b = await ready(); b.world.server = { ...V2 }; const bad = await worker(V2, b.world); await bad.install(); b.world.caches.store.get(bad.name).delete(SCOPE + 'js/b.js'); b.world.server = {}; await bad.activate();
+  b.world.caches.store.get(b.one.name).delete(SCOPE + 'js/a.js'); b.world.server = { ...V1 }; b.world.caches.quota = 0; await assert.rejects((await worker(V1, b.world)).install()); assert.ok(b.world.caches.store.has(b.one.name)); await all(bad, V1, '되돌림 중 공간 부족');
 });
 test('[앱 워커] 온라인 화면과 목록 밖 요청은 저장본을 쓰지 않고, 삭제는 자기 저장본만', async () => {
   const { world, one } = await ready(); world.server['js/a.js'] = '서버 새 파일';

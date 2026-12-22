@@ -19,6 +19,11 @@ try {
   c = await open(); p = watch(c.pages()[0]); await c.setOffline(true);
   await p.goto(site.url + 'app.html'); await status(p, /오프라인 준비 완료/);
   const mode3d = async (query, ready) => { const q = watch(await c.newPage()); await q.goto(site.url + query); await q.waitForFunction(ready); return q; };
+  // 기다리는 한도는 벽시계가 아니라 물리 틱이다: maxTicks 안에 조건이 안 되면 실패. 틱이 60초 동안 한 번도 안 나아가면 멈춤으로 보고 실패
+  const academy = (q) => q.evaluate(() => { const x = __agp3d.snapshot(); return { tick: x.academy.tick, phase: x.academy.phase, done: x.academy.done, failed: x.academy.failed, dist: x.drive.dist, speed: x.drive.speed }; });
+  const advance = async (q, reached, maxTicks) => { let s = await academy(q); const from = s.tick;
+    while (!await reached(s)) { assert.ok(s.tick - from <= maxTicks, `${maxTicks}틱 안에 안 됨 ${JSON.stringify(s)}`); assert.ok(!s.failed, JSON.stringify(s));
+      await q.waitForFunction((t) => __agp3d.snapshot().academy.tick > t, s.tick, { timeout: 60000 }); s = await academy(q); } return s; };
   if (!only || only === 'menus') {
     await p.click('.cta'); await p.locator('#championship').getByText('새 시즌', { exact: true }).first().click(); await p.getByText('시즌 생성', { exact: true }).first().click();
     await p.waitForFunction((k) => localStorage.getItem(k), KEY); const season = await p.evaluate((k) => localStorage.getItem(k), KEY);
@@ -50,22 +55,22 @@ try {
     for (let n = 1; n <= 8; n++) {
       const q = await mode3d(`?view=3d&race=1&academy=${n}`, () => window.__agp3d?.snapshot().academy && document.querySelector('#academy-coach'));
       assert.equal((await q.evaluate(() => __agp3d.snapshot())).academy.phase, 0, String(n));
-      if (n === 4) { // 직접 가속하기 전에는 경기가 시작되지 않는다
-        const tick = () => q.evaluate(() => __agp3d.snapshot().academy.tick); await q.waitForTimeout(2500); assert.equal(await tick(), 0);
-        await q.keyboard.down('ArrowUp'); await q.waitForFunction(() => __agp3d.snapshot().academy.tick > 5); await q.keyboard.up('ArrowUp');
+      if (n === 4) { // 직접 가속하기 전에는 경기가 시작되지 않는다 (시간이 아니라 실제로 그린 프레임 수로 확인)
+        await q.evaluate(() => new Promise((ok) => { let left = 40; const f = () => --left ? requestAnimationFrame(f) : ok(); requestAnimationFrame(f); }));
+        assert.equal((await academy(q)).tick, 0);
+        await q.keyboard.down('ArrowUp'); await advance(q, (s) => s.tick > 5, 60); await q.keyboard.up('ArrowUp');
       }
       if (n === 1) {
-        await q.evaluate(() => __agp3d.setFrameStep(1000 / 30)); const phase = (k) => q.waitForFunction((k) => __agp3d.snapshot().academy.phase >= k, k);
+        // 한 프레임에 물리 2틱. 느린 렌더에서도 같은 틱 흐름이 되고, 조작 판단도 틱이 나아갈 때마다 한 번 한다
+        await q.evaluate(() => __agp3d.setFrameStep(1000 / 30)); const phase = (k) => advance(q, (s) => s.phase >= k, 1200);
         await q.keyboard.down('ArrowUp'); await phase(1); await q.keyboard.down('ArrowLeft'); await phase(2); await q.keyboard.up('ArrowLeft'); await q.keyboard.down('ArrowRight'); await phase(3); await q.keyboard.up('ArrowRight'); await q.keyboard.up('ArrowUp');
         // 1강은 표시된 정지 구역 안에서 서야 한다: 남은 거리와 제동 거리를 견주어 밟는다
         let gas = false, brake = false;
-        for (let i = 0; i < 1500; i++) {
-          const s = await q.evaluate(() => { const x = __agp3d.snapshot(); return { done: x.academy.done, failed: x.academy.failed, d: x.drive, goal: x.academy.goal }; });
-          if (s.done || s.failed) break;
-          const u = s.d.speed, left = 295 - s.d.dist, needBrake = u * u / 30 > left - 2, needGas = !needBrake && u < 14 && left > 6;
+        await advance(q, async (s) => {
+          if (s.done || s.failed) return true;
+          const left = 295 - s.dist, needBrake = s.speed ** 2 / 30 > left - 2, needGas = !needBrake && s.speed < 14 && left > 6;
           if (needBrake !== brake) { brake = needBrake; await q.keyboard[brake ? 'down' : 'up']('ArrowDown'); } if (needGas !== gas) { gas = needGas; await q.keyboard[gas ? 'down' : 'up']('ArrowUp'); }
-          await q.waitForTimeout(20);
-        }
+        }, 3600);
         const last = await q.evaluate(() => ({ a: __agp3d.snapshot().academy, d: __agp3d.snapshot().drive })); assert.ok(last.a.done, JSON.stringify(last).slice(0, 900));
         assert.equal(await q.evaluate(() => localStorage.getItem('agp:academy:v1:pass1')), '1');
       }
