@@ -44,10 +44,23 @@ AGP_CHROMIUM=<Chromium> node tests/ag08-home-layout.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-data.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/ag08-home-scene.check.mjs
 AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
+AGP_CHROMIUM=<Chromium> node tests/ag08-home-update-order.check.mjs
+AGP_CHROMIUM=<Chromium> node tests/ag08-home-pwa-save.check.mjs
+AGP_ONLY=multi AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
+AGP_ONLY=break AGP_CHROMIUM=<Chromium> node tests/app-auto-update.check.mjs
 ```
 
 기준 공식 main `494a01c`; #149 `3cd0e39` → UI-0 #151 → 이 UI-1. #150 `0dd1dd5` 단일 경기는 별도 브랜치로 보존하고 홈의 단일 경기 링크 `./ag07.html`을 유지한다. 통합 시 app.html (홈 레이아웃 유지·실제 패키지 용량 다시 계산), ag-worker.js (양쪽 runtime 파일 포함 자동 재생성), PROGRESS.md 및 PWA 문서를 함께 검토한다. 버전/패치노트는 실제 승인된 출시에서 한 번 확정하며 이번 시험판 버전은 0.2.74 그대로다.
 
-검사 상태: 정적·앱 패키지·데이터 Node 26/26. 실제 홈 데이터·장면・레이아웃 검사 통과. 원본 PWA `old` 시나리오(기존 배포본 업데이트, 저장 기록 동일, 오프라인 재실행) 통과, 나머지 전체 PWA 브라우저 시나리오 실행 중. 기존 차고 본 검사 통과, 전체 차고 드라이버 브라우저 검사는 소프트웨어 부하 시간 초과.
+검사 상태: 정적·앱 패키지·데이터 Node 26/26. 실제 홈 데이터·장면·레이아웃 검사 통과. 기존 차고 본 검사 통과, 전체 차고 드라이버 브라우저 검사는 소프트웨어 부하 시간 초과.
+
+### 다중 창 PWA 후속 검수
+
+원본 전체 자동 업데이트 실행에서 old/auto/break/kill은 통과했으나 multi의 두 번째 홈에서 `업데이트 받는 중 343 / 343` 상태로 남아 준비 완료 대기 40초가 초과됐다. 실제 수동 업데이트의 이벤트 로그에서 이미 `waiting.state=installed`, installer 없음, 준비 완료/업데이트 적용 상태로 전환된 뒤 지연된 progress 메시지가 상태를 덮는 것을 재현했다. 실제 워커의 마지막 progress 전달만 보류한 브라우저 회귀에서도 같은 결과로 실패했다. 새 워커 규칙이나 저장 키를 건드리지 않고 홈의 표시 수신 시점에 설치 상태와 명시적으로 요청한 복구 작업을 구분하도록 수정했다.
+
+- 수정 전 전체: old/auto/break/kill 4개 통과, multi 실패.
+- 수정 후 `ag08-home-update-order`: 실제 지연 메시지 전후 모두 준비 완료/업데이트 적용/진행 바 숨김, 통과. 원본 `AGP_ONLY=multi`는 한 창만 패치노트 자동 표시·미확인 종료/Escape 복구·확인 후 억제·양쪽 수동 보기 독립 통과. 원본 `AGP_ONLY=break` 역시 중단/손상/이전 버전 보존/복구 통과.
+- 전체 5개를 이 최종 수정 이후 다시 연속 실행하지 않았다. 별도 기존 `app-update`는 첫 화면 7해상도/동선 통과 뒤 저장 클릭 30초 시간 초과(수정 전). 동일 클릭/중단/재시도 동작의 실제 홈 장면 기반 추가 집중 검사는 통과했다(순서 보완 전). 실패한 전체 검사를 통과로 집계하지 않는다.
+- 최종 무결성 목록 343개, 23,406,808B, revision `e582dab0873a60cb`. 정적/패키지/데이터 26/26 및 `npm run app:check` 재확인.
 
 **미검증:** iPhone/iPad 기기 Safari, 실제 Chrome/Edge 하드웨어 GPU, 실제 Pages/설치형 PWA 발열·장기 FPS. 공식 병합 및 공식 배포 금지.

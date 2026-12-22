@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "cca538a2075b30a0";
-const BYTES = 23405875;
+const REVISION = "e582dab0873a60cb";
+const BYTES = 23406808;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -307,7 +307,7 @@ const FILES = [
 ["js/ui/ag07-synergy-icons.js","sha256-g0w8PVpefQ8bYzN6dQiSe7wE4TyYII9eVVJydz4cv4k="],
 ["js/ui/ag07-synergy-view.js","sha256-+dVTWnar0regQAbpdo0AcI82gpt6bsuyRaZwYksBGTo="],
 ["js/ui/ag08-home.js","sha256-mA4Dmnrs5XkG/IF9YX7ouMY58fwzoZYirCcHTmQvB1M="],
-["js/ui/app-home.js","sha256-4YCqeqk1N4+7mopLWw6UujtCeT0tCnjtUg7i0KikMlE="],
+["js/ui/app-home.js","sha256-hRbuSlZhV+4aCDW6w+o0HJyqdoNKwfuAn4uRuw6vZRU="],
 ["js/ui/app-return.js","sha256-Bldj8jCR/Ol8RGfnI1D7b94TLESzk5I2M4Ryv92gW0M="],
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
 ["js/ui/career-page.js","sha256-aWxPHSsEJoGslaPqDkDaCDanplob4c4ACL0gX0WsqJU="],

@@ -53,12 +53,16 @@ let checkedAt = 0, problem = false;
 const lock = (on) => { applying = on; $('main').inert = on; };
 
 // 서비스 워커에게 묻고 답을 기다린다
+let localFill = null; // Active/waiting workers can also report an explicitly requested repair/apply.
 function ask(worker, type, ms = 60000, extra = {}) {
-  return new Promise((ok) => {
+  const fill = ['repair','activate','promote'].includes(type) ? {worker} : null;
+  if (fill) localFill = fill;
+  const reply = new Promise((ok) => {
     const ch = new MessageChannel(), timer = setTimeout(() => ok(null), ms);
     ch.port1.onmessage = (e) => { clearTimeout(timer); ok(e.data); };
     worker.postMessage({ agp: type, ...extra }, [ch.port2]);
   });
+  return fill ? reply.finally(() => { if (localFill === fill) localFill = null; }) : reply;
 }
 function notSaved() {
   footprint('미저장');
@@ -199,7 +203,20 @@ if (!sw) { footprint('미지원'); showUpdateNotes(); action = null; save.disabl
 else {
   sw.addEventListener('message', (e) => {
     const m = e.data; if (!m?.agp) return;
-    if (m.type === 'progress') { bar.hidden = false; bar.max = m.total; bar.value = m.done; show((reg?.active ? '업데이트 받는 중 ' : '저장하는 중 ') + m.done + ' / ' + m.total); }
+    if (m.type === 'progress') {
+      // Worker messages and registration.statechange use separate task queues.
+      // An already-installed worker's last message is not evidence of an ongoing download.
+      if (!localFill || localFill.worker !== e.source) {
+        if (reg?.waiting && !reg.installing) {
+          if (!applying && !workerBusy && action !== apply) offerUpdate();
+          return;
+        }
+        if (e.source?.state !== 'installing' || (reg?.installing && e.source !== reg.installing)) return;
+        if (reg && (!tracked.has(e.source) || !workerBusy)) track(e.source); // other home initiated the update
+      }
+      bar.hidden = false; bar.max = m.total; bar.value = m.done;
+      show((reg?.active ? '업데이트 받는 중 ' : '저장하는 중 ') + m.done + ' / ' + m.total);
+    }
     if (m.type === 'failed') failed(m.reason, m.update);
     if (m.type === 'switched') location.reload();
   });
