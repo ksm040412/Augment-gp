@@ -101,7 +101,8 @@ test('[v0.2.47] 탭이 없으면 고리 계산은 이전과 같다 (같은 입�
 
 test('[v0.2.47] 화면 연결: 2D·3D 가 조향 눌림(steerHeld)을 넘기고, 초기화·취소에서 탭 기억을 지운다', () => {
   const v = read('js/ui/view3d.js'), m = read('js/main.js');
-  assert.match(v, /drive\.setInput\(\{ \.\.\.input, steerHeld: /);
+  assert.match(v, /drive\.setInput\(\{ \.\.\.input,[^;]*?\bsteerHeld: pressed\.some\(\(x\) => x\.has\('left'\) \|\| x\.has\('right'\)\) \}\);/); // 자동 가속·출발 반응 항목이 사이에 있어도 된다
+  assert.equal(v.split('drive.setInput(').length, 2, '주행 입력을 넣는 자리는 하나');
   assert.match(v, /drive\.clearPending\(\);\s*drive\.clearTap\(\);/);
   assert.match(v, /\(ev\.type === 'cancel' \|\| ev\.type === 'sync'\) && \(ev\.control === 'left' \|\| ev\.control === 'right'\)\) drive\.clearTap\(\)/); // v0.2.49: 조향 손가락 취소만
   assert.match(m, /tap\.set\(input\.steer, /);

@@ -94,8 +94,12 @@ test('[3D-0] Three.js 는 3D 장면 파일만 불러오고, 3D 화면 흐름은 
   }
   assert.match(read('js/render/3d/test-scene.js'), /from '\.\.\/\.\.\/\.\.\/vendor\/three\/three\.module\.js'/);
   const flow = read('js/ui/view3d.js');
-  assert.ok(flow.indexOf('probeWebGL()') < flow.indexOf("import('../render/3d/test-scene.js')"), 'WebGL 2 확인이 먼저');
-  assert.ok(flow.indexOf('probeWebGL()') < flow.indexOf("import('../render/3d/harbor-scene.js')"), 'WebGL 2 확인이 먼저 (하버 링)');
+  // 함수 정의가 아니라 실제로 확인하고 멈추는 자리(no-webgl2 안내)와 비교한다. 주소 뒤 ?v= 는 캐시 구분용이라 무엇이든 된다
+  const probed = flow.indexOf('= probeWebGL()'), stopped = flow.indexOf("fail('no-webgl2'"), at = (name) => flow.search(new RegExp(`import\\('\\.\\./render/3d/${name}\\.js(?:\\?v=[\\w-]+)?'\\)`));
+  assert.ok(probed > 0 && probed < stopped, 'WebGL 2 를 확인하고 안내한다');
+  assert.ok(stopped < at('test-scene'), 'WebGL 2 확인이 먼저');
+  assert.ok(stopped < at('harbor-scene'), 'WebGL 2 확인이 먼저 (하버 링)');
+  assert.equal(flow.split(/import\('\.\.\/render\/3d\/harbor-scene\.js/).length, 2, '장면을 불러오는 자리는 하나');
   assert.match(read('js/render/3d/harbor-scene.js'), /from '\.\.\/\.\.\/\.\.\/vendor\/three\/three\.module\.js'/);
 });
 
@@ -111,7 +115,10 @@ test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (장
   // 화면 흐름 = 두 고리 + 경기 설정(teams)·시즌 그리드 + 2-4 결과 확정(race-results)뿐이다. 장면에는 여전히 연결하지 않는다.
   const sim = staticClosure('js/ui/view3d.js').filter((f) => f.startsWith('js/sim/')).sort();
   const loops = [...new Set(staticClosure('js/sim/drive-loop.js').concat(staticClosure('js/sim/race-loop.js'), staticClosure('js/sim/teams.js'), staticClosure('js/sim/season-grid.js'), staticClosure('js/sim/race-results.js')))].filter((f) => f.startsWith('js/sim/')).sort();
-  assert.deepEqual(sim, loops);
+  // 그 밖에는 아래 일곱뿐이다: 블루 플래그·자유주행, 시즌·커리어·업적·차고 표시 규칙. 모두 화면·시계·난수·저장을 쓰지 않는 순수 계산
+  const shown = ['blue-flags', 'career', 'career-achievements', 'championship', 'free-drive', 'garage-helmets', 'garage-liveries'].map((n) => `js/sim/${n}.js`);
+  for (const f of shown) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /Math\.random|Date\.now|performance\.now|localStorage|\bdocument\b|\bwindow\b|requestAnimationFrame|\bTHREE\b|\/ui\/|\/render\//, f);
+  assert.deepEqual(sim, [...new Set([...loops, ...shown])].sort());
   assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/tap-latch.js', 'js/sim/track.js', 'js/sim/tuning.js']); // v0.2.47: 짧은 조향 탭 보존(tap-latch, 순수)
   assert.ok(sim.includes('js/sim/race-loop.js') && sim.includes('js/sim/race.js') && sim.includes('js/sim/ai.js'));
 });
