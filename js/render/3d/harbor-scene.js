@@ -519,6 +519,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       camera.updateProjectionMatrix();
       place();
     },
+    disposeCourseArt(){experimentLandscape?.disposeCourseArt?.();},
     disposeDriverAppearance(){driverMount?.dispose();driverHelmet?.dispose();driverMount=null;driverHelmet=null;},
     resetRearMirror() { rearMirror?.reset(); experimentCars?.setMirrorTexture?.(null); },
     rearMirrorFailed() { return rearMirror?.failed() ?? false; },
