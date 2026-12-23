@@ -45,11 +45,11 @@ test('다섯 구간마다 약속한 볼거리가 있고, 도로 양쪽 어디에
     console.log(side<0?'왼쪽':'오른쪽','물건 가운데 사이 최대',gap.toFixed(0)+'m @'+spot.toFixed(0));assert.ok(gap<=70,side+' '+gap+' @'+spot);
   }
 });
-test('새 모델이 도로·벽 안으로 들어오지 않고, 땅은 벽 안에서 도로보다 낮다',()=>{
+test('새 모델과 땅이 도로·벽 안으로 들어오지 않는다',()=>{
   let at='',min=Infinity;
   const near3=(a,b,c)=>{const X=(a.x+b.x+c.x)/3,Z=(a.z+b.z+c.z)/3,R=Math.max(...[a,b,c].map(q=>Math.hypot(q.x-X,q.z-Z)));return clear(X,Z)<=R+1;};
   each(all,(a,b,c,m)=>{if(!near3(a,b,c))return;for(const [x,y,z] of GRID){const q=where(a.x*x+b.x*y+c.x*z,a.z*x+b.z*y+c.z*z);if(q.clear<min){min=q.clear;at=m.name+' '+q.s.toFixed(0);}assert.ok(q.clear>.1,`${m.name} s=${q.s.toFixed(0)} 벽 ${q.clear.toFixed(2)}m`);}});
-  each(ground,(a,b,c,m)=>{if(!near3(a,b,c))return;for(const [x,y,z] of GRID)if(clear(a.x*x+b.x*y+c.x*z,a.z*x+b.z*y+c.z*z)<-WALL.thickness)assert.ok(a.y*x+b.y*y+c.y*z<-.15,m.name);});
+  each(ground,(a,b,c,m)=>{if(!near3(a,b,c))return;for(const [x,y,z] of GRID)assert.ok(clear(a.x*x+b.x*y+c.x*z,a.z*x+b.z*y+c.z*z)>.05,m.name);});
   console.log('벽 바깥 여유 최소',min.toFixed(2)+'m',at);
 });
 test('활주로·유도로는 경기 도로와 만나지 않고, 높이와 색으로 구분된다',()=>{

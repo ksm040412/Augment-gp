@@ -118,11 +118,24 @@ export function buildLand(track,slices,field=landField(track),strips=pavedStrips
   const quad=(i,j,d)=>{
     const m=node(i+(d>>1),j+(d>>1)),g=out[Math.min(slices-1,Math.floor(m.s/track.length*slices))],[a,b,c,e]=[[i,j],[i,j+d],[i+d,j+d],[i+d,j]].map(q=>put(g,...q));g.idx.push(a,b,c,a,c,e);
   };
+  // Cells touched by the wall are cut along a line just outside its outer face.
+  const EDGE=.5,cut=(p,q)=>{let a=0,b=1;for(let k=0;k<9;k++){const m=(a+b)/2;if(field.where(mix(p.x,q.x,m),mix(p.z,q.z,m)).clear<EDGE)a=m;else b=m;}const x=mix(p.x,q.x,b),z=mix(p.z,q.z,b);return {x,z,y:mix(p.y,q.y,b),...field.where(x,z)};};
+  const trimmed=(i,j)=>{
+    const [a,b,c,e]=[node(i,j),node(i,j+1),node(i+1,j+1),node(i+1,j)];
+    for(const t of [[a,b,c],[a,c,e]]){
+      const poly=[];t.forEach((p,k)=>{const q=t[(k+1)%3],u=p.clear>=EDGE,v=q.clear>=EDGE;if(u)poly.push(p);if(u!==v)poly.push(u?cut(q,p):cut(p,q));});
+      if(poly.length<3)continue;const g=out[Math.min(slices-1,Math.floor(poly[0].s/track.length*slices))],at=g.pos.length/3;
+      for(const p of poly){g.pos.push(p.x,p.y,p.z);g.col.push(...turfTone(p),0);}for(let k=2;k<poly.length;k++)g.idx.push(at,at+k-1,at+k);
+    }
+  };
   for(let i=0;i+K<nx;i+=K)for(let j=0;j+K<nz;j+=K){
     let lo=1e9,hi=-1e9;for(let a=0;a<=K;a++)for(let b=0;b<=K;b++){const c=node(i+a,j+b).clear;lo=Math.min(lo,c);hi=Math.max(hi,c);}
     if(lo>=reach||hi<-6)continue;
     if(lo>64&&!fine.has((i/K)*4096+j/K)){quad(i,j,K);continue;}
-    for(let a=0;a<K;a++)for(let b=0;b<K;b++)if(Math.max(node(i+a,j+b).clear,node(i+a+1,j+b).clear,node(i+a,j+b+1).clear,node(i+a+1,j+b+1).clear)>-3)quad(i+a,j+b,1);
+    for(let a=0;a<K;a++)for(let b=0;b<K;b++){
+      const q=[node(i+a,j+b),node(i+a+1,j+b),node(i+a,j+b+1),node(i+a+1,j+b+1)].map(n=>n.clear);
+      if(Math.min(...q)>=EDGE)quad(i+a,j+b,1);else if(Math.max(...q)>=EDGE)trimmed(i+a,j+b);
+    }
   }
   return out;
 }
