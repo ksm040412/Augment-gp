@@ -117,7 +117,18 @@ node tests/ag07-red-quarry.check.mjs         # 8대 경기, 자유주행, 차단
 ```
 시선 검사는 원래 벽에 이미 막혀 있던 시선은 세지 않는다.
 
-@@RESULTS@@
+### 결과 (2026-12-23, 이 PC의 Chromium)
+|검사|결과|
+|---|---|
+|`npm run app:check`|통과|
+|`npm test`|1,256개 통과, 실패 0|
+|`ag07-red-quarry.check`|통과: 8대 경기, 자유주행, 차단, 무응답, 깨짐, 오프라인|
+|`ag07-copper-works.check` · `ag07-harbor-ring.check`|통과|
+|`race3d.check` · `race3d-layout.check`|29개 · 66개 통과. race3d가 잰 60초 FPS 판정은 '미달'(평균 29.9, 소프트웨어 렌더 참고값)|
+|`race-loading.check` · `app-offline.check`|통과|
+|`ag07-background-phase1.check red-quarry` (`AGP_COMPARE_BASE=12c24bc`)|**실패: 옛 예산** 증가 6만 개·25회 이내를 넘음(+228,604개·+34회에서 멈춤, 최대 증가 264,248개·40회)|
+
+마지막 검사는 이번 목표(68만 개·270회)와 다른 옛 예산을 쓴다. 지시에 따라 파일을 고치지 않았다. 임시 복사본에서 레드 쿼리 예산만 68만 개·270회로 바꿔 돌리면 12장면의 시야·겹침 등 나머지 항목은 모두 통과했다(복사본은 지웠다). 통합할 때 코퍼 웍스처럼 이 코스의 예산을 바꿀지 결정이 필요하다.
 
 ## 미검증
 - iPad Safari와 사지방 PC 실기기의 FPS·발열·메모리·색. 이 환경은 소프트웨어 렌더라 대신할 수 없다.
