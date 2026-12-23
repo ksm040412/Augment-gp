@@ -60,7 +60,30 @@ Chromium 145 SwiftShader, 844×390 DPR1, 실제 8대 주행의 첫 랩 표본, �
 ## 직접 검사
 - 실제 2회 독립 초기화: 동일 시드·tick 612, 8대의 정확한 위치/방향/속도 벡터와 진행 거리 동일, 두 실제 WebGL 컨텍스트 해제 확인. [시작 상태 원자료](evidence/gpu-test/determinism.json). Chromium 145.
 - 실제 독립 GPU 화면에서 8대 새 모델/T-Cam/rear 20Hz, localStorage 및 sessionStorage 접근 시 예외를 던지는 검사에서 접근 0건, 가로→세로 무효→가로 재진입→중지 후 iframe 0개 통과. UI만 가상 결과로 검증한 844×390/1194×834 표·복사·10분 버튼/열 개 분당 행은 두 크기 모두 화면 가로/세로 넘침 0. 최종 fixture 재시험도 통과했다.
-- SwiftShader 실제 시간 측정은 과도한 렌더링 지연으로 일부 단계가 2초 초과 프레임 공백으로 무효 처리되었다. [소프트웨어 시간 측정 원자료](evidence/gpu-test/live-stages-software.json)에서 두 단계의 시작 상태가 동일함을 확인했다. 물리 기기 FPS나 안정 예산으로 해석하면 안 된다.
+- SwiftShader 실제 시간 전체 시도는 매우 느려 최초 시간 초과, 667×320 단독 재시도 및 최종 워밍업 경계 보완 후 재시험에서는 기본/50만 삼각형 모두 2초 초과 프레임 공백으로 올바르게 무효 처리되었고 두 초기 상태·컨텍스트 해제 검사 통과. 최종 기본 tick612→638, 50만 tick612→617로 실제 물리도 진행했다. 유효 20초 완료 단계는 없었다. [소프트웨어 시간 측정 원자료](evidence/gpu-test/live-stages-software.json)에서 두 단계의 시작 상태가 동일함을 확인했다. 물리 기기 FPS나 안정 예산으로 해석하면 안 된다.
 - 최초 전체 Node 검사에서 기존 자유주행의 결과 화면 진입 정적 단언 1건 불일치. 검사를 수정하지 않고 시험 guard를 별도 바깥 조건으로 옮긴 후 집중 29/29, 최종 전체 `npm test` **1206/1206 PASS**.
 - `npm run app:pack`, `npm run app:check` PASS. 378개 동일 목록(시험 HTML/JS/CSS 제외), 27,604,639B / 기준 27,603,962B(+677B), rev `e1989a625fc6ab21`. 공식 차량·서킷 배경·js/sim·js/render/3d·버전/패치노트 원문 변경 없음.
 - `race3d` 원본 Chromium 151: 실제 클래식 8대 경기·7AI+human 제어권·8대 렌더 첫 3단언 통과. 수백~수천 회 실제 그리기 관측은 이 소프트웨어 환경에서 정체되어 중지(종료 130, 전체 29/29 통과 아님, 나머지 미실행). 기존 검사를 수정하지 않았다.
+
+- `app-offline` 최초 menus 실행은 모두 내려받은 378/378에서 40초 상태 대기 타임아웃. 동일 원본 전체 재실행에서 오프라인 재시작/새 시즌 값 보존, 차고·커리어·단일 경기·아카데미 목록·2D 주소, 실제 시즌 1전 3D 저장 동일, 10개 코스, 자유주행 2코스 통과. 아카데미 2강의 출발 신호 대기(원본 83행, 90초)에서 시간 초과; 전체 종료 1. 아카데미 단독 재실행은 약 3분 이상 결과가 없어 중지(종료 130). 오프라인 아카데미 수료 검증은 미완료이며 원인을 확정하지 않는다. 기존 검사나 제한 시간을 완화하지 않았다.
+- 미검증: 실제 iPhone/iPad Safari 유효 20초 단계, 10분 발열, 실제 전화·OS 백그라운드 복귀 및 native clipboard, 소프트웨어 race3d 남은 장시간 주행 항목, 오프라인 아카데미 수료. PC 실측은 geometry/calls 보정과 실제 진입/동일 상태/무효·중지·자원 해제 검증뿐이며 예산 추천이 아니다.
+
+### 독립 검수 재현 명령
+```sh
+npm run app:pack
+npm run app:check
+npm test
+# 실제 PC WebGL2 geometry/calls (기본 6지점; FAST=1이면 공통 3지점)
+node tests/gpu-test-scan.check.mjs
+AGP_GPU_FAST=1 node tests/gpu-test-scan.check.mjs
+node tools/gpu-test-plan.mjs /tmp/agp-gpu-evidence/scan.json 05a9ab7
+node tests/gpu-test-load.check.mjs
+node tests/gpu-test-determinism.check.mjs
+node tests/gpu-test-ui.check.mjs
+AGP_GPU_SMALL=1 node tests/gpu-test-live.check.mjs
+node tests/race3d.check.mjs
+node tests/app-offline.check.mjs
+npm run serve
+# http://localhost:8123/Augment-gp/gpu-test.html
+```
+Playwright가 설치된 검사 환경에서 실행한다(실제 게임 실행에는 설치·빌드 불필요). `AGP_CHROMIUM`은 필요할 때 명시한 기존 Chromium 경로, `AGP_GPU_OUT`은 PC 시험 원자료 출력 폴더. `AGP_GPU_RESUME=1`은 동일한 기준/실행 설정에서만 기존 원자료를 이어서 추가한다. PC 표본에서 844×390의 DPR1로 실측한 부하이며 실제 기기에서는 기존 게임처럼 장치 DPR(상한 1.5)을 사용하므로 다른 수치가 나올 수 있다. 바위 소스 Red Quarry 원본이 변경되어 기존 삼각형 범위를 찾지 못하면 부하 시험은 오류로 중지되며 해당 원본에서 다시 바위 범위를 검증해야 한다.
