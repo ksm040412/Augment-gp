@@ -102,7 +102,11 @@ export async function loadAG07CourseArt(id){
   // a failed add-on can never remove the canonical route or common scenery.
   let mountAirfield=null;
   if(source&&id==='aero-field'){
-    try{({installAeroFieldScenery:mountAirfield}=await import('./ag07-aero-field-scenery.js'));}
+    try{
+      const airfield=await import('./ag07-aero-field-scenery.js');
+      const models=await airfield.loadAeroModels(); // null: the simple models stay
+      mountAirfield=context=>airfield.installAeroFieldScenery({...context,models});
+    }
     catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
   }
   return {
