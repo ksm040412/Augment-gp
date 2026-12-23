@@ -516,12 +516,13 @@ def alpine_lake(m, far=False):
     # depresses the matching ellipse. No transparency or reflection pass.
     n = 36 if not far else 24
     def ring(f,h):
-        return [(54*f*(1+.035*sin(i*tau/n*3)+.022*cos(i*tau/n*7))*cos(i*tau/n),
-                 h, 25*f*(1+.045*cos(i*tau/n*5))*sin(i*tau/n)) for i in range(n)]
+        return [(50*f*(1+.035*sin(i*tau/n*3)+.022*cos(i*tau/n*7))*cos(i*tau/n),
+                 h, 18*f*(1+.045*cos(i*tau/n*5))*sin(i*tau/n)) for i in range(n)]
     rings=[ring(.22,.13),ring(.66,.13),ring(.94,.13),ring(1.015,.13),ring(1.10,.27)]
     m.loft([[(0,.13,0)]*n,rings[0]],'lake_deep',False,out=(0,1,0))
     for i,color in enumerate(('lake_deep','lake_mid','lake_edge',('gravel','bank'))):
         m.loft(rings[i:i+2],color,False,out=(0,1,0))
+    old=set(m.bm.verts)
     # A timber jetty on the road-facing edge, with posts descending below
     # the waterline. An L-end reads from both approach directions.
     for u in (-4.8,4.8):
@@ -545,11 +546,21 @@ def alpine_lake(m, far=False):
             u,v=rng.uniform(-42,42),rng.uniform(-20,18)
             if (u/43)**2+(v/20)**2>1 or abs(u)<6 and v>10:continue
             w=rng.uniform(.7,3.7);m.quad(((u-w,.145,v),(u+w,.145,v),(u+w*.7,.145,v+.13),(u-w*.8,.145,v+.13)),'lake_ripple',(0,1,0))
+    # Small timber shelter at the jetty end and white dinghy sail:
+    # visible above the safety wall from the long approach.
+    for u in (-12,-7):
+        for v in (11.4,14.5):m.beam((u,.83,v),(u,3.1,v),.18,'timberdark',4)
+    gable(m,-9.5,13,5.8,3.5,3.1,1.0,.32,'shingle')
     # Two quiet canoes; no animated water or extra render passes.
     for u,v,col in ((15,12,'tentred'),(-18,6,'cream')):
         m.loft([[(u-2.6,.15,v),(u-1.5,.14,v-.55),(u+1.5,.14,v-.55),(u+2.6,.15,v),(u+1.5,.14,v+.55),(u-1.5,.14,v+.55)],
                 [(u-2.8,.57,v),(u-1.6,.47,v-.75),(u+1.6,.47,v-.75),(u+2.8,.57,v),(u+1.6,.47,v+.75),(u-1.6,.47,v+.75)]],col,False)
         m.box(u,.31,v,2.7,.13,.63,'timberdark')
+        if col=='cream':
+            m.beam((u,.45,v),(u,3.7,v),.08,'timberlight',4)
+            m.quad(((u,.7,v),(u,3.65,v),(u+2.35,.7,v)),'cream',(0,0,1))
+    for q in m.bm.verts:
+        if q not in old:q.co.y *= .72
 
 def camping(m, far=False):
     for u,v,ww,hh,dd,col in ((-5,-2,4.4,2.7,4.2,'tentblue'),(2,1.3,4.2,2.55,4.4,'tentcream'),(7,-2.7,3.3,2.15,3.6,'tentred')):

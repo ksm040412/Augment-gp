@@ -38,7 +38,7 @@ export function wallClearance(track){
   };
 }
 // Geometry matches the Blender lake's local axes and radii (metres).
-export const VALLEY_LAKE=Object.freeze({s:1265,lat:-56,turn:0,rx:54,rz:25,base:0});
+export const VALLEY_LAKE=Object.freeze({s:1315,lat:46,turn:0,rx:50,rz:18,base:.92});
 export function lakeDistance(track){
   const l=VALLEY_LAKE,p=poseAt(track,l.s),q=offsetPointAt(track,l.s,l.lat),a=p.heading+l.turn,k=Math.sign(l.lat),dx=k*Math.sin(a),dz=-k*Math.cos(a);
   return (x,z)=>Math.hypot(((x-q.x)*dz-(z-q.y)*dx)/l.rx,((x-q.x)*dx+(z-q.y)*dz)/l.rz);
@@ -83,7 +83,7 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track,{va
   const lake=lakeDistance(track);
   if(valley){
     const nearLake=f=>Math.min(...f.v.map(i=>lake(V[i][0],V[i][2])),lake(...[0,2].map(k=>f.v.reduce((s,i)=>s+V[i][k],0)/3)))<1.85;
-    for(let pass=0;pass<2;pass++){
+    for(let pass=0;pass<1;pass++){
       const mids=new Map(),mid=(a,b)=>{const key=ek(a,b);if(!mids.has(key)){mids.set(key,V.length);V.push(V[a].map((x,k)=>(x+V[b][k])/2));}return mids.get(key);};
       faces=faces.flatMap(f=>{
         if(!nearLake(f))return [f];
@@ -91,9 +91,9 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track,{va
         return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]].map(v=>({...f,v}));
       });
     }
-    for(const p of V){const d=lake(p[0],p[2]);if(d>=1.28||clear(p[0],p[2])<3)continue;
-      const bed=d<1.06?-1.0:mix(-1.0,.32,smooth(1.06,1.17,d));
-      p[1]=mix(p[1],bed,1-smooth(1.16,1.28,d));
+    for(const p of V){const d=lake(p[0],p[2]);if(d>=1.46||clear(p[0],p[2])<3)continue;
+      const bed=VALLEY_LAKE.base+(d<1.06?-1.0:mix(-1.0,.32,smooth(1.06,1.17,d)));
+      p[1]=mix(p[1],bed,1-smooth(1.13,1.46,d));
     }
   }
   N=normals();
