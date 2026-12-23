@@ -88,6 +88,9 @@ const artFetch = {
   'ag07-crescent-bay': { dir: 'ag07', args: ["new URL('crescent-bay-models.glb'"],
     base: "new URL('../../../art/ag07/',import.meta.url)",
     files: ['crescent-bay-models.glb'] },
+  'ag07-meridian-gp': { dir: 'ag07', args: ["new URL('meridian-gp-models.glb'"],
+    base: "new URL('../../../art/ag07/',import.meta.url)",
+    files: ['meridian-gp-models.glb'] },
 };
 
 test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어·아카데미 키만, fetch 는 저장소 안의 상대 경로만', () => {

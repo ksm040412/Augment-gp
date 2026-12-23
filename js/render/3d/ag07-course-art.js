@@ -83,7 +83,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
-      ...(details?{[{'aero-field':'airfield','copper-works':'works','crescent-bay':'coast'}[course.id]??'ridge']:details.stats()}:{}),
+      ...(details?{[{'aero-field':'airfield','copper-works':'works','crescent-bay':'coast','meridian-gp':'venue'}[course.id]??'ridge']:details.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
@@ -133,6 +133,14 @@ export async function loadAG07CourseArt(id){
       if(models){look={...course,palette:bay.CRESCENT_LOOK};mountDetails=context=>bay.installCrescentBay({...context,models});}
     }
     catch(error){console.warn('AG07 cliff coast details unavailable; keeping the original coast.',error);}
+  }
+  if(source&&id==='meridian-gp'){
+    try{
+      const venue=await import('./ag07-meridian-gp.js');
+      const models=await venue.loadMeridianModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:venue.MERIDIAN_LOOK};mountDetails=context=>venue.installMeridianGP({...context,models});}
+    }
+    catch(error){console.warn('AG07 venue details unavailable; keeping the original scenery.',error);}
   }
   return {
     id,title:course.en,course,ready:!!source,
