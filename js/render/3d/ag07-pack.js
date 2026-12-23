@@ -43,6 +43,21 @@ async function loadDistrict(trackId){
   return null;
 }
 
+// Harbor Ring's Blender scenery. Everything is built before the previous scenery
+// leaves, so any failure keeps the picture that was already there.
+async function loadHarborTown(){
+  try{
+    const {loadHarborModels,installHarborRing,retirePreviousScenery,calmSea}=await import('./ag07-harbor-ring.js');
+    const models=await loadHarborModels();if(!models)return null;
+    let ready=false;
+    const install=context=>{
+      try{const x=installHarborRing({...context,models});retirePreviousScenery(context.scene);ready=true;return x;}
+      catch(error){console.warn('AG07 Harbor Ring scenery could not be mounted; keeping the previous one.',error);return null;}
+    };
+    return Object.assign(install,{settle:context=>{if(ready)calmSea(context.sea);}});
+  }catch(error){console.warn('AG07 Harbor Ring scenery unavailable; keeping the previous one.',error);return null;}
+}
+
 async function loadDriverAppearance(){
   try {
     const [{createAG07Helmet},{mountAG07Helmet}]=await Promise.all([
@@ -62,17 +77,23 @@ async function loadDriverAppearance(){
 export async function loadAG07Pack(trackId) {
   const cars=carSet();
   if (trackId==='harbor-ring') {
-    const [harbor, boards, mountDriverHelmet] = await Promise.all([
-      loadAG05({loadCockpit:cars.cockpit,loadVehicles:cars.vehicles}), import('./ag07-distance-boards.js').catch(()=>null),loadDriverAppearance(),
+    const [harbor, boards, mountDriverHelmet, town] = await Promise.all([
+      loadAG05({loadCockpit:cars.cockpit,loadVehicles:cars.vehicles}), import('./ag07-distance-boards.js').catch(()=>null),loadDriverAppearance(),loadHarborTown(),
     ]);
     return {
       ...harbor,id:'ag07',sceneryReady:true,mountDriverHelmet,
       landscape(context) {
-        const data=harbor.landscape(context);
+        const data=harbor.landscape(context),scenery=town?.(context)??null;
         let marks=null;
         try{marks=boards?.installAG07DistanceBoards({...context,trackId});}
         catch(error){console.warn('Optional AG07 Harbor distance boards unavailable.',error);}
-        return {...data,stats:()=>({...data.stats(),brakingDistance:marks?.stats??null})};
+        return {...data,...(scenery&&{shadeCasters:scenery.shadeCasters,coastPoints:scenery.coastPoints}),
+          stats:()=>({...data.stats(),brakingDistance:marks?.stats??null,...(scenery&&{harborRing:scenery.stats()})})};
+      },
+      atmosphere(context) {
+        const air=harbor.atmosphere(context);
+        town?.settle(context);
+        return air;
       },
     };
   }
