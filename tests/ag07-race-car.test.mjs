@@ -106,6 +106,9 @@ test('바로 앞차만 정밀 모델과 정밀 바퀴로 그리고, 반사 그�
   assert.equal(wheel('ag04-frontClose-rubber').count,4);assert.equal(wheel('ag04-front-rubber').count,2);
   assert.equal(wheel('ag04-front-rubber').geometry.getAttribute('agSpin').getX(0),1);   // 빠른 바퀴만 글자·살이 흐려진다
   assert.equal(wheel('ag04-frontClose-rubber').geometry.getAttribute('agSpin').getX(0),0);
+  // three.js 는 USE_INSTANCING 을 정점 셰이더에만 넣는다. 조각 셰이더가 그 표시에 기대면 글자가 흐려지지 않는다.
+  const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};wheel('ag04-front-rubber').material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader,/mix\(diffuseColor\.rgb/);assert.doesNotMatch(shader.fragmentShader,/USE_INSTANCING/);
   let maps=new Set();scene.traverse(o=>{if(o.isMesh&&o.material.envMap)maps.add(o.material.envMap);});assert.equal(maps.size,1);
   rig.disposeLivery();
 });

@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "c836b8e737f32962";
-const BYTES = 37016665;
+const REVISION = "15a4cfcb5e173e51";
+const BYTES = 37016712;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -203,7 +203,7 @@ const FILES = [
 ["js/render/3d/ag04-landscape.js","sha256-3+v33gEtxndaZ59yBcfxVBFFXpKKhlvfpONXTPsogUc="],
 ["js/render/3d/ag04-lighting.js","sha256-68rRAOWBoeM1X6g1U7VmZla/u3ndZC3rRb8y5n4KnOM="],
 ["js/render/3d/ag04-pack.js","sha256-dXAUGdVxqjyGEiSjcbQ0B2F1DPetB35fifBwGLmOk4s="],
-["js/render/3d/ag04-vehicles.js","sha256-5/Sr8PAbuAN86tNtMRUB3xnrmg349u3zrEmxxIH2k18="],
+["js/render/3d/ag04-vehicles.js","sha256-8VXx7xiNMf1RJZb01Y2lLTWxmBZ8oibwoV3YxzhqI10="],
 ["js/render/3d/ag05-atmosphere.js","sha256-vDL3wc4IGMB74IrYsHnO0XiNbUP4YrgAsZghVJ7X9tE="],
 ["js/render/3d/ag05-cockpit.js","sha256-M23auqGKrp/81x0taPvqYfq3T3nzppBrR9USJH/CGPQ="],
 ["js/render/3d/ag05-district-models.js","sha256-iaJwhGt2WDmJw3MUU9w3uj4wRjYo36/A1k7wYMtfdQE="],

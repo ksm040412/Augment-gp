@@ -77,12 +77,13 @@ const WHEEL_PART={tireText:1,spinDisc:2};
 const SPIN_VERTEX=`#include <begin_vertex>
   #ifdef USE_INSTANCING
     vAgSpin=vec2(agPart,agSpin); if(agPart>1.5&&agSpin<.01)transformed*=0.;
+  #else
+    vAgSpin=vec2(0.);
   #endif`;
+// three.js defines USE_INSTANCING for the vertex stage only, so no #ifdef here.
 const SPIN_FRAGMENT=`#include <color_fragment>
-  #ifdef USE_INSTANCING
     if(vAgSpin.x>1.5){ if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAgSpin.y)discard; }
-    else if(vAgSpin.x>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0125),vAgSpin.y*.94);
-  #endif`;
+    else if(vAgSpin.x>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0125),vAgSpin.y*.94);`;
 const REFLECT={paint:.65,carbon:.85,body:.95,rubber:.22};
 const dim=p=>p.indices/3;
 function modelRole(role, wheel){
@@ -184,7 +185,7 @@ function physical(role,transparent,opacity,materialProfile,hd=false){
       flat(shader);
       shader.vertexShader=shader.vertexShader.replace('attribute vec2 ag04RM; varying vec2 vAG04RM;','attribute vec3 ag04RM; varying vec3 vAG04RM;')
         .replace('#include <begin_vertex>',SPIN_VERTEX);
-      const spin='\n#ifdef USE_INSTANCING\nvarying vec2 vAgSpin;\n#endif\n';
+      const spin='\nvarying vec2 vAgSpin;\n';
       shader.vertexShader='#ifdef USE_INSTANCING\nattribute float agPart; attribute float agSpin;\n#endif'+spin+shader.vertexShader;
       shader.fragmentShader=spin+shader.fragmentShader;
       shader.fragmentShader=shader.fragmentShader.replace('varying vec2 vAG04RM;','varying vec3 vAG04RM;')

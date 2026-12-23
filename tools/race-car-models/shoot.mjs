@@ -24,6 +24,8 @@ export const SHOTS={
   'own-side':{k:'t',...ahead(400),cam:[.1,.9,4.6,0,.45,0,50]},
   'helmet-rear':{k:'t',...ahead(400),cam:[-.75,1.42,.0,-.02,1.03,0,30]},'helmet-3q':{k:'t',...ahead(400),cam:[-.6,1.35,.55,-.02,1.03,0,30]},
   wheel:{k:'t',...ahead(400),cam:[2.05,.75,2.1,1.5,.32,.8,32]},'wheel-rear':{k:'t',...ahead(400),cam:[-2.1,.75,2.1,-1.5,.32,.8,32]},
+  // 약 300km/h 로 도는 바퀴 두 프레임 연속: 두 장이 거의 같아야 깜빡이지 않는다.
+  'wheel-mid':{k:'t',...ahead(400),cam:[2.05,.75,2.1,1.5,.32,.8,32],spin:4},'wheel-fast':{k:'t',...ahead(400),cam:[2.05,.75,2.1,1.5,.32,.8,32],spin:16},'wheel-fast2':{k:'t',...ahead(400),cam:[2.05,.75,2.1,1.5,.32,.8,32],spin:17},
   grid:{k:'t',others:[[8,-3],[16,3],[24,-3],[32,3],[40,-3],[48,3],[56,-3]]},
   teams:{k:'t',others:[[10,-5.4],[10,-1.8],[10,1.8],[10,5.4],[17,-3.6],[17,0],[17,3.6]],cam:[-1.5,4.2,0,12,.3,0,50]},
   'teams-far':{k:'t',others:[[60,-5.4],[60,-1.8],[60,1.8],[60,5.4],[70,-3.6],[70,0],[70,3.6]],cam:[4,2.2,0,60,.5,0,18]},
@@ -44,7 +46,9 @@ const api=`
     this.cam=q.cam?{cam:q.cam,at:q.to===undefined?this.own:this.others[q.to]}:null;
     const slot={fps:20,now:this.t=(this.t??1e4)+1000,box:{x:13,y:innerHeight-63,width:145,height:48}};
     if(q.hide!==undefined)scene.setTestHide({car:q.hide,wheel:q.hide});
-    scene.frame(0,slot);slot.now+=100;scene.frame(0,slot);const n=scene.stats(),m=n.rearMirror;
+    scene.frame(0,slot);
+    for(let i=0;i<(q.spin??0);i++){this.roll+=1.39;for(const o of this.others)o.roll=this.roll;slot.now+=16.7;scene.frame(.0167,slot);}
+    if(!q.spin){slot.now+=100;scene.frame(0,slot);}const n=scene.stats(),m=n.rearMirror;
     let pixels=null;
     if(q.pixels){const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;pixels=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,pixels);this.last=pixels;}
     return {calls:n.calls+m.extraCalls,tris:n.triangles+m.extraTriangles,mc:m.extraCalls,mt:m.extraTriangles,cars:n.artDetail.vehicles.mounted,close:n.artDetail.vehicles.closeCars??0,first:Math.round(st.firstFrameMs),
