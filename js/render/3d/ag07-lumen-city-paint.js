@@ -80,16 +80,18 @@ export function lumenMaterials(anisotropy=4){
   city.onBeforeCompile=s=>{
     s.uniforms.lcWindows={value:windows};s.uniforms.lcLetters={value:letters};
     s.vertexShader=swap('attribute vec4 works; attribute vec2 pattern; varying vec4 vWorks; varying vec2 vPattern;\n'+s.vertexShader,'#include <begin_vertex>','#include <begin_vertex>\nvWorks=works; vPattern=pattern/256.;');
-    // Colours are stored as square roots so that 8 bits keep the dark tones.
+    // Colours are stored as square roots so that 8 bits keep the dark tones. Alpha carries the part of the lap (0~4 fifths, 1 = far away):
+    // about half of the windows take its leading light.
     s.fragmentShader=swap('uniform sampler2D lcWindows; uniform sampler2D lcLetters; varying vec4 vWorks; varying vec2 vPattern;\n'+s.fragmentShader,'#include <color_fragment>',`
       diffuseColor.rgb*=vColor.rgb*vColor.rgb;
       vec3 lcShine=vec3(0.);
       if(vWorks.z>.1){
         vec4 lcPane=texture2D(lcWindows,vPattern);float lcGlass=vWorks.z>.75?lcPane.g:lcPane.r;
         float lcLit=max(0.,lcGlass-.27)*1.37,lcTone=lcPane.b;
+        vec3 lcPart=vColor.a>.9?vec3(.85,.86,1.):vColor.a>.7?vec3(.70,.52,1.):vColor.a>.5?vec3(1.,.56,.80):vColor.a>.3?vec3(.45,.88,.92):vColor.a>.1?vec3(1.,.58,.24):vec3(1.,.82,.52);
         vec3 lcLamp=vWorks.z>.75?mix(vec3(1.,.60,.26),vec3(1.,.80,.52),lcTone):mix(mix(vec3(1.,.68,.36),vec3(.62,.80,1.),smoothstep(.38,.62,lcTone)),vec3(.42,.86,.95),smoothstep(.80,.95,lcTone));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.055,.11),clamp(lcGlass*4.,0.,1.)*.8);
-        lcShine=lcLamp*lcLit*.92;
+        lcShine=mix(lcLamp,lcPart,.2+.45*step(.42,fract(lcTone*7.3)))*lcLit*.92;
       }
       if(vWorks.w>.5)diffuseColor.rgb=texture2D(lcLetters,vPattern).rgb;`);
     s.fragmentShader=swap(s.fragmentShader,'#include <opaque_fragment>',`
@@ -132,11 +134,11 @@ export function lumenMaterials(anisotropy=4){
       vec2 lcTo=(vec2(${RIVER.farX}.,${RIVER.farZ}.)-vRiver.xz)/(lcD+vec2(.0001));
       float lcIn=max(lcD.x>0.?lcTo.x:(vRiver.x>${RIVER.farX}.?0.:1e4),lcD.y>0.?lcTo.y:1e4);
       vec2 lcHit=vRiver.xz+lcD*lcIn;
-      float lcAt=(lcD.y>0.&&lcTo.y>=lcTo.x-.01||vRiver.x>${RIVER.farX}.?lcHit.x:lcHit.y+260.)+lcWave*(.5+lcNear*.006);
+      float lcAt=(lcD.y>0.&&lcTo.y>=lcTo.x-.01||vRiver.x>${RIVER.farX}.?lcHit.x:lcHit.y+260.)+lcWave*(.35+lcNear*.004);
       vec3 lcRay=texture2D(lcLights,vec2(lcAt/420.,.5)).rgb;
       float lcReach=lcIn>900.?0.:1./(1.+lcIn*.012);
       float lcBreak=.62+.38*lcWave*(1.-smoothstep(60.,220.,lcNear));
-      diffuseColor.rgb+=lcRay*lcReach*lcBreak*.62;
+      diffuseColor.rgb+=lcRay*lcReach*lcBreak*.85;
       diffuseColor.rgb*=1.+.10*lcWave*(1.-smoothstep(30.,140.,lcNear));`);
   };
   water.customProgramCacheKey=()=>'ag07-lumen-river-1';

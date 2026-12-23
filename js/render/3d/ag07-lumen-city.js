@@ -35,6 +35,7 @@ export async function loadLumenModels(){
     return null;
   }
 }
+const LIGHT=[0xffd9a0,0xff9a4a,0x5fdde4,0xff8cc4,0xa67dff].map(linear);   // building trim: downtown, market, river, park, transit (제안)
 const root8=x=>Math.max(0,Math.min(255,Math.round(255*Math.sqrt(Math.max(0,Math.min(1,x))))));
 // {name: {near, far, trim}} in metres. MODELS row: [name, far name | null, trim 0|1].
 export function readLumenModels(scene){
@@ -69,14 +70,16 @@ function store(){
   };
   return {
     get triangles(){return t/3;},
-    // Site row: [model, slice, x, z, ground, yaw of the front, scale, tint]. Light keeps its colour, paint takes the tint.
-    part([,,x,z,base,yaw,scale],tint,p){
-      room(p.count,p.index.length);const at=n,c=Math.cos(yaw),s=Math.sin(yaw),lit=p.kind[1]||p.kind[3],[r,g,b]=lit?[1,1,1]:tint;
+    // Site row: [model, slice, x, z, ground, yaw of the front, scale, tint, part of the lap]. Light leans to the colour of its part, paint takes the tint.
+    part([,,x,z,base,yaw,scale,,zone],tint,p,lean=0){
+      room(p.count,p.index.length);const at=n,c=Math.cos(yaw),s=Math.sin(yaw),lit=p.kind[1]||p.kind[3],[r,g,b]=lit?[1,1,1]:tint,L=p.kind[1]&&lean?LIGHT[zone]:null,mark=Math.round((zone??5)*51);
       for(let i=0,j=0;i<p.count;i++,j+=3,n++){
         const u=p.pos[j]*scale,v=p.pos[j+2]*scale,a=p.nor[j],e=p.nor[j+2],m=n*4;
         pos[n*3]=x+s*u+c*v;pos[n*3+1]=base+p.pos[j+1]*scale;pos[n*3+2]=z-c*u+s*v;
         nor[m]=127*(s*a+c*e);nor[m+1]=127*p.nor[j+1];nor[m+2]=127*(s*e-c*a);
-        col[m]=root8(p.col[j]*r);col[m+1]=root8(p.col[j+1]*g);col[m+2]=root8(p.col[j+2]*b);col[m+3]=255;
+        if(L){const w=Math.max(p.col[j],p.col[j+1],p.col[j+2])*lean,k=1-lean;col[m]=root8(p.col[j]*k+L[0]*w);col[m+1]=root8(p.col[j+1]*k+L[1]*w);col[m+2]=root8(p.col[j+2]*k+L[2]*w);}
+        else{col[m]=root8(p.col[j]*r);col[m+1]=root8(p.col[j+1]*g);col[m+2]=root8(p.col[j+2]*b);}
+        col[m+3]=mark;
         mat[m]=p.kind[0];mat[m+1]=p.kind[1];mat[m+2]=p.kind[2];mat[m+3]=p.kind[3];uv[n*2]=p.uv[i*2];uv[n*2+1]=p.uv[i*2+1];
       }
       for(let i=0;i<p.index.length;i++)idx[t++]=at+p.index[i];
@@ -115,9 +118,9 @@ export function installLumenCity({renderer,scene,track,scenery,models}){
   const {city,yard,water,textures}=lumenMaterials(Math.min(4,renderer?.capabilities?.getMaxAnisotropy?.()??1));
   const slice=s=>Math.min(DISTRICTS-1,Math.floor(s/track.length*DISTRICTS)),SLICES=DISTRICTS+2,stores=()=>Array.from({length:SLICES},store),near=stores(),far=stores(),trim=stores(),tints=TINTS.map(linear);
   for(const row of SITES){                 // slices DISTRICTS and DISTRICTS+1: the two reaches of the river
-    const kit=models[MODELS[row[0]][0]],d=row[1],tint=tints[row[7]];
-    for(const p of kit.near)(kit.trim?trim:near)[d].part(row,tint,p);
-    for(const p of kit.far)far[d].part(row,tint,p);
+    const name=MODELS[row[0]][0],kit=models[name],d=row[1],tint=tints[row[7]],lean=/^(tower|block)/.test(name)?.55:0;
+    for(const p of kit.near)(kit.trim?trim:near)[d].part(row,tint,p,lean);
+    for(const p of kit.far)far[d].part(row,tint,p,lean);
   }
   for(const r of FENCES)for(let a=r[0];a<r[1];){  // cut where the slices change
     const d=slice(track.cum[a%track.count]);let b=a+1;while(b<r[1]&&slice(track.cum[b%track.count])===d)b++;

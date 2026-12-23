@@ -9,7 +9,7 @@ import {GLTFLoader} from '../../vendor/three/loaders/GLTFLoader.js';
 import {buildTrack,poseAt} from '../../js/sim/track.js';
 import {offsetPointAt,WALL} from '../../js/render/3d/track-geometry.js';
 import {SITES as KIT} from '../../js/render/3d/ag07-trackside-sites.js';
-import {SOURCE,GROUND,RIVER,DISTRICT_KEEP,corridor,riverTest,waterHeight,linear} from '../../js/render/3d/ag07-lumen-city-land.js';
+import {SOURCE,GROUND,RIVER,zoneAt,DISTRICT_KEEP,corridor,riverTest,waterHeight,linear} from '../../js/render/3d/ag07-lumen-city-land.js';
 import {lumenSightRays,lightMarks} from './sight.mjs';
 import {TINTS,TOWER,FIXED,AFLOAT,RAIL,STREETS,SCATTER,RING,HOT,POOL} from './plan.mjs';
 const root=new URL('../../',import.meta.url),glb=async p=>{const b=fs.readFileSync(new URL(p,root));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene;};
@@ -64,7 +64,7 @@ const MAIN=/^(tower.|block.|parking)$/;                     // 바로 이어서 
 const placed=[],rows=[],lap=[],lost={},pools=[],round=(x,n)=>+x.toFixed(n);let seed=20261224;
 const rnd=()=>{seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0;let t=Math.imul(seed^seed>>>13,3266489917);return ((t^t>>>16)>>>0)/4294967296;};
 function add(name,d,x,z,y,yaw,scale,tint){
-  rows.push([id(name),d,round(x,2),round(z,2),round(y,2),round(((yaw%6.28319)+6.28319)%6.28319,3),round(scale,2),tint]);
+  rows.push([id(name),d,round(x,2),round(z,2),round(y,2),round(((yaw%6.28319)+6.28319)%6.28319,3),round(scale,2),tint,zoneAt(near(x,z,400).s)]);
   const p=POOL[name];if(p){const b=size[name],f=b.v1>3?b.v1+1:.6,[r,g,l]=linear(p[0]);pools.push([round(x+Math.cos(yaw)*f,1),round(z+Math.sin(yaw)*f,1),...[r,g,l].map(v=>round(v*p[2],3)),p[1]]);}
 }
 function put(name,s,lat,{turn=0,scale=1,tint=0,join=false,tiny=false,gap=.5,over=false}={}){
@@ -79,11 +79,23 @@ function put(name,s,lat,{turn=0,scale=1,tint=0,join=false,tiny=false,gap=.5,over
   if(!tiny&&!over)placed.push(o);
   lap.push([name,s,lat]);add(name,slice(s),x,z,GROUND.y,yaw,scale,tint);return '';
 }
+const LAMPS=[];for(let t=SOURCE.lamps;t<SOURCE.marks;t++){const q=src.index[t*3]*3,x=src.position[q],z=src.position[q+2];if(src.position[q+1]>6.5&&!LAMPS.some(l=>Math.hypot(l[0]-x,l[1]-z)<1))LAMPS.push([x,z]);}
 const tried=why=>{lost[why]=(lost[why]??0)+1;};
 // 고가 철도를 먼저 놓아 자리를 잡는다
 function free(name,x,z,y,yaw,{scale=1,block=true,tint=0}={}){const o=seat(name,x,z,yaw,scale),q=near(x,z,400);if(block&&wallGap(o)<3){console.log('고가 자리 막힘',name,x);return;}if(block)placed.push(o);add(name,slice(q.s),x,z,y,yaw,scale,tint);}
 for(let x=RAIL.from;x>=RAIL.to;x-=RAIL.step)if(Math.abs(x-RAIL.station)>18)free('viaduct',x,RAIL.z,GROUND.y,-Math.PI/2);
 free('station',RAIL.station,RAIL.z,GROUND.y,-Math.PI/2);
+// 도로 위를 두 번 건너는 지선: 가로등과 6m 넘게 떨어진 자리를 찾는다. 벽 가까이는 기둥 없는 칸을 쓴다
+{
+  let best=null;
+  for(let s=RAIL.branch.from;s<=RAIL.branch.to;s+=1){const p=poseAt(track,s),d=[-Math.sin(p.heading),Math.cos(p.heading)],gap=Math.min(...LAMPS.map(([x,z])=>{const a=(x-p.x)*d[0]+(z-p.y)*d[1];return a>-60&&a<RAIL.branch.ahead?Math.abs((x-p.x)*d[1]-(z-p.y)*d[0]):99;}));if(!best||gap>best.gap)best={s,gap,p,d};}
+  const {p,d,gap,s}=best,yaw=Math.atan2(d[1],d[0])-Math.PI/2;if(gap<5.2)throw Error('지선과 가로등이 가깝다 '+gap);
+  const at=[];for(let a=-RAIL.branch.back;a<=RAIL.branch.ahead;a+=RAIL.step)at.push(a);let spans=0;
+  for(const a of at){const x=p.x+d[0]*a,z=p.y+d[1]*a,o=seat('viaduct',x,z,yaw,1),post=box(x,z,o.c,o.s,-1.3,1.3,-1.6,1.6,7),open=wallGap(post)<1.5||wet(x,z)>=0||fixed.some(f=>overlap(post,f,.4))||blocks(post,-.5,7);
+    if(!open)placed.push(post);if(open)spans++;add(open?'viaspan':'viaduct',slice(near(x,z,400).s),x,z,GROUND.y,yaw,1,0);if(wallGap(o)>1)placed.push({...o,rail:1});}
+  for(let i=0;i<4;i++){const a=RAIL.branch.train+i*18;add(i?'traincar':'trainhead',slice(s),p.x+d[0]*a+d[1]*2,p.y+d[1]*a-d[0]*2,8.75,Math.atan2(-d[1],-d[0])+Math.PI/2+Math.PI*0,1,0);}
+  console.log('지선',s+'m','가로등과',gap.toFixed(1)+'m','기둥 없는 칸',spans);
+}
 for(const [x0,n] of RAIL.trains)for(let i=0;i<n;i++)free(i?'traincar':'trainhead',x0+i*18,RAIL.z-2,8.75,Math.PI*1.5,{block:false});
 for(const [name,s,lat,o] of FIXED){
   const {slide=0,...rest}=o??{};let why='';const side=Math.sign(lat);
@@ -116,7 +128,7 @@ for(const {name,from,to,count,models,lat:[l0,l1],scale=[.85,1.15],tints=[0],powe
   }
   console.log(name.padEnd(8),made+'/'+count);
 }
-for(const [name,x,z,t,yaw,scale,part] of AFLOAT)add(name,DISTRICTS+part,x,z,waterHeight(t)+(name==='bridge'?.4:0),yaw,scale,0);
+for(const [name,x,z,t,yaw,scale,part] of AFLOAT)add(name,DISTRICTS+part,x,z,waterHeight(t)+(name==='bridge'?1.2:0),yaw,scale,0);
 // ---- 벽 뒤 난간: 코너 안쪽, 시선이 지나가는 자리, 표지 가까이는 비운다 ----
 const FENCES=[];
 for(const side of [-1,1]){
@@ -138,7 +150,7 @@ const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys
 RING.forEach(([name,r,n,scale,phase],j)=>{for(let i=0;i<n;i++){const a=(i+phase)*Math.PI*2/n,at=R=>[mid[0]+Math.cos(a)*R*1.16,mid[1]+Math.sin(a)*R*.9];let R=r*(1+.05*Math.sin(i*2.7+j));while(near(...at(R),240).clear<215)R+=15;const [x,z]=at(R);if(wet(x,z)>=0||(x>RIVER.farX-90&&z>RIVER.farZ-60)||(x>180&&z>620))continue;back(name,x,z,-.2,a+Math.PI,scale*(.92+.16*((i*7%5)/5)),i*3);}});
 rows.sort((p,q)=>p[1]-q[1]||p[0]-q[0]||p[2]-q[2]);
 const text=`// Generated by node tools/lumen-models/bake.mjs from tools/lumen-models/plan.mjs. Do not edit by hand.
-// MODELS [near, far, small decoration]; SITES [model, slice of the lap, x, z, ground, yaw of the front, scale, tint];
+// MODELS [near, far, small decoration]; SITES [model, slice of the lap, x, z, ground, yaw of the front, scale, tint, part of the lap 0~4];
 // FAR like SITES; FENCES [first point, last point, side]; POOLS [x, z, r, g, b, radius] light on the ground.
 export const MODELS=${JSON.stringify(MODELS)};
 export const TINTS=${JSON.stringify(TINTS)};

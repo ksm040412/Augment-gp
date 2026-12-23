@@ -9,18 +9,19 @@ export const FIXED=[
   ['pit',2960,-13,{slide:6}],['pit',2992,-13,{slide:6}],['pit',3040,-13,{slide:8}],['stand',2968,8,{slide:8}],['stand',3000,8,{slide:8}],['stand',36,8,{slide:8}],['stand',68,8,{slide:8}],
   ['bigscreen',118,-16,{slide:14}],['clocktower',96,12,{slide:12}],['bigscreen',318,18,{slide:16}],
   // 시장: 입구 문과 줄 조명 거리
-  ['marketgate',420,-17,{slide:12}],['marketgate',640,20,{slide:18,turn:.4}],
+  ['marketgate',420,-17,{slide:12}],
   ...every(438,558,12.6,s=>['string',s,-13.5,{join:true,over:true}]),...every(432,510,12.6,s=>['string',s,13.5,{join:true,over:true}]),
   ...every(770,800,12.6,s=>['string',s,-15,{over:true,slide:6}]),
   // 강변: 나무 산책로, 매표소, 가로등
+  ...[966.4,1014.8,1075,1160,1208,1390.2,1438.6,1475].flatMap(s=>[['cherrya',s-2.6,-4.3,{turn:1,slide:3,scale:.8}],['cherryc',s+2.8,-4.3,{turn:2,scale:.8,slide:3}]]),
   ...every(918,1230,12.1,s=>['quayseat',s,-6.2,{join:true}]),...every(1366,1500,12.1,s=>['quayseat',s,-6.2,{join:true}]),
   ...every(912,1236,24.2,s=>['riverlamp',s,-3.1,{turn:3.1416,join:true}]),...every(1372,1500,24.2,s=>['riverlamp',s,-3.1,{turn:3.1416,join:true}]),
   // 벚꽃 공원: 연못, 정자, 찻집
-  ['pond',1622,-19,{slide:14}],['pavilion',1652,-15,{slide:16}],['teahouse',1830,-17,{slide:18}],['pond',1925,-18,{slide:14}],['pavilion',1892,-13,{slide:14}],
+  ['pond',1622,-19,{slide:14}],['pavilion',1652,-15,{slide:16}],['teahouse',1830,-17,{slide:18}],['pavilion',1892,-13,{slide:14}],
   ['teahouse',1600,24,{slide:24,turn:.3}],['pond',1812,22,{slide:20}],['pavilion',1846,20,{slide:18}],
   // 교통: 지하철 입구, 주차 건물, 정류장
-  ['subway',2030,-7,{slide:8}],['subway',2136,7,{slide:8}],['subway',2420,8,{slide:12}],['subway',2520,-8,{slide:14}],
-  ['parking',2080,17,{slide:14}],['parking',2392,-19,{slide:20}],['parking',2610,-19,{slide:24}],['busstop',2064,5,{slide:5}],['busstop',2440,-6,{slide:8}],['busstop',2500,6,{slide:10}],
+  ['subway',2030,-7,{slide:8}],['subway',2136,7,{slide:8}],['subway',2420,8,{slide:12}],
+  ['parking',2080,17,{slide:14}],['parking',2610,-19,{slide:24}],['busstop',2064,5,{slide:5}],['busstop',2500,6,{slide:10}],
 ];
 // 강 위: [모델, x, z, 강 폭에서의 위치 0~1(물 높이), 방향, 크기, 구역 0 동쪽 | 1 북쪽]
 export const AFLOAT=[
@@ -29,7 +30,7 @@ export const AFLOAT=[
   ['rowboat',500,246,.12,-1.3,1,0],['rowboat',384,252,.16,1.9,1,0],['rowboat',354,268,.3,.6,1,0],['rowboat',272,404,.16,3.0,1,1],['rowboat',266,470,.2,2.6,1,1],['rowboat',620,252,.15,-1.7,1,0],
 ];
 // 고가 철도: 세계 좌표의 곧은 선 (x 가 줄어드는 쪽이 진행 방향)
-export const RAIL={z:501,from:72,to:-660,step:12,station:-338,trains:[[-196,4],[-452,3]]};
+export const RAIL={z:501,from:72,to:-660,step:12,station:-338,trains:[[-196,4],[-452,3]],branch:{from:2372,to:2420,back:300,ahead:150,train:-46}};
 // 거리처럼 줄지어 세우는 큰 건물. set 은 되풀이하는 순서(바로 앞과 같은 것은 건너뛴다)
 const LOW=['blocka','blockd','blockc','blockb','blocke','blockf'],HIGH=['towera','towerb','towerc','towerd','towere'];
 export const STREETS=[
@@ -60,7 +61,7 @@ export const SCATTER=[
 // 먼 배경: 강 건너 빌딩 줄과 지평선 도시. [모델, 가운데에서 거리(m), 개수, 크기, 엇갈림]
 export const RING=[['skylinea',640,15,1.1,0],['skylineb',820,16,1.55,.5]];
 // 노란·청록 불빛이 낮게 달린 모델: 제동 예고·출구 표시 30m 안에서는 벽에서 7m 넘게 떨어진다
-export const HOT=/^(stall.|marketgate|string|foodyard|lampwarm|lampgold|riverlamp|quayseat|pier)$/;
+export const HOT=/^(stall.|marketgate|string|foodyard|lampwarm|lampgold|riverlamp|quayseat)$/;
 // 땅에 번지는 불빛: 모델 → [색, 반지름, 세기]
 export const POOL={lampgold:[0xffd99a,9,1],lampwarm:[0xffb06a,9,1],lamprose:[0xff9cc8,9,1],lamplilac:[0xc0a4ff,9,1],stonelamp:[0xffa6cc,6,.8],stalla:[0xffb060,8,.9],stallb:[0xffa050,8,.9],stallc:[0xffb868,8,.9],stalld:[0xffb050,8,.9],
   riverlamp:[0x9ff0f2,9,.9],string:[0xffb870,9,.7],subway:[0xb79aff,9,.9],busstop:[0xcfd4ff,7,.7],teahouse:[0xffb67a,14,.8],pavilion:[0xffc98a,10,.8],station:[0xb9a6ff,20,.7],vending:[0xc7ccff,4,.6],

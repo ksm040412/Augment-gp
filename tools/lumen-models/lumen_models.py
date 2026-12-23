@@ -513,17 +513,31 @@ def bridge(m, far=False):
     for k in range(S + 1):
         u = -L/2 + span * k
         m.box(u, -7, 0, 4, 13.2, w * 2 - .5, 'conc')
-        m.box(u, -7, 0, 5.4, 8, w * 2 + 2, 'concd')
+        m.box(u, -7, 0, 4, 8, w * 2, 'concd')
         for z in (-1, 1):
             m.box(u, 2.2, z * (w + 1.05), 3.4, .3, .12, 'g_rose', bottom=True)
             m.box(u, 7.3, z * w, 1.6, 3.4, 1.4, 'concl')
             m.box(u, 10.7, z * w, 1.0, .8, .9, 'g_gold', bottom=True)
+    for s in (-1, 1):
+        abutment(m, s * L/2)
+        x = s * (L/2 + 2)
+        w = Wall(m, 'r' if s > 0 else 'l', x, 0)
+        w.face([(-2.6, -5), (2.6, -5), (2.6, 3)] + [(2.6 * cos(i * pi / 8), 3 + 2 * sin(i * pi / 8)) for i in range(1, 8)] + [(-2.6, 3)], .05, ('g_paned', 'g_rose'))
+        for k in (-1, 1):
+            w.bar(k * 3.6, -5, .5, 10.8, .3, 'violet', False)
     for i in range(6 if far else 14):
         u = -L/2 + 6 + i * L / (6 if far else 14)
         s = 1 if i % 2 else -1
         m.box(u, 7.4, s * 2, 4.2, 1.3, 1.8, ('white', 'blue', 'red', 'violet')[i % 4])
         m.box(u + s * 2.12, 7.75, s * 2, .06, .3, 1.5, 'g_gold')
         m.box(u - s * 2.12, 7.75, s * 2, .06, .3, 1.5, 'g_red')
+
+
+def abutment(m, u):
+    """다리 끝 받침: 둥근 문과 불빛, 계단 난간."""
+    for s in 'fb':
+        w = Wall(m, s, u, 5.3 if s == 'f' else -5.3)
+        w.face([(-1.3, -5), (1.3, -5), (1.3, 4)] + [(1.3 * cos(i * pi / 6), 4 + 1.1 * sin(i * pi / 6)) for i in range(1, 6)] + [(-1.3, 4)], .05, ('g_paned', 'g_rose'))
 
 
 def ferry(m, far=False):
@@ -638,25 +652,6 @@ def riverfront(seed):
         for i in range(9):
             blob(m, -30 + i * 7.4, 2.4, 5 + r.uniform(-1, 1), (2.4, 2.3, 2.2), seed * 5 + i, ('leaf0', 'leaf1') if i % 3 else ('petal0', 'petal1'))
     return make
-
-
-def pier(m, far=False):
-    """유람선 매표소(12m): 둥근 지붕, 불 켜진 창."""
-    m.box(0, -.3, 0, 13, .5, 8, 'wood')
-    m.box(0, .2, -1, 9, 3, 4.4, 'white')
-    w = Wall(m, 'f', 0, 1.2)
-    r = random.Random(2)
-    for i in range(2):
-        shop(m, w, (i - .5) * 4.3, 4, 3.3, r, 'g_cool', None, (3, 14)[i], far)
-    n = 5 if far else 8
-    arc = lambda z: [(5.2 * cos(pi * i / n), 3.2 + 1.6 * sin(pi * i / n), z) for i in range(n + 1)]
-    m.loft([arc(-3.6), arc(2.4)], 'teal', False, closed=False, out=(0, 1, 0))
-    for z, s in ((2.4, 1), (-3.6, -1)):
-        m.quad(arc(z), 'white', (0, 0, s))
-    m.box(0, 3.1, 2.45, 10.4, .16, .14, 'g_aqua', bottom=True)
-    if not far:
-        for i in range(5):
-            person(m, -4 + i * 1.7, .2, 2.9 + (i % 2) * .5, SHIRTS[i + 2])
 
 
 # ---- 4. 벚꽃 공원 ----
@@ -796,10 +791,11 @@ def teahouse(m, far=False):
 
 
 # ---- 5. 교통 구역 ----
-def viaduct(m, far=False):
-    """고가 철도 한 칸(12m): 기둥, 상판, 난간, 아래 보라 띠 조명."""
-    m.box(0, -.3, 0, 1.9, 7, 2.4, 'concl')
-    m.loft([[(-1, 6, -1.4), (1, 6, -1.4), (1, 6, 1.4), (-1, 6, 1.4)], [(-1.3, 7.6, -4), (1.3, 7.6, -4), (1.3, 7.6, 4), (-1.3, 7.6, 4)]], 'concl', False)
+def viaduct(m, far=False, post=True):
+    """고가 철도 한 칸(12m): 기둥, 상판, 난간, 아래 보라 띠 조명. viaspan 은 도로 위를 지나는 기둥 없는 칸."""
+    if post:
+        m.box(0, -.3, 0, 1.9, 7, 2.4, 'concl')
+        m.loft([[(-1, 6, -1.4), (1, 6, -1.4), (1, 6, 1.4), (-1, 6, 1.4)], [(-1.3, 7.6, -4), (1.3, 7.6, -4), (1.3, 7.6, 4), (-1.3, 7.6, 4)]], 'concl', False)
     m.box(0, 7.6, 0, 12.06, 1.1, 8.4, 'conc', bottom=True)
     for z in (-1, 1):
         m.box(0, 8.7, z * 4.1, 12.06, .9, .22, 'concl')
@@ -1041,9 +1037,9 @@ PAIRS = dict(
     stand=stand, pit=pit, bigscreen=bigscreen, clocktower=clocktower,
     stalla=stall(21, 'tent', 'red', 'cream', 10), stallb=stall(22, 'lean', 'orange', 'white', 12), stallc=stall(23, 'tent', 'teal', 'cream', 2), stalld=stall(24, 'lean', 'yellow', 'red', 7),
     marketgate=marketgate, string=lightstring('g_warm', 'g_orange'), foodyard=foodyard, scooters=scooters,
-    quayseat=quayseat, riverlamp=riverlamp, ferry=ferry, rowboat=rowboat, pier=pier, bridge=bridge, lumentower=lumentower,
+    quayseat=quayseat, riverlamp=riverlamp, ferry=ferry, rowboat=rowboat, bridge=bridge, lumentower=lumentower,
     cherrya=cherry(1, 1), cherryb=cherry(2, 1), cherryc=cherry(5, 1), stonelamp=stonelamp, pond=pond, pavilion=pavilion, flowers=flowers, teahouse=teahouse,
-    viaduct=viaduct, traincar=traincar(False), trainhead=traincar(True), station=station, subway=subway, parking=parking, busstop=busstop,
+    viaduct=viaduct, viaspan=lambda m, far=False: viaduct(m, far, False), traincar=traincar(False), trainhead=traincar(True), station=station, subway=subway, parking=parking, busstop=busstop,
     tree=tree(3), carsa=cars(1), carsb=cars(4))
 TRIM = dict(petals=petals, parkbench=parkbench, walkersa=walkers(1), walkersb=walkers(2), walkersc=walkers(5, 3), vending=vending, planter=planter,
             lampgold=citylamp('g_gold'), lampwarm=citylamp('g_warm'), lamprose=citylamp('g_rose'), lamplilac=citylamp('g_lilac'))

@@ -7,9 +7,9 @@ export {corridor};
 // Triangle ranges of the canonical lumen-city.glb; `triangles` guards them. From
 // `kept` on: start gate, street lights over the road, braking and exit marks, arrows.
 export const SOURCE={triangles:24356,kept:15806,lamps:15956,marks:21400};
-// Parts of the older lumen-district file that stay: the lettered prisms, the market
-// sign tower and the rising light fins of the hook. [group, first triangle, end]
-export const DISTRICT_KEEP=[[0,1668,1954],[1,1646,1928],[2,0,304],[2,304,454],[3,992,1254],[4,992,1682],[5,0,334]];
+// Parts of the older lumen-district file that stay: the lettered boards and the rising
+// light fins of the hook (its plain towers go). [group, first triangle, end]
+export const DISTRICT_KEEP=[[0,1668,1954],[1,1796,1928],[4,1142,1332],[4,1482,1682]];
 export const GROUND={y:-.07,cell:6,reach:78};      // metres (제안)
 // [name, from, to, light colour, rail colour] — one leading light per part of the lap (제안).
 export const ZONES=[
@@ -26,7 +26,7 @@ export function zoneMix(s,length,blend=30){
 }
 // ---- river: left of the course from 905 m to 1520 m, then away to the horizon ----
 // The sheet climbs a little towards the far bank; at driver height a flat one is a hairline.
-export const RIVER={from:905,to:1520,bank:9.5,farZ:372,farX:398,round:32,rise:5.5,y:-.05,across:7,out:[1150,1000]};
+export const RIVER={from:905,to:1520,bank:9.5,farZ:372,farX:398,round:32,rise:8,y:-.05,across:7,out:[1150,1000]};
 export function riverRows(track){
   const {from,to,bank,farZ,farX,round,out}=RIVER,near=[];
   let first=null,last=null;
