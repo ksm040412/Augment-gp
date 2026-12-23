@@ -1,0 +1,178 @@
+[
+  {
+    "kind": "tri",
+    "targetTris": 350000,
+    "targetCalls": 0,
+    "actualTris": 349730,
+    "actualCalls": 147,
+    "extra": {
+      "calls": 8,
+      "tris": 105056,
+      "rocks": 67
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "tri",
+    "targetTris": 500000,
+    "targetCalls": 0,
+    "actualTris": 498994,
+    "actualCalls": 147,
+    "extra": {
+      "calls": 8,
+      "tris": 254320,
+      "rocks": 110
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "tri",
+    "targetTris": 700000,
+    "targetCalls": 0,
+    "actualTris": 699074,
+    "actualCalls": 147,
+    "extra": {
+      "calls": 8,
+      "tris": 454400,
+      "rocks": 142
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "tri",
+    "targetTris": 1000000,
+    "targetCalls": 0,
+    "actualTris": 997970,
+    "actualCalls": 147,
+    "extra": {
+      "calls": 8,
+      "tris": 753296,
+      "rocks": 178
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "tri",
+    "targetTris": 1500000,
+    "targetCalls": 0,
+    "actualTris": 1499074,
+    "actualCalls": 147,
+    "extra": {
+      "calls": 8,
+      "tris": 1254400,
+      "rocks": 200
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "draw",
+    "targetTris": 430000,
+    "targetCalls": 150,
+    "actualTris": 430154,
+    "actualCalls": 150,
+    "extra": {
+      "calls": 11,
+      "tris": 185480,
+      "rocks": 11
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "draw",
+    "targetTris": 430000,
+    "targetCalls": 250,
+    "actualTris": 430090,
+    "actualCalls": 250,
+    "extra": {
+      "calls": 111,
+      "tris": 185416,
+      "rocks": 111
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  },
+  {
+    "kind": "draw",
+    "targetTris": 430000,
+    "targetCalls": 400,
+    "actualTris": 430066,
+    "actualCalls": 400,
+    "extra": {
+      "calls": 261,
+      "tris": 185392,
+      "rocks": 261
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  }
+]
