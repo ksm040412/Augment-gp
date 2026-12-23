@@ -24,7 +24,7 @@ const cases=[
   ['default missing AG06 entry → stock','?view=3d&race=1&dpr=1','classic','/js/ui/ag06-entry.js'],
   ['default missing AG06 CSS → stock','?view=3d&race=1&dpr=1','classic','/css/ag06-menu.css'],
   ['default missing AG05 renderer → stock','?view=3d&race=1&dpr=1','classic','/js/render/3d/ag05-pack.js'],
-  ['default missing both driver BINs → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic',['/art/ag07/ag07-cockpit.bin','/art/ag05/ag05-cockpit.bin']],
+  ['default missing both driver BINs → stock cockpit','?view=3d&race=1&cam=cockpit&dpr=1','classic',['/art/ag07/race-cockpit.bin','/art/ag07/ag07-cockpit.bin','/art/ag05/ag05-cockpit.bin']],
   ['optional AG06 hands missing → original AG06 cockpit','?view=3d&race=1&art=ag06&cam=cockpit&dpr=1','ag06','/art/ag06/ag06-gloves.bin'],
   ['explicit AG06 retains AG05 fallback','?view=3d&race=1&art=ag06&dpr=1','ag05','/css/ag06-menu.css'],
 ];

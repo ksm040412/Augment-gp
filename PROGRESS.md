@@ -1,5 +1,28 @@
 # 진행 기록
 
+### 2026-12-23 · v0.2.78 통합: 로딩 화면(#163) + 새 레이싱카(#164) — 재검수 요청
+
+- 이유: 사용자 요청. #164 독립 검수 통과 뒤 #163이 병합된 main `2f7e51b`를 `claude/race-car-blender`에 합쳤다. 충돌은 `PROGRESS.md`(양쪽 기록 모두 보존)와 `ag-worker.js`·`app.html`(`npm run app:pack` 재생성)뿐이다.
+- 고친 문제: 초당 500KB·지연 80ms·서비스 워커 없음에서 파일을 받는 중인데도 8초가 지나 옛 차로 바뀌었다(수정 전 코드에서 재현). 이제 차 GLB와 콕핏 파일을 함께 지켜보고 **8초 동안 어느 쪽에서도 새 데이터가 없을 때만** 포기한다(`ag07-race-car.js` `watchDownloads`, `IDLE_MS`는 **제안**). 파일 없음·깨짐·완전 무응답은 전처럼 옛 차와 옛 콕핏.
+- 검사 수정: `ag07-race-car`에 500KB/s·1MB/s·콕핏 무응답과 로딩 화면이 오류 없이 이어지는지를 더했다. `static`은 새 받기 함수가 차·콕핏 파일 셋만 받는지 본다. `app-auto-update`의 `current`는 v0.2.77(`11b6d85`), v0.2.76은 `recent`. 기준은 낮추지 않았다.
+- 버전 0.2.78, 패치노트 추가. 날짜는 한국 시간 2026-12-23 배포 전제다. 다른 날이면 `data/patch-notes.json`과 `tests/app-auto-update.check.mjs`의 날짜를 함께 바꾼다.
+- 결과(최종 파일): `npm test` 1201/1201, `app:check` 최신. `ag07-race-car` 전부(500KB/s 30.8초·1MB/s 20.1초에 새 차, 차 무응답 10.2초·콕핏 무응답 12.9초에 옛 차), `race-loading` 6묶음(100KB/s 123초, 50KB/s 241초 진입), `race3d` 29/29, `cockpit3d` 138/138, `app-offline` 3부분, `app-auto-update` 9부분, `patch-notes-design` 통과. 부분별로 나눠 실행했다.
+- 미실행: 전체 `npm run test:browser`, WebKit, 10랩 완주 화면. 미검증: iPad·사지방 PC 실기기.
+- 다음 작업: 재검수 → 사용자 병합.
+
+### 2026-12-23 · 블렌더 레이싱카·콕핏 — 독립 검수 요청
+
+- 이유: 사용자 요청. 차 면이 단순하고 헤일로·미러가 투박하며 콕핏 재질 구분이 약했다. 시안을 먼저 보여 승인받았고, 지적받은 6곳(앞 서스펜션, 뒷바퀴 안쪽 봉, 노즈 줄, 장갑, 다이얼, 헤일로 카본)을 고친 뒤 연결했다. 기준 main `11b6d85`(v0.2.77), 브랜치 `claude/race-car-blender`.
+- 내용: `tools/race-car-models/`(bpy 5.3.1) → `art/ag07/race-car.glb`·`race-cockpit.*`(2,778,156B). `ag07-race-car.js`가 읽어 경기·차고·홈에 쓴다. 차와 콕핏은 한 벌이라 하나라도 없거나 깨지거나 8초 안에 안 오면 둘 다 예전 모델. `js/sim`·입력·`js/ui`(`view3d.js` 포함)·카메라는 바꾸지 않았다. 예산·색·대기 시간은 **제안**.
+- 예산: 내 차 34,981 / 가까운 차 최대 15,312 / 먼 차 최대 4,652 삼각형. 출발 칸 8대 그리기 102 → 106, 삼각형 194,389 → 200,199. 새 텍스처·실시간 그림자 없음.
+- 가림(에어로 필드 13지점 × 2시점): 앞차·거리판 전후 모두 0, 도로는 티캠 1.6%·콕핏 4.1% 줄었고 늘어난 지점 없음. 출발 신호는 화면 글자 상자라 해당 없음.
+- 주행: 10코스 1,500틱 AI 8대 위치·방향·속도 해시가 main과 같다.
+- 결과: `npm test` 1198/1198. 통과한 브라우저 검사: `ag07-race-car`(새로 만듦: 정상·차 차단·콕핏 차단·깨짐·무응답, 차고 3회 드나들기, 홈), `cockpit3d`, `cockpit3d-3b`, `hud3d-3c`, `wheels3d`, `race3d`, `collision3d`, `ag07-damage`, `damage-final-lap`, `garage-stock`, `garage-browser`, `garage-race`, `garage-driver`, `garage-driver-offline`, `ag07-garage-scene`, `helmet-visual`, `helmet-showroom`, `ag08-home-scene`, `app-offline`, `ag07-aero-field-models`.
+- **실패 2개(main에서도 같은 줄에서 실패):** `race-rear-mirror`(480×280 배치), `ag06-optin`(첫 항목에서 `ag06-augments.js` 요청). `ag06-optin`의 콕핏 파일 차단 항목은 새 파일 이름을 차단 목록에 더했고, 그 항목만 임시 사본으로 따로 돌려 통과했다. 기준은 낮추지 않았다.
+- 알려진 점: 모델 서버가 아예 답하지 않으면 화면이 약 8초 늦게 열린다. 헬멧 가운데의 밝기 경계는 예전부터 있던 것이라 그대로다.
+- 미실행: 전체 `npm run test:browser`(`spin3d`·`perf3d-4`·터치 검사 등), WebKit, 10랩 완주 화면. 미검증: iPad·사지방 PC 실기기 FPS와 화면. 버전은 올리지 않음.
+- 다음 작업: 독립 검수 → 사용자 병합. #163(로딩 화면)과 함께 병합할 때 `ag-worker.js`·`app.html`은 `npm run app:pack`으로 다시 만든다.
+
 ### 2026-12-23 · #163 느린 네트워크 타임아웃 보완 (재검수)
 
 - 실제 앱 자원 완료 응답(Resource Timing)마다 45초 감시 갱신. 단일 큰 파일은 완료 전 수신 중임을 알 수 없으므로 45초 이후에도 강제 실패하지 않고 계속 기다리기/다시 시도/돌아가기 안내. 준비되면 자동 진입, 물리·입력 차단 및 명시적 오류/취소 보호 유지. 원본 인라인 사본과 PWA 목록 재생성.

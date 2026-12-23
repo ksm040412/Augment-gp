@@ -6,7 +6,7 @@ import { GHOST_LOOK } from './car-livery.js';
 const DIR = new URL('../../../art/ag04/', import.meta.url);
 const PAINT = new Set(['main','secondary','wing','ink','dark','light']);
 const RUBBER = new Set(['rubber','tireBand','tireText']);
-const CARBON = new Set(['carbon','halo']);
+const CARBON = new Set(['carbon','halo','weave']);
 const MIRROR_ROLE = new Set(['mirror-left','mirror-right']);
 const PROFILES = [
   ['front','rear'],['frontNear','rearNear'],['frontFar','rearFar'],
@@ -55,6 +55,15 @@ export async function loadAG04Vehicles(){
   return { groups, teams:def.teams, materials:def.materials, createLivery:finish?.createAG07Livery };
 }
 
+// The Blender bake darkens ambient light fully and direct light only in deep
+// recesses. No texture, no extra pass and no real-time shadow.
+const BAKED_SHADE=`#include <aomap_fragment>
+  float agShade=vAG04RM.z, agDirect=mix(.42,1.,smoothstep(0.,.85,agShade));
+  reflectedLight.indirectDiffuse*=agShade; reflectedLight.indirectSpecular*=mix(agShade*agShade,1.,.12);
+  reflectedLight.directDiffuse*=agDirect; reflectedLight.directSpecular*=agDirect;
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularIndirect*=agShade*agShade; clearcoatSpecularDirect*=agDirect;
+  #endif`;
 const dim=p=>p.indices/3;
 function modelRole(role, wheel){
   if(['halo','mirror-left','mirror-right'].includes(role))return role;
@@ -69,18 +78,19 @@ const paint=(assets,role,team)=>{
   return {color:new T.Color(assets.teams[team]?.[actual]??color),rough,metal};
 };
 function appendGeometry(assets,list){
+  const hd=assets.model==='race-car';        // third component: ambient shade baked in Blender
   let count=0,ic=0;
   for(const p of list){count+=p.vertices;ic+=p.indices;}
-  const pos=new Float32Array(count*3),norm=new Float32Array(count*3),uv=new Float32Array(count*2),rm=new Float32Array(count*2),tags=[];
+  const pos=new Float32Array(count*3),norm=new Float32Array(count*3),uv=new Float32Array(count*2),rm=new Float32Array(count*(hd?3:2)),tags=[];
   const index=count<65536?new Uint16Array(ic):new Uint32Array(ic);
   let v=0,k=0;
   for(const p of list){
     const a=p.data,start=v,opt=MIRROR_ROLE.has(p.role),w=p.bounds[1][2]-p.bounds[0][2]||1,
       h=p.bounds[1][1]-p.bounds[0][1]||1,{rough,metal}=paint(assets,p.role,0),
-      meterRepeat=CARBON.has(p.role)?16:RUBBER.has(p.role)?4:1;
+      meterRepeat=CARBON.has(p.role)?(hd&&p.role!=='weave'?34:16):RUBBER.has(p.role)?4:1;
     for(let i=0;i<p.vertices;i++,v++){
       const j=i*6,x=a[j],y=a[j+1],z=a[j+2],nx=a[j+3],ny=a[j+4],nz=a[j+5];
-      pos.set([x,y,z],v*3);norm.set([nx,ny,nz],v*3);rm.set([rough,metal],v*2);
+      pos.set([x,y,z],v*3);norm.set([nx,ny,nz],v*3);if(hd)rm.set([rough,metal,p.ao[i]],v*3);else rm.set([rough,metal],v*2);
       if(opt){
         // One shared 240x80 mirrored feed. Sample opposite pre-transform
         // crops since the existing rear texture already flips X once.
@@ -96,7 +106,7 @@ function appendGeometry(assets,list){
   const geo=new T.BufferGeometry();
   geo.setIndex(new T.BufferAttribute(index,1));geo.setAttribute('position',new T.BufferAttribute(pos,3));
   geo.setAttribute('normal',new T.BufferAttribute(norm,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));
-  geo.setAttribute('ag04RM',new T.BufferAttribute(rm,2));
+  geo.setAttribute('ag04RM',new T.BufferAttribute(rm,hd?3:2));
   geo.computeBoundingSphere();
   return {tags,geo,count,triangles:ic/3};
 }
@@ -122,13 +132,13 @@ function tint(assets,group,team){
   return geo;
 }
 
-function physical(role,transparent,opacity,materialProfile){
+function physical(role,transparent,opacity,materialProfile,hd=false){
   const shaderDef={
     vertexColors:true,side:T.DoubleSide,transparent,opacity,
     depthWrite:!transparent,forceSinglePass:true,
   };
   const m=role==='paint'
-    ? new T.MeshPhysicalMaterial({...shaderDef,clearcoat:.32,clearcoatRoughness:.24})
+    ? new T.MeshPhysicalMaterial({...shaderDef,clearcoat:hd?.85:.32,clearcoatRoughness:hd?.10:.24})
     : new T.MeshStandardMaterial(shaderDef);
   const category=role==='halo'?'carbon':role;
   // Geometry owns base color and per-face material measurements. The
@@ -143,7 +153,16 @@ function physical(role,transparent,opacity,materialProfile){
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor *= vAG04RM.x;')
       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor = vAG04RM.y;');
   };
-  m.customProgramCacheKey=()=>`AG04-face-pbr-1-${role}-${inherited}`;
+  if(hd){
+    const flat=m.onBeforeCompile;
+    m.onBeforeCompile=shader=>{
+      flat(shader);
+      shader.vertexShader=shader.vertexShader.replace('attribute vec2 ag04RM; varying vec2 vAG04RM;','attribute vec3 ag04RM; varying vec3 vAG04RM;');
+      shader.fragmentShader=shader.fragmentShader.replace('varying vec2 vAG04RM;','varying vec3 vAG04RM;')
+        .replace('#include <aomap_fragment>',BAKED_SHADE);
+    };
+  }
+  m.customProgramCacheKey=()=>`AG04-face-pbr-${hd?2:1}-${role}-${inherited}`;
   // Keep any map factor multiplicative, but don't square the authored
   // asset roughness with the adapter's palette-default roughness constant.
   m.roughness=1;
@@ -179,7 +198,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         common.set(key,new T.MeshStandardMaterial({color:0x4b6170,roughness:.32,metalness:.43,side:T.DoubleSide,depthWrite:!ghost,transparent:ghost,opacity:ghost ? .4 : 1}));
       }else{
         const opacity=ghost?GHOST_LOOK.opacity:solid?1:.25;
-        common.set(key,physical(role,ghost||!solid,opacity,high?materialProfile:null));
+        common.set(key,physical(role,ghost||!solid,opacity,high?materialProfile:null,assets.model==='race-car'));
       }
     }
     return common.get(key);
@@ -199,7 +218,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     live.name='ag04-car-'+r.id;far.name='ag04-far-car-'+r.id;
     const nodes=[];
     for(const [group,detail] of [[live,true],[far,false]]){
-      for(const [role,geometry,tags,overlay] of [...aligned(detail?'body':'bodyFar',team),...aligned((detail?'team':'teamFar')+team,team)]){
+      for(const [role,geometry,tags,overlay] of [...aligned(detail?(!r.own&&assets.groups.has('bodyNear')?'bodyNear':'body'):'bodyFar',team),...aligned((detail?'team':'teamFar')+team,team)]){
         const m=new T.Mesh(geometry,mat(role,r.own&&detail));
         m.name=`ag04-${role}-${r.id}${detail?'':'-far'}`;
         if(!r.own)m.layers.enable(mirrorLayer);
@@ -286,7 +305,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     update,setMirrorTexture,setLivery,disposeLivery:paintKit.dispose,
     get liveryId(){return paintKit.current();},
     stats:()=>({mounted,liveryId:paintKit.current(),highWheels:high,nearWheels:near,farWheels:far,contactShadows:shadow,liveMirrors:mirrorMeshes,
-      authorship:'AG04-Blender', sourceMeshTris:tris('body'), farMeshTris:tris('bodyFar'),
+      authorship:'AG04-Blender', model:assets.model??'ag04', sourceMeshTris:tris('body'), farMeshTris:tris('bodyFar'),
       frontWheelTris:tris('front'), rearWheelTris:tris('rear')}),
   };
 }

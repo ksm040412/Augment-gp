@@ -1,7 +1,8 @@
 // Display-only inspection bay: the very same AG07 race vehicle rig, its wheel transforms
 // and the local lighting/material adapter. No game/session, input recording or storage.
 import * as T from '../../../vendor/three/three.module.js';
-import {loadAG04Vehicles,mountAG04Vehicles} from './ag04-vehicles.js?v=helmet4';
+import {mountAG04Vehicles} from './ag04-vehicles.js?v=helmet4';
+import {loadRaceCar} from './ag07-race-car.js';
 import {createAG07Helmet} from './ag07-helmet.js';
 import {mountAG07Helmet,AG07_HELMET_SEAT} from './ag07-helmet-mount.js';
 import {createAG04MaterialMaps,applyAG04MaterialProfile} from './ag04-lighting.js';
@@ -252,7 +253,7 @@ export async function createGarageScene({canvas,initialLivery='original',initial
   if(!canvas?.getContext)throw Error('차고 캔버스를 사용할 수 없습니다.');
   const started=performance.now(),mark=new Image();
   mark.src=new URL('../../../art/ag07/ui/championship-mark.svg',import.meta.url).href;
-  const [assets,logo]=await Promise.all([loadAG04Vehicles(),mark.decode().then(()=>mark).catch(()=>null)]);
+  const [assets,logo]=await Promise.all([loadRaceCar(),mark.decode().then(()=>mark).catch(()=>null)]);
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,1,.065,90),maps=createAG04MaterialMaps(renderer);
   let rig,observer,active=false,lost=false,suspended=document.hidden,pending=0,lastTime=0,frames=0,disposed=false,w=1,h=1;

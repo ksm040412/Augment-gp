@@ -7,7 +7,7 @@ const active = new WeakMap();
 const lazy = () => Promise.all([
   import('../../../vendor/three/three.module.js'),
   import('./ag07-garage-scene.js'), import('./ag04-vehicles.js?v=helmet4'),
-  import('./ag04-lighting.js'), import('./ag07-helmet.js'),
+  import('./ag04-lighting.js'), import('./ag07-helmet.js'), import('./ag07-race-car.js'),
 ]);
 
 // +X is the actual chassis nose. Turn the entire physical model (including the
@@ -82,10 +82,10 @@ function dressBay(T, scene) {
   scene.add(hardware,tyres);
 }
 async function prepare(wanted, isCurrent) {
-  const [T,{buildAG07GarageRoom,garageReflection,mountGarageDriver,disposeGarageTree},vehicles,lighting,{createAG07Helmet}]=await lazy();
+  const [T,{buildAG07GarageRoom,garageReflection,mountGarageDriver,disposeGarageTree},vehicles,lighting,{createAG07Helmet},{loadRaceCar}]=await lazy();
   if(!isCurrent())return null;
   const mark=new Image();mark.src=new URL('../../../art/ag07/ui/championship-mark.svg',import.meta.url).href;
-  const [assets,logo]=await Promise.all([vehicles.loadAG04Vehicles(),mark.decode().then(()=>mark,()=>null)]);
+  const [assets,logo]=await Promise.all([loadRaceCar(),mark.decode().then(()=>mark,()=>null)]);
   if(!isCurrent())return null;
 
   const canvas=document.createElement('canvas');
