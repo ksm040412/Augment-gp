@@ -33,8 +33,9 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   if (to2d || toSeason) {
     const back = document.createElement('a');
     back.className = 'btn';
-    back.href = backTo2dHref();
-    back.textContent = toSeason ? '시즌 메뉴로' : '← 2D 화면으로';
+    const menu=raceLoading?.backHref?.();
+    back.href = menu??backTo2dHref();
+    back.textContent = toSeason ? '시즌 메뉴로' : menu?.includes('academy.html') ? '← 교육 목록으로' : menu?.includes('ag07.html') ? '← 서킷 선택으로' : '← 2D 화면으로';
     row.append(back);
   }
   const retry = document.createElement('button');

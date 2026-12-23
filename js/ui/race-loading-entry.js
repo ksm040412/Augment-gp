@@ -35,7 +35,11 @@
   function create(url,{source=false,waitingSave=false,resume=false}={}){
     if(current)current.cancel(false);
     const data=courseData(url),node=document.createElement('section');
-    node.id='race-loading';node.setAttribute('aria-label','경기 로딩');node.setAttribute('role','dialog');node.setAttribute('aria-modal','true');node.setAttribute('data-scroll','');node.dataset.state='loading';node.innerHTML=markup;
+    node.id='race-loading';node.setAttribute('aria-label','경기 로딩');node.setAttribute('role','dialog');node.setAttribute('aria-modal','true');node.setAttribute('data-scroll','');node.dataset.state='loading';
+    // Parse only the fixed, authored shell. Course/route text is assigned below
+    // using textContent; no URL, storage or user values enter the markup.
+    const shell=new DOMParser().parseFromString(markup,'text/html');
+    node.append(...[...shell.body.children].map(child=>document.importNode(child,true)));
     const c=data.c;
     if(c){
       $(node,'h1').textContent=c.ko;$(node,'.rl-en').textContent=c.en.toUpperCase();
@@ -85,7 +89,7 @@
     }
     function complete(){
       if(state!=='loading'||source||stage!==4)return false;
-      step(5);state='ready';release();node.dataset.leaving='';node.setAttribute('aria-hidden','true');node.inert=true;
+      step(5);state='ready';node.dataset.state='ready';release();node.dataset.leaving='';node.setAttribute('aria-hidden','true');node.inert=true;
       // The scene, input and clocks are ready NOW. The fade is only decoration.
       if(matchMedia('(prefers-reduced-motion: reduce)').matches){cleanup();return true;}
       node.addEventListener('transitionend',cleanup,{once:true});fade=setTimeout(cleanup,320);
@@ -98,7 +102,7 @@
       else if(button?.hasAttribute('data-rl-retry'))location.reload();
     });
     const api={node,step,fail,complete,cancel,blocks:()=>state==='loading'||state==='error'||state==='cancelled',failed:()=>state==='error'||state==='cancelled',
-      activity:()=>{if(state==='loading')arm();},setBack:href=>{back=href;},resume:()=>{if(data.season)modeNode.textContent=data.mode+' · 이어하기';},active:()=>state==='loading',navigate:()=>{waitingSave=false;step(0,'경기 페이지 여는 중');}};
+      activity:()=>{if(state==='loading')arm();},setBack:href=>{back=href;},backHref:()=>back,resume:()=>{if(data.season)modeNode.textContent=data.mode+' · 이어하기';},active:()=>state==='loading',navigate:()=>{waitingSave=false;step(0,'경기 페이지 여는 중');}};
     current=api;step(source?0:1,source?(waitingSave?'시즌 저장 확인 중':'경기 페이지 여는 중'):undefined);
     return api;
   }

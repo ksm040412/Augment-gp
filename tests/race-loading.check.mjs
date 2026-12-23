@@ -64,11 +64,33 @@ async function slow(){
  try{
    await p.goto(site.url+'ag07.html',{waitUntil:'domcontentloaded'});await p.locator('#ag07-course-grid[aria-busy="false"]').waitFor({timeout:30000});
    console.log('menu ready');const go=p.locator('#ag07-go');assert.ok((await go.getAttribute('href')).includes('view=3d'));
-   let releaseDoc;const waitDoc=new Promise(r=>releaseDoc=r);await p.route(/\/Augment-gp\/(?:index\.html)?\?view=3d/,async r=>{if(r.request().resourceType()==='document')await waitDoc;await r.continue().catch(()=>{});});
+   let source=null;
+   const cdp=await c.newCDPSession(p);
+   const sourceObserved= new Promise(resolve=>{
+     p.on('console',message=>{if(message.text().startsWith('AGP_LOADING_SOURCE ')){source=JSON.parse(message.text().slice('AGP_LOADING_SOURCE '.length));resolve();}});
+   });
+   // DOM observer on the actual menu document; it is sampled before the
+   // browser's navigation destroys the execution context.
+   await p.evaluate(sampleSource=>{
+     const inspect=Function('return ('+sampleSource+')')();
+     const observer=new MutationObserver(()=>{
+       const s=inspect();if(s.loader&&s.gate==='active'&&s.stage==='0'){console.log('AGP_LOADING_SOURCE '+JSON.stringify(s));observer.disconnect();}
+     });observer.observe(document.body,{childList:true,subtree:true});
+   },sample.toString());
+   await p.route(/\/Augment-gp\/(?:index\.html)?\?view=3d/,async r=>{
+     if(r.request().resourceType()==='document'){
+       await delay(500);
+       try{const shot=await cdp.send('Page.captureScreenshot',{format:'png'});await writeFile(join(out,'source-menu-loading.png'),Buffer.from(shot.data,'base64'));}catch{}
+       await delay(1000);
+     }
+     await r.continue().catch(()=>{});
+   });
    await p.route('**/css/main.css*',async r=>{await delay(3000);await r.continue();});
    let releaseModule;const waitModule=new Promise(r=>releaseModule=r);await p.route('**/js/ui/view3d.js*',async r=>{await waitModule;await r.continue();});
-   const click=go.click({noWaitAfter:true});await p.locator('#race-loading').waitFor();const source=await p.evaluate(sample);console.log('source shown',source);assert.equal(source.stage,'0');assert.deepEqual(source.olds,[]);
-   await capture(p,'source-menu-loading');releaseDoc();await click;await p.waitForURL(/view=3d/);
+   await go.tap({noWaitAfter:true});
+   await Promise.race([sourceObserved,delay(15000).then(()=>{if(!source)throw Error('No pre-navigation source cover observed');})]);
+   assert.equal(source.stage,'0');assert.deepEqual(source.olds,[]);console.log('source shown',source);
+   await p.waitForURL(/view=3d/,{waitUntil:'commit'});
    await p.locator('#race-loading').waitFor();const start=Date.now(),rows=[];let released=false,finished=false;
    // Screenshot attempts every 100ms; actual times are recorded, not falsely
    // labelled as 10fps if Chrome/compositor took longer. Independently sample
@@ -83,7 +105,7 @@ async function slow(){
      const t=Date.now()-start,s=await p.evaluate(sample);
      if(s.gate){assert.ok(s.loader);assert.deepEqual(s.olds,[],JSON.stringify(s));if(s.tick!==null)assert.equal(s.tick,0);}
      if(!released&&t>=8500){assert.ok(s.slow);released=true;releaseModule();await p.keyboard.down('ArrowUp');await p.keyboard.up('ArrowUp');}
-     if(rows.length<240){try{await p.screenshot({path:join(out,'frame-'+String(rows.length).padStart(3,'0')+'.jpg'),type:'jpeg',quality:65,timeout:12000,animations:'allow'});}catch(e){if(!/screenshot|Timeout/.test(e.message))throw e;}}
+     if(rows.length<240){try{const shot=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:65,captureBeyondViewport:false,fromSurface:true});await writeFile(join(out,'frame-'+String(rows.length).padStart(3,'0')+'.jpg'),Buffer.from(shot.data,'base64'));}catch(e){if(!/screenshot|Timeout/.test(e.message))throw e;}}
      rows.push({ms:t,...s});finished=s.first!==null&&!s.gate;
      await delay(Math.max(0,100-(Date.now()-start-t)));
    }
@@ -101,8 +123,8 @@ async function faults(){
    await p.goto(q('aero-field'),{waitUntil:'commit'});
    await p.waitForFunction(()=>document.getElementById('race-loading')?.dataset.state==='error',{},{timeout:60000});
    const e=await p.evaluate(sample);assert.deepEqual(e.olds,[]);await capture(p,'error-'+name);
-   const msg=p.locator('#race-loading .rl-error');assert.ok(await msg.getByText('다시 시도',{exact:true}).isVisible());
-   await p.unroute(pattern);await msg.getByText('다시 시도',{exact:true}).click();await ready(p);
+   const msg=p.locator('#race-loading .rl-error');assert.ok(await msg.getByRole('button',{name:'다시 시도',exact:true}).isVisible());
+   await p.unroute(pattern);await msg.getByRole('button',{name:'다시 시도',exact:true}).click();await ready(p);
    console.log('PASS failed '+name+' reason/retry');
   }finally{await c.close();}
  }
@@ -116,7 +138,7 @@ async function faults(){
 }
 async function routes(){
  // Real free-drive and academy, with a loading-time rotation and background.
- for(const [name,url,mode] of [['free',site.url+'?view=3d&free=1&track=aero-field&dpr=1','자유주행'],['academy',site.url+'?view=3d&race=1&academy=2&dpr=1','아카데미 · 2강']]){
+ if(process.env.AGP_ROUTE_ONLY!=='season')for(const [name,url,mode] of [['free',site.url+'?view=3d&free=1&track=aero-field&dpr=1','자유주행'],['academy',site.url+'?view=3d&race=1&academy=2&dpr=1','아카데미 · 2강']]){
   const {c,p}=await fresh();try{
    const release=await hold(p,'**/js/ui/view3d.js*');await p.goto(url,{waitUntil:'commit'});await p.locator('.rl-meta').waitFor();assert.equal(await p.locator('[data-rl-mode]').innerText(),mode);
    await p.setViewportSize({width:390,height:844});await p.setViewportSize({width:844,height:390});
@@ -135,6 +157,18 @@ async function routes(){
   await p.getByRole('button',{name:'경기 시작',exact:true}).click({noWaitAfter:true});await p.waitForURL(/seasonRound=1/);await p.locator('#race-loading').waitFor();assert.match(await p.locator('[data-rl-mode]').innerText(),/시즌 챔피언십 · 1전/);
   release();await ready(p);const after=await p.evaluate(()=>localStorage.getItem('augment-gp.championship.v1'));assert.equal(JSON.stringify(JSON.parse(after).state),JSON.stringify(JSON.parse(before).state));
   assert.equal(await p.evaluate(()=>__agp3d.snapshot().drive.tick),0);console.log('PASS season entry + saved season state');
+  const checkpoint=await p.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('augment-gp.championship.checkpoint.v1.'));return k&&localStorage.getItem(k);},{},{timeout:30000});
+  const saved=await checkpoint.jsonValue();assert.ok(JSON.parse(saved).payload);
+  await p.close();
+  const resumePage=await c.newPage();await resumePage.goto(site.url+'season.html',{waitUntil:'domcontentloaded'});
+  await resumePage.getByRole('button',{name:'1전 경기 소개',exact:true}).click();
+  const resumeButton=resumePage.getByRole('button',{name:'경기 이어하기',exact:true});await resumeButton.waitFor();
+  await resumeButton.click();await resumePage.waitForURL(/seasonRound=1/);
+  await ready(resumePage);
+  assert.equal(await resumePage.evaluate(()=>document.querySelector('#view3d').dataset.checkpointRestored), 'true');
+  assert.equal(await resumePage.evaluate(()=>__agp3d.snapshot().drive.tick),0);
+  assert.equal(await resumePage.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('augment-gp.championship.checkpoint.v1.'));return localStorage.getItem(k);}),saved);
+  console.log('PASS real pre-grid checkpoint restored without another save or tick');
  }finally{await c.close();}
 }
 try{for(const [key,fn] of Object.entries({layout,slow,faults,routes}))if(!only||only===key)await fn();}finally{await browser.close();site.close();}
