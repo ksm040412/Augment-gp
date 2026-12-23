@@ -1,0 +1,24 @@
+{
+  "tcam": {
+    "samples": 275,
+    "trianglesBefore": 306749,
+    "trianglesAfter": 309884,
+    "trianglesMaxIncrease": 9963,
+    "trianglesMeanBefore": 272794,
+    "trianglesMeanAfter": 274740,
+    "callsBefore": 150,
+    "callsAfter": 150,
+    "callsMaxIncrease": 1
+  },
+  "cockpit": {
+    "samples": 275,
+    "trianglesBefore": 321139,
+    "trianglesAfter": 324274,
+    "trianglesMaxIncrease": 10427,
+    "trianglesMeanBefore": 291458,
+    "trianglesMeanAfter": 293484,
+    "callsBefore": 160,
+    "callsAfter": 160,
+    "callsMaxIncrease": 1
+  }
+}
