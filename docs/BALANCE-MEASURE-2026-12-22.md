@@ -151,6 +151,8 @@
 
 모두 27대가 멈췄고 자리는 전부 세워 둔 차 바로 뒤, 코스의 97~98% 지점이다. 마지막까지 못 움직인 차는 멈춘 시간에 넣지 않았다.
 
+**후속(2026-12-22):** 문제 A·B는 별도 AI 작업에서 고쳤다. 원인과 전후 수치는 `docs/3D-MIGRATION.md` 32절 '빠져나오기'와 PROGRESS.md에 있다. 아래는 수정 전 기록이다.
+
 **문제 A. AI가 끝까지 움직이지 못함 — 중간**
 
 - 재현: `PARKED=1 node tools/balance-measure.mjs ai salt-run 57 normal` → `stuck: ["car-2"]`, 완주 6/7.
