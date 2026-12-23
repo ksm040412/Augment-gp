@@ -85,6 +85,9 @@ const artFetch = {
   'ag07-copper-works': { dir: 'ag07', args: ["new URL('copper-works-models.glb'"],
     base: "new URL('../../../art/ag07/',import.meta.url)",
     files: ['copper-works-models.glb'] },
+  'ag07-salt-run': { dir: 'ag07', args: ["new URL('salt-run-models.glb'"],
+    base: "new URL('../../../art/ag07/',import.meta.url)",
+    files: ['salt-run-models.glb'] },
 };
 
 test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어·아카데미 키만, fetch 는 저장소 안의 상대 경로만', () => {
