@@ -53,8 +53,11 @@ def wheel():
     def button(r, u, ink, rad=.0078, mirror=False):
         for s in ((1, -1) if mirror else (1,)):
             c = (.0705, u, r * s)
-            k.disc('solid:bezel', c, (-1, 0, 0), rad * 1.42, .0035, 12, top=.90)
-            k.disc(f'solid:{ink}', (.0672, u, r * s), (-1, 0, 0), rad, .0065, 12, top=.74)
+            # Milled collar, dark well, a domed cap standing out of it.
+            ring = lambda f, g: [(f, u + math.sin(t) * rad * g, r * s + math.cos(t) * rad * g) for t in np.linspace(0, 2 * math.pi, 14, endpoint=False)]
+            k.loft('solid:guard', [ring(.0705, 1.46), ring(.0668, 1.42), ring(.0660, 1.28), ring(.0680, 1.14)], caps=(False, False), ref=(.09, u, r * s))
+            k.loft('solid:black', [ring(.0680, 1.16), ring(.0682, .90)], loop=True, caps=(False, False), ref=(.2, u, r * s))
+            k.loft(f'solid:{ink}', [ring(.0690, 1.0), ring(.0626, .98), ring(.0606, .84), ring(.0598, .48)], caps=(False, True), ref=(.09, u, r * s))
     for s, inks in ((1, ('amber', 'green', 'white', 'blue')), (-1, ('green', 'red', 'blue', 'white'))):
         for (r, u), ink in zip(((.104, .072), (.130, .060), (.105, .046), (.131, .034)), inks):
             button(r * s, u, ink)
@@ -81,6 +84,7 @@ def wheel():
     for i, c in enumerate(('blue', 'amber', 'red', 'green', 'white')):
         k.disc(f'solid:{c}', (.0705, .004, (i - 2) * .021), (-1, 0, 0), .0042, .0045, 8, top=.8)
         k.box('solid:legend', (.0702, -.0060, (i - 2) * .021), (.0010, .0018, .010), 0)
+        k.disc('solid:guard', (.0708, .004, (i - 2) * .021), (-1, 0, 0), .0068, .0016, 10, top=.94)
     for r, u in ((.147, .078), (.147, -.066), (.030, -.080)):
         for s in (1, -1):
             k.disc('solid:steel', (.0705, u, r * s), (-1, 0, 0), .0036, .0014, 6)
@@ -89,8 +93,21 @@ def wheel():
     g = 1 + .055 * np.cos(np.linspace(0, 1, 30) * 2 * math.pi * 6)
     g[0], g[-1] = .7, .7
     k.tube('rubber:grip', path, .0150, .0190, 10, mirror=True, up=(1, 0, 0), taper=g)
+    # Moulded ribs across the bare ends of the grip, and a cross-stitched seam.
+    for i in (2, 3, 4, 5, 15, 24, 25, 26, 27):
+        d = path[i + 1] - path[i - 1]
+        d /= np.linalg.norm(d)
+        k.tube('rubber:rib', [path[i] - d * .0014, path[i] + d * .0014], .0150 * g[i] + .0010, .0190 * g[i] + .0010, 10, mirror=True, up=(1, 0, 0))
     seam = path[3:-3] + [-.0178, 0, 0]
-    k.tube('rubber:stitch', seam, .0010, .0008, 4, mirror=True, up=(1, 0, 0))
+    k.tube('rubber:rib', seam, .0008, .0006, 4, mirror=True, up=(1, 0, 0))
+    fine = smooth(seam, 47)
+    for i in range(1, 46):
+        d = fine[i + 1] - fine[i - 1]
+        d /= np.linalg.norm(d)
+        w = np.cross(d, (1, 0, 0))
+        e = 1 if i % 2 else -1
+        a, b = fine[i] - w * .0027 - d * .0012 * e, fine[i] + w * .0027 + d * .0012 * e
+        k.loft('rubber:stitch', [[x - d * .0006 + [-.0016, 0, 0], x + d * .0006 + [-.0016, 0, 0]] for x in (a, b)], loop=False, ref=(.5, .02, .19), mirror=True)
     # Shift paddles and clutch levers behind the rim.
     k.plate('carbon:paddle', [(.092, .020), (.120, .052), (.168, .074), (.186, .066), (.184, .030), (.158, .006), (.110, .000)], at(.120), .005, .0015, mirror=True)
     k.plate('carbon:paddle', [(.080, -.020), (.112, -.012), (.166, -.034), (.170, -.060), (.120, -.052), (.084, -.040)], at(.124), .005, .0015, mirror=True)
@@ -240,13 +257,25 @@ def hands(k):
     t = Kit(0)
     t.add('x', v, f, name='hand')
     skin = t.skin('hand')
+
+    def sewn(points, d, count, ink='stitch', w=.0017, lift=.0011):
+        """Separate thread stitches along a line, each lying on the fabric."""
+        line = smooth(np.array(points, float), count * 2)
+        for i in range(count):
+            a, b = line[2 * i], line[2 * i + 1]
+            k.seam(skin, [a, (a + b) / 2, b], d, 2, w, f'cloth:{ink}', True, lift)
     # Seams follow the thumb and the outside of every finger.
     k.seam(skin, THUMB[1:] + [0, 0, 0], (.90, -.35, .10), 12, .0050, 'cloth:accent', True, .0006)
     for i in range(4):
         p = finger(i)[0]
-        k.seam(skin, p[0:4] + (p[0:4] - [GRIP[0], 0, GRIP[1]]) * [.2, 0, .2], (-.05, 0, -1), 14, .0016, 'cloth:stitch', True, .0016)
+        k.seam(skin, p[0:4] + (p[0:4] - [GRIP[0], 0, GRIP[1]]) * [.2, 0, .2], (-.05, 0, -1), 10, .0010, 'cloth:crease', True, .0007)
+        for e in (-.0022, .0022):
+            sewn(p[0:4] + (p[0:4] - [GRIP[0], 0, GRIP[1]]) * [.2, 0, .2] + [0, e, 0], (-.05, 0, -1), 9)
     # Curved cuff panel edge over the back of the hand.
     k.seam(skin, [(-.040, -.086, .4), (-.012, -.062, .4), (.006, -.046, .4), (.022, -.040, .4)], (.05, 0, -1), 12, .0030, 'cloth:accent', True, .0006)
+    for e in (-.0040, .0040):
+        sewn(np.array([(-.040, -.086, .4), (-.012, -.062, .4), (.006, -.046, .4), (.022, -.040, .4)]) + [0, e, 0], (.05, 0, -1), 13)
+    sewn(THUMB[1:] + [0, .0045, .0015], (.90, -.35, .10), 10)
     c = WRIST + back * .010
     s = np.cross(back, (0, 1, 0))
     s /= np.linalg.norm(s)
@@ -277,6 +306,26 @@ def insert():
         k.loft('cloth:belt', [[x + [0, 0, -.016], x + [0, 0, .016]] for x in p], loop=False, ref=(-.2, .3, 0), mirror=True)
         p = smooth([(-.222, .611, .012), (-.300, .656, .040), (-.390, .684, .066)], 6)
         k.loft('cloth:belt', [[x + [0, 0, -.022], x + [0, 0, .022]] for x in p], loop=False, ref=(-.2, .3, 0), mirror=True)
+    # Webbing has sewn edges, load stitching and a steel adjuster on each strap.
+    def webbing(points, across, n, half):
+        p = smooth(points, n)
+        a = np.array(across, float)
+        for e in (-.80, .80):
+            k.loft('cloth:edge', [[x + a * half * (e - .07) + [0, .0014, 0], x + a * half * (e + .07) + [0, .0014, 0]] for x in p], loop=False, ref=(-.2, .3, 0), mirror=True)
+        return p
+    p = webbing([(-.190, .607, .014), (-.120, .572, .022), (-.040, .520, .030)], (0, 0, 1), 7, .016)
+    adj = lambda q_, sx, sz, yaw=0: (k.box('solid:steel', q_ + np.array([0, .004, 0]), (sx, .0045, sz), .0012, mirror=True, yaw=yaw, pitch=0), k.box('solid:black', q_ + np.array([0, .0066, 0]), (sx * .30, .0012, sz * .74), 0, mirror=True, yaw=yaw))
+    for x in p[2:4]:
+        for e in np.linspace(-.6, .6, 5):
+            k.loft('cloth:edge', [[x + [d, .0016 - d * .55, e * .016 - .0009], x + [d, .0016 - d * .55, e * .016 + .0009]] for d in (-.006, .006)], loop=False, ref=(-.2, .3, 0), mirror=True)
+    p = webbing([(-.222, .611, .012), (-.300, .656, .040), (-.390, .684, .066)], (0, 0, 1), 7, .022)
+    adj(p[4], .030, .056)
+    p = webbing([(-.230, .540, .162), (-.224, .586, .110), (-.210, .608, .045), (-.205, .611, .018)], (1, 0, 0), 9, .022)
+    adj(p[5], .056, .026)
+    # Four latch tongues run into a six-sided release housing.
+    for x, z, sx, sz in ((-.180, .016, .034, .016), (-.206, .034, .024, .030), (-.232, .018, .034, .018)):
+        k.box('solid:guard', (x, .612, z), (sx, .0045, sz), .001, mirror=True)
+    k.disc('solid:bezel', buckle - [0, .002, 0], (.25, 1, 0), .0335, .007, 12, top=.92)
     k.disc('solid:steel', buckle, (.25, 1, 0), .027, .008, 16, top=.90)
     k.disc('solid:red', buckle + [.002, .008, 0], (.25, 1, 0), .014, .004, 12, top=.85)
     # Seat shell shoulders and knee padding under the rim.

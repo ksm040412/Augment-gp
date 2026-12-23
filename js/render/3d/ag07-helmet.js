@@ -15,9 +15,23 @@ const profile=[
  [.293,.077,.086,.101,-.010],[.303,.046,.053,.063,-.012],
  [H,.001,.001,.001,-.014]
 ];
+// The stations are only control points: a rounded curve runs through them, so the
+// crown and nape carry one soft highlight instead of a facet at every station.
+const curve=(()=>{
+ const out=[],n=profile.length,STEPS=8;
+ for(let k=0;k<n-1;k++){
+   const [z,a,b,c]=[-1,0,1,2].map(i=>profile[clamp(k+i,0,n-1)]),near=Math.hypot(b[0]-a[0],b[3]-a[3]);
+   const slope=(p,q)=>p.map((_,i)=>(q[i]-p[i])/Math.max(1e-6,Math.hypot(q[0]-p[0],q[3]-p[3]))*near),m=slope(z,b),e=slope(a,c);
+   for(let j=0;j<STEPS;j++){const t=j/STEPS,u=t*t,w=u*t;
+     out.push(a.map((v,i)=>(2*w-3*u+1)*v+(w-2*u+t)*m[i]+(3*u-2*w)*b[i]+(w-u)*e[i]));}
+ }
+ out.push(profile[n-1]);
+ for(let i=1;i<out.length;i++)out[i][0]=Math.max(out[i][0],out[i-1][0]+1e-6);
+ return out;
+})();
 function sample(y){
- const ys=clamp(y,profile[0][0],H);let k=1;while(k<profile.length-1&&profile[k][0]<ys)k++;
- const a=profile[k-1],b=profile[k],t=(ys-a[0])/(b[0]-a[0]);return a.slice(1).map((v,i)=>mix(v,b[i+1],t));
+ const ys=clamp(y,curve[0][0],H);let k=1;while(k<curve.length-1&&curve[k][0]<ys)k++;
+ const a=curve[k-1],b=curve[k],t=clamp((ys-a[0])/(b[0]-a[0]),0,1);return a.slice(1).map((v,i)=>mix(v,b[i+1],t));
 }
 function lowerContour(theta,y){
  const back=(1-Math.cos(theta))*.5,under=clamp((.124-y)/.112,0,1);
@@ -46,29 +60,36 @@ function builder(){
    for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=start+j*(n+1)+i,b=a+1,d=a+n+1,e=d+1;
      if(rev)idx.push(a,e,b,a,d,e);else idx.push(a,b,e,a,e,d);}
  }
- function make(){
+ function make(weld=false){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  if(colors.length)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+  if(colors.length)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();if(weld)joinNormals(g);g.computeBoundingSphere();return g;
  }
  return {patch,make};
 }
+// The paint atlas needs a doubled column down the rear and a ring at the crown.
+// They are one surface, so they must share one shading normal: no line on the head.
+function joinNormals(g){
+ const p=g.attributes.position,n=g.attributes.normal,at=new Map(),v=new T.Vector3();
+ for(let i=0;i<p.count;i++){const key=[p.getX(i),p.getY(i),p.getZ(i)].map(x=>Math.round(x*2e3)).join();(at.get(key)??at.set(key,[]).get(key)).push(i);}
+ for(const ids of at.values()){if(ids.length<2)continue;v.set(0,0,0);for(const i of ids)v.add(new T.Vector3().fromBufferAttribute(n,i));
+   if(v.lengthSq()>1e-8){v.normalize();for(const i of ids)n.setXYZ(i,v.x,v.y,v.z);}}
+}
 const rgb=(hex)=>new T.Color(hex);
 function makeGeometry(high){
- const shell=builder(),hardware=builder(),film=builder(),n=high?64:22;
- const stations=profile.filter((_,i)=>high||![1,4,6,9,12].includes(i)).map(x=>x[0]);
+ const shell=builder(),hardware=builder(),film=builder(),n=high?72:44;
+ const stations=curve.filter((_,i)=>i===curve.length-1||i%(high?4:6)===0||i>curve.length-10&&i%2===0).map(x=>x[0]);
  const tx=(a,y,p)=>[p,.5+a/TAU,y/H];
  shell.patch(n,stations.length-1,(u,v)=>{const y=stations[Math.round(v*(stations.length-1))],a=(u-.5)*TAU;return tx(a,y,surface(a,y));});
  // Crown cap closes the narrow top bore; aero foil is deep at the sides and thin at center.
  shell.patch(n,1,(u,v)=>{const a=(u-.5)*TAU;return tx(a,H,[Math.sin(a)*.001*(1-v),H,-.014+Math.cos(a)*.001*(1-v)]);});
- for(let k=0;k<3;k++){
-   const foil=[[.007,0],[.024,.014],[.021,.004],[.008,-.002]];
-   shell.patch(high?34:10,1,(u,v)=>{
-     const a=1.99+u*(TAU-3.98),b=1-Math.pow(2*u-1,2),y=.193+.013*b;
-     const [d,dy]=foil[k].map((e,i)=>mix(e,foil[k+1][i],v));
-     const P=surface(a,y+dy*b,d*b);
-     return tx(a>Math.PI?a-TAU:a,y+dy*b,P);
-   },k!==2);
- }
+ // Duck-tail spoiler round the nape: it grows out of the shell and carries its paint.
+ const TAIL=[[.0004,.034],[.0085,.024],[.0225,.0125],[.0262,.0075],[.0245,.0038],[.0100,.0010],[.0004,-.0020]];
+ // Two halves: the paint atlas is split down the rear.
+ for(const s of [-1,1])for(let k=0;k<TAIL.length-1;k++)shell.patch(high?22:15,1,(u,v)=>{
+   const q=s<0?1-u:u,a=Math.PI+s*q*1.12,b=Math.pow(Math.max(0,1-q*q),1.15),y=.203-.012*q*q;
+   const [d,dy]=TAIL[k].map((e,i)=>mix(e,TAIL[k+1][i],v)),P=surface(a,y+dy,.0002+d*b);
+   return [P,s<0?.5+a/TAU:a/TAU-.5,(y+dy)/H];
+ },true);
  // Bottom rubber gasket, separate leather neck opening and carbon reveal.
  const neck=[[.002,.091,.106,-.005],[.008,.101,.122,-.004],[.017,.110,.137,-.006],[.024,.111,.143,-.006]];
  for(let k=0;k<3;k++)hardware.patch(n,1,(u,v)=>{
@@ -103,18 +124,33 @@ function makeGeometry(high){
     const lip=hood? .0034*(1-v)*(1-Math.pow(2*u-1,4)):0;
     return [surface(theta,yy,.0021+lip),u,v,rgb(hood&&v<.1?'#555f65':color)];});
  }
+ // Steel post where the neck-protector tether clips on.
+ function post(a,y){
+   const X=new T.Vector3(Math.sin(a),0,Math.cos(a)),Z=new T.Vector3(Math.cos(a),0,-Math.sin(a)),o=new T.Vector3(...surface(a,y,.0004));
+   const rows=[[.0088,0,'#171d21'],[.0080,.0030,'#4b575e'],[.0046,.0038,'#7f8c93'],[.0042,.0082,'#a2adb2'],[.0003,.0090,'#59656b']];
+   for(let k=0;k<rows.length-1;k++)hardware.patch(high?14:8,1,(u,v)=>{const t=u*TAU,r=mix(rows[k][0],rows[k+1][0],v),d=mix(rows[k][1],rows[k+1][1],v);
+     return [o.clone().addScaledVector(Z,Math.cos(t)*r).add(new T.Vector3(0,Math.sin(t)*r,0)).addScaledVector(X,d).toArray(),u,v,rgb(rows[k+(v?1:0)][2])];});
+ }
  for(const s of [-1,1]){
    surfacePanel(s*.40,.242,.39,.013,'#1d2933',{tilt:s*.006,hood:true}); // brow air scoops
    surfacePanel(s*.55,.266,.27,.009,'#19252c',{tilt:s*.008,hood:true});
    for(let i=0;i<3;i++)surfacePanel(s*(.99+i*.105),.099+i*.001,.058,.017,'#1c2830',{tilt:s*.009,hood:true});
-   surfacePanel(s*2.83,.224,.29,.012,'#1a242b',{tilt:s*.005,hood:true});
+   // Exhaust gills sit far round the sides, swept with the airflow; the back stays plain.
+   for(let i=0;i<3;i++)surfacePanel(s*(1.86+i*.125),.243-i*.0045,.085,.0042,'#1a242b',{tilt:-s*.012,hood:true});
+   post(s*2.12,.079);
  }
  surfacePanel(0,.081,.63,.019,'#1c2930',{hood:true}); // recessed chin intake & two grille blades
  for(const y of [.078,.084])surfacePanel(0,y,.45,.0018,'#48585e');
+ // Visor strap: one woven band from pivot to pivot, low under the spoiler, with a flat clasp.
+ const strap=a=>{const q=clamp((Math.abs(a)-1.52)/1.05,0,1);return .184-.070*q*q*(3-2*q);};
+ for(const [y0,y1,g0,g1,c0,c1] of [[-.0068,-.0058,.0004,.0026,'#0f1418','#2a333a'],[-.0058,.0058,.0026,.0026,'#20282e','#20282e'],[.0058,.0068,.0026,.0004,'#39454d','#12181c']])
+   hardware.patch(high?64:36,1,(u,v)=>{const a=mix(1.52,TAU-1.52,u),t=a>Math.PI?a-TAU:a;return [surface(a,strap(t)+mix(y0,y1,v),mix(g0,g1,v)),u,v,rgb(v?c1:c0)];});
+ for(const [w,h,g,c] of [[.105,.0098,.0030,'#5e6b73'],[.080,.0066,.0044,'#2a3239']])
+   hardware.patch(6,1,(u,v)=>[surface(Math.PI+(u-.5)*w*2,strap(Math.PI)+(v-.5)*h*2,g),u,v,rgb(c)]);
  // Pigment strip across upper seal (subtle identifier and optical cutoff).
  hardware.patch(high?32:12,1,(u,v)=>{const a=mix(-1.34,1.34,u),y=eye(a,true)-.005+v*.003;
    return [surface(a,y,.0069),u,v,frameColor];});
- return {shell:shell.make(),hardware:hardware.make(),film:film.make()};
+ return {shell:shell.make(true),hardware:hardware.make(),film:film.make()};
 }
 const rigs=new Map();
 function acquire(detail){const k=detail==='race'?'race':'display';let x=rigs.get(k);if(!x){x={refs:0,geo:makeGeometry(k==='display')};rigs.set(k,x);}x.refs++;
@@ -135,8 +171,8 @@ export function createAG07Helmet({id='helmet-original',detail='display'}={}){
  let design=null,atlas=null,disposed=false;
  function setDesign(value){
     if(disposed)return design;const validated=safeHelmetInk(value);if(design===validated)return design;
-    const d=HELMET_FINISH[validated],c=makeHelmetCanvas(validated,detail==='race'?256:512);
-    const next=c?new T.CanvasTexture(c):null;if(next){next.colorSpace=T.SRGBColorSpace;next.anisotropy=2;next.name='helmet paint '+validated;}
+    const d=HELMET_FINISH[validated],c=makeHelmetCanvas(validated,512);
+    const next=c?new T.CanvasTexture(c):null;if(next){next.colorSpace=T.SRGBColorSpace;next.anisotropy=4;next.name='helmet paint '+validated;}
     const prev=atlas;atlas=next;mat.map=next;mat.color.set(next?0xffffff:d[0]);mat.roughness=validated==='midnight'?.62:validated==='crown'?.34:.42;
     mat.metalness=validated==='crown'?.34:validated==='phantom'?.29:.16;mat.needsUpdate=true;
     visor.color.set(d[4]);visor.color.lerp(new T.Color(0xffffff),.20);

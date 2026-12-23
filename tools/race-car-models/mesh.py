@@ -57,8 +57,10 @@ class Kit:
         self.roles = {}
         self.names = {}
 
+    coarse = 0                 # 1: every part of this level, on the next level's curves
+
     def q(self, *v):
-        return v[min(self.level, len(v) - 1)]
+        return v[min(self.level + self.coarse, len(v) - 1)]
 
     def add(self, role, v, f, mirror=False, name=None):
         v = np.asarray(v, float)
