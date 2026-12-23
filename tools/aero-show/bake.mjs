@@ -70,13 +70,19 @@ function beside(name,s,row,turn=0,scale=1){
   s=(s%L+L)%L;const side=Math.sign(row),p=poseAt(track,s),a=side>0?p.heading-Math.PI/2-turn:p.heading+Math.PI/2+turn,n=[-Math.sin(p.heading)*side,Math.cos(p.heading)*side],o=box(name,0,0,a,scale);
   const inner=Math.min(...corners(o).map(q=>q[0]*n[0]+q[1]*n[1])),lat=p.halfWidth+track.grass+WALL.thickness+Math.abs(row)-inner,q=offsetPointAt(track,s,side*lat);return [q.x,q.y,a];
 }
+// 터미널 탑승교 끝(u 7, v 22)에 여객기 앞문(동체 옆)을 맞춘다. 여객기가 들어갈 수 없으면 터미널도 되돌린다.
+const DOCK={u:3.05,v:34.6};
+function dock([x,z,a],accent){
+  const body=placed.pop(),c=Math.cos(a),q=Math.sin(a),why=put('airliner',x+c*DOCK.v+q*DOCK.u,z+q*DOCK.v-c*DOCK.u,a+Math.PI,{accent});
+  if(why)rows.pop();else placed.push(body);return why;
+}
 let missing=0;
 WORLD.forEach(([name,x,z,a,o])=>{const why=put(name,x,z,a,{...o,tiny:TRIM.test(name)});if(why&&!TRIM.test(name)){missing++;console.log('놓지 못함',name,round(x,0),round(z,0),why);}});
 // 큰 것부터 자리를 잡는다
 const area=n=>size[n].u*(size[n].v1-size[n].v0),order=FIXED.map((f,i)=>[f,i]).sort(([p,i],[q,j])=>(q[3]?.on?0:area(q[0])>250?2:1)-(p[3]?.on?0:area(p[0])>250?2:1)||i-j);
 for(const [[name,s,row,{slide=0,turn=0,...o}={}]] of order){
   let why='';const k0=Math.sign(row);
-  search:for(let k=0;k<=slide;k+=1)for(const d of [0,-3,3,-6,6])for(const t of PLANE.test(name)&&k%3===2?[turn,turn-.35,turn+.35]:[turn]){why=put(name,...beside(name,s+d,row+k0*k,t),o);if(!why)break search;}
+  search:for(let k=0;k<=slide;k+=1)for(const d of [0,-3,3,-6,6])for(const t of PLANE.test(name)&&k%3===2?[turn,turn-.35,turn+.35]:[turn]){const at=beside(name,s+d,row+k0*k,t);why=put(name,...at,o)||(o.dock===undefined?'':dock(at,o.dock));if(!why)break search;}
   if(why){missing++;console.log('놓지 못함',name,round(s,0),row,why);}
 }
 console.log('못 놓은 큰 자리',missing,'/',FIXED.length+WORLD.length);

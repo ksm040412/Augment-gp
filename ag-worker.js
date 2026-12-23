@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "b32c89ceffc67fdb";
-const BYTES = 38985158;
+const REVISION = "f2ef5f1d008b800b";
+const BYTES = 38986402;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -216,8 +216,8 @@ const FILES = [
 ["js/render/3d/ag07-aero-field-paint.js","sha256-bgDjcLgyXF8YZnXvOxfNlht2Bs2DobFnRvrP3Ftw/qk="],
 ["js/render/3d/ag07-aero-field-phase2.js","sha256-NcxNE7tgO9qfZNrFseg/J4olUA9HUlMwOKHMTOh6VQE="],
 ["js/render/3d/ag07-aero-field-scenery.js","sha256-S0iiyzhpTKeATr/YiQbtiK94e/VrChocT13p6/HMtd0="],
-["js/render/3d/ag07-aero-field-show.js","sha256-b2ZL2OPg8vsoXH8+SFAv3MKQ09wmjvFrcJ4vacRqNSU="],
-["js/render/3d/ag07-aero-field-sites.js","sha256-ADoDe3MWXsCAfvfhPd81FKehyPCZ3gEdY7RgY69HUJg="],
+["js/render/3d/ag07-aero-field-show.js","sha256-lt2IVL7bJFRS9tWu7PI7XaROxv6hSHLPIJV3rL/MCLY="],
+["js/render/3d/ag07-aero-field-sites.js","sha256-YtyfBlQ+WGKn+61VPQDJAfEcB9GAJHxsnJKDwW5wqOE="],
 ["js/render/3d/ag07-board-plan.js","sha256-RjcKMoq+pVsTgBDtmDX3H0XEnNrrW0v4SOQ/lD37H+c="],
 ["js/render/3d/ag07-cockpit.js","sha256-diooZ1K9Qbsgt/NTn3o8wBaN97VvnNSaxwbzDENQMpM="],
 ["js/render/3d/ag07-copper-works-land.js","sha256-RUvohyHLxnwpxtr+Lvtyju2j91qN6OUTi7Z2I+cGF5Y="],

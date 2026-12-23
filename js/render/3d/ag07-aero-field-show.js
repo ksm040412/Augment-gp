@@ -11,7 +11,7 @@ export {AERO_LOOK};
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=28,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
+export const DISTRICTS=28,NEAR_MARGIN=125;  // slices of the lap; metres beyond a slice's own radius (제안)
 export const HOLD=.04;                     // a slice must move this share further before it changes back
 
 async function download(){
@@ -135,9 +135,9 @@ export function installAeroShow({renderer,scene,track,scenery,models}){
     lod.addLevel(close,0);lod.addLevel(simple,radius+NEAR_MARGIN,HOLD);lod.updateMatrix();lod.matrixAutoUpdate=false;all.add(lod);
     return {near:s.triangles,far:far[i].triangles,trim:trim[i].triangles,radius:+radius.toFixed(1)};
   });
-  // Mountains, woods, balloons and the display flight, in four quarters for culling.
-  const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys)+Math.max(...track.ys))/2],back=Array.from({length:4},store);
-  for(const row of FAR)for(const p of models[MODELS[row[0]][0]].near)back[(row[1]<mid[0]?0:1)+(row[2]<mid[1]?0:2)].part(siteMatrix(row,m).elements,row[5],TINTS[row[6]],ACCENTS[row[7]],p);
+  // Mountains, woods, balloons and the display flight, in eight sectors around the course for culling.
+  const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys)+Math.max(...track.ys))/2],back=Array.from({length:8},store),sector=(x,z)=>Math.floor((Math.atan2(z-mid[1],x-mid[0])/Math.PI+1)*4)%8;
+  for(const row of FAR)for(const p of models[MODELS[row[0]][0]].near)back[sector(row[1],row[2])].part(siteMatrix(row,m).elements,row[5],TINTS[row[6]],ACCENTS[row[7]],p);
   const distance=group('ag07-aero-distance');back.forEach((s,i)=>distance.add(mesh(s.build(),distant,'ag07-aero-distance-'+i)));
   const ground=group('ag07-aero-land'),SLICES=DISTRICTS/2,paving=buildPaving(track,SLICES,land,strips);
   buildLand(track,SLICES,land,strips).forEach((c,i)=>{

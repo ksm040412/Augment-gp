@@ -31,9 +31,14 @@ const start=START.map(([n,s,r,o])=>[n,s%L,LEFT.test(n)||(n==='feather'&&!o.keep)
 const runway=list(
   every(346,418,18,(s,i)=>[[pick(['light','warbirds','light','light'],i),s,-7,{turn:.95,accent:pick([3,1,2,4],i),slide:14}]]),
   every(372,760,43,(s,i)=>[[pick(['twinprop','light','jet','light','twinprop','biplane','light'],i),s,pick([11,13],i),{turn:PI/2,accent:(i*3+1)%7,slide:10}]]),
+  // 피트와 유도로 사이 오른쪽
+  ['shed',292,26,{turn:.4,accent:4,slide:16}],['light',288,10,{turn:.7,accent:3,slide:14}],['twinprop',316,11,{turn:.7,accent:5,slide:16}],['warbirdb',340,10,{turn:.7,slide:14}],['crowd',304,3.6,{slide:8}],['crowdb',332,3.6,{slide:8}],['stall',350,20,{accent:2,slide:14}],
   ['windsock',352,-3.2,{slide:10}],['windsock',604,-6,{slide:10}],['windsock',470,3.5,{slide:12}],['windsock',745,5,{slide:12}],
   ['signb',392,-3.4,{turn:.5,slide:8}],['signa',430,3.2,{turn:.5,slide:8}],['signc',520,-3.6,{turn:.5,slide:8}],['signa',560,-5,{turn:.5,slide:8}],['signb',620,4,{turn:.5,slide:8}],['signc',700,-5,{turn:.5,slide:10}],['signa',780,4,{turn:.5,slide:10}],
-  ['fueltruck',384,8,{turn:PI/2,accent:1,slide:10}],['pushback',452,-6,{turn:PI/2,slide:12}],['firetruck',650,-9,{turn:.7,slide:20}],['firetruck',664,-10,{turn:.7,slide:20}],['bus',575,7,{turn:PI/2,accent:2,slide:14}],
+  ['fueltruck',384,8,{turn:PI/2,accent:1,slide:10}],['pushback',452,-6,{turn:PI/2,slide:12}],['firetruck',752,-8,{turn:.7,slide:20}],['firetruck',766,-9,{turn:.7,slide:20}],['bus',575,7,{turn:PI/2,accent:2,slide:14}],
+  // 비행기를 보러 나온 사람들. 1번 코너 거리판 뒤는 비워 둔다
+  every(438,542,17,(s,i)=>[[pick(['crowd','crowdb'],i),s,-3.6,{slide:7}]]),every(446,540,31,(s,i)=>[[pick(['stall','tent'],i),s,-12,{accent:i%6,slide:12}]]),every(432,548,15,(s,i)=>[['feather',s,-2.4,{accent:i%7,slide:6,on:true}]]),
+  every(392,560,42,(s,i)=>[[pick(['crowdb','crowd'],i),s,3.6,{slide:7}]]),
   ['shed',410,40,{turn:.4,accent:1,slide:20}],['shed',462,42,{turn:.4,accent:2,slide:20}],['shed',528,46,{turn:.4,accent:0,slide:20}],['hangar',596,34,{turn:.5,accent:3,slide:26}],['hangarc',676,34,{turn:.5,accent:1,slide:26}],
   ['radar',740,-26,{slide:26}],['radar',560,38,{slide:24}],['localizer',790,-26,{turn:.3,slide:24}],
   ['bleacher',640,-22,{slide:20}],['bleacher',690,-20,{slide:20}],['crowd',676,-18,{slide:18}],['crowdb',716,-20,{slide:18}],['stall',668,-32,{accent:4,slide:20}],['tent',728,-34,{accent:1,slide:20}],
@@ -41,8 +46,8 @@ const runway=list(
 );
 // ---- 3. 터미널: 코를 건물에 댄 여객기와 지상 차량, 오른쪽은 작은 비행기 주기장 ----
 const gates=[838,889,940,991,1042,1093,1144,1195,1246,1297,1348,1399],terminal=list(
-  gates.map((s,i)=>['airliner',s,-(i%4===2?9:7),{turn:i%4===2?.35:PI,accent:pick([0,1,2,3,5,6],i),slide:14}]),
-  gates.map((s,i)=>[i%3===1?'terminal':'concourse',s,-(i%3===1?47:54),{accent:pick([0,1,2],i),slide:16}]),
+  // 짝수 자리는 탑승교가 여객기 문에 닿는 한 벌(dock), 나머지는 유리 통로동 앞에 세운다
+  gates.flatMap((s,i)=>i%2===0?[['terminal',s,-37,{accent:pick([0,1,2],i/2),dock:pick([1,3,0,6,2,5],i/2),slide:18}]]:[['airliner',s,-(i%4===1?9:7),{turn:i%4===1?.35:PI,accent:pick([2,5,0],i>>1),slide:14}],['concourse',s,-54,{accent:pick([0,1,2],i),slide:16}]]),
   ['tower',1068,-62,{slide:20}],['bus',860,-3,{turn:-PI/2,accent:0,slide:9}],
   gates.flatMap((s,i)=>[[pick(['fueltruck','stairs','catering'],i),s+24,-pick([5,11,7],i),{turn:pick([PI/2,2.6,PI/2],i),accent:(i+2)%7,slide:16}],[pick(['baggage','pushback','baggage','bus'],i),s+24.5,-pick([15,20,16,5],i),{turn:pick([.8,PI,PI/2,PI/2],i),accent:(i+4)%7,slide:18}],[pick(['stairs','baggage','fueltruck'],i),s+25,-28,{turn:pick([2.6,.6,PI/2],i),accent:i%7,slide:16}]]),
   gates.map((s,i)=>i%2?['flood',s+25,-40,{slide:10}]:null).filter(Boolean),
@@ -53,6 +58,9 @@ const gates=[838,889,940,991,1042,1093,1144,1195,1246,1297,1348,1399],terminal=l
   ['fueltruck',1052,9,{turn:PI/2,accent:3,slide:14}],['pushback',1128,9,{turn:PI/2,slide:14}],['bus',1205,8,{turn:PI/2,accent:4,slide:14}],
   // 양 끝의 트인 잔디
   ['windsock',830,5,{slide:12}],['signa',868,4,{turn:.5,slide:10}],['signb',955,5,{turn:.5,slide:12}],['signa',1008,4,{turn:.5,slide:10}],['signc',1262,4,{turn:.5,slide:10}],['signa',1332,4,{turn:.5,slide:10}],['windsock',1300,8,{slide:14}],
+  ['fueltruck',938,10,{turn:PI/2,accent:2,slide:22}],['stairs',958,12,{turn:.8,accent:4,slide:22}],['twinprop',984,16,{turn:.6,accent:1,slide:26}],['shed',930,46,{turn:.4,accent:5,slide:30}],['light',965,34,{turn:.6,accent:0,slide:26}],
+  every(1246,1440,38,(s,i)=>[[pick(['crowd','bleacher','crowdb'],i),s,pick([9,14],i),{accent:i%6,slide:14}]]),
+  ['biplane',792,14,{turn:.6,accent:2,slide:26}],['light',818,16,{turn:.6,accent:4,slide:26}],['warbirds',842,18,{turn:.7,slide:26}],['crowdb',806,6,{slide:16}],['stall',832,34,{accent:1,slide:20}],
   ['warbird',868,24,{turn:.7,accent:1,slide:16}],['jet',900,26,{turn:.7,accent:3,slide:16}],['light',932,22,{turn:.7,accent:5,slide:18}],
   ['heli',1290,20,{turn:.7,accent:1,slide:16}],['heli',1322,20,{turn:.7,accent:2,slide:16}],['heli',1354,20,{turn:.7,accent:4,slide:16}],['firehouse',1392,20,{turn:.4,slide:20}],['firetruck',1370,10,{turn:.6,slide:14}],['firetruck',1384,9,{turn:.6,slide:14}],['radar',1425,28,{slide:18}],
 );
@@ -62,7 +70,7 @@ const service=list(
   [[1500,2],[1546,3],[1752,1],[1798,5],[1900,4],[1946,0]].map(([s,a],i)=>[i===3?'hangarc':'hangar',s,24,{turn:.35,accent:a,slide:22}]),
   ['tanks',1572,-13,{turn:.2,slide:20}],['tanks',1700,-13,{turn:.2,slide:20}],['tanks',1834,-14,{turn:.2,slide:20}],['tanks',1600,24,{turn:.2,slide:22}],['tanks',1850,20,{turn:.2,slide:22}],
   ['office',1455,-14,{turn:.3,slide:18}],['firehouse',1974,-14,{turn:.4,slide:20}],['firetruck',1952,-6,{turn:.7,slide:14}],['firetruck',1964,-6,{turn:.7,slide:14}],['office',1650,28,{turn:.3,slide:20}],['shed',1690,30,{turn:.4,accent:1,slide:22}],
-  every(1476,1970,33,(s,i)=>[['enginestand',s,-pick([4.5,8],i),{turn:.9,accent:i%6,slide:14}]]),every(1492,1970,37,(s,i)=>[['enginestand',s,pick([5,8],i),{turn:.9,accent:(i+2)%6,slide:14}]]),
+  every(1476,1970,62,(s,i)=>[['enginestand',s,-pick([4.5,8],i),{turn:.9,accent:i%6,slide:14}]]),every(1500,1970,70,(s,i)=>[['enginestand',s,pick([5,8],i),{turn:.9,accent:(i+2)%6,slide:14}]]),
   every(1508,1960,56,(s,i)=>[[pick(['light','jet','twinprop','warbirds'],i),s,-10,{turn:pick([.5,.9],i),accent:(i+1)%7,slide:14}]]),
   every(1526,1980,48,(s,i)=>[[pick(['twinprop','light','jet','warbirdb','light'],i),s,11,{turn:.7,accent:(i+3)%7,slide:16}]]),
   every(1470,1980,61,(s,i)=>[[pick(['fueltruck','pushback','fueltruck','baggage'],i),s,pick([4,-4],i),{turn:PI/2,accent:i%7,slide:16}]]),
