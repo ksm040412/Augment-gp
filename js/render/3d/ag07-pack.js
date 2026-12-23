@@ -111,7 +111,7 @@ export async function loadAG07Pack(trackId) {
       const data=course.landscape(context);
       const marks=boards?.installAG07DistanceBoards({...context,trackId});
       let ornament=null;
-      try{ornament=district?.(context)??null;}
+      try{ornament=context.scene.getObjectByName('ag07-glass-gate')?null:district?.(context)??null;} // the new garden replaces the old domes
       catch(error){console.warn('Optional AG07 district could not be mounted for '+trackId,error);}
       return {...data,stats:()=>({...data.stats(),brakingDistance:marks?.stats??null,
         ...(ornament?{privateDistrict:ornament}:{})})};
