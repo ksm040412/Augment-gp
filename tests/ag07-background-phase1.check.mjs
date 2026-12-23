@@ -8,6 +8,9 @@
 //   AGP_BG_MODE=cleanup node tests/ag07-background-phase1.check.mjs
 //   node tests/ag07-background-phase1-live.check.mjs
 //   python3 tools/ag07-background-contact-sheets.py
+// Phase 2: AGP_AERO_PHASE2=1 AGP_COMPARE_BASE=dabd557 AGP_BG_OUT=/tmp/aero2 node tests/ag07-background-phase1.check.mjs aero-field
+// Blender models: AGP_AERO_MODELS=1 AGP_AERO_PHASE2=1 AGP_COMPARE_BASE=<#159 head> ... aero-field (budget +8 calls, +20000 triangles)
+//   AGP_BG_MODE=before-closeup|after-closeup photographs each airport model; no-models blocks only the model file.
 // before / after can be split by ID; compare checks both full sets, and
 // before-detail / after-detail only recapture Aero's extra B/C/D approaches.
 // Raw screenshots and metrics are outside the application/offline bundle.
@@ -23,10 +26,12 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const BASE=process.env.AGP_COMPARE_BASE||'2fb9cbdf9adfeb5c9ffb183204eb48df8a57bc60';
 const ids=['aero-field','ridge-park','copper-works','salt-run','crescent-bay','red-quarry','lumen-city','glass-gate','meridian-gp','harbor-ring'];
 const out=resolve(process.env.AGP_BG_OUT||'/tmp/ag07-background-phase1'),mode=process.env.AGP_BG_MODE||'both';
-const selection=process.argv.slice(2);assert.ok(selection.every(id=>ids.includes(id))&&['both','before','after','compare','fallback','cleanup','before-detail','after-detail','before-approach','after-approach'].includes(mode));
+const selection=process.argv.slice(2);assert.ok(selection.every(id=>ids.includes(id))&&['both','before','after','compare','fallback','cleanup','before-detail','after-detail','before-approach','after-approach','before-closeup','after-closeup','no-models'].includes(mode));
 const tested=selection.length?selection:ids;
 const freshJSON=path=>readFile(path,'utf8').then(JSON.parse);
-const frac=[0,1/6,2/6,3/6,4/6,5/6],cams=['cockpit','tcam'];
+const phase2=process.env.AGP_AERO_PHASE2==='1',aeroModels=process.env.AGP_AERO_MODELS==='1',control=process.env.AGP_AERO_CONTROL==='1';
+if(control)assert.ok(!tested.includes('aero-field'),'control courses must exclude Aero');
+const frac=control?[0]:phase2?Array.from({length:24},(_,i)=>i/24):[0,1/6,2/6,3/6,4/6,5/6],cams=control?['tcam']:['cockpit','tcam'];
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'Test interception anchor: '+a);return s.replace(a,b);};
 // Compare actual world-space triangle footprints (including instances and thin
 // walls) against every canonical track corridor segment, not just its anchor.
@@ -70,6 +75,7 @@ function outsideWalls(T,track,roots,thickness) {
   return {triangles,instances,intersections,examples};
 }
 const api=`
+  window.__bgPhase2=${phase2};
   // Browser verification only: never shipped to players.
   window.__bgFixture={
     freeze:false,
@@ -96,7 +102,7 @@ const api=`
         shot=canvas.toDataURL('image/png');trace('png');
       }finally{renderer.render=original;}
       if(!world||!mainCamera)throw Error('Real scene/camera not captured');
-      const top=['ag07-common-trackside','ag07-aero-field-landmarks'].map(n=>world.getObjectByName(n)).filter(Boolean);
+      const top=['ag07-common-trackside','ag07-aero-field-landmarks',...(window.__bgPhase2?['ag07-aero-field-phase2']:[])].map(n=>world.getObjectByName(n)).filter(Boolean);
       let hiddenZoneShot;
       if(zone) {
         const batches=world.getObjectByName('ag07-aero-field-landmarks').children;
@@ -147,6 +153,14 @@ const api=`
         textures:stats.memory.textures,geometries:stats.memory.geometries,programs:stats.memory.programs,
         renderFinishMs:+dur.toFixed(2),checked,blockers,clearance,siteSHA:this.siteSHA??null,phaseRoots:top.map(o=>o.name),sky:!!world.getObjectByName('ag07-cloud-dome'),marks:stats.artDetail.landscape.brakingDistance??null}};
     },
+    // Model photographs: the live scene and its light, a free camera, no HUD.
+    async closeup(s,lat,yaw,pitch,dist,aim) {
+      const {poseAt}=await import('../sim/track.js'),T=await import('../../vendor/three/three.module.js'),p=poseAt(track,s),r=scene.renderer;
+      const at=new T.Vector3(p.x-Math.sin(p.heading)*lat,aim,p.y+Math.cos(p.heading)*lat),a=p.heading+yaw*Math.PI/180,q=pitch*Math.PI/180;
+      const cam=new T.PerspectiveCamera(38,innerWidth/innerHeight,.3,2500);
+      cam.position.set(at.x-Math.cos(a)*Math.cos(q)*dist,at.y+Math.sin(q)*dist,at.z-Math.sin(a)*Math.cos(q)*dist);cam.lookAt(at);
+      r.setRenderTarget(null);r.setScissorTest(false);r.setViewport(0,0,innerWidth,innerHeight);r.render(this.world,cam);return canvas.toDataURL('image/png');
+    },
     async signalProbe() {
       // Render launch tick 3 using the actual race's signal configuration. The
       // frozen pose series never advances/writes the official race state.
@@ -167,7 +181,7 @@ const api=`
     },
     armTeardown() {
       const world=this.world,renderer=scene.renderer,resources=new Set();
-      const names=['ag07-common-trackside','ag07-aero-field-landmarks','ag07-cloud-dome'];
+      const names=['ag07-common-trackside','ag07-aero-field-landmarks','ag07-cloud-dome',...(window.__bgPhase2?['ag07-aero-field-phase2']:[])];
       for(const key of names){
         const root=world.getObjectByName(key);
         if(!root)throw Error('Missing art while arming teardown: '+key);
@@ -201,20 +215,24 @@ const api=`
     }
   };
 `;
-async function run(label,{fallback=false,cleanup=false,detail=false,approach=false}={}){
+// [name, metres, lateral, camera yaw from the driving direction, pitch, distance, aim height]
+const CLOSEUPS=[['airliner',1285,55,20,12,50,3],['airliner-runway',345,-54,-12,9,62,4],['hangar-open',1805,-48,-22,9,62,6],['hangar-closed',1935,-53,-20,10,62,6],
+ ['terminal',930,-48,-28,10,62,6],['terminal-bridge',930,-48,-24,7,36,5],['tower',676,-49,-20,3,58,11],['radar',2070,-48,-15,5,44,9],['fuel-truck',1500,-29,-20,14,17,1.2],
+ ['apron',1420,55,8,14,130,2],['maintenance',1860,-46,-6,13,130,2]];
+async function run(label,{fallback=false,cleanup=false,detail=false,approach=false,closeup=false,noModels=false}={}){
  const version=label==='before'?deployedVersion(BASE):{root:ROOT},site=await openSite(version);
  const source=label==='before'?BASE:execFileSync('git',['-C',ROOT,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
  const H=createHash('sha256');
- for(const file of ['ag07-pack','ag07-course-art','ag07-race-surfaces','ag07-trackside-kit','ag07-trackside-sites','ag07-aero-field-scenery']){
+ for(const file of ['ag07-pack','ag07-course-art','ag07-race-surfaces','ag07-trackside-kit','ag07-trackside-sites','ag07-aero-field-scenery',...(phase2?['ag07-aero-field-phase2','ag07-aero-field-models']:[])]){
    H.update(file+'\n');try{H.update(await readFile(join(version.root,'js/render/3d/'+file+'.js')));}catch(e){if(e.code!=='ENOENT')throw e;}
  }
  const artSHA256=H.digest('hex');
- const browser=await chromium.launch(browserArgs),ctx=await browser.newContext({viewport:{width:640,height:360},deviceScaleFactor:1,reducedMotion:'reduce'});
+ const browser=await chromium.launch(browserArgs),ctx=await browser.newContext({viewport:closeup?{width:960,height:540}:{width:640,height:360},deviceScaleFactor:1,reducedMotion:'reduce'});
  try{
   const dir=join(out,label);await mkdir(dir,{recursive:true});
   // Preserve a single browser cache and renderer configuration per revision.
   const unload=[];
-  for(const id of (cleanup?Array(3).fill('aero-field'):fallback||detail||approach?['aero-field']:tested)){
+  for(const id of (cleanup?Array(3).fill('aero-field'):fallback||detail||approach||closeup||noModels?['aero-field']:tested)){
     // Optional lab scheduler: an external job can reserve the *next* GPU slot.
     // Never alters a page wait, measured startup, frame or timeout.
     const stamp=Number(await readFile(join(out,'.next-scene-not-before'),'utf8').catch(()=>0));
@@ -239,6 +257,7 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
         src=once(src,'  function loop(now) {','  function loop(now) {\n    if(window.__bgFixture&&(window.__bgFixture.freeze||st.firstFrameMs!==null)){raf=0;return;}');
         await route.fulfill({response,body:src});
       });
+      if(noModels)await page.route('**/art/ag07/aero-field-models.glb',r=>r.abort());
       if(fallback)await page.route('**/art/ag07/courses/'+id+'.glb',r=>r.abort());
       if(process.env.AGP_BG_TRACE)console.log(label,id,'navigate');
       await page.goto(site.url+'?view=3d&race=1&art=ag07&track='+id+'&cam=cockpit&rear=1&dpr=1&seasonSeed=9&launchSeed=59',{waitUntil:'domcontentloaded'});
@@ -248,9 +267,10 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
       console.log(label,id,'actual first frame ready');
       if(process.env.AGP_BG_TRACE)await page.evaluate(()=>window.__bgTrace=true);
       const rows=[];
-      for(const [i,f] of (detail||approach?[]:fallback||cleanup?[0]:frac).entries())for(const [j,kind] of (fallback||cleanup?['cockpit']:cams).entries()){
+      for(const [i,f] of (detail||approach?[]:fallback||cleanup||closeup||noModels?[0]:frac).entries())for(const [j,kind] of (fallback||cleanup||closeup||noModels?['cockpit']:cams).entries()){
         if(process.env.AGP_BG_TRACE)console.log(label,id,'sample',i,kind);
         const mask=label==='after'&&i===0&&id==='aero-field'&&!!process.env.AGP_BG_SECTORS;
+        if(phase2&&id==='aero-field'&&kind==='cockpit'&&i%4!==0)continue;
         const {shot,record,hiddenZoneShot}=await page.evaluate(([f,k,stamp,zone])=>window.__bgFixture.sample(f,k,stamp,zone),[f,kind,10000+(2*i+j)*1000,mask?'A':null]);
         if(hiddenZoneShot)await writeFile(join(dir,'hide-A-'+kind+'.png'),Buffer.from(hiddenZoneShot.split(',')[1],'base64'));
         assert.equal(record.cars,8);assert.equal(record.wheels,32);assert.ok(record.rearUpdated);assert.equal(record.passCount,3);
@@ -290,6 +310,11 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
         }
         await writeFile(join(dir,'approaches.json'),JSON.stringify(metrics,null,2)+'\n');
       }
+      if(closeup)for(const [name,...view] of CLOSEUPS)await writeFile(join(dir,'closeup-'+name+'.png'),Buffer.from((await page.evaluate(v=>window.__bgFixture.closeup(...v),view)).split(',')[1],'base64'));
+      if(noModels){
+        assert.equal(rows[0].scenery,'ready');assert.ok(rows[0].phaseRoots.includes('ag07-aero-field-phase2'));
+        assert.deepEqual(await page.evaluate(()=>window.__bgFixture.world.getObjectByName('ag07-aero-field-phase2').children.map(o=>o.name)),Array.from({length:8},(_,i)=>'ag07-aero2-district-'+i));
+      }
       if(fallback){
         assert.equal(rows[0].scenery,'fallback');assert.equal(await page.evaluate(()=>__agp3d.snapshot().ag07.course),id);
         assert.deepEqual(rows[0].phaseRoots,[]);assert.equal(rows[0].sky,true);
@@ -309,7 +334,7 @@ async function run(label,{fallback=false,cleanup=false,detail=false,approach=fal
         assert.ok(u.after.textures<u.before.textures&&u.after.geometries<u.before.geometries,JSON.stringify(u));
         unload.push(u);
       }
-      assert.deepEqual(errs,[]);if(!detail&&!approach)await writeFile(join(dir,id+'.json'),JSON.stringify(rows,null,2)+'\n');
+      assert.deepEqual(errs,[]);if(!detail&&!approach&&!closeup)await writeFile(join(dir,id+'.json'),JSON.stringify(rows,null,2)+'\n');
       console.log(label,id,rows.length,'primary frames, first',rows.length?Math.round(rows[0].readyFirstFrameMs)+'ms':'(detail only)');
     }catch(error){console.error('capture failed:',id,await page.evaluate(()=>({status:window.__agp3d?.snapshot().status,message:document.querySelector('#view3d-msg')?.textContent,fixture:!!window.__bgFixture})).catch(()=>null),errs);throw error;}finally{if(watch)clearInterval(watch);await page.close();}
   }
@@ -359,6 +384,31 @@ if(mode==='both'||mode==='before')await run('before');
 if(mode==='both'||mode==='after')await run('after');
 if(mode==='fallback')await run('blocked',{fallback:true});
 if(mode==='cleanup')await run('cleanup',{cleanup:true});
+if(mode==='no-models')await run('no-models',{noModels:true});
+if(mode.endsWith('-closeup'))await run(mode.split('-')[0],{closeup:true});
 if(mode.endsWith('-detail'))await run(mode.split('-')[0],{detail:true});
 if(mode.endsWith('-approach'))await run(mode.split('-')[0],{approach:true});
-if(mode==='both'||mode==='compare')await compare();
+async function compareAero2(){
+  const [a,b]=await Promise.all(['before','after'].map(d=>freshJSON(join(out,d,'aero-field.json'))));
+  assert.equal(a.length,30);assert.equal(b.length,30);
+  const views=a.map((x,i)=>{const y=b[i];assert.deepEqual([x.fraction,x.cameraKind,x.camera,x.name,x.marks,x.passCount],[y.fraction,y.cameraKind,y.camera,y.name,y.marks,y.passCount]);
+    assert.equal(y.clearance.intersections,0,JSON.stringify(y.clearance));assert.deepEqual(y.blockers,[],y.name+' obstruction');
+    const dc=y.calls-x.calls,dt=y.triangles-x.triangles;
+    assert.ok(aeroModels?dc<=8&&dt<=20000:dc<=15&&dt<=40000,y.name+' drawing budget: '+JSON.stringify({dc,dt}));
+    return {name:x.name,metres:x.s,camera:x.cameraKind,beforeCalls:x.calls,afterCalls:y.calls,beforeTriangles:x.triangles,afterTriangles:y.triangles,dc,dt,sightRays:y.checked,changed:x.png!==y.png};
+  });
+  const report={base:BASE,viewport:[640,360],count:views.length,maxCalls:Math.max(...views.map(v=>v.dc)),maxTriangles:Math.max(...views.map(v=>v.dt)),rays:views.reduce((n,v)=>n+v.sightRays,0),clearance:b[0].clearance,views};
+  await writeFile(join(out,'comparison-aero2.json'),JSON.stringify(report,null,2)+'\n');
+  console.log('PASS Aero Phase 2:',JSON.stringify(report));
+}
+async function compareControl(){
+  const proof=[];
+  for(const id of tested){const [a,b]=await Promise.all(['before','after'].map(d=>freshJSON(join(out,d,id+'.json'))));
+    assert.equal(a.length,1);assert.equal(b.length,1);
+    for(const k of ['png','calls','triangles','textures','geometries','camera','marks','phaseRoots'])assert.deepEqual(a[0][k],b[0][k],id+' '+k);
+    proof.push({id,png:a[0].png,calls:a[0].calls,triangles:a[0].triangles,textures:a[0].textures});
+  }
+  await writeFile(join(out,'other-courses.json'),JSON.stringify(proof,null,2)+'\n');
+  console.log('PASS other courses byte-identical:',proof.map(p=>p.id).join(', '));
+}
+if(mode==='both'||mode==='compare')await (control?compareControl():phase2?compareAero2():compare());
