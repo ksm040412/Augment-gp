@@ -1,0 +1,69 @@
+{
+  "mode": "actual Chromium SwiftShader first frame: concurrent other tests, lower-load throttled network regression only, idle other tests completed; each cold browser separately; not physical GPU proof",
+  "concurrent": {
+    "pairs": [
+      {
+        "beforeMs": 18422.0,
+        "afterMs": 18732.30000000028,
+        "deltaMs": 310.3000000002794
+      },
+      {
+        "afterMs": 26205.799999999814,
+        "beforeMs": 12536.200000000186,
+        "deltaMs": 13669.599999999627
+      },
+      {
+        "beforeMs": 17537.5,
+        "afterMs": 12686.899999999907,
+        "deltaMs": -4850.600000000093
+      }
+    ],
+    "medianPairedDeltaMs": 310.3000000002794,
+    "medianBeforeMs": 17537.5,
+    "medianAfterMs": 18732.30000000028
+  },
+  "lower_load": {
+    "pairs": [
+      {
+        "beforeMs": 14759.399999999907,
+        "afterMs": 14592.80000000028,
+        "deltaMs": -166.59999999962747
+      },
+      {
+        "afterMs": 13379.299999999814,
+        "beforeMs": 8356.69999999972,
+        "deltaMs": 5022.600000000093
+      },
+      {
+        "beforeMs": 11369.400000000373,
+        "afterMs": 11125.899999999907,
+        "deltaMs": -243.50000000046566
+      }
+    ],
+    "medianPairedDeltaMs": -166.59999999962747,
+    "medianBeforeMs": 11369.400000000373,
+    "medianAfterMs": 13379.299999999814
+  },
+  "idle": {
+    "pairs": [
+      {
+        "beforeMs": 10518.900000000373,
+        "afterMs": 6970.4000000003725,
+        "deltaMs": -3548.5
+      },
+      {
+        "afterMs": 9253.899999999907,
+        "beforeMs": 8281.600000000093,
+        "deltaMs": 972.2999999998137
+      },
+      {
+        "beforeMs": 9179.599999999627,
+        "afterMs": 8545.299999999814,
+        "deltaMs": -634.2999999998137
+      }
+    ],
+    "medianPairedDeltaMs": -634.2999999998137,
+    "medianBeforeMs": 9179.599999999627,
+    "medianAfterMs": 8545.299999999814
+  }
+}
