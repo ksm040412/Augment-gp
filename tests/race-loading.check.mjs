@@ -105,7 +105,7 @@ async function slow(){
      const t=Date.now()-start,s=await p.evaluate(sample);
      if(s.gate){assert.ok(s.loader);assert.deepEqual(s.olds,[],JSON.stringify(s));if(s.tick!==null)assert.equal(s.tick,0);}
      if(!released&&t>=8500){assert.ok(s.slow);released=true;releaseModule();await p.keyboard.down('ArrowUp');await p.keyboard.up('ArrowUp');}
-     if(rows.length<240){try{const shot=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:65,captureBeyondViewport:false,fromSurface:true});await writeFile(join(out,'frame-'+String(rows.length).padStart(3,'0')+'.jpg'),Buffer.from(shot.data,'base64'));}catch(e){if(!/screenshot|Timeout/.test(e.message))throw e;}}
+     if(rows.length<240){try{await p.screenshot({path:join(out,'frame-'+String(rows.length).padStart(3,'0')+'.jpg'),type:'jpeg',quality:65,timeout:12000,animations:'allow'});}catch(e){if(!/screenshot|Timeout/.test(e.message))throw e;}}
      rows.push({ms:t,...s});finished=s.first!==null&&!s.gate;
      await delay(Math.max(0,100-(Date.now()-start-t)));
    }
@@ -161,6 +161,7 @@ async function routes(){
   const saved=await checkpoint.jsonValue();assert.ok(JSON.parse(saved).payload);
   await p.close();
   const resumePage=await c.newPage();await resumePage.goto(site.url+'season.html',{waitUntil:'domcontentloaded'});
+  await resumePage.getByRole('button',{name:/이어하기/}).first().click();
   await resumePage.getByRole('button',{name:'1전 경기 소개',exact:true}).click();
   const resumeButton=resumePage.getByRole('button',{name:'경기 이어하기',exact:true});await resumeButton.waitFor();
   await resumeButton.click();await resumePage.waitForURL(/seasonRound=1/);
@@ -171,4 +172,16 @@ async function routes(){
   console.log('PASS real pre-grid checkpoint restored without another save or tick');
  }finally{await c.close();}
 }
-try{for(const [key,fn] of Object.entries({layout,slow,faults,routes}))if(!only||only===key)await fn();}finally{await browser.close();site.close();}
+async function assets(){
+ const {c,p}=await fresh();try{
+  await p.route('**/art/ag07/circuits/aero-field.webp',r=>r.abort());
+  await p.route('**/art/ag07/courses/aero-field.glb',r=>r.abort());
+  const release=await hold(p,'**/js/ui/view3d.js*');
+  await p.goto(site.url+'?view=3d&free=1&track=aero-field&dpr=1',{waitUntil:'commit'});
+  await p.locator('#race-loading img[hidden]').waitFor({state:'attached'});assert.match(await p.locator('#race-loading h1').innerText(),/에어로 필드/);
+  assert.ok(await p.locator('.rl-map').isVisible());release();await ready(p);
+  const r=await p.evaluate(()=>__agp3d.snapshot());assert.equal(r.ag07.course,'aero-field');assert.equal(r.drive.tick,0);assert.equal(r.drive.free.waiting,true);
+  console.log('PASS failed card artwork and GLB keep actual course/fallback/zero-tick entry');
+ }finally{await c.close();}
+}
+try{for(const [key,fn] of Object.entries({layout,slow,faults,routes,assets}))if(!only||only===key)await fn();}finally{await browser.close();site.close();}
