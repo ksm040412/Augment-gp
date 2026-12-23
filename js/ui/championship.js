@@ -201,7 +201,7 @@ function intro(){
   const s=current(),r=upcomingChampionshipRace(s);if(!r){final(s);return;}const c=course(r.trackId);
   const lap=readChampionshipCheckpoint(snapshot);
   const resume=lap.kind==='checkpoint';
-  const controls=actions(button(resume?'경기 이어하기':'경기 시작',()=>launch(s),true),button('시즌 일정',()=>go('season')));
+  const controls=actions(button(resume?'경기 이어하기':'경기 시작',()=>launch(s,resume),true),button('시즌 일정',()=>go('season')));
   const note=!lap.ok?lap.message:resume?'저장된 랩 시작 지점에서 경기를 이어갑니다.':'주행 중 종료하면 마지막으로 저장된 랩 시작 지점에서 이어갑니다.';
   if(!lap.ok)controls.append(button('랩 저장 다시 확인',()=>{refresh();go('intro');}));
   if(lap.temporary&&!snapshot.volatile)controls.append(button('랩 저장 기기에 보관',async()=>{
@@ -216,11 +216,16 @@ function intro(){
     panel('경기 정보',group('stats',stat('코스',c.en),stat('레이스', '10랩 · 8대'),stat('난이도',DIFFICULTY_NAMES[r.difficulty])),txt('기본 출발은 8번 그리드입니다. 그리드 증강을 선택하면 출발 위치가 달라집니다.','note')),
     txt(note),controls);
 }
-async function launch(s){
+async function launch(s,resume=false){
   if(busy)return;busy=true;
-  try{const result=await saveChampionshipLocked(s,{expectedState:s,expectedBranchId:snapshot.branchId});
-    if(!result.ok){notify(result.error||'저장에 실패하여 출발하지 않았습니다.');return;}
-    const href=championshipRaceHref(s,result.branchId);if(href)location.assign(href);
+  const preview=championshipRaceHref(s,snapshot.branchId);
+  const loading=preview?window.__agpRaceLoading?.begin(preview,{waitingSave:true,resume}):null;
+  try{
+    const result=await saveChampionshipLocked(s,{expectedState:s,expectedBranchId:snapshot.branchId});
+    if(loading&&!loading.active())return;
+    if(!result.ok){loading?.cancel(false);notify(result.error||'저장에 실패하여 출발하지 않았습니다.');return;}
+    const href=championshipRaceHref(s,result.branchId);
+    if(href){loading?.navigate();location.assign(href);}else loading?.cancel(false);
   }finally{busy=false;}
 }
 function cardNames(e){const ids=Array.isArray(e.augments)?e.augments:[];return ids.length?ids.map(id=>catalog[id]?.name??id).join(' · '):'기록 없음';}
