@@ -19,14 +19,19 @@ export function noise(x,z){
 export function corridor(track){
   const cell=40,grid=new Map(),key=(i,j)=>i*4096+j;
   for(let k=0;k<track.count;k++){const c=key(Math.floor(track.xs[k]/cell),Math.floor(track.ys[k]/cell));if(!grid.has(c))grid.set(c,[]);grid.get(c).push(k);}
+  // Flat copies of the segments: this runs tens of thousands of times while the course loads.
+  const N=track.count,seg=new Float64Array(N*5),x0=Math.min(...track.xs),x1=Math.max(...track.xs),z0=Math.min(...track.ys),z1=Math.max(...track.ys),pad=Math.max(...track.hw)+track.grass+WALL.thickness;
+  for(let k=0;k<N;k++){const n=(k+1)%N,bx=track.xs[n]-track.xs[k],bz=track.ys[n]-track.ys[k];seg.set([track.xs[k],track.ys[k],bx,bz,bx*bx+bz*bz],k*5);}
   return (x,z,limit=100)=>{
+    if(Math.max(x0-x,x-x1,z0-z,z-z1)>limit+pad)return {clear:limit,s:0,side:0};
     const I=Math.floor(x/cell),J=Math.floor(z/cell),out={clear:limit,s:0,side:0};
     for(let r=0;(r-1)*cell<out.clear+20&&r<=Math.ceil(limit/cell)+1;r++)for(let i=I-r;i<=I+r;i++)for(let j=J-r;j<=J+r;j+=Math.abs(i-I)===r?1:2*r||1){
-      for(const k of grid.get(key(i,j))??[]){
-        const n=(k+1)%track.count,ax=track.xs[k],az=track.ys[k],bx=track.xs[n]-ax,bz=track.ys[n]-az;
-        const t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz)));
-        const c=Math.hypot(x-ax-bx*t,z-az-bz*t)-mix(track.hw[k],track.hw[n],t)-track.grass-WALL.thickness;
-        if(c<out.clear){out.clear=c;out.s=track.cum[k]+t*(track.cum[k+1]-track.cum[k]);out.side=bx*(z-az)-bz*(x-ax)>0?1:-1;}
+      const list=grid.get(key(i,j));if(!list)continue;
+      for(const k of list){
+        const q=k*5,ax=x-seg[q],az=z-seg[q+1],bx=seg[q+2],bz=seg[q+3],n=k+1===N?0:k+1;
+        const t=Math.max(0,Math.min(1,(ax*bx+az*bz)/seg[q+4])),ex=ax-bx*t,ez=az-bz*t;
+        const c=Math.sqrt(ex*ex+ez*ez)-mix(track.hw[k],track.hw[n],t)-track.grass-WALL.thickness;
+        if(c<out.clear){out.clear=c;out.s=track.cum[k]+t*(track.cum[k+1]-track.cum[k]);out.side=bx*az-bz*ax>0?1:-1;}
       }
     }
     return out;
@@ -42,12 +47,12 @@ export const RIVER=COURSE.flatMap((b,i)=>{
   return Array.from({length:n},(_,k)=>{const t=k/n,q=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t);return [n>1?q(0):b[0],n>1?q(1):b[1],mix(b[2],c[2],t),mix(b[3],c[3],t)*(.84+.32*noise(i*3.7+k*.9,2.5))];});
 });
 export function riverAt(x,z){
-  let best={d:1e9,level:0,half:0};
+  let near=1e18,at=1,u=0;
   for(let i=1;i<RIVER.length;i++){
-    const a=RIVER[i-1],b=RIVER[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
-    if(d<best.d)best={d,level:mix(a[2],b[2],t),half:mix(a[3],b[3],t)};
+    const a=RIVER[i-1],b=RIVER[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz))),ex=x-a[0]-dx*t,ez=z-a[1]-dz*t,d=ex*ex+ez*ez;
+    if(d<near){near=d;at=i;u=t;}
   }
-  return best;
+  const a=RIVER[at-1],b=RIVER[at];return {d:Math.sqrt(near),level:mix(a[2],b[2],u),half:mix(a[3],b[3],u)};
 }
 // Height of the ground at a world point. q = corridor(x, z), pads = [x, z, base] of the shared facilities.
 export function heightAt(x,z,q,pads=[]){

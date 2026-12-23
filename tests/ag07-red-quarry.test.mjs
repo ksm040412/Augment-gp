@@ -29,7 +29,7 @@ test('GLB: 4MB 이하, 텍스처·조명·애니메이션 없음, 배치표의 �
   const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
   for(const k of ['images','textures','animations','skins','cameras'])assert.equal(json[k],undefined,k);
   assert.deepEqual(json.extensionsRequired??[],['KHR_mesh_quantization']);
-  for(const [a,b,small] of MODELS){assert.ok(models[a].near.length,a);if(b)assert.ok(models[a].far.length,b);else assert.ok(small||/^(range|mesac)/.test(a),a);}
+  for(const [a,b,small] of MODELS){assert.ok(models[a].near.length,a);if(b)assert.ok(models[a].far.length,b);else assert.ok(small||/^(range|lone)/.test(a),a);}
   assert.throws(()=>readQuarryModels(new T.Group()),/Missing Red Quarry model/);
 });
 test('배치표가 도구로 다시 구운 결과와 같다',()=>{assert.match(execFileSync(process.execPath,['tools/red-quarry-models/bake.mjs','--check'],{cwd:url('.')}).toString(),/배치 최신/);});

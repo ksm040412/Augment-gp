@@ -178,12 +178,12 @@ CLIFFS = dict(
 )
 
 
-def mesa(seed, W, D, H, extra=()):
+def mesa(seed, W, D, H, extra=(), z=1.):
     """따로 선 바위산(멀리서 보이는 실루엣). 꼭대기 높이가 서로 다르다."""
     def make(m, far=False):
-        crag(m, seed, W, D, H, 0, D/2, far, size=(6.5, 12), out=1.0, ledges=1.6, notch=.12)
+        crag(m, seed, W, D, H, 0, D/2, far, size=(6.5 * z, 12 * z), out=1.0, ledges=1.6, notch=.12)
         for k, (u, v, w, d, h) in enumerate(extra):
-            crag(m, seed * 7 + k, w, d, h, u, v, far, size=(5.5, 11), out=.9, ledges=1.1, notch=.12)
+            crag(m, seed * 7 + k, w, d, h, u, v, far, size=(5.5 * z, 11 * z), out=.9, ledges=1.1, notch=.12)
     return make
 
 
@@ -357,4 +357,6 @@ ROCKS = dict(CLIFFS, mesaa=mesa(21, 56, 44, 36, [(-20, 25, 24, 20, 18.9), (22, 2
              rockc=boulders(53, [(0, 0, 3.2), (-3.6, .6, 1.8), (3.8, .4, 2.2), (1.8, 2.6, 1.0), (-1.8, 2.8, .8), (5.8, 1.4, 1.0)]),
              heapa=heap(61, 17, 7.4, 'sand', 'sand'), heapb=heap(62, 13, 5.4, 'rust', 'rust'), heapc=heap(63, 21, 9.6, 'pink', 'pink'))
 # 멀리서만 보이는 것: 단순 모델 하나만 만든다
-FAR = dict(mesac=lambda m: mesa(23, 74, 40, 23.6, [(-16, 18, 30, 24, 34.5), (30, 22, 18, 16, 12.6)])(m, True), rangea=range_(71, 330, 92, ('l0', 'l1', 'l0', 'l2')), rangeb=range_(72, 280, 66, ('l1', 'l2', 'l1', 'l3')))
+lone = lambda *a: lambda m: mesa(*a, z=1.7)(m, True)
+FAR = dict(lonea=lone(21, 56, 44, 36, [(-20, 25, 24, 20, 18.9), (22, 21, 20, 20, 12.6)]), loneb=lone(22, 40, 34, 43.4, [(16, 20, 22, 20, 23.6)]), lonec=lone(23, 74, 40, 23.6, [(-16, 18, 30, 24, 34.5), (30, 22, 18, 16, 12.6)]),
+           rangea=range_(71, 330, 92, ('l0', 'l1', 'l0', 'l2')), rangeb=range_(72, 280, 66, ('l1', 'l2', 'l1', 'l3')))

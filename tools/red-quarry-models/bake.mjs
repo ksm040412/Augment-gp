@@ -14,7 +14,7 @@ import {quarrySightRays} from './sight.mjs';
 import {TINTS,ARCH,BRIDGES,FIXED,STREETS,SCATTER,RING,LONE,OPEN} from './plan.mjs';
 const root=new URL('../../',import.meta.url),glb=async p=>{const b=fs.readFileSync(new URL(p,root));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene;};
 const track=buildTrack(JSON.parse(fs.readFileSync(new URL('data/ag07-courses.json',root))).tracks['red-quarry']),near=corridor(track);
-const kit=await glb('art/ag07/red-quarry-models.glb'),names=[],size={},TRIM=/^(strawa|strawb|pebbles|crew|cones|cratesq|drumsq|pole)$/,BACK=/^(range|mesac)/,ROCK=/^(cliff|lowcliff|mesa|bench|spire)/;
+const kit=await glb('art/ag07/red-quarry-models.glb'),names=[],size={},TRIM=/^(strawa|strawb|pebbles|crew|cones|cratesq|drumsq|pole)$/,BACK=/^(range|lone)/,ROCK=/^(cliff|lowcliff|mesa|bench|spire|lone)/;
 for(const o of kit.children){const b=new Box3().setFromObject(o),n=o.userData.name??o.name;names.push(n);size[n]={u:Math.max(-b.min.x,b.max.x),v0:b.min.z,v1:b.max.z,h:b.max.y};}
 const MODELS=names.filter(n=>!n.endsWith('-far')).map(n=>[n,TRIM.test(n)||BACK.test(n)?null:n+'-far',TRIM.test(n)?1:0]),id=n=>{const i=MODELS.findIndex(m=>m[0]===n);if(i<0)throw Error('모델 없음 '+n);return i;};
 for(const [n,f] of MODELS)if(f&&!names.includes(f))throw Error('먼 모델 없음 '+n);
