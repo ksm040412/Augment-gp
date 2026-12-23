@@ -83,7 +83,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
-      ...(details?{[course.id==='aero-field'?'airfield':'ridge']:details.stats()}:{}),
+      ...(details?{[{'aero-field':'airfield','copper-works':'works'}[course.id]??'ridge']:details.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
@@ -117,8 +117,17 @@ export async function loadAG07CourseArt(id){
     }
     catch(error){console.warn('AG07 mountain details unavailable; keeping the original hills.',error);}
   }
+  let look=null;
+  if(source&&id==='copper-works'){
+    try{
+      const works=await import('./ag07-copper-works.js');
+      const models=await works.loadCopperModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:works.COPPER_LOOK};mountDetails=context=>works.installCopperWorks({...context,models});}
+    }
+    catch(error){console.warn('AG07 factory details unavailable; keeping the original buildings.',error);}
+  }
   return {
     id,title:course.en,course,ready:!!source,
-    landscape(context){return installAG07CourseLandscape(course,source,context,mountDetails);},
+    landscape(context){return installAG07CourseLandscape(look??course,source,context,mountDetails);},
   };
 }
