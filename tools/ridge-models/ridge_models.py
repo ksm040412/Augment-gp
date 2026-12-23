@@ -507,6 +507,70 @@ def sign(m):
     gable(m, 0, .05, 3.2, .5, 2.75, .35, .25, 'shinglered')
 
 
+# ---- high valley lake, hand-built opaque water / timber leisure scenery ----
+COLORS.update(lake_deep=0x367c9d,lake_mid=0x499ab2,lake_edge=0x74b4ae,lake_ripple=0x91c8d2,
+              gravel=0xb6aa87,bank=0x879254,tentblue=0x417584,tentred=0xb76d48,tentcream=0xd5c5a0,
+              fabricdark=0x374c4b,canvas=0xc4b18a)
+def alpine_lake(m, far=False):
+    # Same low silhouette and water level in both LODs. The runtime terrain
+    # depresses the matching ellipse. No transparency or reflection pass.
+    n = 36 if not far else 24
+    def ring(f,h):
+        return [(54*f*(1+.035*sin(i*tau/n*3)+.022*cos(i*tau/n*7))*cos(i*tau/n),
+                 h, 25*f*(1+.045*cos(i*tau/n*5))*sin(i*tau/n)) for i in range(n)]
+    rings=[ring(.22,.13),ring(.66,.13),ring(.94,.13),ring(1.015,.13),ring(1.10,.27)]
+    m.loft([[(0,.13,0)]*n,rings[0]],'lake_deep',False,out=(0,1,0))
+    for i,color in enumerate(('lake_deep','lake_mid','lake_edge',('gravel','bank'))):
+        m.loft(rings[i:i+2],color,False,out=(0,1,0))
+    # A timber jetty on the road-facing edge, with posts descending below
+    # the waterline. An L-end reads from both approach directions.
+    for u in (-4.8,4.8):
+        for v in (13,18,23,27):
+            m.box(u,-1.6,v,.24,2.28,.24,'timberdark')
+    if far:
+        m.box(0,.6,20,10,.27,15.5,'timberlight')
+        m.box(-5,.6,13,19,.27,4,'timber')
+    else:
+        for i in range(18):
+            m.box(0,.6,12.7+i*.84,10,.24,.77,('timber','timberlight'))
+        for i in range(24):
+            m.box(-14+i*.8,.6,13,.74,.25,4,'timberlight')
+        for v in (15,20,25):
+            for u in (-4.85,4.85):
+                m.box(u,.8,v,.16,.77,.16,'timberdark')
+        for u in (-4.85,4.85):
+            m.box(u,1.46,20,.14,.12,11,'timberlight')
+        rng=random.Random(102)
+        for i in range(44):
+            u,v=rng.uniform(-42,42),rng.uniform(-20,18)
+            if (u/43)**2+(v/20)**2>1 or abs(u)<6 and v>10:continue
+            w=rng.uniform(.7,3.7);m.quad(((u-w,.145,v),(u+w,.145,v),(u+w*.7,.145,v+.13),(u-w*.8,.145,v+.13)),'lake_ripple',(0,1,0))
+    # Two quiet canoes; no animated water or extra render passes.
+    for u,v,col in ((15,12,'tentred'),(-18,6,'cream')):
+        m.loft([[(u-2.6,.15,v),(u-1.5,.14,v-.55),(u+1.5,.14,v-.55),(u+2.6,.15,v),(u+1.5,.14,v+.55),(u-1.5,.14,v+.55)],
+                [(u-2.8,.57,v),(u-1.6,.47,v-.75),(u+1.6,.47,v-.75),(u+2.8,.57,v),(u+1.6,.47,v+.75),(u-1.6,.47,v+.75)]],col,False)
+        m.box(u,.31,v,2.7,.13,.63,'timberdark')
+
+def camping(m, far=False):
+    for u,v,ww,hh,dd,col in ((-5,-2,4.4,2.7,4.2,'tentblue'),(2,1.3,4.2,2.55,4.4,'tentcream'),(7,-2.7,3.3,2.15,3.6,'tentred')):
+        a,b,c,d=(u-ww/2,0,v-dd/2),(u+ww/2,0,v-dd/2),(u+ww/2,0,v+dd/2),(u-ww/2,0,v+dd/2)
+        f,g=(u,hh,v-dd/2),(u,hh,v+dd/2)
+        m.quad((a,d,g,f),col,(-1,.3,0));m.quad((b,f,g,c),('fabricdark',col),(1,.3,0))
+        m.quad((a,b,f),'fabricdark',(0,0,-1));m.quad((c,d,g),col,(0,0,1))
+        if not far:
+            m.quad(((u-.58,.05,v+dd/2+.025),(u+.58,.05,v+dd/2+.025),(u,hh*.75,v+dd/2+.025)),'fabricdark',(0,0,1))
+            for x in (-1,1):m.beam((u+x*ww/2,0,v+dd/2),(u,hh,v+dd/2),.055,'canvas',3)
+    # picnic table, benches, stone fire circle
+    m.box(-2,.8,5,2.8,.18,1.4,'timberlight')
+    for u in (-3,-1):
+        m.box(u,0,5,.16,.8,1.2,'timberdark')
+    for v in (3.9,6.1):m.box(-2,.42,v,2.7,.15,.48,'timber')
+    for i in range(7 if far else 10):
+        a=i*tau/(7 if far else 10);blob(m,4+1.05*cos(a),.14,5+1.05*sin(a),(.43,.34,.43),102+i,('rockdark','rocklight'),0)
+    m.tube(4,5,[(.015,.65),(.08,.68)],'rockdark',8,False,True)
+
+
+
 F = lambda f: (lambda m: f(m, True))
 MODELS = {
     'pine-a': conifer(15, 3.5, 7, 8, 'pine0', 'pine1', 1), 'pine-a-far': conifer(15, 3.5, 4, 5, 'pine0', 'pine1', 1),
@@ -525,3 +589,5 @@ MODELS = {
     'lodge': lodge, 'lodge-far': F(lodge), 'cabin': cabin, 'cabin-far': F(cabin), 'deck': deck, 'deck-far': F(deck), 'crowd': crowd, 'crowd-far': F(crowd),
     'station': station, 'station-far': F(station), 'chairs': chairs, 'sign': sign,
 }
+
+MODELS.update({'valley-lake':alpine_lake,'valley-lake-far':F(alpine_lake),'camping':camping,'camping-far':F(camping)})

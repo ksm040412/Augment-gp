@@ -46,3 +46,18 @@ export const SCATTER=[
   // 도로 옆 풀밭의 벽 쪽 끝에 핀 들꽃: 높이 0.35m 이하의 그림이라 판정·주행과 관계없다
   {name:'들꽃',from:0,to:2741,side:0,count:560,models:['flower-y','flower-w','flower-p','flower-y'],lat:[-3.2,-1.45],scale:[.8,1.15],base:.0,sink:0,free:true,power:.8},
 ];
+
+// Added after the original placements so the established forest/mountain lap
+// keeps the exact same seeded arrangement outside the new valley.
+export const DETAIL_FIXED=[
+  ['valley-lake',1265,-56,{base:0,near:0,surface:true}],
+  ['cabin',1204,-29,{turn:.22,slide:8,near:.5,sink:.15}],
+  ['camping',1360,-34,{turn:.32,slide:15,near:.45,sink:.25}],
+  ['cabin',1394,-36,{turn:-.38,slide:14,near:.5,sink:.15}],
+  ['logs',1381,-29,{slide:10,near:.45}],
+  ['sign',1345,-21,{slide:6,near:.55}],
+  ['cabin',1433,36,{turn:-.3,slide:10,near:.52,sink:.2}],
+];
+export const DETAIL_SCATTER=[
+  {name:'고산 호숫가 야생화',from:1155,to:1488,side:-1,count:125,models:['flower-w','flower-y','flower-p'],lat:[-3,-1.5],scale:[.8,1.15],base:0,sink:0,free:true,power:.8},
+];

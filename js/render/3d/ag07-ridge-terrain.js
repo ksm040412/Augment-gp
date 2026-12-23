@@ -3,7 +3,8 @@
 // this module softens the big facets (shared normals and colours, rounder hills
 // beside the course) and leaves out what the new models replace. Plain numbers, no
 // Three.js: the placement baker in tools/ridge-models reads the same hill heights.
-import {WALL} from './track-geometry.js';
+import {WALL,offsetPointAt} from './track-geometry.js';
+import {poseAt} from '../../sim/track.js';
 
 // Triangle ranges of the canonical file. SOURCE guards them.
 export const SOURCE={triangles:24616,terrain:7410,lake:7500,trees:22300,buildings:23560};
@@ -36,7 +37,13 @@ export function wallClearance(track){
     return best;
   };
 }
-export function reshapeRidge({position,normal,color,index,colorSize=3},track){
+// Geometry matches the Blender lake's local axes and radii (metres).
+export const VALLEY_LAKE=Object.freeze({s:1265,lat:-56,turn:0,rx:54,rz:25,base:0});
+export function lakeDistance(track){
+  const l=VALLEY_LAKE,p=poseAt(track,l.s),q=offsetPointAt(track,l.s,l.lat),a=p.heading+l.turn,k=Math.sign(l.lat),dx=k*Math.sin(a),dz=-k*Math.cos(a);
+  return (x,z)=>Math.hypot(((x-q.x)*dz-(z-q.y)*dx)/l.rx,((x-q.x)*dx+(z-q.y)*dz)/l.rz);
+}
+export function reshapeRidge({position,normal,color,index,colorSize=3},track,{valley=true}={}){
   if(index.length!==SOURCE.triangles*3)throw new Error('Unexpected Ridge Park scenery file');
   const clear=wallClearance(track),ids=new Map(),V=[],vertex=(x,y,z)=>{
     const k=Math.round(x*50)+','+Math.round(y*50)+','+Math.round(z*50);
@@ -70,6 +77,25 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track){
     const [a,b,c]=f.v,ab=middle(a,b),bc=middle(b,c),ca=middle(c,a);
     return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]].map(v=>({v,c:f.c,near:true}));
   });
+  // Refine only the lake basin so the water never intersects coarse grass
+  // facets. Outside its soft bank all midpoint vertices remain on the
+  // original triangles; track corridor vertices are never moved.
+  const lake=lakeDistance(track);
+  if(valley){
+    const nearLake=f=>Math.min(...f.v.map(i=>lake(V[i][0],V[i][2])),lake(...[0,2].map(k=>f.v.reduce((s,i)=>s+V[i][k],0)/3)))<1.85;
+    for(let pass=0;pass<2;pass++){
+      const mids=new Map(),mid=(a,b)=>{const key=ek(a,b);if(!mids.has(key)){mids.set(key,V.length);V.push(V[a].map((x,k)=>(x+V[b][k])/2));}return mids.get(key);};
+      faces=faces.flatMap(f=>{
+        if(!nearLake(f))return [f];
+        const [a,b,c]=f.v,ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+        return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]].map(v=>({...f,v}));
+      });
+    }
+    for(const p of V){const d=lake(p[0],p[2]);if(d>=1.28||clear(p[0],p[2])<3)continue;
+      const bed=d<1.06?-1.0:mix(-1.0,.32,smooth(1.06,1.17,d));
+      p[1]=mix(p[1],bed,1-smooth(1.16,1.28,d));
+    }
+  }
   N=normals();
   // Shared colours stay within one kind of ground, so meadow does not smear into rock.
   const kind=c=>Math.min(...c)>.55?2:c[1]>Math.max(c[0],c[2])*1.12?0:1,C=[0,1,2].map(()=>V.map(()=>[0,0,0,0]));
