@@ -9,7 +9,7 @@ export {corridor};
 export const SOURCE={triangles:24356,kept:15806,lamps:15956,marks:21400};
 // Parts of the older lumen-district file that stay: the lettered boards and the rising
 // light fins of the hook (its plain towers go). [group, first triangle, end]
-export const DISTRICT_KEEP=[[0,1668,1954],[1,1796,1928],[4,1142,1332],[4,1482,1682]];
+export const DISTRICT_KEEP=[[1,1796,1928],[4,1142,1332],[4,1482,1682]];
 export const GROUND={y:-.07,cell:6,reach:78};      // metres (제안)
 // [name, from, to, light colour, rail colour] — one leading light per part of the lap (제안).
 export const ZONES=[

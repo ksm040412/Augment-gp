@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "d0907f2fabdb4185";
-const BYTES = 38623732;
+const REVISION = "99fb0156e3a83ce6";
+const BYTES = 38623512;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -234,9 +234,9 @@ const FILES = [
 ["js/render/3d/ag07-helmet-ink.js","sha256-uYvMXeTwaJ5u21oZTiOsAK5DudHVKZPnuYjuOB3tQzw="],
 ["js/render/3d/ag07-helmet-mount.js","sha256-wekqtrCFfCBu+GEnIIY8tjE4w8uUwmY+tikqFliQt7I="],
 ["js/render/3d/ag07-helmet.js","sha256-nLXRk9lct7ZcDUCmlBlUQkKqHv2VE4NPe5aLCCZgZs8="],
-["js/render/3d/ag07-lumen-city-land.js","sha256-H2iCjAGkA/MDS1irQShTxSfeXhXrEI011GnaZOnI964="],
+["js/render/3d/ag07-lumen-city-land.js","sha256-Gv0ctvcBrZQerCUFD/JlbOtZyGJLRk1S3kp7WI4K2E0="],
 ["js/render/3d/ag07-lumen-city-paint.js","sha256-FnOaf6MtD57o8aOVnZZn5NEXKvMgPM8GD0UJtnU9tsk="],
-["js/render/3d/ag07-lumen-city-sites.js","sha256-X04wfetesRygWDKfzYNpxWteiv7PINIJDSqXajE01I0="],
+["js/render/3d/ag07-lumen-city-sites.js","sha256-FVNifKvCVDuIpeMVPxziARhdt4E4c+GeP+5WpBYtBCY="],
 ["js/render/3d/ag07-lumen-city.js","sha256-2t5HGKsQb776TR70ZnVd++EiFci0met2QiRlpjRzEkQ="],
 ["js/render/3d/ag07-lumen-district.js","sha256-sgCH4Dk9MR7V11SvufH5yrqCeze2pQM7Cawy9e99A4c="],
 ["js/render/3d/ag07-pack.js","sha256-CIEt1il7vzBWGfQg7d5eWhdGPhCOHzq5mcMPbY5mGMg="],
