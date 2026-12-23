@@ -148,7 +148,7 @@ async function broken() {
       'retry button did not start the expected action: ' + JSON.stringify(clicked));
     if (clicked.manage) await p.click('#check');
     await status(p, /업데이트를 받지 못했습니다/); await settledDownload(p); site.reset(); await p.click('#save'); await status(p, /새 버전이 준비/);
-    const harm = () => p.evaluate(async (rev) => { const k = await caches.open((await caches.keys()).find((n) => n.endsWith(':' + rev))); await k.put(new URL('season.html', location.href).href, new Response('손상')); }, v80.revision);
+    const harm = () => p.evaluate(async (rev) => { const k = await caches.open((await caches.keys()).find((n) => n.endsWith(':' + rev))); await k.put(new URL('season.html', location.href).href, new Response('손상')); }, v81.revision);
     await harm(); await relaunchHeld(p); await status(p, /새 버전이 준비/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0, '손상된 채로 적용하지 않음'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.80');
     await p.goto(site.url + 'app.html'); await status(p, /새 버전이 준비/); await harm(); site.stop(); await relaunchHeld(p); await status(p, /새 버전을 다시 받지 못했습니다.*지금 버전/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.80');
     site.reset(); await p.goto(site.url + 'app.html'); await relaunchHeld(p); await status(p, /새 버전이 준비/); await relaunchHeld(p); await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.81/);

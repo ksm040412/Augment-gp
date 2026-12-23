@@ -1,5 +1,15 @@
 # 진행 기록
 
+### 2026-12-23 · v0.2.80 통합: 하버 링(#170) + 코퍼 웍스(#169) — 독립 재검수 요청
+
+- 이유: 사용자 요청. 독립 검수를 통과한 하버 링 `2f4578e`에 코퍼 웍스 `345dc35`를 병합하고 버전을 올렸다. 기준 main `52265e6`(v0.2.79). 병합·배포하지 않았다.
+- 내용: 병합과 버전 변경은 한 커밋 `cba0b18`. `CLAUDE.md`·`PROGRESS.md`는 양쪽 줄을 모두 보존(원본과 줄 단위 비교), `ag-worker.js`·`app.html`은 `npm run app:pack`으로 다시 만듦(392개 파일, `0772619572eb7a37`). 두 서킷의 모델·배치·코드는 각 검수본과 같고, gpu-test 파일은 main과 같다.
+- 버전: `js/version.js` 0.2.80, 패치노트 추가. `app-auto-update`에 실제 배포본 `3f611b3`(v0.2.79) → v0.2.80(`AGP_ONLY=live`)을 추가하고, 시험용 미래 버전을 0.2.81·0.2.82로 올림. 기존 검사는 지우거나 완화하지 않음. `patch-notes-design`의 버전 숫자도 맞춤.
+- 고친 과정: `app-auto-update` `break`가 처음에 실패했다. 미래 버전 이름을 바꾸면서 검사 안의 변수 하나(`v80.revision`)를 빠뜨린 것이고, 고친 뒤 통과. 게임 파일은 그대로다.
+- 통과: `app:check`, `npm test` 1242/1242, `ag07-harbor-ring`·`ag07-copper-works`·`ag07-ridge-park` 각 6가지, `app-auto-update` 11가지 전부, `patch-notes-design`, `app-offline` 전체, `race-loading` 6부분(리지 파크 첫 진입 100KB/s 134.2초, 50KB/s 262.9초), `race3d` 29/29, `gpu-test-map-ui` 7가지, `gpu-test-map-source`.
+- 미실행: 전체 `npm run test:browser`, `collision3d`·`free-drive`·`circuit-training`·아카데미·`ag07-race-car`(합치기 전 각 브랜치에서만 확인), `ag07-background-phase1`, 나머지 gpu-test 화면 검사, WebKit, 10랩 완주 화면. 두 서킷의 한 바퀴 성능과 사진은 다시 재지 않음(배경·차 코드 동일). 미검증: iPhone·iPad·사지방 PC 실기기.
+- 다음 작업: 독립 재검수 → 사용자 병합 → 실기기에서 업데이트와 두 서킷 확인.
+
 ### 2026-12-23 · AG07 하버 링 전면 개선 — 독립 검수 요청
 
 - 이유: 사용자 요청. 비어 있던 방파제, 한 바퀴 내내 같던 잔디, 회색 상자 도시, 위치마다 달라지던 바다색을 고치고 나머지 맵의 품질 기준으로 삼는다. 기준 main `52265e6`(v0.2.79). 버전은 올리지 않았고 병합·배포하지 않았다.
