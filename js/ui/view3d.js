@@ -1505,6 +1505,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
     const benchActive=benchmark?.beforeFrame(now)??true;
+    const benchComputeStart=benchmark?performance.now():0;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
       const drivable = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld();
@@ -1529,6 +1530,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         perfRec.frame(now, active && !selectionHeld()); // 이 프레임을 그 시각의 구간에 센다 (그리기·물리와 무관한 집계만)
       }
     }
+    if(benchmark)benchmark.computed?.(performance.now()-benchComputeStart);
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
     academyArt?.update();
     try{
@@ -1623,7 +1625,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     // muted until the next live frame or another trusted gesture.
     if(event.isTrusted&&event.persisted===false)ag07Audio.dispose();
   });
-  if(benchmark)await benchmark.prepare({track,drive,scene,canvas,root,stop:()=>stop('benchmark-stopped')});
+  if(benchmark){await benchmark.prepare({track,drive,scene,canvas,root,stop:()=>stop('benchmark-stopped')});if(benchmark.stopped)return;}
   if (document.hidden) st.status = 'hidden';
   else run();
   renderInfo();

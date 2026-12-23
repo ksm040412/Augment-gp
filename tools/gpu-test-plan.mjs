@@ -11,6 +11,6 @@ for(const c of AG07_COURSES)for(const view of ['tcam','cockpit']){
 }
 const max=rows.filter(r=>r.view==='tcam').sort((a,b)=>b.triangles-a.triangles||b.calls-a.calls)[0];
 const course=AG07_COURSES.find(x=>x.id===max.course);
-const plan={course:course.id,name:course.ko,tick:max.tick,s:max.s,drawTris:430000,basis};
+const plan={course:course.id,name:course.ko,tick:max.tick,s:max.s,drawTris:1000000,basis};
 writeFileSync('js/gpu-test/plan.js','// Generated from measured PC full rear-refresh frames; never a device budget.\nexport const PLAN='+JSON.stringify(plan)+';\n');
 console.log(plan);

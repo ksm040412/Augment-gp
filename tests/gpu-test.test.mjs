@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarize,stable,rollingLow,within,recommendations,stages,targetMet} from '../js/gpu-test/metrics.js';
+import {summarize,stable,rollingLow,within,recommendations,stages,targetMet,heatPassed,bracketMid,limit} from '../js/gpu-test/metrics.js';
 import {collectAppFiles} from '../tools/app-files.mjs';
 test('real RAF interval statistics and complete mirror frame counters',()=>{
   const frames=[...Array(99).fill(1000/60),50],r=summarize(frames,[{tris:500000,calls:180},{tris:510000,calls:182}],[{tris:350000,calls:140}],1.7);
@@ -19,11 +19,25 @@ test('5 second rolling low FPS cutoff excludes insufficient observation',()=>{
   assert.equal(rollingLow(Array.from({length:126},(_,i)=>i*40),5000),true);
   assert.equal(rollingLow(Array.from({length:301},(_,i)=>i*1000/60),5000),false);
 });
-test('recommendations only from valid test on eligible device, actual 70%, ceiling label',()=>{
-  const t=stages(700000),rows=t.filter(x=>x.kind==='tri'||x.kind==='draw').map(x=>({...x,status:'complete',fps:60,over20:0,mirrorFrames:100}));
-  assert.equal(recommendations(rows,t,false).triBudget,null);
-  const r=recommendations(rows,t,true);assert.equal(r.triBudget,1050000);assert.equal(r.drawBudget,280);assert.equal(r.ceiling,true);
-  rows.find(x=>x.tris===1500000).status='cut';assert.equal(recommendations(rows,t,true).triBudget,700000);
+test('limits use requested targets, only stable readings; combined and last-three-minute thermal qualification',()=>{
+  const t=stages(3),rows=t.filter(x=>['tri','draw','resolution'].includes(x.kind)).map(x=>({...x,requested:x,status:'complete',fps:60,over20:0,mirrorFrames:100,actualDpr:x.dpr,resolution:[1688,780]}));
+  const combined={kind:'combined',id:'combined',tris:5600000,calls:910,dpr:3,ratio:.7,actualDpr:3,resolution:[2532,1170],status:'complete',fps:60,over20:0,mirrorFrames:100};
+  combined.requested={tris:combined.tris,calls:combined.calls,dpr:3};
+  assert.equal(recommendations(rows,t,true).triBudget,null);
+  rows.push(combined);assert.equal(recommendations(rows,t,false).triBudget,null);
+  const r=recommendations(rows,t,true);assert.equal(r.triBudget,5600000);assert.equal(r.drawBudget,910);assert.equal(r.ceiling,true);assert.equal(r.drawCeiling,true);
+  rows.find(x=>x.tris===8000000).status='cut';assert.equal(limit(rows,'tri').measured,6000000);
+  assert.equal(bracketMid('tri',6000000,8000000),7000000);assert.equal(bracketMid('draw',900,1300),1100);
+  const heat={...combined,kind:'heat',minutes:Array.from({length:10},()=>({seconds:60,fps:60,over20:2,mirrorFrames:100,tris:5600000,calls:910}))};
+  assert.equal(heatPassed(heat),true);heat.minutes[0].fps=50;assert.equal(heatPassed(heat),true);
+  heat.minutes[9].fps=57;assert.equal(heatPassed(heat),false);heat.minutes[9].fps=60;heat.minutes[8].calls=600;assert.equal(heatPassed(heat),false);
+  assert.equal(recommendations(rows,t,true,heat).validated,null);
+});
+test('compute frame CPU timing and invalid resolution/target do not pass',()=>{
+  const r=summarize([16,18],[{tris:1000000,calls:400}],[{tris:1000000,calls:400}],.034,[2,8]);
+  assert.equal(r.computeMs,5);assert.equal(r.computeTop1Ms,8);
+  assert.equal(targetMet({...r,actualDpr:1.5,resolution:[100,100]},{dpr:2}),false);
+  assert.equal(targetMet({...r,requested:{tris:8000000}},{requested:{tris:8000000}}),false);
 });
 test('GPU lab excluded from game bundle and normal code imports',()=>{
   assert.ok(collectAppFiles().every(p=>!p.includes('gpu-test')));

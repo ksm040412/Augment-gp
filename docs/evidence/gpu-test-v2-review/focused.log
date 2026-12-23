@@ -1,0 +1,21 @@
+✔ real RAF interval statistics and complete mirror frame counters (17.15408ms)
+✔ threshold uses unrounded FPS and actual measured load; invalid or cut never stable (4.642002ms)
+✔ 5 second rolling low FPS cutoff excludes insufficient observation (0.653919ms)
+✔ limits use requested targets, only stable readings; combined and last-three-minute thermal qualification (7.316125ms)
+✔ compute frame CPU timing and invalid resolution/target do not pass (3.026677ms)
+✔ GPU lab excluded from game bundle and normal code imports (1252.828823ms)
+✔ 배포 파일에 외부 주소(http://, https://, //cdn)가 없다 (291.147198ms)
+✔ 모든 경로가 상대 경로다 (하위 경로 배포 대비) (132.594011ms)
+✔ 범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어·아카데미 키만, fetch 는 저장소 안의 상대 경로만 (201.492256ms)
+✔ O1 네트워크는 별도 진단 페이지에 격리되고 공식 저장소를 읽거나 쓰지 않는다 (34.820283ms)
+✔ index.html 에 빈 favicon(또는 상대 경로 로컬 아이콘)이 지정돼 있다 (0.722047ms)
+✔ 1-1 범위: AI·증강 코드가 아직 없다 (31.956162ms)
+✔ data/tracks.json: 하버 링이 있고 단위는 m (0.636085ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2505.038334
