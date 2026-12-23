@@ -116,8 +116,8 @@ function store(V=4096,I=8192){
 export const FENCE={gap:.4,rails:[1.36,1.78,2.2],post:2,top:2.3};
 function fence(track,[from,to,side],out,simple){
   const at=i=>{const k=i%track.count;return {k,o:side*(track.hw[k]+track.grass+WALL.thickness+FENCE.gap),n:[side*track.ty[k],0,-side*track.tx[k]]};},P=(q,h)=>[q.x,h,q.y];
-  for(let i=from,step=simple?4:2;i<to;i=Math.min(to,i+step)){
-    const a=at(i),b=at(Math.min(to,i+step)),p=offsetPoint(track,a.k,a.o),q=offsetPoint(track,b.k,b.o);
+  for(let i=from,step;i<to;i=Math.min(to,i+step)){
+    step=simple&&Math.abs(track.curvature[i%track.count])<.012?4:2;const a=at(i),b=at(Math.min(to,i+step)),p=offsetPoint(track,a.k,a.o),q=offsetPoint(track,b.k,b.o);
     for(const h of simple?FENCE.rails.slice(2):FENCE.rails)out.face([P(p,h-.05),P(q,h-.05),P(q,h+.05),P(p,h+.05)],a.n,0xeef2ec,'paint');
   }
   if(!simple)for(let i=from;i<=to;i+=FENCE.post){
@@ -156,9 +156,10 @@ export function buildHouse(track,slice,near,far){
     const end=houseSteps(s,true);
     for(let i=0;i<end;i++){
       near[d].bar(O(i,true),O(i+1,true),.42,white);if(i%2===0)far[d].bar(O(i,true),O(Math.min(end,i+2),true),.5,white,3);
-      if(i){near[d].bar(O(i,true),O(i),.16,white,3);if(i%3===0)far[d].bar(O(i,true),O(i),.24,white,3);}
+      const high=Math.min(O(i,true)[1],O(i+1,true)[1])>4.2;   // nothing but the two arches below eye lines
+      if(i&&O(i,true)[1]>4.2){near[d].bar(O(i,true),O(i),.16,white,3);if(i%3===0)far[d].bar(O(i,true),O(i),.24,white,3);}
       const p=O(i,true),q=O(i+1,true),a=O(i),b=O(i+1),up=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t),pose=poseAt(track,s),n=[-Math.cos(pose.heading)*(s===H.from?1:-1),0,-Math.sin(pose.heading)*(s===H.from?1:-1)];
-      for(const [t,w] of [[.36,.14],[.7,.14]])near[d].bar(up(p,a,t),up(q,b,t),w,white,3);
+      for(const [t,w] of [[.36,.14],[.7,.14]])if(high)near[d].bar(up(p,a,t),up(q,b,t),w,white,3);
       if(i>2&&i<N-3&&spot(i,5,9)<.45)for(const o of [near[d],far[d]])o.face([up(p,a,.7),a,b],n,i%2?0xdaf2fa:0xc4e9f6,'pane');
     }
   }
