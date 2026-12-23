@@ -76,9 +76,15 @@ const artFetch = {
   'ag07-lumen-district': { dir: 'ag07', args: ["new URL('lumen-district.json'", "new URL('lumen-district.bin'"],
     base: "new URL('../../../art/ag07/',import.meta.url)",
     files: ['lumen-district.json', 'lumen-district.bin'] },
+  'ag07-harbor-ring': { dir: 'ag07', args: ["new URL('harbor-ring-models.glb'"],
+    base: "new URL('../../../art/ag07/',import.meta.url)",
+    files: ['harbor-ring-models.glb'] },
   'ag07-ridge-park': { dir: 'ag07', args: ["new URL('ridge-park-models.glb'"],
     base: "new URL('../../../art/ag07/',import.meta.url)",
     files: ['ridge-park-models.glb'] },
+  'ag07-copper-works': { dir: 'ag07', args: ["new URL('copper-works-models.glb'"],
+    base: "new URL('../../../art/ag07/',import.meta.url)",
+    files: ['copper-works-models.glb'] },
 };
 
 test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리어·아카데미 키만, fetch 는 저장소 안의 상대 경로만', () => {
