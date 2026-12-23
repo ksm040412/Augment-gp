@@ -120,7 +120,8 @@ function probeWebGL() {
   return out;
 }
 
-export async function startView3d({ backTo2d = './' } = {}) {
+export async function startView3d({ backTo2d = './', raceLoading = window.__agpRaceLoading?.get()??null } = {}) {
+  if(raceLoading?.failed())return;
   if(ACADEMY_REQUESTED&&!ACADEMY){location.replace('./academy.html');return;}
   document.body.dataset.mode = 'view3d';
   document.title = `증강 GP · ${LABEL}`;
@@ -136,6 +137,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   const chooserQuery=chooserParams.toString();
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
   const leaveHref=ACADEMY?'./academy.html':SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
+  raceLoading?.setBack(leaveHref);
   const leaveText=ACADEMY?'교육 목록으로':SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -267,7 +269,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function rearViewFrame(now) {
     if (!rearHud || (ACADEMY && ACADEMY!==4 && ACADEMY!==8)) return null;
     const available = st.status === 'running' && showsHud(scene.view) && !portrait && !infoOpen &&
-      !inputBlocked() && !selectionHeld() && !raceEnded() && !rearTooSmall && window.innerHeight >= 270 && !ag06MenuOpen();
+      !(inputBlocked() && !(raceLoading?.active() && st.firstFrameMs===null && msg.hidden)) && !selectionHeld() && !raceEnded() && !rearTooSmall && window.innerHeight >= 270 && !ag06MenuOpen();
     const on = available && rearRequested;
     if (rearToggle.hidden === available) rearToggle.hidden = !available;
     if (rearSlot.hidden === on) {
@@ -414,6 +416,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
     canvas.hidden = true;
     const seasonHelp=SEASON_ROUTE&&['no-webgl2','module','data','selection','init'].includes(reason);
     showMsg(title, seasonHelp?'시즌 경기는 3D에서만 진행됩니다. 다시 시도하거나 시즌 일정으로 돌아가세요. 점수는 변경되지 않았습니다.':body, detail);
+    if(raceLoading?.active()){
+      if(ACADEMY||SEASON_ROUTE||AG07){msgBack.href=leaveHref;msgBack.textContent='← '+leaveText;}
+      raceLoading.fail(detail||body,msg);
+    }
   }
 
   function renderInfo() {
@@ -454,7 +460,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
 
   // 실제 주행 모드 입력 (2D js/main.js 와 같은 부품·같은 규칙). 경기 계산에는 입력 프레임으로만 전달된다
   // 입력을 받지 않는 상태: 화면 손실·실행 불가·안내창 표시 중 (자동 가속 설정은 그대로 두고, 유효 입력만 0)
-  function inputBlocked() { return st.status === 'lost' || st.status === 'failed' || !msg.hidden; }
+  function inputBlocked() { return !!raceLoading?.blocks() || st.status === 'lost' || st.status === 'failed' || !msg.hidden; }
   function refreshInput() {
     const blocked = inputBlocked() || selectionHeld() ||
       (preparing() && (paused || portrait || !preparationFocused || document.hidden || st.status !== 'running')) ||
@@ -1007,6 +1013,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
     return;
   }
 
+  if(raceLoading?.failed())return;
+  raceLoading?.step(2);
   // Harbor can fall back to official AG06, then stock. An alternate course
   // must keep its own track and practice rules; never draw Harbor art on it.
   // Explicit comparison routes keep the established fallback chain.
@@ -1053,6 +1061,10 @@ export async function startView3d({ backTo2d = './' } = {}) {
     st.artLoadMs=performance.now()-artAt;
   }
 
+  if(raceLoading?.failed())return;
+  if(await window.__agpMainStylesReady===false){fail('style','경기 스타일을 불러오지 못했습니다.','인터넷 연결을 확인해 주세요.','기본 경기 CSS 파일 오류');return;}
+  if(raceLoading?.failed())return;
+  raceLoading?.step(3);
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation){
@@ -1183,6 +1195,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
         coach.update(academy.update());
       }catch(error){fail('academy','교육 시나리오를 시작할 수 없습니다.','이전 기록은 바뀌지 않았습니다.',String(error));return;}
     }
+    if(raceLoading?.failed())return;
     if(championship) {
       try {
         if(createRaceResultsView.championshipVersion!==2)throw new Error('시즌 결과 처리 모듈 버전 불일치');
@@ -1241,15 +1254,18 @@ export async function startView3d({ backTo2d = './' } = {}) {
           showCheckpointFailure(saved.message,saved.code==='read-failed');return;
         }
         if(saved.kind==='checkpoint'){
+          raceLoading?.step(3,'저장된 랩 상태 복원 중');
           root.dataset.checkpointState='replaying';
           checkpointMessage.textContent='저장된 랩 상태를 복원하는 중…';
           checkpointStatus.hidden=false;
           try{
-            await checkpoint.restore(saved.payload,{yieldTask:()=>new Promise(resolve=>setTimeout(resolve,0))});
+            await checkpoint.restore(saved.payload,{yieldTask:()=>{raceLoading?.activity();return new Promise(resolve=>setTimeout(resolve,0));}});
           }catch(error){checkpointStatus.hidden=true;showCheckpointFailure(String(error.message??error));return;}
           // Only a successfully replayed boundary is eligible for a manual
           // retry. Restoring it must not itself start a new storage transaction.
           if(saved.temporary)latestCheckpoint=saved.payload;
+          if(raceLoading?.failed())return;
+          raceLoading?.resume();
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
           if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
@@ -1310,6 +1326,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
     ({ lerpRoll } = await import('../render/3d/car-wheels.js'));
     setupDriveInput();
     if(resumedLap!==null){
+      raceLoading?.resume();
       clearAll();
       preparation.restore(resumedLap,performance.now());
       preparation.interrupt(); // renderer loading time cannot spend the safety countdown
@@ -1467,6 +1484,8 @@ export async function startView3d({ backTo2d = './' } = {}) {
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
   resize();
+  if(raceLoading?.failed())return;
+  raceLoading?.step(4);
 
   // 4) 그리기 반복. 탭이 숨겨지거나 화면이 꺼지면 멈추고, 돌아오면 밀린 시간 없이 이어 간다
   let raf = 0;
@@ -1477,6 +1496,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   function loop(now) {
     raf = 0;
     if (st.status !== 'running') return;
+    if(raceLoading?.failed()){st.status='failed';st.reason='loading-timeout';return;}
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
     if (drive) {
@@ -1505,7 +1525,9 @@ export async function startView3d({ backTo2d = './' } = {}) {
     }
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
     academyArt?.update();
+    try{
     scene.frame(dt, rearViewFrame(now));
+    }catch(error){if(raceLoading?.active()){fail('init','첫 경기 화면을 그리지 못했습니다.','다시 시도하거나 메뉴로 돌아가세요.',String(error?.message??error));return;}throw error;}
     if (rearRequested && scene.rearMirrorFailed?.()) {
       rearRequested = false;
       if(ag07Prefs&&ag06State)ag06State={...ag06State,rearView:false};
@@ -1516,7 +1538,14 @@ export async function startView3d({ backTo2d = './' } = {}) {
     if (minimap) minimap.update(mapPlayerPose, mapRivalPoses, raceEnded());
     proximity?.update(!paused && !portrait && !infoOpen && !inputBlocked() && !selectionHeld() && !preparing() && !raceEnded() && showsHud(scene.view));
     st.frames += 1;
-    if (st.firstFrameMs === null) st.firstFrameMs = performance.now();
+    if (st.firstFrameMs === null) {
+      st.firstFrameMs = performance.now();
+      if(raceLoading?.complete()&&drive){
+        // Drop every input acquired during loading and open a fresh clock
+        // epoch; the cosmetic fade must never spend a physical tick.
+        clearAll();drive.show();refreshInput();updateDash();syncSelection();
+      }
+    }
     fpsCount += 1;
     if (now - fpsStart >= 1000) {
       st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now; // 화면 표시용 FPS (성능 판정에는 쓰지 않는다)
@@ -1559,6 +1588,7 @@ export async function startView3d({ backTo2d = './' } = {}) {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     st.lost += 1;
+    if(raceLoading?.active()){stop('lost');fail('init','첫 경기 화면을 그리지 못했습니다.','그래픽 화면이 꺼졌습니다. 다시 시도해 주세요.','WebGL context lost');return;}
     stop('lost');
     if (drive) setPaused(true); // 경기 정지. 화면이 돌아와도 사용자가 ▶ 재개를 눌러야 다시 달린다 (PRD 14쪽)
     showMsg('3D 화면이 잠시 꺼졌습니다.', '그래픽 메모리가 부족하거나 다른 앱이 화면을 썼을 수 있습니다. 복구되면 ▶ 다시 그리기를 누르세요.',

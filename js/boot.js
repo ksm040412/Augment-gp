@@ -3,6 +3,7 @@
 // - ?view=3d → 3D-0 호환성 시험 화면 (PRD 14쪽). 기존 경기 계산과 연결하지 않는다.
 const params = new URLSearchParams(location.search);
 const VIEW = params.get('view');
+const raceLoading=window.__agpRaceLoading?.get();
 // A season launch must never fall silently back to an unofficial 2D race.
 const CHAMPIONSHIP = params.has('season') || params.has('seasonRound');
 
@@ -32,8 +33,9 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   if (to2d || toSeason) {
     const back = document.createElement('a');
     back.className = 'btn';
-    back.href = backTo2dHref();
-    back.textContent = toSeason ? '시즌 메뉴로' : '← 2D 화면으로';
+    const menu=raceLoading?.backHref?.();
+    back.href = menu??backTo2dHref();
+    back.textContent = toSeason ? '시즌 메뉴로' : menu?.includes('academy.html') ? '← 교육 목록으로' : menu?.includes('ag07.html') ? '← 서킷 선택으로' : '← 2D 화면으로';
     row.append(back);
   }
   const retry = document.createElement('button');
@@ -43,18 +45,19 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   row.append(retry);
   box.append(row);
   document.body.dataset.bootError = what;
-  document.body.append(box);
+  if(!raceLoading?.fail(String(err?.message??err),box))document.body.append(box);
 }
 
 if (CHAMPIONSHIP && (VIEW !== '3d' || params.get('race') !== '1')) {
   showLoadError('시즌 경기', new Error('시즌 메뉴에서 지원되는 3D 경기로 다시 들어가세요.'), { toSeason: true });
 } else if (VIEW === '3d') {
-  import('./ui/view3d.js?v=0.2.73-free1')
+  import('./ui/view3d.js?v=0.2.73-free1-loading')
     .then((m) => {
       if (CHAMPIONSHIP && m.CHAMPIONSHIP_ROUTE_VERSION !== 3) throw new Error('이전 버전의 경기 파일이 섞였습니다. 시즌 점수는 변경되지 않았습니다.');
-      return m.startView3d({ backTo2d: backTo2dHref() });
+      if(raceLoading?.failed())return;
+      return m.startView3d({ backTo2d: backTo2dHref(), raceLoading });
     })
     .catch((e) => showLoadError(CHAMPIONSHIP ? '시즌 경기' : '3D 시험 화면', e, { to2d: !CHAMPIONSHIP, toSeason: CHAMPIONSHIP }));
 } else {
-  import('./main.js').catch((e) => showLoadError('게임', e));
+  Promise.resolve(window.__agpMainStylesReady).then(()=>import('./main.js')).catch((e) => showLoadError('게임', e));
 }
