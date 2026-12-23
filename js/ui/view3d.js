@@ -120,7 +120,9 @@ function probeWebGL() {
   return out;
 }
 
-export async function startView3d({ backTo2d = './', raceLoading = window.__agpRaceLoading?.get()??null } = {}) {
+export async function startView3d({ backTo2d = './', raceLoading = window.__agpRaceLoading?.get()??null, benchmark = null } = {}) {
+  // Isolated GPU-lab document only. Ordinary URLs cannot activate this path.
+  if(benchmark && (document.documentElement.dataset.gpuTest!=='frame'||!RACE||SEASON_ROUTE||ACADEMY_REQUESTED||!AG07)) throw Error('Invalid GPU test entry');
   if(raceLoading?.failed())return;
   if(ACADEMY_REQUESTED&&!ACADEMY){location.replace('./academy.html');return;}
   document.body.dataset.mode = 'view3d';
@@ -571,7 +573,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     root.dataset.ag06Density=ag06State.hudSize;
   }
   function rememberAG07(key,value){
-    if(ag07Prefs&&!ACADEMY)ag07PrefsApi.saveAG07Preference(key,value);
+    if(ag07Prefs&&!ACADEMY&&!benchmark)ag07PrefsApi.saveAG07Preference(key,value);
   }
   function syncAG07Setting(patch){
     ag06State={...ag06State,...patch};
@@ -1067,11 +1069,11 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
   raceLoading?.step(3);
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
-  if(ag07Presentation){
+  if(ag07Presentation&&!benchmark){
     try{const garage=(await import('./garage-storage.js?v=helmet4')).readGarage();playerLivery=garage.equipped;playerHelmet=garage.helmetEquipped??'helmet-original';}catch{}
   }
   if(ag07Presentation){
-    ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,ag07PrefsApi.readAG07Preferences());
+    ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,benchmark?{}:ag07PrefsApi.readAG07Preferences());
     rearRequested=ag07Prefs.rearView;
     // 자유주행은 증강·진화·시너지를 모두 쓰지 않는다
     const catalog=FREE?{stage4:false,catalog30:false,evolution:false,practice:true,catalogSize:0,synergy:false,extendedEvolution:false}:ag07CatalogApi.ag07CatalogRoute({params:PARAMS,track,course:TRACK_ID,ag07Route:AG07,ag07Ready:true});
@@ -1333,6 +1335,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
       renderPreparation();
     }
     if (CIRCUIT) {
+      if(!benchmark) {
       if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
@@ -1340,6 +1343,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
           return {combos:record?.finished===true?record.completed:[],iconForSynergy:comboUi?.synergyIconUrl,
             evolutions:augmentRuntime.augmentationView(drive.race,carId).finishedEvolutions??[]};
         } });
+      }
       minimap = createRaceMinimap(track, drive.race);
       rearSlot = el('div', { id: 'view3d-rear-mirror', hidden: true }, el('span', { textContent: '후방' }));
       rearSlot.setAttribute('role', 'img');
@@ -1405,9 +1409,9 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     ag06State=ag06Api.ag06Settings(scene.view,PARAMS.get('debug')==='1');
     if(ag07Presentation){
       try{
-        const {createAG07Audio}=await import('./ag07-audio.js');
+        if(!benchmark){const {createAG07Audio}=await import('./ag07-audio.js');
         ag07Audio=createAG07Audio();
-        ag07Audio.setVolume(ag07Presentation.AG07_VOLUME[ag07Prefs.ag07Volume]);
+        ag07Audio.setVolume(ag07Presentation.AG07_VOLUME[ag07Prefs.ag07Volume]);}
       }catch{/* Sound is optional on a working circuit. */}
       Object.assign(ag06State,{rearView:ag07Prefs.rearView,ag07Sound:ag07Prefs.ag07Sound,
         ag07Volume:ag07Prefs.ag07Volume,ag07Motion:true});
@@ -1496,9 +1500,11 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
   function loop(now) {
     raf = 0;
     if (st.status !== 'running') return;
+    if(benchmark?.skipFrame?.()){raf=requestAnimationFrame(loop);return;}
     if(raceLoading?.failed()){st.status='failed';st.reason='loading-timeout';return;}
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
+    const benchActive=benchmark?.beforeFrame(now)??true;
     if (drive) {
       virtualNow = frameStepForTest === null ? now : virtualNow + (Array.isArray(frameStepForTest) ? frameStepForTest[frameStepAt++ % frameStepForTest.length] : frameStepForTest);
       const drivable = !raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld();
@@ -1512,7 +1518,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
           refreshInput(); // exactly the held controls, not a previously released tap
         }
       }
-      const active = drivable && !preparing() && !academy?.stopped && !academy?.holding;
+      const active = drivable && benchActive && !preparing() && !academy?.stopped && !academy?.holding;
       stepsTotal += drive.frame(virtualNow, active, RACE);
       if(academy){const prior=academy.stopped;academy.showPage(ag06MenuOpen()?ag06Ui.menu.page():null);coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
       syncSelection();
@@ -1526,6 +1532,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     if (drive) updateDash(); // 계기판·출발 신호 글자를 먼저 맞춘 뒤 그린다 (같은 프레임의 검사 읽기와 화면이 같은 상태)
     academyArt?.update();
     try{
+    benchmark?.beginRender();
     scene.frame(dt, rearViewFrame(now));
     }catch(error){if(raceLoading?.active()){fail('init','첫 경기 화면을 그리지 못했습니다.','다시 시도하거나 메뉴로 돌아가세요.',String(error?.message??error));return;}throw error;}
     if (rearRequested && scene.rearMirrorFailed?.()) {
@@ -1551,7 +1558,8 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
       st.fps = Math.round((fpsCount * 1000) / (now - fpsStart)); fpsCount = 0; fpsStart = now; // 화면 표시용 FPS (성능 판정에는 쓰지 않는다)
     }
     if (now - infoAt >= STATUS_EVERY_MS) { stats = scene.stats(); renderInfo(); infoAt = now; }
-    raf = requestAnimationFrame(loop);
+    benchmark?.afterFrame(now);
+    if(!benchmark?.stopped)raf = requestAnimationFrame(loop);
   }
   function run() {
     st.status = 'running';
@@ -1615,6 +1623,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     // muted until the next live frame or another trusted gesture.
     if(event.isTrusted&&event.persisted===false)ag07Audio.dispose();
   });
+  if(benchmark)await benchmark.prepare({track,drive,scene,canvas,root,stop:()=>stop('benchmark-stopped')});
   if (document.hidden) st.status = 'hidden';
   else run();
   renderInfo();

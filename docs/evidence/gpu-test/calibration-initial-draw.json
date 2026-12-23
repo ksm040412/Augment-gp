@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "draw",
+    "targetTris": 700000,
+    "targetCalls": 150,
+    "actualTris": 447426,
+    "actualCalls": 150,
+    "extra": {
+      "calls": 11,
+      "tris": 202752,
+      "rocks": 11
+    },
+    "base": {
+      "calls": 139,
+      "tris": 244674
+    },
+    "mirror": true,
+    "model": "race-car",
+    "resolution": [
+      844,
+      390
+    ]
+  }
+]
