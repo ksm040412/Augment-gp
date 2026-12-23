@@ -13,7 +13,7 @@ import {reshapeRidge,hillHeight,wallClearance,SOURCE,lakeDistance} from '../../j
 import {officialSightRays} from '../course-scenery/sightlines.mjs';
 import {ridgeSightRays} from './sight.mjs';
 import {siteMatrix,RAIL} from '../../js/render/3d/ag07-ridge-park.js';
-import {PLAN,SCATTER,FIXED,TINTS,DETAIL_FIXED,DETAIL_SCATTER} from './plan.mjs';
+import {PLAN,SCATTER,FIXED,TINTS,DETAIL_FIXED,DETAIL_SCATTER,CLIFF_REPLACEMENTS} from './plan.mjs';
 const root=new URL('../../',import.meta.url),glb=async p=>{const b=fs.readFileSync(new URL(p,root));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene;};
 const track=buildTrack(JSON.parse(fs.readFileSync(new URL('data/ag07-courses.json',root))).tracks['ridge-park']);
 let mesh;(await glb('art/ag07/courses/ridge-park.glb')).traverse(o=>{if(o.isMesh)mesh=o;});
@@ -87,6 +87,13 @@ for(const [name,s,lat,o] of DETAIL_FIXED){
   if(why)console.log('보강 놓지 못함',name,s,lat,why);
 }
 scatter(DETAIL_SCATTER);
+for(const row of rows){
+  const n=MODELS[row[0]][0],replacement=CLIFF_REPLACEMENTS[Math.round(row[1])];
+  if(n.startsWith('cliff-')&&replacement){
+    row[0]=MODELS.findIndex(m=>m[0]===replacement);
+    if(row[0]<0)throw Error('Missing cliff replacement '+replacement);
+  }
+}
 // 흰 가드레일: 직선과 코너 바깥쪽만. 코너 안쪽과 시선이 레일 높이로 지나가는 자리는 비운다
 const view={'-1':new Set(),1:new Set()};
 for(const side of [-1,1])for(let k=0;k<track.count;k++){

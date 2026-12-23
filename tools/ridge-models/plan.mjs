@@ -61,3 +61,7 @@ export const DETAIL_FIXED=[
 export const DETAIL_SCATTER=[
   {name:'고산 호숫가 야생화',from:1155,to:1488,side:-1,count:125,models:['flower-w','flower-y','flower-p'],lat:[-3,-1.5],scale:[.8,1.15],base:0,sink:0,free:true,power:.8},
 ];
+
+// Keep the established cliff footprints; change only the repeated panels of
+// the requested rock-sector interval. The spring lies at the 862m panel.
+export const CLIFF_REPLACEMENTS={814:'granite-c',830:'granite-e',846:'granite-d',862:'cliff-falls',878:'granite-e',894:'granite-d',910:'granite-c',1002:'granite-e',1018:'granite-d',1034:'granite-c',1050:'granite-e'};

@@ -602,3 +602,72 @@ MODELS = {
 }
 
 MODELS.update({'valley-lake':alpine_lake,'valley-lake-far':F(alpine_lake),'camping':camping,'camping-far':F(camping)})
+
+# More varied granite strata and one small spring waterfall. The new cliff
+# models retain the existing footprint and follow continuous profiles for LOD.
+COLORS.update(granite0=0x858a8b,granite1=0xb2b5b3,granite2=0xd1cbbd,
+              slate0=0x79818a,slate1=0x9ca9af,slate2=0xbfc7c8,
+              granitewarm=0xb9a791,mossdark=0x62773c,wetstone=0x6e8990,
+              fallsblue=0xa9deeb,fallswhite=0xf7fff9,foamb=0xc1e1d8)
+def mountain_face(W,H,D,nu,nh,seed,palette,falls=False):
+    def make(m):
+        # Continuous profile of ridge joints: near/far keep crest and depth.
+        def pt(x,t):
+            e=1-abs(x)
+            top=H*(.69+.31*min(1,e*2.0))*(1+.085*sin(x*7+seed)+.055*cos(x*13-seed))
+            ridge=.7*sin(x*6.5+seed)+.37*cos(x*13-seed)
+            shelf=.6*sin(t*math.pi*5+.75*x)+.4*sin(t*math.pi*9-x)
+            v=-D*(.17+.52*t)+ridge*(1-.25*t)+shelf*(.58 if t else .1)-(1-min(1,e*3))*D*.18
+            return (W*x/2,-1.0+(top+1.0)*t,v)
+        g=[[pt(-1+2*i/nu,j/nh) for i in range(nu+1)] for j in range(nh+1)]
+        for j in range(nh):
+            for i in range(nu):
+                a,b,c,d=g[j][i],g[j][i+1],g[j+1][i+1],g[j+1][i]
+                color=palette[0 if j==0 or (j==2 and (i+seed)%3==0) else 2 if j>=nh-2 or (i+seed)%5==0 else 1]
+                if j>=nh-2 and (i+seed)%4==0:color='mossdark'
+                if falls and abs((i+.5)/nu-.5)<.17:color='wetstone'
+                faces=((a,b,c),(a,c,d)) if (i+j)%2 else ((a,b,d),(b,c,d))
+                for q in faces:m.quad(q,(palette[0],color),(0,.32,1))
+        back=[(p[0],p[1]-.4,p[2]-D*.62) for p in g[-1]]
+        low=[(p[0],-1,p[2]-D*.85) for p in g[-1]]
+        for i in range(nu):
+            m.quad((g[-1][i],g[-1][i+1],back[i+1],back[i]),('mossdark','moss'),(0,1,0))
+            m.quad((back[i],back[i+1],low[i+1],low[i]),palette[1],(0,.4,-1))
+        # A few little moss panels and upright firs rooted at the crest;
+        # no mass instancing or alpha-cutout vegetation.
+        for ix,x in enumerate((-.55,.54) if not falls else (-.61,.63)):
+            u,h,v=pt(x,.94)
+            # exact same position and scale in far model
+            pre=set(m.bm.verts)
+            conifer(2.7 if ix else 3.1,.85,3 if nu>5 else 2,5,'fir0','fir1',seed+ix,skirt=.15)(m)
+            new=[q for q in m.bm.verts if q not in pre]
+            bmesh.ops.translate(m.bm,vec=Vector((u,-v,h-.5)),verts=new)
+        if falls:
+            # Opaque pale water cascades down the actual front, in two bends.
+            # Discrete facets and foam, not translucent sheets or animation.
+            rows=[]
+            for j in range(9 if nu>5 else 5):
+                t=j/((9 if nu>5 else 5)-1)
+                x=.05*sin(t*5.5)+.035*cos(t*9)
+                u,h,v=pt(x,t)
+                w=1.05+.5*(1-t)+.14*sin(t*8)
+                rows.append([(u-w,h,v+.66),(u,h+.025,v+.82),(u+w,h,v+.66)])
+            for j in range(len(rows)-1):
+                m.quad((rows[j][0],rows[j][1],rows[j+1][1],rows[j+1][0]),'fallsblue',(0,.3,1))
+                m.quad((rows[j][1],rows[j][2],rows[j+1][2],rows[j+1][1]),('fallsblue','fallswhite'),(0,.3,1))
+            m.tube(0,1.65,[(-.03,2.45),(.03,2.55)],'fallsblue',12 if nu>5 else 8,False,True)
+            if nu>5:
+                for i in range(6):
+                    a=i*tau/6;m.quad(((cos(a)*1.2,.045,1.65+sin(a)*1.2),(cos(a)*2.3,.045,1.65+sin(a)*2.3),(cos(a+.2)*2.3,.045,1.65+sin(a+.2)*2.3)),'foamb',(0,1,0))
+    return make
+
+MODELS.update({
+    'granite-c':mountain_face(25,13.8,6.5,9,6,5,('granite0','granite1','granite2')),
+    'granite-c-far':mountain_face(25,13.8,6.5,5,3,5,('granite0','granite1','granite2')),
+    'granite-d':mountain_face(19,10.3,5.5,8,5,11,('slate0','slate1','slate2')),
+    'granite-d-far':mountain_face(19,10.3,5.5,4,3,11,('slate0','slate1','slate2')),
+    'granite-e':mountain_face(24,13.2,6,8,5,19,('granite0','granitewarm','granite2')),
+    'granite-e-far':mountain_face(24,13.2,6,4,3,19,('granite0','granitewarm','granite2')),
+    'cliff-falls':mountain_face(25,14,6.5,10,7,9,('slate0','granite1','granite2'),True),
+    'cliff-falls-far':mountain_face(25,14,6.5,5,3,9,('slate0','granite1','granite2'),True),
+})
