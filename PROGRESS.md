@@ -1,5 +1,18 @@
 # 진행 기록
 
+### 2026-12-23 · 블렌더 레이싱카·콕핏 — 독립 검수 요청
+
+- 이유: 사용자 요청. 차 면이 단순하고 헤일로·미러가 투박하며 콕핏 재질 구분이 약했다. 시안을 먼저 보여 승인받았고, 지적받은 6곳(앞 서스펜션, 뒷바퀴 안쪽 봉, 노즈 줄, 장갑, 다이얼, 헤일로 카본)을 고친 뒤 연결했다. 기준 main `11b6d85`(v0.2.77), 브랜치 `claude/race-car-blender`.
+- 내용: `tools/race-car-models/`(bpy 5.3.1) → `art/ag07/race-car.glb`·`race-cockpit.*`(2,778,156B). `ag07-race-car.js`가 읽어 경기·차고·홈에 쓴다. 차와 콕핏은 한 벌이라 하나라도 없거나 깨지거나 8초 안에 안 오면 둘 다 예전 모델. `js/sim`·입력·`js/ui`(`view3d.js` 포함)·카메라는 바꾸지 않았다. 예산·색·대기 시간은 **제안**.
+- 예산: 내 차 34,981 / 가까운 차 최대 15,312 / 먼 차 최대 4,652 삼각형. 출발 칸 8대 그리기 102 → 106, 삼각형 194,389 → 200,199. 새 텍스처·실시간 그림자 없음.
+- 가림(에어로 필드 13지점 × 2시점): 앞차·거리판 전후 모두 0, 도로는 티캠 1.6%·콕핏 4.1% 줄었고 늘어난 지점 없음. 출발 신호는 화면 글자 상자라 해당 없음.
+- 주행: 10코스 1,500틱 AI 8대 위치·방향·속도 해시가 main과 같다.
+- 결과: `npm test` 1198/1198. 통과한 브라우저 검사: `ag07-race-car`(새로 만듦: 정상·차 차단·콕핏 차단·깨짐·무응답, 차고 3회 드나들기, 홈), `cockpit3d`, `cockpit3d-3b`, `hud3d-3c`, `wheels3d`, `race3d`, `collision3d`, `ag07-damage`, `damage-final-lap`, `garage-stock`, `garage-browser`, `garage-race`, `garage-driver`, `garage-driver-offline`, `ag07-garage-scene`, `helmet-visual`, `helmet-showroom`, `ag08-home-scene`, `app-offline`, `ag07-aero-field-models`.
+- **실패 2개(main에서도 같은 줄에서 실패):** `race-rear-mirror`(480×280 배치), `ag06-optin`(첫 항목에서 `ag06-augments.js` 요청). `ag06-optin`의 콕핏 파일 차단 항목은 새 파일 이름을 차단 목록에 더했고, 그 항목만 임시 사본으로 따로 돌려 통과했다. 기준은 낮추지 않았다.
+- 알려진 점: 모델 서버가 아예 답하지 않으면 화면이 약 8초 늦게 열린다. 헬멧 가운데의 밝기 경계는 예전부터 있던 것이라 그대로다.
+- 미실행: 전체 `npm run test:browser`(`spin3d`·`perf3d-4`·터치 검사 등), WebKit, 10랩 완주 화면. 미검증: iPad·사지방 PC 실기기 FPS와 화면. 버전은 올리지 않음.
+- 다음 작업: 독립 검수 → 사용자 병합. #163(로딩 화면)과 함께 병합할 때 `ag-worker.js`·`app.html`은 `npm run app:pack`으로 다시 만든다.
+
 ### 2026-12-23 · #159·#161·#160 통합과 v0.2.77 — 사용자 병합 대기
 
 - 이유: 사용자 요청. 세 PR 모두 독립 검수 통과(#159 `9b3acc7`, #161 `01a873f`, #160 `0d5856d`). main `dabd557`에서 `claude/integration-0.2.77`을 만들고 #159 → #161 → #160 순서로 병합 커밋을 만들었다.
