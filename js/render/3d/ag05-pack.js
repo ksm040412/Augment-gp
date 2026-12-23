@@ -77,11 +77,11 @@ if(diffuseColor.a<0.028) discard;`);
   });
 }
 
-export async function loadAG05({approvedGloves=false,loadCockpit}={}) {
+export async function loadAG05({approvedGloves=false,loadCockpit,loadVehicles=loadAG04Vehicles}={}) {
   const cockpitAssets=loadCockpit??(async()=>({
     assets:await loadAG05CockpitAssets({approvedGloves}),create:createAG05Cockpit,
   }));
-  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadAG04Vehicles(),cockpitAssets()]);
+  let [land, car, cockpit]=await Promise.all([loadAG03Landscape(),loadVehicles(),cockpitAssets()]);
   return {
     id:'ag05',
     landscape(context) {

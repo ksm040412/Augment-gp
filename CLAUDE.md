@@ -93,7 +93,11 @@
 - **서킷 트레이닝·자유주행 (2026-12-22, 사용자 요청):** `ag07.html`은 카드로 고른 뒤 출발 버튼으로만 시작한다. 코스 이름·길이·윤곽·증강 수·8대·10랩은 게임 자료에서 읽고 화면에 숫자를 적지 않는다. AI 없음은 `?view=3d&free=1&track=<ID>`이고 `js/sim/free-drive.js`(순수)가 `drive-loop.js`를 감싼다(차 1대, 첫 가속에 출발, 끝없는 랩, 증강·신호·순위·저장 없음). `race=1`이나 시즌 주소가 있으면 자유주행이 아니다. 기존 `?view=3d&drive=1`은 그대로 둔다 (`tests/free-drive*.mjs`, `tests/circuit-training.check.mjs`, 화면 검사 도우미 `tests/helpers/circuit-menu.mjs`).
 - **차량 파손 시험판 (v0.2.69, 기본 꺼짐, 사용자 요청 2026-12-19):** `js/sim/damage.js`(순수)는 `&damage=1`에서만 켠다. 접촉 시작 기록과 벽 법선 속도(`session.wallHit`, 관측 전용)만 보고, 4부위 파손·단계·성능 계수를 증강 합산·상하한 **뒤** 별도로 곱한다(같은 항목 최대 15%). 꺼진 경기는 비트 동일. 피해 보호는 후방 가해 100%·피해 20%, 측면 다가간 몫, 연쇄 25%이고 사람·AI 같은 규칙. 경기 중 정비와 검증용 수리 경로 모두 폐기. 마지막 차량 완주 후 라이브 손상을 초기화하고 불변 경기 요약만 남긴다. 기존 경기 심사 시험판은 그대로. PRD −20% 하한과의 충돌은 사용자 결정 전 변경 금지. 수치는 모두 제안 (`docs/AG07-DAMAGE-TRIAL.md`, `tests/damage*.test.mjs`, `tests/ag07-damage.check.mjs`).
 - **에어로 필드 블렌더 모델 (2026-12-23, 시범):** 모양은 `tools/aero-models/`(bpy, 저장소 밖 가상환경)에서 고치고 `art/ag07/aero-field-models.glb`를 다시 만든다. GLB를 손으로 고치지 않는다. 배치는 `AIRSIDE_STATIONS` 그대로, 전환 거리는 `NEAR_MARGIN`(**제안**) 한 곳. GLB가 없으면 #159 모델이 나와야 한다. 예산은 24지점만 보지 말고 5m 간격 검사로 본다 (`tests/ag07-aero-field-models*.mjs`, `docs/AG07-AERO-FIELD-MODELS.md`).
+<<<<<<< HEAD
 - **리지 파크 산길 배경 (2026-12-23):** 모양은 `tools/ridge-models/ridge_models.py`, 구간별 자리는 `plan.mjs`에서 고치고 `build.py`(bpy, 저장소 밖 가상환경)·`bake.mjs`로 다시 만든다. GLB와 `ag07-ridge-park-sites.js`는 손으로 고치지 않는다. 전환 거리는 `NEAR_MARGIN`(**제안**) 한 곳. GLB가 없으면 원래 배경이 나와야 한다. 다른 9개 코스는 바뀌지 않아야 한다 (`tests/ag07-ridge-park*.mjs`, `docs/AG07-RIDGE-PARK.md`).
+=======
+- **블렌더 레이싱카·콕핏 (2026-12-23):** 모양은 `tools/race-car-models/`(bpy, 저장소 밖 가상환경)에서 고치고 `art/ag07/race-car.glb`·`race-cockpit.*`를 다시 만든다. 색·거칠기는 `car-livery.js` `RACE_CAR_FINISH`(**제안**)만 고친다. 차와 콕핏은 한 벌이라 하나라도 못 불러오면 둘 다 AG04 차·예전 콕핏으로 돌아간다. 내 차 3.5만·가까운 차 1.8만·먼 차 5천 삼각형 예산과 전후 가림 측정을 지킨다 (`tests/ag07-race-car*.mjs`, `docs/AG07-RACE-CAR-MODELS.md`).
+>>>>>>> origin/main
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 2026-12-21 예외: 온라인 기획 개정과 O0(무료 서버 조사·로컬 기술 검증)를 먼저 수행한다. O1 이후 정식 구현·외부 배포는 별도 승인 대상이다.

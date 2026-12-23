@@ -1,10 +1,19 @@
 // AG07 presentation: compose the existing AG05 Harbor renderer or the
 // proven alternative scenery with the same AG04 bodies/AG05 driver optics.
 import { loadAG05 } from './ag05-pack.js?v=helmet4';
-import { loadAG04Vehicles, mountAG04Vehicles } from './ag04-vehicles.js?v=helmet4';
+import { mountAG04Vehicles } from './ag04-vehicles.js?v=helmet4';
+import { loadRaceCar } from './ag07-race-car.js';
 import { applyAG04MaterialProfile } from './ag04-lighting.js';
 import { loadAG05CockpitAssets, createAG05Cockpit, cockpitView, tcamView } from './ag05-cockpit.js';
 
+// The Blender car and its driver view were shaped together, so they arrive
+// together: if either is missing, both stay with the previous models.
+function carSet(){
+  let view=null;
+  const cars=loadRaceCar({partner:get=>view=import('./ag07-cockpit.js').then(m=>m.loadRaceCockpitAssets(get).then(assets=>({assets,create:m.createAG07Cockpit})))
+    .catch(error=>{console.warn('Blender cockpit unavailable; keeping the previous car and cockpit.',error);return null;})});
+  return {vehicles:()=>cars,cockpit:async()=>(await cars).model==='race-car'?view:loadCockpit()};
+}
 async function loadCockpit(){
   try{
     const {loadAG07CockpitAssets,createAG07Cockpit}=await import('./ag07-cockpit.js');
@@ -51,9 +60,10 @@ async function loadDriverAppearance(){
   }catch(error){console.warn('Optional AG07 driver model unavailable.',error);return null;}
 }
 export async function loadAG07Pack(trackId) {
+  const cars=carSet();
   if (trackId==='harbor-ring') {
     const [harbor, boards, mountDriverHelmet] = await Promise.all([
-      loadAG05({loadCockpit}), import('./ag07-distance-boards.js').catch(()=>null),loadDriverAppearance(),
+      loadAG05({loadCockpit:cars.cockpit,loadVehicles:cars.vehicles}), import('./ag07-distance-boards.js').catch(()=>null),loadDriverAppearance(),
     ]);
     return {
       ...harbor,id:'ag07',sceneryReady:true,mountDriverHelmet,
@@ -70,7 +80,7 @@ export async function loadAG07Pack(trackId) {
     // Harbor returned above: do not download the optional nine-course surfaces,
     // props or survey table for the original Harbor renderer.
     import('./ag07-course-art.js').then(({loadAG07CourseArt})=>loadAG07CourseArt(trackId)),
-    loadAG04Vehicles(),loadCockpit(),
+    cars.vehicles(),cars.cockpit(),
     import('./ag07-distance-boards.js').catch(()=>null),loadDistrict(trackId),loadDriverAppearance(),
   ]);
   return {

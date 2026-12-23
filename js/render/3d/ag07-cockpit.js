@@ -20,9 +20,20 @@ export async function loadAG07CockpitAssets(){
     fetch(new URL('ag07-cockpit.bin',DATA_DIR)),
   ]);
   if(!desc.ok||!raw.ok)throw new Error('AG07 cockpit assets could not be loaded');
-  const [meta,bin]=await Promise.all([desc.json(),raw.arrayBuffer()]);
+  return readCockpit(...await Promise.all([desc.json(),raw.arrayBuffer()]),6);
+}
+// Same format and rig for the Blender race car; two more groups (driver, belts).
+// get(url) → ArrayBuffer comes from the car loader, which watches both downloads.
+export async function loadRaceCockpitAssets(get){
+  const [desc,bin]=await Promise.all([
+    get(new URL('race-cockpit.json',DATA_DIR)),
+    get(new URL('race-cockpit.bin',DATA_DIR)),
+  ]);
+  return readCockpit(JSON.parse(new TextDecoder().decode(desc)),bin,8);
+}
+function readCockpit(meta,bin,groups){
   if(meta.version!==1||!Array.isArray(meta.elbow)||meta.elbow.length!==3||meta.elbow.some(v=>!Number.isFinite(v))||meta.armLength<=0||meta.cuffOverlap<0||meta.format!=='ag07-cockpit-interleaved-f32-u16index'
-    || !Array.isArray(meta.groups) ||meta.groups.length!==6 || bin.byteLength>2_000_000){
+    || !Array.isArray(meta.groups) ||meta.groups.length!==groups || bin.byteLength>2_000_000){
     throw new Error('Invalid AG07 cockpit asset metadata');
   }
   for(const group of meta.groups){
