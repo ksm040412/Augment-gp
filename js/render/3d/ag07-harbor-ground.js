@@ -95,25 +95,39 @@ export function installGround({renderer,track},{BANDS,PLATES}){
 // The AG05 surface programs stay; one more step repaints turf and wall by district.
 // WALLS [lap metre where the colour starts, r, g, b (linear), every other panel white 0|1]
 export const WALLS=Object.freeze([[0,.055,.115,.19,0],[470,.05,.24,.30,0],[862,.44,.055,.04,1],[1062,.06,.30,.33,0],[1180,.045,.105,.23,0],[1600,.42,.15,.07,0],[2130,.05,.27,.29,1],[2240,.055,.115,.19,0]]);
-// Turf keeps its shape and physics. By the breakwater it is dry coastal grass, in the
-// marina and the town it is mown and ends in a narrow flower border at the wall.
+// Turf keeps its shape and physics; only the picture changes by district.
+// TURF_ZONES [lap metre, dark rgb, light rgb (linear), mowing 0 along | 1 across | 2 checks, dryness, border 0 sand | 1 flowers | 2 shingle]
+export const TURF_ZONES=Object.freeze([
+  [0,[.108,.178,.066],[.178,.252,.092],1,.18,2],      // port: short service grass, shingle strip at the wall
+  [470,[.225,.215,.092],[.330,.300,.135],0,.95,0],    // breakwater: dry coastal grass running into sand
+  [865,[.165,.200,.078],[.262,.280,.112],0,.60,0],    // lighthouse: the same grass, greener
+  [1130,[.062,.182,.066],[.112,.285,.094],0,0,1],     // marina: lawn mown along the promenade
+  [1585,[.058,.140,.046],[.118,.232,.064],2,0,1],     // town: park lawn mown in checks
+  [2130,[.108,.178,.066],[.178,.252,.092],1,.18,2],
+]);
+const v3=c=>'vec3('+c.map(x=>x.toFixed(3)).join(',')+')';
 const TURF=`
-  float hrBand=smoothstep(-.35,.35,sin(agEdge*1.2566+.25));
-  float hrFar=1.-smoothstep(.10,.55,fwidth(agEdge));
-  float hrLap=agS<0.?agS+agCourseLength:agS;
-  float hrDry=smoothstep(440.,520.,hrLap)*(1.-smoothstep(1050.,1150.,hrLap));
-  float hrGarden=smoothstep(1140.,1190.,hrLap)*(1.-smoothstep(2180.,2260.,hrLap));
-  vec3 hrTurf=mix(vec3(.100,.205,.058),vec3(.150,.278,.080),mix(.5,hrBand,hrFar*(1.-.75*hrDry)));
-  hrTurf*=.80+.46*agBig.r+.50*(agBlade.g-.5);
+  float hrLap=agS<0.?agS+agCourseLength:agS,hrWide=fwidth(agEdge);
+  vec3 hrDark=${v3(TURF_ZONES[0][1])},hrLight=${v3(TURF_ZONES[0][2])};
+  vec4 hrKind=vec4(1.,.18,0.,1.);                                                       // across, dry, flowers, shingle
+  float hrCheck=0.,hrZone;
+${TURF_ZONES.slice(1).map(([s,dark,light,mow,dry,border])=>`  hrZone=smoothstep(${(s-14).toFixed(1)},${(s+14).toFixed(1)},hrLap+(agBig.r-.5)*26.);hrDark=mix(hrDark,${v3(dark)},hrZone);hrLight=mix(hrLight,${v3(light)},hrZone);hrKind=mix(hrKind,vec4(${mow===1?1:0}.,${dry.toFixed(2)},${border===1?1:0}.,${border===2?1:0}.),hrZone);hrCheck=mix(hrCheck,${mow===2?1:0}.,hrZone);`).join('\n')}
+  float hrAlong=smoothstep(-.35,.35,sin(agEdge*1.2566+.25)),hrAcross=smoothstep(-.12,.12,sin(hrLap*.5236));
+  float hrMow=mix(mix(hrAlong,hrAcross,hrKind.x),abs(hrAlong-hrAcross),hrCheck);
+  hrMow=mix(.5,hrMow,(1.-smoothstep(.10,.55,hrWide))*(1.-.8*hrKind.y));
+  vec3 hrTurf=mix(hrDark,hrLight,hrMow)*(.80+.46*agBig.r+.50*(agBlade.g-.5));
   float hrTuft=smoothstep(.46,.66,.6*agBig.b+.4*agBlade.b);
-  hrTurf=mix(hrTurf,vec3(.265,.285,.108),hrTuft*(.22+.50*hrDry));
-  float hrBed=smoothstep(8.1,8.3,agEdge)*hrGarden;
+  hrTurf=mix(hrTurf,vec3(.315,.300,.130),hrTuft*(.10+.50*hrKind.y));
   vec4 hrLeaf=texture2D(agDetail,agP/1.3);
-  vec3 hrFlower=mix(vec3(.62,.12,.16),vec3(.72,.46,.08),step(.5,fract(floor(agS/9.)*.5)));
-  vec3 hrHedge=vec3(.052,.125,.040)*(.6+.9*hrLeaf.g);
-  hrHedge=mix(hrHedge,hrFlower,mix(smoothstep(.50,.60,hrLeaf.r),.34,smoothstep(.12,.6,fwidth(agEdge)))*.85);
-  hrTurf=mix(hrTurf,hrHedge,hrBed);
-  hrTurf*=1.-.30*smoothstep(9.2,10.,agEdge);
+  float hrNear=1.-smoothstep(.12,.6,hrWide),hrRagged=(agBig.g-.5)*2.6+(hrLeaf.b-.5)*.8;
+  vec3 hrSand=vec3(.500,.400,.235)*(.84+.32*hrLeaf.r);
+  hrTurf=mix(hrTurf,hrSand,smoothstep(5.6,8.2,agEdge+hrRagged*1.5)*hrKind.y*.9);          // sand blown in from the wall
+  vec3 hrShingle=vec3(.430,.375,.290)*(.68+.62*hrLeaf.r);
+  hrTurf=mix(hrTurf,hrShingle,smoothstep(8.25,8.45,agEdge)*hrKind.w);
+  vec3 hrFlower=mix(vec3(.72,.10,.16),vec3(.80,.50,.07),step(.5,fract(floor(agS/9.)*.5)));
+  vec3 hrHedge=mix(vec3(.050,.125,.040)*(.6+.9*hrLeaf.g),hrFlower,mix(.50,smoothstep(.48,.58,hrLeaf.r),hrNear)*.88);
+  hrTurf=mix(hrTurf,hrHedge,smoothstep(7.9,8.1,agEdge)*hrKind.z);
+  hrTurf*=1.-.26*smoothstep(9.2,10.,agEdge);
   diffuseColor.rgb=mix(hrTurf,vec3(.21,.18,.115),(1.-smoothstep(.04,.42+.25*agBig.r,agEdge))*.55);
 `;
 const wallCode=()=>`
@@ -131,7 +145,7 @@ export function repaintSurfaces(meshes){
   const jobs=[[meshes.grass,'turf',TURF],[meshes.wall,'wall',wallCode()]];
   for(const [mesh,key,code] of jobs){
     const m=mesh.material,before=m.onBeforeCompile,name=m.customProgramCacheKey();
-    m.customProgramCacheKey=()=>name+'+harbor-'+key+'-v1';
+    m.customProgramCacheKey=()=>name+'+harbor-'+key+'-v2';
     m.onBeforeCompile=function(shader,renderer){
       before.call(this,shader,renderer);
       if(!shader.fragmentShader.includes('agCourseLength'))return;

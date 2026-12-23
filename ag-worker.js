@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "3e81ced1848fc0cb";
-const BYTES = 32380048;
+const REVISION = "8686bc1a02b0d24e";
+const BYTES = 32381619;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -221,7 +221,7 @@ const FILES = [
 ["js/render/3d/ag07-garage-livery.js","sha256-wylTI6ZyFgiI+aawXQNFnUi3IRdmbT/xvH7zlCMKzHs="],
 ["js/render/3d/ag07-garage-scene.js","sha256-1Tp3kXj8MZClXBltPEb45e2stwRIU5G2zMvzHCGR6OQ="],
 ["js/render/3d/ag07-glass-district.js","sha256-ehEilHfSAwCNH8OkBSyB8HoGEtM2iaFPu4NUFjiKxmg="],
-["js/render/3d/ag07-harbor-ground.js","sha256-szI1GGcHI9fXC8SN4dxVszrwSaD3LrEPP3ToeMuwo+s="],
+["js/render/3d/ag07-harbor-ground.js","sha256-bPXTHN5A0CrOSi6s3scEwGrpKcirdc6nWlxwZAU89hw="],
 ["js/render/3d/ag07-harbor-ring-sites.js","sha256-YAMY6/QaWBxZ7A3cS9t0DXbMxbqogMpC4cZWy2lg+bg="],
 ["js/render/3d/ag07-harbor-ring.js","sha256-8p1lfAnK3xlqYXqUEPM1tJChxT9lXx7SckmsH2Kbg18="],
 ["js/render/3d/ag07-harbor-signs.js","sha256-cnRdyvOQ6BetUeeczU5IzYtugUHqzL3AvYYpHHEHY4M="],
