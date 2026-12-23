@@ -1,6 +1,7 @@
 // Optional Lumen City artwork only. Asset consists of 6 independent baked
 // district rows. No light objects, secondary camera, simulation or road hooks.
 import * as THREE from '../../../vendor/three/three.module.js';
+import {DISTRICT_KEEP} from './ag07-lumen-city-land.js';
 
 const folder=new URL('../../../art/ag07/',import.meta.url);
 const zero=Object.freeze({districts:0,triangles:0,draws:0,extraFramePasses:0});
@@ -45,11 +46,15 @@ export function installAG07LumenDistrict(payload,{scene,track}){
   const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,forceSinglePass:true});
   material.name='AG07 Lumen night — baked architectural colors';
   const root=new THREE.Group();root.name='AG07 Lumen City six night districts';
-  for(const g of meta.groups){
+  // With the Blender city in place only the landmark parts of these districts stay.
+  const partly=!!scene.getObjectByName?.('ag07-lumen-city');let shown=0;
+  for(const [n,g] of meta.groups.entries()){
+    const kept=DISTRICT_KEEP.filter(r=>r[0]===n);if(partly&&!kept.length)continue;
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,g.offset,g.vertices*3),3));
     geometry.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(bin,g.offset+g.vertices*12,g.vertices*4),4,true));
-    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(bin,g.offset+g.vertices*16,g.indices),1));
+    const all=new Uint16Array(bin,g.offset+g.vertices*16,g.indices),index=partly?Uint16Array.from(kept.flatMap(([,a,b])=>[...all.subarray(a*3,b*3)])):all;
+    geometry.setIndex(new THREE.BufferAttribute(index,1));shown+=index.length/3;
     geometry.computeBoundingSphere();
     const m=new THREE.Mesh(geometry,material);
     m.name='Lumen / '+g.name;
@@ -57,6 +62,6 @@ export function installAG07LumenDistrict(payload,{scene,track}){
     root.add(m);
   }
   scene.add(root);
-  return Object.freeze({districts:root.children.length,triangles:meta.triangles,draws:root.children.length,
+  return Object.freeze({districts:root.children.length,triangles:shown,draws:root.children.length,
     bytes:bin.byteLength,extraFramePasses:0,model:'night-line-v1'});
 }
