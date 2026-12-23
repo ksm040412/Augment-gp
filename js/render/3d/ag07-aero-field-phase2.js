@@ -2,6 +2,7 @@
 // vertex-coloured, static decoration. No lights, shadows, collision or timers.
 import * as THREE from '../../../vendor/three/three.module.js';
 import {poseAt} from '../../sim/track.js';
+import {installAeroModels} from './ag07-aero-field-models.js';
 
 const Y=-.62;
 const P={white:0xe3e8e3,cream:0xd0d3c5,grey:0x96a5aa,steel:0x647b83,roof:0x89969b,dark:0x293e47,glass:0x365e70,window:0x7ca6b4,
@@ -10,6 +11,7 @@ const frame=(x,z,a)=>{const c=Math.cos(a),s=Math.sin(a);return(u,h,v)=>[x+s*u+c*
 const world=(x,h,z)=>[x,Y+h,z];
 function painter(){
   const pos=[],col=[],cache=new Map(),features=[];
+  const raw={pos,col};
   const tri=(a,b,c,t)=>{if(!cache.has(t))cache.set(t,new THREE.Color(t));const {r,g,b:blue}=cache.get(t);pos.push(...a,...b,...c);for(let i=0;i<3;i++)col.push(r,g,blue);};
   const quad=(a,b,c,d,t)=>{tri(a,b,c,t);tri(a,c,d,t);};
   const box=(f,u,h,v,w,H,L,t)=>{const pts=[];for(const y of [h,h+H])for(const [a,b] of [[-1,-1],[-1,1],[1,1],[1,-1]])pts.push(f(u+a*w/2,y,v+b*L/2));for(let i=0;i<4;i++){const j=(i+1)%4;quad(pts[i],pts[j],pts[j+4],pts[i+4],t);}quad(pts[4],pts[5],pts[6],pts[7],t);quad(pts[3],pts[2],pts[1],pts[0],t);};
@@ -17,9 +19,9 @@ function painter(){
   const tube=(f,u,h,v,r,H,t,n=10)=>{const at=(i,y)=>f(u+r*Math.cos(i*2*Math.PI/n),y,v+r*Math.sin(i*2*Math.PI/n));for(let i=0;i<n;i++){quad(at(i,h),at(i+1,h),at(i+1,h+H),at(i,h+H),t);tri(f(u,h+H,v),at(i,h+H),at(i+1,h+H),t);}};
   const mark=(kind,s,fn)=>{const first=pos.length/3;fn();features.push({kind,s,first,count:pos.length/3-first});};
   const build=(name,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.name='ag07-aero2-'+name;m.matrixAutoUpdate=false;m.userData.features=features;return m;};
-  return{tri,quad,box,floor,tube,mark,build};
+  return{tri,quad,box,floor,tube,mark,build,raw};
 }
-function station(track,s,lat,turn=0){const p=poseAt(track,s);return frame(p.x-Math.sin(p.heading)*lat,p.y+Math.cos(p.heading)*lat,p.heading+turn);}
+export function station(track,s,lat,turn=0){const p=poseAt(track,s);return frame(p.x-Math.sin(p.heading)*lat,p.y+Math.cos(p.heading)*lat,p.heading+turn);}
 function aircraft(g,f,scale=1,accent=P.mint){
   const q=(u,h,v)=>f(u*scale,h*scale,v*scale),b=(...a)=>g.box(q,...a);
   const profile=[[-18,.15,2.6,.3],[-14,1.25,3.1,1.2],[-8,2,3.5,1.75],[4,2,3.5,1.75],[13,1.65,3.3,1.45],[18,.25,3,.3]];
@@ -47,17 +49,18 @@ function aircraft(g,f,scale=1,accent=P.mint){
   g.tri(q(.035,5,-13),q(.035,8.8,-16.3),q(.035,5,-18),P.white);
   b(0,.1,13,.66,1.5,1.0,P.black);
 }
-function hangar(g,f,w=36,l=26,h=13,open=false){
+// trim: the far version of a Blender hangar wears its colours, so the switch does not flash.
+function hangar(g,f,w=36,l=26,h=13,open=false,trim=null){
   const b=(...a)=>g.box(f,...a);
   g.floor(f,0,0,w+9,l+12,.07,P.concrete);
   b(-w/2+.45,0,0,.9,h,l,P.steel);b(w/2-.45,0,0,.9,h,l,P.steel);b(0,0,-l/2+.45,w,h,.9,P.dark);
-  b(0,h-2,l/2,w,2,.7,P.white);
+  b(0,h-2,l/2,w,2,.7,trim??P.white);
   // Arched, faceted shell; deep door/shadow and separate sliding leaves.
   const arc=i=>[-w/2*Math.cos(i*Math.PI/8),h+Math.sin(i*Math.PI/8)*5];
   for(let i=0;i<8;i++){const [a,y]=arc(i),[d,z]=arc(i+1);g.quad(f(a,y,-l/2-.7),f(d,z,-l/2-.7),f(d,z,l/2+.7),f(a,y,l/2+.7),i%2?P.roof:P.grey);}
-  for(const v of [-l/2,l/2])for(let i=0;i<8;i++){const [a,y]=arc(i),[d,z]=arc(i+1);g.quad(f(a,h,v),f(d,h,v),f(d,z,v),f(a,y,v),P.steel);}
-  if(open){b(-w*.39,0,l/2,w*.22,h-2,1.0,P.roof);b(w*.39,0,l/2,w*.22,h-2,1.0,P.roof);aircraft(g,(u,y,v)=>f(u,y,v-1),.64,P.orange);}
-  else b(0,0,l/2,w-.8,h-2,.7,P.dark);
+  for(const v of [-l/2,l/2])for(let i=0;i<8;i++){const [a,y]=arc(i),[d,z]=arc(i+1);g.quad(f(a,h,v),f(d,h,v),f(d,z,v),f(a,y,v),trim!==null&&v>0?P.white:P.steel);}
+  if(open){const leaf=trim===null?P.roof:P.white;b(-w*.39,0,l/2,w*.22,h-2,1.0,leaf);b(w*.39,0,l/2,w*.22,h-2,1.0,leaf);aircraft(g,(u,y,v)=>f(u,y,v-1),.64,P.orange);}
+  else b(0,0,l/2,w-.8,h-2,.7,trim===null?P.dark:P.grey);
   for(let i=0;i<7;i++){const u=-w*.43+i*w*.14;b(u,h-.83,l/2+.44,w*.10,.65,.1,P.glass);}
   for(const side of [-1,1])for(let i=0;i<6;i++){b(side*(w/2+.06),0,-l*.42+i*l*.17,.14,h,.35,P.grey);}
 }
@@ -126,20 +129,22 @@ export const AIRSIDE_STATIONS = [
 ];
 export const AIRSIDE_FENCES=[[130,-21,40],[218,-22,55],[342,-23,34],[470,-24,34],[610,-25,28],[742,-24,32],[850,-24,35],
  [1045,-24,32],[1145,-23,50],[1305,-24,28],[1460,-24,34],[1580,-23,32],[1750,-23,44],[1855,-23,38],[1990,-26,30],[2118,-24,31],[2280,-24,26],[2470,-23,36],[2550,-22,32]];
-export function installAeroFieldPhase2({scene,track}){
-  const root=new THREE.Group();root.name='ag07-aero-field-phase2';
-  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});material.name='Airside enamel';
-  const painters=Array.from({length:8},()=>painter()),at=s=>painters[Math.min(7,Math.floor(s/track.length*8))];
+export const AIRSIDE_TRUCKS=[[1095,-27],[1245,-27],[1360,-29],[1500,-29],[1770,-27],[2075,-27],[2260,-28],[2545,-29]];
+// skip(kind) leaves out the pieces a Blender model replaces; without it this
+// is the complete original dressing (also the fallback and the far version).
+function dress(track,skip=()=>false,parts=8,trim=false){
+  const painters=Array.from({length:parts},()=>painter()),at=s=>painters[Math.min(parts-1,Math.floor(s/track.length*parts))];
   runway(at(215),station(track,245,-39),315,31);
   runway(at(620),station(track,625,-60),188,31);
   // Keep unique structures and scales rather than repeating the same prefab.
   for(const [kind,s,lat] of AIRSIDE_STATIONS){
+    if(skip(kind))continue;
     const g=at(s),f=station(track,s,lat);
     g.mark(kind,s,()=>{
     if(kind==='airliner'){g.floor(f,0,0,51,50,.07,P.concrete);aircraft(g,station(track,s,lat,s===345?-.3:s===1285?.42:s===1560?-.42:.15),s===345?1.23:1.0,s===1285?P.orange:s===1560?P.blue:P.mint);}
     else if(kind==='terminal')terminal(g,station(track,s,lat,Math.PI),s===930?32:39,22,13);
-    else if(kind==='hangar')hangar(g,station(track,s,lat,Math.PI*.86),s===1805?39:34,29,13,s===1805);
-    else if(kind==='workshop')hangar(g,station(track,s,lat,Math.PI),26,20,10,false);
+    else if(kind==='hangar')hangar(g,station(track,s,lat,Math.PI*.86),s===1805?39:34,29,13,s===1805,trim?(s===1805?P.mint:P.orange):null);
+    else if(kind==='workshop')hangar(g,station(track,s,lat,Math.PI),26,20,10,false,trim?P.blue:null);
     else if(kind==='tanks')tanks(g,f);
     else if(kind==='tower')controlTower(g,f);
     else if(kind==='radar'||kind==='radio')radar(g,f,kind==='radio'?12:18);
@@ -147,11 +152,17 @@ export function installAeroFieldPhase2({scene,track}){
     });
   }
   for(const [s,lat,L] of AIRSIDE_FENCES)fence(at(s),station(track,s,lat),L,s%3!==0);
-  for(const [s,lat] of [[1095,-27],[1245,-27],[1360,-29],[1500,-29],[1770,-27],[2075,-27],[2260,-28],[2545,-29]]){
-    truck(at(s),station(track,s,lat,Math.PI*.32),s%2);
+  for(const [s,lat] of AIRSIDE_TRUCKS){
+    if(!skip('truck'))truck(at(s),station(track,s,lat,Math.PI*.32),s%2);
     container(at(s),station(track,s+10,lat-3),s%3?P.orange:P.blue);
   }
-  for(let i=0;i<painters.length;i++)root.add(painters[i].build('district-'+i,material));
+  return painters;
+}
+export function installAeroFieldPhase2({scene,track,models=null}){
+  const root=new THREE.Group();root.name='ag07-aero-field-phase2';
+  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});material.name='Airside enamel';
+  if(models)installAeroModels({root,material,track,models,dress});
+  else dress(track).forEach((p,i)=>root.add(p.build('district-'+i,material)));
   scene.add(root);let disposed=false;
-  return {root,dispose(){if(disposed)return;disposed=true;root.removeFromParent();for(const m of root.children)m.geometry.dispose();material.dispose();}};
+  return {root,dispose(){if(disposed)return;disposed=true;root.removeFromParent();root.traverse(m=>m.geometry?.dispose());material.dispose();}};
 }
