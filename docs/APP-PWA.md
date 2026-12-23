@@ -76,11 +76,11 @@ npm test
 AGP_CHROMIUM=<크로미엄 경로> node tests/app-update.check.mjs
 AGP_CHROMIUM=<크로미엄 경로> node tests/app-activation.check.mjs
 AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
-AGP_ONLY=old|prev|mid|current|auto|break|kill|multi AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
+AGP_ONLY=old|prev|mid|recent|current|auto|break|kill|multi AGP_CHROMIUM=<크로미엄 경로> node tests/app-auto-update.check.mjs
 AGP_PATCH_SHOTS=/tmp/agp-patch-shots AGP_CHROMIUM=<크로미엄 경로> node tests/patch-notes-design.check.mjs
 AGP_ONLY=menus|courses|academy AGP_CHROMIUM=<크로미엄 경로> node tests/app-offline.check.mjs
 ```
-`app-auto-update`는 실제 배포 커밋 `494a01c`(v0.2.73, `old`)와 `158b802`(v0.2.74, `prev`), `2fb9cbd`(v0.2.75, `mid`), `dabd557`(v0.2.76, `current`)을 이전 버전으로 쓰므로 전체 git 기록이 필요하다. `AGP_ONLY` 없이 실행하면 모든 부분을 검사한다. `multi`는 실제 두 앱 홈 수동 적용, 한 창에서만 자동 표시, 미확인 상태 창 종료/Escape 뒤 재출시, 확인 저장 후 중복 표시 없음, 두 창의 수동 다시 보기 독립을 검증한다. 확인 테스트는 실제 localStorage 기록과 팝업 닫힘을 모두 기다리고, 중단·재시도는 서비스 워커 및 버튼의 실제 상태 전환을 확인한다. #149 후속 kill 검사는 기존 실제 프로필 종료/재시작 경로를 보존하고, 추가로 같은 출처의 별도 실제 창에서 시작 판정 잠금을 잡아 늦은 인계를 재현한다. 실행 0.2.77·확인 0.2.75·최신 캐시 1개·오프라인 준비 완료·팝업 없음 상태를 확인하고, 잠금 보유 창을 닫으면 별도 클릭/새로고침 없이 표시되고 명시적 확인 후만 0.2.77을 저장해야 한다. 업데이트 확인 UI 검사는 이전 버전에서 관리 창을 먼저 열고 새 버전을 공개하여 실제 수동 확인 단추를 사용한다. `app-offline`의 아카데미 주행은 초가 아니라 물리 틱 한도로 기다린다. 틱이 60초 동안 멈춰 있을 때만 시간 초과로 본다. 공간 부족은 실제 디스크가 아니라 모의 저장소로 검사했다.
+`app-auto-update`는 실제 배포 커밋 `494a01c`(v0.2.73, `old`)와 `158b802`(v0.2.74, `prev`), `2fb9cbd`(v0.2.75, `mid`), `dabd557`(v0.2.76, `recent`), `11b6d85`(v0.2.77, `current`)을 이전 버전으로 쓰므로 전체 git 기록이 필요하다. `AGP_ONLY` 없이 실행하면 모든 부분을 검사한다. `multi`는 실제 두 앱 홈 수동 적용, 한 창에서만 자동 표시, 미확인 상태 창 종료/Escape 뒤 재출시, 확인 저장 후 중복 표시 없음, 두 창의 수동 다시 보기 독립을 검증한다. 확인 테스트는 실제 localStorage 기록과 팝업 닫힘을 모두 기다리고, 중단·재시도는 서비스 워커 및 버튼의 실제 상태 전환을 확인한다. #149 후속 kill 검사는 기존 실제 프로필 종료/재시작 경로를 보존하고, 추가로 같은 출처의 별도 실제 창에서 시작 판정 잠금을 잡아 늦은 인계를 재현한다. 실행 0.2.77·확인 0.2.75·최신 캐시 1개·오프라인 준비 완료·팝업 없음 상태를 확인하고, 잠금 보유 창을 닫으면 별도 클릭/새로고침 없이 표시되고 명시적 확인 후만 0.2.77을 저장해야 한다. 업데이트 확인 UI 검사는 이전 버전에서 관리 창을 먼저 열고 새 버전을 공개하여 실제 수동 확인 단추를 사용한다. `app-offline`의 아카데미 주행은 초가 아니라 물리 틱 한도로 기다린다. 틱이 60초 동안 멈춰 있을 때만 시간 초과로 본다. 공간 부족은 실제 디스크가 아니라 모의 저장소로 검사했다.
 
 ## 미검증
 실제 iPhone·iPad·Android 설치와 비행기 모드, Safari/WebKit, 실제 저장 공간 부족, iOS의 장기 미사용 시 저장본 정리, 실제 GitHub Pages 배포본에서의 업데이트, iOS에서 앱을 껐다 켰을 때의 전환 시점과 창 구분, 실기기 FPS.
