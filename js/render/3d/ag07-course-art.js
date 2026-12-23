@@ -83,7 +83,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
-      ...(details?{[{'aero-field':'airfield','copper-works':'works'}[course.id]??'ridge']:details.stats()}:{}),
+      ...(details?{[{'aero-field':'airfield','copper-works':'works','red-quarry':'quarry'}[course.id]??'ridge']:details.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
@@ -125,6 +125,14 @@ export async function loadAG07CourseArt(id){
       if(models){look={...course,palette:works.COPPER_LOOK};mountDetails=context=>works.installCopperWorks({...context,models});}
     }
     catch(error){console.warn('AG07 factory details unavailable; keeping the original buildings.',error);}
+  }
+  if(source&&id==='red-quarry'){
+    try{
+      const quarry=await import('./ag07-red-quarry.js');
+      const models=await quarry.loadQuarryModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:quarry.QUARRY_LOOK};mountDetails=context=>quarry.installRedQuarry({...context,models});}
+    }
+    catch(error){console.warn('AG07 quarry details unavailable; keeping the original hills.',error);}
   }
   return {
     id,title:course.en,course,ready:!!source,
