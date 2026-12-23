@@ -43,7 +43,7 @@ function recolorCurbs(markings,color){
   }
   attr.needsUpdate=true;
 }
-export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea},mountAirfield=null){
+export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,meshes,ambient,sun,sea},mountDetails=null){
   if(course?.id==='harbor-ring'||!course?.palette)throw new TypeError('AG07 alternative scenery must not replace Harbor');
   const night=course.id==='lumen-city',p=course.palette;
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
@@ -62,7 +62,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   meshes.wall.material.color.set(p.wall);
   const surfaces=installRaceSurfaces({renderer,scene,track,meshes,sea},course,scenery);
   const facilities=scenery?installTracksideKit({scene,track},course):null;
-  const airfield=mountAirfield?.({scene,track,renderer,scenery})??null;
+  const details=mountDetails?.({scene,track,renderer,scenery})??null;
   recolorCurbs(meshes.markings,p.curbRed);
   let triangles=0,draws=0;
   if(scenery){
@@ -78,12 +78,12 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   const textureBudget=8192+surfaces.stats.textureBaseBytes+(facilities?(512*256+64*64)*4:0);
   let disposed=false;
   return {
-    disposeCourseArt(){if(disposed)return;disposed=true;airfield?.dispose();surfaces.dispose();facilities?.dispose();
+    disposeCourseArt(){if(disposed)return;disposed=true;details?.dispose();surfaces.dispose();facilities?.dispose();
       if(scene.background===backdrop)scene.background=previousBackground;backdrop.dispose();},
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
-      ...(airfield?{airfield:airfield.stats()}:{}),
+      ...(details?{[course.id==='aero-field'?'airfield':'ridge']:details.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
@@ -100,17 +100,25 @@ export async function loadAG07CourseArt(id){
   }
   // Optional local code is fetched only for an existing Aero art substrate;
   // a failed add-on can never remove the canonical route or common scenery.
-  let mountAirfield=null;
+  let mountDetails=null;
   if(source&&id==='aero-field'){
     try{
       const airfield=await import('./ag07-aero-field-scenery.js');
       const models=await airfield.loadAeroModels(); // null: the simple models stay
-      mountAirfield=context=>airfield.installAeroFieldScenery({...context,models});
+      mountDetails=context=>airfield.installAeroFieldScenery({...context,models});
     }
     catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
   }
+  if(source&&id==='ridge-park'){
+    try{
+      const ridge=await import('./ag07-ridge-park.js');
+      const models=await ridge.loadRidgeModels(); // null: the previous scenery stays
+      if(models)mountDetails=context=>ridge.installRidgePark({...context,models});
+    }
+    catch(error){console.warn('AG07 mountain details unavailable; keeping the original hills.',error);}
+  }
   return {
     id,title:course.en,course,ready:!!source,
-    landscape(context){return installAG07CourseLandscape(course,source,context,mountAirfield);},
+    landscape(context){return installAG07CourseLandscape(course,source,context,mountDetails);},
   };
 }
