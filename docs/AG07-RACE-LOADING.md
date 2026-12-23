@@ -12,7 +12,7 @@
 
 ## 증거
 [5개 요구 해상도+세로](evidence/race-loading/layouts.jpg) · [메뉴 전환](evidence/race-loading/menu-transition.jpg) · [모듈 실패](evidence/race-loading/module-failure.jpg) · [CSS 실패](evidence/race-loading/style-failure.jpg) · [코스 실패](evidence/race-loading/course-failure.jpg) · [무응답](evidence/race-loading/timeout.jpg).
-[배치 원자료](evidence/race-loading/layout.json) · [느린 네트워크 프레임 원자료](evidence/race-loading/slow-timeline.json).
+[배치 원자료](evidence/race-loading/layout.json) · [느린 네트워크 프레임 원자료](evidence/race-loading/slow-timeline.json) · [실제 시간표기 연속 캡처](evidence/race-loading/slow-sequence.jpg).
 
 초기 실제 Chromium 145 SwiftShader 검사: 667×320, 844×390, 932×430, 1194×834, 1536×864, 회전 390×844. 59px 좌우·21px 하단 **합성 CSS env 대체** (실기기 노치가 아님), 요소 잘림/겹침/스크롤 초과 0, 복귀 버튼 44px 이상. 8초 안내 및 복귀 통과. 실제 터치 메뉴에서 네이티브 이동 전에 로딩 0/5 표시, 그림/지도·길이 표시. 3초 CSS 지연·모듈 응답 8.5초 이상 보류, 실제 680 rAF에서 옛 HUD/버튼 노출 0. 100ms 간격 스크린샷 시도 25회(실제 간격 최소 143ms/중앙값 404ms/최대 10,086ms, 소프트웨어 브라우저 정체 포함; 정확한 10fps 연속 녹화 아님). 첫 실제 증강 선택 lap1, 물리 tick0, 가속 입력0. 자유주행 첫 화면 tick0, 기다림 유지. 모듈/CSS/코스 실패 오류·재시도 및 45초 무응답/늦은 응답/복귀 통과. 최종 실제 에어로 그림 및 GLB 동시 차단에서도 자유주행 원래 코스·대체 화면·tick0 통과.
 
@@ -43,5 +43,5 @@ node tests/academy-ui.check.mjs
 
 - 오프라인 패키지 374개, 24,812,049B (기준 24,749,313B 대비 +62,736B), rev `bd54951319bfd3cf` (버전 문자열은 0.2.77 유지).
 
-- 아카데미 원본 메뉴 검사: 첫 해상도 단계별 UI 및 두 탭 수료 상태 확인 후 reload load-event 시간초과, 전체 통과로 집계하지 않음. 실제 아카데미 2강 진입/회전/탭 복귀와 아카데미 Node 검사는 통과.
+- 아카데미 원본 메뉴 검사: 첫 시도 reload load-event 시간초과. 다른 검사가 끝난 뒤 원본 명령 단독 재실행 **5/5 PASS** (667×320, 844×390, 1194×834, 1280×720, 1366×768), 수업 8개 동선·교육 HUD fixture·졸업 이동·저장과 다중 창 유지. 실제 아카데미 2강 진입/회전/탭 복귀 및 아카데미 Node 통과. 전체 교육 실제 완주 브라우저 매트릭스 미실행.
 - 최종 재검사 중 일부 화면 캡처는 소프트웨어 브라우저 정체로 screenshot 제한시간에 걸리거나 중지되었다. 앞서 성공한 6해상도·680 실제 rAF 결과를 사용했으며 실기기 100ms 캡처 및 성능을 주장하지 않는다.
