@@ -9,7 +9,7 @@ import {openSite,deployedVersion,browserArgs} from '../../tests/helpers/app-site
 import {ROOT} from '../app-files.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const [mode,out,...rest]=process.argv.slice(2),opt=n=>{const i=rest.indexOf('--'+n);return i<0?null:rest[i+1]??'';},has=n=>rest.includes('--'+n);
-export const PHOTOS=['t0010','t0070','t0150','t0250','t0330','t0400','t0480','t0560','t0660','t0780','t0880','t0960','t1080','t1200','t1300','t1440','t1560','t1700','t1860','t2000','t2150','t2300','t2420','t2560','t2660','t2800','t2940','t3080','t3240','t3400','t3520','c0040','c0420','c0600','c1150','c1780','c2240','c2620','c3100'];
+export const PHOTOS=['t0010','t0060','t0150','t0330','t0450','t0600','t0750','t0880','t1000','t1150','t1300','t1450','t1600','t1750','t1900','t2050','t2200','t2350','t2500','t2650','t2800','t2950','t3100','t3250','t3400','t3540','c0100','c0560','c1200','c1800','c2400','c3000'];
 const api=`
   window.__fx={freeze:false,async at(s,kind,near,draw,noTrim){
     this.freeze=true;const {poseAt}=await import('../sim/track.js'),p=poseAt(track,s);this.own={x:p.x,y:p.y,heading:p.heading};
