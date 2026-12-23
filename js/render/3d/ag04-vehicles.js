@@ -6,7 +6,7 @@ import { GHOST_LOOK } from './car-livery.js';
 const DIR = new URL('../../../art/ag04/', import.meta.url);
 const PAINT = new Set(['main','secondary','wing','ink','dark','light']);
 const RUBBER = new Set(['rubber','tireBand','tireText']);
-const CARBON = new Set(['carbon','halo']);
+const CARBON = new Set(['carbon','halo','weave']);
 const MIRROR_ROLE = new Set(['mirror-left','mirror-right']);
 const PROFILES = [
   ['front','rear'],['frontNear','rearNear'],['frontFar','rearFar'],
@@ -87,7 +87,7 @@ function appendGeometry(assets,list){
   for(const p of list){
     const a=p.data,start=v,opt=MIRROR_ROLE.has(p.role),w=p.bounds[1][2]-p.bounds[0][2]||1,
       h=p.bounds[1][1]-p.bounds[0][1]||1,{rough,metal}=paint(assets,p.role,0),
-      meterRepeat=CARBON.has(p.role)?(hd?34:16):RUBBER.has(p.role)?4:1;
+      meterRepeat=CARBON.has(p.role)?(hd&&p.role!=='weave'?34:16):RUBBER.has(p.role)?4:1;
     for(let i=0;i<p.vertices;i++,v++){
       const j=i*6,x=a[j],y=a[j+1],z=a[j+2],nx=a[j+3],ny=a[j+4],nz=a[j+5];
       pos.set([x,y,z],v*3);norm.set([nx,ny,nz],v*3);if(hd)rm.set([rough,metal,p.ao[i]],v*3);else rm.set([rough,metal],v*2);

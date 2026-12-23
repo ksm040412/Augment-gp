@@ -51,7 +51,7 @@ export const WHEEL_LOOK = Object.freeze({
 
 // 블렌더 레이싱카(art/ag07/race-car.glb) 부품별 바탕색·거칠기·금속도 (제안). 팀 색 여섯 칸은 car-model.json 을 그대로 쓴다.
 export const RACE_CAR_FINISH = Object.freeze({
-  carbon: ['#262D34', .40, .12], halo: ['#1B2025', .38, .12], satin: ['#1B2025', .38, .12],
+  carbon: ['#262D34', .40, .12], halo: ['#1B2025', .38, .12], satin: ['#1B2025', .38, .12], weave: ['#2C343C', .40, .12],
   rubber: ['#17191C', .86, 0], pad: ['#23272C', .96, 0], gap: ['#0A0D10', .9, 0], open: ['#06090C', .85, 0],
   metal: ['#8B9499', .30, .86], metalDark: ['#2B2F36', .34, .72], titan: ['#7D8489', .40, .85],
   hot: ['#8D7F74', .34, .90], spoke: ['#565E66', .36, .80], nut: ['#C7362F', .34, .55],

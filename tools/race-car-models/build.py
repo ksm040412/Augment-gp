@@ -13,6 +13,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -178,7 +179,7 @@ def relay(kits):
                 if face @ m < 0:
                     face = -face
                 h, under = height(p.mean(0))
-                if zone(p.mean(0)) == 'pod' and face @ under < -.8 and role == 'ink':
+                if zone(p.mean(0)) in ('pod', 'nose') and face @ under < -.8 and role == 'ink':
                     face = -face                            # one flank's squares were authored inside out
                 if face @ under < .55:                      # thickness sides of the old raised plates
                     continue
@@ -234,6 +235,35 @@ def relay(kits):
     return out
 
 
+def follow(decals, body):
+    """Give graphics the shading normals of the panel under them, so a stripe
+    never shows facets or bright chips of its own under the clear coat."""
+    vs, fs, ns, base = [], [], [], 0
+    for o in body:
+        m = o.data
+        vs += [v.co.copy() for v in m.vertices]
+        for p in m.polygons:
+            for j in range(1, len(p.vertices) - 1):
+                ids = (0, j, j + 1)
+                fs.append(tuple(p.vertices[i] + base for i in ids))
+                ns.append([m.corner_normals[p.loop_indices[i]].vector.copy() for i in ids])
+        base += len(m.vertices)
+    tree = BVHTree.FromPolygons(vs, fs)
+    for o in decals:
+        m, out = o.data, []
+        for p in m.polygons:
+            for li, vi in zip(p.loop_indices, p.vertices):
+                own, n = m.corner_normals[li].vector.copy(), None
+                q = m.vertices[vi].co.lerp(p.center, .02)
+                hit = tree.ray_cast(q + p.normal * .004, -p.normal, .03)
+                if hit[2] is not None and hit[1].dot(p.normal) > .8:
+                    a, b, c = (vs[i] for i in fs[hit[2]])
+                    w = barycentric_transform(hit[0], a, b, c, *ns[hit[2]]).normalized()
+                    n = w if w.dot(p.normal) > .6 else None
+                out.append(n or own)
+        m.normals_split_custom_set(out)
+
+
 def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else OUT)
     sc = stage()
@@ -247,6 +277,7 @@ def main():
         groups[s] = kit_objects(s, kits[i])
     for g, roles in relay(kits).items():
         groups[g] = [make(f'{g}|{r}', p, 45) for r, p in sorted(roles.items())]
+        follow(groups[g], groups['bodyFar' if 'Far' in g else 'body' if g == 'team0' else 'bodyNear'])
     # Wheels shade themselves only; then they stand still as the body's occluders.
     for s in ('', 'Near', 'Far'):
         for a in ('front', 'rear'):

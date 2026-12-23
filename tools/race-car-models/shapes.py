@@ -111,8 +111,8 @@ def body(level):
     floor(k)
     front_wing(k)
     rear_wing(k)
-    suspension(k)
     tail(k)
+    suspension(k)
     if level < 2:
         vanes(k)
         details(k)
@@ -159,9 +159,9 @@ def shell(k):
     back = nose_ring(.476, q(13, 9, 6))
     k.loft('open', [np.vstack([r, (r * [1, 1, -1])[::-1][1:-1]]) for r in (back * [1, .985, .985] + [0, .006, 0], back * [1, .5, .5] + [.02, .21, 0])], caps=(False, True), ref=(3, .4, 0))
     # Side pods with undercut flanks.
-    xs = [.765, .74, .68, .60, .50, .38, .25, .10, -.05, -.20, -.36, -.52, -.68, -.84, -1.0, -1.16, -1.33, -1.5]
+    xs = [.765, .74, .68, .60, .50, .36, .20, .04, -.12, -.28, -.46, -.64, -.82, -1.0, -1.25, -1.5]
     xs = q(xs, [.765, .72, .60, .42, .2, -.05, -.3, -.6, -.9, -1.2, -1.5], [.765, .5, .1, -.4, -.9, -1.5])
-    n = q(26, 16, 10)
+    n = q(24, 16, 10)
     pod = resample(POD, xs, n, True)
     k.loft('main', pod, caps=(False, True), mirror=True, name='pod')
     lip = pod[0]
@@ -196,7 +196,7 @@ def cockpit(k):
     # Rolled carbon rim follows the opening all the way round the front.
     side = [(x, *resample(SURROUND, [x], 2, False)[0][-1][1:]) for x in (-.55, -.40, -.20, 0, .20, .34)]
     half = [(p[0], p[1] + .001, p[2] - .006) for p in side] + [(.43, .655, .215), (.492, .646, .150), (.520, .641, 0)]
-    path = smooth(half + [(x, y, -z) for x, y, z in half[-2::-1]], q(58, 26, 12))
+    path = smooth(half + [(x, y, -z) for x, y, z in half[-2::-1]], q(37, 26, 12))
     k.tube('satin', path, .0115, .0100, q(6, 5, 4), name='rim')
     if k.level < 2:
         lower = path * [.985, 0, .90] + [-.006, .418, 0]
@@ -226,12 +226,12 @@ def cockpit(k):
 def halo(k):
     q = k.q
     half = HALO
-    path = smooth(half + [(x, y, -z) for x, y, z in half[-2::-1]], q(49, 31, 15))
+    path = smooth(half + [(x, y, -z) for x, y, z in half[-2::-1]], q(41, 31, 15))
     n = q(12, 8, 5)
     a = np.linspace(0, 2 * math.pi, n, endpoint=False)
     # Softly flattened top, thinner than the old round pipe in both directions.
     sec = np.stack([np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .86, np.sin(a) * np.where(np.sin(a) > 0, .94, 1)], 1)
-    k.tube('satin', path, .0335, .0335, n, section=sec, name='halo')
+    k.tube('weave', path, .0335, .0335, n, section=sec, name='halo')
     # Central post: a slim streamlined blade (its own runtime layer: 25% in cockpit).
     m = q(8, 6, 4)
     s = airfoil(m, .46, 0)
@@ -242,14 +242,14 @@ def halo(k):
     if k.level == 2:
         return
     # Rear mounts and their fasteners.
-    k.loft('satin', [np.array([(x + dx * r, y, z + dz * r * .8) for dx, dz in zip(np.cos(a), np.sin(a))]) for x, y, z, r in ((-.590, .640, .372, .062), (-.578, .668, .378, .050), (-.566, .690, .384, .038))], mirror=True, name='halomount')
+    k.loft('weave', [np.array([(x + dx * r, y, z + dz * r * .8) for dx, dz in zip(np.cos(a), np.sin(a))]) for x, y, z, r in ((-.590, .640, .372, .062), (-.578, .668, .378, .050), (-.566, .690, .384, .038))], mirror=True, name='halomount')
     if k.level == 0:
         for dx, dz in ((-.036, .020), (-.036, -.022), (.030, .026)):
             k.disc('titan', (-.586 + dx, .660, .374 + dz), (-.1, 1, .25), .0062, .006, 6, mirror=True)
         t = np.gradient(path, axis=0)
         t /= np.linalg.norm(t, axis=1)[:, None]
         # Moulding joints: slim metal clamps flush with the skin.
-        for i in (9, 39):
+        for i in (8, 32):
             p = path[i]
             k.tube('gap', [p - t[i] * .002, p + t[i] * .002], .0340, .0340, 12, section=sec, caps=(False, False))
         k.disc('titan', (.838, .628, .017), (.75, .35, .5), .0058, .003, 6, mirror=True)
@@ -271,9 +271,19 @@ def mirrors(k):
     k.loft('carbon', [ring(.4505, .032, .096), ring(.4485, .0345, .0995), ring(.452, .040, .1055), ring(.468, .0425, .1085)], caps=(False, False), ref=(.46, .839, .715), mirror=True, name='bezel')
     k.loft('main', [ring(.468, .0425, .1085), ring(.500, .044, .110), ring(.540, .0385, .103), ring(.575, .0265, .084), ring(.596, .0110, .052)][::q(1, 1, 2)], caps=(False, True), mirror=True, name='mirror')
     # Two slim stays inside the old single bracket's shadow.
-    k.blade('satin', (.300, .630, .372), (.505, .815, .655), .036, .011, mirror=True, chord2=.032)
+    # Stays are rooted in the bodywork below them, never left hanging above it.
+    from mathutils import Vector
+    tree = k.skin('surround', 'pod')
+
+    def foot(low, high):
+        low, high = Vector(low), Vector(high)
+        d = (low - high).normalized()
+        hit = tree.ray_cast(high.lerp(low, .4), d, .5)[0]
+        assert hit is not None
+        return tuple(hit + d * .022)
+    k.blade('satin', foot((.300, .630, .372), (.505, .815, .655)), (.505, .815, .655), .036, .011, mirror=True, chord2=.032)
     if k.level < 2:
-        k.blade('satin', (.385, .600, .385), (.548, .812, .660), .020, .008, mirror=True)
+        k.blade('satin', foot((.385, .600, .385), (.548, .812, .660)), (.548, .812, .660), .020, .008, mirror=True)
     if k.level == 0:
         k.disc('titan', (.303, .645, .380), (0, 1, .35), .006, .004, 6, mirror=True)
         k.disc('titan', (.262, .647, .386), (0, 1, .35), .006, .004, 6, mirror=True)
@@ -383,26 +393,49 @@ def rear_wing(k):
 def suspension(k):
     q = k.q
     f, r = .655, .600
-    # Forward: upper/lower wishbones, push rod, steering arm. Ends sit inside
-    # the drum so the ±20° steered wheel never cuts through a static member.
-    k.blade('main', (1.235, .438, .222), (1.545, .462, f), .062, .015, mirror=True)
-    k.blade('main', (1.690, .372, .140), (1.560, .462, f), .056, .014, mirror=True)
-    k.blade('carbon', (1.060, .268, .260), (1.545, .222, f), .064, .015, mirror=True)
-    k.blade('carbon', (1.780, .190, .118), (1.565, .222, f), .058, .014, mirror=True)
-    k.blade('carbon', (1.330, .420, .185), (1.540, .238, .628), .040, .016, mirror=True)
-    # Aft.
-    k.blade('carbon', (-.960, .455, .345), (-1.545, .455, r), .062, .016, mirror=True)
-    k.blade('carbon', (-1.860, .430, .240), (-1.565, .455, r), .058, .016, mirror=True)
-    k.blade('metal', (-1.030, .300, .345), (-1.545, .250, r), .060, .016, mirror=True)
-    k.blade('metal', (-1.900, .235, .240), (-1.565, .250, r), .056, .016, mirror=True)
+    tree = k.skin('nose', 'surround', 'cover', 'pod', 'gearbox')
+
+    def arm(role, inner, outer, chord, thick, collar=True):
+        """Strut whose inner end is found on the finished bodywork: it runs
+        25 mm into the skin, through a moulded fairing at the joint."""
+        from mathutils import Vector
+        o = np.asarray(outer, float)
+        for aim in (np.asarray(inner, float), np.array([inner[0], inner[1], 0]), np.array([inner[0], max(inner[1], .27), 0])):
+            d = (aim - o) / np.linalg.norm(aim - o)
+            hit = tree.ray_cast(Vector(o), Vector(d), 1.0)[0]
+            if hit is not None:
+                break
+        assert hit is not None, ('suspension arm misses the body', inner)
+        p = np.array(hit)
+        # The more slanted the skin, the deeper the root, so no end cap shows.
+        cos = max(.3, abs(tree.ray_cast(Vector(o), Vector(d), 1.0)[1].dot(Vector(d))))
+        root = .014 + .022 * math.sqrt(1 - cos * cos) / cos + chord * .25
+        k.blade(role, p + d * root, o, chord, thick, mirror=True)
+        if collar and k.level == 0:
+            k.blade('satin', p + d * root, p - d * .014, chord * 1.32, thick * 2.2, n=4, mirror=True, chord2=chord * 1.10)
+
+    # Forward: upper/lower wishbones, push rod, steering arm. Outer ends sit in
+    # the upright next to the steering axis, so ±20° never opens a gap.
+    arm('main', (1.235, .392, .150), (1.545, .462, f), .062, .015)
+    arm('main', (1.690, .312, .080), (1.560, .462, f), .056, .014)
+    arm('carbon', (1.060, .268, .260), (1.545, .222, f), .064, .015)
+    arm('carbon', (1.780, .190, .118), (1.565, .222, f), .058, .014)
+    arm('carbon', (1.350, .352, .120), (1.540, .238, .628), .040, .016)
+    # Aft: every member runs into the gearbox casing or the engine cover.
+    arm('carbon', (-1.080, .440, .150), (-1.545, .455, r), .062, .016)
+    arm('carbon', (-1.860, .430, .100), (-1.565, .455, r), .058, .016)
+    arm('metal', (-1.590, .275, .080), (-1.560, .250, r), .056, .016)
+    arm('metal', (-1.900, .260, .080), (-1.565, .250, r), .056, .016)
     if k.level < 2:
-        k.blade('metal', (1.700, .338, .140), (1.640, .352, f), .036, .012, mirror=True)
-        k.blade('carbon', (-1.760, .300, .250), (-1.660, .332, r), .036, .012, mirror=True)
+        arm('metal', (1.735, .268, .080), (1.640, .352, f), .036, .012)
+        arm('carbon', (-1.760, .300, .080), (-1.660, .332, r), .036, .012)
+        # Uprights carry the ball joints inside each drum.
+        k.blade('metalDark', (1.553, .200, f + .004), (1.553, .484, f + .004), .070, .030, n=4, mirror=True)
+        k.blade('metalDark', (-1.555, .228, r + .004), (-1.555, .478, r + .004), .080, .032, n=4, mirror=True)
         n = q(9, 7)
         a = np.linspace(0, 2 * math.pi, n, endpoint=False)
-        tubey = lambda x, y, z, rad: [(-1.55 + x if z < 0 else 0, 0, 0)]
-        # Driveshafts with gaiters.
-        prof = [(.30, .030), (.33, .046), (.365, .030), (.40, .020), (.535, .020), (.565, .036), (.60, .026)]
+        # Driveshafts: output flange on the casing, gaiter, shaft, outer joint.
+        prof = [(.095, .058), (.150, .056), (.156, .040), (.185, .046), (.225, .030), (.255, .020), (.535, .020), (.565, .038), (.61, .040), (.63, .060), (.72, .060)]
         k.loft('metal', [[(-1.55 + math.cos(t) * rad, .352 + math.sin(t) * rad, z) for t in a] for z, rad in prof], mirror=True)
     # Brake duct scoops: intake mouth faces forward, body tucks towards the hub.
     for x0, y0, z0, h, w in (((1.655, .335, .600, .150, .040), (-1.435, .350, .560, .165, .036))):
@@ -418,6 +451,11 @@ def tail(k):
     n = q(18, 10, 6)
     a = np.linspace(0, 2 * math.pi, n, endpoint=False)
     c = lambda x, y, r: [(x, y + math.sin(t) * r, math.cos(t) * r) for t in a]
+    # Gearbox casing: the rear suspension and driveshafts bolt to it.
+    m = q(8, 8, 6)
+    g = np.linspace(0, 2 * math.pi, m, endpoint=False) + math.pi / m
+    pick = lambda x, y0, y1, w: [(x, (y0 + y1) / 2 + (y1 - y0) / 2 * np.sign(math.sin(t)) * abs(math.sin(t)) ** .5, w * np.sign(math.cos(t)) * abs(math.cos(t)) ** .5) for t in g]
+    k.loft('metalDark', [pick(-1.20, .20, .47, .150), pick(-1.50, .20, .48, .138), pick(-1.68, .205, .475, .122), pick(-1.95, .215, .440, .098), pick(-2.13, .225, .380, .090)][::q(1, 1, 4)], name='gearbox')
     # Exhaust: rolled hot-metal lip and a real bore.
     k.loft('hot', [c(-2.02, .455, .070), c(-2.15, .478, .068), c(-2.285, .492, .0665), c(-2.302, .494, .0700), c(-2.308, .494, .0660), c(-2.300, .494, .0590)][::q(1, 1, 5)], caps=(True, False), name='exhaust')
     k.loft('open', [c(-2.300, .494, .0590), c(-2.18, .482, .054)], caps=(False, True), ref=(-2.6, .49, 0))

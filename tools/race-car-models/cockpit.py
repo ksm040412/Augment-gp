@@ -69,8 +69,10 @@ def wheel():
         a = np.linspace(0, 2 * math.pi, n * 2, endpoint=False)
         g = rad * np.where(np.arange(n * 2) % 2, 1, .90)
         rows = [np.stack([np.full(n * 2, f), u + np.sin(a) * g * t, r + np.cos(a) * g * t], 1) for f, t in ((.0680, 1), (.0565, .96), (.0545, .86))]
-        k.loft(f'solid:{ink}', rows, caps=(False, True))
-        k.box('solid:white', (.0540, u + rad * .42, r), (.0014, rad * .72, .0026), 0)
+        # Outward is towards the driver: a full round knob with a solid face.
+        k.loft(f'solid:{ink}', rows, caps=(False, True), ref=(.2, u, r))
+        k.disc('solid:bezel', (.0545, u, r), (-1, 0, 0), rad * .60, .0008, 20, top=.96)
+        k.box('solid:white', (.0533, u + rad * .30, r), (.0012, rad * .92, .0030), 0)
         for t in np.linspace(-.75, .75, 7) * math.pi:
             k.box('solid:legend', (.0702, u + math.cos(t) * rad * 1.55, r + math.sin(t) * rad * 1.55), (.0010, .0030, .0030), 0)
     rotary(-.066, -.052, 'amber', .0165)
@@ -120,42 +122,59 @@ def capsule(a, b, ra, rb, n=14, rings=5):
     return np.array(out)
 
 
-FINGERS = [      # knuckle, middle joint, last joint, tip; radii
-    [(.026, .047, .243), (.080, .052, .236), (.098, .049, .206), (.082, .045, .181)],
-    [(.028, .024, .246), (.084, .027, .239), (.102, .025, .207), (.085, .022, .180)],
-    [(.026, .000, .245), (.081, .001, .238), (.099, .000, .206), (.083, -.002, .180)],
-    [(.020, -.024, .241), (.072, -.026, .233), (.089, -.026, .204), (.075, -.026, .181)],
-]
-RADII = [.0128, .0116, .0105, .0092]
+GRIP = (.062, .197)                   # centre line of the moulded grip: forward, sideways
+# Height on the grip, knuckle height, thickness of each finger, index first.
+FINGERS = [(.043, .046, .0118), (.0195, .0225, .0123), (-.004, -.001, .0118), (-.0265, -.0245, .0104)]
+
+
+def finger(i):
+    """Centre line wrapping the grip: knuckle on the driver's side, round the
+    outside and the front, tip back against the inner face."""
+    u, knuckle, r = FINGERS[i]
+    turn = np.radians([-62, -34, -6, 24, 54, 84, 112, 138])
+    away = np.array([.053, .047, .0415, .0385, .0365, .0345, .0325, .0305]) - (.0123 - r)
+    high = np.interp(np.arange(8), [0, 3, 7], [knuckle, u, u - .002])
+    path = np.stack([GRIP[0] + away * np.sin(turn), high, GRIP[1] + away * np.cos(turn)], 1)
+    # Joints are fuller than the bones between them; the tip tapers.
+    size = r * np.array([1.16, 1.04, 1.10, .98, 1.05, .95, .93, .80])
+    return path, size
+
+
+def limb(k, path, size, n=14, steps=18):
+    p = smooth(path, steps)
+    r = np.interp(np.linspace(0, 1, steps), np.linspace(0, 1, len(size)), size)
+    a, b = p[0] - p[1], p[-1] - p[-2]
+    p = np.vstack([p[0] + a / np.linalg.norm(a) * r[0] * .7, p, p[-1] + b / np.linalg.norm(b) * r[-1] * .7])
+    r = np.concatenate([[r[0] * .55], r, [r[-1] * .55]])
+    k.tube('hand:x', p, 1, 1, n, up=(.02, 1, .03), taper=r)
+
+
+THUMB = np.array([(-.006, -.052, .214), (.004, -.026, .200), (.017, .002, .186), (.029, .026, .177), (.036, .045, .173)])
 
 
 def glove():
     """Right hand closed round the grip; mirrored for the left."""
     k = Kit(0)
-    scale = lambda i: 1 if i < 3 else .88
-    for i, f in enumerate(FINGERS):
-        for j in range(3):
-            k.loft('hand:fingers', capsule(f[j], f[j + 1], RADII[j] * scale(i), RADII[j + 1] * scale(i)))
-        # Back of the hand: tendons fan from the wrist to every knuckle.
-        w = WRIST + [.004, .004 + (1.5 - i) * .011, -.002]
-        k.loft('hand:palm', capsule(w, f[0], .0205, .0155 * scale(i)))
-        k.loft('hand:palm', capsule(w + [.004, 0, -.016], np.add(f[0], [.004, 0, -.018]), .0185, .0125))
-    # Thumb rests along the inner face of the grip.
-    k.loft('hand:palm', capsule(WRIST + [.004, .004, -.010], (.008, -.040, .206), .0215, .0170))
-    k.loft('hand:palm', capsule((.008, -.040, .206), (.018, -.006, .188), .0165, .0132))
-    k.loft('hand:thumb', capsule((.014, -.016, .193), (.027, .018, .178), .0132, .0118))
-    k.loft('hand:thumb', capsule((.027, .018, .178), (.035, .044, .172), .0116, .0096))
-    # Gauntlet that disappears under the sleeve cuff.
+    for i in range(4):
+        path, size = finger(i)
+        limb(k, path, size)
+        # The back of the hand arches from the wrist out over each knuckle.
+        w = WRIST + [.003, .008 + (1.5 - i) * .0075, -.004]
+        mid = (w + path[0]) / 2 + [-.0065 + abs(i - 1.3) * .0022, 0, .0040 - abs(i - 1.3) * .0016]
+        limb(k, [w, mid, path[0], path[1]], [.0190, .0172, .0148, .0120], steps=12)
+    # Heel of the hand, thenar pad and thumb along the inner face of the grip.
+    limb(k, [WRIST + [.004, 0, -.006], (.006, -.066, .222), (.018, -.034, .222)], [.0205, .0190, .0130], steps=10)
+    limb(k, [WRIST + [.002, .004, -.010], *THUMB], [.0195, .0185, .0155, .0122, .0112, .0092], steps=20)
     back = np.array([-.316, -.137, .222]) - WRIST
     back /= np.linalg.norm(back)
-    k.loft('hand:palm', capsule(WRIST + [.006, .002, -.002], WRIST + back * .034, .0255, .0285, 18))
+    limb(k, [WRIST + [.006, .004, -.002], WRIST, WRIST + back * .034], [.0215, .0225, .0212], 18, 8)
     return k, back
 
 
 def remesh(name, parts, voxel, faces):
     o = make(name, parts, 180)
     bpy.context.view_layer.objects.active = o
-    for kind, args in (('REMESH', dict(mode='VOXEL', voxel_size=voxel)), ('SMOOTH', dict(factor=.5, iterations=5))):
+    for kind, args in (('REMESH', dict(mode='VOXEL', voxel_size=voxel)), ('SMOOTH', dict(factor=.5, iterations=7))):
         m = o.modifiers.new(kind, kind)
         for a, v in args.items():
             setattr(m, a, v)
@@ -179,37 +198,62 @@ def remesh(name, parts, voxel, faces):
 
 def hands(k):
     g, back = glove()
-    whole = remesh('hand', sum(g.roles.values(), []), .0026, 2700)
-    k.add('cloth:suede', *whole, mirror=True)
-    # Knuckle armour, finger seams and a wrist strap make the hand read.
+    v, f = remesh('hand', sum(g.roles.values(), []), .0024, 2900)
+    # Suede palm and finger pads grip the wheel; the back is the light fabric.
+    n = np.zeros_like(v)
+    tri = [(x[0], x[j], x[j + 1]) for x in f for j in range(1, len(x) - 1)]
+    link = [set() for _ in v]
+    for x in tri:
+        n[list(x)] += np.cross(v[x[1]] - v[x[0]], v[x[2]] - v[x[0]])
+        for i in range(3):
+            link[x[i]] |= {x[i - 1], x[i - 2]}
+    n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
+    to = np.stack([GRIP[0] - v[:, 0], 0 * v[:, 0], GRIP[1] - v[:, 2]], 1)
+    near = np.linalg.norm(to, axis=1)
+    side = np.minimum.reduce([(n * to).sum(1) / (near + 1e-9) - .15, (.064 - near) * 40, (v[:, 1] + .088) * 40])
+    for _ in range(4):                    # a clean sewn edge, not a row of teeth
+        side = np.array([(side[i] + side[list(j)].sum()) / (1 + len(j)) if j else side[i] for i, j in enumerate(link)])
+    side[np.abs(side) < 1e-4] = 1e-4
+    v, pads, cloth, made = list(v), [], [], {}
+
+    def edge(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in made:
+            g = side[i] / (side[i] - side[j])
+            made[key] = len(v)
+            v.append(v[i] + (v[j] - v[i]) * g)
+        return made[key]
+    for x in tri:
+        up = [side[i] > 0 for i in x]
+        if len(set(up)) == 1:
+            (pads if up[0] else cloth).append(x)
+            continue
+        i = next(i for i in range(3) if up[i] != up[i - 1] and up[i] != up[i - 2])
+        a, b, c = x[i], x[(i + 1) % 3], x[(i + 2) % 3]
+        p, q = edge(a, b), edge(c, a)
+        (pads if up[i] else cloth).append((a, p, q))
+        (cloth if up[i] else pads).append((p, b, c, q))
+    v = np.array(v)
+    f = pads + cloth
+    k.add('cloth:suede', v, cloth, mirror=True)
+    k.add('cloth:palm', v, pads, mirror=True)
     t = Kit(0)
-    t.add('x', *whole, name='hand')
+    t.add('x', v, f, name='hand')
     skin = t.skin('hand')
-    # Thumb and index backs carry a grip-coloured panel facing the driver.
-    for pts, w in (([(.008, -.034, .206), (.018, -.006, .188), (.027, .018, .178), (.034, .040, .172)], .0125),
-                   ([(.030, .049, .243), (.055, .052, .240), (.080, .053, .236)], .0100)):
-        k.seam(skin, pts, (.90, -.35, .10) if w > .011 else (.25, -.95, -.1), 9, w, 'cloth:accent', True, .0012)
-    for z in (.0, .35, .7):
-        p = np.array([.018, -.006, .188]) * (1 - z) + np.array([.034, .040, .172]) * z
-        k.seam(skin, [p + [0, 0, -.010], p, p + [0, 0, .010]], (.95, -.25, .1), 5, .0016, 'cloth:stitch', True, .0018)
-    for i, f in enumerate(FINGERS):
-        a, b, c = (np.array(x, float) for x in f[:3])
-        out = np.array([-.25, 0, 1.0])
-        for p, q, s, w in ((a + (b - a) * .10, a + (b - a) * .46, .0068, 'accent'), (a + (b - a) * .60, b + (c - b) * .10, .0058, 'accent')):
-            m = (p + q) / 2
-            k.loft(f'cloth:{w}', [[z + np.array([0, dy * s, 0]) + out / np.linalg.norm(out) * (RADII[0] * (.92 if i < 3 else .80) * lift)
-                                   for dy, lift in ((-1, .78), (-.55, 1.10), (.55, 1.10), (1, .78))] for z in (p, m, q)], loop=False, ref=m - out, mirror=True)
-    # Back-of-hand panel edge.
-    k.seam(skin, [(-.012, -.075, .4), (.002, -.050, .4), (.010, -.020, .4), (.012, .012, .4), (.008, .044, .4)], (.10, 0, -1), 12, .0024, 'cloth:accent', True, .0008)
-    k.seam(skin, [(-.030, -.060, .4), (-.014, -.030, .4), (-.004, .006, .4), (-.002, .040, .4)], (.10, 0, -1), 10, .0018, 'cloth:stitch', True, .0008)
+    # Seams follow the thumb and the outside of every finger.
+    k.seam(skin, THUMB[1:] + [0, 0, 0], (.90, -.35, .10), 12, .0050, 'cloth:accent', True, .0006)
+    for i in range(4):
+        p = finger(i)[0]
+        k.seam(skin, p[0:4] + (p[0:4] - [GRIP[0], 0, GRIP[1]]) * [.2, 0, .2], (-.05, 0, -1), 14, .0016, 'cloth:stitch', True, .0016)
+    # Curved cuff panel edge over the back of the hand.
+    k.seam(skin, [(-.040, -.086, .4), (-.012, -.062, .4), (.006, -.046, .4), (.022, -.040, .4)], (.05, 0, -1), 12, .0030, 'cloth:accent', True, .0006)
     c = WRIST + back * .010
     s = np.cross(back, (0, 1, 0))
     s /= np.linalg.norm(s)
     u = np.cross(s, back)
     a = np.linspace(0, 2 * math.pi, 18, endpoint=False)
     ring = lambda d, r: c + back * d + np.outer(np.cos(a) * r, s) + np.outer(np.sin(a) * r, u)
-    k.loft('cloth:strap', [ring(-.008, .0275), ring(-.007, .0300), ring(.007, .0310), ring(.008, .0285)], caps=(False, False), ref=c, mirror=True)
-    k.box('cloth:accent', c + s * .030 * (1 if s[2] > 0 else -1), (.013, .016, .004), .001, mirror=True)
+    k.loft('cloth:strap', [ring(-.008, .0245), ring(-.007, .0268), ring(.007, .0282), ring(.008, .0258)], caps=(False, False), ref=c, mirror=True)
 
 
 def insert():
