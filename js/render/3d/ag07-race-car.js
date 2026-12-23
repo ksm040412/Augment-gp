@@ -6,32 +6,57 @@ import {loadAG04Vehicles} from './ag04-vehicles.js?v=helmet4';
 import {RACE_CAR_FINISH} from './car-livery.js';
 
 const FILE=new URL('../../../art/ag07/race-car.glb',import.meta.url);
-const WAIT_MS=8000;                     // (제안)
+const IDLE_MS=8000, STEP_MS=500;        // give up after this long without any new data (제안)
 const TEAM=['main','secondary','wing','ink','dark','light'];
 const ROLES=new Set([...TEAM,...Object.keys(RACE_CAR_FINISH),'tireBand','tireText','mirror-left','mirror-right']);
 export const RACE_CAR_GROUPS=['body','bodyNear','bodyFar','front','rear','frontNear','rearNear','frontFar','rearFar',
   ...Array.from({length:8},(_,i)=>['team'+i,'teamFar'+i]).flat()];
 
-// partner: optional promise for artwork that only fits this car (the cockpit).
+// partner: optional (get)=>Promise for artwork that only fits this car (the
+// cockpit). It downloads through the same watch, so either file keeps both alive.
 export async function loadRaceCar({partner=null}={}){
-  const [base,groups]=await Promise.all([loadAG04Vehicles(),readFile(partner)]);
+  const [groups,base]=await Promise.all([readFile(partner),loadAG04Vehicles()]);
   return groups?{...base,groups,model:'race-car',materials:{...base.materials,...RACE_CAR_FINISH}}:base;
 }
+// A slow connection is fine as long as data keeps arriving. Idle time is counted
+// in short steps, so a busy main thread or a frozen tab is not taken for silence.
+export function watchDownloads({idleMs=IDLE_MS,stepMs=STEP_MS}={}){
+  let idle=0,stop;
+  const abort=new AbortController(),alive=()=>{idle=0;};
+  const silent=new Promise((_,no)=>{
+    const timer=setInterval(()=>{if((idle+=stepMs)>=idleMs)no(new Error('no new data for '+idleMs+' ms'));},stepMs);
+    stop=()=>{clearInterval(timer);abort.abort();};
+  });
+  silent.catch(()=>{});
+  async function get(url){
+    const response=await fetch(url,{signal:abort.signal});
+    alive();
+    if(!response.ok)throw new Error(url+': HTTP '+response.status);
+    const reader=response.body?.getReader();
+    if(!reader)return response.arrayBuffer();
+    const parts=[];let size=0;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(value.length){alive();parts.push(value);size+=value.length;}
+    }
+    const all=new Uint8Array(size);let at=0;
+    for(const part of parts){all.set(part,at);at+=part.length;}
+    return all.buffer;
+  }
+  return {get,alive,silent,stop};
+}
 async function readFile(partner){
-  let timer;
+  const watch=watchDownloads();
   try{
-    const late=new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('timed out')),WAIT_MS);});
-    const load=async()=>{
-      const {GLTFLoader}=await import('../../../vendor/three/loaders/GLTFLoader.js');
-      return new GLTFLoader().loadAsync(FILE.href);
-    };
-    const [file,other]=await Promise.race([Promise.all([load(),partner??true]),late]);
-    if(!other)return null;              // already reported by its own loader
-    return readRaceCar(file.scene);
-  }catch(error){
-    console.warn('Blender race car unavailable; keeping the previous car.',error);
+    const other=partner?partner(watch.get).then(value=>{if(!value)throw null;watch.alive();}):null;
+    const module=import('../../../vendor/three/loaders/GLTFLoader.js').then(m=>{watch.alive();return m;});
+    const [bytes,{GLTFLoader}]=await Promise.race([Promise.all([watch.get(FILE.href),module,other]),watch.silent]);
+    return readRaceCar((await new GLTFLoader().parseAsync(bytes,'')).scene);
+  }catch(error){                        // null: the partner has already reported itself
+    if(error)console.warn('Blender race car unavailable; keeping the previous car.',error);
     return null;
-  }finally{clearTimeout(timer);}
+  }finally{watch.stop();}
 }
 // Meshes are named 'group|role'. Returns the group table of ag04-vehicles.js.
 export function readRaceCar(scene){

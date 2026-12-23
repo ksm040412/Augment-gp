@@ -9,9 +9,9 @@ import { loadAG05CockpitAssets, createAG05Cockpit, cockpitView, tcamView } from 
 // The Blender car and its driver view were shaped together, so they arrive
 // together: if either is missing, both stay with the previous models.
 function carSet(){
-  const view=import('./ag07-cockpit.js').then(m=>m.loadRaceCockpitAssets().then(assets=>({assets,create:m.createAG07Cockpit})))
-    .catch(error=>{console.warn('Blender cockpit unavailable; keeping the previous car and cockpit.',error);return null;});
-  const cars=loadRaceCar({partner:view});
+  let view=null;
+  const cars=loadRaceCar({partner:get=>view=import('./ag07-cockpit.js').then(m=>m.loadRaceCockpitAssets(get).then(assets=>({assets,create:m.createAG07Cockpit})))
+    .catch(error=>{console.warn('Blender cockpit unavailable; keeping the previous car and cockpit.',error);return null;})});
   return {vehicles:()=>cars,cockpit:async()=>(await cars).model==='race-car'?view:loadCockpit()};
 }
 async function loadCockpit(){

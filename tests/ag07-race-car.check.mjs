@@ -1,5 +1,5 @@
 // 블렌더 레이싱카·콕핏 파일이 정상·차단·깨짐·무응답일 때 실제 8대 경기, 차고, 홈이 열리고 계속되는지 본다.
-// 하나라도 없으면 차와 콕핏이 함께 지금 모델로 돌아간다. AGP_ONLY=ok|car|cockpit|broken|stalled|rooms, AGP_CAR_SHOTS=폴더
+// 하나라도 없으면 차와 콕핏이 함께 지금 모델로 돌아간다. AGP_ONLY=ok|slow500|slow1000|car|cockpit|broken|stalled|stalledCockpit|rooms, AGP_CAR_SHOTS=폴더
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
@@ -9,8 +9,10 @@ if (shots) await mkdir(shots, { recursive: true });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
 const server = await startServer(0), base = 'http://127.0.0.1:' + server.address().port + BASE;
 const cases = {
-  ok: [null, 'harbor-ring'], car: ['**/race-car.glb', 'aero-field', (r) => r.abort()], cockpit: ['**/race-cockpit.bin', 'harbor-ring', (r) => r.abort()],
+  ok: [null, 'harbor-ring'], slow500: [500, 'harbor-ring'], slow1000: [1000, 'harbor-ring'],            // 초당 KB, 지연 80ms
+  car: ['**/race-car.glb', 'aero-field', (r) => r.abort()], cockpit: ['**/race-cockpit.bin', 'harbor-ring', (r) => r.abort()],
   broken: ['**/race-car.glb', 'aero-field', (r) => r.fulfill({ status: 200, body: 'not a model' })], stalled: ['**/race-car.glb', 'aero-field', () => {}],
+  stalledCockpit: ['**/race-cockpit.bin', 'harbor-ring', () => {}],
 };
 const page = async (size = { width: 640, height: 360 }) => {
   const c = await browser.newContext({ viewport: size, serviceWorkers: 'block' }), p = await c.newPage(), errors = [], warnings = [];
@@ -20,14 +22,16 @@ const page = async (size = { width: 640, height: 360 }) => {
 try {
   for (const [name, [pattern, track, handler]] of Object.entries(cases)) {
     if (only && only !== name) continue;
-    const { c, p, errors, warnings } = await page(); if (pattern) await p.route(pattern, handler);
+    const { c, p, errors, warnings } = await page(); if (handler) await p.route(pattern, handler);
+    else if (pattern) { const net = await c.newCDPSession(p); await net.send('Network.enable'); await net.send('Network.setCacheDisabled', { cacheDisabled: true });
+      await net.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: pattern * 1000, uploadThroughput: pattern * 1000 }); }
     const t0 = Date.now(); await p.goto(`${base}?view=3d&race=1&art=ag07&track=${track}&cam=cockpit`);
-    await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 60000 });
+    await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 120000 });
     const opened = Date.now() - t0, snap = () => p.evaluate(() => { const s = window.__agp3d.snapshot(); return { tick: s.drive.race.tick, model: s.artDetail.vehicles.model, mounted: s.artDetail.vehicles.mounted, cockpit: s.artDetail.cockpit.triangles }; });
     const offer = p.locator('#race-augment-overlay .card').first(); await offer.waitFor({ timeout: 20000 }); await offer.click();
     await p.locator('#race-augment-overlay #confirm').click();
     const a = await snap(); await p.waitForFunction((n) => window.__agp3d.snapshot().drive.race.tick > n + 60, a.tick, { timeout: 40000 });
-    const b = await snap(), fresh = name === 'ok';
+    const b = await snap(), fresh = !handler;
     assert.equal(b.model, fresh ? 'race-car' : 'ag04', name); assert.equal(b.mounted, 8, name); assert.deepEqual(errors, [], name);
     assert.equal(b.cockpit > 14000, fresh, name + ' 콕핏은 차와 함께 바뀐다 ' + b.cockpit);
     assert.equal(warnings.some((w) => /Blender (race car|cockpit) unavailable/.test(w)), !fresh, name + ' 경고 ' + warnings.join('|'));

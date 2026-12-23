@@ -15,21 +15,23 @@ const ATLAS=Object.freeze({w:512,h:256,face:156,digit:164,cell:50});
 // Uploads the compact indexed geometry baked locally by Blender. It is not a
 // temporary renderer-built approximation of the .blend source shapes.
 export async function loadAG07CockpitAssets(){
-  return readCockpit(await Promise.all([
+  const [desc,raw]=await Promise.all([
     fetch(new URL('ag07-cockpit.json',DATA_DIR)),
     fetch(new URL('ag07-cockpit.bin',DATA_DIR)),
-  ]),6);
+  ]);
+  if(!desc.ok||!raw.ok)throw new Error('AG07 cockpit assets could not be loaded');
+  return readCockpit(...await Promise.all([desc.json(),raw.arrayBuffer()]),6);
 }
 // Same format and rig for the Blender race car; two more groups (driver, belts).
-export async function loadRaceCockpitAssets(){
-  return readCockpit(await Promise.all([
-    fetch(new URL('race-cockpit.json',DATA_DIR)),
-    fetch(new URL('race-cockpit.bin',DATA_DIR)),
-  ]),8);
+// get(url) → ArrayBuffer comes from the car loader, which watches both downloads.
+export async function loadRaceCockpitAssets(get){
+  const [desc,bin]=await Promise.all([
+    get(new URL('race-cockpit.json',DATA_DIR)),
+    get(new URL('race-cockpit.bin',DATA_DIR)),
+  ]);
+  return readCockpit(JSON.parse(new TextDecoder().decode(desc)),bin,8);
 }
-async function readCockpit([desc,raw],groups){
-  if(!desc.ok||!raw.ok)throw new Error('AG07 cockpit assets could not be loaded');
-  const [meta,bin]=await Promise.all([desc.json(),raw.arrayBuffer()]);
+function readCockpit(meta,bin,groups){
   if(meta.version!==1||!Array.isArray(meta.elbow)||meta.elbow.length!==3||meta.elbow.some(v=>!Number.isFinite(v))||meta.armLength<=0||meta.cuffOverlap<0||meta.format!=='ag07-cockpit-interleaved-f32-u16index'
     || !Array.isArray(meta.groups) ||meta.groups.length!==groups || bin.byteLength>2_000_000){
     throw new Error('Invalid AG07 cockpit asset metadata');

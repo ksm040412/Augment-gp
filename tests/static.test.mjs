@@ -70,7 +70,7 @@ const artFetch = {
     extra: { base: "const GLOVE_DIR=new URL('../../../art/ag06/',import.meta.url);",
       call: "fetch(new URL('ag06-gloves.bin',GLOVE_DIR),{signal:abort.signal})",
       path: 'art/ag06/ag06-gloves.bin' } },
-  'ag07-cockpit': { dir: 'ag07', args: ["new URL('ag07-cockpit.json'", "new URL('ag07-cockpit.bin'", "new URL('race-cockpit.json'", "new URL('race-cockpit.bin'"],
+  'ag07-cockpit': { dir: 'ag07', args: ["new URL('ag07-cockpit.json'", "new URL('ag07-cockpit.bin'"],
     base: "new URL('../../../art/ag07/',import.meta.url)",
     files: ['ag07-cockpit.json', 'ag07-cockpit.bin', 'race-cockpit.json', 'race-cockpit.bin'] },
   'ag07-lumen-district': { dir: 'ag07', args: ["new URL('lumen-district.json'", "new URL('lumen-district.bin'"],
@@ -133,6 +133,17 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
     const fetchCalls = [...s.matchAll(/fetch\(\s*([^,)]+)/g)];
     const loader = f.match(/^js\/render\/3d\/(ag0[3457]-[a-z-]+)\.js$/)?.[1];
     const optional = loader && artFetch[loader];
+    if (loader === 'ag07-race-car') {      // 받는 중인지 지켜보는 함수 하나. 실제로 받는 파일은 차 GLB 와 콕핏 두 개뿐이다
+      assert.deepEqual(fetchCalls.map((m) => m[1]), ['url'], f);
+      assert.ok(s.includes("const FILE=new URL('../../../art/ag07/race-car.glb',import.meta.url);"), f);
+      assert.deepEqual([...s.matchAll(/(?<!groups\.)\bget\(([^)]*)\)/g)].map((m) => m[1]), ['url', 'FILE.href'], f);
+      assert.deepEqual([...s.matchAll(/watch\.get\b/g)].length, 2, f);
+      const cockpit = read('js/render/3d/ag07-cockpit.js');
+      assert.deepEqual([...cockpit.matchAll(/\bget\((?!url\))([^,)]+)/g)].map((m) => m[1]), ["new URL('race-cockpit.json'", "new URL('race-cockpit.bin'"], 'cockpit');
+      assert.ok(read('js/render/3d/ag07-pack.js').includes('m.loadRaceCockpitAssets(get)'), 'pack');
+      assert.doesNotMatch(s, /\bDRS\b/, f);
+      continue;
+    }
     if (optional) {
       assert.ok(s.includes(optional.base), f);
       assert.deepEqual(fetchCalls.map((m) => m[1]), optional.args, f);
