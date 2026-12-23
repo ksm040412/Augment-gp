@@ -12,7 +12,7 @@ export {LUMEN_LOOK};
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=26,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
+export const DISTRICTS=26,NEAR_MARGIN=150;  // slices of the lap; metres beyond a slice's own radius (제안)
 
 async function download(){
   let idle=0,timer;const stop=new AbortController();

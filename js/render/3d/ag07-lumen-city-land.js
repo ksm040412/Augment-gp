@@ -47,8 +47,9 @@ export function riverRows(track){
 export const waterHeight=t=>RIVER.y+RIVER.rise*t*t*(3-2*t)*.5+RIVER.rise*t*.5;
 // Inside the river (margin > 0 shrinks it) → how far across, 0 near bank … 1 far bank; else −1.
 export function riverTest(track){
-  const rows=riverRows(track);
+  const rows=riverRows(track),all=rows.flatMap(r=>[[r.x,r.z],r.far]),range=k=>[Math.min(...all.map(p=>p[k])),Math.max(...all.map(p=>p[k]))],[x0,x1]=range(0),[z0,z1]=range(1);
   return (x,z,margin=0)=>{
+    if(x<x0-margin||x>x1+margin||z<z0-margin||z>z1+margin)return -1;
     let hit=-1;
     for(let i=0;i<rows.length-1&&hit<0;i++){
       const a=rows[i],b=rows[i+1],P=[[a.x,a.z],a.far,b.far,[b.x,b.z]];let inside=true,sign=0;
