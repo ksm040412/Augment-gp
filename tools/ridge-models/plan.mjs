@@ -46,3 +46,25 @@ export const SCATTER=[
   // 도로 옆 풀밭의 벽 쪽 끝에 핀 들꽃: 높이 0.35m 이하의 그림이라 판정·주행과 관계없다
   {name:'들꽃',from:0,to:2741,side:0,count:560,models:['flower-y','flower-w','flower-p','flower-y'],lat:[-3.2,-1.45],scale:[.8,1.15],base:.0,sink:0,free:true,power:.8},
 ];
+
+// Added after the original placements so the established forest/mountain lap
+// keeps the exact same seeded arrangement outside the new valley.
+export const DETAIL_FIXED=[
+  ['valley-lake',1315,46,{base:.92,near:0,surface:true}],
+  ['cabin',1204,-29,{turn:.22,slide:8,near:.5,sink:.15}],
+  ['camping',1360,-34,{turn:.32,slide:15,near:.45,sink:.25}],
+  ['cabin',1394,-36,{turn:-.38,slide:14,near:.5,sink:.15}],
+  ['logs',1381,-29,{slide:10,near:.45}],
+  ['sign',1345,-21,{slide:6,near:.55}],
+  ['cabin',1455,33,{turn:-.3,slide:10,near:.52,sink:.2}],
+];
+export const DETAIL_SCATTER=[
+  {name:'고산 호숫가 야생화',from:1155,to:1488,side:-1,count:125,models:['flower-w','flower-y','flower-p'],lat:[-3,-1.5],scale:[.8,1.15],base:0,sink:0,free:true,power:.8},
+  {name:'숲의 고사리',from:235,to:760,side:0,count:90,models:['flower-fern','flower-duff','flower-fern'],lat:[-3.25,-1.5],scale:[.85,1.1],base:0,sink:0,free:true,power:1.2},
+  {name:'암벽 마른 풀',from:780,to:1120,side:0,count:44,models:['flower-duff','flower-fern','flower-duff'],lat:[-3.1,-1.6],scale:[.8,1.05],base:0,sink:0,free:true,power:.9},
+  {name:'낙엽송 솔잎',from:1660,to:2130,side:0,count:76,models:['flower-duff','flower-duff','flower-fern'],lat:[-3.2,-1.45],scale:[.85,1.1],base:0,sink:0,free:true,power:1.4},
+];
+
+// Keep the established cliff footprints; change only the repeated panels of
+// the requested rock-sector interval. The spring lies at the 862m panel.
+export const CLIFF_REPLACEMENTS={814:'granite-c',830:'granite-e',846:'granite-d',862:'cliff-falls',878:'granite-e',894:'granite-d',910:'granite-c',1002:'granite-e',1018:'granite-d',1034:'granite-c',1050:'granite-e'};

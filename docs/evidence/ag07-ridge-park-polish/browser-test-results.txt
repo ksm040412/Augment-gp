@@ -1,0 +1,75 @@
+npm test
+ℹ tests 1243
+ℹ pass 1243
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 363374.249088
+
+rigid scenery focused tests
+벽 바깥 여유 최소 0.09m ag07-ridge-far-13 2256 1.04 · 케이블·곤돌라 최저 14.9m · 들꽃과 도로 끝 최소 3.6m
+한 바퀴 최대 삼각형 52738 @1280m 평균 23540 그리기 최대 +23
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+
+race3d
+통과 - 콘솔 오류·외부 요청 0건
+
+29개 중 29개 통과
+EXIT=0
+
+ridge browser full first (timeout)
+page.waitForFunction: Timeout 60000ms exceeded.
+  name: 'TimeoutError'
+EXIT=1
+
+ridge browser full retry
+OK ok 화면까지 21811ms 경기 계산 0 → 61 {"ready":true,"course":"ridge-park","calls":111,"triangles":245779}
+OK free 화면까지 18017ms 달린 거리 5.4m {"ready":true,"course":"ridge-park","calls":62,"triangles":156387}
+OK blocked 화면까지 15275ms 경기 계산 10 → 71 {"ready":true,"course":"ridge-park","calls":97,"triangles":206474}
+page.waitForFunction: Timeout 60000ms exceeded.
+  name: 'TimeoutError'
+EXIT=1
+
+ridge browser remaining scenarios (separate runs)
+OK stalled 화면까지 25562ms 경기 계산 0 → 64 {"ready":true,"course":"ridge-park","calls":97,"triangles":206474}
+EXIT=0
+OK broken 화면까지 14196ms 경기 계산 10 → 71 {"ready":true,"course":"ridge-park","calls":97,"triangles":206474}
+EXIT=0
+OK offline 8대 경기 · 자유주행, 산길 모델 포함
+EXIT=0
+
+race-loading initial attempt
+page.screenshot: Timeout 15000ms exceeded.
+EXIT=1
+
+race-loading retry full
+PASS layout 5 required + portrait/rotation, 59px simulated safe-area, 8s notice and return
+PASS slow menu→race, 100ms screenshot attempts 29 actual rAF visibility frames 785 tick 0, real first offer
+PASS failed module reason/retry
+PASS failed style reason/retry
+PASS failed course reason/retry
+PASS completed resource reset at same stage, true no-response prompt, continue waiting and late automatic entry
+PASS return during no-response prompt, late request cannot start abandoned race
+PASS free route, rotate + tab return, no initial physics step
+PASS academy route, rotate + tab return, no initial physics step
+PASS season entry + saved season state
+PASS real pre-grid checkpoint restored without another save or tick
+PASS failed card artwork and GLB keep actual course/fallback/zero-tick entry
+PASS 100 KB/s, 150ms, no SW, actual Ridge Park entry 145.4s [{"state":"loading","stage":"1","ms":1335.2999999998137},{"state":"loading","stage":"2","ms":34531.89999999991},{"state":"loading","stage":"3","ms":135943.8999999999},{"state":"loading","stage":"4","ms":141548.8999999999}]
+PASS 50 KB/s, 150ms, no SW, actual Ridge Park entry 275.0s [{"state":"loading","stage":"1","ms":1307.7999999998137},{"state":"loading","stage":"2","ms":66468.3999999999},{"state":"stalled","stage":"2","ms":177390.7999999998},{"state":"loading","stage":"2","ms":220568.2000000002},{"state":"loading","stage":"3","ms":265836.2999999998},{"state":"loading","stage":"4","ms":270792.5}]
+EXIT=0
+
+app-offline all
+OK 오프라인 재시작 · 새 시즌 저장 유지
+OK 차고 · 커리어 · 빠른 경기 · 아카데미 목록 · 2D 비교 주소
+OK 시즌 1전 3D 진입 · 시즌 기록 동일
+OK 3D 10코스: harbor-ring aero-field ridge-park copper-works salt-run crescent-bay red-quarry lumen-city glass-gate meridian-gp
+OK 오프라인 자유주행
+page.waitForFunction: Timeout 90000ms exceeded.
+EXIT=1
+
+app-offline academy targeted retry
+page.waitForFunction: Timeout 90000ms exceeded.
+EXIT=1
