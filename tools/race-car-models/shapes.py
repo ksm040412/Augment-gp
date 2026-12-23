@@ -101,21 +101,31 @@ def nose_ring(x, n):
     return np.column_stack([np.full(n, x), y, z])
 
 
-def body(level):
+def body(level, close=False):
+    """level 0 own car, 1 rivals, 2 distant. `close` is the rival right ahead:
+    the same car as level 1 with the full-detail back half (kit level 0)."""
     k = Kit(level)
-    q = k.q
-    shell(k)
-    cockpit(k)
-    halo(k)
-    mirrors(k)
-    floor(k)
-    front_wing(k)
-    rear_wing(k)
-    tail(k)
-    suspension(k)
+    k.own = level == 0
+    back = 0 if close else level
+
+    def part(fn, detail):
+        k.level, k.coarse = detail, int(close and detail == 0)
+        fn(k)
+        k.level, k.coarse = level, 0
+    part(shell, back)
+    part(cockpit, level)
+    part(halo, level)
+    part(mirrors, level)
+    part(floor, back)
+    part(front_wing, level)
+    part(rear_wing, back)
+    part(tail, back)
+    part(suspension, back)
+    if back == 0:
+        part(sensors, 0)
     if level < 2:
-        vanes(k)
-        details(k)
+        part(vanes, level)
+        part(details, level)
     return k
 
 
@@ -123,7 +133,8 @@ def shell(k):
     q = k.q
     xs = [-.265, -.30, -.35, -.40, -.46, -.52, -.58, -.64, -.72, -.80, -.90, -1.0, -1.1, -1.2, -1.32, -1.44, -1.6, -1.75, -1.9, -2.03, -2.13, -2.19]
     xs = q(xs, xs[::2], xs[::3])
-    rings = full(resample(COVER, xs, q(21, 13, 8), False))
+    fine = 17 if k.coarse else q(21, 13, 8)      # a round airbox right ahead of the player
+    rings = full(resample(COVER, xs, fine, False))
     # The lower front edge leans back behind the driver's shoulders.
     lean = np.clip((.86 - rings[..., 1]) / .16, 0, 1) * np.clip((rings[..., 0] + .55) / .285, 0, 1)
     rings[..., 0] -= .15 * lean * lean * (3 - 2 * lean)
@@ -133,7 +144,7 @@ def shell(k):
     hoop = {-.262: [(1.053, 0), (1.040, .050), (.990, .088), (.925, .095), (.860, .084), (.812, .058), (.796, 0)]}
     hoop[-.30] = hoop[-.262]
     n = q(15, 9, 7)
-    if k.level == 0:
+    if k.own:
         # Small onboard-camera housing; the driver's helmet stands behind it in the T-cam.
         a = np.linspace(0, 2 * math.pi, 12, endpoint=False)
         e = lambda x, h, w: [(x, 1.066 + h * np.sign(math.sin(t)) * abs(math.sin(t)) ** .7, w * np.sign(math.cos(t)) * abs(math.cos(t)) ** .7) for t in a]
@@ -141,7 +152,7 @@ def shell(k):
         k.disc('glassy', (-.269, 1.066, 0), (1, 0, 0), .0055, .004, 8)
     if k.level < 2:
         # Bare structural hoop behind the lip breaks up the painted cover.
-        sleeve = full(resample({x: COVER[x] for x in COVER if x >= -.52}, q([-.265, -.30, -.35], [-.265, -.345]), q(21, 13), False))      # same stations as the cover, so it never pokes through
+        sleeve = full(resample({x: COVER[x] for x in COVER if x >= -.52}, q([-.265, -.30, -.35], [-.265, -.345]), fine, False))      # same stations as the cover, so it never pokes through
         k.loft('satin', [np.roll(np.column_stack([r[:, 0], .90 + (r[:, 1] - .90) * 1.026, r[:, 2] * 1.045]), len(r) // 2, 0)[len(r) // 4:-(len(r) // 4) + 1] for r in sleeve], loop=False, ref=(-.3, .8, 0), name='sleeve')
     lip = full(resample(hoop, [-.268], n, False))[0]
     c = np.array([-.268, .925, 0])
@@ -168,7 +179,14 @@ def shell(k):
     c = np.append([.765], lip[:, 1:].mean(0))
     ring = lambda s, x: np.column_stack([np.full(n, x), c[1] + (lip[:, 1] - c[1]) * s, c[2] + (lip[:, 2] - c[2]) * s])
     k.loft('carbon', [ring(1.0, .765), ring(1.004, .786), ring(.975, .797), ring(.90, .790), ring(.87, .765)], caps=(False, False), ref=c, mirror=True, name='podlip')
-    k.loft('open', [ring(.87, .765), ring(.80, .66)], caps=(False, True), ref=c + [.3, 0, 0], mirror=True)
+    k.loft('open', [ring(.87, .765), ring(.80, .66)] if k.level else [ring(.87, .765), ring(.86, .72), ring(.80, .62), ring(.72, .52)], caps=(False, True), ref=c + [.3, 0, 0], mirror=True)
+    if k.own:
+        # Radiator core at the back of the throat: a lit frame and cooling fins.
+        for i in range(9):
+            y = .300 + i * .024
+            k.box('metalDark', (.548 + i * .006, y, .585), (.012, .0060, .235), 0, mirror=True)
+        for z in (.500, .585, .670):
+            k.box('metal', (.566, .395, z), (.010, .215, .0055), 0, mirror=True, pitch=.24)
     if k.level < 2:
         for z in q((.500, .555, .610, .665), (.55, .63)):
             k.box('carbon', (.745, .390, z), (.052, .235, .006), .0015, mirror=True)
@@ -252,6 +270,16 @@ def halo(k):
         for i in (8, 32):
             p = path[i]
             k.tube('gap', [p - t[i] * .002, p + t[i] * .002], .0340, .0340, 12, section=sec, caps=(False, False))
+        # Front joint: a bolted split line on the tube and a flange where the post
+        # meets the chassis. Rear legs sit in stepped brackets.
+        # The joint faces the driver; nothing rises above the tube's own skyline.
+        for z in (.034, .052):
+            k.disc('titan', (.676 - .0300, .947 + .0125, z), (-.92, .39, 0), .0058, .0034, 6, mirror=True)
+        k.loft('gap', [[(.676 - .0338 * math.cos(t), .947 + .0332 * math.sin(t), z) for t in np.linspace(-.5, 1.15, 7)] for z in (.066, .070)], loop=False, ref=(.676, .947, .068), mirror=True)
+        fl = np.linspace(0, 2 * math.pi, 14, endpoint=False)
+        k.loft('satin', [[(.790 + math.cos(t) * .080 * g, .612 + dy - math.cos(t) * .022, math.sin(t) * .030 * g) for t in fl] for dy, g in ((-.018, 1.18), (.002, 1.06), (.008, .90))], caps=(False, True), ref=(.79, .5, 0))
+        for x0, y0, w0 in ((-.592, .652, .074), (-.583, .672, .060)):
+            k.loft('satin', [[(x0 + math.cos(t) * w0 * g, y0 + dy, .375 + math.sin(t) * w0 * .80 * g) for t in fl] for dy, g in ((-.004, 1.02), (.004, 1), (.007, .93))], caps=(False, True), ref=(x0, y0 - .2, .375), mirror=True)
         k.disc('titan', (.838, .628, .017), (.75, .35, .5), .0058, .003, 6, mirror=True)
 
 
@@ -285,6 +313,13 @@ def mirrors(k):
     if k.level < 2:
         k.blade('satin', foot((.385, .600, .385), (.548, .812, .660)), (.548, .812, .660), .020, .008, mirror=True)
     if k.level == 0:
+        # Moulded shoes at both ends of the stays and a small flow fin under the housing.
+        for low, high, c in (((.300, .630, .372), (.505, .815, .655), .058), ((.385, .600, .385), (.548, .812, .660), .036)):
+            a, b = np.array(foot(low, high)), np.array(high)
+            d = (b - a) / np.linalg.norm(b - a)
+            k.blade('carbon', a, a + d * .052, c, .021, mirror=True, chord2=c * .74, n=5)
+            k.blade('carbon', b - d * .030, b, .040, .016, mirror=True, chord2=.056, n=5)
+        k.plate('carbon', [(.478, .802), (.572, .814), (.560, .790), (.505, .782)], lambda x, y, w: (x, y, .778 + w), .003, 0, mirror=True)
         k.disc('titan', (.303, .645, .380), (0, 1, .35), .006, .004, 6, mirror=True)
         k.disc('titan', (.262, .647, .386), (0, 1, .35), .006, .004, 6, mirror=True)
 
@@ -302,6 +337,13 @@ def floor(k):
     # Rolled edge wing with its own supports.
     path = smooth([(.60, .100, .808), (.20, .108, .850), (-.30, .112, .862), (-.80, .108, .856), (-1.00, .100, .842)], q(13, 7))
     k.loft('carbon', [np.array([p + d for d in ((0, -.006, -.034), (0, .010, -.012), (0, .012, .014), (0, .006, .015), (0, .002, -.012), (0, -.012, -.034))]) for p in path], mirror=True, name='edge')
+    if k.own:
+        # Curled winglets cut into the floor edge ahead of the rear wheel.
+        for i in range(6):
+            x = -.40 - i * .085
+            p = [(x, .100, .800), (x - .012, .104, .826), (x - .030, .122, .848), (x - .044, .150, .856)]
+            k.loft('weave', [[(u, y, z), (u - .052, y + .003, z - .003), (u - .052, y + .007, z - .006), (u, y + .005, z - .004)] for u, y, z in p], mirror=True)
+        k.loft('titan', [[(x, .0695, z), (x, .0695, z + .016), (x, .0735, z + .016), (x, .0735, z)] for x, z in ((1.02, .555), (.70, .740), (.30, .812), (-.30, .822))], mirror=True)
     if k.level == 0:
         for x, z in ((.45, .802), (.10, .836), (-.25, .838), (-.60, .836), (-.90, .824)):
             k.box('metal', (x, .105, z), (.016, .014, .040), .002, mirror=True)
@@ -310,18 +352,46 @@ def floor(k):
             x = 1.17 - i * .10
             p = smooth([(x, z), (x - .12, z + .006), (x - .26, z + .040), (x - .36, z + .085)], 7)
             k.loft('carbon', [[(u, .090, v - .004), (u, .168 - .02 * abs(j - 2) / 4, v - .003), (u, .168 - .02 * abs(j - 2) / 4, v + .003), (u, .090, v + .004)] for j, (u, v) in enumerate(p)], mirror=True)
-    # Diffuser: curved roof, swept strakes and a Gurney lip.
-    r = smooth([(-1.50, .085), (-1.75, .098), (-2.05, .158), (-2.30, .246), (-2.41, .292)], q(9, 5))
-    w = np.linspace(.40, .485, len(r))
-    k.loft('carbon', [np.array([(x, y + .010, -b), (x, y + .010, b), (x, y - .004, b), (x, y - .004, -b)]) for (x, y), b in zip(r, w)], name='diffuser')
-    k.box('carbon', (-2.415, .302, 0), (.010, .024, .97), .002)
-    k.plate('carbon', [(-1.62, .072), (-2.36, .100), (-2.42, .150), (-2.42, .300), (-2.25, .240), (-2.0, .150), (-1.62, .098)], lambda x, y, w: (x, y, .484 + w), .008, mirror=True)
-    for z, d in q(((.085, .01), (.175, .02), (.265, .035), (.355, .05), (.450, .06)), ((.13, .01), (.30, .03), (.45, .06))):
-        lo = [(-1.62, .078), (-2.05, .080), (-2.37, .104)]
-        hi = [(-1.62, .090), (-2.05, .155), (-2.405, .286)]
-        n = q(6, 3)
-        a, b = smooth(lo, n), smooth(hi, n)
-        k.loft('carbon', [[(a[i][0], a[i][1], z + d * t - .0035), (b[i][0], b[i][1], z + d * t - .0035), (b[i][0], b[i][1], z + d * t + .0035), (a[i][0], a[i][1], z + d * t + .0035)] for i, t in enumerate(np.linspace(0, 1, n) ** 1.6)], mirror=True)
+    if k.level:
+        # Diffuser: curved roof, swept strakes and a Gurney lip.
+        r = smooth([(-1.50, .085), (-1.75, .098), (-2.05, .158), (-2.30, .246), (-2.41, .292)], 5)
+        w = np.linspace(.40, .485, len(r))
+        k.loft('carbon', [np.array([(x, y + .010, -b), (x, y + .010, b), (x, y - .004, b), (x, y - .004, -b)]) for (x, y), b in zip(r, w)], name='diffuser')
+        k.box('carbon', (-2.415, .302, 0), (.010, .024, .97), .002)
+        k.plate('carbon', [(-1.62, .072), (-2.36, .100), (-2.42, .150), (-2.42, .300), (-2.25, .240), (-2.0, .150), (-1.62, .098)], lambda x, y, w: (x, y, .484 + w), .008, mirror=True)
+        for z, d in ((.13, .01), (.30, .03), (.45, .06)):
+            a, b = smooth([(-1.62, .078), (-2.05, .080), (-2.37, .104)], 3), smooth([(-1.62, .090), (-2.05, .155), (-2.405, .286)], 3)
+            k.loft('carbon', [[(a[i][0], a[i][1], z + d * t - .0035), (b[i][0], b[i][1], z + d * t - .0035), (b[i][0], b[i][1], z + d * t + .0035), (a[i][0], a[i][1], z + d * t + .0035)] for i, t in enumerate(np.linspace(0, 1, 3) ** 1.6)], mirror=True)
+        return
+    # Full diffuser. The roof arches between a raised centre tunnel and two outer
+    # channels; every strake is a curved blade with a titanium wear strip below.
+    roof = smooth([(-1.50, .085), (-1.75, .098), (-2.05, .158), (-2.30, .246), (-2.412, .292)], 11)
+    across = np.array([0, .10, .115, .20, .30, .40, .455, .485])
+    arch = np.array([.026, .026, .0, .012, .014, .010, .0, -.010])
+    top, low = [], []
+    for i, (x, y) in enumerate(roof):
+        g = i / (len(roof) - 1)
+        b = .40 / .485 + (1 - .40 / .485) * g
+        line = np.column_stack([np.full(8, x), y + arch * g, across * b])
+        full_line = np.vstack([line[:0:-1] * [1, 1, -1], line])
+        top.append(full_line + [0, .009, 0])
+        low.append(full_line - [0, .004, 0])
+    k.loft('weave', top, loop=False, ref=(-2, -2, 0), name='diffuser')
+    k.loft('carbon', low, loop=False, ref=(-2, 2, 0))
+    # Rolled trailing lip with a fine Gurney tab standing on it.
+    k.loft('weave', [np.array([(-2.404, p[1] - .006, p[2]), (-2.418, p[1] - .010, p[2]), (-2.424, p[1] - .002, p[2]), (-2.420, p[1] + .020, p[2]), (-2.414, p[1] + .020, p[2]), (-2.408, p[1] + .001, p[2])]) for p in low[-1] + [0, .004, 0]])
+    # Outer walls end in a curled foot.
+    k.plate('weave', smooth([(-1.62, .072), (-2.10, .078), (-2.36, .096), (-2.425, .140), (-2.432, .215), (-2.420, .296), (-2.25, .240), (-2.0, .150), (-1.62, .098)], 18, True), lambda x, y, w: (x, y, .488 + w), .008, .002, mirror=True)
+    p = smooth([(-1.70, .076, .494), (-2.05, .080, .506), (-2.30, .092, .510), (-2.41, .118, .500)], 7)
+    k.loft('carbon', [np.array([q_ + d for d in ((0, -.004, -.010), (0, -.004, .010), (0, .004, .013), (0, .003, -.010))]) for q_ in p], mirror=True)
+    for z, d, h in ((.112, .012, .0), (.200, .026, .010), (.292, .040, .013), (.386, .056, .008)):
+        a, b = smooth([(-1.66, .078), (-2.05, .080), (-2.30, .088), (-2.385, .112)], q(7, 5)), smooth([(-1.66, .092), (-2.05, .157), (-2.30, .246), (-2.408, .288)], q(7, 5))
+        rows = []
+        for i, t in enumerate(np.linspace(0, 1, q(7, 5))):
+            c, m = z + d * t ** 1.6, (a[i] + b[i]) / 2
+            rows.append([(a[i][0], a[i][1], c - .0022), (m[0], m[1], c - .0036 + .008 * t), (b[i][0], b[i][1] + h * t, c - .003), (b[i][0], b[i][1] + h * t, c + .003), (m[0], m[1], c + .0036 + .008 * t), (a[i][0], a[i][1], c + .0022)])
+        k.loft('weave', rows, mirror=True)
+        k.loft('titan', [[(a[i][0], a[i][1] - .003, z + d * t ** 1.6 + e) for e in (-.0034, .0034)] + [(a[i][0], a[i][1] + .004, z + d * t ** 1.6 + e) for e in (.0034, -.0034)] for i, t in enumerate(np.linspace(0, 1, q(7, 5))) if i > 1], mirror=True)
 
 
 def front_wing(k):
@@ -358,7 +428,8 @@ def front_wing(k):
 
 def rear_wing(k):
     q = k.q
-    n = q(13, 7, 4)
+    n = q(19, 7, 4)
+    fine = k.level == 0
 
     def full_span(rows):
         r = [tuple(x) for x in smooth([(-z, *b) for z, *b in rows[:0:-1]] + rows, n)]
@@ -367,27 +438,57 @@ def rear_wing(k):
     # The flap's rear face carries the car number, as on the current car.
     k.wing('wing', full_span([(0, -2.300, .838, .200, 46), (.33, -2.300, .840, .200, 46), (.630, -2.300, .846, .195, 45)]), thick=.075, camber=.05, name='rw-flap')
     if k.level < 2:
-        k.box('carbon', (-2.440, .990, 0), (.006, .014, 1.24), .001)
+        k.box('main' if fine else 'carbon', (-2.440, .990, 0), (.006, .014, 1.24), .001)      # team colour marks the wing edge from behind
+    if fine:
+        # Slot-gap separators tie flap and main plane together; bolts at each.
+        for z in (.215, .430):
+            k.plate('metalDark', [(-2.235, .858), (-2.315, .842), (-2.395, .925), (-2.375, .948), (-2.300, .905)], lambda x, y, w, z=z: (x, y, z + w), .005, .0012, mirror=True)
+        # Bright tip line under the flap edge and a fine leading-edge strip.
+        k.box('weave', (-2.4405, .9775, 0), (.007, .006, 1.236), 0)
     out = [(-1.895, .775), (-1.925, .905), (-1.985, .985), (-2.050, 1.003), (-2.440, 1.003), (-2.468, .975), (-2.468, .640), (-2.425, .560), (-2.330, .533), (-2.225, .545), (-2.120, .640), (-1.960, .715)]
-    k.plate('wing', out if k.level < 2 else out[::2], lambda x, y, w: (x, y, .642 + w), .014, mirror=True, name='rw-end')
-    if k.level < 2:
-        for i in range(q(5, 3)):        # endplate gills
-            y = .952 - i * q(.021, .034)
+    if fine:
+        # Rolled shoulders and a waisted lower half, always inside the old plate.
+        out = smooth([(-1.897, .775), (-1.912, .860), (-1.945, .945), (-2.000, .991), (-2.070, 1.0025), (-2.250, 1.0025), (-2.420, 1.0025), (-2.460, .985), (-2.4675, .940),
+                      (-2.4670, .800), (-2.4600, .700), (-2.4500, .620), (-2.415, .558), (-2.330, .5345), (-2.235, .552), (-2.150, .625), (-2.060, .676), (-1.960, .717)], 46, True)
+    k.plate('wing', out if k.level < 2 else out[::2], lambda x, y, w: (x, y, .642 + w), .014, .003 if fine else None, mirror=True, name='rw-end')
+    if k.level == 1:
+        for i in range(3):              # endplate gills
+            y = .952 - i * .034
             k.blade('carbon', (-2.03 - i * .012, y, .6495), (-2.03 - i * .012, y - .001, .6545), .13, .006, mirror=True, n=4)
-        for i in range(q(4, 2)):
-            k.blade('carbon', (-2.40, .60 + i * q(.028, .05), .6495), (-2.40, .60 + i * q(.028, .05), .6545), .075, .006, mirror=True, n=4)
+        for i in range(2):
+            k.blade('carbon', (-2.40, .60 + i * .05, .6495), (-2.40, .60 + i * .05, .6545), .075, .006, mirror=True, n=4)
+    if fine:
+        for i in range(5):              # pressure louvres: dark slot, raised lip
+            y, x = .958 - i * .021, -2.030 - i * .010
+            k.box('open', (x, y - .006, .6493), (.125, .0075, .0010), 0, mirror=True)
+            k.loft('wing', [[(u, y, .6490), (u, y - .003, .6535), (u, y - .0055, .6532), (u, y - .0045, .6490)] for u in (x + .064, x + .040, x - .045, x - .064)], mirror=True)
+        # Trailing cut-outs and a vertical light bar on each plate edge.
+        for i in range(4):
+            y = .592 + i * .024
+            k.box('open', (-2.408 + i * -.003, y, .6493), (.072, .0070, .0010), 0, mirror=True)
+            k.box('weave', (-2.408 + i * -.003, y + .0055, .6505), (.074, .0030, .0030), 0, mirror=True)
+        k.box('open', (-2.4675, .800, .642), (.0050, .176, .0118), .0010, mirror=True)
+        for i in range(7):
+            k.box('lamp', (-2.4705, .728 + i * .024, .642), (.0040, .0195, .0078), .0010, mirror=True)
+        # Inner stiffening rib and the bolts that hold both planes.
+        for x, y in ((-1.985, .825), (-2.11, .808), (-2.235, .800), (-2.335, .888), (-2.400, .945)):
+            k.disc('titan', (x, y, .6485), (0, 0, 1), .0070, .0026, 6, mirror=True)
     # Swan-neck pylon pair hangs the main plane from the crash structure.
-    p = smooth([(-2.115, .335), (-2.105, .50), (-2.03, .72), (-1.955, .862), (-1.930, .888), (-1.985, .892), (-2.055, .862)], q(13, 8, 5))
-    s = airfoil(q(5, 4, 3), .16, 0)
+    p = smooth([(-2.115, .335), (-2.105, .50), (-2.03, .72), (-1.955, .862), (-1.930, .888), (-1.985, .892), (-2.055, .862)], q(17, 8, 5))
+    s = airfoil(q(6, 4, 3), .16, 0)
     t = np.gradient(p, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
     c = np.interp(np.linspace(0, 1, len(p)), [0, .4, .75, 1], [.135, .085, .060, .050])
-    k.loft('carbon', [np.column_stack([p[i][0] + (.5 - s[:, 0]) * c[i] * t[i][1], p[i][1] - (.5 - s[:, 0]) * c[i] * t[i][0], .118 + s[:, 1] * .085]) for i in range(len(p))], mirror=True, name='swan')
+    k.loft('weave' if fine else 'carbon', [np.column_stack([p[i][0] + (.5 - s[:, 0]) * c[i] * t[i][1], p[i][1] - (.5 - s[:, 0]) * c[i] * t[i][0], .118 + s[:, 1] * .085]) for i in range(len(p))], mirror=True, name='swan')
     # Two-element beam wing.
-    rows = lambda x, y, ch, a: [tuple(r) for r in smooth([(-.625, x, y + .008, ch, a), (-.3, x, y, ch, a), (0, x, y + .012, ch, a), (.3, x, y, ch, a), (.625, x, y + .008, ch, a)], q(11, 7, 3))]
-    k.wing('carbon', rows(-2.075, .440, .200, 9), thick=.12, camber=.07)
+    m = q(17, 7, 3)
+    rows = lambda x, y, ch, a: [tuple(r) for r in smooth([(-.625, x, y + .008, ch, a), (-.3, x, y, ch, a), (0, x, y + .012, ch, a), (.3, x, y, ch, a), (.625, x, y + .008, ch, a)], m)]
+    k.wing('weave' if fine else 'carbon', rows(-2.075, .440, .200, 9), thick=.12, camber=.07)
     if k.level < 2:
-        k.wing('carbon', rows(-2.265, .492, .150, 26), thick=.11, camber=.07)
+        k.wing('weave' if fine else 'carbon', rows(-2.265, .492, .150, 26), thick=.11, camber=.07)
+    if fine:
+        for z in (.340, .560):
+            k.plate('metalDark', [(-2.20, .425), (-2.27, .430), (-2.33, .505), (-2.30, .520), (-2.22, .480)], lambda x, y, w, z=z: (x, y, z + w), .0045, .001, mirror=True)
 
 
 def suspension(k):
@@ -437,6 +538,22 @@ def suspension(k):
         # Driveshafts: output flange on the casing, gaiter, shaft, outer joint.
         prof = [(.095, .058), (.150, .056), (.156, .040), (.185, .046), (.225, .030), (.255, .020), (.535, .020), (.565, .038), (.61, .040), (.63, .060), (.72, .060)]
         k.loft('metal', [[(-1.55 + math.cos(t) * rad, .352 + math.sin(t) * rad, z) for t in a] for z, rad in prof], mirror=True)
+    if k.level == 0:
+        # Rear upright furniture seen from behind: joint housings, boots, hoses and
+        # the stacked duct winglets inside each wheel.
+        for y, x in ((.455, -1.555), (.250, -1.5625), (.332, -1.660)):
+            k.disc('titan', (x, y, r - .022), (0, 0, 1), .0165, .030, 8, mirror=True, top=.8)
+        for z in (.200, .214, .228, .585, .599, .613):
+            a = np.linspace(0, 2 * math.pi, q(12, 8), endpoint=False)
+            rad = .034 if z < .3 else .046
+            k.loft('rubber', [[(-1.55 + math.cos(t) * rr, .352 + math.sin(t) * rr, zz) for t in a] for zz, rr in ((z - .006, rad * .82), (z, rad), (z + .006, rad * .82))], mirror=True)
+        for i in range(5):
+            y = .175 + i * .072
+            g = .5 + .5 * math.cos((y - .33) / .2 * 1.4)
+            k.loft('weave', [[(-1.700 - .050 * t, y + .020 * t, r - .040 + .012 * t), (-1.700 - .050 * t, y + .020 * t + .0045, r - .040 + .012 * t), (-1.700 - .050 * t, y + .020 * t + .0045, r - .115 * g + .012 * t), (-1.700 - .050 * t, y + .020 * t, r - .115 * g + .012 * t)] for t in (0, .5, 1, 1.6)], mirror=True)
+        k.plate('weave', smooth([(-1.60, .150), (-1.705, .150), (-1.775, .240), (-1.785, .350), (-1.775, .470), (-1.700, .520), (-1.60, .520)], 16, True), lambda x, y, w: (x, y, r - .034 + w), .006, .0015, mirror=True)
+        hose = smooth([(-1.62, .430, r - .03), (-1.66, .470, .50), (-1.62, .470, .36), (-1.50, .440, .22)], 9)
+        k.tube('metal', hose, .0045, .0045, 5, mirror=True)
     # Brake duct scoops: intake mouth faces forward, body tucks towards the hub.
     for x0, y0, z0, h, w in (((1.655, .335, .600, .150, .040), (-1.435, .350, .560, .165, .036))):
         n = q(12, 8, 4)
@@ -456,23 +573,45 @@ def tail(k):
     g = np.linspace(0, 2 * math.pi, m, endpoint=False) + math.pi / m
     pick = lambda x, y0, y1, w: [(x, (y0 + y1) / 2 + (y1 - y0) / 2 * np.sign(math.sin(t)) * abs(math.sin(t)) ** .5, w * np.sign(math.cos(t)) * abs(math.cos(t)) ** .5) for t in g]
     k.loft('metalDark', [pick(-1.20, .20, .47, .150), pick(-1.50, .20, .48, .138), pick(-1.68, .205, .475, .122), pick(-1.95, .215, .440, .098), pick(-2.13, .225, .380, .090)][::q(1, 1, 4)], name='gearbox')
+    if k.level == 0:
+        # Cast ribs, a bolted rear flange and two slim waste-gate pipes.
+        for x, w, y0, y1 in ((-1.36, .147, .198, .482), (-1.78, .117, .204, .470), (-1.88, .108, .208, .458), (-2.00, .098, .214, .432)):
+            k.loft('metalDark', [pick(x - .007, y0 - .004, y1 + .004, w + .005), pick(x + .007, y0 - .004, y1 + .004, w + .005)])
+        for z, y in ((.070, .262), (.070, .352), (.034, .392)):
+            k.disc('titan', (-2.128, y, z), (-1, 0, 0), .0075, .006, 6, mirror=True)
+        k.tube('hot', smooth([(-2.02, .400, .070), (-2.12, .408, .074), (-2.245, .420, .070)], 6), .0165, .0165, 10, caps=(False, False), mirror=True)
+        k.disc('open', (-2.238, .419, .070), (-1, .08, 0), .0160, .0006, 10, mirror=True)
+        # Scalloped heat shield over the pipe.
+        a0 = np.linspace(-.95, .95, 9)
+        k.loft('titan', [[(x, .468 + (x + 2.05) * -.14 + math.cos(t) * r_, math.sin(t) * r_) for t in a0] for x, r_ in ((-2.045, .083), (-2.10, .080), (-2.175, .0775))], loop=False, ref=(-2.1, .40, 0))
     # Exhaust: rolled hot-metal lip and a real bore.
     k.loft('hot', [c(-2.02, .455, .070), c(-2.15, .478, .068), c(-2.285, .492, .0665), c(-2.302, .494, .0700), c(-2.308, .494, .0660), c(-2.300, .494, .0590)][::q(1, 1, 5)], caps=(True, False), name='exhaust')
     k.loft('open', [c(-2.300, .494, .0590), c(-2.18, .482, .054)], caps=(False, True), ref=(-2.6, .49, 0))
+    if k.level == 0:
+        k.loft('hot', [c(-2.236, .4875, .0705), c(-2.242, .4880, .0735), c(-2.250, .4885, .0735), c(-2.256, .4890, .0700)], caps=(False, False))
     # Crash structure and rain light housing.
     pr = lambda x, y0, y1, w, e=.35: [(x, (y0 + y1) / 2 + (y1 - y0) / 2 * np.sign(math.sin(t)) * abs(math.sin(t)) ** e, w * np.sign(math.cos(t)) * abs(math.cos(t)) ** e) for t in a + math.pi / n]
     k.loft('carbon', [pr(-2.10, .160, .345, .115), pr(-2.25, .200, .372, .092), pr(-2.400, .250, .378, .072), pr(-2.436, .262, .374, .066)][::q(1, 1, 3)], name='crash')
     if k.level == 2:
         k.box('lamp', (-2.446, .322, 0), (.012, .066, .090), 0)
         return
-    k.box('open', (-2.440, .321, 0), (.014, .086, .112), .003)
-    for i in range(q(5, 3)):
-        for j in range(q(3, 2)):
-            w, h = q((.0165, .0165), (.030, .028))
-            k.box('lamp', (-2.4495, q(.299, .307) + j * q(.0215, .034), (i - q(2, 1)) * q(.0205, .035)), (.008, h, w), q(.0025, 0))
-    if k.level == 0:
-        # Cooling louvres on the engine cover and jack point.
-        k.box('titan', (-2.452, .262, 0), (.018, .012, .030), .003)
+    if k.level:
+        k.box('open', (-2.440, .321, 0), (.014, .086, .112), .003)
+        for i in range(3):
+            for j in range(2):
+                k.box('lamp', (-2.4495, .307 + j * .034, (i - 1) * .035), (.008, .028, .030), 0)
+        return
+    # Rain light: a bezelled lens with fifteen separate cells and a cooling fin above.
+    k.box('satin', (-2.4390, .321, 0), (.016, .096, .124), .004)
+    k.box('open', (-2.4478, .321, 0), (.0020, .080, .108), .0008)
+    for i in range(5):
+        for j in range(3):
+            y, z = .2975 + j * .0235, (i - 2) * .0207
+            k.loft('lamp', [[(-2.4482 - d, y + a * h, z + b * w) for a, b in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for d, h, w in ((0, .0100, .0088), (.0040, .0094, .0082), (.0058, .0066, .0054))], caps=(False, True))
+    for z in (-.036, -.018, 0, .018, .036):
+        k.box('carbon', (-2.405, .386, z), (.055, .014, .0030), 0)
+    # Jacking hook below the light.
+    k.tube('titan', smooth([(-2.41, .252, .022), (-2.452, .246, .018), (-2.462, .246, 0), (-2.452, .246, -.018), (-2.41, .252, -.022)], 9), .0042, .0042, 5)
 
 
 def vanes(k):
@@ -487,61 +626,125 @@ def vanes(k):
         k.blade('carbon', (x, y, .265), (x - .175, y + .012, .640), .055, .006, mirror=True)
 
 
+# Stroke letters on a unit cell (x 0…1 along the tyre, y 0…1 outwards).
+GLYPH = {'A': [(0, 0, .5, 1), (.5, 1, 1, 0), (.22, .38, .78, .38)], 'U': [(0, 1, 0, .1), (0, .06, 1, .06), (1, .1, 1, 1)],
+         'G': [(1, .92, 0, .92), (0, .95, 0, .05), (0, .06, 1, .06), (1, 0, 1, .5), (1, .48, .5, .48)], 'M': [(0, 0, 0, 1), (0, 1, .5, .35), (.5, .35, 1, 1), (1, 1, 1, 0)],
+         'E': [(0, 0, 0, 1), (0, .92, 1, .92), (0, .5, .8, .5), (0, .08, 1, .08)], 'N': [(0, 0, 0, 1), (0, 1, 1, 0), (1, 0, 1, 1)],
+         'T': [(0, .92, 1, .92), (.5, .92, .5, 0)], '0': [(0, 0, 0, 1), (0, .92, 1, .92), (1, 1, 1, 0), (1, .08, 0, .08)], '7': [(0, .92, 1, .92), (1, 1, .35, 0)]}
+
+
 def wheel(level, rear):
-    """Axle-local: +Z is the outer face. Tyre silhouette stays the old one."""
+    """Axle-local: +Z is the outer face. Tyre silhouette stays the old one.
+    level 0 own car, 1 the rivals right ahead, 2 other rivals, 3 distant."""
     k = Kit(level)
     q = k.q
     R, W = (.35, .205) if rear else (.33, .165)
-    n = q(36, 24, 13)
+    n = q(48, 30, 24, 13)
     rim = R - .070
     o, i = W, -W
-    tyre = [(rim + .004, i + .012), (rim + .026, i + .002), (R - .026, i + .004), (R - .008, i + .020), (R, i + .050), (R, 0), (R, o - .050), (R - .008, o - .020), (R - .026, o - .004), (rim + .036, o - .0005), (rim + .012, o - .006), (rim + .002, o - .016)]
-    if level:
-        tyre = [tyre[j] for j in q((), (0, 1, 3, 4, 6, 7, 9, 11), (0, 3, 7, 9, 11))]
-    k.lathe('rubber', tyre, n)
+    if level < 2:
+        # Round shoulders, a proud rim guard and a softly crowned tread. Wear is
+        # painted as whole rings only, so nothing on the tread can strobe.
+        side = [(rim + .002, o - .016), (rim + .008, o - .0065), (rim + .014, o - .0042), (rim + .020, o - .0022), (rim + .036, o - .0005), (rim + .050, o - .0030), (R - .0125, o - .0085), (R - .0068, o - .0155), (R - .0030, o - .0245), (R - .0010, o - .036)]
+        if level:
+            side = [side[j] for j in (0, 1, 3, 4, 6, 7, 9)]
+        inner = [(r_, -z) for r_, z in side]
+        k.lathe('rubber', side[::-1], n)
+        k.lathe('rubber', inner, n)
+        a = R - .0010, o - .036
+        k.lathe('tireWear', [(R - .0010, -o + .036), (R - .0004, -o + .052)], n)
+        k.lathe('rubber', [(R - .0004, -o + .052), (R, -o * .42)], n)
+        k.lathe('tireScrub', [(R, -o * .42), (R, o * .42)], n)
+        k.lathe('rubber', [(R, o * .42), (R - .0004, o - .052)], n)
+        k.lathe('tireWear', [(R - .0004, o - .052), a], n)
+    else:
+        tyre = [(rim + .004, i + .012), (rim + .026, i + .002), (R - .026, i + .004), (R - .008, i + .020), (R, i + .050), (R, 0), (R, o - .050), (R - .008, o - .020), (R - .026, o - .004), (rim + .036, o - .0005), (rim + .012, o - .006), (rim + .002, o - .016)]
+        k.lathe('rubber', [tyre[j] for j in ((0, 1, 3, 4, 6, 7, 9, 11) if level == 2 else (0, 3, 7, 9, 11))], n)
     # Moulded colour ring on the outer wall.
     b = rim + .034
-    k.lathe('tireBand', [(b + .0115, o + .0008), (b, o + .0010)], n)
     if level < 2:
-        k.lathe('tireBand', [(b, i - .0004), (b + .0095, i + .0002)], n)
-        # Sidewall lettering blocks (abstract dashes, no maker's name).
+        k.lathe('tireBand', [(b + .0030, o + .0008), (b - .0030, o + .0010)], n)
+        k.lathe('tireBand', [(b - .0052, o + .0006), (b - .0066, o + .0002)], n)
+        k.lathe('tireBand', [(b, i - .0004), (b + .0060, i + .0002)], n)
+        # Raised lettering: the game's own word marks, faded out at speed.
+        r0, r1 = b + .0065, b + .0225
+        lift = lambda rr: np.interp(rr, [rim + .036, rim + .050, R - .0125], [o - .0005, o - .0030, o - .0085]) + (.0010 if level == 0 else .0021)
+        for word, mid in (('AUGMENT', math.pi / 2), ('AG07', -math.pi / 2)):
+            wide, gap, pen = .062, .030, .0036
+            total = len(word) * wide + (len(word) - 1) * gap
+            for c, ch in enumerate(word):
+                t0 = mid + total / 2 - c * (wide + gap)
+                for x0, y0, x1, y1 in GLYPH[ch]:
+                    p = np.array([[x0 * wide * r0, y0 * (r1 - r0)], [x1 * wide * r0, y1 * (r1 - r0)]])
+                    d = (p[1] - p[0]) / np.linalg.norm(p[1] - p[0])
+                    p += np.outer((-1, 1), d) * pen * .42             # strokes meet at the corners
+                    m = np.array([-d[1], d[0]]) * pen / 2
+                    v, cuts = [], q(3, 1)               # follow the round shoulder
+                    for g in np.linspace(0, 1, cuts + 1):
+                        for u in (p[0] + (p[1] - p[0]) * g - m, p[0] + (p[1] - p[0]) * g + m):
+                            rr, t = r0 + u[1], t0 - u[0] / r0
+                            v.append((rr * math.cos(t), rr * math.sin(t), lift(rr)))
+                    k.add('tireText', v, [(2 * g, 2 * g + 1, 2 * g + 3, 2 * g + 2) for g in range(cuts)])
+    else:
+        k.lathe('tireBand', [(b + .0115, o + .0008), (b, o + .0010)], n)
+    if level == 2:
         for t0 in (0, math.pi):
             for j, wd in enumerate((.090, .030, .060, .030, .090)):
                 c = t0 + (-.27 + (0, .125, .205, .285, .365)[j])
-                rows = np.linspace(c, c + wd, 3)
                 r0, r1 = b + .0165, b + .0245
-                v = [(rr * math.cos(t), rr * math.sin(t), o - .0004 - (rr - b) * .060) for t in rows for rr in (r0, r1)]
-                k.add('tireText', v, [(0, 2, 3, 1), (2, 4, 5, 3)])
+                v = [(rr * math.cos(t), rr * math.sin(t), o - .0004 - (rr - b) * .060) for t in (c, c + wd) for rr in (r0, r1)]
+                k.add('tireText', v, [(0, 2, 3, 1)])
     # Barrel: bright machined outer lip, dark inner wall, disc behind spokes.
-    k.lathe('metal', [(rim + .002, o - .016), (rim - .004, o - .008), (rim - .012, o - .010), (rim - .014, o - .022)][::q(1, 1, 3)], n)
+    k.lathe('metal', [(rim + .002, o - .016), (rim - .004, o - .008), (rim - .012, o - .010), (rim - .014, o - .022)][::q(1, 1, 1, 3)], n)
     k.lathe('metalDark', [(rim - .014, o - .022), (rim - .028, o - .075), (rim - .030, i + .055)], n)
     # Inner drum closes the wheel towards the car.
-    k.lathe('carbon', [(.045, i + .010), (.075, i - .004), (rim - .050, i - .002), (rim - .016, i + .008), (rim + .004, i + .012)][::q(1, 1, 2)], n)
+    k.lathe('carbon', [(.045, i + .010), (.075, i - .004), (rim - .050, i - .002), (rim - .016, i + .008), (rim + .004, i + .012)][::q(1, 2, 1, 2)], n)
     if level < 2:
+        # Brake duct face: a stepped drum with a ring of cooling mouths.
+        k.lathe('weave', [(rim - .058, i - .0025), (rim - .064, i - .0100), (.112, i - .0105), (.104, i - .0035)], n)
+        for s in range(q(12, 8)):
+            t = 2 * math.pi * s / q(12, 8)
+            v = [((.150 + dr) * math.cos(t + dt), (.150 + dr) * math.sin(t + dt), i - .0112) for dr, dt in ((-.020, -.085), (.022, -.100), (.022, .060), (-.020, .045))]
+            k.add('open', v, [(0, 1, 2, 3)])
+    if level < 3:
         d = o - .092
-        k.lathe('metal', [(.170, d - .012), (.170, d), (.095, d)][-q(3, 2):], q(32, 16))     # brake disc
-    m = 10 if level < 2 else 0
+        k.lathe('metal', [(.170, d - .012), (.170, d), (.095, d)][-q(3, 3, 2):], q(40, 24, 16))     # brake disc
+        if level < 2:
+            k.lathe('metalDark', [(.110, d + .0005), (.110, d + .014), (.060, d + .016)], q(28, 16))   # disc bell
     hub = o - .034
-    for s in range(m):
-        t = 2 * math.pi * s / m
-        for side in q((-1, 1), (0,)):
+    for s in range(10 if level < 3 else 0):
+        t = 2 * math.pi * s / 10
+        for side in q((-1, 1), (-1, 1), (0,)):
             r0, r1 = .040, rim - .016
-            u = q(4, 2)
+            u = q(6, 3, 2)
             rows = []
             for g in np.linspace(0, 1, u):
                 r = r0 + (r1 - r0) * g
                 ang = t + side * (.050 + .058 * g ** 1.5)
                 z = hub - .022 * math.sin(math.pi * g) + (.010) * g
-                w = q(.0075, .016) + .004 * (1 - g)
+                w = q(.0075, .0075, .016) + .004 * (1 - g)
                 c, sn = math.cos(ang), math.sin(ang)
                 rad, tan = np.array([c, sn, 0]), np.array([-sn, c, 0])
                 p = rad * r + [0, 0, z]
                 rows.append([p - tan * w + [0, 0, -.012], p - tan * w * .55, p + tan * w * .55, p + tan * w + [0, 0, -.012]])
             k.loft('spoke', rows, loop=False, ref=(0, 0, -5))
-    if level == 2:
+    if level < 3:
+        # Averaged spokes for a turning wheel. Folded into the hub at rest (runtime).
+        rows = [(rim - .015, o - .0215), (rim * .62, hub - .0085), (.058, hub + .0015)]
+        k.lathe('spinDisc', rows if level < 2 else rows[::2], n)
+    if level == 3:
         k.lathe('spoke', [(rim - .018, o - .024), (.03, hub), (.001, hub)], n)
-    k.lathe('metalDark', [(.062, hub - .016), (.052, hub + .002), (.030, hub + .006)], q(20, 10, 7))
-    k.lathe('nut', [(.030, hub + .004), (.027, hub + .020), (.016, hub + .024), (.013, hub + .012), (.0005, hub + .012)][::q(1, 2, 4)], q(12, 6, 6))
+    k.lathe('metalDark', [(.062, hub - .016), (.052, hub + .002), (.030, hub + .006)], q(28, 14, 10, 7))
+    if level < 2:
+        # Six drive pegs, then a flanged hexagonal nut with its locking pin.
+        for s in range(6):
+            t = 2 * math.pi * (s + .5) / 6
+            k.disc('titan', (.043 * math.cos(t), .043 * math.sin(t), hub + .0030), (0, 0, 1), .0050, .0058, 6, top=.8)
+        k.lathe('nut', [(.032, hub + .004), (.031, hub + .0085), (.0265, hub + .0095)], q(20, 14))
+        k.lathe('nut', [(.0265, hub + .0095), (.0250, hub + .0235), (.0205, hub + .0262), (.0140, hub + .0262), (.0125, hub + .0140)], 6)
+        k.lathe('titan', [(.0125, hub + .0140), (.0110, hub + .0215), (.0005, hub + .0225)], q(12, 8))
+    else:
+        k.lathe('nut', [(.030, hub + .004), (.027, hub + .020), (.016, hub + .024), (.013, hub + .012), (.0005, hub + .012)][::q(1, 1, 2, 4)], 6)
     return k
 
 
@@ -577,9 +780,49 @@ def details(k):
     k.seam(nose, down(1.92, 0, .115), top, q(8, 5))
     if not hd:
         return
+    # Own car only: removable cover halves, pod lids, nose hatch and fuel flap.
+    k.seam(cover, [(-.62, .9, .022), (-.95, .9, .024), (-1.25, .9, .024), (-1.50, .9, .022)], top, 14, .0022)
+    k.seam(cover, down(-1.02, 0, .235), top, 9, .0024)
+    k.seam(cover, [(-.62, .62, .5), (-.66, .56, .5), (-.80, .53, .5), (-.94, .56, .5), (-.96, .62, .5)], side, 12, .0024)
+    k.seam(pod, [(.44, .9, .455), (.16, .9, .452), (-.14, .9, .455), (-.38, .9, .455)], top, 12, .0024)
+    k.seam(pod, down(.13, .455, .50), top, 3, .0024)
+    k.seam(nose, [(1.30, 1, .085), (1.32, 1, .045), (1.33, 1, 0)], top, 5, .0024)
+    k.seam(nose, [(1.30, 1, .085), (1.12, 1, .095), (1.02, 1, .100)], top, 6, .0024)
+    k.seam(nose, [(1.02, 1, .100), (1.005, 1, .055), (1.00, 1, 0)], top, 5, .0024)
+    k.seam(cover, [(-1.16 + .040 * math.cos(t), .9, .150 + .040 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 13)], top, 13, .0022)
+    k.studs(cover, [(-1.055, 1, z) for z in (.05, .13, .20)] + [(x, 1, .040) for x in (-.75, -.90, -1.2, -1.35)], top)
+    k.studs(nose, [(1.275, 1, .070), (1.04, 1, .082)], top, r=.0040)
     k.studs(cover, [(-.575, 1, .045), (-.575, 1, .110), (-1.49, 1, .06), (-1.49, 1, .16), (-1.49, 1, .245), (-1.55, 1, .06), (-1.55, 1, .16)], top)
     k.studs(pod, [(.612, 1, z) for z in (.47, .55, .63, .71)] + [(.558, 1, z) for z in (.47, .55, .63, .71)] + [(-.372, 1, z) for z in (.47, .58, .69)], top)
     k.studs(pod, [(x, 1, .468) for x in (.44, .30, .16, .02, -.12)], top)
     k.studs(sur, [(x, 1, .292) for x in (-.24, -.02, .20, .42)] + [(-.33, 1, .30), (.27, 1, .33), (.27, 1, .37)], top, r=.0044)
     k.studs(nose, [(.96, 1, z) for z in (.05, .13, .20)] + [(.90, 1, z) for z in (.05, .13, .20)] + [(1.945, 1, .05)], top, r=.0044)
     k.studs(nose, [(.62, 1, .10), (.62, 1, .16)], top)
+
+
+def sensors(k):
+    """Aerials, pitot and small sensor pods. Everything ahead of the driver stays
+    below the line of sight over the nose; the rest is behind the camera."""
+    cover = k.skin('cover')
+    # Fin aerial and two satellite domes on the engine cover spine.
+    y = k.drop(cover, [(-.93, 1, 0), (-1.10, 1, 0), (-1.28, 1, 0)], (0, -1, 0))
+    p = y[0][0]
+    k.plate('satin', [(p[0] + .040, p[1] - .010), (p[0] + .012, p[1] + .034), (p[0] - .024, p[1] + .040), (p[0] - .034, p[1] - .016)], lambda x, y, w: (x, y, w), .0070, .0016)
+    for (c, m), r in zip(y[1:], (.024, .017)):
+        k.disc('satin', c - m * .002, m, r * 1.12, .0040, 12, top=.96)
+        k.disc('glassy', c + m * .002, m, r, .0095, 12, top=.62)
+    if not k.own:
+        return
+    nose = k.skin('nose')
+    drop = lambda x, z=0: k.drop(nose, [(x, 1, z)], (0, -1, 0))[0]
+    # Pitot: a short mast with a forward probe, well inside the nose outline.
+    c, m = drop(1.20)
+    k.blade('satin', c - [0, .008, 0], c + [.004, .034, 0], .026, .0070, chord2=.016, n=5)
+    k.tube('titan', [c + [-.006, .034, 0], c + [.030, .035, 0], c + [.062, .035, 0]], .0034, .0034, 6, taper=[1.15, 1, .72])
+    # Tyre-temperature eyes looking sideways, and an antenna patch.
+    for x in (1.42,):
+        c, m = drop(x, .060)
+        k.box('satin', c + [0, .004, .004], (.034, .014, .018), .003, mirror=True)
+        k.disc('glassy', c + [0, .005, .013], (0, 0, 1), .0046, .0010, 8, mirror=True)
+    c, m = drop(.80, .0)
+    k.disc('satin', c - m * .001, m, .020, .0050, 12, top=.86)
