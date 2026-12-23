@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {openSite,browserArgs} from './helpers/app-site.mjs';
 import {ROOT} from '../tools/app-files.mjs';
 import {within} from '../js/gpu-test/metrics.js';
-import {deadline} from './helpers/gpu-deadline.mjs';
+import {deadline,disposeScene} from './helpers/gpu-deadline.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright'),site=await openSite({root:ROOT}),browser=await chromium.launch(browserArgs);
 const out=resolve(process.env.AGP_GPU_OUT||'/tmp/agp-gpu-evidence');await mkdir(out,{recursive:true});const results=[];
 try{
@@ -25,6 +25,11 @@ try{
    if(kind==='tri'){triExtraCalls??=r.extra.calls;assert.equal(r.extra.calls,triExtraCalls);}
    const {shot,...data}=r;results.push({kind,targetTris:tri,targetCalls:calls,...data});await writeFile(resolve(out,'calibration-v2.json'),JSON.stringify(results,null,2));
    if(shot)await writeFile(resolve(out,'mixed-scenery.jpg'),Buffer.from(shot.split(',')[1],'base64'));
+   // Separate actual software GPU completion from teardown. Renderer.info
+   // updates at submission, and queued SwiftShader work must not silently
+   // consume the cleanup deadline. This is a test-only synchronization.
+   await deadline(p.evaluate(()=>{const gl=document.getElementById('view3d-canvas').getContext('webgl2');gl.finish();if(gl.isContextLost())throw Error('context lost while draining draw');}),180000,'Confirm GPU completion '+kind+' '+calls);
+   console.log('GPU completed',kind,tri,calls);
  }
- await deadline(p.evaluate(()=>__gpuBenchFrame.dispose()),60000,'Load scene dispose');await p.waitForFunction(()=>__gpuBenchFrame.contextReleased,{},{timeout:30000});
+ await disposeScene(p,'Load');
 }finally{await browser.close();site.close();}

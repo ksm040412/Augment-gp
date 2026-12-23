@@ -7,6 +7,7 @@ const GROUPS=['base-first','tri','draw','resolution','combined','base-last'];
 const groupOf=stage=>GROUPS.indexOf(stage.kind==='base'?stage.id:stage.kind);
 const resumable=()=>Number.isInteger(nextGroup)&&nextGroup>=0&&nextGroup<GROUPS.length;
 const interruption=row=>['error','interrupted','stopped'].includes(row.status);
+const provisional=kind=>rows.some(r=>r.kind===kind&&interruption(r))?' (임시)':'';
 let rows=[],heatRow=null,running=false,stopRequested=false,active=null,mode='standard',invalidations=0,needsFocus=false,lowPowerHint=false,latestRecommendation=null,interrupted=null,graphicsFault=false,storageFailed=false,wakeLock=null,lockPending=false,leaving=false,nextGroup=null;
 const mobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const orientationOK=()=>innerWidth>innerHeight&&!document.hidden,delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -73,6 +74,7 @@ async function foreground(){
 }
 async function stageOnce(stage,tail){
   await foreground();if(stopRequested)return {status:'stopped'};
+  if(mode==='standard'){const at=groupOf(stage);if(at>=0)nextGroup=at+1;}
   persist(stage);estimate(stage.label,(stage.kind==='heat'?603:23)+tail);$('run-status').textContent='실제 경기 장면 준비 중';
   const frame=document.createElement('iframe');frame.title='AG07 실제 경기 시험';frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
   const url=new URL('./gpu-test-frame.html',location.href);
@@ -97,7 +99,7 @@ async function perform(stage,tail=0){
   // Keep requested vs actual fields separate. No invalid/calibration-only
   // result can masquerade as a measured stable value.
   const row={...stage,...r,requested:{...stage},invalidRetries:tries};
-  row.targetMet=r.status==='complete'&&targetMet(row,stage);
+  row.targetMet=r.status==='complete'&&!r.calibrationOnly&&r.mirrorFrames>0&&targetMet(row,stage);
   if(leaving)return row;
   if(stage.kind==='heat')heatRow=row;else rows.push(row);
   if(r.status==='error'){graphicsFault=true;stopRequested=true;}
@@ -144,9 +146,9 @@ function display(heat=false){
   hub.hidden=false;run.hidden=true;intro.hidden=true;result.hidden=false;
   const rec=latestRecommendation=recommendations(rows,[],eligible(),heatRow);
   $('summary').replaceChildren(...[
-    ['삼각형 한계',(rec.ceiling?'800만 이상':compact(rec.triangle))],
-    ['그리기 한계',(rec.drawCeiling?'1,300회 이상':num(rec.draw)+'회')],
-    ['최고 해상도',rec.resolution?'×'+fmt(rec.resolution)+(rec.resolutionCeiling?' 이상':rec.resolution===Math.max(...DPR_TARGETS.filter(d=>d<=devicePixelRatio))?' (기기 최대)':''):'—'],
+    ['삼각형 한계',(rec.ceiling?'800만 이상':compact(rec.triangle))+provisional('tri')],
+    ['그리기 한계',(rec.drawCeiling?'1,300회 이상':num(rec.draw)+'회')+provisional('draw')],
+    ['최고 해상도',rec.resolution?'×'+fmt(rec.resolution)+(rec.resolutionCeiling?' 이상':rec.resolution===Math.max(...DPR_TARGETS.filter(d=>d<=devicePixelRatio))?' (기기 최대)':'')+provisional('resolution'):'—'+provisional('resolution')],
     ['10분 통과 예산',rec.validated?compact(rec.validated.tris)+' / '+num(rec.validated.calls)+'회 ×'+fmt(rec.validated.dpr):rec.eligible&&rec.combined?'임시 '+compact(rec.triBudget)+' / '+num(rec.drawBudget)+'회':'미확정']
   ].map(([label,value])=>{const box=document.createElement('div'),small=document.createElement('span'),b=document.createElement('b');small.textContent=label;b.textContent=value;box.append(small,b);return box;}));
   const body=$('result-table').tBodies[0];body.replaceChildren();
@@ -177,11 +179,12 @@ async function begin(thermal=false,resume=false){
       const c=latestRecommendation.combined.requested??latestRecommendation.combined;
       await perform({...c,id:'heat',kind:'heat',label:'10분 발열 시험'});
     }else{
-      // Persist the next *kind* before entering a kind. A crash/reload or
-      // explicit stop can never automatically re-enter that interrupted kind.
+      // A group not yet started remains next. stageOnce advances the cursor
+      // when its first actual stage starts, so a crash within that kind never
+      // repeats it, while a reload between kinds does not skip an unstarted one.
       for(let i=from;i<GROUPS.length&&!stopRequested;i++){
         const kind=GROUPS[i];
-        nextGroup=i+1;persist();
+        nextGroup=i;persist();
         if(kind==='base-first'){
           const first=await perform({id:kind,kind:'base',label:'기본 (처음)'},391);
           if(first.fps>=27&&first.fps<=34)lowPowerHint=true;
@@ -191,6 +194,7 @@ async function begin(thermal=false,resume=false){
         else if(kind==='resolution')await sweep(kind,DPR_TARGETS.filter(n=>n<=devicePixelRatio),69);
         else if(kind==='combined')await combined();
         else await perform({id:kind,kind:'base',label:'기본 (끝)'});
+        if(!leaving){nextGroup=i+1;persist();}
       }
     }
   }finally{closeFrame({status:'stopped'});running=false;releaseWake();if(!leaving){persist();display(thermal);}}
@@ -198,7 +202,7 @@ async function begin(thermal=false,resume=false){
 function summaryText(){
   const r=latestRecommendation??recommendations(rows,[],eligible(),heatRow),lines=[
     'Augment GP GPU TEST 2 · '+VERSION,'기기 '+navigator.platform+' / DPR '+devicePixelRatio+' / '+innerWidth+'×'+innerHeight,
-    '삼각형 '+(r.ceiling?'800만 이상':compact(r.triangle)),'그리기 '+(r.drawCeiling?'1300 이상':num(r.draw)),'최고 배율 '+fmt(r.resolution),
+    '삼각형 '+(r.ceiling?'800만 이상':compact(r.triangle))+provisional('tri'),'그리기 '+(r.drawCeiling?'1300 이상':num(r.draw))+provisional('draw'),'최고 배율 '+fmt(r.resolution)+provisional('resolution'),
     '예산 '+(r.validated?'10분 통과 '+compact(r.validated.tris)+' / '+num(r.validated.calls)+' ×'+fmt(r.validated.dpr):r.eligible&&r.combined?'임시 '+compact(r.triBudget)+' / '+num(r.drawBudget):'미확정'),
     '단계: 실제 삼각형 / 호출 / 평균·1% FPS / >20ms·>34ms / 계산 평균·상위1% ms'
   ];
