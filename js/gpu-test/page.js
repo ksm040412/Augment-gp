@@ -132,7 +132,7 @@ function display(heat=false){
   $('summary').replaceChildren(...[
     ['삼각형 한계',(rec.ceiling?'800만 이상':compact(rec.triangle))],
     ['그리기 한계',(rec.drawCeiling?'1,300회 이상':num(rec.draw)+'회')],
-    ['최고 해상도',rec.resolution?'×'+fmt(rec.resolution)+(rec.resolutionCeiling?' 이상':''):'—'],
+    ['최고 해상도',rec.resolution?'×'+fmt(rec.resolution)+(rec.resolutionCeiling?' 이상':rec.resolution===Math.max(...DPR_TARGETS.filter(d=>d<=devicePixelRatio))?' (기기 최대)':''):'—'],
     ['10분 통과 예산',rec.validated?compact(rec.validated.tris)+' / '+num(rec.validated.calls)+'회 ×'+fmt(rec.validated.dpr):rec.eligible&&rec.combined?'임시 '+compact(rec.triBudget)+' / '+num(rec.drawBudget)+'회':'미확정']
   ].map(([label,value])=>{const box=document.createElement('div'),small=document.createElement('span'),b=document.createElement('b');small.textContent=label;b.textContent=value;box.append(small,b);return box;}));
   const body=$('result-table').tBodies[0];body.replaceChildren();
@@ -176,7 +176,7 @@ function summaryText(){
   const r=latestRecommendation??recommendations(rows,[],eligible(),heatRow),lines=[
     'Augment GP GPU TEST 2 · '+VERSION,'기기 '+navigator.platform+' / DPR '+devicePixelRatio+' / '+innerWidth+'×'+innerHeight,
     '삼각형 '+(r.ceiling?'800만 이상':compact(r.triangle)),'그리기 '+(r.drawCeiling?'1300 이상':num(r.draw)),'최고 배율 '+fmt(r.resolution),
-    '예산 '+(r.validated?'10분 통과 '+compact(r.validated.tris)+' / '+num(r.validated.calls)+' ×'+fmt(r.validated.dpr):r.combined?'임시 '+compact(r.triBudget)+' / '+num(r.drawBudget):'미확정'),
+    '예산 '+(r.validated?'10분 통과 '+compact(r.validated.tris)+' / '+num(r.validated.calls)+' ×'+fmt(r.validated.dpr):r.eligible&&r.combined?'임시 '+compact(r.triBudget)+' / '+num(r.drawBudget):'미확정'),
     '단계: 실제 삼각형 / 호출 / 평균·1% FPS / >20ms·>34ms / 계산 평균·상위1% ms'
   ];
   for(const x of rows)lines.push(x.label+' '+statusText(x)+' | '+compact(x.tris)+' / '+num(x.calls)+' / '+fmt(x.fps)+'·'+fmt(x.low1)+' / '+fmt(x.over20)+'·'+fmt(x.over34)+'% / '+fmt(x.computeMs)+'·'+fmt(x.computeTop1Ms));

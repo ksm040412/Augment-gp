@@ -92,9 +92,9 @@ export function createSceneryLoad(sources,kind){
   const draw=kind==='draw'||kind==='combined'||kind==='heat',N=sources.length;
   const geos=new Map(),meshes=[],batches=[],unique=[],dummy=new T.Object3D(),dir=new T.Vector3();
   let addedCalls=0,addedTriangles=0,uniqueDraws=0,repeatDraws=0,objects=0,mixCounts={},slots=[],lastAspect=0,lastKey='',planned=0,prepared=false,locked=false,lockedPer=0,lastPer=0;
-  const densityBySource=Array.from({length:N},()=>new Set([1])),uploaded=Array.from({length:N},()=>new Set()),warmMeshes=[];
+  const densityBySource=Array.from({length:N},()=>new Set([1])),uploaded=Array.from({length:N},()=>new Set()),warmMeshes=[],nearestCache=new Map();
   const geometry=(i,n)=>{
-    if(locked){const set=uploaded[i].size?uploaded[i]:densityBySource[i];if(!set.has(n))n=[...set].sort((a,b)=>Math.abs(a-n)-Math.abs(b-n))[0];}
+    if(locked){const set=uploaded[i].size?uploaded[i]:densityBySource[i];if(!set.has(n)){const k=i+':'+n;if(!nearestCache.has(k))nearestCache.set(k,[...set].sort((a,b)=>Math.abs(a-n)-Math.abs(b-n))[0]);n=nearestCache.get(k);}}
     const key=i+':'+n;
     if(!geos.has(key)){const g=tessellate(sources[i].faces,n);g.userData={density:n};geos.set(key,g);densityBySource[i].add(n);}
     return geos.get(key);
@@ -132,7 +132,16 @@ export function createSceneryLoad(sources,kind){
     // churn during driving. Actual full-frame stats remain authoritative.
     const per=Math.round(delta/count/8)*8,key=count+':'+per;
     if(lastKey===key)return;lastKey=key;planned=count;lastPer=per;
-    const specs=sources.map((_,i)=>levels(i,per));
+    // A terminal/hangar may have more original faces than the target
+    // average per prop. Lower the density of the smaller props instead of
+    // overshooting the 1m draw-series target at the upper call count.
+    let lower=0,upper=per;
+    for(let k=0;k<18;k++){
+      const p=(lower+upper)/2;
+      const avg=sources.reduce((sum,src)=>sum+Math.max(src.faces.length,p),0)/N;
+      if(avg>per)upper=p;else lower=p;
+    }
+    const specs=sources.map((_,i)=>levels(i,(lower+upper)/2));
     if(!prepared&&!locked){
       for(let i=0;i<N;i++){
         const {lo,hi}=specs[i];

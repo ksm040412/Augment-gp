@@ -12,7 +12,7 @@ globalThis.fetch=async input=>{
 };
 globalThis.ProgressEvent??=class ProgressEvent {constructor(type,props){Object.assign(this,props,{type});}};
 const camera=new T.PerspectiveCamera(60,844/390,.5,4000);camera.position.set(0,1.5,0);camera.updateMatrixWorld(true);
-const base={tris:245238,calls:186};
+const base=process.env.AGP_GPU_BASE?JSON.parse(process.env.AGP_GPU_BASE):{tris:245238,calls:186};
 for(const [kind,tris,calls] of [['tri',1000000,0],['tri',2000000,0],['tri',3000000,0],['tri',4500000,0],['tri',6000000,0],['tri',8000000,0],['draw',1000000,400],['draw',1000000,600],['draw',1000000,900],['draw',1000000,1300],['combined',5600000,910]]){
   const sources=await scenerySources();
   assert.equal(sources.length,8);
