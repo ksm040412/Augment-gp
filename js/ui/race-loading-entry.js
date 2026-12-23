@@ -12,7 +12,7 @@
     <div class="rl-main">
       <div class="rl-info"><div class="rl-kicker">RACE BRIEFING</div><h1>경기 준비 중</h1><div class="rl-en">PREPARING RACE</div><div class="rl-meta"><span data-rl-mode></span><span data-rl-length hidden></span><span data-rl-diff hidden></span></div></div>
       <div class="rl-visual"><img alt="" hidden decoding="async"><div class="rl-map" hidden><svg viewBox="0 0 192 98" role="img" aria-label="서킷 지도"><path class="base"/><path class="line"/><circle r="3.8"/></svg><small>CIRCUIT MAP</small></div></div>
-      <section class="rl-error" hidden data-scroll><div class="rl-generic-error"><h2>경기를 불러오지 못했습니다</h2><p class="rl-reason"></p><p>연결 상태를 확인한 뒤 다시 시도하거나 메뉴로 돌아가세요.</p><div class="rl-actions"><button type="button" data-rl-retry>다시 시도</button><button type="button" data-rl-back>돌아가기</button></div></div></section>
+      <section class="rl-error" hidden data-scroll><div class="rl-generic-error"><h2>경기를 불러오지 못했습니다</h2><p class="rl-reason"></p><p class="rl-help">연결 상태를 확인한 뒤 다시 시도하거나 메뉴로 돌아가세요.</p><div class="rl-actions"><button type="button" data-rl-wait hidden>계속 기다리기</button><button type="button" data-rl-retry>다시 시도</button><button type="button" data-rl-back>돌아가기</button></div></div></section>
     </div>
     <footer class="rl-bottom"><div class="rl-status" role="status" aria-live="polite"><span data-rl-status>경기 진입 중</span><span class="rl-count">0 / 5</span></div>
       <div class="rl-progress" role="progressbar" aria-label="완료한 로딩 단계" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><i></i><i></i><i></i><i></i><i></i></div>
@@ -34,6 +34,7 @@
   let current=null;
   function create(url,{source=false,waitingSave=false,resume=false}={}){
     if(current)current.cancel(false);
+    const started=performance.now();
     const data=courseData(url),node=document.createElement('section');
     node.id='race-loading';node.setAttribute('aria-label','경기 로딩');node.setAttribute('role','dialog');node.setAttribute('aria-modal','true');node.setAttribute('data-scroll','');node.dataset.state='loading';
     // Parse only the fixed, authored shell. Course/route text is assigned below
@@ -54,16 +55,55 @@
     }
     const modeNode=$(node,'[data-rl-mode]');modeNode.textContent=data.mode+(resume?' · 이어하기':'');
     const diff=$(node,'[data-rl-diff]');diff.textContent=data.difficulty;diff.hidden=false;
-    let back=data.back,stage=0,state='loading',watch=0,slow=0,fade=0;
+    let back=data.back,stage=0,state='loading',watch=0,slow=0,fade=0,stalled=false,observer=null;
     document.body.append(node);const html=document.documentElement;html.dataset.raceLoading='active';
     // Do not alter the race selection overlay's own inert state. The initial
     // CSS hides all underlying body children, and the early capture guard
     // prevents control/focus leakage without changing game-owned attributes.
     node.tabIndex=-1;node.focus({preventScroll:true});
-    const stopTimers=()=>{clearTimeout(watch);clearTimeout(slow);};
-    const arm=()=>{clearTimeout(watch);if(state==='loading'&&!document.hidden)watch=setTimeout(()=>fail('응답이 없어 경기 준비를 계속할 수 없습니다. 마지막 완료 단계: '+(stage?STAGES[stage-1]:'경기 진입')),45000);};
+    const box=$(node,'.rl-error'), generic=$(box,'.rl-generic-error');
+    const waitButton=$(box,'[data-rl-wait]');
+    const stopTimers=()=>{clearTimeout(watch);clearTimeout(slow);observer?.disconnect();observer=null;};
+    // A resource timing entry arrives only when a request finishes, not for
+    // each byte. Keep the real 45s inactivity warning, but never treat silence
+    // as proof of failure: a single large download can legitimately take longer.
+    function showStall(){
+      if(state!=='loading'||document.hidden)return;
+      stalled=true;node.dataset.state='stalled';
+      box.hidden=false;generic.hidden=false;waitButton.hidden=false;
+      $(box,'h2').textContent='경기 로딩이 지연되고 있습니다';
+      $(box,'.rl-reason').textContent='응답이 없어 준비가 지연되고 있습니다. 마지막 완료 단계: '+(stage?STAGES[stage-1]:'경기 진입');
+      $(box,'.rl-help').textContent='큰 파일을 받는 중일 수 있어요. 준비가 끝나면 자동으로 경기에 진입합니다.';
+      waitButton.focus({preventScroll:true});
+    }
+    function arm(){
+      clearTimeout(watch);
+      if(state==='loading'&&!stalled&&!document.hidden)watch=setTimeout(showStall,45000);
+    }
+    function activity(){
+      if(state!=='loading')return;
+      if(stalled){stalled=false;node.dataset.state='loading';box.hidden=true;waitButton.hidden=true;node.focus({preventScroll:true});}
+      arm();
+    }
     const onVisible=()=>{if(document.hidden)clearTimeout(watch);else arm();};
     document.addEventListener('visibilitychange',onVisible);
+    // Only completed app-local requests since this cover opened count. Do
+    // not count buffered menu resources, unrelated origins, or synthetic
+    // progress percentages. Observer support is optional (Safari fallback:
+    // stage/activity signals and the non-terminal wait prompt still work).
+    if(typeof PerformanceObserver==='function'){
+      try{
+        const base=new URL('./',location.href);
+        observer=new PerformanceObserver(list=>{
+          if(list.getEntries().some(entry=>{
+            if(entry.entryType!=='resource'||!(entry.responseEnd>=started))return false;
+            try{const u=new URL(entry.name);return u.origin===base.origin&&u.pathname.startsWith(base.pathname);}
+            catch{return false;}
+          }))activity();
+        });
+        observer.observe({type:'resource',buffered:true});
+      }catch{observer?.disconnect();observer=null;}
+    }
     slow=setTimeout(()=>{if(state==='loading')$(node,'.rl-slow').hidden=false;},8000);arm();
     function release(){
       stopTimers();document.removeEventListener('visibilitychange',onVisible);
@@ -73,7 +113,7 @@
     function cancel(stop=true){if(stop&&source){window.stop();}state='cancelled';cleanup();}
     function step(n,label){
       if(state!=='loading'||!Number.isInteger(n)||n<stage||n>5)return false;
-      if(n>stage){stage=n;arm();}
+      if(n>stage){stage=n;activity();}
       $(node,'[data-rl-status]').textContent=label??(n<5?STAGES[n]+' 중':'경기 준비 완료');
       $(node,'.rl-count').textContent=n+' / 5';
       const progress=$(node,'.rl-progress');progress.setAttribute('aria-valuenow',String(n));[...progress.children].forEach((el,i)=>el.classList.toggle('done',i<n));
@@ -82,8 +122,10 @@
     function fail(reason,legacy){
       if(state!=='loading')return false;
       state='error';stopTimers();html.dataset.raceLoading='error';node.dataset.state='error';
-      const box=$(node,'.rl-error');box.hidden=false;
-      if(legacy){$(box,'.rl-generic-error').hidden=true;box.append(legacy);}
+      box.hidden=false;waitButton.hidden=true;
+      $(box,'h2').textContent='경기를 불러오지 못했습니다';
+      $(box,'.rl-help').textContent='연결 상태를 확인한 뒤 다시 시도하거나 메뉴로 돌아가세요.';
+      if(legacy){generic.hidden=true;box.append(legacy);}
       else $(box,'.rl-reason').textContent=String(reason||'경기 파일을 준비하지 못했습니다.');
       return true;
     }
@@ -99,10 +141,11 @@
     node.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(button?.hasAttribute('data-rl-back'))goBack();
-      else if(button?.hasAttribute('data-rl-retry'))location.reload();
+      else if(button?.hasAttribute('data-rl-wait'))activity();
+      else if(button?.hasAttribute('data-rl-retry')){state='cancelled';stopTimers();location.reload();}
     });
     const api={node,step,fail,complete,cancel,blocks:()=>state==='loading'||state==='error'||state==='cancelled',failed:()=>state==='error'||state==='cancelled',
-      activity:()=>{if(state==='loading')arm();},setBack:href=>{back=href;},backHref:()=>back,resume:()=>{if(data.season)modeNode.textContent=data.mode+' · 이어하기';},active:()=>state==='loading',navigate:()=>{waitingSave=false;step(0,'경기 페이지 여는 중');}};
+      activity,setBack:href=>{back=href;},backHref:()=>back,resume:()=>{if(data.season)modeNode.textContent=data.mode+' · 이어하기';},active:()=>state==='loading',navigate:()=>{waitingSave=false;step(0,'경기 페이지 여는 중');}};
     current=api;step(source?0:1,source?(waitingSave?'시즌 저장 확인 중':'경기 페이지 여는 중'):undefined);
     return api;
   }

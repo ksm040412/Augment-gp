@@ -1,0 +1,937 @@
+{
+  "states": [
+    {
+      "state": "loading",
+      "stage": "1",
+      "ms": 1310.5999999999767
+    },
+    {
+      "state": "loading",
+      "stage": "2",
+      "ms": 65583.3999999999
+    },
+    {
+      "state": "stalled",
+      "stage": "2",
+      "ms": 157604.5
+    },
+    {
+      "state": "loading",
+      "stage": "2",
+      "ms": 189951.5
+    },
+    {
+      "state": "loading",
+      "stage": "3",
+      "ms": 193858.5
+    },
+    {
+      "state": "loading",
+      "stage": "4",
+      "ms": 198590.09999999998
+    }
+  ],
+  "resources": [
+    {
+      "name": "/Augment-gp/css/main.css",
+      "start": 482.29999999993015,
+      "end": 1933.3999999999069,
+      "bytes": 32374
+    },
+    {
+      "name": "/Augment-gp/art/ag07/circuits/ridge-park.webp",
+      "start": 1309.8999999999069,
+      "end": 3163.5,
+      "bytes": 39098
+    },
+    {
+      "name": "/Augment-gp/js/boot.js",
+      "start": 1383.5,
+      "end": 1782.5,
+      "bytes": 4073
+    },
+    {
+      "name": "/Augment-gp/js/ui/view3d.js",
+      "start": 1787.5,
+      "end": 4692.899999999907,
+      "bytes": 105289
+    },
+    {
+      "name": "/Augment-gp/js/version.js",
+      "start": 4715,
+      "end": 4909.5,
+      "bytes": 917
+    },
+    {
+      "name": "/Augment-gp/js/sim/track.js",
+      "start": 4715.699999999953,
+      "end": 5743.29999999993,
+      "bytes": 8752
+    },
+    {
+      "name": "/Augment-gp/js/render/layout.js",
+      "start": 4716.79999999993,
+      "end": 4974.399999999907,
+      "bytes": 1210
+    },
+    {
+      "name": "/Augment-gp/js/sim/drive-loop.js",
+      "start": 4717.699999999953,
+      "end": 5593,
+      "bytes": 6995
+    },
+    {
+      "name": "/Augment-gp/js/sim/free-drive.js",
+      "start": 4718,
+      "end": 5154.899999999907,
+      "bytes": 2565
+    },
+    {
+      "name": "/Augment-gp/js/sim/race-loop.js",
+      "start": 4718.79999999993,
+      "end": 6493.29999999993,
+      "bytes": 14849
+    },
+    {
+      "name": "/Augment-gp/js/sim/start-reaction.js",
+      "start": 4720.599999999977,
+      "end": 5683.199999999953,
+      "bytes": 5385
+    },
+    {
+      "name": "/Augment-gp/js/sim/race.js",
+      "start": 4720.79999999993,
+      "end": 7633,
+      "bytes": 22822
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment.js",
+      "start": 4721.899999999907,
+      "end": 8713.099999999977,
+      "bytes": 31900
+    },
+    {
+      "name": "/Augment-gp/js/sim/opponent-augments.js",
+      "start": 4722,
+      "end": 6856.5,
+      "bytes": 9107
+    },
+    {
+      "name": "/Augment-gp/js/sim/sporting-review.js",
+      "start": 4722.199999999953,
+      "end": 6972.599999999977,
+      "bytes": 9312
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-race-options.js",
+      "start": 4728.79999999993,
+      "end": 6439.599999999977,
+      "bytes": 3707
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-repair-route.js",
+      "start": 4730.399999999907,
+      "end": 6913,
+      "bytes": 2218
+    },
+    {
+      "name": "/Augment-gp/js/sim/damage.js",
+      "start": 4730.5,
+      "end": 8866.699999999953,
+      "bytes": 21175
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment-feedback.js",
+      "start": 4736.29999999993,
+      "end": 7513.199999999953,
+      "bytes": 3940
+    },
+    {
+      "name": "/Augment-gp/js/input/race-selection-boundary.js",
+      "start": 4741.099999999977,
+      "end": 7396.599999999977,
+      "bytes": 2651
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-results.js",
+      "start": 4747,
+      "end": 8412.899999999907,
+      "bytes": 10712
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-resume-countdown.js",
+      "start": 4747.29999999993,
+      "end": 7873.199999999953,
+      "bytes": 2076
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-minimap.js",
+      "start": 4748.399999999907,
+      "end": 8505.099999999977,
+      "bytes": 6882
+    },
+    {
+      "name": "/Augment-gp/js/sim/blue-flags.js",
+      "start": 4748.5,
+      "end": 8472.699999999953,
+      "bytes": 5510
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-proximity.js",
+      "start": 4748.599999999977,
+      "end": 8682.599999999977,
+      "bytes": 5207
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-setup.js",
+      "start": 4748.79999999993,
+      "end": 8924.399999999907,
+      "bytes": 3356
+    },
+    {
+      "name": "/Augment-gp/js/input/pointer-tracker.js",
+      "start": 4748.899999999907,
+      "end": 9043.099999999977,
+      "bytes": 3389
+    },
+    {
+      "name": "/Augment-gp/js/input/click-source.js",
+      "start": 4749,
+      "end": 8985.29999999993,
+      "bytes": 1775
+    },
+    {
+      "name": "/Augment-gp/js/input/tap-button.js",
+      "start": 4767.29999999993,
+      "end": 9073.099999999977,
+      "bytes": 2497
+    },
+    {
+      "name": "/Augment-gp/js/input/key-state.js",
+      "start": 4767.699999999953,
+      "end": 9017.199999999953,
+      "bytes": 1052
+    },
+    {
+      "name": "/Augment-gp/js/input/combine.js",
+      "start": 4779.79999999993,
+      "end": 9103.199999999953,
+      "bytes": 1417
+    },
+    {
+      "name": "/Augment-gp/js/input/dom-bindings.js",
+      "start": 4781.899999999907,
+      "end": 9824.199999999953,
+      "bytes": 9404
+    },
+    {
+      "name": "/Augment-gp/js/ui/hud3d.js",
+      "start": 4783.29999999993,
+      "end": 9497.899999999907,
+      "bytes": 3508
+    },
+    {
+      "name": "/Augment-gp/js/ui/perf3d.js",
+      "start": 4783.899999999907,
+      "end": 9865.5,
+      "bytes": 7244
+    },
+    {
+      "name": "/Augment-gp/js/sim/clock.js",
+      "start": 5599.599999999977,
+      "end": 9647.099999999977,
+      "bytes": 3632
+    },
+    {
+      "name": "/Augment-gp/js/sim/input-frame.js",
+      "start": 5599.79999999993,
+      "end": 9527.199999999953,
+      "bytes": 1720
+    },
+    {
+      "name": "/Augment-gp/js/sim/tap-latch.js",
+      "start": 5600,
+      "end": 9746.29999999993,
+      "bytes": 3341
+    },
+    {
+      "name": "/Augment-gp/js/sim/session.js",
+      "start": 5601.399999999907,
+      "end": 11539.899999999907,
+      "bytes": 18128
+    },
+    {
+      "name": "/Augment-gp/js/sim/rng.js",
+      "start": 5689.899999999907,
+      "end": 9963.599999999977,
+      "bytes": 1736
+    },
+    {
+      "name": "/Augment-gp/js/sim/lap-checkpoint.js",
+      "start": 6501.399999999907,
+      "end": 10692.5,
+      "bytes": 7693
+    },
+    {
+      "name": "/Augment-gp/js/sim/drivers.js",
+      "start": 6503.899999999907,
+      "end": 10319.79999999993,
+      "bytes": 3984
+    },
+    {
+      "name": "/Augment-gp/js/sim/ai.js",
+      "start": 6506.899999999907,
+      "end": 18013.399999999907,
+      "bytes": 85328
+    },
+    {
+      "name": "/Augment-gp/js/sim/race-selection.js",
+      "start": 6507.199999999953,
+      "end": 10680.5,
+      "bytes": 5898
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment-selection.js",
+      "start": 6859.899999999907,
+      "end": 12042.79999999993,
+      "bytes": 16864
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment-catalog.js",
+      "start": 6860.099999999977,
+      "end": 11895.899999999907,
+      "bytes": 13082
+    },
+    {
+      "name": "/Augment-gp/js/sim/teams.js",
+      "start": 6860.199999999953,
+      "end": 11338.199999999953,
+      "bytes": 3443
+    },
+    {
+      "name": "/Augment-gp/js/sim/repair-trade.js",
+      "start": 6860.599999999977,
+      "end": 11179.199999999953,
+      "bytes": 2861
+    },
+    {
+      "name": "/Augment-gp/js/sim/repair-budget.js",
+      "start": 6860.599999999977,
+      "end": 11654.099999999977,
+      "bytes": 1691
+    },
+    {
+      "name": "/Augment-gp/js/sim/contact.js",
+      "start": 6981.399999999907,
+      "end": 14783.199999999953,
+      "bytes": 31390
+    },
+    {
+      "name": "/Augment-gp/js/sim/params.js",
+      "start": 7637.199999999953,
+      "end": 12140.199999999953,
+      "bytes": 4297
+    },
+    {
+      "name": "/Augment-gp/js/sim/repair-driving.js",
+      "start": 7637.29999999993,
+      "end": 12234.5,
+      "bytes": 3914
+    },
+    {
+      "name": "/Augment-gp/js/sim/damage-recovery.js",
+      "start": 7637.29999999993,
+      "end": 13452.899999999907,
+      "bytes": 12941
+    },
+    {
+      "name": "/Augment-gp/js/sim/overtake.js",
+      "start": 7637.399999999907,
+      "end": 12492.79999999993,
+      "bytes": 3032
+    },
+    {
+      "name": "/Augment-gp/js/sim/race-results.js",
+      "start": 8419.199999999953,
+      "end": 12775.79999999993,
+      "bytes": 4246
+    },
+    {
+      "name": "/Augment-gp/js/ui/race-result-augments.js",
+      "start": 8419.699999999953,
+      "end": 13036.79999999993,
+      "bytes": 5191
+    },
+    {
+      "name": "/Augment-gp/js/ui/career-reward-view.js",
+      "start": 8419.79999999993,
+      "end": 13610.699999999953,
+      "bytes": 8768
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/car-livery.js",
+      "start": 8521.29999999993,
+      "end": 13400.79999999993,
+      "bytes": 4131
+    },
+    {
+      "name": "/Augment-gp/js/ui/proximity-model.js",
+      "start": 8688.699999999953,
+      "end": 14383.79999999993,
+      "bytes": 8612
+    },
+    {
+      "name": "/Augment-gp/js/sim/catalog30-effects.js",
+      "start": 8717.699999999953,
+      "end": 14577.5,
+      "bytes": 8613
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment-trial-effects.js",
+      "start": 8717.899999999907,
+      "end": 14576.899999999907,
+      "bytes": 6332
+    },
+    {
+      "name": "/Augment-gp/js/sim/stage4-restart.js",
+      "start": 8718,
+      "end": 14568.79999999993,
+      "bytes": 4968
+    },
+    {
+      "name": "/Augment-gp/js/sim/evolution.js",
+      "start": 8718.099999999977,
+      "end": 15465,
+      "bytes": 9832
+    },
+    {
+      "name": "/Augment-gp/js/sim/season-grid.js",
+      "start": 8929.199999999953,
+      "end": 14923.199999999953,
+      "bytes": 2278
+    },
+    {
+      "name": "/Augment-gp/js/input/controls.js",
+      "start": 9049,
+      "end": 14818.199999999953,
+      "bytes": 567
+    },
+    {
+      "name": "/Augment-gp/js/sim/synergy-runtime.js",
+      "start": 10702.399999999907,
+      "end": 16364.899999999907,
+      "bytes": 15101
+    },
+    {
+      "name": "/Augment-gp/js/sim/car.js",
+      "start": 11555,
+      "end": 15672.79999999993,
+      "bytes": 7033
+    },
+    {
+      "name": "/Augment-gp/js/sim/tuning.js",
+      "start": 11555.199999999953,
+      "end": 15283.099999999977,
+      "bytes": 2110
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag06-augments.js",
+      "start": 13350.899999999907,
+      "end": 17023.5,
+      "bytes": 18737
+    },
+    {
+      "name": "/Augment-gp/js/sim/career-achievements.js",
+      "start": 13636,
+      "end": 16243.5,
+      "bytes": 7407
+    },
+    {
+      "name": "/Augment-gp/js/sim/garage-liveries.js",
+      "start": 13636.199999999953,
+      "end": 16123.099999999977,
+      "bytes": 3079
+    },
+    {
+      "name": "/Augment-gp/js/sim/garage-helmets.js",
+      "start": 13636.29999999993,
+      "end": 16303.099999999977,
+      "bytes": 3120
+    },
+    {
+      "name": "/Augment-gp/js/sim/evolution-corners.js",
+      "start": 15470,
+      "end": 16849.599999999977,
+      "bytes": 6056
+    },
+    {
+      "name": "/Augment-gp/js/sim/career.js",
+      "start": 16248,
+      "end": 17624.5,
+      "bytes": 12307
+    },
+    {
+      "name": "/Augment-gp/js/sim/augment-synergy.js",
+      "start": 16370.29999999993,
+      "end": 17383.199999999953,
+      "bytes": 8071
+    },
+    {
+      "name": "/Augment-gp/js/sim/evolution-course-gates.js",
+      "start": 16879.699999999953,
+      "end": 17143.79999999993,
+      "bytes": 1265
+    },
+    {
+      "name": "/Augment-gp/js/sim/evolution-curb.js",
+      "start": 16881.199999999953,
+      "end": 17293.099999999977,
+      "bytes": 1962
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-evolution-view.js",
+      "start": 17028.099999999977,
+      "end": 17473.29999999993,
+      "bytes": 2159
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-augment-status.js",
+      "start": 17029.699999999953,
+      "end": 17830.29999999993,
+      "bytes": 6024
+    },
+    {
+      "name": "/Augment-gp/js/sim/evolution-curb-data.js",
+      "start": 17297.699999999953,
+      "end": 17830.5,
+      "bytes": 3691
+    },
+    {
+      "name": "/Augment-gp/js/sim/championship.js",
+      "start": 17628.699999999953,
+      "end": 18103.5,
+      "bytes": 7452
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-applied-label.js",
+      "start": 17837,
+      "end": 18074.5,
+      "bytes": 714
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/harbor-scene.js",
+      "start": 18690.5,
+      "end": 20592.599999999977,
+      "bytes": 44933
+    },
+    {
+      "name": "/Augment-gp/data/ag07-courses.json",
+      "start": 18697.899999999907,
+      "end": 20533.199999999953,
+      "bytes": 41075
+    },
+    {
+      "name": "/Augment-gp/vendor/three/three.module.js",
+      "start": 20599.5,
+      "end": 35743.09999999998,
+      "bytes": 659200
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/chase-camera.js",
+      "start": 20606.099999999977,
+      "end": 21016.29999999993,
+      "bytes": 3045
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/car-model.js",
+      "start": 20606.5,
+      "end": 21853.199999999953,
+      "bytes": 9655
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/car-wheels.js",
+      "start": 20606.5,
+      "end": 21883.899999999907,
+      "bytes": 9846
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/tcam.js",
+      "start": 20606.699999999953,
+      "end": 21433.29999999993,
+      "bytes": 4605
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/cockpit.js",
+      "start": 20606.899999999907,
+      "end": 21463.199999999953,
+      "bytes": 4972
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/cockpit-wheel.js",
+      "start": 20615,
+      "end": 21972.699999999953,
+      "bytes": 6333
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/track-geometry.js",
+      "start": 20615.399999999907,
+      "end": 23173.699999999953,
+      "bytes": 28843
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/harbor-palette.js",
+      "start": 20615.699999999953,
+      "end": 21793.899999999907,
+      "bytes": 1487
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/rear-mirror.js",
+      "start": 20616,
+      "end": 22423,
+      "bytes": 7022
+    },
+    {
+      "name": "/Augment-gp/js/render/track-view.js",
+      "start": 23177.599999999977,
+      "end": 23623,
+      "bytes": 6712
+    },
+    {
+      "name": "/Augment-gp/vendor/three/three.core.js",
+      "start": 35773,
+      "end": 65474.79999999993,
+      "bytes": 1475099
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag06-entry.js",
+      "start": 65577.8999999999,
+      "end": 65926.09999999998,
+      "bytes": 1832
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-presentation.js",
+      "start": 65578.59999999998,
+      "end": 66132.59999999998,
+      "bytes": 4640
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-pack.js",
+      "start": 65578.79999999993,
+      "end": 66223.5,
+      "bytes": 5013
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-preferences.js",
+      "start": 65582.8999999999,
+      "end": 66014,
+      "bytes": 2209
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-catalog-route.js",
+      "start": 65583.09999999998,
+      "end": 66042.8999999999,
+      "bytes": 2032
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag06-hud.js",
+      "start": 65931.59999999998,
+      "end": 66947.29999999993,
+      "bytes": 9760
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag06-menu.js",
+      "start": 65932.29999999993,
+      "end": 68264.79999999993,
+      "bytes": 21012
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag06-race-state.js",
+      "start": 65933.69999999995,
+      "end": 66583.8999999999,
+      "bytes": 3301
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-race-options.js",
+      "start": 66045.69999999995,
+      "end": 66672.8999999999,
+      "bytes": 3707
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-ahead.js",
+      "start": 66135,
+      "end": 66616.3999999999,
+      "bytes": 2259
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-pack.js",
+      "start": 66227.8999999999,
+      "end": 66973.59999999998,
+      "bytes": 5444
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag04-vehicles.js",
+      "start": 66228,
+      "end": 68533.5,
+      "bytes": 15092
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag04-lighting.js",
+      "start": 66228.09999999998,
+      "end": 68113,
+      "bytes": 11649
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-cockpit.js",
+      "start": 66228.69999999995,
+      "end": 68442.59999999998,
+      "bytes": 14419
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag03-landscape.js",
+      "start": 66978.8999999999,
+      "end": 68627.09999999998,
+      "bytes": 12910
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag04-landscape.js",
+      "start": 66979,
+      "end": 69494.19999999995,
+      "bytes": 23025
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-surface.js",
+      "start": 66979.09999999998,
+      "end": 69973.79999999993,
+      "bytes": 21262
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-atmosphere.js",
+      "start": 66979.19999999995,
+      "end": 70122.79999999993,
+      "bytes": 22317
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-districts.js",
+      "start": 66979.19999999995,
+      "end": 70213.69999999995,
+      "bytes": 25915
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag05-district-models.js",
+      "start": 70221,
+      "end": 73033.09999999998,
+      "bytes": 132798
+    },
+    {
+      "name": "/Augment-gp/css/ag06-hud.css",
+      "start": 73064,
+      "end": 74173.3999999999,
+      "bytes": 22040
+    },
+    {
+      "name": "/Augment-gp/css/ag06-menu.css",
+      "start": 73064.8999999999,
+      "end": 73902.69999999995,
+      "bytes": 11268
+    },
+    {
+      "name": "/Augment-gp/css/ag06-augments.css",
+      "start": 73065.29999999993,
+      "end": 73993.29999999993,
+      "bytes": 12807
+    },
+    {
+      "name": "/Augment-gp/css/ag07-race.css",
+      "start": 74183.29999999993,
+      "end": 74602.59999999998,
+      "bytes": 12780
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-course-art.js",
+      "start": 74608.5,
+      "end": 74863.3999999999,
+      "bytes": 6023
+    },
+    {
+      "name": "/Augment-gp/art/ag04/car-model.json",
+      "start": 74612.5,
+      "end": 77774.19999999995,
+      "bytes": 28472
+    },
+    {
+      "name": "/Augment-gp/art/ag04/car-geometry.bin",
+      "start": 74612.8999999999,
+      "end": 189571.79999999993,
+      "bytes": 2521956
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-garage-livery.js",
+      "start": 74613,
+      "end": 75973.3999999999,
+      "bytes": 10431
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-cockpit.js",
+      "start": 74615.09999999998,
+      "end": 76332.8999999999,
+      "bytes": 12078
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-distance-boards.js",
+      "start": 74615.29999999993,
+      "end": 75522.8999999999,
+      "bytes": 5558
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-helmet.js",
+      "start": 74615.69999999995,
+      "end": 76365,
+      "bytes": 11221
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-helmet-mount.js",
+      "start": 74616.59999999998,
+      "end": 75826.19999999995,
+      "bytes": 1355
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-race-surfaces.js",
+      "start": 74869.59999999998,
+      "end": 77353.29999999993,
+      "bytes": 11669
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-trackside-kit.js",
+      "start": 74870.29999999993,
+      "end": 77472.8999999999,
+      "bytes": 10654
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-courses.js",
+      "start": 74873.79999999993,
+      "end": 77323,
+      "bytes": 6536
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-board-plan.js",
+      "start": 75527.29999999993,
+      "end": 78853.3999999999,
+      "bytes": 21336
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-distance-ink.js",
+      "start": 75527.3999999999,
+      "end": 77742.59999999998,
+      "bytes": 1904
+    },
+    {
+      "name": "/Augment-gp/js/sim/garage-liveries.js",
+      "start": 75975.8999999999,
+      "end": 77952.79999999993,
+      "bytes": 3079
+    },
+    {
+      "name": "/Augment-gp/art/ag07/ag07-cockpit.json",
+      "start": 76341.09999999998,
+      "end": 77924,
+      "bytes": 1660
+    },
+    {
+      "name": "/Augment-gp/art/ag07/ag07-cockpit.bin",
+      "start": 76341.3999999999,
+      "end": 112543.8999999999,
+      "bytes": 572180
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-helmet-ink.js",
+      "start": 76371.79999999993,
+      "end": 78943,
+      "bytes": 9759
+    },
+    {
+      "name": "/Augment-gp/js/render/3d/ag07-trackside-sites.js",
+      "start": 77478.5,
+      "end": 78824.69999999995,
+      "bytes": 7150
+    },
+    {
+      "name": "/Augment-gp/vendor/three/loaders/GLTFLoader.js",
+      "start": 78834,
+      "end": 86280.79999999993,
+      "bytes": 120174
+    },
+    {
+      "name": "/Augment-gp/vendor/three/utils/BufferGeometryUtils.js",
+      "start": 86365.3999999999,
+      "end": 89173.8999999999,
+      "bytes": 39466
+    },
+    {
+      "name": "/Augment-gp/vendor/three/utils/SkeletonUtils.js",
+      "start": 86365.5,
+      "end": 87476.09999999998,
+      "bytes": 11848
+    },
+    {
+      "name": "/Augment-gp/art/ag07/courses/ridge-park.glb",
+      "start": 89225.8999999999,
+      "end": 193723,
+      "bytes": 2506888
+    },
+    {
+      "name": "/Augment-gp/js/ui/garage-storage.js",
+      "start": 193858.3999999999,
+      "end": 194055.29999999993,
+      "bytes": 710
+    },
+    {
+      "name": "/Augment-gp/js/ui/career-storage.js",
+      "start": 194083.3999999999,
+      "end": 194806.5,
+      "bytes": 27615
+    },
+    {
+      "name": "/Augment-gp/js/sim/career.js",
+      "start": 194815.19999999995,
+      "end": 195225.79999999993,
+      "bytes": 12307
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-launch.js",
+      "start": 195281.09999999998,
+      "end": 195523.3999999999,
+      "bytes": 3239
+    },
+    {
+      "name": "/Augment-gp/js/ui/ag07-audio.js",
+      "start": 197574.69999999995,
+      "end": 198254.3999999999,
+      "bytes": 22592
+    },
+    {
+      "name": "/Augment-gp/art/ag07/ui/pedal-brake.svg",
+      "start": 198611.09999999998,
+      "end": 198795.79999999993,
+      "bytes": 858
+    },
+    {
+      "name": "/Augment-gp/art/ag07/ui/pedal-accelerator.svg",
+      "start": 198613.59999999998,
+      "end": 198824.8999999999,
+      "bytes": 876
+    },
+    {
+      "name": "/Augment-gp/trial-ui/assets/barlow-subset.ttf",
+      "start": 198644.59999999998,
+      "end": 200982.3999999999,
+      "bytes": 106664
+    }
+  ],
+  "tick": 0,
+  "course": "ridge-park",
+  "practice": true,
+  "selection": null,
+  "cars": 8,
+  "sw": false,
+  "seconds": 201.367
+}

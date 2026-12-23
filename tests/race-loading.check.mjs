@@ -128,13 +128,69 @@ async function faults(){
    console.log('PASS failed '+name+' reason/retry');
   }finally{await c.close();}
  }
- // Real no-response watchdog. No artificial timeout shortening.
+ // Real no-response watchdog. No artificial timeout shortening. Resource
+ // completions reset the watchdog without awarding any extra progress stage.
  const {c,p}=await fresh();try{
    const release=await hold(p,'**/js/ui/view3d.js*');await p.goto(q(),{waitUntil:'commit'});
-   await p.locator('.rl-slow').waitFor({timeout:15000});await p.waitForFunction(()=>document.getElementById('race-loading')?.dataset.state==='error',{},{timeout:60000});assert.match(await p.locator('.rl-reason').innerText(),/응답이 없어/);
-   release();await delay(3000);assert.equal((await p.evaluate(sample)).tick,null);
-   await capture(p,'error-timeout');await p.locator('.rl-error [data-rl-back]').click();await p.waitForURL(/ag07.html/);console.log('PASS no response 45s watchdog, late module cannot start race, return');
+   await p.locator('.rl-slow').waitFor({timeout:15000});
+   await p.waitForFunction(()=>performance.now()>30000);
+   const stage=(await p.evaluate(sample)).stage;
+   const received=await p.evaluate(async()=>{await (await fetch('./data/tracks.json?watchdog-check')).arrayBuffer();return performance.now();});
+   await p.waitForFunction(t=>performance.now()>t+20000,received);
+   let s=await p.evaluate(sample);assert.equal(s.state,'loading');assert.equal(s.stage,stage);assert.deepEqual(s.olds,[]);
+   await p.waitForFunction(()=>document.getElementById('race-loading')?.dataset.state==='stalled',{},{timeout:60000});
+   assert.ok(await p.evaluate(t=>performance.now()-t>=44000,received),'timer cannot expire immediately after completed resource');
+   assert.match(await p.locator('.rl-reason').innerText(),/응답이 없어/);
+   assert.ok(await p.locator('[data-rl-wait]').isVisible());assert.ok(await p.locator('.rl-error [data-rl-retry]').isVisible());
+   assert.equal(await p.evaluate(()=>__agpRaceLoading.get().failed()),false);
+   assert.equal(await p.evaluate(()=>__agpRaceLoading.get().blocks()),true);
+   assert.deepEqual((await p.evaluate(sample)).olds,[]);await capture(p,'error-timeout');
+   await p.locator('[data-rl-wait]').click();assert.equal((await p.evaluate(sample)).state,'loading');
+   // Keep waiting with no new request: the same genuine watchdog reappears.
+   await p.waitForFunction(()=>document.getElementById('race-loading')?.dataset.state==='stalled',{},{timeout:60000});
+   release();await ready(p);
+   assert.equal(await p.evaluate(()=>__agp3d.snapshot().drive.tick),0);
+   console.log('PASS completed resource reset at same stage, true no-response prompt, continue waiting and late automatic entry');
  }finally{await c.close();}
+ const backCase=await fresh();try{
+   const release=await hold(backCase.p,'**/js/ui/view3d.js*');await backCase.p.goto(q(),{waitUntil:'commit'});
+   await backCase.p.waitForFunction(()=>document.getElementById('race-loading')?.dataset.state==='stalled',{},{timeout:75000});
+   await backCase.p.locator('.rl-error [data-rl-back]').click();release();
+   await backCase.p.waitForURL(/ag07.html/);await backCase.p.locator('#ag07-course-grid').waitFor();
+   assert.equal(await backCase.p.evaluate(()=>!!window.__agp3d),false);
+   console.log('PASS return during no-response prompt, late request cannot start abandoned race');
+ }finally{await backCase.c.close();}
+}
+async function throttled(){
+ for(const kb of [100,50]){
+   const {c,p}=await fresh({serviceWorkers:'block'});try{
+     const cdp=await c.newCDPSession(p);
+     await cdp.send('Network.enable');await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+     await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:kb*1000,uploadThroughput:kb*1000,connectionType:'cellular3g'});
+     await p.addInitScript(()=>{
+       window.__loadingNetworkStates=[];
+       const sample=()=>{
+         const node=document.getElementById('race-loading');if(!node)return;
+         const state=node.dataset.state,stage=node.querySelector('.rl-progress')?.getAttribute('aria-valuenow');
+         const last=window.__loadingNetworkStates.at(-1);
+         if(!last||last.state!==state||last.stage!==stage)window.__loadingNetworkStates.push({state,stage,ms:performance.now()});
+       };
+       new MutationObserver(sample).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-state','aria-valuenow']});
+     });
+     const start=Date.now();
+     await p.goto(q('ridge-park','&catalog=20'),{waitUntil:'commit',timeout:60000});
+     await p.waitForFunction(()=>window.__agp3d?.snapshot()?.firstFrameMs!=null&&!document.documentElement.dataset.raceLoading,{},{timeout:600000});
+     const r=await p.evaluate(()=>{const s=__agp3d.snapshot();return {states:window.__loadingNetworkStates,resources:performance.getEntriesByType('resource').map(e=>({name:new URL(e.name).pathname,start:e.startTime,end:e.responseEnd,bytes:e.transferSize})),tick:s.drive.tick,course:s.ag07.course,practice:s.ag07.practice,selection:s.raceSelection,cars:s.drive.race.cars.length,sw:!!navigator.serviceWorker.controller};});
+     await writeFile(join(out,'throttled-'+kb+'kb.json'),JSON.stringify({...r,seconds:(Date.now()-start)/1000},null,2));
+     // catalog=20 on non-Harbor courses is the existing practice route:
+     // 8 cars with no augment offer. Do not turn it into an official deck.
+     assert.equal(r.sw,false);assert.equal(r.tick,0);assert.equal(r.practice,true);assert.equal(r.selection,null);assert.equal(r.cars,8);assert.equal(r.course,'ridge-park');
+     assert.ok(r.states.every(s=>s.state!=='error'),JSON.stringify(r.states));
+     assert.ok(Date.now()-start>45000,'throttled regression must actually exercise >45s load');
+     assert.ok(r.resources.some(e=>e.end-e.start>45000)||r.states.some((s,i)=>i>0&&s.ms-r.states[i-1].ms>45000),'expected a resource or stage longer than original watchdog');
+     console.log('PASS '+kb+' KB/s, 150ms, no SW, actual Ridge Park entry',((Date.now()-start)/1000).toFixed(1)+'s',JSON.stringify(r.states));
+   }finally{await c.close();}
+ }
 }
 async function routes(){
  // Real free-drive and academy, with a loading-time rotation and background.
@@ -184,4 +240,4 @@ async function assets(){
   console.log('PASS failed card artwork and GLB keep actual course/fallback/zero-tick entry');
  }finally{await c.close();}
 }
-try{for(const [key,fn] of Object.entries({layout,slow,faults,routes,assets}))if(!only||only===key)await fn();}finally{await browser.close();site.close();}
+try{for(const [key,fn] of Object.entries({layout,slow,faults,routes,assets,throttled}))if(!only||only===key)await fn();}finally{await browser.close();site.close();}

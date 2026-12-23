@@ -58,14 +58,14 @@ html[data-race-loading] body #race-loading{display:grid!important}
 #race-loading button:active,#race-loading a:active{background:#00ccca;color:#071719}
 #race-loading .rl-slow{margin:0;font-size:12px;color:#ffd18a;line-height:1.25}
 #race-loading .rl-slow[hidden],#race-loading .rl-error[hidden],#race-loading .rl-generic-error[hidden]{display:none!important}
-#race-loading[data-state="error"] .rl-info,#race-loading[data-state="error"] .rl-visual,#race-loading[data-state="error"] .rl-bottom{display:none!important}
-#race-loading[data-state="error"] .rl-main{display:flex;justify-content:center;align-items:center}
+#race-loading:is([data-state="error"],[data-state="stalled"]) .rl-info,#race-loading:is([data-state="error"],[data-state="stalled"]) .rl-visual,#race-loading:is([data-state="error"],[data-state="stalled"]) .rl-bottom{display:none!important}
+#race-loading:is([data-state="error"],[data-state="stalled"]) .rl-main{display:flex;justify-content:center;align-items:center}
 #race-loading .rl-error{width:min(600px,100%);min-width:0;max-height:100%;overflow:auto;padding:clamp(12px,3vw,30px);background:#111c26;border:1px solid #537681;touch-action:pan-y}
 #race-loading .rl-error h2{margin:0 0 8px;font-size:clamp(18px,3vw,30px)}
 #race-loading .rl-error p{margin:5px 0;overflow-wrap:anywhere;font-size:clamp(13px,1.5vw,16px);line-height:1.4}
 #race-loading .rl-error .rl-reason{color:#ffd18a}
 #race-loading .rl-error .rl-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#race-loading .rl-error .rl-actions button:first-child,#race-loading .rl-error .rl-actions .primary{background:#00ccca;color:#071719;border-color:#45f1ed}
+#race-loading[data-state="stalled"] .rl-error [data-rl-wait],#race-loading[data-state="error"] .rl-error [data-rl-retry],#race-loading .rl-error .rl-actions .primary{background:#00ccca;color:#071719;border-color:#45f1ed}
 #race-loading .rl-error #view3d-msg,#race-loading .rl-error .boot-error{position:static!important;transform:none!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;margin:0!important;padding:0!important;background:transparent!important;display:block!important;text-align:left}
 #race-loading .rl-error .row{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:12px}
 #race-loading .rl-error button[hidden]{display:none!important}
