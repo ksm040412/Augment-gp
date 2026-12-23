@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "f2ef5f1d008b800b";
-const BYTES = 38986402;
+const REVISION = "f17744963402fded";
+const BYTES = 38993406;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -69,7 +69,7 @@ const FILES = [
 ["art/ag07/achievements/a29.svg","sha256-ScSBeakPG9ClYZfKwaDtCxtXk93NlaGp2c5crEYmlwc="],
 ["art/ag07/achievements/a30.svg","sha256-UiG3VaRd/H8qzKFxs1W4guqjzEOnXneKR9llJIeBzGY="],
 ["art/ag07/aero-field-models.glb","sha256-Y0QzbGlPa456EgI0J5MjNKz7g8HNOcUm+1T0+a5/rjw="],
-["art/ag07/aero-field-show.glb","sha256-ikC/LmlrxFGzN6BNhizhIlqS8PLRE1rbUwpXt7uvqas="],
+["art/ag07/aero-field-show.glb","sha256-e7n/8jCv15/xEI16vJy7rWSuv1XJbPxihnEjV6r6OVo="],
 ["art/ag07/ag07-cockpit.bin","sha256-x4umWqO5iFzQrQZhhuu3Ft2sM6SC/Aj2DFhN87O0qKo="],
 ["art/ag07/ag07-cockpit.json","sha256-AeiXhVMbiRpvm5WQ/DXwhVlB/jhuFqaGXrKVt8jy00k="],
 ["art/ag07/catalog30-icons/augment-c09.svg","sha256-sC71TJ0dKe5AF/EPRe6BrLlpIv4gxOsTdG5raQVVUdQ="],
