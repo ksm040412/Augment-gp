@@ -18,7 +18,7 @@ const cases = {
 const ready = (p) => p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 90000 });
 const watch = (p) => { const log = { errors: [], warnings: [] }; p.on('pageerror', (e) => log.errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'warning') log.warnings.push(m.text()); }); return log; };
 const kept = (log) => log.warnings.some((w) => /Harbor Ring models unavailable|Harbor Ring scenery/.test(w));
-const info = (p) => p.evaluate(() => { const s = __agp3d.snapshot(); return { ready: s.ag07.sceneryReady, course: s.ag07.course, calls: s.calls, triangles: s.triangles, town: window.__agp3d.snapshot().ag07.scenery?.harborRing ?? null }; });
+const info = (p) => p.evaluate(() => { const s = __agp3d.snapshot(); return { ready: s.ag07.sceneryReady, course: s.ag07.course, calls: s.calls, triangles: s.triangles }; });
 if (only !== 'offline') {
   const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
   const server = await startServer(0), base = 'http://127.0.0.1:' + server.address().port + BASE;
