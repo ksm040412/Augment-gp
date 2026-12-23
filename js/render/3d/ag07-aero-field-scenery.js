@@ -214,7 +214,8 @@ function maintenance(g,track){
   for(let j=0;j<rings.length-1;j++)for(let i=0;i<6;i++)g.quad(sock(rings[j],i),sock(rings[j],(i+1)%6),sock(rings[j+1],(i+1)%6),sock(rings[j+1],i),j%2?C.chalk:C.orange);
 }
 
-export function installAeroFieldScenery({scene,track,scenery}){
+export {loadAeroModels} from './ag07-aero-field-models.js';
+export function installAeroFieldScenery({scene,track,scenery,models=null}){
   // Floating windows/paint are worse than a plain fallback if the GLB failed.
   // Each instance owns two buffers and one material; no per-frame bookkeeping.
   if(!scenery||track?.name!=='에어로 필드')return {stats:()=>({batches:0,triangles:0,textures:0,zones:[]}),dispose(){}};
@@ -227,7 +228,7 @@ export function installAeroFieldScenery({scene,track,scenery}){
   root.add(west.mesh('west',mat),east.mesh('east',mat));scene.add(root);
   const zones=root.children.flatMap(m=>m.userData.zoneRanges.map(r=>({zone:r.zone,triangles:r.count/3}))).sort((a,b)=>a.zone.localeCompare(b.zone));
   const triangles=zones.reduce((n,z)=>n+z.triangles,0);
-  const airside=installAeroFieldPhase2({scene,track});
+  const airside=installAeroFieldPhase2({scene,track,models});
   let disposed=false;
   return {
     stats:()=>({batches:2,triangles,textures:0,zones}),
