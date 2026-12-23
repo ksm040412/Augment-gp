@@ -1,0 +1,2 @@
+PASS simulated scheduler, bisection, combined, heat, wake, recovery, context error, copy/layout 844 390 { w: 844, h: 390, scrollW: 844, scrollH: 390, button: 307.125 }
+PASS simulated scheduler, bisection, combined, heat, wake, recovery, context error, copy/layout 1194 834 { w: 1194, h: 834, scrollW: 1194, scrollH: 834, button: 612.203125 }

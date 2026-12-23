@@ -1,38 +1,71 @@
-// GPU lab only. Use a closed, eight-face rock from the existing Red Quarry
-// Blender scenery (triangles 11717–11724). No replacement asset, no new shader,
-// no hidden geometry. Tessellation subdivides each actual face without changing
-// the outline: workload comes from visible rock geometry, not stacked faces.
+// Test-only mixture of actual shipped AG07 scenery. Extract whole source
+// props, not arbitrary fragments. Tessellation adds real non-overlapping
+// surface triangles only when the original low-poly assets cannot reach
+// the independent triangle stress target.
 import * as T from '../../vendor/three/three.module.js';
 import {GLTFLoader} from '../../vendor/three/loaders/GLTFLoader.js';
-const ROCK_FIRST=11717,ROCK_FACES=8,MAX_ROCKS=480;
-export async function rockSource(){
-  const model=(await new GLTFLoader().loadAsync(new URL('../../art/ag07/courses/red-quarry.glb',import.meta.url).href)).scene;
-  let mesh;model.traverse(o=>{if(!mesh&&o.isMesh)mesh=o;});
-  if(!mesh||mesh.geometry.index.count<(ROCK_FIRST+ROCK_FACES)*3)throw Error('부하용 기존 바위 모델을 읽을 수 없습니다.');
-  const g=mesh.geometry,a=g.attributes,ix=g.index;
-  const faces=[];
-  for(let f=ROCK_FIRST;f<ROCK_FIRST+ROCK_FACES;f++){
-    const vs=[];for(let k=0;k<3;k++){
-      const i=ix.getX(f*3+k);
+import {buildTrack} from '../sim/track.js';
+import {installAeroFieldPhase2} from '../render/3d/ag07-aero-field-phase2.js';
+const MAX_OBJECTS=1800;
+const courseURL=name=>new URL('../../art/ag07/courses/'+name+'.glb',import.meta.url).href;
+function extract(mesh,first,count,name,width,height){
+  const g=mesh.geometry,a=g.attributes,ix=g.index,faces=[];
+  for(let f=first;f<first+count;f++){
+    const vs=[];
+    for(let k=0;k<3;k++){
+      const i=ix?ix.getX(f*3+k):f*3+k;
+      if(i>=a.position.count)throw Error('부하 모델 범위 오류: '+name);
       vs.push({p:new T.Vector3().fromBufferAttribute(a.position,i),n:new T.Vector3().fromBufferAttribute(a.normal,i),c:new T.Vector3().fromBufferAttribute(a.color,i)});
-    }faces.push(vs);
+    }
+    faces.push(vs);
   }
   const bounds=new T.Box3().setFromPoints(faces.flatMap(f=>f.map(v=>v.p))),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
-  if(size.x<2||size.x>5||size.y<1||size.y>3||size.z<2||size.z>5)throw Error('바위 모델 버전이 달라졌습니다.');
-  for(const f of faces)for(const v of f){v.p.x=(v.p.x-center.x)*.82;v.p.y=(v.p.y-bounds.min.y)*1.5;v.p.z=(v.p.z-center.z)*.82;}
-  const material=mesh.material.clone();mesh.geometry.dispose();mesh.material.dispose();
-  return {faces,material};
+  if(!size.x||!size.y||!size.z||name==='cliff'&&(size.x<80||size.y<15)||name.startsWith('tree')&&(size.y<4||size.y>40)||name==='rock'&&(size.x<2||size.x>5))throw Error('부하 모델 크기/버전 오류: '+name);
+  const scale=width/Math.max(size.x,size.z),sy=height/size.y;
+  for(const f of faces)for(const v of f){
+    v.p.set((v.p.x-center.x)*scale,(v.p.y-bounds.min.y)*sy,(v.p.z-center.z)*scale);
+    v.n.set(v.n.x/scale,v.n.y/sy,v.n.z/scale).normalize();
+  }
+  return {faces,material:mesh.material.clone(),name};
 }
+export async function scenerySources(){
+  const loader=new GLTFLoader(),sources=[];
+  for(const [file,defs] of [['ridge-park',[[7500,20,'tree-a',2.5,4.8],[7540,20,'tree-b',2.6,4.4]]],['red-quarry',[[11717,8,'rock',2.8,1.6],[10792,253,'cliff',3.4,2.8],[11045,36,'building',3.6,3.8]]]]){
+    const root=(await loader.loadAsync(courseURL(file))).scene;
+    try{let mesh;root.traverse(o=>{if(!mesh&&o.isMesh)mesh=o;});if(!mesh)throw Error(file);
+      for(const def of defs)sources.push(extract(mesh,...def));
+    }finally{root.traverse(o=>{o.geometry?.dispose();if(o.isMesh)o.material.dispose();});}
+  }
+  // Original procedural aero district already shipped with the game. Its
+  // feature boundaries identify entire buildings; the first fence follows
+  // the marked features in sector 0 (40m rails/posts/mesh, excluding ads).
+  const def=(await (await fetch('./data/ag07-courses.json')).json()).tracks['aero-field'];
+  const kit=installAeroFieldPhase2({scene:new T.Scene(),track:buildTrack(def)});
+  try{
+    const sector=kit.root.children[0],features=sector.userData.features;
+    const first=Math.max(...features.map(f=>f.first+f.count))/3;
+    sources.push(extract(sector,first,160,'fence',3.7,2.5));
+    for(const kind of ['terminal','hangar']){
+      const mesh=kit.root.children.find(m=>m.userData.features.some(f=>f.kind===kind));
+      const f=mesh.userData.features.find(f=>f.kind===kind);
+      sources.push(extract(mesh,f.first/3,f.count/3,kind,3.8,3.3));
+    }
+  }finally{kit.dispose();}
+  return sources;
+}
+// Same face surface, interpolated original vertex attributes; no overlapping
+// triangles or giant screen-filling polygon. Only source props are replicated.
 function tessellate(faces,n){
   const positions=[],normals=[],colors=[],indices=[];
   for(const f of faces){
-    const base=positions.length/3,rows=[];
+    const rows=[];
     for(let u=0;u<=n;u++){
       rows.push(positions.length/3);
       for(let v=0;v<=n-u;v++){
         const x=u/n,y=v/n,z=1-x-y;
         for(const [key,arr] of [['p',positions],['n',normals],['c',colors]]){
-          const p=f[0][key],q=f[1][key],r=f[2][key];arr.push(p.x*z+q.x*x+r.x*y,p.y*z+q.y*x+r.y*y,p.z*z+q.z*x+r.z*y);
+          const p=f[0][key],q=f[1][key],r=f[2][key];
+          arr.push(p.x*z+q.x*x+r.x*y,p.y*z+q.y*x+r.y*y,p.z*z+q.z*x+r.z*y);
         }
       }
     }
@@ -42,100 +75,105 @@ function tessellate(faces,n){
     }
   }
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);g.computeBoundingSphere();return g;
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeBoundingSphere();return g;
 }
-export const trianglesFor=n=>ROCK_FACES*n*n;
-// The camera-relative *world* arrangement is deterministic and distributed
-// over both sides of its forward frustum. Objects have 2.6m–3m width and real
-// height, are spaced rather than piled up, retain ordinary fog/depth/culling,
-// and the centre corridor remains clear. A moving artificial stress fixture,
-// not proposed scenery. Only the main pass receives the additional load.
-function rockSlots(camera){
+function slotsFor(camera){
   const tan=Math.tan(camera.fov*Math.PI/360)*camera.aspect,slots=[];
-  for(let d=18;d<=178;d+=4.1){
-    const max=d*tan*.86,min=Math.max(5,d*tan*.16);
-    for(let x=min+1.5;x<=max;x+=3.5)for(const sign of [-1,1])slots.push({x:sign*x,z:-d,angle:(slots.length*2.399963)%6.28});
+  // Rows across both sides of the field, each prop separated 4.4m. At the
+  // heavy draw stages distant rows extend further, never below ground.
+  for(let d=18;d<=260;d+=4.6){
+    const max=d*tan*.82,min=Math.max(7,d*tan*.16);
+    for(let x=min+2;x<=max;x+=4.4)for(const sign of [-1,1])slots.push({x:sign*x,z:-d,angle:(slots.length*2.399963)%6.28});
   }
-  // Low-discrepancy sample across all rows, not a clump nearest the camera.
-  return slots.map((v,i)=>({...v,order:(i*.618033988749895)%1})).sort((a,b)=>a.order-b.order);
+  return slots.map((v,i)=>({...v,order:(i*.618033988749895)%1})).sort((a,b)=>a.order-b.order).slice(0,MAX_OBJECTS);
 }
-export function createRockLoad(source,kind){
-  const group=new T.Group();group.name='gpu-test-visible-rocks';
-  const geos=new Map(),meshes=[],dummy=new T.Object3D(),dir=new T.Vector3();
-  let addedCalls=0,addedTriangles=0,slots=[],lastAspect=0,planned=0,lastKey='',density=0;
-  const geometry=n=>{if(!geos.has(n))geos.set(n,tessellate(source.faces,n));return geos.get(n);};
-  const countOf=m=>m.isInstancedMesh?m.count:1;
-  const record=function(){addedCalls++;addedTriangles+=this.geometry.index.count/3*countOf(this);};
-  // Prebuild all variants potentially used by calibration before sampling.
-  // Bounded 1..48; the browser's renderer uploads only selected variants.
-  if(kind==='draw')for(let n=1;n<=48;n++)geometry(n);
-  const max=kind==='draw'?MAX_ROCKS:8;
-  for(let i=0;i<max;i++){
-    const o=kind==='draw'?new T.Mesh(geometry(1),source.material):new T.InstancedMesh(geometry(1),source.material,MAX_ROCKS);
-    o.visible=false;o.onBeforeRender=record;group.add(o);meshes.push(o);
+export function createSceneryLoad(sources,kind){
+  const group=new T.Group();group.name='gpu-test-visible-mixed-scenery';
+  const draw=kind==='draw'||kind==='combined'||kind==='heat',N=sources.length;
+  const geos=new Map(),meshes=[],batches=[],unique=[],dummy=new T.Object3D(),dir=new T.Vector3();
+  let addedCalls=0,addedTriangles=0,uniqueDraws=0,repeatDraws=0,objects=0,mixCounts={},slots=[],lastAspect=0,lastKey='',planned=0,prepared=false,locked=false,lockedPer=0,lastPer=0;
+  const densityBySource=Array.from({length:N},()=>new Set([1])),uploaded=Array.from({length:N},()=>new Set()),warmMeshes=[];
+  const geometry=(i,n)=>{
+    if(locked){const set=uploaded[i].size?uploaded[i]:densityBySource[i];if(!set.has(n))n=[...set].sort((a,b)=>Math.abs(a-n)-Math.abs(b-n))[0];}
+    const key=i+':'+n;
+    if(!geos.has(key)){const g=tessellate(sources[i].faces,n);g.userData={density:n};geos.set(key,g);densityBySource[i].add(n);}
+    return geos.get(key);
+  };
+  const uniqueObjects=new Map();
+  const uniqueGeometry=(i,n,j)=>{
+    const key='u:'+i+':'+n+':'+j,id=i+':'+j;
+    if(locked&&uniqueObjects.has(id))return uniqueObjects.get(id);
+    if(locked)return geometry(i,n); // additional visible props use existing shared geometry
+    if(!geos.has(key)){const g=geometry(i,n).clone();g.scale(.87+(j%7)*.036, .88+(j%5)*.059, .89+(j%6)*.04);g.userData={...g.userData,unique:true};geos.set(key,g);}
+    const g=geos.get(key);uniqueObjects.set(id,g);return g;
+  };
+  function record(){const count=this.isInstancedMesh?this.count:1;if(!this.geometry.userData.unique)uploaded[this.userData.source].add(this.geometry.userData.density);addedCalls++;addedTriangles+=this.geometry.index.count/3*count;objects+=count;
+    if(this.geometry.userData.unique)uniqueDraws+=count;else repeatDraws+=count;
+    const name=sources[this.userData.source].name;mixCounts[name]=(mixCounts[name]||0)+count;
   }
+  const make=(i,instanced=false,distinct=false)=>{const m=instanced?new T.InstancedMesh(geometry(i,1),sources[i].material,MAX_OBJECTS):new T.Mesh(geometry(i,1),sources[i].material);m.visible=false;m.userData={source:i,unique:distinct};m.onBeforeRender=record;group.add(m);meshes.push(m);return m;};
+  // Fixed 2 instanced batches per source and two genuinely independent
+  // geometries per source; draw mode submits individual objects instead.
+  if(draw){for(let j=0;j<MAX_OBJECTS;j++)unique.push(make(j%N,false,j<16||j%30===0));}
+  else for(let i=0;i<N;i++){batches.push([make(i,true),make(i,true)]);unique.push(make(i,false,true),make(i,false,true));}
   function position(camera){
-    if(lastAspect!==camera.aspect){slots=rockSlots(camera);lastAspect=camera.aspect;lastKey='';}
-    camera.getWorldDirection(dir);group.position.set(camera.position.x,0,camera.position.z);
-    group.rotation.y=Math.atan2(-dir.x,-dir.z);
-    // Keep the additional rocks in the actual camera's layer 0. The rear
-    // mirror still executes exactly its ordinary render/update cadence.
+    if(lastAspect!==camera.aspect){slots=slotsFor(camera);lastAspect=camera.aspect;lastKey='';}
+    camera.getWorldDirection(dir);group.position.set(camera.position.x,0,camera.position.z);group.rotation.y=Math.atan2(-dir.x,-dir.z);
   }
-  function prepareDraw(camera){
-    if(kind!=='draw')return;
-    position(camera);
-    // One real, visible calibration frame uploads every shared density.
-    // This is before the timed 3s warm-up, never part of the sample.
-    for(let i=0;i<meshes.length;i++){
-      const o=meshes[i],v=slots[Math.floor(i*slots.length/48)];
-      o.visible=i<48;if(o.visible){o.geometry=geometry(i+1);o.position.set(v.x,0,v.z);o.rotation.y=v.angle;}
-    }
-    planned=48;lastKey='';
-  }
+  const transform=(o,v)=>{o.position.set(v.x,0,v.z);o.rotation.y=v.angle;};
+  // Deterministically assign extra triangles evenly to individual props,
+  // varying density by source face count, not all from one tessellated rock.
+  function levels(i,per){const faces=sources[i].faces.length,lo=Math.max(1,Math.min(96,Math.floor(Math.sqrt(per/faces)))),hi=Math.min(96,lo+1),a=faces*lo*lo,b=faces*hi*hi;return {lo,hi,fraction:b===a?0:Math.max(0,Math.min(1,(per-a)/(b-a)))};}
   function configure(camera,base,target){
-    position(camera);
-    const maxSlots=Math.min(MAX_ROCKS,slots.length);
-    let delta=Math.max(0,target.tris-base.tris),count,lo,hi,mix;
-    if(kind==='draw'){
-      count=Math.min(maxSlots,Math.max(0,Math.round(target.calls-base.calls)));
-      if(!count){for(const o of meshes)o.visible=false;planned=0;lastKey='';return;}
-      lo=Math.max(1,Math.min(48,Math.floor(Math.sqrt(delta/(ROCK_FACES*count)))));
-      hi=Math.min(48,lo+1);
-      mix=hi===lo?0:Math.max(0,Math.min(count,Math.round((delta-trianglesFor(lo)*count)/(trianglesFor(hi)-trianglesFor(lo)))));
-      const key=count+':'+lo+':'+mix;
-      if(lastKey===key)return;lastKey=key;
-      for(const o of meshes)o.visible=false;
-      // Interleave high-density versions across the whole field.
-      for(let i=0;i<count;i++){
-        const o=meshes[i],v=slots[Math.floor(i*slots.length/count)];
-        o.geometry=geometry(Math.floor((i+1)*mix/count)>Math.floor(i*mix/count)?hi:lo);o.position.set(v.x,0,v.z);o.rotation.y=v.angle;o.visible=true;
+    position(camera);const delta=Math.max(0,target.tris-base.tris);
+    const count=draw?Math.min(slots.length,Math.max(0,Math.round(target.calls-base.calls))):Math.min(slots.length,locked&&lockedPer?Math.max(N*5,Math.round(delta/lockedPer)):480);
+    if(!count||!delta){for(const m of meshes)m.visible=false;planned=0;lastKey='';return;}
+    // Freeze density buckets at 1% load increments to reduce calibration
+    // churn during driving. Actual full-frame stats remain authoritative.
+    const per=Math.round(delta/count/8)*8,key=count+':'+per;
+    if(lastKey===key)return;lastKey=key;planned=count;lastPer=per;
+    const specs=sources.map((_,i)=>levels(i,per));
+    if(!prepared&&!locked){
+      for(let i=0;i<N;i++){
+        const {lo,hi}=specs[i];
+        for(let n=Math.max(1,lo-2);n<=Math.min(96,hi+2);n++)geometry(i,n);
       }
-      planned=count;
-    }else{
-      if(!delta){for(const o of meshes)o.visible=false;planned=0;lastKey='';return;}
-      // Exactly eight added draw batches at every triangle level if feasible.
-      // Change instance count and subdivision density, not the footprint scale.
-      const desired=Math.min(maxSlots,240);
-      density ||= Math.max(1,Math.min(48,Math.ceil(Math.sqrt(target.tris/(ROCK_FACES*desired)))));
-      const n=density;
-      count=Math.min(maxSlots,Math.max(8,Math.round(delta/trianglesFor(n))));
-      const key=count+':'+n;if(lastKey===key)return;lastKey=key;
-      let k=0;
-      for(let i=0;i<8;i++){
-        const o=meshes[i];o.geometry=geometry(n);o.count=Math.floor(count/8)+(i<count%8?1:0);o.visible=o.count>0;
-        for(let j=0;j<o.count;j++,k++){
-          const v=slots[Math.floor(k*slots.length/count)];
-          dummy.position.set(v.x,0,v.z);dummy.rotation.y=v.angle;dummy.updateMatrix();o.setMatrixAt(j,dummy.matrix);
-        }
-        o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();
-      }
-      planned=count;
     }
+    if(draw){
+      for(let j=0;j<unique.length;j++){
+        const m=unique[j];m.visible=j<count;if(!m.visible)continue;
+        const i=j%N,s=specs[i],n=((j/N*.61803398875)%1)<s.fraction?s.hi:s.lo;
+        m.geometry=m.userData.unique?uniqueGeometry(i,n,j):geometry(i,n);transform(m,slots[Math.floor(j*slots.length/count)]);
+      }
+    }else{
+      let cursor=0;
+      for(let i=0;i<N;i++){
+        const total=Math.floor(count/N)+(i<count%N?1:0),s=specs[i];
+        const high=Math.max(1,Math.min(total-3,Math.round(total*s.fraction))),low=total-high-2;
+        for(const [k,n,c] of [[0,s.lo,low],[1,s.hi,high]]){
+          const m=batches[i][k];m.geometry=geometry(i,n);m.count=c;m.visible=c>0;
+          for(let j=0;j<c;j++,cursor++){const v=slots[Math.floor(cursor*slots.length/count)];dummy.position.set(v.x,0,v.z);dummy.rotation.y=v.angle;dummy.updateMatrix();m.setMatrixAt(j,dummy.matrix);}
+          m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();
+        }
+        for(let j=0;j<2;j++,cursor++){const m=unique[i*2+j];m.geometry=uniqueGeometry(i,s.lo,j);transform(m,slots[Math.floor(cursor*slots.length/count)]);m.visible=true;}
+      }
+    }
+    prepared=true;
   }
-  return {group,configure,prepareDraw,begin(){addedCalls=addedTriangles=0;},counts:()=>({calls:addedCalls,tris:addedTriangles,rocks:planned}),dispose(){
-    group.removeFromParent();for(const m of meshes)if(m.isInstancedMesh)m.dispose();for(const g of geos.values())g.dispose();source.material.dispose();
+  return {group,configure,
+    // Upload the prepared shared variants in a visible preparation-only
+    // render. Afterwards no new geometry buffers are generated or selected
+    // outside what was actually submitted in preparation.
+    prepareUpload(){
+      let j=0;
+      for(let i=0;i<N;i++)for(const n of densityBySource[i]){
+        const m=new T.Mesh(geometry(i,n),sources[i].material);m.userData.source=i;m.onBeforeRender=record;
+        const v=slots[Math.floor(j++*slots.length/Math.max(64,N*8))%slots.length];transform(m,v);m.scale.setScalar(.85);group.add(m);warmMeshes.push(m);
+      }
+    },
+    finishUpload(){for(const m of warmMeshes)m.removeFromParent();warmMeshes.length=0;},
+    lock(){locked=true;lockedPer=lastPer;},begin(){addedCalls=addedTriangles=uniqueDraws=repeatDraws=objects=0;mixCounts={};},
+    counts:(detailed=false)=>({calls:addedCalls,tris:addedTriangles,rocks:planned,objects,unique:uniqueDraws,repeated:repeatDraws,mix:{...mixCounts},geometryBytes:detailed?[...geos.values()].reduce((s,g)=>s+g.index.array.byteLength+Object.values(g.attributes).reduce((a,v)=>a+v.array.byteLength,0),0):null}),dispose(){
+    group.removeFromParent();for(const m of meshes)if(m.isInstancedMesh)m.dispose();for(const g of geos.values())g.dispose();for(const s of sources)s.material.dispose();
   }};
 }

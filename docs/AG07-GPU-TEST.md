@@ -87,3 +87,5 @@ npm run serve
 # http://localhost:8123/Augment-gp/gpu-test.html
 ```
 Playwright가 설치된 검사 환경에서 실행한다(실제 게임 실행에는 설치·빌드 불필요). `AGP_CHROMIUM`은 필요할 때 명시한 기존 Chromium 경로, `AGP_GPU_OUT`은 PC 시험 원자료 출력 폴더. `AGP_GPU_RESUME=1`은 동일한 기준/실행 설정에서만 기존 원자료를 이어서 추가한다. PC 표본에서 844×390의 DPR1로 실측한 부하이며 실제 기기에서는 기존 게임처럼 장치 DPR(상한 1.5)을 사용하므로 다른 수치가 나올 수 있다. 바위 소스 Red Quarry 원본이 변경되어 기존 삼각형 범위를 찾지 못하면 부하 시험은 오류로 중지되며 해당 원본에서 다시 바위 범위를 검증해야 한다.
+
+> 2단계 한계 탐색/종합·발열 시험은 [AG07-GPU-TEST-V2.md](AG07-GPU-TEST-V2.md) 참조.
