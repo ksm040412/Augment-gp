@@ -100,12 +100,17 @@ export async function loadAG07CourseArt(id){
   }
   // Optional local code is fetched only for an existing Aero art substrate;
   // a failed add-on can never remove the canonical route or common scenery.
-  let mountDetails=null;
+  let mountDetails=null,look=null;
   if(source&&id==='aero-field'){
     try{
-      const airfield=await import('./ag07-aero-field-scenery.js');
-      const models=await airfield.loadAeroModels(); // null: the simple models stay
-      mountDetails=context=>airfield.installAeroFieldScenery({...context,models});
+      const show=await import('./ag07-aero-field-show.js').catch(error=>{console.warn('AG07 air show unavailable.',error);return null;});
+      const kit=await show?.loadShowModels(); // null: the previous airfield below, exactly as before
+      if(kit){look={...course,palette:show.AERO_LOOK};mountDetails=context=>show.installAeroShow({...context,models:kit});}
+      else{
+        const airfield=await import('./ag07-aero-field-scenery.js');
+        const models=await airfield.loadAeroModels(); // null: the simple models stay
+        mountDetails=context=>airfield.installAeroFieldScenery({...context,models});
+      }
     }
     catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
   }
@@ -117,7 +122,6 @@ export async function loadAG07CourseArt(id){
     }
     catch(error){console.warn('AG07 mountain details unavailable; keeping the original hills.',error);}
   }
-  let look=null;
   if(source&&id==='copper-works'){
     try{
       const works=await import('./ag07-copper-works.js');
