@@ -110,6 +110,13 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track,{va
       if(!snow){                              // meadow bands, bare earth where it is steep
         const g=noise(p[0]/46+9,p[2]/46)-.5,h=noise(p[0]/13,p[2]/13+5)-.5,steep=green*smooth(.84,.6,s[1])*.4,lift=1+(green?.34:.16)*g+(green?.18:.1)*h;
         const earth=[.24,.205,.12];for(let k=0;k<3;k++)c[k]=mix(c[k]*lift*(k===0?1+.22*g:1),earth[k]*lift,steep);
+        if(green&&p[1]<38){
+          // Low valleys transition from fresh meadow to dark pine litter
+          // and exposed earth, without cell-aligned hard boundaries.
+          const damp=smooth(.34,.73,noise(p[0]/67+18,p[2]/53-2)),bare=smooth(.63,.90,noise(p[0]/21-7,p[2]/17+3));
+          const shade=[.09,.145,.045],duff=[.26,.21,.105];
+          for(let k=0;k<3;k++)c[k]=mix(mix(c[k],shade[k],damp*.30),duff[k],bare*.27);
+        }
       }
       out.pos.push(...p);out.nor.push(...q);out.col.push(...c);
     }

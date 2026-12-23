@@ -671,3 +671,18 @@ MODELS.update({
     'cliff-falls':mountain_face(25,14,6.5,10,7,9,('slate0','granite1','granite2'),True),
     'cliff-falls-far':mountain_face(25,14,6.5,5,3,9,('slate0','granite1','granite2'),True),
 })
+
+# Irregular low roadside clumps, same inexpensive no-far tier as flowers.
+COLORS.update(needle=0x9a8454,fern0=0x477138,fern1=0x97b65a,tuftdry=0xb4aa70)
+def ground_clump(seed,kind):
+    def make(m):
+        r=random.Random(seed)
+        for j in range(8):
+            u,v=r.uniform(-.46,.46),r.uniform(-.36,.36)
+            a=r.random()*tau;dx,dz=cos(a),sin(a);h=r.uniform(.12,.32)
+            color=('fern0','fern1') if kind=='fern' else ('needle','tuftdry')
+            # Two tapered, folded blades at an angle (nothing rises above .32m).
+            m.quad(((u-.075*dz,0,v+.075*dx),(u+.075*dz,0,v-.075*dx),(u+.31*dx,h,v+.31*dz)),color,(0,1,0))
+            m.quad(((u,0,v),(u+.12*dx,.04,v+.12*dz),(u-.19*dx,h*.78,v-.19*dz)),color,(0,1,0))
+    return make
+MODELS.update({'flower-fern':ground_clump(21,'fern'),'flower-duff':ground_clump(27,'duff')})

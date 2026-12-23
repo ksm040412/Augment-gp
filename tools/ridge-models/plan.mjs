@@ -60,6 +60,9 @@ export const DETAIL_FIXED=[
 ];
 export const DETAIL_SCATTER=[
   {name:'고산 호숫가 야생화',from:1155,to:1488,side:-1,count:125,models:['flower-w','flower-y','flower-p'],lat:[-3,-1.5],scale:[.8,1.15],base:0,sink:0,free:true,power:.8},
+  {name:'숲의 고사리',from:235,to:760,side:0,count:90,models:['flower-fern','flower-duff','flower-fern'],lat:[-3.25,-1.5],scale:[.85,1.1],base:0,sink:0,free:true,power:1.2},
+  {name:'암벽 마른 풀',from:780,to:1120,side:0,count:44,models:['flower-duff','flower-fern','flower-duff'],lat:[-3.1,-1.6],scale:[.8,1.05],base:0,sink:0,free:true,power:.9},
+  {name:'낙엽송 솔잎',from:1660,to:2130,side:0,count:76,models:['flower-duff','flower-duff','flower-fern'],lat:[-3.2,-1.45],scale:[.85,1.1],base:0,sink:0,free:true,power:1.4},
 ];
 
 // Keep the established cliff footprints; change only the repeated panels of
