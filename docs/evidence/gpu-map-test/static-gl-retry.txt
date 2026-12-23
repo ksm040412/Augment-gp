@@ -1,0 +1,4 @@
+BASE 245238 186
+{"kind":"combined","tri":800000,"calls":300,"actualTris":804317,"actualCalls":300,"extra":{"calls":161,"tris":559643,"rocks":161,"objects":161,"unique":21,"repeated":140,"mix":{"tree-a":21,"tree-b":20,"rock":20,"cliff":20,"building":20,"fence":20,"terminal":20,"hangar":20},"geometryBytes":17822442},"base":{"calls":139,"tris":244674},"mirror":true}
+GPU completed combined 800000 300
+exit 0 (context release verified)

@@ -1,0 +1,19 @@
+BASE 245238 186
+{"kind":"combined","tri":800000,"calls":300,"actualTris":804317,"actualCalls":300,"extra":{"calls":161,"tris":559643,"rocks":161,"objects":161,"unique":21,"repeated":140,"mix":{"tree-a":21,"tree-b":20,"rock":20,"cliff":20,"building":20,"fence":20,"terminal":20,"hangar":20},"geometryBytes":17822442},"base":{"calls":139,"tris":244674},"mirror":true}
+GPU completed combined 800000 300
+{"kind":"combined","tri":1000000,"calls":350,"actualTris":1002155,"actualCalls":350,"extra":{"calls":211,"tris":757481,"rocks":211,"objects":211,"unique":23,"repeated":188,"mix":{"tree-a":27,"tree-b":27,"rock":27,"cliff":26,"building":26,"fence":26,"terminal":26,"hangar":26},"geometryBytes":11754738},"base":{"calls":139,"tris":244674},"mirror":true}
+GPU completed combined 1000000 350
+{"kind":"combined","tri":1500000,"calls":400,"actualTris":1507671,"actualCalls":400,"extra":{"calls":261,"tris":1262997,"rocks":261,"objects":261,"unique":24,"repeated":237,"mix":{"tree-a":33,"tree-b":33,"rock":33,"cliff":33,"building":33,"fence":32,"terminal":32,"hangar":32},"geometryBytes":15612834},"base":{"calls":139,"tris":244674},"mirror":true}
+GPU completed combined 1500000 400
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 90000ms exceeded.
+    at disposeScene (./tests/helpers/gpu-deadline.mjs:14:23)
+    at async file://./tests/gpu-test-load.check.mjs:34:2 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

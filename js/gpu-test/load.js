@@ -91,6 +91,7 @@ export function createSceneryLoad(sources,kind){
   const group=new T.Group();group.name='gpu-test-visible-mixed-scenery';
   const draw=kind==='draw'||kind==='combined'||kind==='heat',N=sources.length;
   const geos=new Map(),meshes=[],batches=[],unique=[],dummy=new T.Object3D(),dir=new T.Vector3();
+  let fixedBudget=false;
   let addedCalls=0,addedTriangles=0,uniqueDraws=0,repeatDraws=0,objects=0,mixCounts={},slots=[],lastAspect=0,lastKey='',planned=0,prepared=false,locked=false,lockedPer=0,lastPer=0;
   const densityBySource=Array.from({length:N},()=>new Set([1])),uploaded=Array.from({length:N},()=>new Set()),warmMeshes=[],nearestCache=new Map();
   const geometry=(i,n)=>{
@@ -99,7 +100,8 @@ export function createSceneryLoad(sources,kind){
     if(!geos.has(key)){const g=tessellate(sources[i].faces,n);g.userData={density:n};geos.set(key,g);densityBySource[i].add(n);}
     return geos.get(key);
   };
-  const uniqueObjects=new Map();
+  const uniqueObjects=new Map(),lockedUnique=new Map(),orderedCounts=new Map();
+  let lockedShared=[];
   function uniqueGeometry(i,n,j){
     const id=i+':'+j;
     let variants=uniqueObjects.get(id);
@@ -126,8 +128,8 @@ export function createSceneryLoad(sources,kind){
     // Draw-series props need lower densities as more become visible. Keep
     // their unique shape and prewarm two bounded lower-detail variants.
     if(draw){
-      makeUnique(Math.max(1,Math.floor(n*.8)));
-      makeUnique(Math.max(1,Math.floor(n*.6)));
+      if(fixedBudget){for(const scale of [.35,.55,.75])makeUnique(Math.max(1,Math.floor(n*scale)));}
+      else {makeUnique(Math.max(1,Math.floor(n*.8)));makeUnique(Math.max(1,Math.floor(n*.6)));}
     }
     return variants.last;
   }
@@ -148,7 +150,35 @@ export function createSceneryLoad(sources,kind){
   // Deterministically assign extra triangles evenly to individual props,
   // varying density by source face count, not all from one tessellated rock.
   function levels(i,per){const faces=sources[i].faces.length,lo=Math.max(1,Math.min(96,Math.floor(Math.sqrt(per/faces)))),hi=Math.min(96,lo+1),a=faces*lo*lo,b=faces*hi*hi;return {lo,hi,fraction:b===a?0:Math.max(0,Math.min(1,(per-a)/(b-a)))};}
+  // A-C map tiers can start with only a few extra draws because the fixed
+  // baseline is itself near 300 calls. Later the baseline falls sharply.
+  // Choose actual pre-uploaded geometry pairs, not rounded unavailable LODs.
+  function balancedMap(count,delta,per){
+    const candidates=[];
+    let total=0;
+    for(let j=0;j<count;j++){
+      const m=unique[j],i=j%N;
+      let options=m.userData.unique?lockedUnique.get(i+':'+j):null;
+      if(!options?.length)options=lockedShared[i];
+      const lo=options.findLast(g=>g.index.count/3<=per)??options[0],hi=options.find(g=>g.index.count/3>=per)??options.at(-1);
+      const step=(hi.index.count-lo.index.count)/3;
+      m.geometry=lo;total+=lo.index.count/3;
+      candidates.push({m,hi,step});
+    }
+    // Distribute high LODs across the field rather than clumping them.
+    let remaining=delta-total;
+    const skipped=[];
+    if(!orderedCounts.has(count))orderedCounts.set(count,Array.from({length:count},(_,j)=>j).sort((a,b)=>(a*.61803398875)%1-(b*.61803398875)%1));
+    for(const j of orderedCounts.get(count)){
+      const item=candidates[j];
+      if(item.step>0&&item.step<=remaining){item.m.geometry=item.hi;remaining-=item.step;}
+      else if(item.step>0)skipped.push(item);
+    }
+    const nearest=skipped.reduce((best,item)=>!best||Math.abs(item.step-remaining)<Math.abs(best.step-remaining)?item:best,null);
+    if(nearest&&Math.abs(nearest.step-remaining)<Math.abs(remaining))nearest.m.geometry=nearest.hi;
+  }
   function configure(camera,base,target){
+    fixedBudget=(kind==='combined'||kind==='heat')&&[800000,1000000,1500000,2000000,3000000].includes(target.tris)&&[300,350,400,500,600].includes(target.calls);
     position(camera);const delta=Math.max(0,target.tris-base.tris);
     const count=draw?Math.min(slots.length,Math.max(0,Math.round(target.calls-base.calls))):Math.min(slots.length,locked&&lockedPer?Math.max(N*5,Math.round(delta/lockedPer)):480);
     if(!count||!delta){for(const m of meshes)m.visible=false;planned=0;lastKey='';return;}
@@ -169,14 +199,17 @@ export function createSceneryLoad(sources,kind){
     if(!prepared&&!locked){
       for(let i=0;i<N;i++){
         const {lo,hi}=specs[i];
-        for(let n=Math.max(1,Math.floor(lo*.6));n<=Math.min(96,hi+2);n++)geometry(i,n);
+        if(fixedBudget){
+          for(const n of new Set([1,...[.25,.45,.65,.8,1].map(x=>Math.max(1,Math.floor(lo*x))),hi,Math.min(96,hi+2)]))geometry(i,n);
+        }else for(let n=Math.max(1,Math.floor(lo*.6));n<=Math.min(96,hi+2);n++)geometry(i,n);
       }
     }
     if(draw){
+      if(fixedBudget&&locked)balancedMap(count,delta,(lower+upper)/2);
       for(let j=0;j<unique.length;j++){
         const m=unique[j];m.visible=j<count;if(!m.visible)continue;
         const i=j%N,s=specs[i],n=((j/N*.61803398875)%1)<s.fraction?s.hi:s.lo;
-        m.geometry=m.userData.unique?uniqueGeometry(i,n,j):geometry(i,n);transform(m,slots[Math.floor(j*slots.length/count)]);
+        if(!fixedBudget||!locked)m.geometry=m.userData.unique?uniqueGeometry(i,n,j):geometry(i,n);transform(m,slots[Math.floor(j*slots.length/count)]);
       }
     }else{
       let cursor=0;
@@ -209,7 +242,14 @@ export function createSceneryLoad(sources,kind){
       if(draw)for(const v of uniqueObjects.values())for(const g of v.byDensity.values())upload(v.source,g);
     },
     finishUpload(){for(const m of warmMeshes)m.removeFromParent();warmMeshes.length=0;},
-    lock(){locked=true;lockedPer=lastPer;},begin(){addedCalls=addedTriangles=uniqueDraws=repeatDraws=objects=0;mixCounts={};},
+    lock(){
+      locked=true;lockedPer=lastPer;
+      if(fixedBudget){
+        const byTriangles=(a,b)=>a.index.count-b.index.count;
+        lockedShared=sources.map((_,i)=>[...(uploaded[i].size?uploaded[i]:densityBySource[i])].map(n=>geos.get(i+':'+n)).filter(Boolean).sort(byTriangles));
+        for(const [id,v] of uniqueObjects)lockedUnique.set(id,[...v.byDensity.values()].filter(g=>g.userData.uploadedUnique).sort(byTriangles));
+      }
+    },begin(){addedCalls=addedTriangles=uniqueDraws=repeatDraws=objects=0;mixCounts={};},
     counts:(detailed=false)=>({calls:addedCalls,tris:addedTriangles,rocks:planned,objects,unique:uniqueDraws,repeated:repeatDraws,mix:{...mixCounts},geometryBytes:detailed?[...geos.values()].reduce((s,g)=>s+g.index.array.byteLength+Object.values(g.attributes).reduce((a,v)=>a+v.array.byteLength,0),0):null}),dispose(){
     group.removeFromParent();for(const m of meshes)if(m.isInstancedMesh)m.dispose();for(const g of geos.values())g.dispose();for(const s of sources)s.material.dispose();
   }};

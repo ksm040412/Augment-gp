@@ -1,0 +1,20 @@
+ℹ Synthetic 3,000 receipts, projection 151.7 ms; JSON receipts 896501 bytes. Not device FPS.
+ℹ Synthetic only; no race/replay data: [{"seasons":30,"races":300,"utf8":92199,"utf16Units":92187,"backupChars":122938},{"seasons":100,"races":1000,"utf8":306329,"utf16Units":306317,"backupChars":408446},{"seasons":300,"races":3000,"utf8":920129,"utf16Units":920117,"backupChars":1226846}]
+ℹ tests 1208
+ℹ suites 0
+ℹ pass 1208
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 401983.398698
+
+Focused final
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2683.122
