@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const ENTRIES = ['app.html', 'index.html', 'season.html', 'ag07.html', 'academy.html', 'garage.html', 'career.html'];
 // 앱에 절대 넣지 않는 경로: 온라인(항상 서버와 같은 새 파일이어야 함), 서비스 워커 자신, 개발용 파일
-export const isExcluded = (p) => /^online|^js\/online\/|^css\/online/.test(p) || p === 'ag-worker.js' ||
+export const isExcluded = (p) => /^online|^js\/online\/|^css\/online/.test(p) || p === 'ag-worker.js' || /^(?:gpu-test(?:-frame)?\.html|css\/gpu-test\.css|js\/gpu-test\/)/.test(p) ||
   /^(docs|tests|tools|\.git|\.github|node_modules)(\/|$)/.test(p) || /\.(md|mjs|cjs|py|txt)$/.test(p) || p === 'package.json';
 
 const TEXT = new Set(['.html', '.css', '.js', '.webmanifest', '.svg']);

@@ -1,0 +1,14 @@
+BASE 245238 186
+{"kind":"draw","tri":1000000,"calls":400,"actualTris":1002759,"actualCalls":400,"extra":{"calls":261,"tris":758085,"rocks":261,"objects":261,"unique":24,"repeated":237,"mix":{"tree-a":33,"tree-b":33,"rock":33,"cliff":33,"building":33,"fence":32,"terminal":32,"hangar":32},"geometryBytes":15071808},"base":{"calls":139,"tris":244674},"mirror":true}
+{"kind":"draw","tri":1000000,"calls":600,"actualTris":1002904,"actualCalls":600,"extra":{"calls":461,"tris":758230,"rocks":461,"objects":461,"unique":31,"repeated":430,"mix":{"tree-a":58,"tree-b":58,"rock":58,"cliff":58,"building":58,"fence":57,"terminal":57,"hangar":57},"geometryBytes":8733360},"base":{"calls":139,"tris":244674},"mirror":true}
+{"kind":"combined","tri":3150000,"calls":630,"actualTris":3153476,"actualCalls":630,"extra":{"calls":491,"tris":2908802,"rocks":491,"objects":491,"unique":32,"repeated":459,"mix":{"tree-a":62,"tree-b":62,"rock":62,"cliff":61,"building":61,"fence":61,"terminal":61,"hangar":61},"geometryBytes":24888582},"base":{"calls":139,"tris":244674},"mirror":true}
+file:///tmp/agp-gpu-fix/tests/helpers/gpu-deadline.mjs:5
+  try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' exceeded '+ms+' ms')),ms);})]);}
+                                                                                              ^
+
+Error: Load scene dispose exceeded 60000 ms
+    at Timeout.<anonymous> (file:///tmp/agp-gpu-fix/tests/helpers/gpu-deadline.mjs:5:95)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)
+
+Node.js v24.24.0

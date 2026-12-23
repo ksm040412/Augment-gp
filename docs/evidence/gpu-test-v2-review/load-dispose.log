@@ -1,0 +1,3 @@
+BASE 245238 186
+{"kind":"draw","tri":1000000,"calls":400,"actualTris":1002759,"actualCalls":400,"extra":{"calls":261,"tris":758085,"rocks":261,"objects":261,"unique":24,"repeated":237,"mix":{"tree-a":33,"tree-b":33,"rock":33,"cliff":33,"building":33,"fence":32,"terminal":32,"hangar":32},"geometryBytes":15071808},"base":{"calls":139,"tris":244674},"mirror":true}
+GPU completed draw 1000000 400

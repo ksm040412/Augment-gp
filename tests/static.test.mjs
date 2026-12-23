@@ -123,6 +123,12 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
       assert.match(s,/\.getItem\(AG07_PREFS_KEY\)/,f);
       assert.match(s,/\.setItem\(AG07_PREFS_KEY,/,f);
       assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
+    }else if(f==='js/gpu-test/page.js'){ // 독립 실기기 시험에서 사용자 승인한 단일 키만
+      assert.match(s,/const STORAGE='augment-gp\.gpu-test\.v1'/,f);
+      assert.deepEqual([...s.matchAll(/\.(getItem|setItem)\(\s*([^,)]+)/g)].map(m=>m[1]+' '+m[2]),['setItem STORAGE','getItem STORAGE'],f);
+      assert.doesNotMatch(s.replace('localStorage.setItem(STORAGE,','').replace('localStorage.getItem(STORAGE)',''),/localStorage/,f);
+      assert.doesNotMatch(s,/\.(?:clear|removeItem)\(/,f);
+      assert.equal([...s.matchAll(/fetch\(/g)].length,0,f);
     }else if(f==='js/ui/patch-notes.js'){ // 확인한 패치노트 버전 하나만 적는다. 다른 기록은 있는지 이름만 본다
       assert.match(s,/PATCH_KEY = 'augment-gp\.patch-notes\.v1'/,f);
       // Exactly these three storage accesses are permitted: the version key read/write

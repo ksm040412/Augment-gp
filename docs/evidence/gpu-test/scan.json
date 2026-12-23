@@ -1,0 +1,1094 @@
+[
+  {
+    "course": "harbor-ring",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.259,
+    "tick": 612,
+    "triangles": 396432,
+    "calls": 265,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 32.61415916384732
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.259,
+    "tick": 612,
+    "triangles": 423676,
+    "calls": 282,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 32.61415916384732
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.166667,
+    "view": "tcam",
+    "s": 384.637,
+    "tick": 1034,
+    "triangles": 300969,
+    "calls": 189,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 69.44496347625785
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.166667,
+    "view": "cockpit",
+    "s": 384.637,
+    "tick": 1034,
+    "triangles": 319543,
+    "calls": 200,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 69.44496347625785
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 768.085,
+    "tick": 1354,
+    "triangles": 244674,
+    "calls": 139,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 72.1434317997892
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 768.085,
+    "tick": 1354,
+    "triangles": 260240,
+    "calls": 153,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 72.1434317997892
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.5,
+    "view": "tcam",
+    "s": 1151.5,
+    "tick": 1935,
+    "triangles": 391355,
+    "calls": 287,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 53.147720872537874
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.5,
+    "view": "cockpit",
+    "s": 1151.5,
+    "tick": 1935,
+    "triangles": 405655,
+    "calls": 295,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 53.147720872537874
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1535.361,
+    "tick": 2340,
+    "triangles": 282484,
+    "calls": 183,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 68.30391878843551
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1535.361,
+    "tick": 2340,
+    "triangles": 337965,
+    "calls": 219,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 68.30391878843551
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.833333,
+    "view": "tcam",
+    "s": 1919.49,
+    "tick": 2646,
+    "triangles": 300888,
+    "calls": 183,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 82.00788293424431
+  },
+  {
+    "course": "harbor-ring",
+    "fraction": 0.833333,
+    "view": "cockpit",
+    "s": 1919.49,
+    "tick": 2646,
+    "triangles": 327920,
+    "calls": 200,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 82.00788293424431
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 255101,
+    "calls": 127,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025855
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 269387,
+    "calls": 133,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025855
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.166667,
+    "view": "tcam",
+    "s": 450.011,
+    "tick": 1082,
+    "triangles": 237028,
+    "calls": 128,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 71.53287472750029
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.166667,
+    "view": "cockpit",
+    "s": 450.011,
+    "tick": 1082,
+    "triangles": 253011,
+    "calls": 135,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 71.53287472750029
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 900.09,
+    "tick": 1514,
+    "triangles": 235885,
+    "calls": 117,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.199484974013444
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 900.09,
+    "tick": 1514,
+    "triangles": 254599,
+    "calls": 130,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.199484974013444
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.5,
+    "view": "tcam",
+    "s": 1350.704,
+    "tick": 1996,
+    "triangles": 221334,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 76.87181380128425
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.5,
+    "view": "cockpit",
+    "s": 1350.704,
+    "tick": 1996,
+    "triangles": 239314,
+    "calls": 134,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 76.87181380128425
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1800.312,
+    "tick": 2369,
+    "triangles": 241367,
+    "calls": 123,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 73.4958498826912
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1800.312,
+    "tick": 2369,
+    "triangles": 259333,
+    "calls": 132,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 73.4958498826912
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.833333,
+    "view": "tcam",
+    "s": 2249.916,
+    "tick": 2760,
+    "triangles": 233669,
+    "calls": 114,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 53.23427036205432
+  },
+  {
+    "course": "aero-field",
+    "fraction": 0.833333,
+    "view": "cockpit",
+    "s": 2249.916,
+    "tick": 2760,
+    "triangles": 251473,
+    "calls": 128,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 53.23427036205432
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 261954,
+    "calls": 115,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.8214464310259
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 276246,
+    "calls": 122,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.8214464310259
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.166667,
+    "view": "tcam",
+    "s": 457.644,
+    "tick": 1228,
+    "triangles": 248470,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 40.58524812210307
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.166667,
+    "view": "cockpit",
+    "s": 457.644,
+    "tick": 1228,
+    "triangles": 262756,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 40.58524812210307
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 914.198,
+    "tick": 1856,
+    "triangles": 241564,
+    "calls": 111,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 41.52145200077165
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 914.198,
+    "tick": 1856,
+    "triangles": 259074,
+    "calls": 125,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 41.52145200077165
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.5,
+    "view": "tcam",
+    "s": 1371.441,
+    "tick": 2354,
+    "triangles": 246002,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 55.72212841058077
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.5,
+    "view": "cockpit",
+    "s": 1371.441,
+    "tick": 2354,
+    "triangles": 263352,
+    "calls": 133,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 55.72212841058077
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1828.945,
+    "tick": 2928,
+    "triangles": 245054,
+    "calls": 121,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 51.099019294106895
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1828.945,
+    "tick": 2928,
+    "triangles": 262940,
+    "calls": 131,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 51.099019294106895
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.833333,
+    "view": "tcam",
+    "s": 2285.434,
+    "tick": 3548,
+    "triangles": 247280,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 37.54854325394337
+  },
+  {
+    "course": "ridge-park",
+    "fraction": 0.833333,
+    "view": "cockpit",
+    "s": 2285.434,
+    "tick": 3548,
+    "triangles": 261566,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 37.54854325394337
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 262638,
+    "calls": 117,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025876
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 276924,
+    "calls": 123,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025876
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 943.006,
+    "tick": 1934,
+    "triangles": 245118,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 47.557551260562384
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 943.006,
+    "tick": 1934,
+    "triangles": 259404,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 47.557551260562384
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1885.915,
+    "tick": 3275,
+    "triangles": 248274,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 51.99851107400206
+  },
+  {
+    "course": "copper-works",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1885.915,
+    "tick": 3275,
+    "triangles": 262560,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 51.99851107400206
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 257031,
+    "calls": 116,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102591
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 271317,
+    "calls": 122,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102591
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 985.502,
+    "tick": 1704,
+    "triangles": 249853,
+    "calls": 133,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 56.16885230744946
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 985.502,
+    "tick": 1704,
+    "triangles": 264139,
+    "calls": 139,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 56.16885230744946
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1970.838,
+    "tick": 2509,
+    "triangles": 192747,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 66.58365097930215
+  },
+  {
+    "course": "salt-run",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1970.838,
+    "tick": 2509,
+    "triangles": 207033,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 66.58365097930215
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 236822,
+    "calls": 114,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102592
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 251116,
+    "calls": 122,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102592
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 791.739,
+    "tick": 1373,
+    "triangles": 221040,
+    "calls": 118,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 65.6846843903764
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 791.739,
+    "tick": 1373,
+    "triangles": 235758,
+    "calls": 125,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 65.6846843903764
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1582.251,
+    "tick": 2102,
+    "triangles": 221244,
+    "calls": 119,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 84.22355594138105
+  },
+  {
+    "course": "crescent-bay",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1582.251,
+    "tick": 2102,
+    "triangles": 236218,
+    "calls": 128,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 84.22355594138105
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 254624,
+    "calls": 118,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025926
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 272406,
+    "calls": 128,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025926
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 918.133,
+    "tick": 1921,
+    "triangles": 237730,
+    "calls": 125,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 58.36674981547272
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 918.133,
+    "tick": 1921,
+    "triangles": 253164,
+    "calls": 133,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 58.36674981547272
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 1835.81,
+    "tick": 2782,
+    "triangles": 214511,
+    "calls": 110,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 82.84297948131682
+  },
+  {
+    "course": "red-quarry",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 1835.81,
+    "tick": 2782,
+    "triangles": 230461,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 82.84297948131682
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 273946,
+    "calls": 118,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102589
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 288232,
+    "calls": 124,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102589
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 1020.189,
+    "tick": 1984,
+    "triangles": 247576,
+    "calls": 131,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 57.083048300470224
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 1020.189,
+    "tick": 1984,
+    "triangles": 261862,
+    "calls": 137,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 57.083048300470224
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 2039.197,
+    "tick": 3387,
+    "triangles": 227714,
+    "calls": 118,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 61.698848525118194
+  },
+  {
+    "course": "lumen-city",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 2039.197,
+    "tick": 3387,
+    "triangles": 242108,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 61.698848525118194
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 284824,
+    "calls": 120,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102588
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 299110,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.82144643102588
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 1194.442,
+    "tick": 2217,
+    "triangles": 257232,
+    "calls": 113,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 31.65296297413388
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 1194.442,
+    "tick": 2217,
+    "triangles": 278878,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 31.65296297413388
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 2388.611,
+    "tick": 4034,
+    "triangles": 242014,
+    "calls": 126,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 37.796741221786846
+  },
+  {
+    "course": "glass-gate",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 2388.611,
+    "tick": 4034,
+    "triangles": 257396,
+    "calls": 133,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 37.796741221786846
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0,
+    "view": "tcam",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 277250,
+    "calls": 117,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025905
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0,
+    "view": "cockpit",
+    "s": 0.527,
+    "tick": 598,
+    "triangles": 291616,
+    "calls": 124,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 33.821446431025905
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0.333333,
+    "view": "tcam",
+    "s": 1082.563,
+    "tick": 1935,
+    "triangles": 247164,
+    "calls": 122,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 42.37328836275582
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0.333333,
+    "view": "cockpit",
+    "s": 1082.563,
+    "tick": 1935,
+    "triangles": 261450,
+    "calls": 128,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 42.37328836275582
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0.666667,
+    "view": "tcam",
+    "s": 2165.871,
+    "tick": 3624,
+    "triangles": 215264,
+    "calls": 123,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 54.64677603298253
+  },
+  {
+    "course": "meridian-gp",
+    "fraction": 0.666667,
+    "view": "cockpit",
+    "s": 2165.871,
+    "tick": 3624,
+    "triangles": 229550,
+    "calls": 129,
+    "resolution": [
+      844,
+      390
+    ],
+    "speed": 54.64677603298253
+  }
+]
