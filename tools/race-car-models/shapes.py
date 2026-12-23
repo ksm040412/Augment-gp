@@ -141,7 +141,7 @@ def shell(k):
         k.disc('glassy', (-.269, 1.066, 0), (1, 0, 0), .0055, .004, 8)
     if k.level < 2:
         # Bare structural hoop behind the lip breaks up the painted cover.
-        sleeve = full(resample({x: COVER[x] for x in (-.262, -.33, -.40)}, q([-.264, -.29, -.32, -.345], [-.264, -.345]), n, False))
+        sleeve = full(resample({x: COVER[x] for x in COVER if x >= -.52}, q([-.265, -.30, -.35], [-.265, -.345]), q(21, 13), False))      # same stations as the cover, so it never pokes through
         k.loft('satin', [np.roll(np.column_stack([r[:, 0], .90 + (r[:, 1] - .90) * 1.026, r[:, 2] * 1.045]), len(r) // 2, 0)[len(r) // 4:-(len(r) // 4) + 1] for r in sleeve], loop=False, ref=(-.3, .8, 0), name='sleeve')
     lip = full(resample(hoop, [-.268], n, False))[0]
     c = np.array([-.268, .925, 0])

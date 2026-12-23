@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "45f1fec14e950f6f";
-const BYTES = 27533843;
+const REVISION = "d229a299fc8ebe27";
+const BYTES = 27533899;
 const FILES = [
 ["academy.html","sha256-A2OR7hqs6ut+rKzOd6sF0zUT0Er5IipR5pdr9ldnVhU="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -118,7 +118,7 @@ const FILES = [
 ["art/ag07/legendary-trial-icons/augment-l13.svg","sha256-HNJqwv96nTW5ElzAB801jMnJ2BY4e3hPMFuT8tnlOxA="],
 ["art/ag07/lumen-district.bin","sha256-hbJ5yiVdLZ/5djJ5RzeCb1ls8txYqNErgGX44a9JxQE="],
 ["art/ag07/lumen-district.json","sha256-+wIRO3aUddL5zEILBk1Cj2CB3B31OWqcS8LYLdx6uXY="],
-["art/ag07/race-car.glb","sha256-Yh+JRdg7eqdU3tipE/2uWpRJ99C2yufHQ1tK0/mJgUU="],
+["art/ag07/race-car.glb","sha256-TaTXGQI2T2PcbjrtfjVdeWItXrmeYsGv1MIvyumKTCs="],
 ["art/ag07/race-cockpit.bin","sha256-ZdQWLD/J6DTYSgSp02e2mpoGUwNQTO8YVTRUROcG21g="],
 ["art/ag07/race-cockpit.json","sha256-Sn5m0mlnALUARxRwi1sJvmWGRPlmOoMOWob3BXFzBjo="],
 ["art/ag07/stage4-icons/augment-c06.svg","sha256-bDG9PfOW5RW+KOSW0DA7ObYeW33gSjdBrGfT3Dm3cK0="],
