@@ -336,7 +336,7 @@ def front_wing(k):
     # Rolled footplate and dive vane outside the endplate, inside the old width.
     p = smooth([(2.40, .078, .962), (2.25, .074, .966), (2.05, .076, .966), (1.93, .092, .962)], q(7, 4))
     k.tube('carbon', p, .011, .008, q(6, 4), mirror=True)
-    k.blade('carbon', (2.21, .165, .958), (2.19, .180, .975), .20, .006, mirror=True)
+    k.box('carbon', (2.19, .172, .967), (.20, .006, .015), .001, mirror=True, pitch=.18)
     if k.level == 0:
         for z in (.33, .60, .82):   # slot-gap brackets
             for x, y in ((2.175, .172), (2.075, .232)):

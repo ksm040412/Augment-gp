@@ -75,12 +75,12 @@ def shells(kit, names):
 PAINTED = {'cover', 'nose', 'pod', 'surround', 'rw-end', 'rw-main', 'rw-flap', 'fw-end'}
 
 
-def flanks(kit):
-    """Sidepod triangles as (corner points, corner normals) for exact cutting."""
+def panels_of(kit, names, axis):
+    """Bodywork triangles facing `axis` (1 up, 2 sideways) as (corners, normals)."""
     out = []
     for parts in kit.roles.values():
         for v, f, name in parts:
-            if name != 'pod':
+            if name not in names:
                 continue
             tri = np.array([(x[0], x[j], x[j + 1]) for x in f for j in range(1, len(x) - 1)])
             face = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
@@ -89,19 +89,25 @@ def flanks(kit):
                 np.add.at(n, tri[:, i], face)
             n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
             unit = face / (np.linalg.norm(face, axis=1)[:, None] + 1e-12)
-            out += [(v[t], n[t]) for t, u in zip(tri, unit) if u[2] * v[t][:, 2].mean() > 0 and abs(u[2]) > .12]
+            for t, u in zip(tri, unit):
+                out_ward = np.sign(v[t][:, 2].mean()) if axis == 2 else 1
+                if u[axis] * out_ward > .12:
+                    out.append((v[t], n[t]))
     return out
 
 
-def cut(p, panels, rise):
-    """Part of the side graphic `p` on every sidepod triangle, seen from the side."""
-    side = np.sign(p[:, 2].mean())
-    q = p[:, :2] if np.cross(p[1] - p[0], p[2] - p[0])[2] > 0 else p[::-1, :2]
-    lo, hi = q.min(0), q.max(0)
+def cut(p, panels, rise, axis):
+    """Part of the graphic `p` lying on every panel, looking along `axis`."""
+    a0, a1 = (0, 1) if axis == 2 else (0, 2)
+    q = p[:, [a0, a1]]
+    if (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[1, 1] - q[0, 1]) * (q[2, 0] - q[0, 0]) < 0:
+        q = q[::-1]
+    lo, hi, depth = q.min(0), q.max(0), p[:, axis]
     for v, n in panels:
-        if v[0, 2] * side < 0 or (v[:, :2].max(0) < lo).any() or (v[:, :2].min(0) > hi).any():
+        w = v[:, [a0, a1]]
+        if (w.max(0) < lo).any() or (w.min(0) > hi).any() or v[:, axis].max() < depth.min() - .14 or v[:, axis].min() > depth.max() + .14:
             continue
-        poly = np.hstack([v + n * rise, v[:, :2]])
+        poly = np.hstack([v + n * rise, w])
         for a, b in zip(q, np.roll(q, -1, 0)):
             if len(poly) < 3:
                 break
@@ -125,7 +131,8 @@ def relay(kits):
     """Project every old decal triangle onto the new bodywork (3 mm proud).
     Long triangles are cut first so they follow the new curvature."""
     trees = [shells(k, PAINTED) for k in kits]
-    panels = [flanks(k) for k in kits]
+    flank = [panels_of(k, ('pod',), 2) for k in kits]
+    top = [panels_of(k, ('nose', 'cover', 'surround'), 1) for k in kits]
     skin = old_skin()
     out, lost = {}, 0
 
@@ -147,7 +154,7 @@ def relay(kits):
                     levels.setdefault(zone(v[t].mean(0)), {}).setdefault(role, []).append(h)
         order = {(z, r): i for z, rs in levels.items() for i, r in enumerate(sorted(rs, key=lambda r: np.median(rs[r]) if z != 'pod' else 'dark light ink'.split().index(r)))}
         for role, (v, n, idx) in roles.items():
-            where, P, F = {}, [], []
+            where, weld, P, F = {}, {}, [], []
 
             def put(q, d, rise):
                 key = tuple(np.round(q, 5)) + (round(rise, 4),) + tuple(np.round(d, 1))
@@ -177,12 +184,22 @@ def relay(kits):
                     continue
                 # Keep the authored stacking: numbers stay above their stripe.
                 rise = .0028 + .0021 * order.get((zone(p.mean(0)), role), 0)
-                if zone(p.mean(0)) == 'pod' and abs(face[2]) > .35:
-                    if group == 'team0' and role == 'light' and -.37 < p[:, 0].min() and p[:, 0].max() < -.16 and np.ptp(p[:, 1]) < .06:
+                lod = 2 if far else int(group != 'team0')
+                where_ = zone(p.mean(0))
+                axis = 2 if where_ == 'pod' and abs(face[2]) > .35 else 1 if where_ in ('nose', 'cover') and face[1] > .45 else 0
+                if axis:
+                    if axis == 2 and group == 'team0' and role == 'light' and -.37 < p[:, 0].min() and p[:, 0].max() < -.16 and np.ptp(p[:, 1]) < .06:
                         continue                            # number in the very colour of the plate it sits on
-                    for tri in cut(p, panels[2 if far else group != 'team0'], rise):
-                        F.append([len(P), len(P) + 1, len(P) + 2])
-                        P += list(tri)
+                    for tri in cut(p, (flank if axis == 2 else top)[lod], rise, axis):
+                        ids = []
+                        for c in tri:
+                            key = tuple(np.round(c, 5))
+                            if key not in weld:
+                                weld[key] = len(P)
+                                P.append(c)
+                            ids.append(weld[key])
+                        if len(set(ids)) == 3:
+                            F.append(ids)
                     continue
                 panel = p[:, 0].max() < -2.40 and abs(p[:, 2]).max() < .60
                 work.append((p, np.array([-1., 0, 0]) if panel else face, rise))

@@ -49,6 +49,15 @@ export const WHEEL_LOOK = Object.freeze({
   hubBlur: mix(HUB_GAP, HUB, 0.5),   // 휠 평균 (12칸 중 6칸)
 });
 
+// 블렌더 레이싱카(art/ag07/race-car.glb) 부품별 바탕색·거칠기·금속도 (제안). 팀 색 여섯 칸은 car-model.json 을 그대로 쓴다.
+export const RACE_CAR_FINISH = Object.freeze({
+  carbon: ['#262D34', .40, .12], halo: ['#1B2025', .38, .12], satin: ['#1B2025', .38, .12],
+  rubber: ['#17191C', .86, 0], pad: ['#23272C', .96, 0], gap: ['#0A0D10', .9, 0], open: ['#06090C', .85, 0],
+  metal: ['#8B9499', .30, .86], metalDark: ['#2B2F36', .34, .72], titan: ['#7D8489', .40, .85],
+  hot: ['#8D7F74', .34, .90], spoke: ['#565E66', .36, .80], nut: ['#C7362F', .34, .55],
+  glassy: ['#0A1016', .08, .1], lamp: ['#E83B42', .30, .05],
+});
+
 // 2-3a 충돌하지 않는 차(복구 고스트·완주)의 그림 (제안): 같은 리버리를 반투명으로 그리고 바퀴는 그리지 않는다.
 // 경기 계산의 상태(ghost·finished)를 그대로 보여 주기만 한다. 2D 화면은 track-view.js GHOST_ALPHA(같은 0.4).
 export const GHOST_LOOK = Object.freeze({ opacity: 0.4 });
