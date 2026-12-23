@@ -78,8 +78,8 @@ export function hairpin(put){
   put('stand-b',900,-1,12,{base:.1});put('stand-c',1058,-1,12,{base:.1,tint:2});put('stand-a',1108,-1,12,{base:.1,tint:1});
   put('rocks-b',938,-1,17,{water:true,base:-.5});put('rocks-a',1026,-1,24,{water:true,base:-.5});put('rocks-b',958,-1,34,{turn:2.2,water:true,base:-.6});
   put('beacon-green',1016,-1,58,{base:.4,water:true});
-  put('marshal',926,-1,4,{});put('marshal',1034,-1,3.6,{});
-  for(const [i,s] of [918,944,1014,1080,1130].entries())put(['palm-b','palm-a','palm-c'][i%3],s,-1,3.2,{turn:i});
+  put('marshal',926,-1,5.4,{});put('marshal',1034,-1,3.6,{});
+  for(const [i,s] of [918,944,1014,1080,1130].entries())put(['palm-b','palm-a','palm-c'][i%3],s,-1,3.9,{turn:i});
   for(const [i,s] of [874,892,1066,1084,1102,1122].entries())put(i%2?'palm-a':'palm-c',s,1,4.4,{turn:i*2});
   for(const s of [884,1074,1094,1114])put('planter-'+(s%4?'a':'b'),s,1,3.6,{});
   for(const s of [936,1022])put('walkers-b',s,-1,4.6,{});
@@ -110,12 +110,13 @@ export function town(put){
 }
 export function lastCorner(put){
   put('stand-b',2170,-1,12,{tint:1});put('stand-a',2212,-1,12.5,{});
-  put('marshal',2192,-1,3.6,{});put('marshal',2234,-1,3.6,{});
+  put('marshal',2192,-1,5.6,{});put('marshal',2234,-1,5.6,{});
   put('fountain',2212,1,14,{decor:true});
   for(const [i,s] of [2132,2146,2160,2274,2288].entries())put(['palm-a','palm-c','palm-b'][i%3],s,1,4,{turn:i*2});
   for(const s of [2138,2176,2204,2232,2262])put('planter-'+(s%4?'a':'b'),s,1,3.4,{});
-  for(const [i,s] of [2128,2142,2150,2182,2226].entries())put(['palm-c','palm-a'][i%2],s,-1,2.4,{turn:i});
+  for(const [i,s] of [2128,2142,2150,2182,2226,2246].entries())put(['palm-c','palm-a'][i%2],s,-1,4,{turn:i});
   for(const s of [2184,2222])put('walkers-a',s,1,7,{});
+  put('planter-a',2240,-1,4,{});put('walkers-b',2252,-1,5,{});put('kiosk-a',2242,-1,10,{});
   put('sail-up',2150,-1,48,{turn:1,base:-.84,water:true});put('ferry',2200,-1,86,{turn:2.4,base:-.84,water:true});
 }
 // 먼 배경 [모델, 방위 묶음, x, z, 바닥, 앞쪽 방향(라디안), 배율, 색]
@@ -127,7 +128,7 @@ export const BACKDROP=[
   ['hill-low','w',-430,160,-1,0,1,2],['far-town-c','w',-300,70,.4,.1,.9,3],
 ];
 // 벽 바깥 난간 [시작, 끝, 방향, 벽 바깥 거리, 0 흰 난간 | 1 안전 철망]
-export const FENCES=[[-60,100,-1,.7,1],[100,490,-1,.8,1],[490,880,-1,.8,0],[880,1010,-1,.8,0],[1036,1130,-1,.8,1],[1130,1580,-1,.8,0],[1580,1850,-1,.8,1],[1850,2150,-1,.8,0],[2150,2242,-1,.8,1],
+export const FENCES=[[-60,100,-1,.7,1],[100,490,-1,.8,1],[490,880,-1,.8,0],[880,1010,-1,3.1,0],[1036,1130,-1,.8,1],[1130,1580,-1,.8,0],[1580,1850,-1,.8,1],[1850,2150,-1,.8,0],[2150,2242,-1,3.1,1],
   [200,500,1,.8,0],[500,860,1,.8,0],[1110,1580,1,.8,0],[1580,2116,1,.8,1]];
 const C={quay:'#b3b2aa',walk:'#d6cdb8',warm:'#d9bf9a',stone:'#c4bcab',yard:'#8d9396',lawn:'#6f9a48',bed:'#7c9150',wood:'#c39a68',sand:'#e2d0a2',brick:'#c98f72'};
 // 땅 띠 [시작, 끝, 방향, 벽 바깥 시작 w, 끝 w, 높이, 무늬 0 콘크리트 1 포장돌 2 흙·모래 3 나무, 색, 옆벽 깊이, 바깥쪽 높이]
@@ -158,5 +159,5 @@ export const SIGNS=[
   [292,-1,4.2,2.1,7,1.75,4,'back',0,1],[508,-1,4.4,2.1,7,1.75,6,'back',0,1],[1164,-1,4.4,2.1,7,1.75,5,'back',0,1],[1592,1,3.2,2.1,6.4,1.6,7,'back',0,1],[1862,-1,4.4,2.1,7,1.75,8,'back',0,1],[2126,-1,5,2.1,7,1.75,1,'back',0,1],
 ];
 export const SHOP_SIGNS=[9,10,11,12,13,14,8,7];
-// 헤어핀·마지막 코너 방향 화살표 [랩 거리, 방향, w]
-export const ARROWS=[[898,-1],[916,-1],[934,-1],[952,-1],[970,-1],[2180,-1],[2200,-1],[2220,-1]];
+// 헤어핀·마지막 코너 방향 화살표 [랩 거리, 방향, w]. 난간·철망(3.1m)보다 앞에 둔다
+export const ARROWS=[898,916,934,952,970,2180,2200,2220].map(s=>[s,-1,1.6]);

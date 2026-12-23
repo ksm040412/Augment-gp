@@ -7,6 +7,7 @@ import {Box3} from '../../vendor/three/three.module.js';
 import {GLTFLoader} from '../../vendor/three/loaders/GLTFLoader.js';
 import {buildTrack,poseAt} from '../../js/sim/track.js';
 import {offsetPointAt,WALL} from '../../js/render/3d/track-geometry.js';
+import {wallClearance} from '../../js/render/3d/ag07-ridge-terrain.js';
 import {harborSightRays} from './sight.mjs';
 import * as plan from './plan.mjs';
 
@@ -34,9 +35,10 @@ function overlap(p,q,gap){                                 // 돌아간 네모 �
 }
 const arrows=plan.ARROWS.map(([s,side,w=2.6])=>{const q=offsetPointAt(track,s,side*(poseAt(track,s).halfWidth+track.grass+WALL.thickness+w));return [q.x,1.95,q.y];});
 // 벽 밖으로 나갔다 벽보다 낮게 돌아오는 시선은 지금도 콘크리트 벽에 막혀 있으므로 뺀다
+const clear=wallClearance(track);
 const rays=harborSightRays(track,arrows).filter(([x,y,z,dx,dy,dz])=>{
   const n=Math.ceil(Math.hypot(dx,dz)/3);let out=false;
-  for(let i=1;i<=n;i++){const t=i/n,now=nearest(x+dx*t,z+dz*t)>-WALL.thickness;if(now!==out&&y+dy*t<WALL.height-.05)return false;out=now;}
+  for(let i=1;i<=n;i++){const t=i/n,now=clear(x+dx*t,z+dz*t,1)>-WALL.thickness;if(now!==out&&y+dy*t<WALL.height-.05)return false;out=now;}
   return true;
 });
 function blocked(e,[a,b,c,d],k,lo,hi){                     // 시선 하나라도 상자를 지나면 막힌 것
