@@ -8,7 +8,7 @@ import {WALL} from './track-geometry.js';
 // Triangle ranges of the canonical file. SOURCE guards them.
 export const SOURCE={triangles:24616,terrain:7410,lake:7500,trees:22300,buildings:23560};
 export const OLD_TREE_CLEAR=62;            // metres from the course where new trees take over (제안)
-const NEAR=105,ROUND=.92,CELL=520;         // subdivided band, hill softness, culling cell (제안)
+const NEAR=105,ROUND=.92,CELL=420,SPARSE=1500; // subdivided band, hill softness, culling cell, small-cell limit (제안)
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 function noise(x,z){
@@ -99,7 +99,10 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track){
     }
     t=e;
   }
-  return {cells:[...cells.values()],faces,vertices:V};
+  // Sparse outer cells share one draw; the busy ones beside the course stay cullable.
+  const all=[...cells.values()],small=all.filter(c=>c.pos.length/9<SPARSE),rest={pos:[],nor:[],col:[]};
+  for(const c of small)for(const k of ['pos','nor','col'])for(const v of c[k])rest[k].push(v);
+  return {cells:[...all.filter(c=>!small.includes(c)),rest],faces,vertices:V};
 }
 // Highest hill surface at (x, z), or null outside the mesh.
 export function hillHeight({faces,vertices}){

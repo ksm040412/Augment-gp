@@ -56,5 +56,5 @@ if (!only || only === 'offline') {
       assert.equal((await info(p)).ready, true); assert.deepEqual(log.errors, []); assert.equal(kept(log), false, log.warnings.join('|')); await p.close();
     }
     assert.ok(v.paths.includes('art/ag07/ridge-park-models.glb')); console.log('OK offline 8대 경기 · 자유주행, 산길 모델 포함');
-  } finally { await c.close(); rmSync(dir, { recursive: true, force: true }); v.remove(); }
+  } finally { await c.close(); site.close(); rmSync(dir, { recursive: true, force: true }); v.remove(); }
 }

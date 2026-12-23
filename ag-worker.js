@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "2d6692e32fe0a295";
-const BYTES = 28661681;
+const REVISION = "7925b7ad8b1098e6";
+const BYTES = 28662013;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -228,8 +228,8 @@ const FILES = [
 ["js/render/3d/ag07-race-car.js","sha256-32XKRK1MSUDS+SliZgYsFOfkPToYhR0gPopE80pLUEY="],
 ["js/render/3d/ag07-race-surfaces.js","sha256-P4IYxCrnNX8xIvb73xcG1Jan8w66X/t49+pK05Z8ZLg="],
 ["js/render/3d/ag07-ridge-park-sites.js","sha256-TmaSuNrdesB6SLz6T3zbdFlfFYDSBS3aCnkfV/2qVFo="],
-["js/render/3d/ag07-ridge-park.js","sha256-Z1vOYqkk1bPzHjk28E1TByXRDJ+NPfdnHgAG5BSEvYU="],
-["js/render/3d/ag07-ridge-terrain.js","sha256-FVq6pv5ZRpvVsHKsSRbH18BgGRrO1GAPhIAwhxqsikw="],
+["js/render/3d/ag07-ridge-park.js","sha256-BT35KGC1KyI0CIsKjzc0rBhObMtwAoFWXCEVzYm/30k="],
+["js/render/3d/ag07-ridge-terrain.js","sha256-tRytvMXaqIkEpkzioTonbtpvA1KwlH1PKF2f3Nf/9Js="],
 ["js/render/3d/ag07-trackside-kit.js","sha256-zeVgEREya9Tr20NOTzRcZ3VGXowezwQYxVQeVEo32EU="],
 ["js/render/3d/ag07-trackside-sites.js","sha256-NAo2dyW9ZjycWjh97ug7bE2A1zq61DefirLHLVjFhcs="],
 ["js/render/3d/ag08-home-scene.js","sha256-fSQ7TjC1HQqResKXRY92l6kD74KrQKWohz6frOLErp4="],

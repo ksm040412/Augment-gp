@@ -11,7 +11,7 @@ import {MODELS,TINTS,SITES,RAILS} from './ag07-ridge-park-sites.js';
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=18,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
+export const DISTRICTS=16,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
 const MIRROR_FAR=200;                      // only the small rear mirror sees less far than this
 
 async function download(){

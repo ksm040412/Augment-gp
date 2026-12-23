@@ -98,7 +98,7 @@ test('드나들기를 반복해도 형상과 재질을 한 번씩만 정리하�
     art.dispose();art.dispose();assert.deepEqual([g,m],[all.size,2]);assert.deepEqual(scene.children,[scenery]);let back=0;scenery.traverse(o=>{if(o.isMesh)back++;});assert.equal(back,1);
   }
 });
-test('한 바퀴를 5m 간격으로 보아 본 화면 + 후방 미러의 삼각형 증가가 +6만 이내',()=>{
+test('한 바퀴를 5m 간격으로 보아 본 화면 + 후방 미러의 삼각형 증가가 +6만 이내, 그리기 +25 이내',()=>{
   const old=tri(source);let mt=-1e9,mc=0,at=0,total=0,n=0;
   for(let s=0;s<track.length;s+=5){
     const p=poseAt(track,s);let dt=0,dc=0;
@@ -110,5 +110,5 @@ test('한 바퀴를 5m 간격으로 보아 본 화면 + 후방 미러의 삼각�
     if(dt>mt){mt=dt;at=s;}mc=Math.max(mc,dc);total+=dt;n++;
   }
   console.log('한 바퀴 최대 삼각형',mt,'@'+at+'m','평균',Math.round(total/n),'그리기 최대 +'+mc);
-  assert.ok(mt<=60000&&mc<=40);
+  assert.ok(mt<=60000&&mc<=25);
 });
