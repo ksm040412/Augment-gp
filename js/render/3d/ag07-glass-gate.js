@@ -49,7 +49,7 @@ export function readGlassModels(scene){
       const n=position.count,p={count:n,pos:new Float32Array(n*3),nor:new Float32Array(n*3),col:new Float32Array(n*3),uv:new Int16Array(n*2),index:index.array,kind,petal:o.material.name==='accent'};
       for(let i=0;i<n;i++){
         p.pos.set([position.getX(i)*k,position.getY(i)*k,position.getZ(i)*k],i*3);p.nor.set([normal.getX(i),normal.getY(i),normal.getZ(i)],i*3);
-        p.col.set([color.getX(i),color.getY(i),color.getZ(i)],i*3);if(uv)p.uv.set([uv.getX(i),uv.getY(i)],i*2);
+        p.col.set([Math.sqrt(color.getX(i)),Math.sqrt(color.getY(i)),Math.sqrt(color.getZ(i))],i*3);if(uv)p.uv.set([uv.getX(i),uv.getY(i)],i*2);
       }
       parts.push(p);
     });
@@ -68,8 +68,8 @@ export function siteMatrix(track,[,s,lat,base,turn,scale],m=new THREE.Matrix4())
 }
 const byte=x=>Math.max(0,Math.min(255,Math.round(x))),root=x=>byte(255*Math.sqrt(Math.max(0,Math.min(1,x))));
 // Growing typed buffers: 28 bytes per vertex once they reach the GPU.
-function store(){
-  let V=4096,I=8192,n=0,t=0,pos=new Float32Array(V*3),nor=new Int8Array(V*4),col=new Uint8Array(V*4),mat=new Uint8Array(V*4),uv=new Int16Array(V*2),idx=new Uint32Array(I);
+function store(V=4096,I=8192){
+  let n=0,t=0,pos=new Float32Array(V*3),nor=new Int8Array(V*4),col=new Uint8Array(V*4),mat=new Uint8Array(V*4),uv=new Int16Array(V*2),idx=new Uint32Array(I);
   const grow=(a,size)=>{const b=new a.constructor(size);b.set(a);return b;};
   const room=(v,i)=>{
     if(n+v>V){while(n+v>V)V*=2;pos=grow(pos,V*3);nor=grow(nor,V*4);col=grow(col,V*4);mat=grow(mat,V*4);uv=grow(uv,V*2);}
@@ -80,13 +80,13 @@ function store(){
     get triangles(){return t/3;},
     // e: site matrix elements. Petals take the site's flower colour, the rest a slight light or dark tone.
     part(e,scale,petal,tone,p){
-      room(p.count,p.index.length);if(p.petal)paint.set(petal);else paint.setScalar(tone);const at=n,q=1/scale;
+      room(p.count,p.index.length);if(p.petal)paint.set(petal);else paint.setScalar(tone);const at=n,q=127/scale,R=255*Math.sqrt(paint.r),G=255*Math.sqrt(paint.g),B=255*Math.sqrt(paint.b),[k0,k1,k2,k3]=p.kind;
       for(let i=0;i<p.count;i++,n++){
         const x=p.pos[i*3],y=p.pos[i*3+1],z=p.pos[i*3+2],a=p.nor[i*3],b=p.nor[i*3+1],c=p.nor[i*3+2];
         pos[n*3]=e[0]*x+e[8]*z+e[12];pos[n*3+1]=e[5]*y+e[13];pos[n*3+2]=e[2]*x+e[10]*z+e[14];
-        nor[n*4]=127*(e[0]*a+e[8]*c)*q;nor[n*4+1]=127*b;nor[n*4+2]=127*(e[2]*a+e[10]*c)*q;
-        col[n*4]=root(p.col[i*3]*paint.r);col[n*4+1]=root(p.col[i*3+1]*paint.g);col[n*4+2]=root(p.col[i*3+2]*paint.b);col[n*4+3]=255;
-        mat.set(p.kind,n*4);uv[n*2]=p.uv[i*2]*scale;uv[n*2+1]=p.uv[i*2+1]*scale;
+        nor[n*4]=(e[0]*a+e[8]*c)*q;nor[n*4+1]=127*b;nor[n*4+2]=(e[2]*a+e[10]*c)*q;
+        col[n*4]=Math.min(255,p.col[i*3]*R+.5);col[n*4+1]=Math.min(255,p.col[i*3+1]*G+.5);col[n*4+2]=Math.min(255,p.col[i*3+2]*B+.5);col[n*4+3]=255;
+        mat[n*4]=k0;mat[n*4+1]=k1;mat[n*4+2]=k2;mat[n*4+3]=k3;uv[n*2]=p.uv[i*2]*scale;uv[n*2+1]=p.uv[i*2+1]*scale;
       }
       for(let i=0;i<p.index.length;i++)idx[t++]=at+p.index[i];
     },
@@ -104,7 +104,10 @@ function store(){
     build(){
       const g=new THREE.BufferGeometry(),A=(name,a,size,norm)=>g.setAttribute(name,new THREE.BufferAttribute(a.slice(0,n*size),size,norm));
       A('position',pos,3,false);A('normal',nor,4,true);A('color',col,4,true);A('works',mat,4,true);A('pattern',uv,2,false);
-      g.setIndex(new THREE.BufferAttribute(n>65535?idx.slice(0,t):Uint16Array.from(idx.subarray(0,t)),1));g.computeBoundingSphere();
+      g.setIndex(new THREE.BufferAttribute(n>65535?idx.slice(0,t):Uint16Array.from(idx.subarray(0,t)),1));
+      const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<n*3;i++){const v=pos[i],k=i%3;if(v<lo[k])lo[k]=v;if(v>hi[k])hi[k]=v;}
+      const [x,y,z]=lo.map((v,k)=>n?(v+hi[k])/2:0);let r=0;for(let i=0;i<n*3;i+=3)r=Math.max(r,(pos[i]-x)**2+(pos[i+1]-y)**2+(pos[i+2]-z)**2);
+      g.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,y,z),Math.sqrt(r));   // as computeBoundingSphere, without its per-vertex objects
       return g;
     },
   };
@@ -167,7 +170,7 @@ export function installGlassGate({renderer,scene,track,scenery,models}){
   // Everything is built before the old mesh leaves the scene.
   const geometries=[],keep=g=>(geometries.push(g),g),group=name=>{const g=new THREE.Group();g.name=name;return g;};
   const {garden,yard,sheet}=glassMaterials(Math.min(4,renderer?.capabilities?.getMaxAnisotropy?.()??1));
-  const slice=s=>Math.min(DISTRICTS-1,Math.floor(s/track.length*DISTRICTS)),stores=()=>Array.from({length:DISTRICTS},store),near=stores(),far=stores(),trim=stores(),m=new THREE.Matrix4();
+  const slice=s=>Math.min(DISTRICTS-1,Math.floor(s/track.length*DISTRICTS)),stores=(v,i)=>Array.from({length:DISTRICTS},()=>store(v,i)),near=stores(56000,130000),far=stores(16000,30000),trim=stores(8000,16000),m=new THREE.Matrix4();
   SITES.forEach((row,i)=>{
     const kit=models[MODELS[row[0]][0]],d=slice(row[1]),e=siteMatrix(track,row,m).elements,petal=PETALS[row[6]],tone=.9+.2*spot(i,2,7);
     for(const p of kit.near)(kit.trim?trim:near)[d].part(e,row[5],petal,tone,p);
@@ -189,7 +192,7 @@ export function installGlassGate({renderer,scene,track,scenery,models}){
     return {near:s.triangles,far:far[i].triangles,trim:trim[i].triangles,radius:+radius.toFixed(1)};
   });
   // Far background: hills, woods and distant domes, in eight parts for culling.
-  const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys)+Math.max(...track.ys))/2],back=Array.from({length:8},store);
+  const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys)+Math.max(...track.ys))/2],back=Array.from({length:8},()=>store(8000,24000));
   for(const [k,x,z,turn,scale,base] of FAR){
     const c=Math.cos(turn)*scale,s=Math.sin(turn)*scale;m.set(c,0,s,x,0,scale,0,base,-s,0,c,z,0,0,0,1);
     const part=back[Math.floor((Math.atan2(z-mid[1],x-mid[0])/Math.PI+1)*4)%8];for(const p of models[MODELS[k][0]].near)part.part(m.elements,scale,0xffffff,1,p);

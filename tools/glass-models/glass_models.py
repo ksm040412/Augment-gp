@@ -9,7 +9,7 @@ COLORS = dict(
     c_dark=0x2c6428, c_mid=0x468f34, c_lite=0x86c449, c_lime=0xb1d655, c_hedge=0x2f7a35, c_hedgel=0x63ad45, c_wil=0x8dbb4a, c_wild=0x4d8337, c_oliv=0x6f8f3a, c_olivl=0xa9bf5a,
     c_cyp=0x23593a, c_cypl=0x4d8d4c, c_far0=0x5d9466, c_far1=0x94bf86, c_hill0=0x6ea07c, c_hill1=0xa7cba4, c_peak0=0x86aeb4, c_peak1=0xbfd8dc,
     g_palmd=0x2f7d2b, g_palm=0x93cf45, g_band=0x3b9233, g_ban=0xa5dc4f, g_bigd=0x1f6b39, g_big=0x5cb650, g_fernd=0x3f8f2f, g_fern=0xb0dc58, g_reed=0x7fa845, g_reedl=0xc5cf6c, g_pad=0x3f9a4b, g_padl=0x8fd062,
-    g_agave=0x4f9b84, g_agavel=0xa9d9b4, g_cac=0x3f8a4a, g_cacl=0x86bf62, g_foam=0xf5fcff, g_fall=0x8fd4ee, g_yellow=0xffc928, g_orange=0xff8d1f, g_red=0xe23a2e, g_lamp=0xfff0c0,
+    g_agave=0x4f9b84, g_agavel=0xa9d9b4, g_cac=0x3f8a4a, g_cacl=0x86bf62, g_foam=0xf5fcff, g_fall=0x6fc6ec, g_yellow=0xffc928, g_orange=0xff8d1f, g_red=0xe23a2e, g_lamp=0xfff0c0,
     s_white=0xf6f8f4, s_grey=0xc3cdcb, p_sky=0xcdeef8, p_mint=0xb4e2d6, p_pale=0xe8f8fb, p_leaf=0x86bf8c, p_deep=0x5fa39c, p_water=0x2f9fae, p_waterl=0x7fd3cf, p_pane=0x3d6a70,
     bark=0x80603f, barkl=0xb08d5e, barkd=0x5b4531, wood=0xb9824c, woodd=0x855a33, woodl=0xdbab70, white=0xf4f2ea, cream=0xf3e6c8, black=0x2a3230, iron=0x46544f,
     red=0xd8433a, coral=0xf0785c, blue=0x3c7fc0, yellow=0xf2c23c, green=0x3f9358, teal=0x2f9b93, orange=0xef8f3a, pink=0xee8fb0, skin=0xd3a07c, sand=0xe3c48c, soil=0x6e5236, slate=0x7d8f8c)
@@ -281,7 +281,7 @@ def disc(m, c, r, seed=0, tilt=.06, n=7):
 
 
 # ---- 나무 ----
-def tree(seed, H, R, lo='c_dark', hi='c_lite', blobs=5, bark='bark', trunk=.4, accent=False):
+def tree(seed, H, R, lo='c_dark', hi='c_lite', blobs=5, bark='bark', trunk=.4, accent=False, level=1):
     def make(m, far=False):
         q = random.Random(seed)
         lo_, hi_ = ('a_petald', 'a_petal') if accent else (lo, hi)
@@ -293,8 +293,8 @@ def tree(seed, H, R, lo='c_dark', hi='c_lite', blobs=5, bark='bark', trunk=.4, a
             t = i * tau / max(1, blobs - 1)
             c = (0, H * .84, 0) if i == 0 else (R * .52 * sin(t), H * .66 + R * .16 * (i % 2), R * .52 * cos(t))
             r = R * (.68 if i == 0 else q.uniform(.5, .62))
-            blob(m, c, (r, r * .84, r), lo_, hi_, seed * 7 + i, 1, .13)
-        for i in range(2 if blobs > 3 else 0):
+            blob(m, c, (r, r * .84, r), lo_, hi_, seed * 7 + i, level, .13)
+        for i in range(2 if blobs > 3 and level else 0):
             t = i * 2.6 + 1
             m.beam((0, H * .38, 0), (R * .45 * sin(t), H * .62, R * .45 * cos(t)), trunk * .5, bark, 4)
     return make
@@ -1084,6 +1084,8 @@ def biome(m):
 PAIRS = dict(palma=palm(1, 8.2, 1.3), palmb=palm(2, 6.0, -.7, 10, 3.7), palmc=palm(3, 10.5, 2.0, 12, 4.6), banana=banana, bigleaf=bigleaf, hibiscus=hibiscus, plume=plume,
              rocks=boulders(3), cascade=cascade,
              treea=tree(11, 8.5, 3.3), treeb=tree(12, 7.2, 3.6, 'c_mid', 'c_lime', 6), treec=tree(13, 14, 4.4, 'c_dark', 'c_mid', 6, 'barkd', .7), blossom=tree(14, 6.6, 3.0, blobs=5, accent=True),
+             # 벽에서 40m 넘게 떨어진 숲에만 쓰는 가벼운 나무
+             woodsa=tree(11, 8.5, 3.5, level=0), woodsb=tree(12, 7.2, 3.8, 'c_mid', 'c_lime', 5, level=0), woodsc=tree(13, 14, 4.7, 'c_dark', 'c_mid', 6, 'barkd', .7, level=0), woodsp=tree(14, 6.6, 3.2, blobs=5, accent=True, level=0),
              cypress=cypress, willow=willow, fruit=fruit,
              beda=bed(0), bedb=bed(1), bedc=bed(2), hedge=hedge, maze=maze, topia=topiary(0), topib=topiary(1), flowerarch=flowerarch, gazebo=gazebo, fountain=fountain,
              ponda=pond(0), pondb=pond(1), lotus=lotus, bridge=bridge, deck=deck,

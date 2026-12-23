@@ -16,7 +16,7 @@ let mesh;(await glb('art/ag07/courses/glass-gate.glb')).traverse(o=>{if(o.isMesh
 const src={position:mesh.geometry.attributes.position.array,index:mesh.geometry.index.array};
 const kit=await glb('art/ag07/glass-gate-models.glb'),names=[],size={},LOW=3.7;
 const TRIM=/^(fern|urn|reeds|lamp|walkersa|walkersb|bench|tufta|tuftb|tuftc|crates)$/,BACK=/^(hills|peaks|foresta|forestb|biome)$/;
-const SOFT=/^(palm[abc]|banana|bigleaf|hibiscus|plume|tree[abc]|blossom|cypress|willow|fruit|lotus|rocks|redrocks|cact[ab]|agave|prickly|barrels)$/;   // 잎이 서로 겹쳐도 되는 것
+const SOFT=/^(palm[abc]|banana|bigleaf|hibiscus|plume|tree[abc]|woods[abcp]|blossom|cypress|willow|fruit|lotus|rocks|redrocks|cact[ab]|agave|prickly|barrels)$/;   // 잎이 서로 겹쳐도 되는 것
 for(const o of kit.children){                             // 전체 크기와, 시선 높이(3.7m) 아래 부분의 크기
   const n=o.userData.name??o.name,k=o.scale.x,b={u0:0,u1:0,v0:0,v1:0,h:0,low:[0,0,0,0]};
   o.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position,ix=m.geometry.index;for(let i=0;i<ix.count;i+=3){

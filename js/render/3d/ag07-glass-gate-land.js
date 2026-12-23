@@ -32,13 +32,14 @@ function blend(track,s,k){
 }
 // Nearest course point: metres beyond the outer face of the wall, distance along the lap, side (+1 right).
 export function corridor(track){
-  const cell=40,grid=new Map(),key=(i,j)=>i*4096+j;
+  const cell=40,grid=new Map(),key=(i,j)=>i*4096+j,slack=Math.max(...track.hw)+track.grass+WALL.thickness+4;
   for(let k=0;k<track.count;k++){const c=key(Math.floor(track.xs[k]/cell),Math.floor(track.ys[k]/cell));if(!grid.has(c))grid.set(c,[]);grid.get(c).push(k);}
   return (x,z,limit=100)=>{
     const I=Math.floor(x/cell),J=Math.floor(z/cell),out={clear:limit,s:0,side:1};
     for(let r=0;(r-1)*cell<out.clear+20&&r<=Math.ceil(limit/cell)+1;r++)for(let i=I-r;i<=I+r;i++)for(let j=J-r;j<=J+r;j+=Math.abs(i-I)===r?1:2*r||1){
       for(const k of grid.get(key(i,j))??[]){
-        const n=(k+1)%track.count,ax=track.xs[k],az=track.ys[k],bx=track.xs[n]-ax,bz=track.ys[n]-az;
+        const ax=track.xs[k],az=track.ys[k],far=out.clear+slack;if((x-ax)*(x-ax)+(z-az)*(z-az)>far*far)continue;   // cannot be nearer
+        const n=(k+1)%track.count,bx=track.xs[n]-ax,bz=track.ys[n]-az;
         const t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/(bx*bx+bz*bz))),dx=x-ax-bx*t,dz=z-az-bz*t;
         const c=Math.hypot(dx,dz)-mix(track.hw[k],track.hw[n],t)-track.grass-WALL.thickness;
         if(c<out.clear){out.clear=c;out.s=track.cum[k]+t*(track.cum[k+1]-track.cum[k]);out.side=bx*dz-bz*dx>=0?1:-1;}
@@ -77,7 +78,13 @@ export function buildYard(track,slices,BANK){
     pts.set(k,p);return p;
   };
   const out=Array.from({length:slices},()=>({pos:[],nor:[],col:[],idx:[],ids:new Map()}));
+  // Only cells that can lie inside `reach` are measured.
+  const wide=reach+track.grass+WALL.thickness+Math.max(...track.hw)+cell,seen=new Uint8Array(nx*nz);
+  for(let k=0;k<track.count;k+=4)for(let i=Math.max(0,Math.floor((track.xs[k]-wide-x0)/cell)-1);i<=Math.min(nx-1,Math.floor((track.xs[k]+wide-x0)/cell)+1);i++){
+    const a=Math.max(0,Math.floor((track.ys[k]-wide-z0)/cell)-1),b=Math.min(nz-1,Math.floor((track.ys[k]+wide-z0)/cell)+1);seen.fill(1,i*nz+a,i*nz+b+1);
+  }
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+    if(!seen[i*nz+j])continue;
     const c=near(x0+(i+.5)*cell,z0+(j+.5)*cell,reach+20);if(c.clear>=reach||c.clear<-cell)continue;
     const g=out[Math.min(slices-1,Math.floor(c.s/track.length*slices))],id=[[i,j],[i,j+1],[i+1,j+1],[i+1,j]].map(([a,b])=>{
       const k=a*4096+b;if(!g.ids.has(k)){const p=point(a,b);g.ids.set(k,g.pos.length/3);g.pos.push(p.x,p.y,p.z);g.nor.push(...p.n);g.col.push(...p.color,p.paved);}return g.ids.get(k);

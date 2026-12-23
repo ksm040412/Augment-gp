@@ -8,8 +8,8 @@ export function start(put,chain,rnd){
   // 오른쪽: 피트 건물 넷과 분수 광장. 왼쪽: 관중석과 유리 입구 건물
   for(const s of [3478,3504,3530,3556])put('pit',s,1,4,{});
   for(const s of [3474,3500])put('stand',s,-1,3,{});for(const s of [3532,3558])put('stand',s,-1,3,{});
-  put('palmhouse',44,-1,9,{});put('fountain',52,1,3,{scale:1.05});put('palmhouse',118,1,17,{slide:9});put('orangery',112,-1,7,{});put('fountain',170,-1,4,{scale:.8,slide:9});
-  put('orangery',3440,-1,8,{slide:12});put('orangery',206,1,9,{slide:12});put('orangery',262,-1,9,{slide:14});put('orangery',20,1,30,{});put('rotunda',84,1,10,{slide:6});put('rotunda',152,1,6,{slide:6});
+  put('palmhouse',44,-1,9,{});put('fountain',56,1,3,{scale:1.45,slide:6});put('palmhouse',118,1,17,{slide:9});put('orangery',112,-1,7,{});put('fountain',170,-1,3,{scale:1.15,slide:12});
+  put('orangery',3440,-1,8,{slide:12});put('orangery',206,1,9,{slide:12});put('orangery',262,-1,9,{slide:14});put('orangery',20,1,30,{});put('rotunda',92,1,12,{slide:6});put('rotunda',152,1,6,{slide:6});
   put('orangery',3512,-1,26,{});put('orangery',3552,-1,26,{});put('palmhouse',3400,-1,22,{slide:15});put('palmhouse',222,-1,30,{slide:20});put('orangery',3488,1,26,{});put('orangery',3528,1,26,{});
   every(8,190,13,(s,i)=>{put(i%2?'topia':'topib',s,-1,2.2,{});put(i%2?'topib':'topia',s+5,1,2.2,{});});
   every(14,300,18,(s,i)=>{put('beda',s,-1,2.6,{petal:[RED,WHITE,GOLD][i%3],slide:3});put('bedb',s+6,1,2.6,{petal:[GOLD,RED,WHITE][i%3],slide:3});});
@@ -74,8 +74,8 @@ export function common(put,chain,rnd){
   for(const [s,side] of [[222,-1],[486,1],[708,1],[902,-1],[1122,1],[1338,-1],[1738,1],[1822,-1],[2046,-1],[2262,1],[2500,1],[2760,1],[3016,1],[3222,1],[3428,1]])put('marshal',s,side,1.6,{slide:6});
   const back={start:['treea','cypress','blossom','treeb'],house:['treec','palmc','treea','palma'],flowers:['treea','blossom','cypress','treeb'],pond:['willow','treea','treeb','treec'],desert:['cacta','redrocks','palmb','treeb'],forest:['treec','treea','treec','treeb'],gallery:['fruit','treea','cypress','treeb']};
   every(0,3582,8.5,(s,i)=>{for(const side of [-1,1])for(const w of [26,42,58]){
-    const z=s<300||s>=3300?'start':s<900?'house':s<1500?'flowers':s<2100?'pond':s<2470?'desert':s<2700?'forest':'gallery';
-    if(rnd()<.78)put(back[z][Math.floor(rnd()*4)],s+6*rnd(),side,w+10*rnd(),{scale:.95+.55*rnd(),turn:rnd()*6,petal:[BLUSH,PINK,WHITE][i%3],back:true});}});
+    let k;    const z=s<300||s>=3300?'start':s<900?'house':s<1500?'flowers':s<2100?'pond':s<2470?'desert':s<2700?'forest':'gallery';
+    if(rnd()<.78)put(w<30?back[z][Math.floor(rnd()*4)]:({treea:'woodsa',treeb:'woodsb',treec:'woodsc',blossom:'woodsp'})[k=back[z][Math.floor(rnd()*4)]]??k,s+6*rnd(),side,w+10*rnd(),{scale:.95+.55*rnd(),turn:rnd()*6,petal:[BLUSH,PINK,WHITE][i%3],back:true});}});
 }
 // 작은 장식. 한꺼번에 끌 수 있다
 export function trims(put,chain,rnd){
