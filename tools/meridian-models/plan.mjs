@@ -24,7 +24,7 @@ export const FIXED=[
   // 스타디움: 직선 끝 정면에 트로피, 진입로에 금색 띠
   ['ribbon',1385,-28,{slide:12,tint:1}],['screena',1180,34,{slide:24,tint:4}],
   // 공원: 호수와 분수, 언덕 관중
-  ['lake',1935,58,{slide:30}],['fountain',1955,56,{on:true}],['fountain',1575,-54,{slide:30}],['lake',1800,-62,{slide:30}],['fountain',1808,-66,{on:true}],
+  ['lake',1628,-32,{slide:26}],['lake',1752,33,{slide:26}],['fountain',1555,30,{slide:26}],['fountain',1905,-34,{slide:30}],
   // 팀 마을: 헬기장, 중계차, 안테나
   ['heli',2640,-40,{slide:20,tint:1}],['heli',2215,40,{slide:26,tint:4}],['mast',2505,-34,{slide:16}],['mast',2180,-30,{slide:16}],['obvan',2492,-23,{slide:12}],['obvan',2470,-36,{slide:12}],['obvan',2196,-22,{slide:12}],['screena',2350,-34,{slide:22,tint:1}],['screenb',2820,-34,{slide:20,tint:3}],
 ];
@@ -63,6 +63,9 @@ export const STREETS=[
 // 사이를 메우는 것. lat 은 벽 바깥에서부터의 거리. 작은 장식(trim)은 한꺼번에 끌 수 있다
 const S=(name,from,to,count,models,lat,more={})=>({name,from,to,count,models,lat,...more});
 export const SCATTER=[
+  // 시선 때문에 높은 것을 둘 수 없는 코너 안쪽: 벽보다 낮은 무늬 정원
+  S('안쪽 정원',1300,1530,26,['parterre'],[1.5,70],{scale:[.9,1.15],side:1}),S('안쪽 정원 2',1940,2090,12,['parterre'],[1.5,50],{scale:[.8,1.1],side:-1}),
+  S('안쪽 정원 3',640,1140,22,['parterre'],[1.5,50],{scale:[.8,1.1]}),S('안쪽 정원 4',1560,3030,40,['parterre'],[1.5,50],{scale:[.8,1.1]}),
   S('조명탑',0,L-1,22,['floodlight'],[14,30],{turn:0,scale:[1,1],tints:[0]}),
   S('관중',285,1500,46,['fans'],[3,30],{turn:.3,scale:[1,1]}),S('관중 2',1500,2900,34,['fans'],[3,26],{turn:.3,scale:[1,1]}),
   S('야영',1500,2140,40,['camper','tents','caravan'],[4,46],{turn:.5,scale:[1,1]}),

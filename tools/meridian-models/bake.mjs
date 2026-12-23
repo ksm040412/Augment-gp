@@ -123,10 +123,10 @@ for(const {from,to,side,row,set} of STREETS){
   }
 }
 console.log('줄지은 건물',streets);
-for(const {name,from,to,count,models,lat:[l0,l1],scale=[.85,1.15],tints=null,power=1.2,turn=3.1416,tiny=false} of SCATTER){
+for(const {name,from,to,count,models,lat:[l0,l1],scale=[.85,1.15],tints=null,power=1.2,turn=3.1416,tiny=false,side:only=0} of SCATTER){
   const len=(to-from+track.length)%track.length;let made=0;
   for(let n=0;n<count;n++)for(let k=0;k<14;k++){
-    const s=from+len*(n+rnd())/count,side=rnd()<.5?-1:1,hw=poseAt(track,s%track.length).halfWidth,m=models[Math.floor(rnd()*models.length)],q=scale[0]+(scale[1]-scale[0])*rnd();
+    const s=from+len*(n+rnd())/count,side=only||(rnd()<.5?-1:1),hw=poseAt(track,s%track.length).halfWidth,m=models[Math.floor(rnd()*models.length)],q=scale[0]+(scale[1]-scale[0])*rnd();
     const why=put(m,s,side*(hw+track.grass+WALL.thickness+l0+(l1-l0)*rnd()**power+size[m].v1*q),{turn:(rnd()*2-1)*turn,scale:q,tint:tints?tints[Math.floor(rnd()*tints.length)]:Math.floor(rnd()*TEAMS.length),tiny,gap:.25});
     if(!why){made++;break;}tried(m,s,0,why);
   }

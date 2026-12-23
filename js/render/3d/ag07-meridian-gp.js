@@ -15,7 +15,7 @@ export {MERIDIAN_LOOK};
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=32,NEAR_MARGIN=90;  // slices of the lap; metres beyond a slice's own radius (제안)
+export const DISTRICTS=40,NEAR_MARGIN=88;  // slices of the lap; metres beyond a slice's own radius (제안)
 
 async function download(){
   let idle=0,timer;const stop=new AbortController();
@@ -106,7 +106,8 @@ function store(){
 export const FENCE={gap:.4,rails:[1.34,1.8,2.26],post:2};
 function fence(track,[from,to,side],out,simple){
   const at=i=>{const k=i%track.count;return {k,o:side*(track.hw[k]+track.grass+WALL.thickness+FENCE.gap),n:[side*track.ty[k],0,-side*track.tx[k]]};},P=(q,h)=>[q.x,h,q.y];
-  for(let i=from,step=simple?4:2;i<to;i=Math.min(to,i+step)){
+  for(let i=from,step;i<to;i=Math.min(to,i+step)){
+    step=simple&&Math.abs(track.curvature[(i+2)%track.count])<.004?4:2;   // short rails in corners: a long one would cut across the wall
     const a=at(i),b=at(Math.min(to,i+step)),p=offsetPoint(track,a.k,a.o),q=offsetPoint(track,b.k,b.o);
     for(const h of simple?FENCE.rails.slice(2):FENCE.rails)out.face([P(p,h-.045),P(q,h-.045),P(q,h+.045),P(p,h+.045)],a.n,0x39434a,'paint');
   }
@@ -134,7 +135,7 @@ export function installMeridianGP({renderer,scene,track,scenery,models}){
     const seats=crowdOf(row,i);if(!seats)return;crowd+=seats.length;
     const at=([u,h,v])=>[e[0]*u+e[8]*v+e[12],e[5]*h+e[13],e[2]*u+e[10]*v+e[14]],turn=Math.atan2(e[8],e[10]);
     for(const s of seats)people[d][s[8]].push([...at(s),turn+(s[3]<0?Math.PI:0)+(s[7]-.5)*.5,s[4],s[5],s[6],s[7]]);
-    crowdBlocks(seats,3,(quad,dir,color)=>far[d].face(quad.map(at),[e[8]*dir/q,0,e[10]*dir/q],color,'paint'));
+    crowdBlocks(seats,SEATS[MODELS[row[0]][0]][0].pitch>1?1:3,(quad,dir,color)=>far[d].face(quad.map(at),[e[8]*dir/q,0,e[10]*dir/q],color,'paint'));
   });
   for(const r of FENCES)for(let a=r[0];a<r[1];){  // cut where the slices change
     const d=slice(track.cum[a%track.count]);let b=a+1;while(b<r[1]&&slice(track.cum[b%track.count])===d)b++;
@@ -148,7 +149,7 @@ export function installMeridianGP({renderer,scene,track,scenery,models}){
     if(trim[i].triangles){const o=mesh(trim[i].build(),venue,'ag07-meridian-trim-'+i);close.add(o);ornaments.push(o);}
     people[i].forEach((list,k)=>{if(!list.length)return;const o=crowdMesh(list,k,fans,'ag07-meridian-fans-'+i+(k?'-standing':''));keep(o.geometry);close.add(o);});
     for(const o of [close,simple]){o.position.copy(center).negate();o.updateMatrix();o.matrixAutoUpdate=false;}
-    lod.addLevel(close,0);lod.addLevel(simple,radius+NEAR_MARGIN);lod.updateMatrix();lod.matrixAutoUpdate=false;root.add(lod);
+    lod.addLevel(close,0);lod.addLevel(simple,radius+NEAR_MARGIN,.03);lod.updateMatrix();lod.matrixAutoUpdate=false;root.add(lod);
     return {near:s.triangles,far:far[i].triangles,trim:trim[i].triangles,people:people[i].map(p=>p.length),radius:+radius.toFixed(1)};
   });
   // Far background: city, woods and hills, in four quarters for culling.

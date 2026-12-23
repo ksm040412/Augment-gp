@@ -14,7 +14,7 @@ COLORS = dict(
     gold=0xf0b93a, red=0xd5382f, blue=0x2f6fd0, teal=0x16a596, orange=0xf08a2c, yellow=0xf6cf45, pink=0xe56a9a, green=0x4d9a4a,
     skin=0xd7a27e, wood=0xb98d5c, woodd=0x7f6242, bark=0x6d5642, stone=0xd8d0bf, tyre=0x24282c,
     turf0=0x5d9a3a, turf1=0x7dbb48, leaf0=0x3d7d33, leaf1=0x72b043, pine0=0x2c6540, pine1=0x4b8b50, gleaf0=0xb3822a, gleaf1=0xeec04a,
-    foam=0xeaf6fc, foamd=0xb7dcef, hill0=0x5f9a78, hill1=0x86b88a, hill2=0x7fa9b8, hill3=0xa3c4cc, wood0=0x3f7f52, wood1=0x63a062,
+    lakeb=0x2f98dc, g_fall=0x4aa9e2, g_foam=0xe8f6fd, g_foam2=0xb4def4, hill0=0x5f9a78, hill1=0x86b88a, hill2=0x7fa9b8, hill3=0xa3c4cc, wood0=0x3f7f52, wood1=0x63a062,
     city0=0x8fabc0, city1=0xb4c9d6, city2=0xd5e1e6)
 
 
@@ -719,25 +719,46 @@ def tents(m, far=False):
 
 
 def lake(m, far=False):
-    """공원 호수(64×40m): 돌 테두리와 얕은 둑, 수련, 오리배."""
-    n = 14 if far else 30
-    r = random.Random(8)
-    k = [1 + .09 * sin(i * tau / n * 3 + 1) + .05 * sin(i * tau / n * 5) for i in range(n)]
-    ring = lambda q, h, e=0: [((32 * q * k[i] + e) * cos(i * tau / n), h, (20 * q * k[i] + e) * sin(i * tau / n)) for i in range(n)]
-    m.quad(ring(1, .12), 's_water', (0, 1, 0))
-    m.loft([ring(1, .1), ring(1, .42), ring(1, .42, 1.1), ring(1, -.2, 2.2)], lambda j, i: 'stone' if j < 2 else 'turf1', False, out=None)
-    for i in range(3 if far else 9):
-        a = i * 2.4
-        blob(m, 34 * k[0] * cos(a), .5, 22 * sin(a), (1.4, 1.3, 1.4), i, ('leaf0', 'leaf1'), 1, .2)
+    """계단 호수(56×34m): 낮은 운전 시점에서도 물이 보이도록 네 단으로 올라가며 물이 흘러내린다. 가운데 물기둥, 오리배, 버드나무 둔덕."""
+    n = 8 if far else 16
+    # 단마다 (물 높이, 앞면 v, 뒤 v, 반폭). 앞면은 둥글게 휜다
+    T = ((1.15, 17, 5, 25), (2.5, 5, -3, 21), (4.0, -3, -10, 16.5), (5.7, -10, -16, 11.5))
+    arc = lambda w, v, i, k=4.0: (w * (2 * i / n - 1), v - k * (2 * i / n - 1) ** 2)
+    low = -.3
+    for j, (h, v0, v1, w) in enumerate(T):
+        f = [arc(w, v0, i) for i in range(n + 1)]
+        g = [(w * (2 * i / n - 1), v1 - 4.6) for i in range(n + 1)]
+        for i in range(n):
+            m.quad([(f[i][0], h, f[i][1]), (f[i + 1][0], h, f[i + 1][1]), (g[i + 1][0], h, g[i + 1][1]), (g[i][0], h, g[i][1])], 'lakeb', (0, 1, 0))
+            # 앞면: 바깥 단은 돌, 안쪽 단은 흘러내리는 물
+            A, B = f[i], f[i + 1]
+            fall = j > 0 and abs(2 * (i + .5) / n - 1) < .82
+            m.quad([(A[0], low, A[1] + .02), (B[0], low, B[1] + .02), (B[0], h, B[1]), (A[0], h, A[1])], 'g_fall' if fall else 'stone', (0, 0, 1))
+            if fall:
+                for q in ((.3,) if far else (.2, .62)):   # 하얀 물줄기
+                    c, d = A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q + .1
+                    m.quad([(c, low, d), (c + (B[0] - A[0]) * .2, low, d), (c + (B[0] - A[0]) * .16, h, d), (c + (B[0] - A[0]) * .04, h, d)], 'g_foam', (0, 0, 1))
+                m.box((A[0] + B[0]) / 2, low, (A[1] + B[1]) / 2 + .5, (B[0] - A[0]) * .95, .28, 1.0, 'g_foam')
+            m.beam((A[0], h + .06, A[1] + .12), (B[0], h + .06, B[1] + .12), .3 if j else .42, 's_gold' if j == 0 else 'stone', 4)
+        # 옆 둔덕
+        for s in (-1, 1):
+            u, vv = s * w, v0 - 4
+            m.quad([(u, -.3, vv + .6), (u, h, vv), (u, h, v1 - 4.6), (u, -.3, v1 - 4.6)], 'stone', (s, 0, 0))
+            blob(m, s * (w + 1.6), h * .4, (vv + v1 - 4) / 2, (3.2, 1.5 + h * .55, (vv - v1 + 5) / 2 + 1), j * 2 + s, ('leaf0', 'leaf1'), 1, .16)
+        low = h
+    m.quad([(-11.5, 0, -20.6), (11.5, 0, -20.6), (11.5, 5.7, -20.6), (-11.5, 5.7, -20.6)], 'stone', (0, 0, -1))
+    # 물기둥: 맨 위 큰 것과 앞 못의 작은 것들
+    J = [(0, 5.7, -14.5, 10, 1.3)] + [(u, 1.15, 10.5 - abs(u) * .12, 4.6, .55) for u in ((-15, 15) if far else (-18, -9, 9, 18))]
+    for u, h, v, H, r in J:
+        m.tube(u, v, [(h, r * .7), (h + H * .45, r * .42), (h + H * .8, r * .5), (h + H, r * .05)], ('g_foam', 'g_foam2'), 5 if far else 6, True)
     if not far:
-        for i in range(8):
-            a, q = i * 2.1, r.uniform(.3, .8)
-            flat(m, ring_at(30 * q * cos(a), 18 * q * sin(a), .9, .15, 6), 'green')
-        for u, v, c in ((-12, 7, 'white'), (14, 5, 'gold'), (4, 11, 'white')):   # 오리배
-            m.box(u, .12, v, 2.6, .7, 1.4, c, .2)
-            m.beam((u + 1.1, .8, v), (u + 1.3, 2.0, v), .3, c, 4)
-            m.box(u + 1.45, 1.95, v, .6, .4, .35, c)
-            m.box(u - .3, 1.6, v, 1.5, .12, 1.3, 'red', bottom=True)
+        for u, v, c in ((-13, 12, 'white'), (3, 13.2, 'gold'), (13.5, 11.5, 'white')):   # 오리배
+            m.box(u, 1.15, v, 2.8, .8, 1.5, c, .2)
+            m.beam((u + 1.1, 1.8, v), (u + 1.3, 3.2, v), .34, c, 4)
+            m.box(u + 1.45, 3.1, v, .7, .45, .4, c)
+            m.box(u - .3, 2.8, v, 1.6, .14, 1.4, 'red', bottom=True)
+            for k in (-.9, .4):
+                m.beam((u + k, 1.9, v), (u + k, 2.8, v), .1, 'white', 3)
 
 
 def fountain(m, far=False):
@@ -745,17 +766,17 @@ def fountain(m, far=False):
     n = 10 if far else 18
     for r, h, H in ((8, 0, 1.2), (4.6, 1.2, 1.6), (2.4, 2.8, 1.6)):
         m.tube(0, 0, [(h, r), (h + H, r * 1.04)], 'stone', n, False, False)
-        flat(m, ring_at(0, 0, r * 1.02, h + H - .1, n), 's_water')
+        flat(m, ring_at(0, 0, r * 1.02, h + H - .1, n), 'lakeb')
         m.tube(0, 0, [(h + H - .05, r * 1.08), (h + H + .12, r * 1.08)], 's_gold', n, False, False)
         if h:
-            m.tube(0, 0, [(h - .3, r * 1.12), (h + H, r * 1.06)], 'foamd', n, False, False)
-    m.tube(0, 0, [(4.4, .55), (9, .4), (14, .55), (16, .9), (17, .2)], ('foamd', 'foam'), 6 if far else 9, True)
-    m.tube(0, 0, [(7.5, 2.3), (11, 1.5), (14.8, .5)], ('foam', 'foamd'), 6 if far else 9, True, False)
+            m.tube(0, 0, [(h - .3, r * 1.12), (h + H, r * 1.06)], 'g_foam2', n, False, False)
+    m.tube(0, 0, [(4.4, .5), (9, .34), (13, .5), (15.6, .75), (17, .1)], ('g_foam2', 'g_foam'), 6 if far else 9, True)
+    m.tube(0, 0, [(4.4, 1.5), (6.4, 1.0), (9.4, .3)], ('g_foam', 'g_foam2'), 6 if far else 9, True, False)
     for i in range(6 if far else 12):
         a = i * tau / (6 if far else 12)
         P = [((7.2 - 5.6 * t) * sin(a), 1.2 + 9.6 * t * (1.32 - t) * 1.5, (7.2 - 5.6 * t) * cos(a)) for t in (0, .25, .5, .75, 1)]
         for p, q in zip(P, P[1:]):
-            m.beam(p, q, .3, 'foam', 3)
+            m.beam(p, q, .22, 'g_foam', 3)
 
 
 def tree(seed, kind='round'):
@@ -1003,6 +1024,27 @@ def fans(m, far=False):
     cloth(m, -3.6, 0, -1.6, 'a_full', 2.2, 1.4, far, 0, 4.2)
 
 
+def parterre(m, far=False):
+    """무늬 정원(26×16m): 벽보다 낮은 울타리(0.7m), 금색 별 꽃밭, 팀 색 꽃 띠. 시선을 막지 않아 코너 안쪽을 채운다."""
+    for s in (-1, 1):
+        m.box(0, 0, s * 7.6, 26, .7, .9, 'leaf0')
+        m.box(s * 12.6, 0, 0, .9, .7, 14.4, 'leaf0')
+        for k, c in ((0, 'a_full'), (1, 'gold')):   # 비스듬한 꽃 띠: 도로 쪽으로 기울어 낮은 시점에서도 색이 보인다
+            u = s * (6.6 + k * 2.9)
+            m.quad([(u - 1.2, .1, 6.6), (u + 1.2, .1, 6.6), (u + 1.2, .66, -6.6), (u - 1.2, .66, -6.6)], c, (0, 1, 0))
+            if not far:
+                m.box(u, 0, -6.7, 2.4, .66, .3, 'leaf1')
+    P = [((4.9 if k % 2 == 0 else 2.0) * sin(k * pi / 5), (4.9 if k % 2 == 0 else 2.0) * cos(k * pi / 5)) for k in range(10)]
+    m.quad([(-5.2, .12, 6.4), (5.2, .12, 6.4), (5.2, .5, -6.4), (-5.2, .5, -6.4)], 'white', (0, 1, 0))
+    for k in range(10):
+        a, b = P[k], P[(k + 1) % 10]
+        m.quad((( a[0], .36 - a[1] * .03, a[1]), (b[0], .36 - b[1] * .03, b[1]), (0, .74, 0)), 'gold' if k % 2 else 's_goldl', (0, 1, 0))
+    if not far:
+        for u in (-11, 11):
+            for v in (-6, 6):
+                blob(m, u, .4, v, (.8, .36, .8), int(u + v), ('leaf0', 'leaf1'), 1, .1)
+
+
 def flowers(m):
     """둥근 화단(3m)."""
     m.tube(0, 0, [(0, 1.6), (.5, 1.6)], 'stone', 9, False)
@@ -1088,7 +1130,7 @@ def woods(m):
 PAIRS = dict(grand=seating('grand'), arena=seating('arena'), stairs=stairs, pit=pit, pitwall=pitwall, tower=tower, podium=podium, screena=screen('race'), screenb=screen('cup'), flags=flags,
              floodlight=floodlight, bowl=bowl, stage=stage, marquee=marquee, bigtop=bigtop, burger=foodtruck('burger'), icecream=foodtruck('ice'), drinks=foodtruck('drink'), balloon=balloon,
              gate=gate, kiosk=kiosk, trophy=trophy, ribbon=ribbon, hill=hill, camper=camper, caravan=caravan, tents=tents, lake=lake, fountain=fountain, oak=tree(3), oakb=tree(11),
-             goldtree=tree(5, 'gold'), poplar=tree(7, 'poplar'), pine=tree(9, 'pine'), hedge=hedge, hauler=hauler, motorhome=motorhome, paddocktent=paddocktent, obvan=obvan, mast=mast, heli=heli,
+             goldtree=tree(5, 'gold'), poplar=tree(7, 'poplar'), pine=tree(9, 'pine'), hedge=hedge, parterre=parterre, hauler=hauler, motorhome=motorhome, paddocktent=paddocktent, obvan=obvan, mast=mast, heli=heli,
              footbridge=footbridge, fans=fans)
 TRIM = dict(lamp=lamp, parasols=parasols, barrier=barrier, flowers=flowers, camp=camp, carts=carts)
 MODELS = {}
