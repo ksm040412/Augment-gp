@@ -40,22 +40,22 @@ try{
     await p.route('**/gpu-test-frame.html?*',route=>{
       const q=new URL(route.request().url()).searchParams,id=q.get('stage'),kind=q.get('kind');visited.push(id);
       const tris=Number(q.get('tris'))||396000,calls=Number(q.get('calls'))||265,dpr=Number(q.get('scale'))||1.5;
-      // Deliberately fail at 6m triangles/900 calls, at DPR3, and 70% combined.
-      const bad=kind==='tri'&&tris>=5500000||kind==='draw'&&calls>=850||kind==='resolution'&&dpr===3||kind==='combined'&&id.endsWith('-0.7');
+      // Deliberately fail at 6m triangles/900 calls, at DPR3, and fixed C combined.
+      const bad=kind==='tri'&&tris>=5500000||kind==='draw'&&calls>=850||kind==='resolution'&&dpr===3||kind==='combined'&&id.endsWith('-C');
       const row={id,status:'complete',fps:bad?55:60,low1:bad?45:59,over20:bad?10:2,over34:0,computeMs:2,computeTop1Ms:5,tris,calls,mirrorFrames:400,actualDpr:dpr,resolution:[Math.round(size.width*dpr),Math.round(size.height*dpr)],software:false,gpu:'UI TEST ONLY',minutes:kind==='heat'?Array.from({length:10},(_,i)=>({minute:i+1,seconds:60,fps:60,low1:59,over20:2,mirrorFrames:100,tris,calls})):[]};
       const packet=failGraphics?{gpuTest:true,type:'error',id,reason:'synthetic context loss',graphicsLimit:true}:{gpuTest:true,type:'done',id,row};
       return route.fulfill({contentType:'text/html',body:'<!doctype html><script>setTimeout(()=>parent.postMessage('+JSON.stringify(packet)+',location.origin),40)</script>'});
     });
     await p.goto(site.url+'gpu-test.html');await p.screenshot({path:resolve(out,'v2-intro-'+size.width+'.png')});
     await p.locator('#start').click();await p.locator('#results').waitFor();
-    for(const id of ['tri-6000000','tri-5250000','tri-5620000','draw-900','draw-750','draw-820','resolution-3','combined-1.5-0.7','combined-1.5-0.6','combined-2.5-0.7','combined-2.5-0.6','base-last'])assert.ok(visited.includes(id),id);
+    for(const id of ['tri-6000000','tri-5250000','tri-5620000','draw-900','draw-750','draw-820','resolution-3','combined-1.5-A','combined-1.5-B','combined-1.5-C','combined-2-A','combined-2-B','combined-2-C','base-last'])assert.ok(visited.includes(id),id);
     assert.ok(!visited.includes('tri-8000000')&&!visited.includes('draw-1300'));
     assert.equal(await p.evaluate(()=>__wake),1);assert.equal(await p.evaluate(()=>__release),1);
     const layout=await p.evaluate(()=>({w:innerWidth,h:innerHeight,scrollW:document.documentElement.scrollWidth,scrollH:document.documentElement.scrollHeight,button:document.getElementById('copy').getBoundingClientRect().bottom}));
     assert.ok(layout.scrollW<=layout.w+1&&layout.button<=layout.h+1,JSON.stringify(layout));
     await p.evaluate(()=>{document.getElementById('result-note').textContent='UI 검사 가상 수치 · 실제 성능 아님';});await p.screenshot({path:resolve(out,'v2-result-'+size.width+'.png')});
     await p.locator('#copy').click();const summary=await p.evaluate(()=>__copied);assert.ok(summary.split('\n').length<=30&&!summary.includes('cars'));
-    await p.locator('#raw').click();const raw=JSON.parse(await p.evaluate(()=>__copied));assert.equal(raw.rows.length,visited.length);assert.equal(raw.recommendation.combined.dpr,2.5);assert.equal(raw.recommendation.combined.ratio,.6);assert.equal(raw.recommendation.validated,null);
+    await p.locator('#raw').click();const raw=JSON.parse(await p.evaluate(()=>__copied));assert.equal(raw.rows.length,visited.length);assert.equal(raw.recommendation.combined.dpr,1.5);assert.equal(raw.recommendation.combined.level,'B');assert.equal(raw.recommendation.validated,null);
     await p.locator('#heat-result').click();await p.locator('#results').waitFor();assert.equal(await p.locator('tbody tr').count(),10);
     await p.locator('#raw').click();assert.ok(JSON.parse(await p.evaluate(()=>__copied)).recommendation.validated);
     // Persisted test-only key survives reload; an in-flight marker becomes
@@ -63,7 +63,7 @@ try{
     await p.evaluate(key=>{const x=JSON.parse(localStorage.getItem(key));x.mode='standard';x.current={id:'tri-8000000',kind:'tri',label:'삼각형 800만',tris:8000000};localStorage.setItem(key,JSON.stringify(x));localStorage.setItem('game-protection-sentinel','untouched');},key);
     await p.reload();await p.locator('#results').waitFor();assert.match(await p.locator('#result-note').innerText(),/원인 미확정/);
     assert.equal(await p.evaluate(()=>localStorage.getItem('game-protection-sentinel')),'untouched');
-    failGraphics=true;await p.locator('#again').click();await p.locator('#results').waitFor();assert.match(await p.locator('#result-note').innerText(),/synthetic context loss/);assert.equal(await p.locator('#stage-host iframe').count(),0);
+    failGraphics=true;await p.locator('#again').click();await p.locator('#start').click();await p.locator('#results').waitFor();assert.match(await p.locator('#result-note').innerText(),/synthetic context loss/);assert.equal(await p.locator('#stage-host iframe').count(),0);
     console.log('PASS simulated scheduler, bisection, combined, heat, wake, recovery, context error, copy/layout',size.width,size.height,layout);await c.close();
   }
 }finally{await browser.close();site.close();}

@@ -1,0 +1,7 @@
+PASS all base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,combined-1.5-D,combined-1.5-E,combined-2-A,combined-2-B,combined-2-C,combined-2-D,combined-2-E,base-last,heat-combined-1.5-B,heat-combined-2-E
+PASS mid base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,combined-2-A,combined-2-B,base-last
+PASS none base-first,combined-1.5-A,combined-2-A,base-last
+PASS unreachable base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,combined-1.5-D,combined-1.5-E,combined-2-A,combined-2-B,combined-2-C,combined-2-D,combined-2-E,base-last
+PASS crash base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,heat-combined-1.5-B,combined-2-A,combined-2-B,combined-2-C,combined-2-D,combined-2-E,base-last
+PASS reload base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,combined-2-A,combined-2-B,combined-2-C,combined-2-D,combined-2-E,base-last
+PASS legacy base-first,combined-1.5-A,combined-1.5-B,combined-1.5-C,combined-1.5-D,combined-1.5-E,combined-2-A,combined-2-B,combined-2-C,combined-2-D,combined-2-E,base-last

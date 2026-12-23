@@ -16,7 +16,7 @@ try{
     const q=new URL(route.request().url()).searchParams,id=q.get('stage'),kind=q.get('kind');visited.push(id);
     const tris=Number(q.get('tris'))||396000,calls=Number(q.get('calls'))||265,dpr=Number(q.get('scale'))||1.5;
     if(scenario==='reload'&&id==='tri-8000000')return route.fulfill({contentType:'text/html',body:'<html>in flight</html>'});
-    const outside=scenario==='outside'&&(id==='draw-400'||kind==='combined'&&id.endsWith('-0.7'));
+    const outside=scenario==='outside'&&(id==='draw-400'||kind==='combined'&&id.endsWith('-A'));
     const row={id,status:'complete',fps:60,low1:59,over20:2,over34:0,computeMs:2,computeTop1Ms:5,tris:outside?tris*1.15:tris,calls,mirrorFrames:400,actualDpr:dpr,resolution:[Math.round(size.width*dpr),Math.round(size.height*dpr)],software:false,gpu:'UI TEST ONLY',minutes:kind==='heat'?Array.from({length:10},(_,i)=>({minute:i+1,seconds:60,fps:60,low1:59,over20:2,mirrorFrames:100,tris,calls})):[]};
     const error=scenario==='graphics'&&['tri-8000000','draw-600'].includes(id);
     const packet=error?{gpuTest:true,type:'error',id,reason:'synthetic context loss',graphicsLimit:true}:{gpuTest:true,type:'done',id,row};
@@ -40,7 +40,7 @@ try{
     assert.ok(visited.includes('resolution-1.5'));
    }else{
     await p.locator('#results').waitFor();assert.ok(visited.includes('draw-600')&&visited.includes('draw-1300'));
-    assert.ok(visited.includes('combined-1.5-0.6')&&visited.includes('combined-3-0.6'));
+    assert.ok(visited.includes('combined-1.5-B')&&visited.includes('combined-2-B'));
    }
    assert.ok(visited.some(id=>id.startsWith('combined-')));assert.ok(visited.includes('base-last'));assert.equal(await p.locator('#resume').isVisible(),false);
    assert.equal(await p.locator('#heat-result').isEnabled(),true,scenario);

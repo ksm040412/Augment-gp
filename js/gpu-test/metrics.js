@@ -4,7 +4,32 @@ export const TRI_TARGETS=[1000000,2000000,3000000,4500000,6000000,8000000];
 export const DRAW_TARGETS=[400,600,900,1300];
 export const DPR_TARGETS=[1.5,2,2.5,3];
 export const DRAW_TRIS=1000000;
-export const WARM_SECONDS=3, SAMPLE_SECONDS=20, HEAT_SECONDS=600;
+export const WARM_SECONDS=3, SAMPLE_SECONDS=20, HEAT_SECONDS=600, REST_SECONDS=10;
+export const MAP_TARGETS=Object.freeze([
+  {level:'A',tris:800000,calls:300},{level:'B',tris:1000000,calls:350},
+  {level:'C',tris:1500000,calls:400},{level:'D',tris:2000000,calls:500},
+  {level:'E',tris:3000000,calls:600}
+].map(Object.freeze));
+export const MAP_DPRS=[1.5,2];
+export function mapStage(level,dpr){
+  const target=MAP_TARGETS.find(t=>t.level===level);
+  if(!target||!MAP_DPRS.includes(dpr))throw Error('unknown map tier');
+  return {...target,id:'combined-'+dpr+'-'+level,kind:'combined',dpr,rest:REST_SECONDS,label:'종합 '+level+' ×'+dpr+' ('+target.tris/10000+'만/'+target.calls+'회)'};
+}
+export function isMapStage(row){
+  const t=row?.requested??row;
+  if(!t||t.kind!=='combined'||!MAP_DPRS.includes(t.dpr)||!MAP_TARGETS.some(x=>x.level===t.level))return false;
+  const expected=mapStage(t.level,t.dpr);
+  return t.id===expected.id&&t.tris===expected.tris&&t.calls===expected.calls;
+}
+export function mapPasses(rows){
+  return rows.filter(r=>isMapStage(r)&&r.targetMet!==false&&!r.calibrationOnly&&stable(r,r))
+    .sort((a,b)=>MAP_TARGETS.findIndex(x=>x.level===(b.requested??b).level)-MAP_TARGETS.findIndex(x=>x.level===(a.requested??a).level)||(b.requested??b).dpr-(a.requested??a).dpr);
+}
+export function chooseMapPass(rows,choice){
+  const passed=mapPasses(rows);
+  return passed.find(r=>r.id===choice)??passed.find(r=>r.id==='combined-1.5-B')??passed[0]??null;
+}
 const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
 const slowMean=a=>mean([...a].sort((a,b)=>b-a).slice(0,Math.max(1,Math.ceil(a.length*.01))));
 export function summarize(samples,full,all,seconds,compute=[]){
@@ -26,7 +51,7 @@ export function rollingLow(timestamps,now){
   let i=0;while(i+1<timestamps.length&&timestamps[i+1]<=now-5000)i++;
   return (timestamps.length-1-i)*1000/(now-timestamps[i])<30;
 }
-export function heatPassed(row){return row.status==='complete'&&targetMet(row,row)&&row.minutes?.length===10&&row.minutes.slice(-3).every(m=>m.seconds>=59&&m.fps>=58&&m.over20<=5&&m.mirrorFrames>0&&within(m.tris,row.requested?.tris??row.tris)&&within(m.calls,row.requested?.calls??row.calls));}
+export function heatPassed(row){return !!row&&row.status==='complete'&&targetMet(row,row)&&row.minutes?.length===10&&row.minutes.slice(-3).every(m=>m.seconds>=59&&m.fps>=58&&m.over20<=5&&m.mirrorFrames>0&&within(m.tris,row.requested?.tris??row.tris)&&within(m.calls,row.requested?.calls??row.calls));}
 const value=(r,kind)=>kind==='tri'?r.tris:kind==='draw'?r.calls:r.actualDpr;
 export function searchStage(kind,n,refine=false){
   const label=kind==='tri'?'삼각형 '+(n/10000)+'만':kind==='draw'?'그리기 '+n+'회':'해상도 ×'+n;
@@ -43,10 +68,10 @@ export function limit(rows,kind){
   const max=kind==='tri'?TRI_TARGETS.at(-1):kind==='draw'?DRAW_TARGETS.at(-1):DPR_TARGETS.at(-1);
   return {best:best??null,measured:best?value(best,kind):null,ceiling:!!best&&(best.requested??best)[key]===max};
 }
-export function recommendations(rows,_targets,eligible,heat=null){
+export function recommendations(rows,_targets,eligible,heat=null,choice=null){
   const triangle=limit(rows,'tri'),draw=limit(rows,'draw'),resolution=limit(rows,'resolution');
-  const combined=rows.filter(r=>r.kind==='combined'&&stable(r,r)).sort((a,b)=>b.dpr-a.dpr||b.ratio-a.ratio)[0]??null;
-  const passed=!!heat&&heatPassed(heat);
+  const combined=chooseMapPass(rows,choice);
+  const passed=!!heat&&!!combined&&heat.conditionId===combined.id&&heatPassed(heat)&&JSON.stringify(heat.resolution)===JSON.stringify(combined.resolution);
   return {eligible,triangle:triangle.measured,draw:draw.measured,resolution:resolution.measured,ceiling:triangle.ceiling,drawCeiling:draw.ceiling,resolutionCeiling:resolution.ceiling,
     triBudget:eligible&&combined?Math.floor(combined.tris):null,drawBudget:eligible&&combined?Math.floor(combined.calls):null,combined,passed,validated:eligible&&passed?{tris:heat.tris,calls:heat.calls,dpr:heat.actualDpr}:null};
 }

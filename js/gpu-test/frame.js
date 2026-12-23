@@ -11,13 +11,14 @@ import {summarize,rollingLow,targetMet} from './metrics.js';
 const q=new URLSearchParams(location.search),course=q.get('track'),scan=q.get('scan')==='1';
 const kind=q.get('kind')||'base', id=q.get('stage')||'base-first';
 const startTick=Math.max(0,Math.min(25000,Number(q.get('tick'))||0));
-const heat=kind==='heat',duration=heat?600:20;
+const heat=kind==='heat',duration=heat?600:kind==='base'&&q.get('short')==='1'?10:20;
+const restSeconds=!scan&&kind==='combined'&&q.get('rest')==='10'?10:0;
 const target={kind,tris:Math.min(8000000,Math.max(0,+q.get('tris')||0)),calls:Math.min(1300,Math.max(0,+q.get('calls')||0)),dpr:Math.min(3,Math.max(0,+q.get('scale')||0))};
 if(!ag07CourseFor(course)||!['base','tri','draw','resolution','combined','heat'].includes(kind)||!Number.isInteger(startTick))throw Error('잘못된 그래픽 시험 주소');
 const post=(type,data={})=>{if(parent!==window)parent.postMessage({gpuTest:true,type,id,...data},location.origin);};
 let ctx,load,world,base=null,totals,ready=false,mode='prepare',warmAt=null,measureAt=null,lastAt=null,startWitness=null;
 let samples=[],full=[],all=[],times=[],compute=[],frameCompute=0,minutes=[],minuteSamples=[],minuteCompute=[],minuteFull=[],minuteAll=[],minuteStart=0,scanResolve=null,scanReject=null,scanTimer=null,scanBusy=false,scanShot=false,stopped=false;
-let originalRender=null,virtual=0,loadConfigured=false,uploadPrepared=false,firstDraw=null,verifiedArt=false,baseRefreshes=0;
+let originalRender=null,virtual=0,loadConfigured=false,uploadPrepared=false,firstDraw=null,verifiedArt=false,baseRefreshes=0,restAt=null,restElapsed=0;
 function choose(){
   const d=ctx.drive,s=d.selection?.snapshot();
   if(s?.offer){const result=d.confirmSelection({offerId:s.offer.id,cardId:s.offer.candidates[0]});if(!result.ok)throw Error('시험용 증강 선택 실패');return true;}
@@ -67,7 +68,7 @@ function dispose(){
 }
 function end(status,reason,now=performance.now()){
   if(stopped)return;
-  const row={id,status,reason,...summarize(samples,full,all,measureAt===null?0:(now-measureAt)/1000,compute),...metadata(),requested:{...target},start:startWitness,end:witness(),minutes,mixture:load?.counts(true)??null,rawFrames:{intervalMs:samples.map(n=>+n.toFixed(3)),computeMs:compute.map(n=>+n.toFixed(3))}};
+  const row={id,status,reason,...summarize(samples,full,all,measureAt===null?0:(now-measureAt)/1000,compute),...metadata(),requested:{...target},restSeconds:restElapsed,start:startWitness,end:witness(),minutes,mixture:load?.counts(true)??null,rawFrames:{intervalMs:samples.map(n=>+n.toFixed(3)),computeMs:compute.map(n=>+n.toFixed(3))}};
   if(!row.mirrorFrames&&base){row.tris=base.tris;row.calls=base.calls;row.calibrationOnly=true;}
   row.targetMet=targetMet(row,target);
   post('done',{row});window.__gpuBenchFrame.result=row;dispose();
@@ -88,17 +89,17 @@ const benchmark={
     const r=scene.renderer;
     if(target.dpr){const gl=r.getContext(),v=gl.getParameter(gl.MAX_VIEWPORT_DIMS),max=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE),v[0],v[1]);
       if(target.dpr>devicePixelRatio||innerWidth*target.dpr>max||innerHeight*target.dpr>max){post('done',{row:{id,status:'unsupported',reason:'기기 배율/버퍼 한도',requested:{...target}}});dispose();return;}
-      r.setPixelRatio(target.dpr);r.setSize(innerWidth,innerHeight,false);
+      if(!restSeconds){r.setPixelRatio(target.dpr);r.setSize(innerWidth,innerHeight,false);}
     }
     originalRender=r.render;
     r.render=function(w,camera){
       const isMain=w.isScene&&camera.isPerspectiveCamera&&r.getRenderTarget()===null;
       if(isMain){
         world=w;
-        if(load&&load.group.parent!==w)w.add(load.group);
+        if(load&&mode!=='rest'&&load.group.parent!==w)w.add(load.group);
         // Feedback adjusts the test-only burden using the previous full
         // mirror frame's actual base. Do not alter normal renderer settings.
-        if(load&&base){load.group.visible=true;
+        if(load&&base&&mode!=='rest'){load.group.visible=true;
           load.configure(camera,base,target);loadConfigured=true;
           if(!scan&&!uploadPrepared){load.prepareUpload();uploadPrepared=true;}
         }
@@ -110,7 +111,7 @@ const benchmark={
       if(w.isScene&&camera.isPerspectiveCamera&&r.getRenderTarget()!==null)totals.rear=true;
       return ret;
     };
-    ready=true;mode=scan?'scan':'warm';post('ready',{meta:metadata()});
+    ready=true;mode=scan?'scan':restSeconds?'rest':'warm';post('ready',{meta:metadata()});
   },
   skipFrame(){return scan&&(!scanResolve||scanBusy);},
   beforeFrame(){
@@ -135,6 +136,19 @@ const benchmark={
       if(m.art!=='ag07'||m.model!=='race-car'||m.mounted!==8||m.scenery==='fallback'||!m.rear){end('error','공식 새 AG07 8대 그래픽 또는 미러가 준비되지 않았습니다.',now);return;}
       verifiedArt=true;
     }
+    if(mode==='rest'){
+      // Actual unburdened original-DPR scene and frozen race state.
+      // No added meshes or geometry uploads during the ten-second rest.
+      restAt??=now;
+      const elapsed=(now-restAt)/1000;
+      if(!benchmark.progressAt||now-benchmark.progressAt>=250){benchmark.progressAt=now;post('progress',{phase:'기본 장면 휴식',remaining:Math.max(0,restSeconds-elapsed)+3+duration});}
+      if(elapsed>=restSeconds){
+        restElapsed=elapsed;
+        if(target.dpr){const r=ctx.scene.renderer;r.setPixelRatio(target.dpr);r.setSize(innerWidth,innerHeight,false);}
+        ctx.scene.resetRearMirror();base=null;baseRefreshes=0;firstDraw=null;mode='warm';
+      }
+      return;
+    }
     if(mode==='warm'){
       // First complete mirror refresh sets the baseline. The next warm frame
       // has real burden in place. The 3 seconds are measured from that frame.
@@ -143,7 +157,7 @@ const benchmark={
         // baseline. Only judge feasibility after actual settled refreshes.
         if(!loadConfigured||baseRefreshes<3)return;
         if(totals.rear&&((target.calls&&base.calls>target.calls*1.05)||base.tris>target.tris*1.05)){end('unreachable','기본 장면이 목표보다 무거움',now);return;}
-        if(extra.rocks===0&&!targetMet(totals,target)){
+        if(extra.rocks===0&&!targetMet({...totals,...metadata()},target)){
           if(totals.rear)end('unreachable','기본 장면에서 목표를 올릴 수 없음',now);
           return;
         }
@@ -178,7 +192,7 @@ const benchmark={
   },
 };
 window.__gpuBenchFrame={
-  get ready(){return ready;},get phase(){return mode;},get timing(){return {warmAt,measureAt,lastAt,samples:samples.length,base,firstDraw};},get stopped(){return stopped;},get contextReleased(){return stopped&&!!ctx?.scene.renderer.getContext().isContextLost();},result:null,
+  get ready(){return ready;},get phase(){return mode;},get timing(){return {warmAt,measureAt,lastAt,samples:samples.length,base,firstDraw,restAt,restElapsed};},get stopped(){return stopped;},get contextReleased(){return stopped&&!!ctx?.scene.renderer.getContext().isContextLost();},result:null,
   async scanAt(fraction,view='tcam'){
     if(!scan||!ready||scanBusy||scanResolve)throw Error('scan unavailable');
     scanBusy=true;
