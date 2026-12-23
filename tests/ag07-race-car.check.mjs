@@ -25,18 +25,21 @@ try {
     const { c, p, errors, warnings } = await page(); if (handler) await p.route(pattern, handler);
     else if (pattern) { const net = await c.newCDPSession(p); await net.send('Network.enable'); await net.send('Network.setCacheDisabled', { cacheDisabled: true });
       await net.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: pattern * 1000, uploadThroughput: pattern * 1000 }); }
+    await p.addInitScript(() => { const seen = window.__loading = []; setInterval(() => { const n = document.getElementById('race-loading'), v = n ? n.dataset.state ?? 'wait' : 'none'; if (seen.at(-1) !== v) seen.push(v); }, 100); });
     const t0 = Date.now(); await p.goto(`${base}?view=3d&race=1&art=ag07&track=${track}&cam=cockpit`);
     await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 120000 });
     const opened = Date.now() - t0, snap = () => p.evaluate(() => { const s = window.__agp3d.snapshot(); return { tick: s.drive.race.tick, model: s.artDetail.vehicles.model, mounted: s.artDetail.vehicles.mounted, cockpit: s.artDetail.cockpit.triangles }; });
     const offer = p.locator('#race-augment-overlay .card').first(); await offer.waitFor({ timeout: 20000 }); await offer.click();
     await p.locator('#race-augment-overlay #confirm').click();
+    const loading = await p.evaluate(() => ({ seen: window.__loading, left: document.documentElement.dataset.raceLoading ?? null }));   // 로딩 화면이 오류 없이 끝까지 이어졌는지
+    assert.ok(!loading.seen.some((v) => /error|fail/.test(v)) && !loading.left, name + ' 로딩 ' + JSON.stringify(loading));
     const a = await snap(); await p.waitForFunction((n) => window.__agp3d.snapshot().drive.race.tick > n + 60, a.tick, { timeout: 40000 });
     const b = await snap(), fresh = !handler;
     assert.equal(b.model, fresh ? 'race-car' : 'ag04', name); assert.equal(b.mounted, 8, name); assert.deepEqual(errors, [], name);
     assert.equal(b.cockpit > 14000, fresh, name + ' 콕핏은 차와 함께 바뀐다 ' + b.cockpit);
     assert.equal(warnings.some((w) => /Blender (race car|cockpit) unavailable/.test(w)), !fresh, name + ' 경고 ' + warnings.join('|'));
     if (shots) await p.screenshot({ path: `${shots}/${name}.png` });
-    console.log('OK', name, '화면까지', opened + 'ms', b.model, '콕핏', b.cockpit, '경기 계산', a.tick, '→', b.tick); await c.close();
+    console.log('OK', name, '화면까지', opened + 'ms', b.model, '콕핏', b.cockpit, '경기 계산', a.tick, '→', b.tick, '로딩', loading.seen.join('>')); await c.close();
   }
   if (!only || only === 'rooms') for (const lost of [false, true]) {
     const { c, p, errors } = await page({ width: 1000, height: 560 }); if (lost) await p.route('**/race-car.glb', (r) => r.abort());
