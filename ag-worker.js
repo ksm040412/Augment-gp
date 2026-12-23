@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "18190d0d4ccfadf4";
-const BYTES = 37666560;
+const REVISION = "d3585d57207edb62";
+const BYTES = 37666820;
 const FILES = [
 ["academy.html","sha256-jm1xN5fHbw+fgUTxgJYQFSO82eU/OU81U2eh29az0VA="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -238,7 +238,7 @@ const FILES = [
 ["js/render/3d/ag07-meridian-gp-crowd.js","sha256-zjupzh555UEkufNzfUZ6P72pXFRtafMhZ+UMy28IWuk="],
 ["js/render/3d/ag07-meridian-gp-land.js","sha256-EIE5pvarCF0dMoZPuHlKQoIrAYGhkZxAKAQpb9uuijY="],
 ["js/render/3d/ag07-meridian-gp-paint.js","sha256-OrNR342T9vuAFDbAkbTU5Z1eBcGRe9KJxGS/w4BX52Q="],
-["js/render/3d/ag07-meridian-gp-sites.js","sha256-FSmIVllXKMEKgC1AnnCrjR/HZNz60C2wbdghxmUHEvc="],
+["js/render/3d/ag07-meridian-gp-sites.js","sha256-0Zh9lVpQ9dV4QsXLFf2iAn0bOYNAmjc84BP3y9bLg0g="],
 ["js/render/3d/ag07-meridian-gp.js","sha256-unfn0ihSAEYcLt8TNHMQ1zuZLSjtvHwSvFBXGMa2pmg="],
 ["js/render/3d/ag07-pack.js","sha256-CIEt1il7vzBWGfQg7d5eWhdGPhCOHzq5mcMPbY5mGMg="],
 ["js/render/3d/ag07-race-car.js","sha256-32XKRK1MSUDS+SliZgYsFOfkPToYhR0gPopE80pLUEY="],
