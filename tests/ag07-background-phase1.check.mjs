@@ -369,7 +369,8 @@ async function compare(){
    const x=a[i],y=b[i];assert.deepEqual([x.fraction,x.cameraKind,x.camera,x.name],[y.fraction,y.cameraKind,y.camera,y.name]);
    assert.equal(y.clearance.intersections,0,JSON.stringify(y.clearance));assert.deepEqual(x.marks,y.marks);assert.equal(x.passCount,y.passCount);
    const dc=y.calls-x.calls,dt=y.triangles-x.triangles;highestCall=Math.max(highestCall,dc);highestTri=Math.max(highestTri,dt);
-   assert.ok(dc<=25&&dt<=60000,id+' budget '+JSON.stringify({dc,dt}));assert.deepEqual(y.blockers,[],y.name+' visual obstruction');
+   // Copper Works: absolute frame budget set by the user (2026-12-23), 8 cars and rear mirror included. Others keep the growth budget.
+   assert.ok(id==='copper-works'?y.calls<=300&&y.triangles<=800000:dc<=25&&dt<=60000,id+' budget '+JSON.stringify({dc,dt,calls:y.calls,triangles:y.triangles}));assert.deepEqual(y.blockers,[],y.name+' visual obstruction');
    if(id==='harbor-ring'){assert.equal(x.png,y.png,'Harbor pixels: '+x.name);assert.equal(dc,0);assert.equal(dt,0);unchangedHarbor++;}
    else {assert.notEqual(y.png,x.png,'unchanged target screenshot: '+y.name);assert.deepEqual(y.phaseRoots,id==='aero-field'?['ag07-common-trackside','ag07-aero-field-landmarks']:['ag07-common-trackside']);assert.equal(y.sky,true);nonHarbor++;}
    values.push({name:x.name,dc,dt,beforeCalls:x.calls,afterCalls:y.calls,beforeTri:x.triangles,afterTri:y.triangles,

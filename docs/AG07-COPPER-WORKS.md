@@ -99,5 +99,6 @@ node tools/copper-models/shoot.mjs lap 파일.json [--base 커밋] # 10m 간격 
 ```sh
 node --test tests/ag07-copper-works.test.mjs   # 규격, 겹침, 시선 약 7.6만 개, 전환, 실패, 정리, 5m 간격 예산
 node tests/ag07-copper-works.check.mjs         # 8대 경기, 자유주행, 차단·무응답·깨짐, 오프라인
+AGP_COMPARE_BASE=52265e6 node tests/ag07-background-phase1.check.mjs copper-works  # 12장면 시야·겹침, 80만 개·300회(사용자 결정)
 ```
 시선 검사는 원래 벽에 이미 막혀 있던 시선은 세지 않는다.
