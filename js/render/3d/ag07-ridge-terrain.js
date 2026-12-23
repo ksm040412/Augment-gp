@@ -118,6 +118,14 @@ export function reshapeRidge({position,normal,color,index,colorSize=3},track,{va
           for(let k=0;k<3;k++)c[k]=mix(mix(c[k],shade[k],damp*.30),duff[k],bare*.27);
         }
       }
+      if(p[1]>112){
+        // Snow line follows altitude and exposure with irregular ridges rather
+        // than a horizontal painted band. Preserve all authored white peaks.
+        const line=137+17*(noise(p[0]/82,p[2]/68)-.5)+12*(1-s[1]);
+        const cover=smooth(line-9,line+17,p[1])*(.72+.28*smooth(.12,.84,s[1]));
+        const ice=[.73,.84,.88],sunlit=[.91,.94,.945],facing=smooth(-.35,.5,s[0]*.5-s[2]*.28+s[1]*.45);
+        for(let k=0;k<3;k++)c[k]=mix(c[k],mix(ice[k],sunlit[k],facing),cover*(snow?.28:.96));
+      }
       out.pos.push(...p);out.nor.push(...q);out.col.push(...c);
     }
   }

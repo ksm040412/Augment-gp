@@ -48,8 +48,8 @@ const source=[
     "hint": "연속 S자에서는 다음 코너를 위해 첫 코너 출구에 여유를 두세요.",
     "palette": {
       "floorHeight": -12,
-      "sky": "#71b5e3",
-      "haze": "#d1e8ec",
+      "sky": "#4f9bd3",
+      "haze": "#b7d4e7",
       "sea": "#547944",
       "grass": "#8aa647",
       "curbRed": "#ff6739",

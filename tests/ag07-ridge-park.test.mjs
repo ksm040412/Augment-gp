@@ -30,6 +30,13 @@ test('GLB: 1.5MB 이하, 텍스처·조명·애니메이션 없음, 배치표의
   for(const [a,b] of MODELS){assert.ok(models[a].near.length,a);if(b)assert.ok(models[a].far.length,b);else assert.match(a,/^flower/,'먼 모양이 없는 것은 0.4m 이하 들꽃뿐');}
   assert.throws(()=>readRidgeModels(new T.Group()),/Missing Ridge Park model/);
 });
+test('보강 모델은 승인된 구간과 안전한 LOD에만 배치된다',()=>{
+  const selected=name=>SITES.filter(r=>MODELS[r[0]][0]===name);
+  for(const n of ['valley-lake','camping'])assert.ok(selected(n).some(r=>r[1]>=1140&&r[1]<=1490),n);
+  for(const n of ['cliff-falls','granite-c','granite-d','granite-e'])assert.ok(selected(n).length&&selected(n).every(r=>r[1]>=800&&r[1]<=1050),n);
+  for(const n of ['flower-fern','flower-duff'])assert.ok(selected(n).length>80,n);
+  for(const [n,f] of MODELS.filter(([n])=>/^(valley-lake|camping|cliff-falls|granite-)/.test(n)))assert.equal(f,n+'-far');
+});
 test('배치표가 도구로 다시 구운 결과와 같다',()=>{assert.match(execFileSync(process.execPath,['tools/ridge-models/bake.mjs','--check'],{cwd:url('.')}).toString(),/배치 최신/);});
 test('다섯 구간마다 서로 다른 대표물이 있다',()=>{
   const has=(a,b)=>new Set(SITES.filter(r=>a<b?r[1]>=a&&r[1]<b:r[1]>=a||r[1]<b).map(r=>MODELS[r[0]][0]));
@@ -76,7 +83,10 @@ test('구역마다 가까운 모델·먼 모델 하나씩, 95m 안에서는 바�
     const {center,radius}=near[i].geometry.boundingSphere,cam=new T.PerspectiveCamera(50,1.7,.1,2500),see=()=>{cam.updateMatrixWorld();lod.update(cam);return [near[i].visible,far[i].visible];};
     cam.position.set(center.x+radius+NEAR_MARGIN-1,center.y,center.z);assert.deepEqual(see(),[true,false]);
     cam.position.x+=2;assert.deepEqual(see(),[false,true]);
+    cam.position.x-=2;assert.deepEqual(see(),[false,true]); // no 2m boundary chatter
+    cam.position.x-=4;assert.deepEqual(see(),[true,false]);
     cam.position.x=center.x;cam.far=115;assert.deepEqual(see(),[false,true]);
+    cam.far=2500;assert.deepEqual(see(),[true,false]); // rear must not change main LOD history
   }
 });
 test('가드레일은 벽 바로 뒤, 직선과 코너 바깥에만 있다',()=>{

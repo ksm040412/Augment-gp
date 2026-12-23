@@ -83,16 +83,16 @@ function bindRoad(road,track,grain,renderer){
 const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 function makeClouds(course,renderer){
   const w=256,h=128,a=new Uint8Array(w*h*4),sky=hex(course.palette.sky),haze=hex(course.palette.haze);
-  const night=course.id==='lumen-city',seed=course.order*11+3, to=night?[140,151,180]:[249,250,247];
+  const night=course.id==='lumen-city',ridge=course.id==='ridge-park',seed=course.order*11+3, to=night?[140,151,180]:[249,250,247];
   // Latitude rises from just below the horizon to zenith. Seamless noise in
   // longitude gives banks rather than a screen-locked painted cloud overlay.
   for(let y=0;y<h;y++){
-    const v=(y+.5)/h,alt=v*1.06-.06,up=fade(clamp(alt/.60)),belt=clamp(alt/.08)*clamp((.77-alt)/.25);
+    const v=(y+.5)/h,alt=v*1.06-.06,up=fade(clamp(alt/(ridge?.34:.60))),belt=clamp(alt/.08)*clamp((.77-alt)/.25);
     for(let x=0;x<w;x++){
       const u=(x+.5)/w,warp=field(u,v,5,5,seed+7)*.055;
       const f=.49*field(u+warp,v,9,8,seed)+.30*field(u,v+warp,19,17,seed+1)+
         .15*field(u,v,36,29,seed+2)+.06*field(u,v,84,61,seed+3);
-      const veil=fade(clamp((f-.38)*2.9))*belt*(night?.29:.62);
+      const veil=fade(clamp((f-.38)*2.9))*belt*(night?.29:ridge?.48:.62);
       const j=4*(y*w+x);for(let k=0;k<3;k++)a[j+k]=mix(mix(haze[k],sky[k],up),to[k],veil);a[j+3]=255;
     }
   }

@@ -49,7 +49,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
   const previousBackground=scene.background;
   scene.background=skyTexture(p,night);
-  scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:1150);
+  scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:course.id==='ridge-park'?1450:1150);
   renderer.toneMapping=THREE.NeutralToneMapping;
   renderer.toneMappingExposure=night?1.11:1.00;
   ambient.color.setHex(night?0xc0d4ff:0xeaf6ff);

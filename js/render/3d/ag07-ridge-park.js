@@ -11,7 +11,8 @@ import {MODELS,TINTS,SITES,RAILS} from './ag07-ridge-park-sites.js';
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=16,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
+export const DISTRICTS=16,NEAR_MARGIN=98;  // slices of the lap; metres beyond a slice's own radius (제안)
+const LOD_BAND=3;                       // far→near threshold; mirror cannot alter main LOD history
 const MIRROR_FAR=200;                      // only the small rear mirror sees less far than this
 
 async function download(){
@@ -104,8 +105,15 @@ function rail(track,[from,to,side],out,simple){
 }
 class DistrictLOD extends THREE.LOD{
   update(camera){
-    if(camera.far>=MIRROR_FAR)return super.update(camera);
-    this.levels[0].object.visible=false;this.levels[1].object.visible=true;
+    if(camera.far>=MIRROR_FAR){
+      const a=camera.matrixWorld.elements,b=this.matrixWorld.elements;
+      const d=Math.hypot(a[12]-b[12],a[13]-b[13],a[14]-b[14])/camera.zoom;
+      const edge=this.levels[1].distance-(this.mainFar?LOD_BAND:0);
+      this.mainFar=d>=edge;
+      this._currentLevel=this.mainFar?1:0;
+    }
+    const far=camera.far<MIRROR_FAR||this.mainFar;
+    this.levels[0].object.visible=!far;this.levels[1].object.visible=far;
   }
 }
 export function installRidgePark({scene,track,scenery,models}){
