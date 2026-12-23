@@ -27,3 +27,20 @@ for(const [kind,tris,calls] of [['tri',1000000,0],['tri',2000000,0],['tri',30000
   load.lock();const bytes=e.geometryBytes;load.configure(camera,{tris:base.tris+10000,calls:base.calls-10},{tris,calls});assert.equal(load.counts(true).geometryBytes,bytes);
   load.dispose();
 }
+// Reviewer P1: starting-grid baseline falls by ~126 draw calls after
+// lock. The already uploaded lower densities must cover the extra props.
+for(const aspect of [932/320,1194/702]){
+  const c=new T.PerspectiveCamera(60,aspect,.5,4000);c.position.set(0,1.5,0);c.updateMatrixWorld(true);
+  const sources=await scenerySources(),load=createSceneryLoad(sources,'draw'),target={tris:1000000,calls:400};
+  load.configure(c,{tris:396432,calls:296},target);load.prepareUpload();load.begin();
+  for(const m of load.group.children)if(m.visible)m.onBeforeRender();
+  load.finishUpload();load.lock();
+  const bytes=load.counts(true).geometryBytes;
+  for(const b of [{tris:330000,calls:230},{tris:245238,calls:170}]){
+    load.configure(c,b,target);load.begin();for(const m of load.group.children)if(m.visible)m.onBeforeRender();
+    const e=load.counts(true),actual={tris:e.tris+b.tris,calls:e.calls+b.calls};
+    console.log(JSON.stringify({kind:'locked-draw',aspect,base:b,actual,geometryBytes:e.geometryBytes}));
+    assert.ok(Math.abs(actual.tris-target.tris)<=target.tris*.05);assert.equal(actual.calls,target.calls);assert.equal(e.geometryBytes,bytes);
+  }
+  load.dispose();
+}

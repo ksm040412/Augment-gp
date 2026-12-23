@@ -100,14 +100,38 @@ export function createSceneryLoad(sources,kind){
     return geos.get(key);
   };
   const uniqueObjects=new Map();
-  const uniqueGeometry=(i,n,j)=>{
-    const key='u:'+i+':'+n+':'+j,id=i+':'+j;
-    if(locked&&uniqueObjects.has(id))return uniqueObjects.get(id);
-    if(locked)return geometry(i,n); // additional visible props use existing shared geometry
-    if(!geos.has(key)){const g=geometry(i,n).clone();g.scale(.87+(j%7)*.036, .88+(j%5)*.059, .89+(j%6)*.04);g.userData={...g.userData,unique:true};geos.set(key,g);}
-    const g=geos.get(key);uniqueObjects.set(id,g);return g;
-  };
-  function record(){const count=this.isInstancedMesh?this.count:1;if(!this.geometry.userData.unique)uploaded[this.userData.source].add(this.geometry.userData.density);addedCalls++;addedTriangles+=this.geometry.index.count/3*count;objects+=count;
+  function uniqueGeometry(i,n,j){
+    const id=i+':'+j;
+    let variants=uniqueObjects.get(id);
+    if(locked){
+      if(!variants)return geometry(i,n);
+      if(!draw)return variants.last; // preserve triangle-series fixed unique props
+      // Only genuinely uploaded variants may be selected after lock.
+      const available=[...variants.byDensity].filter(([,g])=>g.userData.uploadedUnique);
+      if(!available.length)return geometry(i,n);
+      const closest=available.sort((a,b)=>Math.abs(a[0]-n)-Math.abs(b[0]-n)||a[0]-b[0])[0];
+      return closest[1];
+    }
+    if(!variants){variants={byDensity:new Map(),last:null,source:i};uniqueObjects.set(id,variants);}
+    const makeUnique=density=>{
+      const key='u:'+i+':'+density+':'+j;
+      if(!geos.has(key)){
+        const g=geometry(i,density).clone();
+        g.scale(.87+(j%7)*.036,.88+(j%5)*.059,.89+(j%6)*.04);
+        g.userData={...g.userData,unique:true};geos.set(key,g);
+      }
+      const g=geos.get(key);variants.byDensity.set(density,g);return g;
+    };
+    variants.last=makeUnique(n);
+    // Draw-series props need lower densities as more become visible. Keep
+    // their unique shape and prewarm two bounded lower-detail variants.
+    if(draw){
+      makeUnique(Math.max(1,Math.floor(n*.8)));
+      makeUnique(Math.max(1,Math.floor(n*.6)));
+    }
+    return variants.last;
+  }
+  function record(){const count=this.isInstancedMesh?this.count:1;if(!this.geometry.userData.unique)uploaded[this.userData.source].add(this.geometry.userData.density);else this.geometry.userData.uploadedUnique=true;addedCalls++;addedTriangles+=this.geometry.index.count/3*count;objects+=count;
     if(this.geometry.userData.unique)uniqueDraws+=count;else repeatDraws+=count;
     const name=sources[this.userData.source].name;mixCounts[name]=(mixCounts[name]||0)+count;
   }
@@ -145,7 +169,7 @@ export function createSceneryLoad(sources,kind){
     if(!prepared&&!locked){
       for(let i=0;i<N;i++){
         const {lo,hi}=specs[i];
-        for(let n=Math.max(1,lo-2);n<=Math.min(96,hi+2);n++)geometry(i,n);
+        for(let n=Math.max(1,Math.floor(lo*.6));n<=Math.min(96,hi+2);n++)geometry(i,n);
       }
     }
     if(draw){
@@ -175,10 +199,14 @@ export function createSceneryLoad(sources,kind){
     // outside what was actually submitted in preparation.
     prepareUpload(){
       let j=0;
-      for(let i=0;i<N;i++)for(const n of densityBySource[i]){
-        const m=new T.Mesh(geometry(i,n),sources[i].material);m.userData.source=i;m.onBeforeRender=record;
+      const upload=(i,g)=>{
+        const m=new T.Mesh(g,sources[i].material);m.userData.source=i;m.onBeforeRender=record;
         const v=slots[Math.floor(j++*slots.length/Math.max(64,N*8))%slots.length];transform(m,v);m.scale.setScalar(.85);group.add(m);warmMeshes.push(m);
-      }
+      };
+      for(let i=0;i<N;i++)for(const n of densityBySource[i])upload(i,geometry(i,n));
+      // The unique geometry buffers are separate from the shared ones.
+      // Render all prebuilt lower-LOD variants only during preparation.
+      if(draw)for(const v of uniqueObjects.values())for(const g of v.byDensity.values())upload(v.source,g);
     },
     finishUpload(){for(const m of warmMeshes)m.removeFromParent();warmMeshes.length=0;},
     lock(){locked=true;lockedPer=lastPer;},begin(){addedCalls=addedTriangles=uniqueDraws=repeatDraws=objects=0;mixCounts={};},

@@ -3,7 +3,11 @@ import {VERSION} from '../version.js';
 import {TRI_TARGETS,DRAW_TARGETS,DPR_TARGETS,searchStage,bracketMid,recommendations,stable,targetMet,heatPassed} from './metrics.js';
 const $=id=>document.getElementById(id),hub=$('hub'),run=$('run'),host=$('stage-host'),intro=$('intro'),result=$('results');
 const STORAGE='augment-gp.gpu-test.v1',SCHEMA=2;
-let rows=[],heatRow=null,running=false,stopRequested=false,active=null,mode='standard',invalidations=0,needsFocus=false,lowPowerHint=false,latestRecommendation=null,interrupted=null,graphicsFault=false,storageFailed=false,wakeLock=null,lockPending=false,leaving=false;
+const GROUPS=['base-first','tri','draw','resolution','combined','base-last'];
+const groupOf=stage=>GROUPS.indexOf(stage.kind==='base'?stage.id:stage.kind);
+const resumable=()=>Number.isInteger(nextGroup)&&nextGroup>=0&&nextGroup<GROUPS.length;
+const interruption=row=>['error','interrupted','stopped'].includes(row.status);
+let rows=[],heatRow=null,running=false,stopRequested=false,active=null,mode='standard',invalidations=0,needsFocus=false,lowPowerHint=false,latestRecommendation=null,interrupted=null,graphicsFault=false,storageFailed=false,wakeLock=null,lockPending=false,leaving=false,nextGroup=null;
 const mobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const orientationOK=()=>innerWidth>innerHeight&&!document.hidden,delay=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—',num=n=>Number.isFinite(n)?Math.round(n).toLocaleString('ko-KR'):'—';
@@ -12,17 +16,20 @@ const eligible=()=>mobile&&rows.some(r=>r.gpu&&!r.software)&&!rows.some(r=>r.sof
 $('venue').textContent=PLAN.name+' · 동일 8대 경기 · 기존 실제 배경 8종 혼합';
 const checkpointRow=row=>{if(!row)return row;const {rawFrames,...small}=row;return small;};
 function persist(current=null){
-  try{localStorage.setItem(STORAGE,JSON.stringify({schema:SCHEMA,appVersion:VERSION,rows:rows.map(checkpointRow),heatRow:checkpointRow(heatRow),current,mode,invalidations,graphicsFault,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio}));}
+  try{localStorage.setItem(STORAGE,JSON.stringify({schema:SCHEMA,appVersion:VERSION,rows:rows.map(checkpointRow),heatRow:checkpointRow(heatRow),current,mode,invalidations,graphicsFault,nextGroup,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio}));}
   catch{storageFailed=true;}
 }
 function restore(){
   try{
     const s=JSON.parse(localStorage.getItem(STORAGE)||'null');
     if(s?.schema!==SCHEMA||s.appVersion!==VERSION||!Array.isArray(s.rows)||s.rows.length>45||s.rows.some(r=>!r||typeof r.label!=='string'||typeof r.kind!=='string'))return;
-    rows=s.rows;heatRow=s.heatRow??null;invalidations=s.invalidations||0;graphicsFault=!!s.graphicsFault;
+    rows=s.rows;heatRow=s.heatRow??null;invalidations=s.invalidations||0;graphicsFault=!!s.graphicsFault;mode=s.mode==='heat'?'heat':'standard';
+    nextGroup=Number.isInteger(s.nextGroup)&&s.nextGroup>=0&&s.nextGroup<=GROUPS.length?s.nextGroup:null;
+    // Restore older schema-2 checkpoints written before continuation existed.
+    if(nextGroup===null){const last=rows.at(-1);if(last&&interruption(last)&&groupOf(last)>=0)nextGroup=groupOf(last)+1;}
     if(s.current){interrupted=s.current;const row={...s.current,requested:{...s.current},status:'interrupted',reason:'이전 실행 중 페이지가 다시 열림 (메모리/OS 종료 가능; 원인 미확정)'};
-      if(s.current.kind==='heat')heatRow={...heatRow,...row};else rows.push(row);persist();}
-    if(rows.length||heatRow)display(s.mode==='heat');
+      if(s.current.kind==='heat')heatRow={...heatRow,...row};else {rows.push(row);const at=groupOf(s.current);if(at>=0)nextGroup=at+1;}persist();}
+    if(rows.length||heatRow||resumable())display(mode==='heat');
   }catch{storageFailed=true;}
 }
 async function keepAwake(){
@@ -103,13 +110,19 @@ async function sweep(kind,values,tail){
     const n=values[i],stage=searchStage(kind,n),r=await perform(stage,tail+(values.length-i-1)*23);
     if(stable(r,r))low=n;
     else if(performanceFailure(r)){high=n;break;}
-    else if(r.status!=='unsupported'){break;} // calibration failure is not measured GPU limit
+    else if(!['complete','unreachable','unsupported'].includes(r.status)){break;} // target outside is not a device limit: continue with the next target
   }
   if(kind!=='resolution'&&low!==null&&high!==null&&!stopRequested){
+    const axis=kind==='tri'?'tris':'calls';
+    const tried=new Set(rows.filter(r=>r.kind===kind).map(r=>(r.requested??r)[axis]));
     for(let i=0;i<2&&!stopRequested;i++){
-      const mid=bracketMid(kind,low,high);if(mid<=low||mid>=high)break;
+      const middle=bracketMid(kind,low,high);
+      // A missed target conveys no performance boundary. Keep the bracket
+      // and use an untried quarter if the midpoint was already attempted.
+      const mid=[middle,bracketMid(kind,low,middle),bracketMid(kind,middle,high)].find(n=>n>low&&n<high&&!tried.has(n));
+      if(mid===undefined)break;tried.add(mid);
       const r=await perform(searchStage(kind,mid,true),tail+(1-i)*23);
-      if(stable(r,r))low=mid;else if(performanceFailure(r))high=mid;else break;
+      if(stable(r,r))low=mid;else if(performanceFailure(r))high=mid;else if(!['complete','unreachable','unsupported'].includes(r.status))break;
     }
   }
 }
@@ -122,13 +135,14 @@ async function combined(){
       if(stopRequested)return;
       const stage={id:'combined-'+dpr+'-'+ratio,kind:'combined',label:'종합 ×'+dpr+' / '+Math.round(ratio*100)+'%',dpr,ratio,tris:Math.floor(limits.triangle*ratio),calls:Math.floor(limits.draw*ratio)};
       const r=await perform(stage,23);
-      if(stable(r,r)||!performanceFailure(r))break;
+      if(stable(r,r))break;
+      if(!performanceFailure(r)&&!(r.status==='complete'&&!r.targetMet)&&r.status!=='unreachable')break;
     }
   }
 }
 function display(heat=false){
   hub.hidden=false;run.hidden=true;intro.hidden=true;result.hidden=false;
-  const rec=latestRecommendation=recommendations(rows,[],eligible()&&!graphicsFault,heatRow);
+  const rec=latestRecommendation=recommendations(rows,[],eligible(),heatRow);
   $('summary').replaceChildren(...[
     ['삼각형 한계',(rec.ceiling?'800만 이상':compact(rec.triangle))],
     ['그리기 한계',(rec.drawCeiling?'1,300회 이상':num(rec.draw)+'회')],
@@ -142,32 +156,41 @@ function display(heat=false){
     for(let i=0;i<cells.length;i++){const td=document.createElement('td');td.textContent=cells[i];if(i===1)td.dataset.status=r.status;tr.append(td);}body.append(tr);
   }
   const first=rows.find(r=>r.id==='base-first'),last=rows.find(r=>r.id==='base-last');
+  const interruptedRows=rows.filter(interruption);
   const slow=first&&first.fps>=27&&first.fps<=34?' 기본 30FPS 근처: 저전력 모드를 확인하세요.':'';
   const mix=rec.combined?.mixture??rows.findLast(x=>x.mixture)?.mixture;
   const mixture=mix?.objects?' 고유 '+fmt(100*mix.unique/mix.objects)+'% / 반복 '+fmt(100*mix.repeated/mix.objects)+'%.':'';
   const compare=Number.isFinite(first?.fps)&&Number.isFinite(last?.fps)?' 기본 '+fmt(first.fps)+' → '+fmt(last.fps)+'FPS.':'';
-  $('result-note').textContent=(heat?(heatRow?.reason||('발열 '+(heatPassed(heatRow??{})?'통과':'미통과')+' · 마지막 3분 기준.')):'평균 ≥58FPS, >20ms ≤5%.')+compare+slow+mixture+(interrupted?' 이전 실행 중 종료: '+interrupted.label+' (원인 미확정).':'')+(graphicsFault?' 오류로 안전 중지: '+(rows.find(x=>x.status==='error')?.label??heatRow?.label??'')+' '+(rows.find(x=>x.status==='error')?.reason??heatRow?.reason??''):'')+(storageFailed?' 시험 저장 불가.':'')+(!rec.eligible?' 실기기 확인 전 예산 미추천.':'');
-  $('heat-result').disabled=!rec.eligible||!rec.combined||graphicsFault;$('heat').disabled=$('heat-result').disabled;
+  $('result-note').textContent=(heat?(heatRow?.reason||('발열 '+(heatPassed(heatRow??{})?'통과':'미통과')+' · 마지막 3분 기준.')):'평균 ≥58FPS, >20ms ≤5%.')+compare+slow+mixture+(interrupted?' 이전 실행 중 종료: '+interrupted.label+' (원인 미확정).':'')+(interruptedRows.length?' 중단 기록: '+interruptedRows.map(x=>x.label+' '+(x.reason??statusText(x))).join(' / ')+'.':'')+(graphicsFault&&heatRow?.status==='error'?' 발열 오류: '+heatRow.reason:'')+(storageFailed?' 시험 저장 불가.':'')+(!rec.eligible?' 실기기 확인 전 예산 미추천.':'');
+  $('resume').hidden=!resumable();$('heat-result').disabled=!rec.eligible||!rec.combined;$('heat').disabled=$('heat-result').disabled;
 }
-async function begin(thermal=false){
-  if(running||thermal&&(!latestRecommendation?.combined||!latestRecommendation.eligible))return;
+async function begin(thermal=false,resume=false){
+  if(running||thermal&&(!latestRecommendation?.combined||!latestRecommendation.eligible)||resume&&!resumable())return;
   if(!orientationOK()){$('intro-status').textContent='먼저 기기를 가로로 돌려 주세요.';return;}
-  mode=thermal?'heat':'standard';running=true;stopRequested=false;invalidations=0;needsFocus=false;
-  if(!thermal){rows=[];heatRow=null;lowPowerHint=false;interrupted=null;graphicsFault=false;}hub.hidden=true;run.hidden=false;keepAwake();
+  const from=resume?nextGroup:0;
+  mode=thermal?'heat':'standard';running=true;stopRequested=false;needsFocus=false;
+  if(!thermal&&!resume){rows=[];heatRow=null;invalidations=0;lowPowerHint=false;interrupted=null;graphicsFault=false;nextGroup=0;}
+  if(resume)heatRow=null;
+  hub.hidden=true;run.hidden=false;keepAwake();
   try{
     if(thermal){
       const c=latestRecommendation.combined.requested??latestRecommendation.combined;
       await perform({...c,id:'heat',kind:'heat',label:'10분 발열 시험'});
     }else{
-      const first=await perform({id:'base-first',kind:'base',label:'기본 (처음)'},391);
-      if(first.fps>=27&&first.fps<=34)lowPowerHint=true;
-      if(!stopRequested&&['complete','cut'].includes(first.status)){
-        if(first.status!=='cut'){
-          await sweep('tri',TRI_TARGETS,230);await sweep('draw',DRAW_TARGETS,138);
-          await sweep('resolution',DPR_TARGETS.filter(n=>n<=devicePixelRatio),69);
-          if(!stopRequested)await combined();
-        }
-        if(!stopRequested)await perform({id:'base-last',kind:'base',label:'기본 (끝)'});
+      // Persist the next *kind* before entering a kind. A crash/reload or
+      // explicit stop can never automatically re-enter that interrupted kind.
+      for(let i=from;i<GROUPS.length&&!stopRequested;i++){
+        const kind=GROUPS[i];
+        nextGroup=i+1;persist();
+        if(kind==='base-first'){
+          const first=await perform({id:kind,kind:'base',label:'기본 (처음)'},391);
+          if(first.fps>=27&&first.fps<=34)lowPowerHint=true;
+          if(first.status==='cut'){i=GROUPS.length-2;nextGroup=i+1;persist();}
+        }else if(kind==='tri')await sweep(kind,TRI_TARGETS,230);
+        else if(kind==='draw')await sweep(kind,DRAW_TARGETS,138);
+        else if(kind==='resolution')await sweep(kind,DPR_TARGETS.filter(n=>n<=devicePixelRatio),69);
+        else if(kind==='combined')await combined();
+        else await perform({id:kind,kind:'base',label:'기본 (끝)'});
       }
     }
   }finally{closeFrame({status:'stopped'});running=false;releaseWake();if(!leaving){persist();display(thermal);}}
@@ -182,16 +205,19 @@ function summaryText(){
   for(const x of rows)lines.push(x.label+' '+statusText(x)+' | '+compact(x.tris)+' / '+num(x.calls)+' / '+fmt(x.fps)+'·'+fmt(x.low1)+' / '+fmt(x.over20)+'·'+fmt(x.over34)+'% / '+fmt(x.computeMs)+'·'+fmt(x.computeTop1Ms));
   const mix=(r.combined?.mixture??rows.findLast(x=>x.mixture)?.mixture);if(mix)lines.push('부하 형상: 고유 '+mix.unique+' / 반복 '+mix.repeated+' (마지막 제출 프레임), '+Object.keys(mix.mix??{}).length+'종');
   if(heatRow)lines.push('발열 '+(heatPassed(heatRow)?'통과':'미통과')+' · '+(heatRow.minutes??[]).map(x=>x.minute+'분 '+fmt(x.fps)+'/'+fmt(x.low1)).join(', '));
+  const halted=rows.filter(interruption);if(halted.length)lines.push('중단 단계: '+halted.map(x=>x.label+' ('+statusText(x)+')').join(', '));
   if(interrupted)lines.push('페이지 재열림: '+interrupted.label+' (원인 미확정)');
   // When all refinements and retries exist, keep last important summary lines
   // and earliest 21 stage rows; detailed report contains every row.
-  return lines.length<=30?lines.join('\n'):[...lines.slice(0,27),'… 나머지 단계는 원자료 참조',...lines.slice(-2)].join('\n');
+  if(lines.length<=30)return lines.join('\n');
+  const important=lines.filter(x=>/^(중단 단계:|페이지 재열림:|발열 |부하 형상:)/.test(x));
+  return [...lines.filter(x=>!important.includes(x)).slice(0,29-important.length),'… 나머지 단계는 원자료 참조',...important].join('\n');
 }
 async function copy(data,button){
   try{await navigator.clipboard.writeText(data);button.textContent='복사 완료';}
   catch{const t=$('copy-fallback');t.hidden=false;t.value=data;t.focus();t.select();try{if(document.execCommand('copy')){button.textContent='복사 완료';t.hidden=true;}}catch{}}
 }
-$('start').addEventListener('click',()=>begin());$('again').addEventListener('click',()=>begin());$('heat').addEventListener('click',()=>begin(true));$('heat-result').addEventListener('click',()=>begin(true));
+$('start').addEventListener('click',()=>begin());$('again').addEventListener('click',()=>begin());$('heat').addEventListener('click',()=>begin(true));$('heat-result').addEventListener('click',()=>begin(true));$('resume').addEventListener('click',()=>begin(false,true));
 $('stop').addEventListener('click',()=>{stopRequested=true;closeFrame({status:'stopped',reason:'사용자 중지'});});
 $('copy').addEventListener('click',()=>copy(summaryText(),$('copy')));
 $('raw').addEventListener('click',()=>copy(JSON.stringify({appVersion:VERSION,plan:PLAN,device:{ua:navigator.userAgent,platform:navigator.platform,touch:navigator.maxTouchPoints,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight]},mode,invalidations,rows,heat:heatRow,recommendation:latestRecommendation,rawFrameNote:'프레임별 간격/계산 원자료는 현재 실행에서만 보존; 재열림 후는 단계별 통계만 보존'},null,2),$('raw')));

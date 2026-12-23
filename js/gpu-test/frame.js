@@ -16,7 +16,7 @@ const target={kind,tris:Math.min(8000000,Math.max(0,+q.get('tris')||0)),calls:Ma
 if(!ag07CourseFor(course)||!['base','tri','draw','resolution','combined','heat'].includes(kind)||!Number.isInteger(startTick))throw Error('잘못된 그래픽 시험 주소');
 const post=(type,data={})=>{if(parent!==window)parent.postMessage({gpuTest:true,type,id,...data},location.origin);};
 let ctx,load,world,base=null,totals,ready=false,mode='prepare',warmAt=null,measureAt=null,lastAt=null,startWitness=null;
-let samples=[],full=[],all=[],times=[],compute=[],frameCompute=0,minutes=[],minuteSamples=[],minuteCompute=[],minuteFull=[],minuteAll=[],minuteStart=0,scanResolve=null,scanBusy=false,scanShot=false,stopped=false;
+let samples=[],full=[],all=[],times=[],compute=[],frameCompute=0,minutes=[],minuteSamples=[],minuteCompute=[],minuteFull=[],minuteAll=[],minuteStart=0,scanResolve=null,scanReject=null,scanTimer=null,scanBusy=false,scanShot=false,stopped=false;
 let originalRender=null,virtual=0,loadConfigured=false,uploadPrepared=false,firstDraw=null,verifiedArt=false,baseRefreshes=0;
 function choose(){
   const d=ctx.drive,s=d.selection?.snapshot();
@@ -47,9 +47,15 @@ function metadata(){
   return {course,model:s.artDetail?.vehicles?.model,mounted:s.artDetail?.vehicles?.mounted,art:s.art,scenery:s.artDetail?.landscape?.courseScenery??'harbor',
     resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],actualDpr:Math.min(gl.drawingBufferWidth/innerWidth,gl.drawingBufferHeight/innerHeight),rearResolution:[MIRROR.width,MIRROR.height],cockpitTriangles:s.artDetail?.cockpit?.triangles??null,dpr:s.dpr,gpu,software:/swiftshader|llvmpipe|software raster|softpipe/i.test(gpu),rear:s.rearMirror?.ready===true,mirrorFps:s.rearMirror?.fps??null,view:s.view};
 }
+function waitScan(){
+  return new Promise((resolve,reject)=>{
+    scanResolve=resolve;scanReject=reject;scanTimer=setTimeout(()=>{scanResolve=scanReject=null;scanTimer=null;reject(Error('후방 미러 갱신 대기 시간 초과 (화면 높이/후방 미러 확인)'));},60000);
+  });
+}
 function dispose(){
   if(stopped)return;
   stopped=true;
+  if(scanTimer!==null)clearTimeout(scanTimer);scanTimer=null;scanReject?.(Error('시험 종료'));scanResolve=scanReject=null;
   if(ctx){ctx.stop();const r=ctx.scene.renderer;
     if(originalRender)r.render=originalRender;
     load?.dispose();ctx.scene.disposeDriverAppearance?.();ctx.scene.disposeCourseArt?.();
@@ -119,7 +125,7 @@ const benchmark={
     const extra=load?.counts(scan)??{calls:0,tris:0,rocks:0};
     if(totals.rear){baseRefreshes++;base={calls:totals.calls-extra.calls,tris:totals.tris-extra.tris};}
     if(scan){
-      if(scanResolve&&totals.rear&&!scanBusy){const resolve=scanResolve;scanResolve=null;const shot=scanShot?ctx.canvas.toDataURL('image/jpeg',.85):null;scanShot=false;resolve({...metadata(),...witness(),...totals,base,extra,shot});}
+      if(scanResolve&&totals.rear&&!scanBusy){const resolve=scanResolve;clearTimeout(scanTimer);scanTimer=null;scanResolve=scanReject=null;const shot=scanShot?ctx.canvas.toDataURL('image/jpeg',.85):null;scanShot=false;resolve({...metadata(),...witness(),...totals,base,extra,shot});}
       return;
     }
     firstDraw??=now;
@@ -181,7 +187,7 @@ window.__gpuBenchFrame={
       await advanceUntil(()=>ctx.drive.session.started&&ctx.drive.session.lap===0&&ctx.drive.session.s>=mark);
       ctx.scene.setView(view);ctx.scene.resetRearMirror();
     }finally{scanBusy=false;}
-    return new Promise(resolve=>scanResolve=resolve);
+    return waitScan();
   },
   async sampleLoad(kind,tri,calls,capture=false){
     if(!scan||!ready)throw Error('scan unavailable');
@@ -190,8 +196,8 @@ window.__gpuBenchFrame={
     Object.assign(target,{kind,tris:tri,calls});ctx.scene.resetRearMirror();
     // First frame may be a baseline; then repeat full mirror frame with load
     // after feedback. Used only by PC calibration, not the device timing.
-    for(let i=0;i<3;i++){await new Promise(resolve=>scanResolve=resolve);ctx.scene.resetRearMirror();}scanShot=capture;
-    return new Promise(resolve=>scanResolve=resolve);
+    for(let i=0;i<3;i++){await waitScan();ctx.scene.resetRearMirror();}scanShot=capture;
+    return waitScan();
   },
   dispose
 };
