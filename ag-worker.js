@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "c5a3355c5600794f";
-const BYTES = 56238171;
+const REVISION = "178f50d0c5533c2a";
+const BYTES = 56238682;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -166,7 +166,7 @@ const FILES = [
 ["assets/academy/ui/restart.svg","sha256-0dX2p4O5pf2IkI8QQFujA/+qnkf1mmimdO12UdGLURE="],
 ["assets/academy/ui/view.svg","sha256-f/ToSf+mrh9Z6/iaDAVLfJw9qCKBIaV69gQHl+qYza0="],
 ["career.html","sha256-ugFBQVy/X70ZIyOrv78y++Z5kfZ+y8HIqKF1IaXQYk4="],
-["css/academy-coach.css","sha256-X5FGVKExicVfW5e9sf4yU9cgPA9NfhjNCXmM4WTZnZw="],
+["css/academy-coach.css","sha256-BrB59ebcpbc2332WgtI5477WqDHjp8EtfvEKuUlqnsQ="],
 ["css/academy-hub.css","sha256-5zngOd3UindEHZoWZtnqPidWxAq4QgnkhSkUWC1eCys="],
 ["css/academy.css","sha256-hKMnsxpROa5hljQFnOLyQ6cfS0MQRxlwqd91EuTPMV0="],
 ["css/ag06-augments.css","sha256-xT1wQRhMe/utjI0KVB/DaJ0QFFrx1IezZDJlOobIHLk="],

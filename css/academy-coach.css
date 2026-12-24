@@ -132,3 +132,5 @@
 
 /* 낮은 화면에서 '수업 도구'는 단계 표시와 같은 줄이다. 누르는 자리만 아래로 넓힌다 */
 @media(max-height:480px),(max-width:880px){#view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])) .ac-tools:not([open]) summary{align-items:flex-start;padding-top:6px}}
+/* 아주 낮은 화면: 위쪽 버튼이 44px가 된 만큼 여백을 줄여 안내 창 자리를 지킨다 */
+@media(max-height:340px){#view3d[data-academy-lesson]{--ac-edge-y:max(2px,env(safe-area-inset-top))}#view3d[data-academy-lesson] .ac-coach{top:max(14%,calc(var(--ac-edge-y) + var(--ac-tools-h) + 2px))}#view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])){max-height:calc(100vh - var(--ac-edge-y) - var(--ac-tools-h) - 10px - max(4.9vh,env(safe-area-inset-bottom)) - max(77px,25.5vh))}}
