@@ -84,10 +84,14 @@ try{
   if(captures)await Promise.all(pages.map((p,i)=>p.screenshot({path:join(captures,'drive-'+i+'.png'),timeout:60000})));
   console.log('통과: 1대1 주행 키보드+터치, 탭 5/5, 빠른 입력 전송 초당 '+rate.toFixed(1)+'번');
   step('재접속 시작');
-  // 3. 잠깐 끊김 → 자동 재접속
-  await pad.locator('#o1-disconnect').click();await pad.locator('#o1-reconnect').tap();
+  // 3. 진단 창에서 직접 해제 → 버튼으로 재접속, 그다음 인터넷 끊김 → 자동 재접속
+  await pad.locator('#o1-quality').tap();await pad.locator('#o1-disconnect').tap();await pad.locator('#o1-reconnect').tap();
   await until(async()=>{const x=await shot(pad);return x.connected&&x.carId===s[1].carId&&x.authority;},'같은 차로 재접속');
-  console.log('통과: 같은 차로 재접속');
+  console.log('통과: 직접 해제 뒤 같은 차로 재접속');
+  await pad.context().setOffline(true);await until(async()=>!(await shot(pad)).connected,'인터넷 끊김');await sleep(500);await pad.context().setOffline(false);
+  await until(async()=>{const x=await shot(pad);return x.connected&&x.carId===s[1].carId&&x.authority;},'같은 차로 자동 재접속');
+  errors.length=0; // 끊긴 동안의 연결 실패 줄은 의도한 것이다
+  console.log('통과: 인터넷이 돌아온 뒤 자동 재접속');
   step('재시작 시작');
   // 4. 서버 재시작
   assert.deepEqual(errors,[]);await mf.dispose();mf=null;

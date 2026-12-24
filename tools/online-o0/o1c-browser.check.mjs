@@ -103,7 +103,7 @@ try{
   await Promise.all([a.keyboard.up('ArrowUp'),b.keyboard.up('ArrowDown')]);
   // One actual browser transport teardown and normal resume control. No mutation of reconnect
   // token or car state. The authoritative test clock is deliberately parked at the captured tick.
-  await b.locator('#o1-disconnect').click();await poll(()=>!room.seats[1].send,'guest detached');
+  await b.locator('#o1-quality').click();await b.locator('#o1-disconnect').click();await poll(()=>!room.seats[1].send,'guest detached');
   const awayAt=performance.now();await b.locator('#o1-reconnect').click();
   await poll(async()=>{const s=await shot(b);return wires[1].welcomes===2&&s.connected&&s.authority?.tick===published.tick&&s.frame?.self?.id===lead.id;},'same seat resumed');
   const recovered=await shot(b);for(const c of published.cars){const r=recovered.authority.cars.find(x=>x.id===c.id);

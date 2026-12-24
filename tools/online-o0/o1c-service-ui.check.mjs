@@ -44,7 +44,7 @@ try{
   const wsPeer=room.seats[0];assert.equal(wsPeer,seat);
   // Simulate actual tab-side transport cutoff while frozen on the same pick.
   await page.context().setOffline(true);await wait(()=>!wsPeer.send);
-  await page.context().setOffline(false);await page.locator('#o1-reconnect').click();
+  await page.context().setOffline(false); // 버튼 없이 자동으로 돌아온다
   await page.waitForFunction(()=>window.__agpO1.snapshot().connected&&document.getElementById('o1-condition').dataset.worst==='20'&&document.getElementById('o1-service-button').disabled);
   assert.equal(room.seats[0],seat);
   assert.equal(await page.locator('#o1-rolls').innerText(),'리롤 '+(budget-1)+'회');

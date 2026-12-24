@@ -225,7 +225,7 @@ try{
  note('trusted distinct keyboard/multitouch, prediction before server echo, authoritative two-car frame and brakes verified');
  // Simulate a real WebSocket drop via browser networking (not manual mutation of seats).
  guestProxy.drop();await until(async()=>!(await state(b)).connected,'guest notices disconnection',13000);
- await b.locator('#o1-reconnect').tap();
+ // 버튼을 누르지 않아도 유예 안에서 같은 차로 돌아와야 한다.
  await until(()=>guest.wire.welcomes.length>=2,'same-seat reconnect',12000);
  const revived=guest.wire.welcomes.at(-1);assert.deepEqual(revived,wb);
  await until(async()=>{const x=await state(b);return x.connected&&x.owned?.length===1&&x.frame?.self?.id===wb.carId},'guest selection/scene restored');
