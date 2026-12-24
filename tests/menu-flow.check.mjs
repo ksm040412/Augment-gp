@@ -52,7 +52,9 @@ async function fromHome(name, target) {
   await page.locator('#intro').waitFor({ state: 'hidden' }).catch(() => {});
   await press(page.locator(`[data-hub-menu=${name}]`));
   // 넓은 화면에서는 첫 누름이 미리보기일 수 있다. 그때는 들어가기 버튼을 누른다
-  await page.waitForURL(target, { timeout: 2500 }).catch(async () => { await press(page.locator('#hub-enter')); await page.waitForURL(target); });
+  // 이동이 시작됐는지로 가른다. 다 불러오는 시간까지 2.5초에 넣으면 느린 이동을 '미리보기'로 잘못 본다
+  await page.waitForURL(target, { timeout: 2500, waitUntil: 'commit' }).catch(async () => { await press(page.locator('#hub-enter')); });
+  await page.waitForURL(target);
 }
 async function startSingle(free = false) {
   await fromHome('quick', /ag07\.html/); await page.waitForFunction(() => { const g = document.querySelector('#ag07-go'); return g && !g.hidden; });
