@@ -139,7 +139,7 @@ function home(){
   const caption=el('figcaption','garage-caption');caption.append(el('b','','AUGMENT GP'),el('i','','/'),el('span','','FORMULA GARAGE'));
   garage.append(img,caption);
   const primary=group('paddock-grid',intro,garage), mobileAtlas=group('compact-atlas');
-  const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','메인 메뉴');
+  const deck=group('action-deck',cta,cont,single,settingsBtn);deck.setAttribute('role','group');deck.setAttribute('aria-label','시즌 메뉴');
   const tools=actions(link('드라이빙 아카데미','./academy.html'),link('차고','./garage.html'),button('저장 코드',()=>{refresh();go('codes');}));
   if(snapshot.recovery)tools.append(button('저장본 선택 및 복구',manageCopies));tools.classList.add('save-actions');
   if(archive.length)tools.append(button('완료 시즌 기록 ('+archive.length+')',()=>go('archive')));
@@ -163,7 +163,7 @@ function newSeason(){
     panel('AI 난이도',radioSelect('시즌 난이도',Object.entries(DIFFICULTY_NAMES),difficulty,v=>{difficulty=v;}),txt('시즌 중 난이도는 바꿀 수 없습니다. 증강과 파손은 경기마다 초기화됩니다.','note')),
     actions(button('시즌 생성',()=>{const x=new Uint32Array(1);crypto.getRandomValues(x);
       pending=createChampionship({seed:x[0],difficulty,id:'s-'+(crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-'))});
-      if(snapshot.state||(!snapshot.ok&&snapshot.code==='corrupt'))go('confirm');else commitNew(false);},true),button('메인 메뉴',rootHome)));
+      if(snapshot.state||(!snapshot.ok&&snapshot.code==='corrupt'))go('confirm');else commitNew(false);},true),button('시즌 메뉴',rootHome)));
 }
 async function commitNew(overwrite,imported=false){
   if(!pending||busy)return;busy=true;
@@ -193,7 +193,7 @@ function season(){
   if(!r){final(s);return;}
   const c=course(r.trackId);
   main.append(top('CHAMPIONSHIP　 /　 ROUND '+pad(r.round)+' OF 10',c.ko,c.en+' · '+c.tag,courseMap(c.id)),
-    actions(button(r.round+'전 경기 소개',()=>go('intro'),true),button('메인 메뉴',rootHome)),
+    actions(button(r.round+'전 경기 소개',()=>go('intro'),true),button('시즌 메뉴',rootHome)),
     tabs([['calendar','전체 일정'],['standings','챔피언십 순위']],tab,k=>go('season',{tab:k})),
     panel(tab==='standings'?'챔피언십 순위':'시즌 일정',tab==='standings'?standings(s):calendar(s)),txt('AI '+DIFFICULTY_NAMES[s.difficulty]+' · '+s.results.length+'/10전 완료'));
 }
@@ -230,7 +230,7 @@ async function launch(s,resume=false){
 }
 function cardNames(e){const ids=Array.isArray(e.augments)?e.augments:[];return ids.length?ids.map(id=>catalog[id]?.name??id).join(' · '):'기록 없음';}
 function roundResult(s){
-  const record=s.results[round-1];if(!record){main.append(heading('RESULTS','해당 경기 결과가 없습니다.','아직 확정되지 않았거나 다른 시즌의 결과입니다.'),actions(button('메인 메뉴',rootHome,true)));return;}
+  const record=s.results[round-1];if(!record){main.append(heading('RESULTS','해당 경기 결과가 없습니다.','아직 확정되지 않았거나 다른 시즌의 결과입니다.'),actions(button('시즌 메뉴',rootHome,true)));return;}
   const entries=record.result.entries,me=entries.find(e=>e.carId==='car-0'),sub={...s,results:s.results.slice(0,round)},scored=championshipStandings(sub),
     before=championshipStandings({...s,results:s.results.slice(0,round-1)});
   const rows=entries.map(e=>{const a=scored.find(v=>v.carId===e.carId),b=before.find(v=>v.carId===e.carId);const change=b.rank-a.rank;
@@ -248,7 +248,7 @@ function roundResult(s){
   else if(round===10)navigation.append(button('시즌 최종 결산',()=>go('final'),true));
   else if(round===s.results.length)navigation.append(button('다음 경기 소개',()=>go('intro'),true));
   else navigation.append(button((round+1)+'전 결과',()=>go('result',{round:round+1}),true));
-  if(!archiveView||s.results.length===10)navigation.append(button('일정 및 순위',()=>go(s.results.length===10?'final':'season',{tab:'calendar'})));navigation.append(button('저장 후 메인 메뉴',rootHome));main.append(navigation,txt('이미 저장된 공식 기록입니다. 다시 열어도 승점이 중복되지 않습니다.'));
+  if(!archiveView||s.results.length===10)navigation.append(button('일정 및 순위',()=>go(s.results.length===10?'final':'season',{tab:'calendar'})));navigation.append(button('시즌 메뉴',rootHome));main.append(navigation,txt('이미 저장된 공식 기록입니다. 다시 열어도 승점이 중복되지 않습니다.'));
 }
 function final(s){
   if(s.results.length!==10){go('season');return;}const standingsRows=championshipStandings(s),winner=standingsRows[0],me=standingsRows.find(v=>v.carId==='car-0');
@@ -262,7 +262,7 @@ function final(s){
         table('전 차량 · 공식 순위와 획득 증강',['순위','차량 / 팀','득점','증강 조합'],rec.result.entries.map(e=>({player:e.carId==='car-0',cells:['P'+e.rank,team(e.carId),String(e.points),cardNames(e)]}))),button('경기 상세',()=>go('result',{round:rec.round,tab:'results'})));byRound.append(d);
     }main.append(panel('경기별 순위 · 포인트 · 조합',byRound));
   }else main.append(panel('최종 순위표',standings(s)));
-  main.append(actions(button('새 시즌',()=>{archiveView=null;go('new');},true),button('메인 메뉴',rootHome)));
+  main.append(actions(button('새 시즌',()=>{archiveView=null;go('new');},true),button('시즌 메뉴',rootHome)));
 }
 function settings(){
   const opts=resolveAG07Preferences(new URLSearchParams(),readAG07Preferences());
@@ -273,13 +273,13 @@ function settings(){
     sel('경기 사운드','ag07Sound',[['true','켜기'],['false','끄기']],String(opts.ag07Sound)),
     sel('음량','ag07Volume',[['quiet','작게'],['normal','보통'],['loud','크게']],opts.ag07Volume)),
     panel('업데이트',txt('현재 버전 v'+VERSION,'muted'),actions(button('패치노트 보기',openPatchNotes))),
-    actions(button('메인 메뉴',rootHome)));
+    actions(link('메인 메뉴','./app.html'),button('시즌 메뉴',rootHome)));
 }
 function archiveList(){
   const list=el('ol','schedule');(snapshot.archive??[]).slice().reverse().forEach(s=>{
     const record=snapshot.records.find(r=>r.state===s);
     const w=championshipStandings(s)[0];const row=el('li');row.append(el('strong','',DIFFICULTY_NAMES[s.difficulty]+' · 챔피언 '+team(w.carId)),el('small','','시드 '+s.seed),button('결산 보기',()=>go('final',{archive:record,tab:'points'})));const codes=el('details');codes.append(el('summary','','저장 코드'),exportPanel(s,'완료 기록 내보내기','완료 시즌 저장 코드'));row.append(codes);list.append(row);
-  });main.append(heading('ARCHIVE','완료 시즌 기록'),panel('시즌별 결산',list),actions(button('메인 메뉴',rootHome)));
+  });main.append(heading('ARCHIVE','완료 시즌 기록'),panel('시즌별 결산',list),actions(button('시즌 메뉴',rootHome)));
 }
 function exportPanel(state,title,aria){
   const value=exportChampionshipCode(state),out=el('textarea');out.readOnly=true;out.value=value;out.rows=2;out.setAttribute('aria-label',aria);
@@ -314,7 +314,7 @@ function copyManager(){
     const details=el('details');details.append(el('summary','','이 기록의 저장 코드'),exportPanel(s,'기록 내보내기',src+' 저장 코드'));
     row.append(group,details);main.append(row);
   }
-  main.append(actions(button('저장 권한 다시 확인',manageCopies),button('메인 메뉴',rootHome)));
+  main.append(actions(button('저장 권한 다시 확인',manageCopies),button('시즌 메뉴',rootHome)));
 }
 const eqCopy=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function codes(){
@@ -322,7 +322,7 @@ function codes(){
   if(snapshot.recovery)main.append(actions(button('다른 저장본 선택·내보내기',manageCopies)));
   if(snapshot.state)main.append(exportPanel(snapshot.state,'현재 시즌 내보내기','내 시즌 저장 코드'));
   const incoming=el('textarea');incoming.rows=2;incoming.autocapitalize='off';incoming.spellcheck=false;incoming.setAttribute('aria-label','가져올 시즌 코드');
-  main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim());go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('메인 메뉴',rootHome)));
+  main.append(panel('다른 시즌 가져오기',incoming,button('기록 확인',()=>{try{pending=importChampionshipCode(incoming.value.trim());go('import');}catch{notify('유효한 시즌 코드가 아닙니다. 현재 저장은 바뀌지 않았습니다.');}})),actions(button('시즌 메뉴',rootHome)));
 }
 function render(focus){
   arrangeHome=null;main.replaceChildren();notify('');const s=current();

@@ -121,6 +121,25 @@ function viewOf(state, carId, records) {
     specialCandidates:Object.freeze(eligible('special').map(m=>m.id)),ultimateCandidate:eligible('ultimate')[0]?.id??null});
 }
 
+// 시너지 규칙 2(제안): 계열은 2장이면 1단계, 3장이면 완성(2단계). 한 차에 하나만 고른다.
+// 장수가 많은 계열이 먼저, 같으면 그 장수에 먼저 도달한 계열, 같은 카드로 동시에 도달하면 문서 순서.
+// usable: 이 경기에서 실제 효과가 있는 계열만 후보로 둔다(제동·타이어처럼 효과가 없는 계열이 자리를 막지 않게).
+export function familyTierView(records,usable=()=>true) {
+  let best=null;
+  for (const def of SYNERGY_RECIPES) {
+    if (def.type!=='family'||def.blockedBy||!usable(def.id)) continue;
+    const held=records.filter(r=>def.members.includes(r.cardId)),count=held.length;
+    if (count<2) continue;
+    const reached=records.indexOf(held[count-1]);
+    if (best&&(best.count>count||best.count===count&&best.reached<=reached)) continue;
+    best={def,held,count,reached};
+  }
+  if (!best) return null;
+  const stage=best.count>=3?2:1,used=best.held.slice(0,stage+1);
+  return Object.freeze({id:best.def.id,type:'family',label:best.def.label,stage,completedLap:used.at(-1).lap,
+    ingredients:Object.freeze(used.map(r=>r.cardId)),blockedBy:null});
+}
+
 export function synergyView(state,carId) {
   return Object.hasOwn(state.cars,carId) ? viewOf(state,carId,state.cars[carId]) : null;
 }

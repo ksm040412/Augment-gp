@@ -136,7 +136,7 @@ for (const [w, h, dpr] of SIZES) {
   // 2D 복귀 (터치)
   await page.tap('#view3d-bar a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-  check(`${tag}: 터치로 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE
+  check(`${tag}: 터치로 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1'
     && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
   check(`${tag}: 콘솔 오류·외부 요청·요청 실패 0건`, log.errors.length === 0 && log.outside.length === 0 && log.failed.length === 0,
     [...log.errors, ...log.outside, ...log.failed].join(', '));
@@ -184,7 +184,7 @@ for (const [w, h, dpr] of [[320, 568, 2], [568, 320, 2], [667, 280, 2]]) {
       inside(bx, w, h) && inside(back, w, h) && inside(retry, w, h) && back.h >= MIN_TOUCH && retry.h >= MIN_TOUCH, `창 ${fmtR(bx)} 복귀 ${fmtR(back)}`);
     await page.tap(`${box} a`);
     await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-    check(`${w}×${h} ${name}: 터치로 2D 복귀(?view=3d 제거)`, (await page.evaluate(() => location.pathname + location.search)) === BASE
+    check(`${w}×${h} ${name}: 터치로 2D 복귀(?view=3d 제거)`, (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1'
       && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
     await ctx.close();
   }

@@ -117,8 +117,8 @@ export async function loadAG07CourseArt(id){
   if(source&&id==='ridge-park'){
     try{
       const ridge=await import('./ag07-ridge-park.js');
-      const models=await ridge.loadRidgeModels(); // null: the previous scenery stays
-      if(models)mountDetails=context=>ridge.installRidgePark({...context,models});
+      const models=await ridge.loadRidgeModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:ridge.RIDGE_LOOK};mountDetails=context=>ridge.installRidgePark({...context,models});}
     }
     catch(error){console.warn('AG07 mountain details unavailable; keeping the original hills.',error);}
   }

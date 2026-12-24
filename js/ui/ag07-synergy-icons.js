@@ -40,9 +40,9 @@ export function syncComboStrip(dock,view){
       chip.dataset.synergyId=entry.id;chip.dataset.kind=SYNERGY_BADGES[entry.id].type;chip.append(img);
       memo.items.set(entry.id,chip);memo.row.append(chip);
     }
-    const active=entry.active===true?'on':'off';
-    if(chip.dataset.active!==active){
-      chip.dataset.active=active;chip.title=entry.label+' · '+(active==='on'?'효과 적용 중':'효과 미발동');
+    const active=entry.active===true?'on':'off',stage=entry.stage===1?'1':'2';
+    if(chip.dataset.active!==active||chip.dataset.stage!==stage){
+      chip.dataset.active=active;chip.dataset.stage=stage;chip.title=entry.label+(stage==='1'?' 1단계':'')+' · '+(active==='on'?'효과 적용 중':'효과 미발동');
       chip.setAttribute('aria-label',chip.title);
     }
   }

@@ -38,15 +38,16 @@ test('[앱] 하위 경로·외부 주소·저장 키 규칙', () => {
   for (const p of own) {
     const s = read(p);
     assert.doesNotMatch(s, /https?:\/\/|(?:src|href)\s*=\s*["']\/|localStorage\.|\.clear\(|removeItem|indexedDB/, p);
-    for (const m of s.matchAll(/sessionStorage\.(?:getItem|setItem)\(([^,)]+)/g)) assert.match(m[1], /^'augment-gp\.app\.(home|intro|launch)'$|^APP_HOME_KEY$/, p);
+    for (const m of s.matchAll(/sessionStorage\.(?:getItem|setItem)\(([^,)]+)/g)) assert.match(m[1], /^'augment-gp\.app\.(home|intro|launch)'$/, p);
   }
-  assert.match(read('js/ui/app-return.js'), /APP_HOME_KEY = 'augment-gp\.app\.home'/);
   assert.match(read('js/ui/app-home.js'), /register\('\.\/ag-worker\.js', \{ scope: '\.\/', updateViaCache: 'none' \}\)/);
   // 서비스 워커 등록은 앱 홈의 저장 단추에서만. 기존 화면은 등록하지 않는다
   for (const p of app.paths) if (/\.(js|html)$/.test(p) && p !== 'js/ui/app-home.js') assert.doesNotMatch(read(p), /serviceWorker/, p);
-  // 공식 웹의 기존 복귀 주소는 그대로
-  for (const p of ['season.html', 'academy.html', 'garage.html', 'career.html']) assert.match(read(p), /href="\.\/season\.html"/, p);
-  assert.match(read('season.html'), /href="\.\/app\.html"/);
+  // 메인 메뉴는 어느 화면에서든 앱 홈 하나. 옵션 없는 첫 주소도 앱 홈으로 보내고, 그때 2D 게임은 불러오지 않는다
+  for (const p of ['season.html', 'academy.html', 'garage.html', 'career.html', 'ag07.html']) assert.match(read(p), /href="\.\/app\.html"[^>]*>(?:(?!<\/a>)[\s\S])*메인 메뉴/, p);
+  for (const p of ['academy.html', 'garage.html', 'career.html']) assert.doesNotMatch(read(p), /season\.html/, p);
+  assert.match(read('index.html'), /if\(!location\.search\)location\.replace\('\.\/app\.html'\)/);
+  assert.match(read('js/boot.js'), /if \(!location\.search\) \{/);
 });
 
 // ── 서비스 워커 모의 실행 (공간 부족처럼 실제 브라우저에서 만들기 어려운 실패) ──

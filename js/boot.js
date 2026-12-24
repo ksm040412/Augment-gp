@@ -1,5 +1,6 @@
 // 첫 진입 파일. 주소에 따라 어느 화면을 불러올지만 정한다.
-// - 기본 / ?solo=1 / ?check=input → 기존 2D 화면(main.js). 3D 파일은 내려받지 않는다.
+// - 옵션 없음 → 앱 홈(app.html). index.html 첫 스크립트가 이미 옮기는 중이라 여기서는 아무것도 불러오지 않는다.
+// - ?race=1 / ?solo=1 / ?check=input 등 → 기존 2D 화면(main.js). 3D 파일은 내려받지 않는다.
 // - ?view=3d → 3D-0 호환성 시험 화면 (PRD 14쪽). 기존 경기 계산과 연결하지 않는다.
 const params = new URLSearchParams(location.search);
 const VIEW = params.get('view');
@@ -11,11 +12,10 @@ const CHAMPIONSHIP = params.has('season') || params.has('seasonRound');
 // 3D 모듈 자체가 로드되지 않아도 같은 주소를 쓸 수 있도록 이곳에서 정한다.
 function backTo2dHref() {
   if (CHAMPIONSHIP) return './season.html';
-  if (params.get('race') !== '1' || params.get('scene') === 'straight') return './';
-  const query = new URLSearchParams();
+  if (params.get('race') !== '1' || params.get('scene') === 'straight') return './?race=1';
+  const query = new URLSearchParams({ race: '1' });
   for (const key of ['seasonSeed', 'round', 'diff']) if (params.has(key)) query.set(key, params.get(key));
-  const search = query.toString();
-  return search ? `./?${search}` : './';
+  return `./?${query}`;
 }
 
 // 모듈 파일을 못 받았을 때 빈 화면으로 두지 않는다.
@@ -33,7 +33,8 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   if (to2d || toSeason) {
     const back = document.createElement('a');
     back.className = 'btn';
-    const menu=raceLoading?.backHref?.();
+    // 2D 로 돌아갈 때는 로딩 화면의 기본 주소 대신 시즌·경기·난이도를 그대로 가진 주소를 쓴다
+    const course=raceLoading?.backHref?.(),menu=course?.startsWith('./?')?null:course;
     back.href = menu??backTo2dHref();
     back.textContent = toSeason ? '시즌 메뉴로' : menu?.includes('academy.html') ? '← 교육 목록으로' : menu?.includes('ag07.html') ? '← 서킷 선택으로' : '← 2D 화면으로';
     row.append(back);
@@ -48,7 +49,9 @@ function showLoadError(what, err, { to2d = false, toSeason = false } = {}) {
   if(!raceLoading?.fail(String(err?.message??err),box))document.body.append(box);
 }
 
-if (CHAMPIONSHIP && (VIEW !== '3d' || params.get('race') !== '1')) {
+if (!location.search) {
+  // 앱 홈으로 옮기는 중
+} else if (CHAMPIONSHIP && (VIEW !== '3d' || params.get('race') !== '1')) {
   showLoadError('시즌 경기', new Error('시즌 메뉴에서 지원되는 3D 경기로 다시 들어가세요.'), { toSeason: true });
 } else if (VIEW === '3d') {
   import('./ui/view3d.js?v=0.2.73-free1-loading')

@@ -26,7 +26,7 @@ async function layout(w, h, mobile) {
   page.on('request', (r) => { if (!r.url().startsWith(origin + BASE)) log.outside.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('pageerror', (e) => log.errors.push(e.message));
-  await page.goto(`${origin}${BASE}`);
+  await page.goto(`${origin}${BASE}?race=1`);
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().race?.lightsShown?.box, null, { timeout: 8000 });
   await wait(300);
   const d = await page.evaluate(() => {

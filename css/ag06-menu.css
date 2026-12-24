@@ -240,6 +240,8 @@
   .ag06-menu .ag06-menu-back,#view3d .ag06-menu button.ag06-menu-back{min-height:44px}
   .ag06-menu-warn{padding:.73rem;margin-bottom:.54rem}
 }
+/* 가로 휴대폰: 다섯 항목을 두 줄로 두어 차량 상태가 밀려 내려가지 않게 한다 */
+@media(max-height:420px) and (min-width:600px){.ag06-menu-home-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){
   .ag06-menu-segment-row{grid-column:span 2}
 }

@@ -26,6 +26,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const BASE=process.env.AGP_COMPARE_BASE||'2fb9cbdf9adfeb5c9ffb183204eb48df8a57bc60';
 const ids=['aero-field','ridge-park','copper-works','salt-run','crescent-bay','red-quarry','lumen-city','glass-gate','meridian-gp','harbor-ring'];
 const NEW_SCENERY=new Set(['copper-works','ridge-park','crescent-bay','meridian-gp','lumen-city','aero-field','red-quarry','salt-run','glass-gate']);
+const LIMIT=id=>id==='ridge-park'?[280,750000]:[300,800000];   // 리지 파크는 사용자 결정으로 더 엄격하다
 const out=resolve(process.env.AGP_BG_OUT||'/tmp/ag07-background-phase1'),mode=process.env.AGP_BG_MODE||'both';
 const selection=process.argv.slice(2);assert.ok(selection.every(id=>ids.includes(id))&&['both','before','after','compare','fallback','cleanup','before-detail','after-detail','before-approach','after-approach','before-closeup','after-closeup','no-models'].includes(mode));
 const tested=selection.length?selection:ids;
@@ -371,7 +372,7 @@ async function compare(){
    assert.equal(y.clearance.intersections,0,JSON.stringify(y.clearance));assert.deepEqual(x.marks,y.marks);assert.equal(x.passCount,y.passCount);
    const dc=y.calls-x.calls,dt=y.triangles-x.triangles;highestCall=Math.max(highestCall,dc);highestTri=Math.max(highestTri,dt);
    // Courses with new scenery: absolute frame budget set by the user (Copper Works, then the eight of v0.2.81), 8 cars and rear mirror included. Others keep the growth budget.
-   assert.ok(NEW_SCENERY.has(id)?y.calls<=300&&y.triangles<=800000:dc<=25&&dt<=60000,id+' budget '+JSON.stringify({dc,dt,calls:y.calls,triangles:y.triangles}));assert.deepEqual(y.blockers,[],y.name+' visual obstruction');
+   assert.ok(NEW_SCENERY.has(id)?y.calls<=LIMIT(id)[0]&&y.triangles<=LIMIT(id)[1]:dc<=25&&dt<=60000,id+' budget '+JSON.stringify({dc,dt,calls:y.calls,triangles:y.triangles}));assert.deepEqual(y.blockers,[],y.name+' visual obstruction');
    if(id==='harbor-ring'){assert.equal(x.png,y.png,'Harbor pixels: '+x.name);assert.equal(dc,0);assert.equal(dt,0);unchangedHarbor++;}
    else {assert.notEqual(y.png,x.png,'unchanged target screenshot: '+y.name);assert.deepEqual(y.phaseRoots,id==='aero-field'?['ag07-common-trackside','ag07-aero-field-landmarks']:['ag07-common-trackside']);assert.equal(y.sky,true);nonHarbor++;}
    values.push({name:x.name,dc,dt,beforeCalls:x.calls,afterCalls:y.calls,beforeTri:x.triangles,afterTri:y.triangles,

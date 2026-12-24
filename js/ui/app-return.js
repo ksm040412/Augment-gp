@@ -1,14 +1,5 @@
-// 앱 홈(app.html)에서 들어왔거나 설치한 앱으로 열었을 때만 '앱 홈' 복귀를 보여 준다.
-// 공식 웹의 기존 메인 메뉴 동선(season.html 중심)은 그대로 둔다.
+// 메뉴 화면 공통: 이 기기를 처음 쓰는 사람에게는 지난 패치노트를 알리지 않도록 표시한다.
+// '메인 메뉴'는 어디서 들어왔든 앱 홈(app.html) 하나다. 각 화면의 HTML 이 바로 연결하므로 여기서 링크를 바꾸지 않는다.
 import { rememberFirstVisit } from './patch-notes.js';
 
-const APP_HOME_KEY = 'augment-gp.app.home';
-export function openedFromApp(win = globalThis) {
-  try { if (win.navigator?.standalone || win.matchMedia?.('(display-mode: standalone)').matches) return true; } catch { /* 지원하지 않으면 아래로 */ }
-  try { return win.sessionStorage.getItem(APP_HOME_KEY) === '1'; } catch { return false; }
-}
 if (globalThis.document) rememberFirstVisit();
-if (globalThis.document && openedFromApp()) {
-  for (const a of document.querySelectorAll('a[data-app-return]')) a.href = './app.html';
-  for (const el of document.querySelectorAll('[data-app-only]')) el.hidden = false;
-}

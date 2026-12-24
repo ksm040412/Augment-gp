@@ -16,7 +16,7 @@ try{
  });
  const btn=n=>p.getByRole('button',{name:n,exact:true});
  const newSeason=async()=>{await p.getByRole('button',{name:/^새 시즌/}).tap();await btn('시즌 생성').tap();await p.getByRole('heading',{name:'시즌 일정'}).waitFor();return p.evaluate(async()=>(await import('./js/ui/championship-storage.js')).readChampionship().state.id);};
- await p.goto(base+'season.html');console.log('Opened mobile championship menu');const A=await newSeason();await btn('메인 메뉴').tap();
+ await p.goto(base+'season.html');console.log('Opened mobile championship menu');const A=await newSeason();await btn('시즌 메뉴').tap();
  await p.evaluate(()=>window.name='blocked-read');await p.reload();const B=await newSeason();assert.notEqual(A,B);console.log('Created A and separate temporary B');
  await btn('1전 경기 소개').tap();await btn('경기 시작').tap();await p.waitForURL(u=>u.searchParams.get('season')===B);
  const result=await p.evaluate(async()=>{
@@ -29,7 +29,7 @@ try{
    if(!saved.ok||!saved.volatile)throw Error('wrong settlement slot');return m.readChampionship(localStorage).state.results.length;
  });assert.equal(result,0);console.log('B admitted while blocked; permission restored and A kept at zero results');
  await p.goto(base+'season.html?result=1&id='+B);await p.getByRole('heading',{name:'하버 링 결과'}).waitFor();
- await btn('저장 후 메인 메뉴').tap();await btn('저장본 선택 및 복구').tap();
+ await btn('시즌 메뉴').tap();await btn('저장본 선택 및 복구').tap();
  const temp=p.locator('section').filter({has:p.getByRole('heading',{name:/^이 탭 임시 ·/})}),
    dur=p.locator('section').filter({has:p.getByRole('heading',{name:/^기기 영구 ·/})});
  await temp.locator('summary').tap();await dur.locator('summary').tap();
@@ -39,12 +39,12 @@ try{
    assert.equal(state.id,id);assert.equal(state.results.length,n);
  }
  console.log('Exported and decoded A/B independently');await dur.getByRole('button',{name:'이 기록으로 이어하기'}).tap();await btn('1전 경기 소개').waitFor();
- await btn('메인 메뉴').tap();await btn('저장본 선택 및 복구').tap();
+ await btn('시즌 메뉴').tap();await btn('저장본 선택 및 복구').tap();
  await temp.getByRole('button',{name:'기기에 영구 저장'}).tap();await p.getByText('영구 저장했습니다. 다른 기록도 그대로 보관했습니다.').waitFor();
  const fresh=await context.newPage();await fresh.goto(base+'season.html');
  await fresh.getByRole('button',{name:/이어하기/}).tap();await fresh.getByRole('button',{name:'2전 경기 소개'}).waitFor();
  assert.equal(await fresh.evaluate(async()=>(await import('./js/ui/championship-storage.js')).readChampionship().state.id),B);
- await fresh.getByRole('button',{name:'메인 메뉴'}).tap();await fresh.getByRole('button',{name:'저장본 선택 및 복구'}).tap();
+ await fresh.getByRole('button',{name:'시즌 메뉴'}).tap();await fresh.getByRole('button',{name:'저장본 선택 및 복구'}).tap();
  await fresh.locator('section').filter({has:fresh.getByRole('heading',{name:/기기 영구 · .*0\/10/})}).getByRole('button',{name:'이 기록으로 이어하기'}).tap();
  await fresh.getByRole('button',{name:'1전 경기 소개'}).waitFor();
  console.log('PASS mobile Chromium: blocked reads → new B → actual race URL, permission restore → B-only fixture settlement; export A/B → select A → promote B → reopen both on a fresh tab');

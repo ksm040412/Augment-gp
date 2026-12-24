@@ -68,7 +68,7 @@ try{
   await page.evaluate(()=>stepCoach(721));assert.equal(await page.locator('#ac-step').innerText(),'졸업 경기');
   await act(page.locator('.ac-tools summary'));assert.match(await page.locator('.ac-tools').innerText(),/먼저 누른 페달은 떼세요[\s\S]*다시 도전/);
   await page.evaluate(()=>stepCoach(722,true));await page.getByRole('heading',{name:'교육 수료'}).waitFor();
-  assert.deepEqual(await page.locator('.ac-done nav a').evaluateAll(es=>es.slice(0,3).map(e=>e.getAttribute('href'))),['./season.html#new','./ag07.html','./season.html']);
+  assert.deepEqual(await page.locator('.ac-done nav a').evaluateAll(es=>es.slice(0,3).map(e=>e.getAttribute('href'))),['./season.html#new','./ag07.html','./app.html']);
   await act(page.locator('.ac-done a[href="./season.html#new"]'));await page.getByRole('heading',{name:'새 시즌'}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('academy-check-existing-season')),'unchanged');
   await page.goto(origin+'academy.html');await page.waitForFunction(()=>document.querySelector('#academy-count').textContent==='2 / 8');

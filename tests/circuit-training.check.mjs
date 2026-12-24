@@ -30,7 +30,7 @@ try {
       const out = { over: document.documentElement.scrollWidth - innerWidth, go: box(document.querySelector('#ag07-go')), cards: all('.course').map(box),
         clash: [...pairs(all('.controls label, .controls legend')), ...pairs(all('.course')), ...pairs(all('footer a, footer output')), ...pairs(all('.top strong, .top .section, .top .edition, h1'))],
         cut: all('.course .name, .course .availability, .course .badge, .controls span, footer a').filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent),
-        small: all('.controls label, footer a, .course').filter((e) => box(e).h < 40 || box(e).w < 40).map((e) => e.textContent), images: all('.course img').filter((i) => i.naturalWidth > 0).length };
+        small: all('.controls label, footer a, .course').filter((e) => box(e).h < 43.5 || box(e).w < 43.5).map((e) => e.textContent), images: all('.course img').filter((i) => i.naturalWidth > 0).length };
       scrollTo(0, 1e6); const foot = box(document.querySelector('footer')); out.hidden = all('.course, .note').filter((e) => box(e).b > foot.y + 0.5).map((e) => e.textContent); scrollTo(0, 0); return out;
     });
     const label = `${w}×${h} ${query}`;
@@ -45,7 +45,10 @@ try {
     const p = await menu(1280, 720), rows = await readCircuits(p);
     assert.deepEqual(rows.map((r) => [r.id, r.name]), AG07_COURSES.map((c) => [c.id, c.ko])); assert.equal(new Set(rows.map((r) => r.shape)).size, 10);
     assert.deepEqual(rows.map((r) => r.href), AG07_COURSES.map((c) => './?view=3d&race=1&art=ag07&track=' + c.id), '기본 주소는 이전과 같다');
-    assert.equal(await p.locator('input[name=camera][value=cockpit]').isChecked(), true); assert.equal(await p.locator('[data-app-only]').isVisible(), false, '웹에서는 앱 홈을 보이지 않는다');
+    assert.equal(await p.locator('input[name=camera][value=cockpit]').isChecked(), true); assert.equal(await p.getByRole('link', { name: '메인 메뉴' }).getAttribute('href'), './app.html', '웹에서도 메인 메뉴는 앱 홈');
+    assert.equal(await p.locator('input[name=catalog]').first().isVisible(), false, '기존 비교는 평소 화면에 없다'); assert.equal(await p.getByText('2D 경기').count(), 0);
+    // 비교용 경기 방식은 ?catalog=20 주소로 열었을 때만 고를 수 있다. 조합 검사는 그 주소에서 전부 한다
+    await p.goto(base + 'ag07.html?catalog=20'); await menuReady(p); assert.equal(await p.locator('input[name=catalog]').first().isVisible(), true);
     for (const cam of ['tcam', 'cockpit']) for (const ai of ['on', 'off']) for (const diff of ['easy', 'normal', 'hard']) for (const mode of ['expanded', 'comparison']) {
       await set(p, 'opponents', 'on'); await set(p, 'camera', cam); await set(p, 'difficulty', diff); await set(p, 'catalog', mode); await set(p, 'opponents', ai);
       for (const id of ['harbor-ring', 'meridian-gp']) {

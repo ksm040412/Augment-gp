@@ -12,7 +12,8 @@ import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 import {initCatalog30Effect,projectCatalog30Effect,commitCatalog30Effect,catalog30Progress} from '../js/sim/catalog30-effects.js';
 import {initTrialState,commitTrialEffect,projectTrialEffect} from '../js/sim/augment-trial-effects.js';
 import {powerZonesForTrack} from '../js/sim/track.js';
-import {enableSynergies,synergyRaceView} from '../js/sim/synergy-runtime.js';
+import {synergyRaceView} from '../js/sim/synergy-runtime.js';
+import {enableSynergiesV1 as enableSynergies} from '../js/sim/synergy-runtime-v1.js'; // 규칙 1 고정 수치 검사
 
 const read=name=>JSON.parse(readFileSync(new URL('../data/'+name,import.meta.url))).tracks;
 const harbor=buildTrack(read('tracks.json')['harbor-ring']),aero=buildTrack(read('ag07-courses.json')['aero-field']);

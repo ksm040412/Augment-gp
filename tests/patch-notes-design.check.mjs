@@ -56,7 +56,7 @@ try{
  await ok.click();await modal.waitFor({state:'detached'});
  // Real season menu with actual single-current note UI (same exported view used by
  // automatic app notification); this yields the reference-comparison screenshots.
- await p.goto(base+'season.html');await p.waitForFunction(()=>document.querySelector('#build-number')?.textContent.includes('0.2.81'));
+ await p.goto(base+'season.html');await p.waitForFunction(()=>document.querySelector('#build-number')?.textContent.includes('0.2.82'));
  await p.evaluate(async n=>{const {openDialog}=await import('./js/ui/patch-notes-view.js');openDialog('업데이트 완료',[n]);},notes[0]);
  await modal.waitFor();
  const measurements=[];
@@ -70,10 +70,10 @@ try{
  if(out)await p.screenshot({path:join(out,'patch-expanded.png')});
  await ok.click();await modal.waitFor({state:'detached'});
  // Real app home auto entry, with exactly the prior seen version on this ephemeral origin.
- await p.evaluate(()=>localStorage.setItem('augment-gp.patch-notes.v1',JSON.stringify({seen:'0.2.80'})));
- await p.goto(base+'app.html');await modal.waitFor();assert.equal(await modal.locator('.patch-version').first().innerText(),'v0.2.81');
+ await p.evaluate(()=>localStorage.setItem('augment-gp.patch-notes.v1',JSON.stringify({seen:'0.2.81'})));
+ await p.goto(base+'app.html');await modal.waitFor();assert.equal(await modal.locator('.patch-version').first().innerText(),'v0.2.82');
  if(out)await p.screenshot({path:join(out,'patch-app-home.png')});
- await ok.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('augment-gp.patch-notes.v1'))?.seen==='0.2.81');
+ await ok.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('augment-gp.patch-notes.v1'))?.seen==='0.2.82');
  assert.deepEqual(errors,[]);
  console.log('PASS patch-notes actual season + application',JSON.stringify(measurements));
 }finally{await ctx.close();await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

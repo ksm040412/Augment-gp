@@ -1,19 +1,17 @@
-// Ridge Park only: a wooded mountain lap in five parts (start chalets, pine wood,
-// rock face, open view, lodge village). Blender models (tools/ridge-models) at the
-// baked stations of ag07-ridge-park-sites.js, plus a softer hill mesh. Pictures
-// only: no collision, light, shadow, texture, timer or random draw. If the model
-// file is missing, silent or damaged the previous scenery stays as it was.
+// Ridge Park only: an alpine lap in six parts (festival, deep forest, waterfall canyon,
+// glacier lake, golden larches, chalet village). Blender models (tools/ridge-models) at
+// the baked places of ag07-ridge-park-sites.js on top of the land of ag07-ridge-land.js.
+// Pictures only: no collision, shadow, extra pass or random draw. If the model file is
+// missing, silent or damaged the previous scenery and colours stay as they were.
 import * as THREE from '../../../vendor/three/three.module.js';
-import {poseAt} from '../../sim/track.js';
-import {offsetPoint,offsetPointAt,WALL} from './track-geometry.js';
-import {reshapeRidge} from './ag07-ridge-terrain.js';
-import {MODELS,TINTS,SITES,RAILS} from './ag07-ridge-park-sites.js';
+import {SOURCE,arrowPlaces,buildFar,buildLand,buildWater,pins,shoulderTone} from './ag07-ridge-land.js';
+import {RIDGE_LIGHT,RIDGE_LOOK,buildAir,paintWall,panoramaTexture,ridgeMaterials,skyTexture,wallAttribute} from './ag07-ridge-paint.js';
+import {MODELS,TINTS,SITES,PEAKS,SHAFTS,SKYLINE} from './ag07-ridge-park-sites.js';
+export {RIDGE_LOOK};
 
 const ART=new URL('../../../art/ag07/',import.meta.url);
 const IDLE_MS=8000,STEP_MS=500;            // give up after this long without new data (제안)
-export const DISTRICTS=16,NEAR_MARGIN=98;  // slices of the lap; metres beyond a slice's own radius (제안)
-const LOD_BAND=3;                       // far→near threshold; mirror cannot alter main LOD history
-const MIRROR_FAR=200;                      // only the small rear mirror sees less far than this
+export const DISTRICTS=28,NEAR_MARGIN=95;  // slices of the lap; metres beyond a slice's own radius (제안)
 
 async function download(){
   let idle=0,timer;const stop=new AbortController();
@@ -36,126 +34,130 @@ export async function loadRidgeModels(){
     return null;
   }
 }
-// {name: {near: parts, far: parts}}; a model without its own far shape uses the near one.
+// {name: {near, far, trim}} in metres. MODELS row: [name, far name | null, trim 0|1]. Colours stay square roots.
 export function readRidgeModels(scene){
-  const read=name=>{
-    const parts=[];
-    scene.getObjectByName(name)?.traverse(o=>{
-      if(!o.isMesh)return;
-      const {position,normal,color}=o.geometry.attributes,index=o.geometry.index;
-      if(!position||!normal||!color||!index)throw new Error('Unexpected model part in '+name);
-      parts.push({position,normal,color,index,accent:o.material.name==='accent'});
-    });
-    return parts;
-  };
-  return Object.fromEntries(MODELS.map(([name,far])=>{
-    const near=read(name),simple=far===null?[]:read(far);
-    if(!near.length||(far!==null&&!simple.length))throw new Error('Missing Ridge Park model '+name);
-    return [name,{near,far:simple}];
-  }));
-}
-// Model space (u along the wall, h up, v towards the road) → world, for one site row.
-export function siteMatrix(track,[,s,lat,base,turn,scale],m=new THREE.Matrix4()){
-  const p=poseAt(track,s),q=offsetPointAt(track,s,lat),a=p.heading+turn,k=lat>0?1:-1,dx=k*Math.sin(a),dz=-k*Math.cos(a);
-  return m.set(dz*scale,0,dx*scale,q.x,0,scale,0,base,-dx*scale,0,dz*scale,q.y,0,0,0,1);
-}
-function store(){
-  const pos=[],nor=[],col=[],idx=[],m=new THREE.Matrix4(),n=new THREE.Matrix3(),v=new THREE.Vector3(),paint=new THREE.Color();
-  return {
-    site(track,row,parts){
-      siteMatrix(track,row,m);n.getNormalMatrix(m);paint.set(TINTS[row[6]]);
-      for(const part of parts){
-        const at=pos.length/3;
-        for(let i=0;i<part.position.count;i++){
-          v.fromBufferAttribute(part.position,i).applyMatrix4(m);pos.push(v.x,v.y,v.z);
-          v.fromBufferAttribute(part.normal,i).applyMatrix3(n).normalize();nor.push(v.x,v.y,v.z);
-          col.push(part.color.getX(i)*paint.r,part.color.getY(i)*paint.g,part.color.getZ(i)*paint.b);
-        }
-        for(let i=0;i<part.index.count;i++)idx.push(at+part.index.getX(i));
+  const seen=new Map(),read=name=>{
+    if(!seen.has(name)){
+      const o=scene.getObjectByName(name),a=o?.geometry?.attributes;
+      if(!a?.position||!a.normal||!a.color||!o.geometry.index)throw new Error('Missing Ridge Park model '+name);
+      const n=a.position.count,k=o.scale.x,p={count:n,pos:new Float32Array(n*3),nor:new Float32Array(n*3),col:new Float32Array(n*3),index:o.geometry.index.array};
+      for(let i=0;i<n;i++){
+        p.pos.set([a.position.getX(i)*k,a.position.getY(i)*k,a.position.getZ(i)*k],i*3);p.nor.set([a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i)],i*3);
+        p.col.set([a.color.getX(i),a.color.getY(i),a.color.getZ(i)],i*3);
       }
+      seen.set(name,p);
+    }
+    return seen.get(name);
+  };
+  return Object.fromEntries(MODELS.map(([name,far,trim])=>[name,{near:read(name),far:far===null?null:read(far),trim:!!trim}]));
+}
+const byte=x=>Math.max(0,Math.min(255,Math.round(x*255)));
+// Growing typed buffers: 20 bytes per vertex once they reach the GPU.
+function store(){
+  let V=4096,I=8192,n=0,t=0,pos=new Float32Array(V*3),nor=new Int8Array(V*4),col=new Uint8Array(V*4),idx=new Uint32Array(I);
+  const grow=(a,size)=>{const b=new a.constructor(size);b.set(a);return b;};
+  const room=(v,i)=>{
+    if(n+v>V){while(n+v>V)V*=2;pos=grow(pos,V*3);nor=grow(nor,V*4);col=grow(col,V*4);}
+    if(t+i>I){while(t+i>I)I*=2;idx=grow(idx,I);}
+  };
+  return {
+    get triangles(){return t/3;},
+    // Model space (u, h, v) → world: v points along yaw.
+    part(p,x,z,base,yaw,scale,tint){
+      room(p.count,p.index.length);const at=n,s=Math.sin(yaw),c=Math.cos(yaw);
+      for(let i=0,j=0;i<p.count;i++,j+=3,n++){
+        const u=p.pos[j]*scale,v=p.pos[j+2]*scale,a=p.nor[j],b=p.nor[j+2];
+        pos[n*3]=x+s*u+c*v;pos[n*3+1]=base+p.pos[j+1]*scale;pos[n*3+2]=z-c*u+s*v;
+        nor[n*4]=127*(s*a+c*b);nor[n*4+1]=127*p.nor[j+1];nor[n*4+2]=127*(s*b-c*a);
+        for(let k=0;k<3;k++)col[n*4+k]=byte(p.col[j+k]*tint[k]);col[n*4+3]=255;
+      }
+      for(let i=0;i<p.index.length;i++)idx[t++]=at+p.index[i];
     },
-    strip(points,normal,tint){             // quads along a list of [low, high] pairs
-      paint.set(tint);const at=pos.length/3;
-      points.forEach(([a,b],i)=>{for(const p of [a,b]){pos.push(...p);nor.push(...normal[i]);col.push(paint.r,paint.g,paint.b);}
-        if(i){const k=at+i*2;idx.push(k-2,k,k+1,k-2,k+1,k-1);}});
+    // Ground triangle: corners of {p, n, c}, colours linear.
+    face(corners){
+      room(3,3);
+      for(const o of corners){pos.set(o.p,n*3);nor.set(o.n.map(v=>v*127),n*4);col.set([...o.c.map(v=>byte(Math.sqrt(v))),255],n*4);idx[t++]=n++;}
     },
     build(){
-      const g=new THREE.BufferGeometry();
-      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-      g.setIndex(pos.length/3>65535?new THREE.Uint32BufferAttribute(idx,1):new THREE.Uint16BufferAttribute(idx,1));g.computeBoundingSphere();
+      const g=new THREE.BufferGeometry(),A=(name,a,size,norm)=>g.setAttribute(name,new THREE.BufferAttribute(a.slice(0,n*size),size,norm));
+      A('position',pos,3,false);A('normal',nor,4,true);A('color',col,4,true);
+      g.setIndex(new THREE.BufferAttribute(n>65535?idx.slice(0,t):Uint16Array.from(idx.subarray(0,t)),1));g.computeBoundingSphere();
       return g;
     },
   };
 }
-// White guard rail just behind the course wall: [first track point, last, side].
-export const RAIL={gap:.28,low:1.04,high:1.42,post:5};
-function rail(track,[from,to,side],out,simple){
-  const step=simple?4:2,face=[],top=[],back=[],nf=[],nt=[],nb=[];
-  for(let i=from;;i=Math.min(to,i+step)){
-    const k=i%track.count,o=side*(track.hw[k]+track.grass+WALL.thickness+RAIL.gap),a=offsetPoint(track,k,o),b=offsetPoint(track,k,o+side*.14),n=[side*track.ty[k],0,-side*track.tx[k]];
-    face.push([[a.x,RAIL.low,a.y],[a.x,RAIL.high,a.y]]);top.push([[a.x,RAIL.high,a.y],[b.x,RAIL.high,b.y]]);back.push([[b.x,RAIL.low,b.y],[b.x,RAIL.high,b.y]]);
-    nf.push(n);nt.push([0,1,0]);nb.push(n.map(x=>-x));
-    if(!simple&&(i-from)%RAIL.post===0||!simple&&i===to){
-      const e=.07,t=[track.tx[k]*e,track.ty[k]*e],c=offsetPoint(track,k,o+side*.2),P=(q,s,h)=>[q.x+t[0]*s,h,q.y+t[1]*s];
-      out.strip([[P(c,-1,-.5),P(c,-1,RAIL.high-.04)],[P(c,1,-.5),P(c,1,RAIL.high-.04)]],[n,n],0x9aa5a6);
-    }
-    if(i===to)break;
-  }
-  out.strip(face,nf,0xf2f4f0);out.strip(top,nt,0xffffff);if(!simple)out.strip(back,nb,0xb9c1c1);
-}
-class DistrictLOD extends THREE.LOD{
-  update(camera){
-    if(camera.far>=MIRROR_FAR){
-      const a=camera.matrixWorld.elements,b=this.matrixWorld.elements;
-      const d=Math.hypot(a[12]-b[12],a[13]-b[13],a[14]-b[14])/camera.zoom;
-      const edge=this.levels[1].distance-(this.mainFar?LOD_BAND:0);
-      this.mainFar=d>=edge;
-      this._currentLevel=this.mainFar?1:0;
-    }
-    const far=camera.far<MIRROR_FAR||this.mainFar;
-    this.levels[0].object.visible=!far;this.levels[1].object.visible=far;
-  }
-}
 export function installRidgePark({scene,track,scenery,models}){
-  const nothing={stats:()=>({districts:0}),dispose(){}};
+  const nothing={stats:()=>({districts:0}),setTrim(){},dispose(){}};
   let source=null;scenery?.traverse(o=>{if(o.isMesh)source=o;});
-  if(!models||!source||track?.name!=='리지 파크')return nothing;
-  const {position,normal,color}=source.geometry.attributes,geometries=[];
+  if(!models||!source||track?.name!=='리지 파크'||source.geometry.index?.count!==SOURCE.triangles*3)return nothing;
   // Everything is built before the old mesh leaves the scene.
-  const land=reshapeRidge({position:position.array,normal:normal.array,color:color.array,index:source.geometry.index.array,colorSize:color.itemSize},track);
-  const ground=new THREE.MeshLambertMaterial({vertexColors:true}),painted=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-  ground.name='AG07 Ridge hills';painted.name='AG07 Ridge painted models';
-  const root=new THREE.Group();root.name='ag07-ridge-park';
-  const hills=new THREE.Group();hills.name='ag07-ridge-hills';
-  land.cells.forEach((c,i)=>{
-    const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(c.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(c.nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c.col,3));
-    g.computeBoundingSphere();geometries.push(g);const m=new THREE.Mesh(g,ground);m.name='ag07-ridge-hills-'+i;m.matrixAutoUpdate=false;hills.add(m);
-  });
-  const near=Array.from({length:DISTRICTS},store),far=Array.from({length:DISTRICTS},store),slice=s=>Math.min(DISTRICTS-1,Math.floor(s/track.length*DISTRICTS));
-  for(const row of SITES){
-    const kit=models[MODELS[row[0]][0]],d=slice(row[1]);
-    near[d].site(track,row,kit.near);if(kit.far.length)far[d].site(track,row,kit.far);
+  const geometries=[],keep=g=>(geometries.push(g),g),group=name=>{const g=new THREE.Group();g.name=name;return g;},paint=ridgeMaterials(panoramaTexture(SKYLINE));
+  const slice=(s,n=DISTRICTS)=>Math.min(n-1,Math.floor(s/track.length*n)),stores=n=>Array.from({length:n},store),near=stores(DISTRICTS),far=stores(DISTRICTS),trim=stores(DISTRICTS),tints=TINTS.map(t=>new THREE.Color(t).toArray().map(Math.sqrt));
+  for(const [m,s,x,z,base,yaw,scale,tint] of SITES){
+    const kit=models[MODELS[m][0]],d=slice(s);
+    (kit.trim?trim:near)[d].part(kit.near,x,z,base,yaw,scale,tints[tint]);
+    if(kit.far)far[d].part(kit.far,x,z,base,yaw,scale,tints[tint]);
   }
-  for(const r of RAILS)for(let a=r[0];a<r[1];){  // cut where the slices change
-    const d=slice(track.cum[a%track.count]);let b=a+1;while(b<r[1]&&slice(track.cum[b%track.count])===d)b++;
-    rail(track,[a,b,r[2]],near[d],false);rail(track,[a,b,r[2]],far[d],true);a=b;
-  }
+  const mesh=(g,name,material=paint.land)=>{const o=new THREE.Mesh(keep(g),material);o.name=name;o.matrixAutoUpdate=false;return o;};
+  const root=group('ag07-ridge-park'),ornaments=[];
   const districts=near.map((s,i)=>{
-    const detail=new THREE.Mesh(s.build(),painted),simple=new THREE.Mesh(far[i].build(),painted),lod=new DistrictLOD(),{center,radius}=detail.geometry.boundingSphere;
-    geometries.push(detail.geometry,simple.geometry);detail.name='ag07-ridge-near-'+i;simple.name='ag07-ridge-far-'+i;lod.name='ag07-ridge-district-'+i;
-    lod.position.copy(center);
-    for(const m of [detail,simple]){m.position.copy(center).negate();m.updateMatrix();m.matrixAutoUpdate=false;}
-    lod.addLevel(detail,0);lod.addLevel(simple,radius+NEAR_MARGIN);lod.updateMatrix();lod.matrixAutoUpdate=false;root.add(lod);
-    return {near:detail.geometry.index.count/3,far:simple.geometry.index.count/3,radius:+radius.toFixed(1)};
+    const detail=mesh(s.build(),'ag07-ridge-near-'+i),simple=mesh(far[i].build(),'ag07-ridge-far-'+i),lod=new THREE.LOD(),close=group('ag07-ridge-close-'+i),{center,radius}=detail.geometry.boundingSphere;
+    lod.name='ag07-ridge-district-'+i;lod.position.copy(center);close.add(detail);
+    if(trim[i].triangles){const o=mesh(trim[i].build(),'ag07-ridge-trim-'+i);close.add(o);ornaments.push(o);}
+    for(const o of [close,simple]){o.position.copy(center).negate();o.updateMatrix();o.matrixAutoUpdate=false;}
+    lod.addLevel(close,0);lod.addLevel(simple,radius+NEAR_MARGIN,.03);lod.updateMatrix();lod.matrixAutoUpdate=false;root.add(lod);
+    return {near:s.triangles,far:far[i].triangles,trim:trim[i].triangles,radius:+radius.toFixed(1)};
   });
-  const parent=source.parent;parent.remove(source);parent.add(hills);scene.add(root);
-  let disposed=false;
+  // Ground: strips on both sides of the course in slices, the rest in eight blocks. Never swapped.
+  const old=source.geometry,list=pins(track,arrowPlaces(old.attributes.position.array,old.index.array)),land=stores(DISTRICTS/2),core=stores(8),back=stores(4);
+  const mid=[(Math.min(...track.xs)+Math.max(...track.xs))/2,(Math.min(...track.ys)+Math.max(...track.ys))/2],block=(x,z)=>Math.max(0,Math.min(3,Math.floor((x-mid[0])/380+2)))+(z<mid[1]?0:4),quarter=(x,z)=>(x<mid[0]?0:1)+(z<mid[1]?0:2);
+  buildLand(track,(s,t)=>land[slice(s,DISTRICTS/2)].face(t),list);buildFar(track,(p,t)=>core[block(p[0],p[2])].face(t),list);
+  for(const [m,x,z,base,yaw,scale] of PEAKS)back[quarter(x,z)].part(models[MODELS[m][0]].near,x,z,base,yaw,scale,tints[0]);
+  const ground=group('ag07-ridge-land'),distance=group('ag07-ridge-distance');
+  land.forEach((s,i)=>ground.add(mesh(s.build(),'ag07-ridge-land-'+i,paint.ground)));core.forEach((s,i)=>s.triangles&&ground.add(mesh(s.build(),'ag07-ridge-hills-'+i,paint.ground)));
+  back.forEach((s,i)=>s.triangles&&distance.add(mesh(s.build(),'ag07-ridge-distance-'+i,paint.peaks)));
+  // Water, and one soft layer for spray and forest light.
+  const quads=(make,key,size,name,material)=>{
+    const p=[],a=[],idx=[];make(q=>{const at=p.length/3;for(const o of q){p.push(...o.p);a.push(...o[key==='agFlow'?'f':'a']);}idx.push(at,at+1,at+2,at,at+2,at+3);});
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setAttribute(key,new THREE.BufferAttribute(new Float32Array(a),size));g.setIndex(idx);g.computeBoundingSphere();return mesh(g,name,material);
+  };
+  const water=quads(e=>buildWater(track,e),'agFlow',3,'ag07-ridge-water',paint.water),air=quads(e=>buildAir(track,SHAFTS,e),'agAir',4,'ag07-ridge-air',paint.air);
+  water.onBeforeRender=()=>{paint.clock.value=performance.now()/1000%3600;};
+  // The corner arrows of the old file stay exactly where they are.
+  const arrows=new THREE.BufferGeometry();for(const [name,a] of Object.entries(old.attributes))arrows.setAttribute(name,a);
+  arrows.setIndex(new THREE.BufferAttribute(old.index.array.slice(SOURCE.arrows*3),1));arrows.computeBoundingSphere();
+  root.add(ground,distance,water,air,mesh(arrows,'ag07-ridge-arrows',source.material));
+  // Daylight, sky, run-off and wall; every value is put back on leaving.
+  const undo=[],lights=[];scene.traverse(o=>{if(o.isDirectionalLight||o.isHemisphereLight)lights.push(o);});
+  for(const o of lights){
+    const was=[o.color.clone(),o.intensity,o.position.clone(),o.groundColor?.clone()];
+    if(o.isDirectionalLight){o.color.setHex(RIDGE_LIGHT.sun);o.intensity=RIDGE_LIGHT.sunPower;o.position.set(...RIDGE_LIGHT.direction);}
+    else{o.groundColor.setHex(RIDGE_LIGHT.ground);o.intensity=RIDGE_LIGHT.fill;}
+    undo.push(()=>{o.color.copy(was[0]);o.intensity=was[1];o.position.copy(was[2]);if(was[3])o.groundColor.copy(was[3]);});
+  }
+  if(scene.fog?.isFog){const fog=scene.fog,was=[fog.near,fog.far];[fog.near,fog.far]=RIDGE_LIGHT.fog;undo.push(()=>{[fog.near,fog.far]=was;});}
+  const strip=scene.getObjectByName('grass');
+  if(strip?.geometry.attributes.position.count===track.count*4){
+    const g=strip.geometry,M=strip.material,was=[M.color.clone(),M.vertexColors,g.attributes.color],n=track.count,c=new Float32Array(n*12);
+    for(let j=0;j<n*4;j++){const left=j<n*2;c.set(shoulderTone(track,(j>>1)%n,left?-1:1,left?j%2===0:j%2===1),j*3);}
+    g.setAttribute('color',new THREE.BufferAttribute(c,3));M.color.setHex(0xffffff);M.vertexColors=true;M.needsUpdate=true;
+    undo.push(()=>{g.dispose();if(was[2])g.setAttribute('color',was[2]);else g.deleteAttribute('color');M.color.copy(was[0]);M.vertexColors=was[1];M.needsUpdate=true;});
+  }
+  const wall=scene.getObjectByName('wall');
+  if(wall?.geometry.attributes.position.count>=track.count*12&&!wall.geometry.attributes.agSurfaceMetric){
+    const g=wall.geometry,back=paintWall(wall.material);g.setAttribute('agSurfaceMetric',wallAttribute(track,g.attributes.position.count));
+    undo.push(()=>{g.dispose();g.deleteAttribute('agSurfaceMetric');back();});
+  }
+  const dome=scene.getObjectByName('ag07-cloud-dome');
+  if(dome?.material.map){const M=dome.material,was=M.map,sky=skyTexture();M.map=sky;undo.push(()=>{M.map=was;sky.dispose();});}
+  const parent=source.parent;parent.remove(source);scene.add(root);
+  let disposed=false,trimOn=true;
   return {
-    stats:()=>({districts:DISTRICTS,sites:SITES.length,rails:RAILS.length,hillCells:land.cells.length,hillTriangles:land.cells.reduce((n,c)=>n+c.pos.length/9,0),slices:districts}),
+    stats:()=>({districts:DISTRICTS,sites:SITES.length,trim:trimOn,distance:back.map(s=>s.triangles),land:[...land,...core].reduce((a,s)=>a+s.triangles,0),slices:districts}),
+    setTrim(on){trimOn=!!on;for(const o of ornaments)o.visible=trimOn;},   // small decorations as one switch
     dispose(){
-      if(disposed)return;disposed=true;root.removeFromParent();hills.removeFromParent();parent.add(source);
-      for(const g of geometries)g.dispose();ground.dispose();painted.dispose();
+      if(disposed)return;disposed=true;root.removeFromParent();parent.add(source);for(const f of undo.reverse())f();
+      for(const g of geometries)g.dispose();paint.dispose();
     },
   };
 }

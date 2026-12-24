@@ -32,3 +32,5 @@ main{padding-top:clamp(14px,2.2vw,28px)}.intro{margin-bottom:clamp(12px,1.8vw,20
 .licence-gear>span{display:grid;gap:.15rem;font-size:.86rem}.licence-gear small{font-weight:650;letter-spacing:.1em;font-size:.65rem;color:#94bebf}
 .licence-garage{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;color:#92efe6;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
 .import-appearance{display:grid;gap:.1rem;margin:.65rem 0}.import-appearance dt{color:#adbec8;font-size:.8rem}.import-appearance dd{margin:0 0 .4rem;color:#f3f8fa;font-weight:700;overflow-wrap:anywhere}
+
+.licence-garage{min-height:44px}

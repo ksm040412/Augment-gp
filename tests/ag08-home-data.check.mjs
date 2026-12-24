@@ -62,7 +62,7 @@ try {
   await tp.setViewportSize({width:1194,height:834});await tp.locator('[data-hub-preview=garage]').tap();assert.equal(tp.url(),url(home));
   assert.match(await tp.locator('#record').innerText(),/리버리 3\/12 · 헬멧 3\/12/);await tp.setViewportSize({width:844,height:390});
   await tp.locator('[data-hub-menu=academy]').tap();await tp.waitForURL('**/academy.html');
-  assert.equal(await tp.locator('#academy-lessons a').count(),4);await tp.locator('a[data-app-return][href="./app.html"]').first().tap();
+  assert.equal(await tp.locator('#academy-lessons a').count(),4);await tp.locator('a[href="./app.html"]').first().tap();
   await tp.waitForURL('**/app.html');assert.equal(await tp.locator('#hub-driver').textContent(),'루키 드라이버');
   assert.deepEqual(errors,[]);await mobile.close();
   console.log('PASS AG08 home: clean/persisted/corrupt, official standing/XP/equipment, cross-tab refresh, one-tap entry/return; Chromium WebGL-disabled fallback (not physical iOS).');
