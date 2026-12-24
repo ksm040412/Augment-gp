@@ -97,16 +97,25 @@ async function choice(){
   let seed=1;while(!offer(seed).includes('L03'))seed++;
   await p.goto(url(seed));await cards(p).first().waitFor();await ready(p);
   const card=p.locator('#race-augment-overlay .card[data-card-id=L03]');
-  assert.match((await card.locator('.effect').innerText()).replace(/\s+/g,' '),/리롤 최대 2개.*3위 이내 속도·가속 \+6% · 그립 \+3%/);
+  assert.match((await card.locator('.effect').innerText()).replace(/\s+/g,' '),/리롤 최대 2개.*3위 이내 속도·가속 \+6% 외 1종$/);
   const fits=()=>p.locator('#race-augment-overlay').evaluate(h=>[...h.shadowRoot.querySelectorAll('.card')].flatMap(c=>{
     const bad=[],box=n=>c.querySelector(n)?.getBoundingClientRect(),t=box('.cardtitle'),a=box('.category.combo'),e=c.querySelector('.effect'),r=e.getBoundingClientRect(),f=c.getBoundingClientRect();
     if(a&&a.bottom>t.top+.5)bad.push(c.dataset.cardId+' 시너지 줄이 이름을 덮음');if(r.left<f.left||r.right>f.right+.5||r.bottom>f.bottom)bad.push(c.dataset.cardId+' 효과 글자 넘침');
     const fx=c.querySelector('.combo-fx');if(fx&&fx.getBoundingClientRect().height<7)bad.push(c.dataset.cardId+' 효과 줄이 안 보임');
     const cat=c.querySelector('.category.combo');if(cat&&fx&&fx.getBoundingClientRect().bottom>cat.getBoundingClientRect().bottom+1)bad.push(c.dataset.cardId+' 효과 줄 잘림');return bad;}));
-  const sizes=[[667,320,59,21],[844,390,47,21],[1194,834,0,0],[1366,768,0,0]];
+  const sizes=[[667,320,59,21],[844,390,47,21],[932,430,59,21],[956,440,62,21],[1194,834,0,0],[1366,768,0,0]];
   const each=async(name,test)=>{for(const [width,height,lr,bottom] of sizes){await p.setViewportSize({width,height});await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:lr,right:lr,top:0,bottom}});
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));if(shots)await p.screenshot({path:shots+'/'+name+'-'+width+'.png'});await test(width+'x'+height);}};
-  await each('choice-l03',async n=>assert.deepEqual(await fits(),[],n));
+  // L03 요약은 두 줄이고, 나가기 버튼(44px)과 글자는 위쪽 띠 안에 있고, 아래 버튼까지 한 화면에 들어온다
+  const neat=()=>p.locator('#race-augment-overlay').evaluate((h,inset)=>{const q=n=>h.shadowRoot.querySelector(n),box=n=>q(n).getBoundingClientRect(),
+    lines=n=>{const g=document.createRange();g.selectNodeContents(n);return new Set([...g.getClientRects()].map(x=>Math.round(x.top))).size;};
+    const t=box('.top'),b=box('#leave'),s=box('.topright .status'),mid=(t.top+t.bottom)/2,off=getComputedStyle(q('.topright .status')).display==='none';
+    return {lines:[...q('.card[data-card-id=L03] .effect').children].map(lines),leave:b.height>=44&&b.width>=44&&b.top>=t.top&&b.bottom<=t.bottom,status:off||Math.abs((s.top+s.bottom)/2-mid)<=1.5,foot:box('.nav').bottom<=innerHeight-inset+.5};},
+    p.viewportSize().height<500?21:0);
+  await each('choice-l03',async n=>{assert.deepEqual(await fits(),[],n);const r=await neat();assert.deepEqual([r.leave,r.status,r.foot],[true,true,true],n+' '+JSON.stringify(r));if(/^(667|844|932|956)/.test(n))assert.deepEqual(r.lines,[1,1],n);});
+  // 전체 효과는 상세 창에 그대로 있다
+  await card.evaluate(n=>n.click());await p.locator('#race-augment-overlay #detail').evaluate(n=>n.click());
+  assert.match(await p.locator('#race-augment-overlay #dialog').innerText(),/최고속도 \+6%, 가속 \+6%, 그립 \+3%/);await p.locator('#race-augment-overlay #detail-back').evaluate(n=>n.click());
   await p.evaluate(()=>__rulesQa.attach());await pick(p,'L03');
   assert.equal(await p.evaluate(()=>__agp3d.snapshot().raceSelection.remainingRerolls),2);
   // 이어지는 선택: 1단계·완성 문구를 실제 선택 화면에서 본다
@@ -128,7 +137,7 @@ async function choice(){
   // HUD 아이콘이 작은 화면에서도 버튼·앞쪽 시야를 가리지 않는다
   await each('hud',async n=>{const bad=await p.evaluate(()=>{const s=document.querySelector('.ag07-combo-strip')?.getBoundingClientRect();if(!s)return 'none';
     const hit=[...document.querySelectorAll('#pads button,#view3d-pause')].some(b=>{const r=b.getBoundingClientRect();return r.width&&s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top;});return hit?'button':null;});assert.equal(bad,null,n);});
-  console.log('PASS 선택 화면 문구(1단계 '+ready1+'·완성 '+ready2+'), L03 카드·리롤 2개, HUD 표시, 화면 4종');
+  console.log('PASS 선택 화면 문구(1단계 '+ready1+'·완성 '+ready2+'), L03 카드·리롤 2개, HUD 표시, 화면 6종');
 }
 try{if(only!=='choice')await legacy();if(only!=='legacy')await choice();assert.deepEqual(errors,[]);}
 finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

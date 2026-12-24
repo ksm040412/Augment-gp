@@ -43,7 +43,7 @@ export function selectionEffectLines(card,mode=null){
   const e=card.effects[0],pct=bp=>(bp<0?'−':'+')+(Math.abs(bp)/100)+'%';
   switch(card.id){
     case 'L01':return ['그립 '+pct(card.effects.find(x=>x.stat==='grip').bp),'최고속도 '+pct(card.effects.find(x=>x.stat==='vmax').bp)];
-    case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+' · 그립 '+pct(e.stats.grip)]:lines.L03;
+    case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+' 외 1종']:lines.L03;
     case 'L04':return ['매 랩 첫 '+(e.durationTicks/60)+'초 · 그립 '+pct(e.stats.grip),'가속 '+pct(e.stats.engineAccel)];
     case 'L05':return ['제동 '+Math.round(e.chargeMps*3.6)+'km/h 충전 · '+(e.durationTicks/60)+'초','가속 '+pct(e.engineAccel)+' · 속도 '+pct(e.vmax)];
     case 'L06':return [lines.L06[0],'9·10랩 가속 '+pct(e.rewards[9].engineAccel)+' 외 2종'];
@@ -128,6 +128,11 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
       .card:has(.evo-choice) .pic{top:17.5%;height:19.5%}
       .card .evo-choice{font-size:8px;line-height:1;padding:1px 3px}
     }
+    /* 요약이 가장 긴 L03도 휴대폰 가로에서 두 줄(조건 한 줄·효과 한 줄)에 들어가게 한다 */
+    @media(orientation:landscape) and (max-height:525px) and (max-width:1099px){
+      .card[data-card-id=L03] .effect{font-size:clamp(10.5px,1.4vw,12px)}
+      .card[data-card-id=L03] .effect strong{font-size:clamp(11px,1.55vw,13.5px)}
+    }
     /* 완성 효과 줄이 붙는 카드만 그림을 조금 줄여 두 줄 자리를 만든다. */
     .card:has(.combo-fx) .category.combo{max-height:19%}
     @media(orientation:landscape) and (max-height:435px){
@@ -153,7 +158,10 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .leave{min-width:64px;min-height:44px;padding:0 12px;border:1px solid #5b7990;border-radius:5px;background:#152736;color:#dcebf3;font-size:13px;font-weight:750;white-space:nowrap}
     .leave-end .confirm{clip-path:none;border-radius:5px}.leave-end .confirm:after{display:none}
     .load-error .detail{margin-top:14px}
-    @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}}
+    @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}
+      /* 낮은 화면: 44px 나가기 버튼이 위쪽 띠 안에 들어가고 글자는 가운데에 온다 */
+      .top:has(.leave){height:46px}.top:has(.leave) .topright{height:auto;align-items:center}
+      .app:has(.leave) .card{height:min(123px,calc(100svh - 185px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}}
   `;
   sh.append(style);
   const wrap=node('div','',null,
