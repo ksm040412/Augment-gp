@@ -1293,7 +1293,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         // 규칙이 바뀐 사실을 첫 화면이 나온 뒤 8초 동안 알린다. 저장 오류 안내가 있으면 그쪽이 먼저다.
         function showLegacyRules(){
           root.dataset.synergyRules='1';
-          legacyNotice='이 경기는 시작할 때의 이전 시너지·그리드 계약 규칙으로 이어집니다. 새 규칙은 다음 경기부터예요.';
+          legacyNotice='이 경기는 이전 시너지 규칙으로 이어집니다 · 다음 경기부터 새 규칙';
           if(checkpointStatus.hidden){checkpointMessage.textContent=legacyNotice;checkpointStatus.hidden=false;}
           const wait=setInterval(()=>{
             if(st.firstFrameMs===null)return;

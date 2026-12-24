@@ -77,7 +77,7 @@ export function makeRaceResultAugmentList(doc, rows) {
       item.append(el('p', 'race-results-augment-empty', '기록된 증강 없음'));
     }
     if(combos?.length){
-      const links=el('p','race-results-combos','완성 시너지');
+      const links=el('p','race-results-combos','시너지');
       for(const x of combos){
         const chip=el('span','race-results-combo');
         if(x.iconUrl){

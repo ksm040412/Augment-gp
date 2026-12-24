@@ -66,7 +66,9 @@ async function legacy(){
   const b=await context(storage);await useNew(b);const q=await open(b);await q.goto(url);
   await q.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(q);
   assert.deepEqual(await rules(q),{rules:1,l03:null});
-  const notice=q.getByText('이전 시너지·그리드 계약 규칙으로 이어집니다',{exact:false});await notice.waitFor();
+  await q.evaluate(()=>__rulesQa.run(0)); // 그리기를 쉬어 느린 소프트웨어 렌더링이 안내 8초를 다 쓰지 않게 한다
+  const notice=q.getByText('이전 시너지 규칙으로 이어집니다',{exact:false});await notice.waitFor();
+  assert.deepEqual(await q.evaluate(()=>{const a=document.querySelector('#view3d-checkpoint-status').getBoundingClientRect();return [...document.querySelectorAll('#view3d-pause,#pads button,#lights,.ag07-minimap')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&a.left<r.right&&a.right>r.left&&a.top<r.bottom&&a.bottom>r.top;}).map(n=>n.id||n.className);}),[],'안내가 버튼·HUD를 덮지 않는다');
   if(shots)await q.screenshot({path:shots+'/legacy-notice.png'});
   assert.deepEqual(await q.evaluate(()=>__agp3d.snapshot().raceSelection.owned),[owned]);
   await q.evaluate(()=>__rulesQa.pilot());await drive(q,x=>x.held);await pick(q);
@@ -82,7 +84,7 @@ async function legacy(){
   await pick(n);await n.waitForFunction(k=>{const x=Object.keys(localStorage).find(y=>y.startsWith(k));return x&&JSON.parse(localStorage.getItem(x)).payload?.rows?.length>0;},prefix);
   assert.equal((await saved(n)).payload.synergyRules,2);
   const u=n.url();await n.goto(u);await n.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(n);assert.equal((await rules(n)).rules,2);
-  assert.equal(await n.getByText('이전 시너지·그리드 계약 규칙으로',{exact:false}).count(),0);await c.close();
+  assert.equal(await n.getByText('이전 시너지 규칙으로',{exact:false}).count(),0);await c.close();
   console.log('PASS 실제 v0.2.81 저장 → 옛 규칙으로 이어하기·재저장·재개, 새 시즌은 새 규칙');
 }
 async function choice(){
