@@ -761,9 +761,9 @@ for n, a in {'mossrock-a': (3.6, 4., 1), 'mossrock-b': (5.6, 6.4, 2)}.items():
     ALPINE[n], ALPINE[n + '-far'] = mossrock(*a), mossrock(*a, lite=True)
 ALPINE.update({
     'boulder-a': boulders(1), 'boulder-b': boulders(2, 4, 2.4, 1.4), 'boulder-c': boulders(3, 3, 1.6, 2.6),
-    'bush-a': bushes(1), 'bush-b': bushes(2, berries='red'), 'bush-gold': bushes(3, ('larch0', 'larch2', 'larch1')), 'bush-fern': bushes(4, ('moss2', 'leafd', 'leafm')),
+    'bush-b': bushes(2, berries='red'), 'bush-gold': bushes(3, ('larch0', 'larch2', 'larch1')), 'bush-fern': bushes(4, ('moss2', 'leafd', 'leafm')),
     'blossom-a': blossom(1, ('yellow', 'white2', 'yellow')), 'blossom-b': blossom(2, ('pink', 'violet', 'white2')), 'blossom-c': blossom(3, ('red', 'yellow', 'white2')), 'blossom-d': blossom(4, ('violet', 'blue', 'white2')),
     'crowd-a': lambda m: cheer(m), 'crowd-b': lambda m: cheer(m, 5, 14, 7), 'flags-a': flags((('red', 'white2'), ('blue', 'white2'), ('yellow', 'red'))), 'flags-b': flags((('teal', 'white2'), ('red', 'yellow'), ('navy', 'white2'))),
     'pole': pole, 'sail-a': sailboats(1), 'sail-b': sailboats(2), 'herd-a': herd(1), 'herd-b': herd(2, 4), 'herd-a-far': herd(1, lite=True), 'herd-b-far': herd(2, 4, True),
-    'bales-a': bales(1), 'bales-a-far': bales(1, True), 'people-dock': lambda m: cheer(m, 9, 9, 5),
+    'bales-a': bales(1), 'bales-a-far': bales(1, True),
 })

@@ -21,14 +21,15 @@ export const FIXED=[
   ['viaduct',768,0,{over:true,base:0,turn:Math.PI/2}],['train',768,0,{over:true,base:22.55,turn:-Math.PI/2}],
   ['falls-main',886,-37,{origin:true,hard:true,base:0,turn:.62}],['falls-veil',1084,-27,{origin:true,hard:true,base:0,turn:.86}],
   ...every(790,850,20,(s,i)=>[WALL[i],s,-2.2,{hard:true,base:-1}]),
-  ['wall-c',908,-33,{hard:true,base:-3}],['wall-a',1064,-24,{hard:true,base:-3}],['mesa-c',1050,-17,{hard:true,base:-3}],
+  ['wall-c',908,-33,{hard:true,base:-3}],['wall-b',905,-21,{hard:true,base:-3,turn:.35}],['wall-a',1064,-24,{hard:true,base:-3}],['mesa-c',1050,-17,{hard:true,base:-3}],
   ...every(926,1040,19,(s,i)=>[WALL[(i+2)%7],s,-15,{hard:true,base:-3}]),...every(1112,1188,19,(s,i)=>[WALL[(i+4)%7],s,-15,{hard:true,base:-3,scale:i>2?.8:1}]),
   // 빙하 호수: 보트하우스, 선착장, 예배당 섬, 요트. 오른쪽은 캠핑장과 관중
-  ['boathouse',1254,-6,{mark:true,base:-1.05,hard:true}],['boathouse',1420,-5,{mark:true,base:-1.05,hard:true,tint:1}],['dock',1322,-4,{mark:true,base:-1,hard:true}],['dock',1500,-3.6,{mark:true,base:-1,hard:true}],['dock',1612,-4,{mark:true,base:-1,hard:true}],
-  at('island',402,398,-1.2,{base:-3.4}),
+  ['boathouse',1254,-6,{mark:true,base:-1.05,hard:true}],['boathouse',1452,-5,{mark:true,base:-1.05,hard:true,tint:1}],['dock',1322,-4,{mark:true,base:-1,hard:true}],['dock',1500,-3.6,{mark:true,base:-1,hard:true}],['dock',1612,-4,{mark:true,base:-1,hard:true}],
+  ['island',1436,54,{mark:true,origin:true,base:-3.4,hard:true,turn:.5}],['boathouse',1545,7,{mark:true,base:-1.05,hard:true}],['dock',1392,5,{mark:true,base:-1,hard:true}],['dock',1500,5,{mark:true,base:-1,hard:true}],
+  ...[[1395,46],[1470,30],[1488,66],[1530,46],[1412,82]].map(([s,d],i)=>['sail-'+'ab'[i%2],s,d,{origin:true,base:-.7,hard:true,turn:i*1.3}]),
   ...[[486,356],[352,330],[330,392],[470,452],[418,516],[548,430],[300,470],[524,372]].map(([x,z],i)=>at('sail-'+'ab'[i%2],x,z,i*1.3,{base:-1})),
   ...[1226,1262,1300,1338,1382].map((s,i)=>['camp',s,9+i%2*5,{slide:12,turn:.15*((i%3)-1),steep:2.4}]),...[1216,1244,1282,1320,1358,1396,1566,1590,1616].map((s,i)=>['crowd-'+'ab'[i%2],s,2.6,{slide:4,steep:2.4}]),
-  ...[1440,1477,1514,1551].map(s=>['stand',s,7,{slide:10,steep:3}]),...[1232,1312,1376,1424,1534,1580].map((s,i)=>['flags-'+'ab'[i%2],s,3.6,{slide:6,steep:3}]),
+  ...[1612,1649].map(s=>['stand',s,7,{slide:10,steep:3}]),...[1232,1312,1376,1424,1534,1580].map((s,i)=>['flags-'+'ab'[i%2],s,3.6,{slide:6,steep:3}]),
   ...[1274,1350,1610].map((s,i)=>[HOUSE[i+2],s,32,{slide:14,steep:3}]),['tents',1634,10,{slide:14,steep:2.4}],['tents',1412,24,{slide:14,steep:2.4}],
   // 황금 낙엽송: 붉은 헛간과 저장탑, 소, 울타리, 건초
   ['barn',1806,-15,{mark:true,turn:.62,slide:14,steep:4}],['barn',2064,13,{mark:true,turn:-.62,slide:14,steep:4}],['chalet-d',1716,-18,{slide:14,steep:3}],['chalet-b',1962,-20,{slide:14,steep:3}],
@@ -66,9 +67,11 @@ export const SCATTER=[
 // 숲속 빛줄기 [s, d, 바닥에서 높이, 너비, 길이, 돌림]
 export const SHAFTS=[...every(346,740,17,(s,i)=>[s,(i%2?1:-1)*(5+i*3.7%14),-1,5+i%3*1.6,30,.35*((i%3)-1)])];
 // 대표물이 보여야 하는 길 [부터, 까지, 대표물 s, d, 반폭, 낮은 높이, 높은 높이]
-export const VIEWS=[[60,250,318,-34,20,5,20],[130,215,258,-20,6,3,6],[310,385,414,18,15,3,9],[1700,1775,1806,-28,9,3,11],[1985,2050,2064,26,9,3,11],[2110,2215,2238,-15,5,6,28],[1200,1290,1322,-60,30,1,8]];
+export const VIEWS=[[60,250,318,-34,20,5,20],[130,215,258,-20,6,3,6],[310,385,414,18,15,3,9],[1700,1775,1806,-28,9,3,11],[1985,2050,2064,26,9,3,11],[2110,2215,2238,-15,5,6,28],[1200,1290,1322,-60,30,1,8],[1210,1356,1436,54,21,1,16]];
 // 설산 [모델, x, z, 앞 방향, 크기, 바닥 높이]
 export const PEAKS=[
   ['peak-c',1170,-70,.4,1,4],['peak-a',1190,390,2.1,1,4],['peak-b',760,-360,1.2,1,4],['peak-a',330,-400,.3,.9,4],['peak-c',-90,-470,2.6,.85,4],['peak-b',-480,-300,.9,1,4],
   ['peak-c',-660,120,1.9,.95,4],['peak-a',-570,520,.2,.95,4],['peak-b',-210,860,1.4,1,4],['peak-c',330,1060,.7,1.1,0],['peak-a',760,930,2.9,1,0],['peak-b',1080,790,.6,.95,4],
+  // 앞층: 숲 능선
+  ['ridge-e',1190,110,1.1,1,0],['ridge-e',560,-350,2.4,1,0],['ridge-e',-20,-340,.4,.9,0],['ridge-e',-590,250,3.1,1,0],['ridge-e',60,880,1.8,1,0],['ridge-e',620,880,.2,.9,0],
 ];

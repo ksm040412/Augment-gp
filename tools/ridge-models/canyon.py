@@ -203,23 +203,6 @@ def train(m, lite=False):
                 m.box(b - 1.7 - q * 2.1 if not lite else b - 7, 2.15, s * 1.46, 1.45 if not lite else 12.4, 1.15, .06, ('pane', 'panel'))
 
 
-def abutment(m):
-    """철교 끝 돌 굴 입구."""
-    m.reach(5.)
-    r = random.Random(3)
-    for y in range(9):
-        for s in (-1, 1):
-            m.box(s * 5.4, DECK - 12 + y * 2.3, -3, 4.6, 2.25, 9, r.choice(('st1', 'st2', 'st3')))
-    m.box(0, DECK + 7.2, -3, 15.4, 2.6, 9.4, 'st2'); m.box(0, DECK + 9.8, -3, 16.6, .7, 10, 'st1')
-    n = 9
-    arc = [(-3.1 * math.cos(math.pi * i / n), DECK + 3.9 + 3.1 * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    for a, b in zip(arc, arc[1:]):
-        m.quad([(a[0], a[1], 1.5), (b[0], b[1], 1.5), (b[0], DECK + 7.3, 1.5), (a[0], DECK + 7.3, 1.5)], 'st1', (0, 0, 1))
-        m.quad([(a[0], a[1], 1.5), (b[0], b[1], 1.5), (b[0], b[1], -3), (a[0], a[1], -3)], 'st3', (0, -1, 0))
-    m.quad([(-3.1, DECK + .9, -2.9), (3.1, DECK + .9, -2.9)] + [(u, h, -2.9) for u, h in reversed(arc)], 'dark', (0, 0, 1))
-
-
-# ---- 설산 ----
 def peak(R, H, seed, n=34, line=.2, trees=.09, sharp=1.25):
     """능선이 뻗은 설산: 아래 숲, 가운데 바위, 위는 눈. 눈 경계는 높이와 기울기를 따라 불규칙하다."""
     def f(m):
@@ -266,8 +249,8 @@ CANYON = {
     'wall-a': wallrock(27, 42, 14, 1), 'wall-b': wallrock(24, 50, 15, 2), 'wall-c': wallrock(25, 35, 13, 3), 'wall-d': wallrock(30, 58, 17, 4, 15),
     'wall-a-far': wallrock(27, 42, 14, 1, lite=True), 'wall-b-far': wallrock(24, 50, 15, 2, lite=True), 'wall-c-far': wallrock(25, 35, 13, 3, lite=True), 'wall-d-far': wallrock(30, 58, 17, 4, lite=True),
     'falls-main': falls_rock('main', 36, 24, 9, 9, 11), 'falls-main-far': falls_rock('main', 36, 24, 9, 9, 11, True), 'falls-veil': falls_rock('veil', 22, 14, 6, 8, 12), 'falls-veil-far': falls_rock('veil', 22, 14, 6, 8, 12, True),
-    'viaduct': viaduct, 'viaduct-far': lambda m: viaduct(m, True), 'train': train, 'train-far': lambda m: train(m, True), 'portal': abutment,
+    'viaduct': viaduct, 'viaduct-far': lambda m: viaduct(m, True), 'train': train, 'train-far': lambda m: train(m, True),
     'mesa-a': crag(15, 40, 31, 15, .85), 'mesa-b': crag(11, 28, 32, 13, .8), 'mesa-c': crag(8, 18, 33, 11, .85),
     'mesa-a-far': crag(15, 40, 31, 8, .85, True, .06, LOW), 'mesa-b-far': crag(11, 28, 32, 7, .8, True, .06, LOW), 'mesa-c-far': crag(8, 18, 33, 7, .85, True, .06, LOW),
-    'peak-a': peak(330, 270, 1, 40), 'peak-b': peak(290, 215, 2, 36), 'peak-c': peak(380, 330, 3, 42), 'peak-d': peak(240, 150, 4, 30, .55, .3), 'ridge-e': peak(260, 95, 5, 28, 1.5, .62, 1.),
+    'peak-a': peak(330, 270, 1, 40), 'peak-b': peak(290, 215, 2, 36), 'peak-c': peak(380, 330, 3, 42), 'ridge-e': peak(260, 95, 5, 28, 1.5, .62, 1.),
 }
