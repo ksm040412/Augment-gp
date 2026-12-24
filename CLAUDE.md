@@ -106,6 +106,7 @@
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 2026-12-21 예외: 온라인 기획 개정과 O0(무료 서버 조사·로컬 기술 검증)를 먼저 수행한다. O1 이후 정식 구현·외부 배포는 별도 승인 대상이다.
+- **온라인 M0 (2026-12-24, 사용자 결정):** 서버는 Cloudflare Workers Free + SQLite Durable Objects로 확정, Render·Oracle은 사용 안 함(기록만 보존). 경기 규칙·메시지 처리는 `tools/online-o0/`의 `room.mjs`·`room-host.mjs`·`entry.mjs` 한 벌을 Node(로컬 검사용)와 `tools/online-cloudflare/`가 함께 쓴다. 상한은 `src/limits.mjs`(**제안**) 한 곳. 접속 키는 Cloudflare Secret `ONLINE_ACCESS_KEY`에만 둔다. 배포는 사용자가 `cloudflare-release` 브랜치로만 한다. 서버나 `js/sim/`을 바꾸면 `npm test --prefix tools/online-cloudflare`도 돌린다 (`docs/ONLINE-CLOUDFLARE.md`, `docs/ONLINE-CLOUDFLARE-DEPLOY.md`).
 - 로컬 O0 서버를 공식 진입점이나 싱글플레이에서 호출하지 않는다. 물리는 기존 js/sim을 재사용한다.
 
 ## 작업 순서 (Claude = 공식 코드 통합 담당)

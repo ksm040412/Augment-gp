@@ -1,6 +1,8 @@
 // Standalone O1 lab. This entry is not imported by any single-player route.
 // The tab owns a single live seat; leaving the page discards its in-memory recovery token.
 import {createO1Session,suggestedSocketURL} from './o1-session.js';
+import {requestEntry} from './o1-entry.js';
+import {createInputPace} from './o1-input-pace.js';
 import {diagnosticPanel} from './o1-diagnostic-panel.js';
 import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
@@ -44,12 +46,17 @@ let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,track=n
 let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null;
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
 const trackURL=new URL('../../data/tracks.json',import.meta.url);
-const session=createO1Session({onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
+const session=createO1Session({entry:requestEntry,onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
 $('o1-endpoint').value=suggestedSocketURL(location.href);
 const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
 const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
   render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
 const quality=diagnosticPanel(report);
+// 화면 반응과 전송을 같은 순간에 맞춘다. 묶여서 늦게 보낸 입력은 예측에도 그때 넣는다.
+const pace=createInputPace({send:v=>{
+  const seq=session.input(v);if(seq===null)return false;
+  lastInputAt=performance.now();motion?.input({...v,seq},lastInputAt);return true;
+}});
 disconnectBtn.onclick=()=>session.disconnect('manual');
 function paint(){
   const s=session.state(),racing=['RACING','RESUME'].includes(phase);
@@ -67,18 +74,24 @@ function paint(){
 function applyPhase(p){
   if(typeof p!=='string'||p===phase)return;
   cadence.boundary();phase=p;motion?.freeze(p);view?.setPhase(p);
-  if(!['RESUME','RACING'].includes(p)){view?.clearInput();input=neutral();}
+  if(!['RESUME','RACING'].includes(p)){view?.clearInput();input=neutral();pace.clear();}
   if(p!=='PICK'){offer=null;requestPending=false;deadline=null;}
   paint();
 }
 function resetView(){
   setCondition(null);epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
-  input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;sceneFailed=false;requestPending=false;
+  pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';
 }
+let retry=0;
+const ENDED={left:'방에서 나왔습니다.','server-restarted':'서버가 다시 시작되어 경기가 종료됐어요. 이 경기는 이어서 할 수 없어요. 새 방을 만들거나 화면을 닫아 주세요.',
+  'room-ended':'방이 이미 끝났습니다. 새 방을 만들어 주세요.','lobby-idle':'대기실을 오래 비워 두어 방을 닫았습니다.',
+  finished:'경기가 끝나 방을 닫았습니다.','time-limit':'방 사용 시간(30분)이 끝나 닫았습니다.'};
+const RETRY=new Set(['closed','heartbeat','blocked','timeout','socket-error','server-backpressure','server-busy']);
 function connectionChanged({status:next,reason,canResume}){
   connection=next;
-  if(next==='connecting')status('서버 응답을 기다리고 있습니다. 무료 서버가 절전 중이면 기동에 시간이 걸립니다.');
+  clearTimeout(retry);
+  if(next==='connecting')status(canResume?'같은 차량으로 다시 연결하고 있습니다.':'서버 응답을 기다리고 있습니다.');
   if(next==='offline'){
     if(!view)epoch++; // invalidate any unresolved asset/view creation
     finishedMotion=motion?.metrics()??finishedMotion;applyPhase('OFFLINE');view?.clearInput();motion?.reset();input=neutral();frame=null;authority=null;
@@ -88,17 +101,22 @@ function connectionChanged({status:next,reason,canResume}){
       'wrong-room-mode':'O1 주행용 방 코드를 입력하세요.','drive-disabled':'이 서버에는 O1 주행 모드가 활성화되지 않았습니다.',
       'room-unavailable':'방을 찾을 수 없거나 정원이 찼습니다.','not-o1':'O1 주행을 지원하는 서버가 아닙니다.',
       'resume-denied':'재접속 유예가 끝났거나 차량을 복구할 수 없습니다.','timeout':'서버 응답 시간이 초과됐습니다.',
-      'heartbeat':'서버 상태가 응답하지 않았습니다.','server-backpressure':'서버 전송 대기열이 밀려 연결을 닫았습니다.'};
+      'heartbeat':'서버 상태가 응답하지 않았습니다.','server-backpressure':'서버 전송 대기열이 밀려 연결을 닫았습니다.',
+      'blocked':'서버에 닿지 못했습니다. 이 네트워크에서 막혔을 수 있습니다.','no-server':'이 주소에는 온라인 서버가 없습니다. 안내받은 서버 주소에서 열어 주세요.',
+      'not-configured':'서버에 접속 키가 아직 저장되지 않았습니다.','daily-limit':'오늘 무료 사용량이 거의 찼습니다. 새 방은 내일 오전 9시(한국 시간) 이후에 만들 수 있습니다.',
+      'server-busy':'서버가 요청을 받지 못했습니다. 오늘 무료 사용량을 다 썼을 수도 있습니다.','forbidden-origin':'이 화면 주소는 서버에서 허용되지 않았습니다.'};
     status((map[reason]??'서버 연결이 끊겼습니다.')+(canResume?' 같은 방의 15초 유예 내에 재접속하세요.':' 서버 주소와 연결을 확인하세요.'));
+    // 저절로 끊겼을 때만 15초 유예 안에서 다시 연결한다. 서버가 재시작됐다면 이 과정에서 바로 알게 된다.
+    const lost=session.lostFor();
+    if(canResume&&!sceneFailed&&!document.hidden&&RETRY.has(reason)&&lost!==null&&lost<14000)retry=setTimeout(()=>session.resume(),lost<500?300:2000);
   }
-  if(next==='ended'){applyPhase('OFFLINE');resetView();status(reason==='left'?'방에서 나왔습니다.':'재접속 유예가 끝나 시험이 종료됐습니다.');}
+  if(next==='ended'){applyPhase('OFFLINE');resetView();status(ENDED[reason]??'재접속 유예가 끝나 시험이 종료됐습니다.');}
   paint();
 }
 function onInput(v){
   const next={steer:v.steer,throttle:v.throttle,brake:v.brake};
   if(input.steer===next.steer&&input.throttle===next.throttle&&input.brake===next.brake)return;
-  const seq=session.input(next);if(seq===null)return;
-  input=next;lastInputAt=performance.now();motion?.input({...next,seq},lastInputAt);
+  input=next;pace.push(next);
 }
 async function prepare(m){
   const ticket=epoch;

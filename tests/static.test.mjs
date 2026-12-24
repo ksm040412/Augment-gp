@@ -13,9 +13,9 @@ function walk(dir) {
 }
 // vendor/ (Three.js 원본) 는 주석 속 설명 주소(위키백과 등) 때문에 이 글자 검사에서 뺀다. 대신 tests/stage3d-0.test.mjs 가
 // 파일 고정값(sha256)을, tests/view3d.check.mjs 가 실제 외부 요청 0건을 검사한다 (3D-0, 2026-12-14).
-const shipped = ['index.html', 'app.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', 'online-o1.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
+const shipped = ['index.html', 'app.html', 'ag07.html', 'season.html', 'career.html', 'garage.html', 'online-o1.html', 'online-test.html', ...walk(join(ROOT, 'js')).map((p) => p.slice(ROOT.length)), ...walk(join(ROOT, 'css')).map((p) => p.slice(ROOT.length))];
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
-const o1Only=f=>f==='online-o1.html'||f==='css/online-o1.css'||f.startsWith('js/online/');
+const o1Only=f=>['online-o1.html','online-test.html','css/online-o1.css','css/online-test.css'].includes(f)||f.startsWith('js/online/');
 
 test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () => {
   for (const f of shipped) {
@@ -215,7 +215,7 @@ test('O1 네트워크는 별도 진단 페이지에 격리되고 공식 저장�
       if(!/^js\/online\/o1-session\.js$/.test(f))
         assert.doesNotMatch(s,/new\s+WebSocket\s*\(/,f);
     }else{
-      assert.doesNotMatch(s,/online-o1\.html|from\s+['"][^'"]*\/online\//,f);
+      assert.doesNotMatch(s,/online-(?:o1|test)\.html|from\s+['"][^'"]*\/online\//,f);
     }
   }
 });

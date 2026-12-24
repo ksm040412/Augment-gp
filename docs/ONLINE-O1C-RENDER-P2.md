@@ -1,5 +1,7 @@
 # O1-c P2: reduce the rival's one-frame jump on impact notice
 
+> **사용 안 함 (사용자 결정, 2026-12-24):** 온라인 서버는 Cloudflare로 확정했다([구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md)). 아래 Render 내용은 측정 기록과 설치 자료로만 남긴다. 새로 가입하거나 배포하지 않는다.
+
 PR #141 baseline: `21166e937d6152ba804de0998eec887a0ca67bea`. This change is client presentation only. The original delayed rival was mixed with a more recent self prediction. The authoritative impact then moved the rival representation to a shared pose in one render frame. The reproduced 170 ms rear-impact jump was from −2.992 m to +4.899 m in the observing car's longitudinal frame.
 
 **Chosen:** retain the ordinary buffer at distance. For launched two-car O1-c views, gradually blend toward visualization on a shared time reference between 26 m and 12 m (centre to centre). Project the observed relative velocity for at most 220 ms, using the last real pair if the buffer is starved. Stop that visual extrapolation at the first predicted intersection of the fixed-heading footprints, only when all four axes agree. This bounds which point to show, not where either car drives. Sufficiently clear side-by-side lanes are never clamped by the front/rear axis alone, and opening positions are not pinned. Confirmation still switches to the previous authoritative impact path. No new wire fields, impulses, steering changes, or changes to local pose/camera inputs.

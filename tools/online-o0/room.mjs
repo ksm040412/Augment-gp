@@ -2,7 +2,7 @@
 // Canonical selection receipts are synchronized; online effect installation is O2,
 // not simulated by altering the recipient's lap or bypassing an acquisition guard.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import tracks from '../../data/tracks.json' with { type: 'json' }; // Node와 Cloudflare 묶음이 같은 파일을 쓴다
 import { buildTrack } from '../../js/sim/track.js';
 import { createRace, stepRace, setDriver, raceStandings, lightsAt } from '../../js/sim/race.js';
 import { DEFAULT_CAR } from '../../js/sim/params.js';
@@ -23,9 +23,10 @@ import { registerRepairBudget } from '../../js/sim/repair-budget.js';
 import { O1ContactWire } from './o1-contact-wire.mjs';
 import { getRaceResult } from '../../js/sim/race-results.js';
 
-const circuit = buildTrack(JSON.parse(readFileSync(new URL('../../data/tracks.json',import.meta.url))).tracks['harbor-ring']);
+const circuit = buildTrack(tracks.tracks['harbor-ring']);
 const stages = ['START_PICK','LAP_3_PICK','LAP_5_PICK','LAP_7_PICK'];
 const laps = [1,3,5,7], zero = Object.freeze({steer:0,throttle:0,brake:0});
+const MAX_QUEUED_INPUTS=3;
 const integer = v=>Number.isSafeInteger(v)&&v>=0;
 const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
 const rounded = value=>Math.round(value*1000)/1000;
@@ -71,7 +72,7 @@ export class O0Room {
     // not driving input; use the same stock driver before and after reconnect.
     if(!this.diagnostic)setDriver(this.race,carId,human,{log:false});
     const seat={id:randomUUID(),token:randomBytes(32).toString('base64url'),carId,human,
-      send,ready:false,inputSeq:-1,appliedSeq:-1,nextSeq:null,op:-1,away:null};
+      send,ready:false,inputSeq:-1,appliedSeq:-1,nextSeq:null,steer:0,queue:[],op:-1,away:null};
     this.seats.push(seat);return seat;
   }
   synchronize(seat){
@@ -86,7 +87,7 @@ export class O0Room {
     if(this.result)seat.send(this.result);
   }
   detach(seat){
-    seat.nextSeq=null;seat.send=null;seat.away=this.now();seat.ready=false;
+    seat.nextSeq=null;seat.queue.length=0;seat.steer=0;seat.send=null;seat.away=this.now();seat.ready=false;
     if(!this.diagnostic)this.race.launchReaction.clear(seat.carId);
     setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
   }
@@ -147,7 +148,7 @@ export class O0Room {
   open(now){
     this.phase='PICK';this.seq++;this.decisions.clear();this.deadline=now+this.pickMs;
     for(const s of this.seats){
-      s.op=-1;s.nextSeq=null;
+      s.op=-1;s.nextSeq=null;s.queue.length=0;s.steer=0;
       s.human.setInput(zero);
     }
     let next=this.deck;
@@ -205,9 +206,18 @@ export class O0Room {
       if(!['RACING','RESUME'].includes(this.phase)||!integer(m.seq)||m.seq<=s.inputSeq||
         !fraction(m.steer,-1)||!fraction(m.throttle,0)||!fraction(m.brake,0))return 'invalid-input';
       s.inputSeq=m.seq;
-      if(this.o1)s.nextSeq=m.seq;
-      s.human.setInput({steer:m.steer,throttle:m.throttle,brake:m.brake});
-      if(this.race.launchReaction.active)this.race.launchReaction.input(s.carId,this.race.tick+1,m.throttle,m.brake);
+      const next={seq:m.seq,steer:m.steer,throttle:m.throttle,brake:m.brake};
+      // 짧은 조향 탭의 누름과 뗌이 같은 계산 전에 함께 도착하면, 누름을 한 번 계산한 뒤 뗌을 쓴다.
+      // 페달만 바뀌었거나 이미 계산한 조향이면 예전처럼 최신 값 하나만 남긴다.
+      if(this.o1&&this.phase==='RACING'&&s.nextSeq!==null){
+        const last=s.queue.at(-1);
+        if(last?last.steer!==next.steer:s.steer!==0&&s.steer!==next.steer){
+          if(s.queue.length<MAX_QUEUED_INPUTS)s.queue.push(next);else s.queue[s.queue.length-1]=next;
+          return;
+        }
+        if(last){s.queue[s.queue.length-1]=next;return;}
+      }
+      this.applyInput(s,next);
       return;
     }
     const service=this.o1&&m.type==='service';
@@ -235,6 +245,11 @@ export class O0Room {
     this.broadcast({type:'selected',seq:this.seq,participantId:s.id});
     if(this.seats.every(p=>this.decisions.has(p.carId)))this.commit(now);
     else this.sendSelectionState(s);
+  }
+  applyInput(s,v){
+    if(this.o1){s.nextSeq=v.seq;s.steer=v.steer;}
+    s.human.setInput({steer:v.steer,throttle:v.throttle,brake:v.brake});
+    if(this.race.launchReaction.active)this.race.launchReaction.input(s.carId,this.race.tick+1,v.throttle,v.brake);
   }
   snapshot(){
     if(this.finalSnapshot)return this.finalSnapshot;
@@ -270,6 +285,7 @@ export class O0Room {
     // under this seat's control. Input submission cannot imply simulated time.
     if(this.o1)for(const s of this.seats)if(s.send&&s.nextSeq!==null){
       s.appliedSeq=s.nextSeq;s.nextSeq=null;
+      if(s.queue.length)this.applyInput(s,s.queue.shift());
     }
     if(this.seq<4&&this.seats.some(s=>this.race.byId[s.carId].session.lap>=laps[this.seq]-1))this.open(now);
     if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)){

@@ -1,5 +1,7 @@
 # 로컬 온라인 O0 실행 가이드
 
+> **서버 확정 (사용자 결정, 2026-12-24):** Cloudflare Workers Free + SQLite Durable Objects를 쓴다. Render와 Oracle은 **사용 안 함**이다. [구조와 한도](../../docs/ONLINE-CLOUDFLARE.md) · [켜는 법](../../docs/ONLINE-CLOUDFLARE-DEPLOY.md). 아래의 Render·Oracle 언급은 이전 기록이다. 이 폴더의 Node 서버는 로컬 검사용으로 유지한다. 경기 규칙(`room.mjs`)과 메시지 처리(`room-host.mjs`)는 Cloudflare(`tools/online-cloudflare`)와 같은 파일을 쓴다.
+
 공식 Pages나 싱글플레이에서는 이 디렉터리를 로드하지 않는다. **운영 서버·정식 매치메이킹·시즌 DB 구현이 아니다.** 실제 하버 링 물리/공식 AI 재사용과 공통 선택 **영수증**의 전송을 시험한다. 카드를 정식 온라인 효과로 설치하지 않는다. 온라인 효과·진화·시너지 통합은 [O2 미결 사항](../../docs/ONLINE-AUGMENTS.md).
 
 ## 개발 환경에서 재현

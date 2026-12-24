@@ -25,16 +25,17 @@ async function gatedProxy(upstream){
   const fixed=new URL(upstream);assert.equal(fixed.protocol,'ws:');assert.equal(fixed.hostname,'127.0.0.1');
   const httpOrigin=upstream.replace('ws:','http:');
   const h=http.createServer((req,res)=>{
-    const f=http.get({host:'127.0.0.1',port:fixed.port,path:req.url},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});
+    const f=http.request({host:'127.0.0.1',port:fixed.port,path:req.url,method:req.method,
+      headers:req.method==='POST'?{origin:httpOrigin,'content-length':req.headers['content-length']}:{}},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});req.pipe(f);
     f.on('error',()=>res.writeHead(502).end());
   });
   const w=new WebSocketServer({server:h});const connections=new Set();
   let holding=false,armed=false,queued=[];
   const health={opens:0,closes:0,tick:null,lastFrameAt:null,errors:0,holdOverflow:false};
   function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:false});}
-  w.on('connection',back=>{
+  w.on('connection',(back,req)=>{
     health.opens++;
-    const front=new WebSocket(upstream,{origin:new URL(httpOrigin).origin});
+    const front=new WebSocket(new URL(req.url,upstream),{origin:new URL(httpOrigin).origin});
     connections.add(back);connections.add(front);const pending=[];
     back.on('message',data=>{
       if(armed){const m=JSON.parse(data);if(m.type==='input'&&m.throttle>0){holding=true;armed=false;}}

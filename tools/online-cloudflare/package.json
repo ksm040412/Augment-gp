@@ -1,0 +1,13 @@
+{
+  "name": "augment-gp-online-cloudflare",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "build": "node scripts/build-assets.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "test": "node --test --test-concurrency=2 test/*.test.mjs"
+  },
+  "devDependencies": { "esbuild": "0.28.2", "miniflare": "4.20260730.0", "wrangler": "4.177.0" }
+}

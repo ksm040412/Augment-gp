@@ -3,7 +3,7 @@
 const TARGETS = Object.freeze({ physicsHz: 60, snapshotHz: 20 });
 const BINS = 50;
 const MAX_DISCONNECTS = 12;
-const CLOSE_REASONS=new Set(['native-heartbeat','backpressure','socket-error','peer-closed','transport-lost']);
+const CLOSE_REASONS=new Set(['native-heartbeat','silence','backpressure','socket-error','peer-closed','transport-lost']);
 const counter = n => Number.isSafeInteger(n) && n >= 0;
 
 function rates(raceMs, physicsTicks, snapshots) {
