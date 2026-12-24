@@ -1,5 +1,19 @@
 # 진행 기록
 
+### 2026-12-24 · v0.2.81 통합: 서킷 8곳 배경 + 레이싱카 디테일 — 독립 재검수 요청
+
+- 이유: 사용자 요청. 열린 PR 9개를 하나로 합쳤다. 기준 main `12c24bc`(v0.2.80), 브랜치 `claude/integrate-v0.2.81`. 새 디자인은 없고 병합·배포하지 않았다. 원래 PR 브랜치는 고치지 않았다.
+- 순서대로 병합(merge 커밋 9개): #172 레이싱카 `c714c0f`, #171 리지 파크 `811e050`, #173 크레센트 베이 `a3dd019`, #174 메리디언 GP `fe171b6`, #175 루멘 시티 `8b2acba`, #176 에어로 필드 `a7f5888`, #177 레드 쿼리 `0eb95b5`, #178 솔트 런 `c399f90`, #179 글라스 게이트 `7aba7f6`.
+- 충돌: `ag07-course-art.js`는 서킷별 블록·이름표·`mountDetails`·`look` 선언 위치를 모두 남기고 매번 문법 검사. `static.test.mjs`는 허용 항목을 모두 남김. 각 PR에서 더한 줄이 빠지지 않았는지 비교함. `ag-worker.js`·`app.html`은 `npm run app:pack`으로 다시 만듦(428개 파일, `55fb7a0f02113d3c`).
+- 버전: 0.2.81, 패치노트 추가. `app-auto-update`에 실제 배포본 `12c24bc`(v0.2.80) → v0.2.81(`AGP_ONLY=last`)을 추가하고, 시험용 미래 버전을 0.2.82·0.2.83으로 올림. `patch-notes-design`의 버전 숫자도 맞춤.
+- 검사 기준 변경(사용자 요청): `ag07-background-phase1`에서 이번 서킷 8곳은 코퍼 웍스처럼 한 프레임 80만 개·300회 이하로 본다. 시야·겹침·표지 검사는 그대로다.
+- 성능(차 8대 + 후방 미러, 새 레이싱카 포함, 10m 간격 × 두 시점, 한도 80만·300회): 가장 무거운 곳은 메리디언 GP로 최대 749,437개·222회. 서킷별 최대는 에어로 589,487·202, 리지 410,426·172, 솔트 543,692·186, 크레센트 562,096·192, 레드 쿼리 644,709·191, 루멘 607,586·199, 글라스 717,975·188.
+- 통과: `npm test` 1334/1334, `app:check`, `ag07-background-phase1` 7곳(에어로 제외), `ag07-<서킷>` 8곳과 `ag07-harbor-ring`·`ag07-copper-works` 각 6가지, `ag07-aero-field-models`, `ag07-race-car` 9가지, `race3d`, `collision3d`, `wheels3d`, `cockpit3d`, `cockpit3d-3b`, `race-loading` 6부분(리지 파크 첫 진입 100KB/s 146.7초, 50KB/s 285.8초), `app-offline` 3부분, `app-auto-update` 12가지, `patch-notes-design`, `gpu-test-load`, `garage-catalog`, `garage-driver`, `helmet-visual`.
+- **실패 1:** `ag07-background-phase1` aero-field. 2249m → 2419m 시선 1건. v0.2.80의 원래 1m 벽에 이미 막혀 있던 시선임을 직접 확인해 배경과 검사를 고치지 않았다. 근거는 `docs/AG07-AERO-FIELD.md` 'v0.2.81 통합 확인'.
+- **실패 2(기존 실패):** `race-rear-mirror` 480×280 겹침 1건. main에서도 실패한다고 알려진 항목이고 이번에 고치지 않았다.
+- 미실행: 전체 `npm run test:browser`, `spin3d`, `free-drive`, `circuit-training`, `academy-*` 화면 검사, `gpu-test-load` 밖의 gpu-test 검사, WebKit, 10랩 완주 화면. 미검증: iPhone·iPad·사지방 PC 실기기 FPS·발열·화면, 느린 인터넷에서 새 서킷의 첫 진입.
+- 다음 작업: 독립 재검수 → 사용자 병합 → 실기기에서 업데이트와 서킷 8곳, 레이싱카 확인.
+
 ### 2026-12-23 · AG07 레이싱카 디테일 2차 (티캠·콕핏) — 독립 검수 요청
 
 - 이유: 사용자 요청. 헬멧 뒤가 로봇 얼굴처럼 보이고, 앞차 뒷모습·타이어·재질이 단순했다. 기준 main `12c24bc`(v0.2.80). 버전은 올리지 않았고 병합·배포하지 않았다.
