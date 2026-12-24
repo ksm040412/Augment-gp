@@ -120,7 +120,7 @@ test('드나들기를 반복해도 형상과 재질을 한 번씩만 정리하�
   }
 });
 test('한 바퀴 5m 간격: 앞 화면 배경이 삼각형 42만·그리기 130회 이내(차·도로·미러 몫을 뺀 목표)',()=>{
-  // 차 8대·도로·미러는 변경 전 실제 화면에서 최대 약 24만·134회(옛 배경 포함). 합계 목표 68만·270회
+  // 차 8대·도로·미러가 실제 화면에서 최대 약 30만·160회를 쓴다. 합계 한도는 사용자 결정 75만·280회(ag07-background-phase1 이 실제 화면으로 검사)
   let mt=0,mc=0,at=0,k0=0;const share=[0,0,0],eye=new T.Vector3();
   for(let s=0;s<track.length;s+=5){
     const p=poseAt(track,s),c=new T.PerspectiveCamera(71,16/9,.18,2500);let t=0,k=0;c.position.set(p.x,1.5,p.y);c.lookAt(p.x+Math.cos(p.heading),1.4,p.y+Math.sin(p.heading));c.updateMatrixWorld();eye.copy(c.position);
