@@ -15,7 +15,7 @@ progress{width:100%;height:10px;accent-color:#00ccca}
 section{margin:12px 0;padding:14px;background:#101f2c;border:1px solid #496577;border-radius:9px}
 section[data-ok=true] h2{color:#79f2dc}section[data-ok=false] h2{color:#ffac95}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:#aabac5}dd{margin:0;font-weight:700}
-textarea{width:100%;margin-top:8px;font:14px/1.4 ui-monospace,monospace;color:inherit;background:#0a1822;border:1px solid #456071;border-radius:7px}
+textarea{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,monospace;color:inherit;background:#0a1822;border:1px solid #456071;border-radius:7px}
 [hidden]{display:none!important}
 .go a{display:inline-block;min-height:44px;padding:10px 0;color:#83eee6;font-weight:700}
 .note{color:#aabac5;font-size:14px}

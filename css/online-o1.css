@@ -7,7 +7,8 @@
 .race-ui{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}#o1-stage:not([data-rendered]) .race-ui{visibility:hidden}
 /* The race overlay uses the same local #pads, minimap/rear stack and AG06/AG07
    stylesheets as the official cockpit. Only network-specific instruments live here. */
-html,body{touch-action:auto}
+/* 확대를 막는다. 위아래 밀기와 글자 선택은 data-scroll 칸(대기실·진단 창)에서만 된다. */
+html,body{touch-action:none}
 #o1-canvas,#o1-controls,.race-ui{touch-action:none}
 #o1-lobby,#o1-quality-panel{touch-action:pan-y;user-select:text;-webkit-user-select:text}
 #o1-stage[data-rendered] .strip{left:50%;right:auto;transform:translateX(-50%);max-width:calc(100% - 365px);gap:5px}
@@ -29,7 +30,7 @@ html,body{touch-action:auto}
 #pads .cluster{align-items:flex-end}
 @media(max-width:900px){#o1-stage[data-rendered] .strip{max-width:calc(100% - 335px)}#o1-stage[data-rendered] #o1-online-state{max-width:6em}}
 @media(max-width:650px){#o1-stage[data-rendered] .strip{left:50%;max-width:calc(100% - 230px)}#o1-stage[data-rendered] .strip #o1-online-state{display:none}}
-#o1-lobby{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,600px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;background:#101f2cf7;border:1px solid #496371;border-top:3px solid var(--teal);border-radius:12px;padding:clamp(12px,2.3vw,23px);box-shadow:0 16px 60px #020810aa}#o1-lobby h1,#o1-lobby h2{margin:0 0 7px}#o1-lobby p{margin:.55em 0}#o1-lobby button{padding:6px 12px;min-height:36px}#o1-lobby button:disabled{opacity:.55;cursor:default}#o1-lobby input{border:1px solid #527282;background:#071721;color:#f4fafb;border-radius:5px;padding:6px;max-width:100%;min-width:0}
+#o1-lobby{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,600px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;background:#101f2cf7;border:1px solid #496371;border-top:3px solid var(--teal);border-radius:12px;padding:clamp(12px,2.3vw,23px);box-shadow:0 16px 60px #020810aa}#o1-lobby h1,#o1-lobby h2{margin:0 0 7px}#o1-lobby p{margin:.55em 0}#o1-lobby button{padding:6px 12px;min-height:36px}#o1-lobby button:disabled{opacity:.55;cursor:default}#o1-lobby input{font-size:16px;border:1px solid #527282;background:#071721;color:#f4fafb;border-radius:5px;padding:6px;max-width:100%;min-width:0}
 @media(max-height:400px){.strip{min-height:28px}.strip b{font-size:16px}.strip button{font-size:11px;padding:2px 7px}.signal{top:calc(var(--top) + 36px)}.instruments{padding:3px 6px}#o1-lobby{font-size:13px}}
 @media(max-width:470px){.strip small{display:none}.strip{gap:5px}.strip button{padding:4px}.strip nav{gap:2px}}
 #o1-rival-input{border-top:1px solid #46616a;margin-top:3px;padding-top:2px;font-size:10px;min-width:74px;color:#f1c8a4}
@@ -61,6 +62,10 @@ html,body{touch-action:auto}
 #o1-quality-panel header{display:flex;justify-content:space-between;gap:1rem;align-items:center;color:#5ce4db}
 #o1-quality-panel p,#o1-quality-panel pre{font:400 .8rem/1.45 system-ui,sans-serif;white-space:pre-wrap;margin:.4rem 0}
 #o1-quality-panel button{padding:.3rem .6rem;color:#fff;background:#193b46;border:1px solid #4a777c;border-radius:.3rem}
-#o1-quality-panel textarea{width:100%}
+#o1-quality-panel textarea{width:100%;font-size:16px}
+#o1-quality-panel #o1-disconnect{display:block;margin-top:.8rem;background:#4a2a26;border-color:#8a5148}
+/* 재접속 안내가 떠 있는 동안에는 주행 버튼을 숨긴다. */
+#o1-stage[data-away] #o1-controls{visibility:hidden}
+#o1-grace{font-weight:750;color:#ffe29b;font-variant-numeric:tabular-nums}
 
 @media(max-height:400px){.instruments{top:calc(var(--top) + 34px)}.condition-details{top:0;right:calc(100% + 5px)}}

@@ -4,7 +4,7 @@ export function diagnosticPanel(read){
   const trigger=document.createElement('button'),panel=document.createElement('section');
   trigger.id='o1-quality';trigger.type='button';trigger.textContent='진단';trigger.setAttribute('aria-controls','o1-quality-panel');trigger.setAttribute('aria-expanded','false');
   document.querySelector('#o1-stage header nav').append(trigger);
-  panel.id='o1-quality-panel';panel.setAttribute('aria-label','주행 품질 진단');panel.hidden=true;
+  panel.id='o1-quality-panel';panel.dataset.scroll='';panel.setAttribute('aria-label','주행 품질 진단');panel.hidden=true;
   panel.innerHTML='<header><b>주행 품질 진단</b><button type="button" data-close>닫기</button></header><p>경기를 멈추지 않습니다. 최근 주행 표본 기준.</p><pre data-values></pre><button type="button" data-copy>결과 복사</button><span data-status role="status"></span><textarea hidden readonly aria-label="복사용 진단 결과"></textarea>';
   document.body.append(panel);const values=panel.querySelector('pre'),status=panel.querySelector('[data-status]'),fallback=panel.querySelector('textarea');
   function refresh(){if(panel.hidden)return;
@@ -37,5 +37,5 @@ export function diagnosticPanel(read){
     try{await navigator.clipboard.writeText(data);status.textContent=' 복사했습니다.';}
     catch{fallback.value=data;fallback.hidden=false;fallback.focus();fallback.select();status.textContent=' 선택한 내용을 직접 복사하세요.';}
   };
-  return {refresh};
+  return {refresh,add:node=>panel.append(node),close(){if(!panel.hidden)toggle(false);}};
 }
