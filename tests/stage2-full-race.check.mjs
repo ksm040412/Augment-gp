@@ -98,7 +98,7 @@ try{
   assert.deepEqual(outcome.contacts.map(x=>[x.type,x.tick,x.a,x.b]),model.race.contact.log.map(x=>[x.type,x.tick,x.a,x.b]));
   if(mirror)assert.deepEqual(outcome,canonicalResult);
   else canonicalResult=outcome;
-  await p.getByRole('button',{name:'닫기'}).click();
+  await p.getByRole('button',{name:'화면 보기'}).click();
   await p.locator('#race-results-open').click();
   assert.deepEqual(await p.evaluate(()=>window.__agp3d.snapshot().raceResult.result),outcome.result);
   assert.deepEqual(errors,[]);

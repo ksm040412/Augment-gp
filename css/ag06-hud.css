@@ -275,6 +275,8 @@
 #view3d.ag06 #race-results .race-results-course { color:#70e6dd; font-weight:800; }
 #view3d.ag06 #race-results th, #view3d.ag06 #race-results td { border-bottom-color:#5167768b; }
 #view3d.ag06 #race-results button { border-width:1px; border-color:#a3cad188; background:#244252; border-radius:5px; }
+/* 결과 창의 기본 행동 하나만 강조한다 (단일: 다시 경기 / 시즌: 챔피언십 순위) */
+#view3d.ag06 #race-results #race-results-retry:not(:disabled) { background:#62dbca; border-color:#9ff3e6; color:#0c1e2e; font-weight:800; }
 #view3d.ag06 .race-results-dock button { border-width:1px; border-color:#a3e3d5a6; background:#27505a; border-radius:5px; }
 
 #view3d.ag06 .ag06-rank[data-pulse^="up-"] .ag06-rank-trend::before,

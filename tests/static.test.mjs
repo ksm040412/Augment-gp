@@ -113,10 +113,10 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
     if(o1Only(f))continue;
     const s = read(f);
     assert.doesNotMatch(s, /WebSocket|XMLHttpRequest|indexedDB/, f);
-    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js','js/ui/academy-storage.js','app.html','js/ui/app-return.js'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
-    if(f==='app.html'||f==='js/ui/app-return.js'){ // 앱 홈 표시·첫 연출: 이 창에서만 남는 표시 세 개뿐, 기록 저장소는 쓰지 않는다
+    if(!['js/ui/championship-storage.js','js/ui/championship-checkpoint.js','js/ui/academy-storage.js','app.html'].includes(f)) assert.doesNotMatch(s,/sessionStorage/,f);
+    if(f==='app.html'){ // 앱 홈 표시·첫 연출: 이 창에서만 남는 표시 세 개뿐, 기록 저장소는 쓰지 않는다
       const uses=[...s.matchAll(/sessionStorage\.(\w+)\(([^,)]+)/g)].map((m)=>m[1]+' '+m[2]);
-      assert.deepEqual(uses,f==='app.html'?["setItem 'augment-gp.app.home'","getItem 'augment-gp.app.launch'","setItem 'augment-gp.app.launch'","getItem 'augment-gp.app.intro'","setItem 'augment-gp.app.intro'"]:['getItem APP_HOME_KEY'],f);
+      assert.deepEqual(uses,["setItem 'augment-gp.app.home'","getItem 'augment-gp.app.launch'","setItem 'augment-gp.app.launch'","getItem 'augment-gp.app.intro'","setItem 'augment-gp.app.intro'"],f);
       assert.equal([...s.matchAll(/sessionStorage/g)].length,uses.length,f);
     }
     if(f==='js/ui/championship-storage.js'){

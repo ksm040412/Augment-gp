@@ -27,7 +27,7 @@ import * as repairRoutes from './ag07-repair-route.js';
 import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions } from '../sim/damage.js';
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
-import { createRaceResultsView } from './race-results.js?v=helmet4';
+import { createRaceResultsView } from './race-results.js?v=nav1';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { installBlueFlags } from '../sim/blue-flags.js';
@@ -120,7 +120,7 @@ function probeWebGL() {
   return out;
 }
 
-export async function startView3d({ backTo2d = './', raceLoading = window.__agpRaceLoading?.get()??null, benchmark = null } = {}) {
+export async function startView3d({ backTo2d = './?race=1', raceLoading = window.__agpRaceLoading?.get()??null, benchmark = null } = {}) {
   // Isolated GPU-lab document only. Ordinary URLs cannot activate this path.
   if(benchmark && (document.documentElement.dataset.gpuTest!=='frame'||!RACE||SEASON_ROUTE||ACADEMY_REQUESTED||!AG07)) throw Error('Invalid GPU test entry');
   if(raceLoading?.failed())return;
@@ -140,6 +140,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
   const leaveHref=ACADEMY?'./academy.html':SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
   raceLoading?.setBack(leaveHref);
+  const homeHref='./app.html'; // 메인 메뉴 = 앱 홈 한 곳
   const leaveText=ACADEMY?'교육 목록으로':SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
@@ -702,7 +703,8 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
   }
   // 세로 화면에서는 재개할 수 없다. 가로로 돌아온 뒤 직접 재개 (PRD 3쪽)
   // 화면 손실·안내 중에는 정지·재개·복구도 받지 않는다 (손실 중 R 이 복구 뒤 실행되지 않게, Codex 3D-2 검토 P1)
-  function togglePause() { if (!ag06MenuOpen() && !raceEnded() && !portrait && !inputBlocked() && !selectionHeld()) setPaused(!paused); }
+  // 완주한 뒤에는 정지할 것이 없으므로 정지 버튼·Esc 가 결과 창을 다시 연다
+  function togglePause() { if (raceEnded() && raceResults) { if (!inputBlocked() && !selectionHeld()) raceResults.show(); return; } if (!ag06MenuOpen() && !raceEnded() && !portrait && !inputBlocked() && !selectionHeld()) setPaused(!paused); }
   function requestRecover() { if (!raceEnded() && !paused && !portrait && !inputBlocked() && !selectionHeld() && !preparing()) drive.requestRecover(); }
   // 시점 전환 (3D-3a): T-Cam ↔ 콕핏. 그리기만 바뀐다 — 주행 고리·입력·정지 상태는 건드리지 않는다.
   // 다른 확인용 카메라(전체 등)에서 누르면 기본 시점 T-Cam 으로 돌아온다. 안내창(화면 손실 등) 중에는 받지 않는다
@@ -940,9 +942,9 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         }
       },true);
       window.addEventListener('click',e=>{
-        const p=ag06PauseRelease;
-        if(!p||!ag06MenuOpen()||performance.now()>=p.until||
-          !(e.detail>0||e.pointerType)||!ag06Ui.menu.node.contains(e.target)||
+        const p=ag06PauseRelease,opened=ag06MenuOpen()?ag06Ui.menu.node:document.querySelector('#race-results[open]');
+        if(!p||!opened||performance.now()>=p.until||
+          !(e.detail>0||e.pointerType)||!opened.contains(e.target)||
           Math.hypot(e.clientX-p.x,e.clientY-p.y)>24)return;
         ag06PauseRelease=null;
         if(e.cancelable)e.preventDefault();
@@ -1009,7 +1011,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
   if (SCENE === 'harbor' && !track) {
     // 코스 파일(data/tracks.json)은 2D 게임도 같이 쓴다 → 3D 전용 파일 실패와 달리 '2D는 그대로'라고 안내하지 않는다 (Codex 3D-1 검토 P2)
     const help=AG07_PRACTICE
-      ? '선택한 연습 코스 자료를 열 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 아래에서 하버 링 2D 경기로 이동할 수 있습니다.'
+      ? '선택한 연습 코스 자료를 열 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 아래에서 서킷 선택으로 돌아갈 수 있습니다.'
       : '코스 자료는 2D 게임도 함께 쓰므로, 지금은 2D 게임도 열리지 않거나 주행이 제한될 수 있습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
     fail('data', '코스 자료를 불러오지 못했습니다.', help, `원인: ${trackError && trackError.message ? trackError.message : trackError}`);
     return;
@@ -1025,7 +1027,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     const artAt = performance.now();
     const loaders = {
       ag07: async () => {
-        const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js?v=free1'),
+        const [layer,presentation,pack,prefsApi,catalogApi]=await Promise.all([import('./ag06-entry.js?v=nav1'),
           import('./ag07-presentation.js'),import('../render/3d/ag07-pack.js?v=helmet4'),import('./ag07-preferences.js'),import('./ag07-catalog-route.js')]);
         const release=await layer.acquireAG06Styles();
         let removeAG07=()=>{};
@@ -1037,7 +1039,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         }catch(e){removeAG07();release();throw e;}
       },
       ag06: async () => {
-        const layer=await import('./ag06-entry.js?v=free1');
+        const layer=await import('./ag06-entry.js?v=nav1');
         const release=await layer.acquireAG06Styles();
         try {
           const art=await (await import('../render/3d/ag05-pack.js')).loadAG05({approvedGloves:true});
@@ -1334,6 +1336,8 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         selectionView=await createRaceAugmentSelectionView({raceRoot:root,selection:drive.selection,
           confirm:confirmAugment,onTransition:syncSelection,stage4:stage4Active,catalog30:catalog30Active,catalogSize:ag07CatalogSize,legendaryTrial,legendaryOverrides,
           evolution:evolutionActive,extendedTrack:extendedEvolution?track:null,comboUi,
+          leave:{hint:SEASON_ROUTE?'지금 나가도 마지막으로 저장된 지점부터 이어갈 수 있습니다.':ACADEMY?'지금 나가면 이 수업은 처음부터 다시 시작합니다.':'지금 나가면 이번 경기 진행을 잃습니다.',
+            exits:[[leaveText,()=>location.assign(leaveHref)],['메인 메뉴',()=>location.assign(homeHref)]]},
           comboPreview:synergyApi?id=>drive.selection.synergyPreview?.(id):null});
         selectionBoundary=bindRaceSelectionBoundary({showing:selectionView.showing,onKey:selectionView.key,preparing:()=>preparing()||ag06MenuOpen()});
       }catch(e){
@@ -1360,7 +1364,8 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     }
     if (CIRCUIT) {
       if(!benchmark) {
-      if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: clearAll, championshipFinish:seasonFinish,
+      if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: () => { clearAll(); pauseBtn.setAttribute('aria-label','경기 결과 열기'); }, championshipFinish:seasonFinish,
+        homeHref, coursesHref: AG07 ? leaveHref : './ag07.html',
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
@@ -1450,6 +1455,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         return checkpointStore.restart().then(result=>{if(!result.ok)return false;location.reload();});
       },
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
+      onMain:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(homeHref);},
       ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
@@ -1547,6 +1553,8 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
       stepsTotal += drive.frame(virtualNow, active, RACE);
       if(academy){const prior=academy.stopped;academy.showPage(ag06MenuOpen()?ag06Ui.menu.page():null);coach.update(academy.update());if(!prior&&academy.stopped)clearAll();}
       syncSelection();
+      // 완주하면 조향·가속·브레이크·복구 버튼을 숨긴다(CSS). 아카데미가 같은 화면에서 새 경기로 바꾸면 다시 보인다
+      if (root.hasAttribute('data-race-finished') !== raceEnded()) root.toggleAttribute('data-race-finished', raceEnded());
       if (raceEnded()) raceResults?.update(!document.hidden && !inputBlocked());
       if (perfRec) {
         if (!perfRec.started && Math.abs(drive.session.car.vx) + Math.abs(drive.session.car.vy) > 0.01) perfRec.start(now); // 차가 움직이기 시작한 프레임 시각부터

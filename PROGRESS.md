@@ -31,6 +31,22 @@
 - 알려진 한계: 과충전은 다른 차가 있으면 −0.13%로 목표에 못 미친다. 도박과 추월 1단계는 경기에서 효과가 오차 안이다. 리지 파크·글라스 게이트에서는 추월·방어 효과가 거의 없다. 측정은 모두 AI 운전이다.
 - 다음 작업: 독립 검수 → 사용자 병합. 버전과 패치노트는 배포할 때.
 
+### 2026-12-24 · 화면 이동과 사용 편의 — 독립 검수 요청
+
+- 이유: 사용자 요청. 단일 경기를 마치고 결과 창을 닫으면 나갈 길이 없었다. 기준 main `341d9bb`(v0.2.81). 버전은 올리지 않았고 병합·배포하지 않았다. 규칙과 사진은 `docs/MENU-FLOW.md`.
+- 재현(v0.2.81, 844×390 터치): 닫은 뒤 나가는 버튼 0개, 정지·Esc 무반응, 완주 뒤에도 조작 버튼이 남음. 제보대로였다.
+- 내용: 결과 창 [화면 보기·메인 메뉴·서킷 선택·다시 경기(강조)], 완주 뒤 정지·Esc로 결과 창 다시 열기, 일시정지와 증강 선택 중 나가기, 완주 뒤 조작 버튼 숨김, 옵션 없는 첫 주소 → 앱 홈, 메인 메뉴 = 앱 홈으로 통일, 차고·아카데미·시즌·서킷 선택의 버튼 44px·글씨 11px, 2D 경기와 '기존 비교'는 주소로만, 팀 이름 7개(**제안**).
+- 그대로: 물리·난수·증강 수치·저장 형식·저장 키. `js/sim`은 `teams.js`의 이름 글자와 주석만 바뀜.
+- 고친 과정: (1) 3D 실패 뒤 2D로 돌아가면 시즌 시드·경기·난이도를 잃던 것(v0.2.81부터)을 고침. (2) 아카데미 버튼을 44px로 키우자 667×320에서 선택 버튼이 안내 창 밖으로 나가 `academy-drive-ui`가 실패 → 낮은 화면 여백을 줄여 고침. (3) 새 검사의 자동 운전이 시즌 이어하기 기록과 맞지 않아 실패 → 이 검사만 자동 운전을 끔(제품 문제 아님).
+- 검사 갱신: 2D 화면을 쓰던 검사를 `?race=1`로 옮기고, 바뀐 이름·주소·버튼 수에 맞춤. 지운 검사는 없다. `race-results`의 결과 창 버튼 높이 기준은 48px → 44px로 낮췄다(요청 기준 44px, 휴대폰에서 8대를 한눈에 보이게 하려는 것). `circuit-training`은 44px로 올렸다.
+- 새 검사 `tests/menu-flow.check.mjs`: 네 화면(844×390·667×375·1180×820·1366×768) × 터치·키보드에서 멈춘 뒤 앱 홈까지 통과. 10랩 완주와 첫 주소는 844×390 터치·1366×768 키보드, 시즌 나갔다 오기는 1366×768 키보드, 시즌 완주는 844×390 터치에서 통과. 1180×820은 처음에 내가 건 800초 제한에 끊겨 터치·키보드를 나눠 통과했다(터치 5단계는 첫 실행에서 모두 통과).
+- 통과: `npm test` 1334/1334, `app:pack`·`app:check`, `check:prd`, `check:augments`, `race3d`, `free-drive`, `circuit-training`, `academy-ui`, `academy-drive-ui`, `academy-lesson4`, `championship-*` 7가지(screens·browser·race·checkpoint·storage-recovery·design·final-branch), `season-grid`, `app-offline`, `app-update`, `app-auto-update`, `app-activation`, `browser`, `race`, `drive`, `mobile2d`, `mobile3d`, `race-results`, `race-proximity`, `pause-tap`, `button-tap`, `touch-stuck`, `stage3-3c`, `stage2-full-race`, `garage-browser`, `garage-race`, `career-page`, `career-awards-ui`, `ag08-home-data`, `ag07-preferences`, `ag07-release-picker`, `evolution-release-routes`, `start-reaction-ui`, `race-loading`, `steer-tap`, `helmet-backup-ui`, `ag08-home-scene`. 화면 이동·입력·2D 주소·저장에 닿는 검사를 골랐다.
+- **실패 7가지(v0.2.81에서도 같은 곳에서 실패, 고치지 않음):** `view3d` 42개 중 2개(WebGL 없을 때 파일 내려받기), `harbor3d`(오류 화면 단계에서 중단, 그 뒤 항목은 확인 못 함), `race-minimap`·`race-rear-mirror`(480×280 겹침 1건), `ag06-optin`, `night-synergy-ui`(고정 시드에서 L04 카드가 안 나옴), `ag07-review-catalog`(카드 수 기대 30, 실제 32).
+- 미실행: `stage2-webkit-input`(이 환경에 WebKit 없음), 전체 `npm run test:browser`, 시즌 완주의 PC 키보드 실행. `race-loading`은 마지막 아카데미 CSS 수정 전에 돌렸다.
+- 미검증: iPhone·iPad Safari, 사지방 PC 실기기. 팀 이름의 상표 조회.
+- 고치지 않고 보고만: 주행 HUD의 7~9px 글씨와 카드의 8~10px 글씨(시너지 세션 영역), 앱 홈의 '단일 경기'와 화면 제목 '서킷 트레이닝'이 다른 점, 주소로만 여는 2D 화면에는 메뉴가 없는 점.
+- 다음 작업: 독립 검수 → 사용자 병합 → 실기기 확인.
+
 ### 2026-12-24 · v0.2.81 통합: 서킷 8곳 배경 + 레이싱카 디테일 — 독립 재검수 요청
 
 - 이유: 사용자 요청. 열린 PR 9개를 하나로 합쳤다. 기준 main `12c24bc`(v0.2.80), 브랜치 `claude/integrate-v0.2.81`. 새 디자인은 없고 병합·배포하지 않았다. 원래 PR 브랜치는 고치지 않았다.

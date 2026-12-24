@@ -125,7 +125,7 @@ async function checkAugmentResult(p, result, cam) {
   assert.deepEqual(await points(),tableSnapshot);
   assert.deepEqual(await p.evaluate(()=>__agp3d.snapshot().raceResult.result),result);
   await change.tap();
-  await dialog.getByRole('button',{name:'닫기'}).tap();
+  await dialog.getByRole('button',{name:'화면 보기'}).tap();
   await open.tap();
   assert.equal(await change.getAttribute('aria-expanded'),'false');
   assert.deepEqual(await points(),tableSnapshot);

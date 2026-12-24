@@ -172,14 +172,14 @@ try {
   assert.ok(last.markers.every(c=>c.done));
   const points=await f.locator('#race-results tbody td:last-child').allTextContents();
   assert.deepEqual(points.map(Number),[10,8,6,5,4,3,2,1]);
-  await f.getByRole('button',{name:'닫기'}).click();
+  await f.getByRole('button',{name:'화면 보기'}).click();
   assert.ok(await f.locator(MAP).isVisible());
   console.log('결승선 실제 통과·AI 마무리 8대 지도·결과 39점 유지 통과');
   await finishCtx.close();
 
   const scope=await browser.newContext({viewport:{width:844,height:390}});
   const solo=await scope.newPage();
-  for (const [query,mode] of [['',false],['?solo=1',false],['?view=3d&drive=1&dpr=1',true],['?view=3d&dpr=1',true]]) {
+  for (const [query,mode] of [['?race=1',false],['?solo=1',false],['?view=3d&drive=1&dpr=1',true],['?view=3d&dpr=1',true]]) {
     await solo.goto(url+query);
     await solo.waitForFunction(mode=>mode ? window.__agp3d?.snapshot().status==='running' : !!window.__agp?.snapshot().drive,mode,{timeout:50000});
     assert.equal(await solo.locator(MAP).count(),0);

@@ -15,10 +15,10 @@ test('final AI combinations read only recorded IDs in official rank/acquisition 
   const rows = raceResultAugmentRows(final, 'car-0');
   assert.deepEqual(rows.map(({carId, rank, player, name, cards}) =>
     [carId, rank, player, name, cards.map(c => [c.id, c.name, c.tierLabel])]), [
-    ['car-4', 1, false, '팀 D', [['R01', '추월 본능', '희귀'], ['L05', '파워 뱅크', '전설'], ['C04', '카본 브레이크', '일반']]],
+    ['car-4', 1, false, '스톰페더', [['R01', '추월 본능', '희귀'], ['L05', '파워 뱅크', '전설'], ['C04', '카본 브레이크', '일반']]],
     ['car-0', 2, true, '내 차', [['L03', '그리드 계약', '전설']]],
-    ['car-2', 3, false, '팀 B', [['C04', '카본 브레이크', '일반']]],
-    ['car-1', 4, false, '팀 A', []],
+    ['car-2', 3, false, '아이언헤론', [['C04', '카본 브레이크', '일반']]],
+    ['car-1', 4, false, '크레스트윈드', []],
   ]);
   assert.equal(JSON.stringify(final), before);
   assert.ok(Object.isFrozen(rows) && rows.every(r => Object.isFrozen(r) && Object.isFrozen(r.cards) && r.cards.every(Object.isFrozen)));
