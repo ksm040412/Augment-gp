@@ -1,6 +1,6 @@
 // 화면 이동 검사: 단일 경기·자유주행·시즌·아카데미를 멈추거나 끝낸 뒤 실제로 눌러서 앱 홈까지 돌아온다.
 // iPhone 가로 844×390·667×375, iPad 1180×820, PC 1366×768. 터치와 키보드(Tab·Enter·Esc만) 모두.
-//   node tests/menu-flow.check.mjs [844x390] [touch|keys] [stop|finish|season|root]  (여러 개를 쓰면 그 조합만)
+//   node tests/menu-flow.check.mjs [844x390] [touch|keys] [stop|finish|season|season-finish|root]  (여러 개를 쓰면 그 조합만)
 // Chromium 검사이며 iPad·iPhone Safari 실기기 결과가 아니다.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -11,17 +11,17 @@ import { installFastRace, awaitRace, chooseCard, segment, driveToFinish, snap } 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), shots = process.env.AGP_SHOTS;
 const pickArg = (all) => { const hit = all.filter((v) => args.includes(v)); return hit.length ? hit : all; };
-const SIZES = pickArg(['844x390', '667x375', '1180x820', '1366x768']), INPUTS = pickArg(['touch', 'keys']), PARTS = pickArg(['stop', 'finish', 'season', 'root']);
+const SIZES = pickArg(['844x390', '667x375', '1180x820', '1366x768']), INPUTS = pickArg(['touch', 'keys']), PARTS = pickArg(['stop', 'finish', 'season', 'season-finish', 'root']);
 if (shots) mkdirSync(shots, { recursive: true });
 const server = await startServer(0), base = 'http://127.0.0.1:' + server.address().port + BASE;
 const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
 const errors = [];
 let page, input, tag;
 
-async function open(size) {
+async function open(size, autopilot) {
   const [width, height] = size.split('x').map(Number);
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: input === 'touch', isMobile: input === 'touch' && width < 1300, reducedMotion: 'reduce' });
-  await installFastRace(context); page = await context.newPage();
+  await installFastRace(context, { autopilot }); page = await context.newPage();
   page.on('pageerror', (e) => errors.push(tag + ' ' + e.message));
   page.on('request', (r) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) errors.push(tag + ' 외부 요청 ' + r.url()); });
   return context;
@@ -125,7 +125,7 @@ async function seasonFlow() {
   await page.goto(base + 'season.html#new'); await press(page.getByRole('button', { name: '시즌 생성' })); await press(page.getByRole('button', { name: '1전 경기 소개' })); await press(page.getByRole('button', { name: '경기 시작' }));
   await page.waitForURL(/seasonRound=1/); await awaitRace(page);
   const first = await selectionLeave(); assert.match(await first.sheet.innerText(), /저장된 지점부터/); await press(first.sheet.getByRole('button', { name: '시즌 일정으로' })); await page.waitForURL(/season\.html/);
-  const enter = async () => { await page.goto(base + 'season.html#intro'); await press(page.getByRole('button', { name: /경기 (이어하기|시작)/ })); await page.waitForURL(/seasonRound=1/); await awaitRace(page); await page.locator('#race-augment-overlay #leave').waitFor(); };
+  const enter = async () => { await page.goto(base + 'season.html'); await press(page.getByRole('button', { name: /^이어하기/ })); await press(page.getByRole('button', { name: '1전 경기 소개' })); await press(page.getByRole('button', { name: /경기 (이어하기|시작)/ })); await page.waitForURL(/seasonRound=1/); await awaitRace(page); await page.locator('#race-augment-overlay #leave').waitFor(); };
   await enter(); assert.equal(await offer(), first.before, tag + ' 나갔다 와도 같은 후보'); ok('시즌: 증강 선택 중 나갔다 와도 후보·리롤 그대로');
   // 리롤을 쓴 뒤 나가도 되돌아가거나 다시 뽑히지 않는다
   await press(page.locator('#race-augment-overlay .roll').first()); await page.waitForFunction((n) => window.__agp3d.snapshot().raceSelection.remainingRerolls === n, (await snap(page)).raceSelection.remainingRerolls === 4 ? 3 : (await snap(page)).raceSelection.remainingRerolls);
@@ -154,8 +154,8 @@ async function rootFlow() {
   }
   ok('?race=1 · ?solo=1 · ?check=input · ?round=3&diff=hard 는 기존 2D 화면 그대로');
 }
-async function run(size, name, flow) {
-  tag = `${size} ${input === 'touch' ? '터치' : '키보드'} ${name}`; const context = await open(size);
+async function run(size, name, flow, autopilot = true) {
+  tag = `${size} ${input === 'touch' ? '터치' : '키보드'} ${name}`; const context = await open(size, autopilot);
   try { await flow(); } catch (e) { await page.screenshot({ path: (shots ?? '/tmp') + '/menu-flow-fail.png' }).catch(() => {}); throw new Error(tag + ' 실패 ' + page.url().replace(base, './') + '\n' + (e.stack ?? e)); }
   await context.close();
 }
@@ -165,7 +165,8 @@ try {
     // 10랩 완주는 휴대폰 터치와 PC 키보드에서 한 번씩 한다 (결과 창은 그 안에서 네 크기로 본다)
     const long = size === '844x390' && input === 'touch' || size === '1366x768' && input === 'keys';
     if (long && PARTS.includes('finish')) await run(size, 'finish', finishFlow);
-    if (long && PARTS.includes('season')) { await run(size, 'season', seasonFlow); await run(size, 'season-finish', seasonFinish); }
+    if (long && PARTS.includes('season')) await run(size, 'season', seasonFlow, false);
+    if (long && PARTS.includes('season-finish')) await run(size, 'season-finish', seasonFinish);
     if (long && PARTS.includes('root')) await run(size, 'root', rootFlow);
   }
   assert.deepEqual(errors, []); console.log('PASS 화면 이동', SIZES.join(' '), INPUTS.join(' '), PARTS.join(' '));

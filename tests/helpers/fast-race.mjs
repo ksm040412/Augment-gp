@@ -14,13 +14,15 @@ const HOOK = `
   });
 `;
 const once = (source, needle) => { if (source.split(needle).length !== 2) throw new Error('검사용 연결 지점이 바뀜: ' + needle); };
-export async function installFastRace(target) {
-  await target.addInitScript(() => {
+/** autopilot 을 끄면 내 차 운전자는 원래대로다. 저장한 랩에서 이어하기처럼 내 입력 기록이 맞아야 하는 검사에 쓴다 */
+export async function installFastRace(target, { autopilot = true } = {}) {
+  await target.addInitScript((on) => {
     window.__fastRaceProxy = async (drive) => {
+      if (!on) return;
       const [{ createAiDriver }, { setDriver }] = await Promise.all(['ai', 'race'].map((n) => import(new URL('./js/sim/' + n + '.js', location.href))));
       setDriver(drive.race, 'car-0', createAiDriver('car-0', drive.race.track), { log: false });
     };
-  });
+  }, autopilot);
   await target.route((url) => url.pathname.endsWith('/js/ui/view3d.js'), async (route) => {
     const response = await route.fetch(), source = await response.text(), state = '  let drive = null,', start = '    if(drive.selection){';
     once(source, state); once(source, start);
