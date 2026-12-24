@@ -14,7 +14,7 @@ const browser=await webkit.launch();
 const failures=[];
 try{
  console.log('Linux WebKit',browser.version());
- for(const [query,key,pause] of [['','__agp','#pause'],['?view=3d&race=1&art=classic&dpr=1','__agp3d','#view3d-pause']]){
+ for(const [query,key,pause] of [['?race=1','__agp','#pause'],['?view=3d&race=1&art=classic&dpr=1','__agp3d','#view3d-pause']]){
    const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
    if(query.includes('race=1'))await installStage2TrackOnly(page);
    const errors=[];

@@ -136,7 +136,7 @@ const fmt = ({ pct, colors }) => `하늘 ${pct.sky}% 잔디 ${pct.grass}% 도로
   await page.click('#view3d-bar a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
   const back = await page.evaluate(() => ({ url: location.pathname + location.search, s: window.__agp.snapshot() }));
-  check('← 2D 화면으로: 기본 8대 경기 화면 열림', back.url === BASE && back.s.mode === 'drive' && !back.s.solo && back.s.race?.cars.length === 8, back.url);
+  check('← 2D 화면으로: 기본 8대 경기 화면 열림', back.url === BASE + '?race=1' && back.s.mode === 'drive' && !back.s.solo && back.s.race?.cars.length === 8, back.url);
   check('정상 경로: 콘솔 오류 0건', log.errors.length === 0, log.errors.join(' | '));
   check('정상 경로: 외부 요청·경로 밖 요청 0건, 요청 실패·404 0건', log.outside.length === 0 && log.failed.length === 0, [...log.outside, ...log.failed].join(', '));
   if (log.warnings.length) console.log(`참고 - 콘솔 경고 ${log.warnings.length}건 (예: ${log.warnings[0].slice(0, 90)})`);
@@ -198,7 +198,7 @@ for (const file of ['js/render/3d/test-scene.js', 'vendor/three/three.module.js'
   check(`${name} 로딩 실패: 안내와 원인 표시`, s?.reason === 'module' && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), s?.detail);
   await page.click('#view3d-msg a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-  check(`${name} 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)`, (await page.evaluate(() => location.pathname + location.search)) === BASE
+  check(`${name} 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)`, (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1'
     && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
   await ctx.close();
 }
@@ -213,13 +213,13 @@ for (const file of ['js/render/3d/test-scene.js', 'vendor/three/three.module.js'
     && await page.locator('.boot-error a', { hasText: '2D 화면으로' }).isVisible() && await page.locator('.boot-error button', { hasText: '다시 시도' }).isVisible());
   await page.click('.boot-error a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-  check('view3d.js 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)', (await page.evaluate(() => location.pathname + location.search)) === BASE
+  check('view3d.js 로딩 실패: 2D 화면 복귀(?view=3d 제거, 하위 경로 유지)', (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1'
     && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
   await ctx.close();
 }
 
 // ===== 6. 기존 화면은 3D 파일을 내려받지 않는다
-for (const q of ['', '?solo=1', '?check=input']) {
+for (const q of ['?race=1', '?solo=1', '?check=input']) {
   const { ctx, page, log } = await open({ ...devices['iPad Pro 11 landscape'] }, `${origin}${BASE}${q}`);
   await page.waitForFunction(() => window.__agp, null, { timeout: 8000 });
   await wait(800);

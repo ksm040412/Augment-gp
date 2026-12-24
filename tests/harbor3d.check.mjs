@@ -618,7 +618,7 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   // 2D 화면으로
   await page.click('#view3d-bar a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
-  check('← 2D 화면으로: 기본 8대 경기 화면', (await page.evaluate(() => location.pathname + location.search)) === BASE && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
+  check('← 2D 화면으로: 기본 8대 경기 화면', (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1' && (await page.evaluate(() => window.__agp.snapshot().race?.cars.length)) === 8);
   check('콘솔 오류 0건, 외부 요청·요청 실패·404 0건', log.errors.length === 0 && log.outside.length === 0 && log.failed.length === 0, [...log.errors, ...log.outside, ...log.failed].join(', '));
   await ctx.close();
 }
@@ -649,7 +649,7 @@ for (const [name, file, reason] of [['코스 파일 tracks.json', 'data/tracks.j
   await page.click('#view3d-msg a');
   // 코스 파일 실패는 2D 화면에서도 같은 파일을 못 받으므로(같은 404 설정) 2D 화면이 열린 것까지만 본다
   await page.waitForFunction(() => !!window.__agp, null, { timeout: 8000 });
-  check(`${name} 실패: 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE);
+  check(`${name} 실패: 2D 화면 복귀`, (await page.evaluate(() => location.pathname + location.search)) === BASE + '?race=1');
   await ctx.close();
 }
 // WebGL 2 미지원도 3D 전용 실패 → '2D 게임은 그대로' 유지
@@ -702,7 +702,7 @@ for (const [w, h, dpr, label] of [[320, 568, 2, '320×568 세로'], [390, 844, 3
 
 // ===== 5. 기본 2D 화면은 하버 링 3D 파일을 내려받지 않는다
 {
-  const { ctx, page, log } = await open({ ...devices['iPad Pro 11 landscape'] }, `${origin}${BASE}`);
+  const { ctx, page, log } = await open({ ...devices['iPad Pro 11 landscape'] }, `${origin}${BASE}?race=1`);
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });
   await wait(500);
   check('기본 2D 화면: 3D 파일(vendor/three, js/render/3d, view3d.js) 요청 0건', !log.requests.some((u) => /\/vendor\/three\/|\/js\/render\/3d\/|\/js\/ui\/view3d\.js/.test(u)) && log.errors.length === 0);

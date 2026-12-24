@@ -84,7 +84,7 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
     assert.equal(first.pointsTotal, 39);
     assert.deepEqual(first.entries.map(e => e.carId), stats.finalOrder);
     for (let i=0;i<2;i++) {
-      if (i === 0) await dialog.getByRole('button', {name:'닫기'}).tap();
+      if (i === 0) await dialog.getByRole('button', {name:'화면 보기'}).tap();
       else await page.keyboard.press('Escape');
       assert.equal(await dialog.isVisible(), false);
       await page.waitForFunction(() => document.activeElement?.id === 'race-results-open');

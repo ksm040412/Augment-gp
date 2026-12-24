@@ -25,11 +25,11 @@
 .ac-meter::-webkit-progress-bar{background:#455461}.ac-meter::-webkit-progress-value{background:linear-gradient(90deg,#13aaa8,#72e9d9);border-radius:6px}.ac-meter::-moz-progress-bar{background:#54d5d2}
 .ac-board-foot{border-top:1px solid #93a5af33;padding-bottom:2px}
 #view3d[data-academy-lesson] .ac-tools{padding:0 clamp(12px,1vw,17px) 4px;margin:0;text-align:right}
-#view3d[data-academy-lesson] .ac-tools summary{color:#b9cdd1;font:600 10px/1.3 var(--ac-font);display:inline-flex;align-items:center;justify-content:flex-end;min-height:24px;min-width:52px;padding:3px 0;list-style:none;cursor:pointer}
+#view3d[data-academy-lesson] .ac-tools summary{color:#b9cdd1;font:600 11px/1.3 var(--ac-font);display:inline-flex;align-items:center;justify-content:flex-end;min-height:44px;min-width:52px;padding:3px 0;list-style:none;cursor:pointer}
 .ac-tools summary::-webkit-details-marker{display:none}.ac-tools summary::after{content:'⌄';padding-left:5px}
 #view3d[data-academy-lesson] .ac-tools[open]{background:#142632;border-radius:0 0 10px 10px;border-top:1px solid #7f9ea344;text-align:left;max-height:31vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .ac-tools[open] .ac-hint{font-size:12px;color:#d9e3e8;font-weight:500;line-height:1.4}
-#view3d[data-academy-lesson] .ac-tools[open] a{border:1px solid #536b79;background:#273d4b;color:#f0f8fa;padding:5px;min-height:31px}
+#view3d[data-academy-lesson] .ac-tools[open] a{border:1px solid #536b79;background:#273d4b;color:#f0f8fa;padding:5px;min-height:44px}
 #view3d[data-academy-lesson] .ac-tools[open] a:focus-visible,.ac-track-brand:focus-visible{outline:2px solid #6ef4e6}
 #view3d[data-academy-lesson] .ac-coach[data-failed]{border-color:#ffb443}
 #view3d[data-academy-lesson] .ac-coach[data-failed] .ac-board-task::before{content:'!';color:#ffb443}
@@ -72,7 +72,7 @@
 #view3d[data-academy-lesson]:is([data-msg],[inert],[data-ag06-menu]) :is(.ac-ribbon,.ac-coach,.ac-track-brand,#view3d-drive),
 #view3d[data-academy-lesson]:has(#view3d-rotate:not([hidden])) :is(.ac-ribbon,.ac-coach,.ac-track-brand){visibility:hidden}
 @media(max-height:480px),(max-width:880px){
- #view3d[data-academy-lesson]{--ac-tools-h:34px;--ac-edge-y:max(2.4vh,env(safe-area-inset-top))}
+ #view3d[data-academy-lesson]{--ac-tools-h:44px;--ac-edge-y:max(2.4vh,env(safe-area-inset-top))}
  #view3d[data-academy-lesson] .ac-coach{width:clamp(150px,22vw,195px);top:max(14%,calc(var(--ac-edge-y) + var(--ac-tools-h) + 6px));border-radius:7px}
  .ac-goal{font-size:clamp(13px,1.9vw,17px);margin:3px 0 0}.ac-board-head,.ac-board-task,.ac-board-foot{padding:5px 8px}
  .ac-board-foot,.ac-board-task{padding-left:28px}.ac-board-task::before,.ac-board-foot::before{left:7px;top:5px;font-size:9px;border-width:1.5px;width:12px;height:12px}
@@ -105,7 +105,7 @@
 .ac-result-list{margin:.8rem 0 0;padding:.7rem 0 0 1.1rem;border-block-start:1px solid #87a1ab40;display:grid;gap:3px;font-size:.92rem;line-height:1.4}
 @media(max-height:480px),(max-width:880px){
  .ac-step{font-size:12px;margin-bottom:1px}.ac-card{padding:5px 8px 4px;gap:4px}.ac-brief p,.ac-note{font-size:12px;line-height:1.28}.ac-note{font-size:11px}
- #view3d[data-academy-lesson] .ac-card button{min-height:40px;font-size:13px}#view3d[data-academy-lesson] .ac-choices button{min-height:36px;font-size:12px;padding:2px 4px}
+ #view3d[data-academy-lesson] .ac-card button{min-height:44px;font-size:13px}#view3d[data-academy-lesson] .ac-choices button{min-height:44px;font-size:12px;padding:2px 4px}
  #view3d[data-academy-lesson] .ac-coach[data-hold] .ac-eyebrow{display:none}
  .ac-result-list{font-size:12px;margin-top:.4rem;padding-top:.4rem}
 }
@@ -129,3 +129,6 @@
 @media(max-height:340px){#view3d[data-academy-lesson] .ac-coach[data-hold]{width:240px;max-width:36.5vw}.ac-brief p,.ac-note{font-size:11.5px;line-height:1.24}#view3d[data-academy-lesson] .ac-coach[data-hold] .ac-goal{font-size:12.5px;line-height:1.2}.ac-card{padding-top:3px}#view3d[data-academy-lesson] .ac-card button{min-height:34px}#view3d[data-academy-lesson] .ac-choices button{min-height:30px}.ac-card{gap:3px}}
 .ac-ribbon[hidden]{display:none}
 @media(max-height:480px){.ac-result-list{grid-template-columns:1fr 1fr;column-gap:22px}.ac-result-list:has(li:nth-child(-n+4):last-child){grid-template-columns:1fr}.ac-done .ac-license-remaining{margin:4px 0;font-size:12px}}
+
+/* 낮은 화면에서 '수업 도구'는 단계 표시와 같은 줄이다. 누르는 자리만 아래로 넓힌다 */
+@media(max-height:480px),(max-width:880px){#view3d[data-academy-lesson] .ac-coach:has(.ac-step:not([hidden])) .ac-tools:not([open]) summary{align-items:flex-start;padding-top:6px}}

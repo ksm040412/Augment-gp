@@ -97,7 +97,7 @@ const FPS30 = () => {
 };
 
 const pages = [];
-async function open(ctxOpts, { query = '', init = [] } = {}) {
+async function open(ctxOpts, { query = '?race=1', init = [] } = {}) {
   const context = await browser.newContext(ctxOpts);
   for (const fn of init) await context.addInitScript(fn);
   const page = await context.newPage();

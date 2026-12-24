@@ -43,7 +43,7 @@ try {
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror',e=>errors.push(String(e)));
-  await p.goto(base);
+  await p.goto(base+'?race=1');
   await checkRace(p,false,1);
   await p.goto(base+'?view=3d&race=1&art=classic&dpr=1');
   await checkRace(p,true,1);

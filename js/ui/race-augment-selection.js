@@ -88,7 +88,7 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null,leave=null}) {
   const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides);
   const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides);
   const source=await fetch(cssUrl);
@@ -140,6 +140,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
       .dialog.combo-sheet summary{padding:8px 0}.dialog.combo-sheet>.end button{min-height:44px}
     }
     .brand{font-style:italic}.app{overflow:clip}
+    .leave{min-width:64px;min-height:44px;padding:0 12px;border:1px solid #5b7990;border-radius:5px;background:#152736;color:#dcebf3;font-size:13px;font-weight:750;white-space:nowrap}
+    .leave-end .confirm{clip-path:none;border-radius:5px}.leave-end .confirm:after{display:none}
     .load-error .detail{margin-top:14px}
     @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}}
   `;
@@ -150,7 +152,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
       node('header','top',null,
         node('div','topline',null,node('div','brand',{'aria-label':'Augment GP'},span('wordmark','AUGMENT ',span('','GP'))),
           node('div','track',{id:'track'})),
-        node('div','topright',null,span('status','경기 일시 정지'))),
+        node('div','topright',null,span('status','경기 일시 정지'),...(leave?[button('leave','leave','나가기',{'aria-label':'일시정지 메뉴 · 나가기'})]:[]))),
       node('main','main',null,
         node('div','context',null,
           node('div','',null,node('div','title',null,node('h1','',{id:'select-title'},'증강 선택'),
@@ -265,6 +267,16 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     }
     el('detail-back').focus({preventScroll:true});
   }
+  // 일시정지·나가기: 상세 창과 같은 자리에 연다. 후보·리롤·난수는 읽지도 바꾸지도 않는다
+  function openLeave(e){
+    if(!leave||!open||detailsOpen||!ready||echo(e))return;
+    detailsOpen=true;memo(e);focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
+    el('dialog').replaceChildren(node('h2','',{id:'detail-title'},'일시정지'),node('p','',null,leave.hint),
+      node('div','end leave-end',null,button('detail-back','confirm','선택 계속하기'),...leave.exits.map(([label,go])=>{
+        const b=button(null,'detail',label);b.addEventListener('click',ev=>{if(!echo(ev))go();});return b;})));
+    el('detail-back').focus({preventScroll:true});
+  }
+  el('leave')?.addEventListener('click',openLeave);
   el('choices').addEventListener('click',e=>{
     if(!open||!ready||detailsOpen||echo(e))return;
     const b=e.target.closest('button');
@@ -292,7 +304,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   });
   function key(e){
     if(!open)return false;
-    if(e.code==='Escape'){if(detailsOpen)hideDetails();return true;}
+    if(e.code==='Escape'){if(detailsOpen)hideDetails();else openLeave();return true;}
     if(e.code==='Tab'){
       const base=detailsOpen?el('dialog'):el('app'),list=Array.from(base.querySelectorAll('button:not(:disabled):not([hidden])')),
         first=list[0],last=list.at(-1),current=sh.activeElement;

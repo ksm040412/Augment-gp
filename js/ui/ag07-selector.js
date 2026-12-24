@@ -25,6 +25,8 @@ for(const control of catalogControls){
   control.checked=control.value===initialCatalog;
   control.addEventListener('change',updateLinks);
 }
+// '기존 비교'(증강 20종)는 개발용이라 평소에는 고르는 칸을 보이지 않는다. 주소에 ?catalog=20 을 붙였을 때만 보인다
+document.querySelector('[data-compare-only]').hidden=initialCatalog!=='comparison';
 const cameraControls=[...document.querySelectorAll('input[name=camera]')];
 const incomingCamera=params.get('cam');
 let explicitCamera=cameraControls.some(node=>node.value===incomingCamera)?incomingCamera:null;

@@ -1,7 +1,7 @@
 // AG06 separately mountable presentation. Application physics, WebGL
 // cameras, control devices and clocks remain owned by the existing race view.
 import { createAG06Hud } from './ag06-hud.js';
-import { createAG06Menu } from './ag06-menu.js?v=free1';
+import { createAG06Menu } from './ag06-menu.js?v=nav1';
 import { createAG06OwnedHud, createAG06OwnedDetails, readAG06Owned, recordAG06Receipt } from './ag06-augments.js';
 export { ag06Settings, acceptedAG06Setting, ag06Telemetry } from './ag06-race-state.js';
 export { readAG06Owned, recordAG06Receipt };
@@ -24,10 +24,10 @@ export async function acquireAG06Styles(){
   }catch(e){release();throw e;}
 }
 
-export function mountAG06({root,visual,onResume,onSetting,onRestart,onReturn,onPage,menuOptions}) {
+export function mountAG06({root,visual,onResume,onSetting,onRestart,onReturn,onMain,onPage,menuOptions}) {
   root.classList.add('ag06');
   const hud=createAG06Hud({root,...visual});
   const owned=createAG06OwnedHud(hud.ownedNode);
-  const menu=createAG06Menu({host:root,onResume,onSetting,onRestart,onReturn,onPage,createDetails:createAG06OwnedDetails,...menuOptions});
+  const menu=createAG06Menu({host:root,onResume,onSetting,onRestart,onReturn,onMain,onPage,createDetails:createAG06OwnedDetails,...menuOptions});
   return {hud,owned,menu};
 }

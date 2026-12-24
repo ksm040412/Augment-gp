@@ -210,3 +210,6 @@
 }
 #view3d.ag07 .ag07-blue-flag[data-urgent] {background:#1356a0;color:#fff;border-color:#a6e1ff}
 #view3d.ag07 .ag07-race-type[hidden],#view3d.ag07 .ag07-blue-flag[hidden]{display:none}
+/* 일시정지 창의 차량 상태: 작은 화면에서도 11px 밑으로 내려가지 않게 한다 */
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail p{font-size:max(11px,.78em)}
+#view3d.ag07 #ag06-pause-menu .ag07-damage-detail p *{font-size:max(11px,1em)}
