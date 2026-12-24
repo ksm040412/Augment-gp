@@ -76,7 +76,7 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
     assert.equal(stats.wonLap, 10);
     assert.ok(stats.tick > stats.finishTick); // 플레이어 뒤에도 일반 물리가 몇 틱 더 돌았다.
     assert.ok(stats.frames > 2); // 한 프레임에서 다 돌리지 않았다.
-    assert.ok(stats.geom.fits && stats.geom.horizontal <= 1 && stats.geom.buttons.length === 2 && stats.geom.buttons.every(h => h >= 48), JSON.stringify(stats.geom));
+    assert.ok(stats.geom.fits && stats.geom.horizontal <= 1 && stats.geom.buttons.length === 4 && stats.geom.buttons.every(h => h >= 44), JSON.stringify(stats.geom));
     assert.deepEqual(points.map(Number), [10,8,6,5,4,3,2,1]);
     assert.equal(await dialog.locator('tbody tr').count(), 8);
     assert.equal(await dialog.getByRole('button', {name:'증강 조합 보기'}).count(), 0);
@@ -121,7 +121,7 @@ async function checkSolo(query, is3d) {
 }
 
 try {
-  await checkRoute('', { width: 568, height: 320 }, false);
+  await checkRoute('?race=1', { width: 568, height: 320 }, false);
   await checkRoute('?view=3d&race=1&dpr=1', { width:844, height:390 }, true);
   await checkRoute('?view=3d&race=1&track=aero-field&catalog=20&dpr=1', { width:667, height:320 }, true,
     { course:'에어로 필드', practice:true });

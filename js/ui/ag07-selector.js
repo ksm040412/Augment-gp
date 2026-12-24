@@ -50,7 +50,9 @@ function updateLinks(){
   const newCards=legendary==='candidate'||legendary==='reference';
   const factors=raceOptions.ag07LegendaryOverrides?.(params,legendary,preset);
   const factorLabels=[factors?.l04&&'한계 돌파 '+factors.l04.toUpperCase()+'안',factors?.l08&&'등가교환 제동 −'+factors.l08+'%'].filter(Boolean);
-  catalogNote.textContent=solo?'자유주행: AI·증강·출발 신호 없이 혼자 달립니다. 가속을 누르면 출발하고, 랩타임은 이번 연습에서만 보입니다. 시즌·커리어에는 반영되지 않습니다.':(comparison
+  // 시험용 옵션이 없는 평소 화면에는 쉬운 안내만 보인다. 증강 수는 아래 카드가 코스마다 보여 준다
+  const plain=!comparison&&[...params.keys()].every(key=>['track','diff','ai','cam','catalog'].includes(key));
+  catalogNote.textContent=solo?'자유주행: AI·증강·출발 신호 없이 혼자 달립니다. 가속을 누르면 출발하고, 랩타임은 이번 연습에서만 보입니다. 시즌·커리어에는 반영되지 않습니다.':plain?'AI 차들과 겨루는 정식 경기입니다. 달리는 동안 증강 카드를 고르고, 조건을 채우면 진화와 시너지가 생깁니다. 시즌·커리어 점수에는 반영되지 않습니다.':(comparison
     ?'기존 비교: 하버 링은 증강 20종, 다른 9개 서킷은 증강 없는 연습입니다.'
     :newCards?(preset?'정규 전설 개편: ':'전설 시험: ')+'하버 링 32종, 파워 뱅크를 제외한 다른 9개 서킷 31종.':legendary?'전설 수치만 비교: 하버 링 30종, 다른 9개 서킷 29종.':'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
     +(comparison?'':evolutionOff?' 진화 끔 · 비교 주행.':features.extendedEvolution?' 확장 진화 적용: 코스별 조건을 카드에서 확인하세요.':' 기존 진화 5종만 사용합니다.')

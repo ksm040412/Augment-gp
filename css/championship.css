@@ -157,3 +157,5 @@ body[data-view="home"] main{padding-top:clamp(20px,2.6vw,41px)}
 .mast .brand .brand-home{padding:.45em .8em;border:1px solid #4e7f88;border-radius:5px;color:#8ff0ec;font:650 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:0}
 .paddock-footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-size:12px}
 .paddock-footer{font-size:max(11px,.71rem)}
+/* 작은 화면에서도 설명 글씨는 11px 밑으로 내려가지 않는다 */
+@media(max-width:929px){.action-detail,.paddock-career .career-inline-meta{font-size:max(11px,.76rem)!important}}
