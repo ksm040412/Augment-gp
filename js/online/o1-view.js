@@ -46,23 +46,32 @@ function controls(){
   return pageControls;
 }
 
-export async function createO1View({selfId,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true}){
-  if(!['car-1','car-2'].includes(selfId))throw new Error('Unknown O1 seat');
-  const otherId=selfId==='car-1'?'car-2':'car-1',artPack=await loadAG07Pack('harbor-ring');
+// 8대 경기의 두 사람은 car-0·car-1이다. 싱글의 색·팀 표에는 car-0(플레이어) 자리가 하나뿐이라
+// 화면에서만 내 차를 car-0, 상대를 car-1로 바꿔 부른다. 서버에 보내는 ID는 그대로다.
+export function o1Lineup(selfId,size=2){
+  const ids=size===8?Array.from({length:8},(_,i)=>'car-'+i):['car-1','car-2'];
+  if(!ids.includes(selfId)||(size===8&&!['car-0','car-1'].includes(selfId)))throw new Error('Unknown O1 seat');
+  const humanId=size===8?(selfId==='car-0'?'car-1':'car-0'):ids.find(id=>id!==selfId);
+  const show=id=>size!==8?id:id===selfId?'car-0':id===humanId?'car-1':id;
+  return {humanId,others:ids.filter(id=>id!==selfId),show};
+}
+
+export async function createO1View({selfId,size=2,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true}){
+  const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack('harbor-ring');
   if(!isCurrent())throw new Error('O1 view superseded');
   const stage=$('o1-stage'),canvas=$('o1-canvas'),signals=$('o1-lights'),message=$('o1-message'),rearSlot=$('o1-rear');
   const cameraButton=$('o1-camera'),soundButton=$('o1-sound'),rearButton=$('o1-rear-toggle');
   // Geometry creation calls pose callbacks before the first snapshot. Do not draw this seed
   // pose: the first frame is presented only after two authoritative cars have arrived.
   const start=poseAt(track,0);
-  let player={...start,id:selfId,speed:0},rivals=[{...start,id:otherId,roll:0}];
-  let ownRoll=0,rivalRoll=0,phase='LOBBY',disposed=false,req=0,previous=0,hudAt=-Infinity,frames=0,rearBox=null;
+  let player={...start,id:selfId,speed:0},rivals=otherIds.map(id=>({...start,id:show(id),roll:0}));
+  const rolls=new Map(otherIds.map(id=>[id,0]));let ownRoll=0,rivalSeat=null,phase='LOBBY',disposed=false,req=0,previous=0,hudAt=-Infinity,frames=0,rearBox=null;
   let go=false,lit=0,goUntil=0,resumeUntil=0,note='',cue=null,lastSelfRecovery=null,latestTick=null;
   let showRear=true,wantSound=true,unlocking=false,contextLost=false,dirty=true;
   const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:trackDef?.brakeBoards??null,
-    player:{id:selfId,pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
-    rivals:{ids:[otherId],poses:()=>rivals}});
-  const hud=mountO1RaceHud({root:$('view3d'),track,selfId,otherId}),audio=createAG07Audio(),input=controls();
+    player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
+    rivals:{ids:otherIds.map(show),poses:()=>rivals}});
+  const hud=mountO1RaceHud({root:$('view3d'),track,selfId:show(selfId),rivalIds:otherIds.map(show),humanId:show(humanId)}),audio=createAG07Audio(),input=controls();
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -87,6 +96,7 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onRe
     if(!drivable(phase)){audio.setActive(false);signals.hidden=true;goUntil=0;note='';}
   }
   function setSignal(s){
+    if(Array.isArray(s?.seats))rivalSeat=s.seats.find(x=>x.carId!==selfId)??null;
     // An applied receipt can enter RESUME without a snapshot: physics/snapshots
     // are frozen for the entire countdown. Its server deadline is sufficient.
     if(s?.phase==='RESUME'&&Number.isFinite(s.serverNow)&&Number.isFinite(s.deadline))resumeUntil=performance.now()+Math.max(0,s.deadline-s.serverNow);
@@ -114,16 +124,16 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onRe
     if(disposed)return;
     req=requestAnimationFrame(frame);
     if(document.hidden||contextLost||phase==='OFFLINE')return;
-    const state=readFrame(now),p=state?.self,r=state?.others?.find(c=>c.id===otherId);
-    if(!p||!r)return;
+    const state=readFrame(now),p=state?.self,rows=p?otherIds.map(id=>state.others.find(c=>c.id===id)):[];
+    if(!p||rows.some(r=>!r))return;
     const dt=previous?Math.max(0,Math.min(.1,(now-previous)/1000)):0;previous=now;
     // In lobby, picks and countdown the world is frozen: update HUD and audio,
     // but do not enqueue the identical AG07/rear GPU work on every refresh.
-    if(p.x!==player.x||p.y!==player.y||p.heading!==player.heading||r.x!==rivals[0].x||r.y!==rivals[0].y||r.heading!==rivals[0].heading)dirty=true;
+    if(p.x!==player.x||p.y!==player.y||p.heading!==player.heading||rows.some((r,i)=>r.x!==rivals[i].x||r.y!==rivals[i].y||r.heading!==rivals[i].heading))dirty=true;
     player=p;latestTick=state.tick;
     // Wheel roll is visual distance, never an input to the authority or lap progression.
-    if(phase==='RACING'){ownRoll+=(p.vx*Math.cos(p.heading)+p.vy*Math.sin(p.heading))*dt;rivalRoll+=(r.vx*Math.cos(r.heading)+r.vy*Math.sin(r.heading))*dt;}
-    rivals[0]={...r,roll:rivalRoll,ghost:!!r.done};
+    if(phase==='RACING'){ownRoll+=(p.vx*Math.cos(p.heading)+p.vy*Math.sin(p.heading))*dt;for(const r of rows)rolls.set(r.id,rolls.get(r.id)+(r.vx*Math.cos(r.heading)+r.vy*Math.sin(r.heading))*dt);}
+    rivals=rows.map(r=>({...r,id:show(r.id),roll:rolls.get(r.id),ghost:!!r.done}));
     if(lastSelfRecovery!==p.recoveries){scene.resetRearMirror();lastSelfRecovery=p.recoveries;}
     if(dirty||phase==='RACING'&&go){
       scene.frame(dt,showRear&&rearBox?{now,fps:20,box:rearBox}:null);dirty=false;
@@ -133,10 +143,10 @@ export async function createO1View({selfId,track,trackDef,onInput,readFrame,onRe
       speed:p.speed,throttle:raw.throttle,brake:raw.brake,steer:raw.steer,surface:p.surface,launchLocked:!go,cue});cue=null;
     if(now-hudAt<90)return;hudAt=now;
     hud.update(p,rivals,{go,tick:state.tick,phase,view:scene.view});
-    const rivalInput=r.input||ZERO;
-    showText($('o1-rival-input'),'상대 · '+(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력'));
+    const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
+    showText($('o1-rival-input'),'상대 · '+(rivalSeat?.out?'기권 (AI 운전)':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
-    const status=note||(p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
+    const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
   }
   req=requestAnimationFrame(frame);

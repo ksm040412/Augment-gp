@@ -8,7 +8,7 @@ import { accessConfig } from './access.mjs';
 import { LIMITS, FREE } from './limits.mjs';
 
 // Cloudflare 서버 소켓에는 네이티브 ping과 대기열 크기가 없다. 화면이 1.5초마다 보내는 신호가 10초 끊기면 닫는다.
-const SETTINGS=Object.freeze({driveOnly:true,maxRooms:1,maxCatchupTicks:6,silenceMs:10_000,joinMs:20_000,lobbyMs:5*60_000,purgeEmpty:true});
+const SETTINGS=Object.freeze({driveOnly:true,maxRooms:1,maxCatchupTicks:6,silenceMs:10_000,joinMs:20_000,lobbyMs:5*60_000,purgeEmpty:true,wireOnly:true});
 const MAX_PEERS=4; // 두 사람 + 재접속이 겹치는 순간
 async function whereAmI(){
   // 방 객체가 직접 나가는 요청으로 자기 위치를 확인한다. 실패하면 '확인 안 됨'으로 둔다.

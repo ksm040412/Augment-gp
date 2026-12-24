@@ -4,11 +4,13 @@
 import { randomBytes } from 'node:crypto';
 import { O0Room } from './room.mjs';
 import { createRaceTelemetry } from './telemetry.mjs';
+import { WIRE_VERSION, createSnapshotEncoder } from '../../js/online/o1-wire.js';
 
 export const DT=1000/60, MAX_MESSAGE_BYTES=2048, MAX_MESSAGES_PER_SECOND=200, MAX_BUFFERED_BYTES=65536;
 const TRAFFIC_EXCLUDED=new Set(['telemetry','welcome','authorized','diagnosticStatus','diagnosticEnded']);
 const ACTIVE_PHASES=new Set(['PICK','RESUME','RACING']);
 const isActive=r=>r.terminalAt===null;
+const REMATCH_MS=10*60_000; // 방 사용 시간이 이보다 적게 남으면 다시 경기를 받지 않는다 (제안)
 export const roomCode=()=>randomBytes(4).toString('hex').toUpperCase();
 export const isRoomCode=v=>typeof v==='string'&&/^[0-9A-F]{8}$/.test(v);
 
@@ -17,6 +19,8 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
   keepFinishedMs=60_000,reserveMs=20_000,maxCatchupTicks=5,
   // 아래 네 값은 네이티브 ping이 없는 Cloudflare에서만 켠다. 0이면 끈다.
   silenceMs=0,lobbyMs=0,joinMs=0,purgeEmpty=false,
+  wireOnly=false, // true면 이진 형식을 말하는 화면만 받는다. 로컬 검사 도구는 JSON 스냅샷을 그대로 쓴다
+
   onRoom=()=>{},onRoomClosed=()=>{}}){
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||![0,6].includes(aiCount)||
      !Number.isFinite(pickMs)||pickMs<=0||!Number.isFinite(resumeMs)||resumeMs<0)throw Error('invalid operator options');
@@ -27,6 +31,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
     t?.observe(room.phase,room.counters.steps,room.counters.snapshots,at);
     return t;
   }
+  const track=room=>telemetry.set(room,createRaceTelemetry({runId:room.runId,now,includeCloseReason:room.o1}));
   function expireReservations(t){for(const [code,until] of reserved)if(t>=until){reserved.delete(code);onRoomClosed(code,'not-used');}}
   function full(){return rooms.size+reserved.size>=maxRooms||(singleActive&&(reserved.size>0||[...rooms.values()].some(isActive)));}
   // 방 코드를 먼저 받고 그 방 주소로 바로 연결하는 입장 절차. 20초 안에 오지 않으면 비운다.
@@ -45,16 +50,18 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
 
   // bound: 이 연결이 들어온 방 코드. null이면 예전 방식(첫 메시지로 방을 고름)이다.
   function connect(link,{bound=null}={}){
-    let room,seat,closeCause=null,alive=true,ended=false,authorized=!authRequired;
+    let room,seat,encode=null,wired=false,closeCause=null,alive=true,ended=false,authorized=!authRequired;
     let windowAt=now(),messages=0,lastIn=windowAt;const opened=windowAt;
     const authLimit=authRequired?setTimeout(()=>{if(!authorized)link.close(1008,'authorization required');},12_000):null;
     authLimit?.unref?.();
     const send=msg=>{
       if(!link.isOpen())return;
       if(link.buffered()>MAX_BUFFERED_BYTES){closeCause='backpressure';link.close(1013,'slow client');return;}
-      const json=JSON.stringify(msg);
-      link.send(json);
-      if(room&&seat&&!TRAFFIC_EXCLUDED.has(msg.type))telemetry.get(room)?.traffic('out',Buffer.byteLength(json));
+      // welcome 뒤의 첫 스냅샷은 늘 전체를 담는다(접속·재접속·다시 경기).
+      if(msg.type==='welcome')encode=wired?createSnapshotEncoder(msg.carId):null;
+      const body=encode&&msg.type==='snapshot'?encode(msg):JSON.stringify(msg);
+      link.send(body);
+      if(room&&seat&&!TRAFFIC_EXCLUDED.has(msg.type))telemetry.get(room)?.traffic('out',Buffer.byteLength(body));
     };
     links.set(send,link);
     const reject=reason=>send({type:'error',reason});
@@ -129,6 +136,10 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
         return;
       }
       if(!seat){
+        if(m.mode==='o1'&&['create','join','resume'].includes(m.type)){
+          if(m.wire===undefined?wireOnly:m.wire!==WIRE_VERSION)return reject('wire-version');
+          wired=m.wire===WIRE_VERSION;
+        }
         if(m.type==='create'){
           expireReservations(t);
           if(bound!==null&&!reserved.has(bound))return reject('invalid-room');
@@ -140,12 +151,11 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
           if(driveOnly&&mode!=='o1')return reject('invalid-drive-mode');
           if(mode==='o1'&&m.diagnostic===true)return reject('invalid-drive-mode');
           const count=m.aiCount??(mode==='o1'?0:aiCount);
-          if(mode==='o1'&&count!==0)return reject('ai-count');
           if(![0,6].includes(count))return reject('ai-count');
           let code=bound;if(code===null)do{code=roomCode();}while(has(code));
           room=new O0Room(code,{seed,mode,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
           reserved.delete(code);
-          telemetry.set(room,createRaceTelemetry({runId:room.runId,now,includeCloseReason:room.o1}));
+          track(room);
           observe(room,t);
           rooms.set(code,room);seat=room.add(send);onRoom(room);
         }else if(m.type==='join'||m.type==='resume'){
@@ -157,13 +167,18 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
           room=target;
           if(m.type==='resume'&&typeof m.token!=='string')return reject('invalid-seat');
           seat=m.type==='join'?room.add(send):room.reconnect(m.token,send);
-          if(!seat){room=null;return reject('invalid-seat');}
+          if(!seat){const out=target.seats.some(s=>s.out&&s.token===m.token);room=null;return reject(out?'forfeited':'invalid-seat');}
         }else return reject('not-joined');
         room.synchronize(seat);room.diagnosticStatus();room.lobbyPresence(seat);
         send(observe(room,t).sample(t));
       }else{
         observe(room,t);
-        const failure=room.handle(seat,m);observe(room,t);if(failure)reject(failure);
+        if(m.type==='leave'&&room.o1){
+          telemetry.get(room)?.disconnect(t,'peer-closed');room.leave(seat,t);return link.close(1000,'left');
+        }
+        if(m.type==='again'&&ttlMs-(t-room.created)<REMATCH_MS)return reject('time-short');
+        const run=room.runId,failure=room.handle(seat,m);if(room.runId!==run)track(room);
+        observe(room,t);if(failure)reject(failure);
         else if(m.type==='ready'||m.type==='pick'){room.diagnosticStatus();room.lobbyPresence();}
       }
     }

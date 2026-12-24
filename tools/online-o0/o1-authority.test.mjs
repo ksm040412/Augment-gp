@@ -70,7 +70,7 @@ test('O0 mode retains small legacy snapshot and can never be mistaken for O1',as
   const s=await startO0Server({manual:true});t.after(()=>s.close());
   const host=await connectProbe(s.url),guest=await connectProbe(s.url);
   t.after(()=>Promise.all([host.close(),guest.close()]));
-  assert.equal((await respond(host,{type:'create',mode:'o1',aiCount:6},have('error'))).reason,'ai-count');
+  assert.equal((await respond(host,{type:'create',mode:'o1',aiCount:3},have('error'))).reason,'ai-count');
   const old=await respond(host,{type:'create',diagnostic:true},have('welcome'));
   assert.equal((await respond(guest,{type:'join',code:old.code,mode:'o1'},have('error'))).reason,'wrong-room-mode');
   assert.equal(s.rooms.get(old.code).seats.length,1);

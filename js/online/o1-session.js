@@ -1,5 +1,6 @@
 // Opt-in O1 browser transport. No persistent credentials and no game or career imports.
 import {timing} from './o1-diagnostics.js';
+import {WIRE_VERSION,createSnapshotDecoder} from './o1-wire.js';
 const PROBE_MS=1500,SILENCE_MS=9000,SCHEDULER_GAP_MS=4500;
 const local=name=>['localhost','127.0.0.1','[::1]'].includes(name);
 export function validatedSocketURL(value,page){
@@ -17,7 +18,7 @@ export function suggestedSocketURL(page){
 export const openSocket=url=>new WebSocket(url);
 export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()=>{},socketFactory=openSocket,
   entry=null,page=location.href,now=()=>performance.now()}={}){
-  let ws=null,seat=null,key='',url='',role=null,run=null,phase='OFFLINE',stageSeq=null,lastSeq=0;
+  let ws=null,seat=null,key='',url='',role=null,cars=2,decode=null,run=null,phase='OFFLINE',stageSeq=null,lastSeq=0;
   let timer,deadline,pings=new Map(),id=0,samples=[],drops=0,ready=false,connected=false;
   let inBytes=0,outBytes=0,telemetry=null,clock=[],peakQueuedSendBytes=0;
   let entering=null,lostAt=null,lastProbeAt=null,watchFrom=null,schedulerGaps=0,lastDisconnect=null;
@@ -31,7 +32,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     catch{disconnect('send-failed');return false}
   }
   function cleanup(){
-    const old=ws;ws=null;entering=null;clearTimeout(deadline);clearInterval(timer);pings.clear();connected=false;ready=false;
+    const old=ws;ws=null;entering=null;clearTimeout(deadline);clearInterval(timer);timer=null;pings.clear();connected=false;ready=false;
     lastProbeAt=watchFrom=null;
     if(old&&old.readyState<2)try{old.close(1000,'client suspended')}catch{}
   }
@@ -60,7 +61,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   function gone(reason){forget();notify('ended',reason);}
   function refused(mode,reason){
     cleanup();phase='OFFLINE';
-    if(mode==='resume'&&['server-restarted','room-ended','invalid-room'].includes(reason)){
+    if(mode==='resume'&&['server-restarted','room-ended','invalid-room','forfeited'].includes(reason)){
       // 끊긴 지 1분 안에 방 자체가 없어졌으면 서버가 다시 시작된 것이다(정상 종료한 방은 1분 동안 남는다).
       return gone(reason==='invalid-room'?(lostAt!==null&&now()-lostAt<60000?'server-restarted':'room-ended'):reason);
     }
@@ -80,16 +81,25 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   function attach(target,mode,code){
     clock=[];
     const link=socketFactory(target);ws=link;
-    const participate=()=>send(mode==='resume'?{type:'resume',mode:'o1',code:seat.code,token:seat.token}:
-      mode==='create'?{type:'create',mode:'o1',aiCount:0}:{type:'join',mode:'o1',code});
+    decode=null;link.binaryType='arraybuffer';
+    const participate=()=>send(mode==='resume'?{type:'resume',mode:'o1',wire:WIRE_VERSION,code:seat.code,token:seat.token}:
+      mode==='create'?{type:'create',mode:'o1',wire:WIRE_VERSION,aiCount:cars-2}:{type:'join',mode:'o1',wire:WIRE_VERSION,code});
     deadline=setTimeout(()=>{if(ws===link)disconnect('timeout')},90000);
     link.onopen=()=>{if(ws===link){if(key)send({type:'authorize',token:key});else participate()}};
     link.onerror=()=>{if(ws===link)notify('connecting','socket-error')};
     link.onclose=e=>{if(ws===link)disconnect(e.code===1013?'server-backpressure':'closed')};
     link.onmessage=ev=>{
-      if(ws!==link||typeof ev.data!=='string'||ev.data.length>131072)return;
-      let m;try{m=JSON.parse(ev.data)}catch{return}if(!m||typeof m.type!=='string')return;
-      if(m.type!=='welcome')inBytes+=enc.encode(ev.data).length;
+      if(ws!==link)return;
+      let m;
+      if(ev.data instanceof ArrayBuffer){
+        // 스냅샷만 이진 형식이다. 읽을 수 없으면 엉뚱한 자리를 그리지 않고 이유를 알린다.
+        m=decode?.(ev.data);inBytes+=ev.data.byteLength;
+        if(!m){forget();notify('offline','wire-version');return}
+      }else{
+        if(typeof ev.data!=='string'||ev.data.length>131072)return;
+        try{m=JSON.parse(ev.data)}catch{return}if(!m||typeof m.type!=='string')return;
+        if(m.type!=='welcome')inBytes+=enc.encode(ev.data).length;
+      }
       if(m.type==='authorized'){participate();return}
       if(m.type==='error'){
         if(!connected&&entry){refused(mode,m.reason);return}
@@ -98,15 +108,19 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
         return;
       }
       if(m.type==='welcome'){
-        if(m.mode!=='o1'||m.aiCount!==0||!/^car-[0-7]$/.test(m.carId)||
-            (mode==='resume'&&(seat.runId!==m.runId||seat.carId!==m.carId))){
+        const newRace=seat!==null&&Number.isInteger(m.race)&&m.race>(seat.race??0); // 같은 방의 다시 경기
+        if(m.mode!=='o1'||![0,6].includes(m.aiCount)||!/^car-[0-7]$/.test(m.carId)||
+            (mode==='resume'&&((seat.runId!==m.runId&&!newRace)||seat.carId!==m.carId))){
           forget();notify('offline','not-o1');return
         }
-        clearTimeout(deadline);connected=true;lostAt=null;watchFrom=now();seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId};
+        if(m.wire!==WIRE_VERSION){forget();notify('offline','wire-version');return}
+        decode=createSnapshotDecoder();
+        clearTimeout(deadline);connected=true;lostAt=null;watchFrom=now();seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId,race:m.race??0};stageSeq=null;ready=false;
         run=m.runId;lastSeq=Math.max(lastSeq,m.inputSeq??-1);phase=m.phase;
         // Never give the credential to a renderer, exported diagnostics, URL or durable storage.
         const {token,participantId,...publicWelcome}=m;
-        notify('connected',mode);onMessage({...publicWelcome,resumed:mode==='resume'},now());
+        notify('connected',mode);onMessage({...publicWelcome,resumed:mode==='resume'&&!newRace},now());
+        if(newRace&&timer)return;
         ping();clearInterval(timer);timer=setInterval(ping,PROBE_MS);return;
       }
       if(!connected)return;
@@ -133,15 +147,16 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     notify('connecting',mode);
   }
   return {
-    open({mode,endpoint,access='',code=''}){
+    open({mode,endpoint,access='',code='',size=2}){
       if(ws||entering||seat||!['create','join'].includes(mode))throw Error('busy');
       const clean=validatedSocketURL(endpoint,page);if(access&&new URL(clean).protocol!=='wss:')throw Error('insecure-key');
       if(mode==='join'&&!/^[0-9A-F]{8}$/.test(code))throw Error('invalid-room');
-      url=clean;key=access;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=schedulerGaps=peakQueuedSendBytes=0;lastDisconnect=null;telemetry=null;
+      url=clean;key=access;cars=size;role=mode==='create'?'host':'guest';stageSeq=null;lastSeq=0;samples=[];inBytes=outBytes=drops=schedulerGaps=peakQueuedSendBytes=0;lastDisconnect=null;telemetry=null;
       try{dial(mode,code)}catch(e){forget();throw e}
     },
     resume(){if(!ws&&!entering&&seat)dial('resume')},
     ready(){if(!connected||phase!=='LOBBY'||ready)return false;ready=send({type:'ready'});return ready},
+    again(){return connected&&phase==='FINISHED'&&send({type:'again'})},
     pick(m){return connected&&phase==='PICK'&&send(m)},
     input(value){if(!connected||stageSeq===null||!['RACING','RESUME'].includes(phase))return null;
       const seq=lastSeq+1;if(!send({type:'input',seq,stageSeq,steer:value.steer,throttle:value.throttle,brake:value.brake}))return null;
@@ -155,7 +170,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     },
     // 끊긴 뒤 지난 시간(ms). 연결 중이면 null.
     lostFor:()=>lostAt===null?null:now()-lostAt,
-    disconnect,forget(){forget();notify('ended','left')},
+    disconnect,forget(){if(connected)send({type:'leave'});forget();notify('ended','left')},
     state(){return {connected,role,phase,runId:run,carId:seat?.carId??null,canResume:!!seat,ready,lastSeq}},
     metrics(){const rttSummary=timing(samples);
       return {drops,schedulerGaps,lastDisconnect,inBytes,outBytes,peakQueuedSendBytes,samples:samples.length,rtt:samples.at(-1)??null,
