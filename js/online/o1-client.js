@@ -3,6 +3,8 @@
 import {createO1Session,suggestedSocketURL} from './o1-session.js';
 import {requestEntry} from './o1-entry.js';
 import {createInputPace} from './o1-input-pace.js';
+import {causeText,createReturn} from './o1-return.js';
+import {blockO1Zoom} from './o1-gestures.js';
 import {diagnosticPanel} from './o1-diagnostic-panel.js';
 import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
@@ -30,6 +32,7 @@ lobby.innerHTML=`
     <div id="o1-select"></div><p id="o1-service" hidden><span id="o1-service-preview"></span><button id="o1-service-button" type="button"></button></p><p id="o1-held"></p>
   </div>
   <div id="o1-last" hidden></div>
+  <p id="o1-grace" role="timer" hidden></p>
   <p id="o1-actions" hidden><button type="button" id="o1-reconnect">같은 차량으로 재접속</button>
     <button type="button" id="o1-leave">방 나가기</button></p>
   <small>로컬 커리어와 시즌 점수에는 반영하지 않습니다. 이 단계의 증강은 선택·리롤·복구만 시험하며 주행 효과는 아직 적용하지 않습니다.</small>`;
@@ -38,9 +41,8 @@ const name=id=>trialCard(id,'integrated')?.name??id;
 const visible=(id,show)=>{$(id).hidden=!show;};
 const barState=$('o1-online-state'),setCondition=mountO1Condition($('o1-condition'));
 const disconnectBtn=document.createElement('button');
-disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textContent='연결 해제';
+disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textContent='연결 해제 (시험용)';
 disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectBtn.hidden=true;
-barState.closest('header').querySelector('nav').append(disconnectBtn);
 const neutral=()=>({steer:0,throttle:0,brake:0});
 let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,track=null,trackDef=null,epoch=0;
 let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null;
@@ -51,16 +53,28 @@ $('o1-endpoint').value=suggestedSocketURL(location.href);
 const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
 const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
   render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
-const quality=diagnosticPanel(report);
+const quality=diagnosticPanel(report);quality.add(disconnectBtn); // 주행 중 잘못 누르지 않게 진단 창 안에만 둔다
 // 화면 반응과 전송을 같은 순간에 맞춘다. 묶여서 늦게 보낸 입력은 예측에도 그때 넣는다.
 const pace=createInputPace({send:v=>{
   const seq=session.input(v);if(seq===null)return false;
   lastInputAt=performance.now();motion?.input({...v,seq},lastInputAt);return true;
 }});
-disconnectBtn.onclick=()=>session.disconnect('manual');
+disconnectBtn.onclick=()=>{quality.close();session.disconnect('manual');};
+blockO1Zoom();
+const back=createReturn({lostFor:session.lostFor,resume:()=>session.resume(),visible:()=>!document.hidden,online:()=>navigator.onLine!==false});
+let backAt=-Infinity,faultSoon=false,noticeText='';
+// 끊긴 이유, 다음에 일어날 일, 남은 유예를 보여 준다.
+function notice(){
+  const v=back.view();visible('o1-grace',!!v&&v.seconds!==null);
+  if(!v){noticeText='';return;}
+  if(v.seconds!==null)$('o1-grace').textContent='돌아올 수 있는 시간 '+v.seconds+'초';
+  if(v.text!==noticeText)status(noticeText=v.text);
+}
+function comeBack(){if(document.hidden)return;if(!session.state().connected)backAt=performance.now();back.comeBack();notice();}
 function paint(){
   const s=session.state(),racing=['RACING','RESUME'].includes(phase);
   disconnectBtn.hidden=!s.connected||!racing;
+  $('o1-stage').toggleAttribute('data-away',s.canResume&&!s.connected);
   lobby.hidden=connection==='connected'&&racing&&!!view&&!sceneFailed;
   visible('o1-open',!s.canResume&&connection!=='connected');
   visible('o1-wait',s.connected&&phase==='LOBBY');
@@ -83,15 +97,13 @@ function resetView(){
   pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';
 }
-let retry=0;
-const ENDED={left:'방에서 나왔습니다.','server-restarted':'서버가 다시 시작되어 경기가 종료됐어요. 이 경기는 이어서 할 수 없어요. 새 방을 만들거나 화면을 닫아 주세요.',
+const ENDED={left:'방에서 나왔습니다.',abandoned:'한 사람이 15초 안에 돌아오지 못했거나 서버에 문제가 생겨 경기가 끝났어요. 새 방을 만들어 주세요.','server-restarted':'서버가 다시 시작되어 경기가 종료됐어요. 이 경기는 이어서 할 수 없어요. 새 방을 만들거나 화면을 닫아 주세요.',
   'room-ended':'방이 이미 끝났습니다. 새 방을 만들어 주세요.','lobby-idle':'대기실을 오래 비워 두어 방을 닫았습니다.',
   finished:'경기가 끝나 방을 닫았습니다.','time-limit':'방 사용 시간(30분)이 끝나 닫았습니다.'};
-const RETRY=new Set(['closed','heartbeat','blocked','timeout','socket-error','server-backpressure','server-busy']);
 function connectionChanged({status:next,reason,canResume}){
-  connection=next;
-  clearTimeout(retry);
-  if(next==='connecting')status(canResume?'같은 차량으로 다시 연결하고 있습니다.':'서버 응답을 기다리고 있습니다.');
+  const was=connection,wasPhase=phase;connection=next;
+  if(next==='connecting'){if(canResume)back.connecting();else status('서버 응답을 기다리고 있습니다.');}
+  if(next==='connected')back.clear();
   if(next==='offline'){
     if(!view)epoch++; // invalidate any unresolved asset/view creation
     finishedMotion=motion?.metrics()??finishedMotion;applyPhase('OFFLINE');view?.clearInput();motion?.reset();input=neutral();frame=null;authority=null;
@@ -105,13 +117,12 @@ function connectionChanged({status:next,reason,canResume}){
       'blocked':'서버에 닿지 못했습니다. 이 네트워크에서 막혔을 수 있습니다.','no-server':'이 주소에는 온라인 서버가 없습니다. 안내받은 서버 주소에서 열어 주세요.',
       'not-configured':'서버에 접속 키가 아직 저장되지 않았습니다.','daily-limit':'오늘 무료 사용량이 거의 찼습니다. 새 방은 내일 오전 9시(한국 시간) 이후에 만들 수 있습니다.',
       'server-busy':'서버가 요청을 받지 못했습니다. 오늘 무료 사용량을 다 썼을 수도 있습니다.','forbidden-origin':'이 화면 주소는 서버에서 허용되지 않았습니다.'};
-    status((map[reason]??'서버 연결이 끊겼습니다.')+(canResume?' 같은 방의 15초 유예 내에 재접속하세요.':' 서버 주소와 연결을 확인하세요.'));
-    // 저절로 끊겼을 때만 15초 유예 안에서 다시 연결한다. 서버가 재시작됐다면 이 과정에서 바로 알게 된다.
-    const lost=session.lostFor();
-    if(canResume&&!sceneFailed&&!document.hidden&&RETRY.has(reason)&&lost!==null&&lost<14000)retry=setTimeout(()=>session.resume(),lost<500?300:2000);
+    if(!canResume){back.clear();status(map[reason]?map[reason]+' 서버 주소와 연결을 확인하세요.':causeText(reason)+' 다시 시도해 주세요.');}
+    else if(was==='connected')back.lost(reason,{allow:faultSoon,ended:wasPhase==='FINISHED'});
+    else back.failed(reason,{allow:faultSoon});
   }
-  if(next==='ended'){applyPhase('OFFLINE');resetView();status(ENDED[reason]??'재접속 유예가 끝나 시험이 종료됐습니다.');}
-  paint();
+  if(next==='ended'){back.clear();applyPhase('OFFLINE');resetView();status(ENDED[reason]??'재접속 유예가 끝나 시험이 종료됐습니다.');}
+  paint();notice();
 }
 function onInput(v){
   const next={steer:v.steer,throttle:v.throttle,brake:v.brake};
@@ -134,10 +145,12 @@ async function prepare(m){
       onRenderSubmitted:t=>{if(phase==='RACING'&&authority?.go)cadence.draw(t);},
       readFrame:t=>{lastFrameAt=t;frame=motion?.frame(t)??null;return frame;},
       onFault:()=>{
-        sceneFailed=true;session.disconnect('webgl');
+        // 다른 앱에 다녀온 직후 3D가 멈추는 것은 기기에서 흔하다. 그때만 한 번 자동으로 다시 연다.
+        sceneFailed=true;faultSoon=performance.now()-backAt<3000;if(faultSoon)backAt=-Infinity;
+        session.disconnect('webgl');faultSoon=false;
         // Release this scene, but not the in-memory recovery token.
         queueMicrotask(()=>{if(ticket!==epoch)return;view?.dispose();view=null;motion=null;epoch++;
-          status('그래픽 연결이 중단됐습니다. 같은 차량으로 재접속하면 장면을 다시 준비합니다.');paint();});
+          notice();paint();});
       }});
     if(ticket!==epoch){instance.dispose();return;}
     view=instance;view.setPhase(phase);if(authority)view.setSignal?.(authority);
@@ -218,7 +231,7 @@ for(const action of ['create','join']){
 }
 $('o1-ready').onclick=()=>{if(session.ready())status('준비 완료. 다른 운전자를 기다립니다.');paint();};
 $('o1-leave').onclick=()=>session.forget();
-$('o1-reconnect').onclick=()=>{try{session.resume()}catch{status('서버에 다시 연결하지 못했습니다.');}};
+$('o1-reconnect').onclick=()=>{back.byUser();try{session.resume()}catch{status('서버에 다시 연결하지 못했습니다.');}};
 $('o1-service-button').onclick=()=>{
   if(!offer||requestPending||$('o1-service-button').disabled||!serviceOf(offer.service)?.available)return;
   if(session.pick({type:'service',seq:offer.seq,revision:offer.revision,op:(offer.op??-1)+1})){requestPending=true;drawOffer();}
@@ -235,6 +248,10 @@ $('o1-select').onclick=e=>{
 addEventListener('offline',()=>session.disconnect('offline'));
 addEventListener('pagehide',()=>session.disconnect('hidden'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)session.disconnect('hidden');});
+document.addEventListener('visibilitychange',comeBack);
+addEventListener('pageshow',comeBack);
+addEventListener('online',comeBack);
+setInterval(()=>{if(back.stuck())session.disconnect('timeout');notice();},250);
 addEventListener('blur',()=>{view?.clearInput();if(input.steer||input.throttle||input.brake)onInput(neutral());});
 setInterval(()=>quality.refresh(),1000);
 setInterval(()=>{if(phase==='PICK'&&deadline!==null)$('o1-time').textContent='남은 시간 '+(Math.max(0,deadline-performance.now())/1000).toFixed(1)+'초';},100);
