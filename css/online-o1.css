@@ -74,3 +74,11 @@ html,body{touch-action:none}
 #o1-last table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #o1-last th,#o1-last td{padding:3px 6px;text-align:left;border-bottom:1px solid #33505f;white-space:nowrap}
 #o1-last tr[data-me]{background:#0d4a4e;font-weight:750}
+/* 낮은 화면에서는 결과 8줄과 다시 경기·나가기 버튼이 밀지 않고 한 번에 보이게 한다. */
+@media(max-height:480px){
+  #o1-lobby[data-result]{padding:8px 14px}
+  #o1-lobby[data-result]>small:first-child,#o1-lobby[data-result]>h1,#o1-lobby[data-result]>#o1-status{display:none}
+  #o1-lobby[data-result] h2{font-size:17px;margin:0 0 2px}
+  #o1-lobby[data-result] p{margin:5px 0}
+  #o1-last th,#o1-last td{padding:1px 6px}
+}

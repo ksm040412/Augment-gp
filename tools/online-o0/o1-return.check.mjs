@@ -45,6 +45,11 @@ try{
     const box=await d.p.locator('#o1-lobby').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await d.pinch(x,y);await d.pinch(20,d.height/2);await d.pinch(d.width/2,20);await d.doubleTap(x,box.y+20);
     const wide=await d.scale();assert.equal(wide,1,'대기실 배율(맨 위 띠 벌리기 포함)');
+    // 한쪽만 빠져도 Chromium에서는 다른 쪽이 막아 배율이 그대로라, 두 장치를 따로 확인한다(iPad Safari는 둘 다 쓴다).
+    assert.deepEqual(await d.p.evaluate(()=>{const lobby=document.getElementById('o1-lobby'),t=n=>new Touch({identifier:n,target:lobby,clientX:200+n*50,clientY:200});
+      const move=new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[t(1),t(2)]}),pinch=new Event('gesturestart',{bubbles:true,cancelable:true});
+      return {twoFingers:!lobby.dispatchEvent(move),gesture:!lobby.dispatchEvent(pinch),page:getComputedStyle(document.documentElement).touchAction,lobby:getComputedStyle(lobby).touchAction};}),
+      {twoFingers:true,gesture:true,page:'none',lobby:'pan-y'},'확대 막기 장치 두 개');
     // 위아래 밀기: 내용이 넘치게 창 높이만 줄여서 확인한다.
     await d.p.locator('#o1-lobby').evaluate(e=>{e.style.maxHeight='180px';});
     const c=await d.p.locator('#o1-lobby').boundingBox(),cx=c.x+c.width-14;

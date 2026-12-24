@@ -85,7 +85,7 @@ function paint(){
   visible('o1-open',!s.canResume&&connection!=='connected');
   visible('o1-wait',s.connected&&phase==='LOBBY');
   visible('o1-picking',s.connected&&phase==='PICK');
-  visible('o1-last',s.connected&&phase==='FINISHED'&&!!result);
+  const showResult=s.connected&&phase==='FINISHED'&&!!result;visible('o1-last',showResult);lobby.toggleAttribute('data-result',showResult);
   visible('o1-actions',s.canResume||connection==='connecting');
   visible('o1-reconnect',s.canResume&&!s.connected&&connection!=='connecting');
   $('o1-ready').disabled=!view||sceneFailed||!s.connected||s.ready||phase!=='LOBBY';

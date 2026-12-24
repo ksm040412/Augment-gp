@@ -1,5 +1,6 @@
 // Loopback lab only. Adds delay to application messages, never reorders the
 // stream or labels the induced head-of-line stall as real TCP packet loss.
+import {createFrameReader} from './o1-frames.mjs';
 import {createServer,request} from 'node:http';
 import {once} from 'node:events';
 import {codeOfPath} from './entry.mjs';
@@ -21,7 +22,7 @@ export async function startO1OrderRelay(upstream,{rtt=0,jitter=0,stall=0}={}) {
   function peer(browser,path){
     const backend=new WebSocket(new URL(path,upstreamURL),{origin:'http://'+targetHost,maxPayload:262144,perMessageDeflate:false});
     function pipe(target,key){
-      const fifo=[]; let timer,seq=0,stalled=false;
+      const fifo=[],read=createFrameReader(); let timer,seq=0,stalled=false;
       const tick=()=>{
         clearTimeout(timer);timer=null;
         if(target.readyState!==WebSocket.OPEN||!fifo.length)return;
@@ -33,8 +34,8 @@ export async function startO1OrderRelay(upstream,{rtt=0,jitter=0,stall=0}={}) {
       };
       function put(data,binary){
         if(fifo.length>=4096){browser.close(1013,'test relay queue full');return;}
-        let type; try{type=JSON.parse(data).type}catch{}
-        const canStall=key==='serverToClient'&&type==='snapshot'&&data.includes(Buffer.from('"go":true'));
+        let m=null;if(key==='serverToClient')try{m=read(data);}catch{}
+        const canStall=m?.type==='snapshot'&&m.go===true;
         const hold=canStall&&stall>0&&!stalled?(stalled=true,stall):0;
         const perturb=jitter*((seq++%7)-3)/3;
         const at=performance.now()+Math.max(0,rtt/2+perturb)+hold;

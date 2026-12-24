@@ -1,6 +1,7 @@
 // Real UI E2E: two separate Chromium processes, real loopback WebSockets, trusted keyboard and
 // multi-touch input. No scripted drivers, local simulation monkey patches, or authority writes.
 // A bounded in-order downlink hold is used once to prove prediction, not to estimate WAN quality.
+import {createFrameReader} from './o1-frames.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {once} from 'node:events';
@@ -32,18 +33,18 @@ async function gatedProxy(upstream){
   const w=new WebSocketServer({server:h});const connections=new Set();
   let holding=false,armed=false,queued=[];
   const health={opens:0,closes:0,tick:null,lastFrameAt:null,errors:0,holdOverflow:false};
-  function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:false});}
+  function deliver(socket,data){if(socket.readyState===WebSocket.OPEN)socket.send(data,{binary:data[0]!==123});}
   w.on('connection',(back,req)=>{
     health.opens++;
     const front=new WebSocket(new URL(req.url,upstream),{origin:new URL(httpOrigin).origin});
-    connections.add(back);connections.add(front);const pending=[];
+    connections.add(back);connections.add(front);const pending=[],read=createFrameReader();
     back.on('message',data=>{
       if(armed){const m=JSON.parse(data);if(m.type==='input'&&m.throttle>0){holding=true;armed=false;}}
       if(front.readyState===WebSocket.CONNECTING)pending.push(data);else deliver(front,data);
     });
     front.on('open',()=>{for(const data of pending)deliver(front,data)});
     front.on('message',data=>{
-      const m=JSON.parse(data);if(m.type==='snapshot'){health.tick=m.tick;health.lastFrameAt=performance.now();}
+      const m=read(data);if(m.type==='snapshot'){health.tick=m.tick;health.lastFrameAt=performance.now();}
       if(holding&&queued.length>=160){
         // Do not throw in a ws callback and bypass diagnostics on stalled Chromium.
         health.holdOverflow=true;holding=false;for(const [s,d] of queued)deliver(s,d);queued=[];
@@ -85,8 +86,8 @@ try{
   const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page),wire={snap:null,welcomes:[],rows:new Map(),switches:[]};
   page.setDefaultTimeout(25000);page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)});
   page.on('websocket',ws=>{
-    ws.on('framereceived',f=>{
-      const m=JSON.parse(f.payload);
+    const read=createFrameReader();ws.on('framereceived',f=>{
+      const m=read(f.payload);
       if(m.type==='welcome')wire.welcomes.push({runId:m.runId,carId:m.carId,participantId:m.participantId});
       if(m.type==='snapshot'){wire.snap=m;wire.rows.set(m.tick,m);if(wire.rows.size>750)wire.rows.delete(wire.rows.keys().next().value)}
     });
@@ -162,13 +163,16 @@ try{
  // Brake on the grid straight *before* the steering exercise. DOM/compositor
  // latency in software WebGL can otherwise leave the car stopped against a wall.
  const clean=c=>c?.launched&&c.surface==='asphalt'&&!c.spinning&&Math.abs(c.steer)<.02;
- const approach=await until(()=>{const c=car(host.wire.snap,wb.carId);return clean(c)&&c.input.throttle>0&&
-   !c.input.brake&&forward(c)>=8&&{tick:host.wire.snap.tick,seq:c.ack};},'guest reaches 8 m/s forward under its own throttle');
+ // 입력 확인 번호(ack)와 후진 대기(reverseHold)는 자기 차에만 실려 오므로 같은 틱의 상대 본인 화면에서 읽는다.
+ const ackAt=tick=>car(guest.wire.rows.get(tick),wb.carId)?.ack;
+ const approach=await until(()=>{const c=car(host.wire.snap,wb.carId);return clean(c)&&Number.isInteger(ackAt(host.wire.snap.tick))&&c.input.throttle>0&&
+   !c.input.brake&&forward(c)>=8&&{tick:host.wire.snap.tick,seq:ackAt(host.wire.snap.tick)};},'guest reaches 8 m/s forward under its own throttle');
  // A second physical finger presses the brake without a scheduler-dependent
  // coast interval. The game's normal simultaneous-pedal rule prioritizes brake.
  await touch('touchStart',[gas,brake]);
  const brakeSeq=(await until(()=>guest.wire.switches.find(x=>x.seq>approach.seq&&x.brake>0),'guest brake input sequence sent')).seq;
- const rows=()=>[...host.wire.rows.values()].map(s=>({tick:s.tick,c:car(s,wb.carId)}));
+ const rows=()=>[...host.wire.rows.values()].filter(s=>guest.wire.rows.has(s.tick)).map(s=>{const own=car(guest.wire.rows.get(s.tick),wb.carId);
+   return {tick:s.tick,c:{...car(s,wb.carId),ack:own.ack,reverseHold:own.reverseHold}};});
  const underBrake=row=>row.c.ack===brakeSeq&&row.c.input.brake>0;
  const braking=await until(()=>{
    const history=rows(),i=history.findIndex(underBrake);
