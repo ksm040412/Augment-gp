@@ -1,4 +1,7 @@
 # 온라인 O0 아키텍처 및 검수 경계
+
+> **서버 확정 (사용자 결정, 2026-12-24):** Cloudflare Workers Free + SQLite Durable Objects를 쓴다. Render와 Oracle은 **사용 안 함**이다. [구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md). 아래의 Render·Oracle 언급은 이전 기록이다.
+
 2026-12-21 · 기준 공식 `e19a727` · 로컬 스파이크용. 정식 서비스 정책 또는 호스트 SLA가 아니다. [규칙](ONLINE.md) · [카드 32종](ONLINE-AUGMENTS.md) · [무료 한도](ONLINE-COST.md).
 
 ## 재사용 경계

@@ -1,0 +1,62 @@
+// Cloudflare 진입점. 화면 파일은 정적 자산으로 바로 나가고, 여기에는 입장·방 연결 요청만 온다.
+import { ENTRY_MAX_BYTES, ENTRY_PATH, codeOfPath, entryStatus, readEntry, roomPath } from '../../online-o0/entry.mjs';
+import { O0_PROTOCOL } from '../../online-o0/config.mjs';
+import { accessConfig } from './access.mjs';
+export { OnlineRoom } from './room-object.mjs';
+export { OnlineLobby } from './lobby-object.mjs';
+
+const HINT={locationHint:'apac-ne'};
+const lobbyOf=env=>env.LOBBY.get(env.LOBBY.idFromName('lobby'),HINT);
+const roomOf=(env,code)=>env.ROOMS.get(env.ROOMS.idFromName(code),HINT);
+const plain=status=>new Response(null,{status,headers:{'cache-control':'no-store'}});
+async function bodyText(request){
+  if(!request.body)return '';
+  const parts=[];let size=0;
+  for await(const part of request.body){size+=part.length;if(size>ENTRY_MAX_BYTES)return null;parts.push(part);}
+  return Buffer.concat(parts).toString('utf8');
+}
+async function enter(request,env,url){
+  const origin=request.headers.get('Origin')??undefined;
+  let config=null;try{config=accessConfig(env,url.origin);}catch{/* 키가 없거나 형식이 틀림 */}
+  const allowed=config?config.acceptsOrigin(origin):origin===undefined||origin===url.origin;
+  const reply=body=>Response.json(body,{status:body.reason?entryStatus(body.reason):200,
+    headers:{'cache-control':'no-store','x-content-type-options':'nosniff',vary:'Origin',...(allowed&&origin?{'access-control-allow-origin':origin}:{})}});
+  if(!allowed)return reply({reason:'forbidden-origin'});
+  if(!config)return reply({reason:'not-configured'});
+  const want=readEntry(await bodyText(request)??'x'.repeat(ENTRY_MAX_BYTES+1));
+  if(want.reason)return reply(want);
+  if(!config.verifyAccess(want.access))return reply({reason:'invalid-access'});
+  if(env.ONLINE_ENABLED==='0')return reply({reason:'drive-disabled'});
+  const entrance=/^[A-Z]{3}$/.test(request.cf?.colo??'')?{entrance:request.cf.colo}:{};
+  if(want.action==='join'||want.action==='resume'){
+    const found=await lobbyOf(env).lookup(want.code);
+    return reply(found.kind==='race'?{code:want.code,path:roomPath(want.code),...entrance}:{reason:found.reason??'invalid-room'});
+  }
+  const kind=want.action==='probe'?'probe':'race',made=await lobbyOf(env).reserve(kind);
+  if(made.reason)return reply(made);
+  if(!await roomOf(env,made.code).open({code:made.code,kind,origin:url.origin})){await lobbyOf(env).close(made.code,'failed');return reply({reason:'server-busy'});}
+  return reply({code:made.code,path:roomPath(made.code),...entrance});
+}
+export default {
+  async fetch(request,env){
+    const url=new URL(request.url),code=codeOfPath(url.pathname);
+    if(url.protocol!=='https:')return plain(403);
+    try{
+      if(url.pathname===ENTRY_PATH)return request.method==='POST'?await enter(request,env,url):plain(405);
+      if(code){
+        let config;try{config=accessConfig(env,url.origin);}catch{return plain(503);}
+        if(!config.acceptsOrigin(request.headers.get('Origin')??undefined))return plain(403);
+        if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return plain(426);
+        const found=await lobbyOf(env).lookup(code);
+        if(found.reason)return plain(entryStatus(found.reason));
+        return await roomOf(env,code).fetch(request);
+      }
+      if(url.pathname==='/')return new Response(null,{status:302,headers:{location:'/online-test.html','cache-control':'no-store'}});
+      if(url.pathname==='/healthz')return Response.json({status:'ok',protocol:O0_PROTOCOL,host:'cloudflare'},{headers:{'cache-control':'no-store'}});
+    }catch{
+      // 무료 한도를 넘으면 Durable Object 호출이 실패한다. 내부 오류 내용은 내보내지 않는다.
+      return Response.json({reason:'server-busy'},{status:503,headers:{'cache-control':'no-store'}});
+    }
+    return plain(404);
+  },
+};

@@ -1,5 +1,7 @@
 # Oracle 서울 무료 VM 준비: Render를 바꾸지 않고 같은 서버로 시험하기
 
+> **사용 안 함 (사용자 결정, 2026-12-24):** 온라인 서버는 Cloudflare로 확정했다([구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md)). 아래 Oracle 내용은 측정 기록과 설치 자료로만 남긴다. 새로 가입하거나 배포하지 않는다.
+
 **2026-12-22 KST 확인. 아직 Oracle 배포·가입·키 등록·DNS/인증서 발급·실기기 시험을 하지 않았다.** 설치 자료는 [tools/deploy/oci](../tools/deploy/oci)에 있다. Ubuntu 24.04, Node 24, Caddy, systemd를 사용하는 **시험 전용 새 VM** 기준이다. 기존 서비스를 운영 중인 VM에 그대로 적용하지 않는다.
 
 ## 0. 계정과 비용부터 확인

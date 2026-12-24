@@ -1,5 +1,7 @@
 # O1-c: 온라인 충돌·스핀·파손
 
+> **서버 확정 (사용자 결정, 2026-12-24):** Cloudflare Workers Free + SQLite Durable Objects를 쓴다. Render와 Oracle은 **사용 안 함**이다. [구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md). 아래의 Render·Oracle 언급은 이전 기록이다.
+
 추가 독립 검수 P2의 상대 차량 화면 튐 보완은 [P2 비교와 재현 절차](ONLINE-O1C-RENDER-P2.md)에 기록했다. 이 문서의 기존 수치는 이전 화면 처리 기준이다.
 
 기준 main `377bdba`(#140). 작업은 2인 하버 링 O1 분기에 한정한다. 실제 Render O1 페이지가 응답하고 iPhone 139ms/iPad 119ms였다는 것은 **사용자 보고**이며 이 작업의 외부 실주행 측정이 아니다. 두 실제 기기 동시 주행, 생산 트래픽, 부팅 실패 원인은 별도로 검증한다.

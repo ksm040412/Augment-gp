@@ -1,0 +1,21 @@
+{
+  // 증강 GP 온라인 시험 서버 (Cloudflare Workers Free + SQLite Durable Objects)
+  // 접속 키(ONLINE_ACCESS_KEY)는 여기에 적지 않는다. Cloudflare 화면에서 Secret으로 저장한다.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "augment-gp-online",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-07-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./dist", "html_handling": "none", "not_found_handling": "none" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "OnlineRoom" },
+      { "name": "LOBBY", "class_name": "OnlineLobby" }
+    ]
+  },
+  "migrations": [{ "tag": "m0", "new_sqlite_classes": ["OnlineRoom", "OnlineLobby"] }]
+}

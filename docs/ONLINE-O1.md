@@ -1,5 +1,7 @@
 # O1-a/b: 하버 링 1대1 3D 시험
 
+> **서버 확정 (사용자 결정, 2026-12-24):** Cloudflare Workers Free + SQLite Durable Objects를 쓴다. Render와 Oracle은 **사용 안 함**이다. [구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md). 아래의 Render·Oracle 언급은 이전 기록이다.
+
 최신 충돌·파손 후속은 [O1-c 검수서](ONLINE-O1C.md)를 참고한다.
 
 기준 main `4ba5a78`(#139). 서버와 두 브라우저를 연결하는 첫 주행 PR이다. 공식 싱글플레이 진입·물리·차량 파라미터·AI·저장 형식은 그대로다. 운영 Render와 공식 Pages는 이 PR에서 변경하지 않는다.
