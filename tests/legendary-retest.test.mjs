@@ -9,7 +9,8 @@ import {trialCard,trialCatalog,CATALOG30_AUGMENTS as official} from '../js/sim/a
 import {enableCatalog30,grantTrialAugment,legendaryTrialOf,legendaryOverridesOf,augmentationView,prepareAugmentStep} from '../js/sim/augment.js';
 import {enableAugmentFeedback,augmentFeedbackView} from '../js/sim/augment-feedback.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
-import {enableSynergies,synergyRaceView} from '../js/sim/synergy-runtime.js';
+import {synergyRaceView} from '../js/sim/synergy-runtime.js';
+import {enableSynergiesV1 as enableSynergies} from '../js/sim/synergy-runtime-v1.js'; // 규칙 1 고정 수치 검사
 import {speedOf} from '../js/sim/car.js';
 
 const tracks=JSON.parse(readFileSync(new URL('../data/tracks.json',import.meta.url))).tracks;

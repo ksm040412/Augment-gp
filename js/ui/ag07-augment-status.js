@@ -91,6 +91,8 @@ export function ag07AugmentStatus(card,row,{finished=false,committed}={}) {
         progressKind:'growth',progressValue:Math.round(100*n/max)};
     }
   }
+  if(card.id==='L03'&&committed&&card.effects[0]?.holdPlace)
+    return {...NO_AUGMENT_STATUS,stateText:card.effects[0].holdPlace+'위 이내에서 작동'};
   if(committed?.passive)return {...NO_AUGMENT_STATUS,state:'passive',stateText:'상시 적용'};
   return NO_AUGMENT_STATUS;
 }

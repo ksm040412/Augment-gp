@@ -14,7 +14,7 @@ import {enableDamage,damageTrialOptions} from '../js/sim/damage.js';
 import {enableDamageRecovery,readRepairMode} from '../js/sim/damage-recovery.js';
 const harbor='harbor-ring';
 const courses=[harbor,...Object.keys(JSON.parse(readFileSync(new URL('../data/ag07-courses.json',import.meta.url))).tracks)];
-const pin=Object.freeze({l04:'c',l08:'17'});
+const pin=Object.freeze({l04:'c',l08:'17',l03:'2'});
 
 function launchRace({course=harbor,seasonSeed=10,query='',ag07Ready=true}={}){
  const track=courseTrack(course),params=paramsFor(course,seasonSeed);
@@ -66,7 +66,7 @@ test('pinned values preserve official and earlier comparator definitions, and ex
  const prev=trialCatalog(false,true,'candidate');
  assert.equal(Object.keys(CATALOG30_AUGMENTS).length,30);
  assert.deepEqual(Object.keys(all),Object.keys(prev));assert.equal(Object.keys(all).length,32);
- assert.deepEqual(Object.keys(all).filter(id=>all[id]!==prev[id]),['L04','L08']);
+ assert.deepEqual(Object.keys(all).filter(id=>all[id]!==prev[id]),['L03','L04','L08']);
  assert.deepEqual(all.L12.effects[0].vmaxPerRank*7,1400);
  assert.equal(all.L12.effects[0].accelPerRank*7,2800);
  assert.equal(all.L13.effects[0].maxStacks,7);assert.equal(all.L13.effects[0].perStack*7,2100);
@@ -74,7 +74,9 @@ test('pinned values preserve official and earlier comparator definitions, and ex
  assert.equal(all.L05.effects[0].durationTicks,270);
  assert.equal(all.L06.effects[0].rewards[9].engineAccel,4000);
  assert.deepEqual([all.L09.effects[0].boostTicks,all.L09.effects[0].penaltyTicks],[1920,780]);
- for(const id of ['L02','L03','L07'])assert.equal(all[id],CATALOG30_AUGMENTS[id]);
+ for(const id of ['L02','L07'])assert.equal(all[id],CATALOG30_AUGMENTS[id]);
+ assert.equal(trialCard('L03','candidate',{l04:'c',l08:'17'}),CATALOG30_AUGMENTS.L03);
+ assert.deepEqual([all.L03.effects[0].maxSpend,all.L03.effects[0].holdPlace,all.L03.effects[0].stats],[2,3,{vmax:600,engineAccel:600,grip:300}]);
  assert.deepEqual(AUGMENT_STAT_CAPS,{vmax:3000,engineAccel:5000,grip:3000,brakeDecel:3000});
  assert.equal(AUGMENT_STAT_FLOOR,-2000);
 });

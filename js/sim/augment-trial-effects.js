@@ -27,7 +27,7 @@ function adjacent(race,car,rank,direction,range) {
   return gap>0 && gap<=range ? target.id : null;
 }
 
-export const needsTrialRank = mechanic => ['underdog','rear-pressure','chase'].includes(mechanic);
+export const needsTrialRank = mechanic => ['underdog','rear-pressure','chase','grid-hold'].includes(mechanic);
 export const needsTrialMotion = mechanic => ['grass-kit','clean-lap','power-bank','perfectionist'].includes(mechanic);
 
 export function projectTrialEffect(effect,at,car,race,tick,rank) {
@@ -38,6 +38,7 @@ export function projectTrialEffect(effect,at,car,race,tick,rank) {
     case 'lap-window': return {stat:timed(at,tick)?effect.stats:null};
     case 'grass-kit': return {drag:effect.offTrackDragScale,stat:timed(at,tick)?{engineAccel:effect.engineAccel}:null};
     case 'underdog': return {stat:{vmax:Math.min(effect.maxBp,rank.index*effect.perPlace)}};
+    case 'grid-hold': return {stat:car.session.started&&rank.index<effect.holdPlace?effect.stats:null};
     case 'clean-lap': return {stat:{vmax:at.steps*effect.perLap}};
     case 'lap-table': return {stat:effect.table[lap]};
     case 'rear-pressure': return {stat:adjacent(race,car,rank,1,effect.range)?{brakeDecel:effect.brakeDecel,grip:effect.grip}:null};

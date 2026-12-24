@@ -30,7 +30,7 @@ export function createAugmentNoticeState(legendaryTrial=null,legendaryOverrides=
         if(!card||!status||(card.id==='L13'&&event.kind!=='charge')||(event.kind==='charge'?!status.ready:!status.benefit))continue;
         const id=event.id+':'+event.kind;
         // Only presentation is throttled, never the committed active border or boost.
-        const interval=event.id==='L02'?480:event.kind==='charge'?30:120;
+        const interval=['L02','L03'].includes(event.id)?480:event.kind==='charge'?30:120;
         if(event.tick-(lastShown.get(id)??-Infinity)<interval)continue;
         chosen.set(id,{...event,tier:card.tier,name:card.name});
       }
@@ -114,7 +114,7 @@ export function mountAG07AugmentFeedback(root,takeCombos=null,legendaryTrial=nul
     if(synergyId)item.dataset.comboType=SYNERGY_BADGES[synergyId]?.type??'family';
     item.dataset.effect=event.sound;item.dataset.event=event.kind;
     item.dataset.motion=motion?'on':'off';
-    if(event.kind==='synergy')marker.textContent='시너지 완성';
+    if(event.kind==='synergy')marker.textContent=event.stage===1?'시너지 1단계':'시너지 완성';
     if(event.kind==='evolution')marker.textContent='증강 진화';
     if(event.kind==='synergy-active')marker.textContent='활성';
     if(event.kind==='charge')marker.textContent=event.id==='L13'?'최대 중첩':'충전 완료';
@@ -139,7 +139,7 @@ export function mountAG07AugmentFeedback(root,takeCombos=null,legendaryTrial=nul
       const emit=rising&&tick-e.completedTick>30&&tick-(prev?.last??-Infinity)>=480;
       activeCombos.set(e.id,{active:e.active,last:emit?tick:prev?.last});
       if(emit)active.push({id:'active:'+e.id,recipeId:e.id,sequence:'active:'+e.id+':'+tick,
-        name:e.label,detail:e.effect,kind:'synergy-active',sound:'synergy'});
+        name:e.label,detail:e.brief??e.effect,kind:'synergy-active',sound:'synergy'});
     }
     const eligible=e=>{
       if(e.kind==='synergy-active')return !!combos?.completed.find(x=>x.id===e.recipeId)?.active;

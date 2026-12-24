@@ -118,9 +118,9 @@ function contextData(raw, state, lap) {
     cornerZones:zones});
 }
 
-function gridPlan(car,lap,context) {
+function gridPlan(car,lap,context,card) {
   return planGridContract({initialOrder:context.initialOrder,order:context.order,carId:car.id,lap,
-    preStart:context.preStart,remainingRerolls:car.remainingRerolls});
+    preStart:context.preStart,remainingRerolls:car.remainingRerolls,card});
 }
 
 function eligible(id,car,lap,context) {
@@ -264,7 +264,7 @@ export function confirmTrialOffer(state,req) {
     return reject(state,'initial-grid-changed');
   }
   if(req.cardId==='L05'&&context.cornerZones!==offer.context.cornerZones) return reject(state,'power-zones-changed');
-  const plan=req.cardId==='L03'?gridPlan(car,offer.lap,context):null;
+  const plan=req.cardId==='L03'?gridPlan(car,offer.lap,context,catalog(state).L03):null;
   const remainingRerolls=plan?plan.remainingRerolls:car.remainingRerolls;
   const receipt=Object.freeze({
     raceId:state.raceId,carId:car.id,lap:offer.lap,tier:catalog(state)[req.cardId].tier,scheduledTier:offer.tier,

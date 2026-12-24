@@ -198,13 +198,13 @@ test('5강: 보유 증강 쪽을 열었다가 닫아야 끝난다',()=>{
 const evo=r=>augmentationView(r.drive.race,'car-0').cards.find(c=>c.id==='C01')?.evolution;
 test('6강: 완성된 상태로 시작하지 않는다. 마지막 카드는 공식 7랩 선택에서 직접 고른다',()=>{
   const r=at(6,1);assert.deepEqual(r.drive.selection.snapshot().owned,['R04','L01','C04']);
-  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.some(x=>x.id==='engine'),false);
+  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.find(x=>x.id==='engine')?.stage,1);
   r.begin();r.run({throttle:1},300,()=>r.drive.selection.held);const sel=r.drive.selection,o=sel.snapshot().offer;
   assert.equal(o.lap,7);assert.ok(o.candidates.includes('C01'));
   const no=r.drive.confirmSelection({offerId:o.id,cardId:o.candidates.find(c=>c!=='C01')});assert.equal(no.ok,false);assert.match(no.message,/고회전 엔진/);
   assert.equal(sel.reroll({offerId:o.id,index:0,expectedCardId:o.candidates[0]}).ok,false);assert.equal(r.phase,1);
   assert.equal(r.drive.confirmSelection({offerId:o.id,cardId:'C01'}).ok,true);
-  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.some(x=>x.id==='engine'),true);assert.equal(evo(r).evolved,false);assert.equal(evo(r).required,5);
+  assert.equal(synergyRaceView(r.drive.race,'car-0').completed.find(x=>x.id==='engine').stage,2);assert.equal(evo(r).evolved,false);assert.equal(evo(r).required,5);
   r.lesson.update();assert.equal(r.phase,2);
 });
 test('6강: 진화는 코너를 지나며 280km/h 이상 5초를 실제로 채워야 한다. 비교 단계만 진화한 차로 시작한다',()=>{

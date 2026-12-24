@@ -10,7 +10,9 @@ import {enableCatalog30,enableEvolution,grantTrialAugment,grantTrialGridContract
 import {createRaceSelection} from '../js/sim/race-selection.js';
 import {courseTrack,paramsFor,raceSetup} from '../tools/find-synergy-seeds.mjs';
 import {installOpponentAugments,opponentAugmentReport} from '../js/sim/opponent-augments.js';
-import {enableSynergies,previewRaceSynergy,synergyRaceView,IMPLEMENTED_SYNERGIES} from '../js/sim/synergy-runtime.js';
+// 규칙 1(v0.2.81까지) 고정 검사. 예전 랩 저장을 이어 갈 때 같은 계산이어야 한다. 새 규칙은 synergy-rules-2.test.mjs.
+import {previewRaceSynergy,synergyRaceView} from '../js/sim/synergy-runtime.js';
+import {enableSynergiesV1 as enableSynergies,IMPLEMENTED_SYNERGIES} from '../js/sim/synergy-runtime-v1.js';
 import {initTrialState,commitTrialEffect} from '../js/sim/augment-trial-effects.js';
 import {TRIAL_AUGMENTS,CATALOG30_AUGMENTS,planGridContract} from '../js/sim/augment-catalog.js';
 const tr=buildTrack(JSON.parse(readFileSync(new URL('../data/tracks.json',import.meta.url))).tracks['harbor-ring']);
