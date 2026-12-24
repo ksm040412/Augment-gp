@@ -7,6 +7,7 @@ import { serializeDamage } from './damage.js';
 import { serializeRepair } from './damage-recovery.js';
 import { synergyRaceView } from './synergy-runtime.js';
 import { opponentAugmentReport } from './opponent-augments.js';
+import { savedFormat, lapsField } from './race-format.js';
 import { hashString } from './rng.js';
 
 export const LAP_CHECKPOINT_VERSION=1;
@@ -34,7 +35,7 @@ function proof(drive){
 function refusal(){throw new Error('일치하지 않거나 지원되지 않는 랩 체크포인트입니다.');}
 export function validLapCheckpoint(p){
   if(!p||p.v!==1||![LAP_CHECKPOINT_RULES,JUMP_CHECKPOINT_RULES].includes(p.rules)||(p.blueFlagsVersion!==undefined&&p.blueFlagsVersion!==1)||!int(p.setup,0,0xffffffff)||
-     !int(p.tick,0,MAX_TICKS)||!int(p.lap,1,10)||!int(p.witness,0,0xffffffff)||
+     !int(p.tick,0,MAX_TICKS)||!savedFormat(p.laps)||!int(p.lap,1,savedFormat(p.laps).laps)||!int(p.witness,0,0xffffffff)||
      !Array.isArray(p.rows)||p.rows.length>MAX_ROWS)return false;
   let n=0,transactions=0;
   for(const r of p.rows){
@@ -67,8 +68,8 @@ export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={
     rows.push(row);
   }
   const snapshot=()=>{
-    if(unavailable||restoreFailed||drive.race.tick!==lastBoundaryTick||drive.race.finishOrder.length===8||drive.session.lap>=10)refusal();
-    return {v:1,rules,setup,...(blueFlagsVersion?{blueFlagsVersion}:{}),tick:drive.race.tick,lap:Math.min(10,drive.session.lap+1),
+    if(unavailable||restoreFailed||drive.race.tick!==lastBoundaryTick||drive.race.finishOrder.length===8||drive.session.lap>=drive.race.laps)refusal();
+    return {v:1,rules,setup,...lapsField(drive.race.laps),...(blueFlagsVersion?{blueFlagsVersion}:{}),tick:drive.race.tick,lap:Math.min(drive.race.laps,drive.session.lap+1),
       rows:rows.map(row=>row.slice()),witness:proof(drive)};
   };
   function boundary(reason){
@@ -90,7 +91,7 @@ export function makeLapCheckpointControl(drive,settings,{onCheckpoint,onError}={
   function clear(){down=false;braked=false;if(rows.at(-1)?.[0]!=='c')push(['c']);}
   function decision(cmd){push(cmd);boundary({r:'reroll',m:'repair',e:'equip'}[cmd[0]]);}
   async function restore(p,{yieldTask=()=>new Promise(r=>setTimeout(r,0))}={}){
-    if(active||rows.length||drive.race.tick!==0||restoreFailed||replaying||!validLapCheckpoint(p)||p.rules!==rules||p.setup!==setup||p.blueFlagsVersion!==blueFlagsVersion)refusal();
+    if(active||rows.length||drive.race.tick!==0||restoreFailed||replaying||!validLapCheckpoint(p)||p.rules!==rules||p.setup!==setup||savedFormat(p.laps).laps!==drive.race.laps||p.blueFlagsVersion!==blueFlagsVersion)refusal();
     // Synchronous validation and copy before first yield; the recycler/DOM cannot
     // mutate the supplied journal under a partially replayed deterministic race.
     const saved=p.rows.map(r=>r.slice()), expected=[p.tick,p.lap,p.witness];

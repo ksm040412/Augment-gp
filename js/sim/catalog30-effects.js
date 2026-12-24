@@ -148,7 +148,7 @@ export function commitCatalog30Effect(e,at,car,race,tick,row,projected,ownPasses
       if(credited)at.steps=Math.min(at.steps+1,Math.ceil(e.maxBp/st.perLap));
       break;
     case 'checkmate':
-      if(credited&&s.lap===e.gateLap&&race.laps===10){
+      if(credited&&s.lap===e.gateLap&&race.laps===e.gateLap+1){
         const {rows,index}=settledRank(), ahead=race.byId[rows[index-1]?.id];
         if(ahead?.session.lap!==e.gateLap)return;
         const gap=s.lapStart-ahead.session.lapStart;
