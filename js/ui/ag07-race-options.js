@@ -16,7 +16,9 @@ export function ag07StartReactionEnabled(params,{ag07Ready=false,catalog30=false
 }
 
 const LEGENDARY_TRIAL_MODES=new Set(['balance','candidate','reference']);
-const INTEGRATED_FACTORS=Object.freeze({l04:'c',l08:'17'});
+const INTEGRATED_FACTORS=Object.freeze({l04:'c',l08:'17',l03:'2'});
+// v0.2.81까지의 정식 규칙. 그 규칙으로 저장된 경기를 이어 갈 때만 쓴다.
+export const AG07_LEGACY_LEGENDARY=Object.freeze({l04:'c',l08:'17'});
 
 // This compatibility export remains opt-in for cached older entry modules.
 export function ag07LegendaryPreset(params,catalog30){
@@ -39,7 +41,7 @@ export function ag07LegendaryTrial(params,catalog30){
 }
 
 // Factor controls are meaningful only in the common 32/31-card experiment.
-const LEGENDARY_FACTORS={l04:new Set(['a','b','c']),l08:new Set(['20','17','15'])};
+const LEGENDARY_FACTORS={l03:new Set(['1','2']),l04:new Set(['a','b','c']),l08:new Set(['20','17','15'])};
 export function ag07LegendaryOverrides(params,mode,preset=null){
   if(mode!=='candidate')return null;
   if(preset==='integrated'||ag07LegendaryPreset(params,true))return INTEGRATED_FACTORS;

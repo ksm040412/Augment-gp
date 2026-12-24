@@ -104,7 +104,7 @@ test('actual natural opening offers permit 32 distinct confirmed acquisitions in
     const track=courseTrack(course),found=new Set();
     for(let seasonSeed=1;seasonSeed<=600;seasonSeed++){
       const {grid,seed}=raceSetup(paramsFor(course,seasonSeed));
-      const state=createTrialSelection({raceId:'reach',seed,catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'}});
+      const state=createTrialSelection({raceId:'reach',seed,catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'}});
       const req={raceId:'reach',carId:'car-0',lap:1,context:{track,order:gridOrder(grid.order),initialOrder:gridOrder(grid.order),preStart:true}};
       const opened=openTrialOffer(state,req);assert.ok(opened.ok);
       for(const cardId of opened.offer.candidates){

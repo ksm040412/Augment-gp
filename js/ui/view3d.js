@@ -1115,6 +1115,16 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
   }
   if (DRIVE) {
+    // 규칙이 바뀌기 전(v0.2.81까지)에 시작해 저장한 시즌 경기는 끝까지 그때 규칙으로 이어 간다.
+    let enableSynergy=synergyApi?.enableSynergies,legacyRules=false;
+    if(championship&&synergyApi)try{
+      const {readChampionshipCheckpoint}=await import('./championship-checkpoint.js?v=helmet4');
+      const prior=readChampionshipCheckpoint(championship);
+      if(prior.kind==='checkpoint'&&prior.payload.synergyRules!==2){
+        enableSynergy=(await import('../sim/synergy-runtime-v1.js')).enableSynergiesV1;
+        legendaryOverrides=ag07RaceOptions.AG07_LEGACY_LEGENDARY;legacyRules=true;
+      }
+    }catch(error){fail('championship-rules','저장된 경기의 이전 규칙을 불러오지 못했습니다.','기존 시즌과 랩 저장은 그대로입니다. 새로고침 후 다시 시도하세요.',String(error.message??error));return;}
     // Cached older route code can still support deliberate opt-in without
     // breaking the 3D entry; a fresh expanded AG07 load uses the approved default.
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
@@ -1125,7 +1135,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
       selectAugments: !ag07Practice,
       selectionSeed: raceCardSeed(RACE_GRID.seasonSeed,RACE_SETUP.round,ag07Launch?.seed),
-      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi?.enableSynergies } : null;
+      selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch?.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy } : null;
     if(ACADEMY){
       if(!ag07Presentation||!catalog30Active){fail('academy','교육용 AG07을 열 수 없습니다.','새로고침 후 다시 시도해 주세요.');return;}
       try{
@@ -1135,7 +1145,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
     }else drive=RACE?createRaceLoop(track,raceOptions):FREE?createFreeDrive(track,{carId:PLAYER_CAR}):createDriveLoop(track,{carId:PLAYER_CAR});
     if(legendaryPreset&&!ACADEMY){
       const applied=augmentRuntime.legendaryOverridesOf?.(drive.race);
-      if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'){
+      if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'||applied?.l03!==legendaryOverrides.l03){
         // Admission occurs before the selector/renderer starts. Old loop
         // modules can ignore a field, so verify what was actually installed.
         legendaryTrial=null;legendaryOverrides=null;legendaryPreset=null;
@@ -1233,9 +1243,10 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
         });
         checkpointStatus.setAttribute('role','status');
         root.append(checkpointStatus);
+        let legacyNotice='';
         function showCheckpoint(result) {
           root.dataset.checkpointState=result.ok?(result.temporary?'temporary':'saved'):'error';
-          const progressMessage=result.ok?(result.temporary?'이 탭에서만 랩 저장이 유지됩니다. 기기에 저장하려면 다시 시도하세요.':''):result.message;
+          const progressMessage=result.ok?(result.temporary?'이 탭에서만 랩 저장이 유지됩니다. 기기에 저장하려면 다시 시도하세요.':legacyNotice):result.message;
           if(checkpointMessage.textContent!==progressMessage)checkpointMessage.textContent=progressMessage;
           checkpointRetry.hidden=!latestCheckpoint||!(result.temporary||['read-failed','unavailable'].includes(result.code));
           checkpointStatus.hidden=!progressMessage;
@@ -1270,6 +1281,7 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
           raceLoading?.resume();
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
+          if(legacyRules)showLegacyRules();
           if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
         }else void saveCheckpoint(checkpoint.snapshot());
         seasonFinish=async result=>{
@@ -1278,6 +1290,18 @@ export async function startView3d({ backTo2d = './', raceLoading = window.__agpR
           if(outcome.ok&&outcome.checkpointSettled)await checkpointStore.finish();
           return outcome;
         };
+        // 규칙이 바뀐 사실을 첫 화면이 나온 뒤 8초 동안 알린다. 저장 오류 안내가 있으면 그쪽이 먼저다.
+        function showLegacyRules(){
+          root.dataset.synergyRules='1';
+          legacyNotice='이 경기는 시작할 때의 이전 시너지·그리드 계약 규칙으로 이어집니다. 새 규칙은 다음 경기부터예요.';
+          if(checkpointStatus.hidden){checkpointMessage.textContent=legacyNotice;checkpointStatus.hidden=false;}
+          const wait=setInterval(()=>{
+            if(st.firstFrameMs===null)return;
+            clearInterval(wait);
+            setTimeout(()=>{const shown=checkpointMessage.textContent===legacyNotice;legacyNotice='';
+              if(shown){checkpointStatus.hidden=true;checkpointMessage.textContent='';}},8000);
+          },250);
+        }
         function showCheckpointFailure(detail,readFailed=false) {
           fail('championship-checkpoint','랩 저장을 열 수 없습니다.',
             readFailed?'기존 시즌과 승점은 그대로입니다. 브라우저 저장 권한을 확인한 뒤 다시 시도하세요.':

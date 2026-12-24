@@ -34,7 +34,7 @@ export function raceResultAugmentRows(result, playerId, stage4 = false, catalog3
       cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label, ...(evo?{evolvedName:evo.name}:{}),...(rule?{rule,description:card.desc}:{}) }));
     }
     return Object.freeze({ carId, rank, player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards),
-      ...(archive?{combos:Object.freeze((archive.combos??[]).filter(x=>typeof x.label==='string'&&x.ingredients?.length&&x.ingredients.every(id=>seen.has(id))).map(x=>Object.freeze({label:x.label,lap:x.completedLap,...(archive.iconForSynergy?.(x.id)?{iconUrl:archive.iconForSynergy(x.id)}:{})})))}:{}) });
+      ...(archive?{combos:Object.freeze((archive.combos??[]).filter(x=>typeof x.label==='string'&&x.ingredients?.length&&x.ingredients.every(id=>seen.has(id))).map(x=>Object.freeze({label:x.label+(x.stage===1?' 1단계':''),lap:x.completedLap,...(archive.iconForSynergy?.(x.id)?{iconUrl:archive.iconForSynergy(x.id)}:{})})))}:{}) });
   });
   return rows.some(row => !row.player && row.cards.length) ? Object.freeze(rows) : EMPTY;
 }

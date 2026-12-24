@@ -24,11 +24,11 @@ function run(edit) {
 }
 const places = (out, label) => Number((out.match(new RegExp(`${label} 본문 참조 ID \\d+개 · (\\d+)곳`)) || [])[1]);
 
-test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 168 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
+test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 169 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run();
   assert.equal(r.code, 0, r.out);
   assert.equal(places(r.out, 'AUGMENTS.md'), 140);
-  assert.equal(places(r.out, 'SYNERGIES.md'), 168);
+  assert.equal(places(r.out, 'SYNERGIES.md'), 169);
   assert.equal(places(r.out, 'PRD.md'), 47);
 });
 
@@ -44,7 +44,7 @@ test('SYNERGIES 과충전 본문 주석의 L05도 실제 카드 참조다', { sk
   };
   const omitted = run(edit('3단계 기준 120→96km/h'));
   assert.equal(omitted.code, 0, omitted.out);
-  assert.equal(places(omitted.out, 'SYNERGIES.md'), 167);
+  assert.equal(places(omitted.out, 'SYNERGIES.md'), 168);
   const unknown = run(edit('3단계 L99는 기준 120→96km/h'));
   assert.equal(unknown.code, 1, unknown.out);
   assert.match(unknown.out, /SYNERGIES\.md: 카드 목록에 없는 ID \['L99'\]/);

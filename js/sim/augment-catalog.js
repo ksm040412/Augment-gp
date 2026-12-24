@@ -137,26 +137,32 @@ const retestL04=frozen({a:CATALOG30_AUGMENTS.L04,b:candidate.L04,
 const retestL08=frozen({'20':CATALOG30_AUGMENTS.L08,'15':candidate.L08,
   '17':revise('L08','최고속도 +15%, 가속 +18%, 제동력 −17%.',
     [{...candidate.L08.effects[0],stats:{...candidate.L08.effects[0].stats,brakeDecel:-1700}}])});
-const retestDecks=frozen(Object.fromEntries(Object.entries(retestL04).flatMap(([a,L04])=>
-  Object.entries(retestL08).map(([b,L08])=>[a+b,a==='b'&&b==='15'?candidate:{...candidate,L04,L08}]))));
+// 그리드 계약 규칙 2(제안): 리롤은 최대 2개만 쓰고, 3위 이내를 지키는 동안 능력치를 준다.
+// 고르지 않으면(l03 없음) v0.2.81까지의 카드 그대로다. 예전 랩 저장은 그 카드로 이어 간다.
+const retestL03=frozen({'1':candidate.L03,
+  '2':revise('L03','출발 전 8위에서 3위로 이동하고 리롤을 최대 2개 소모. 3위 이내인 동안 최고속도 +6%, 가속 +6%, 그립 +3%.',
+    [trial('grid-hold',{initialSlot:8,destinationSlot:3,maxSpend:2,holdPlace:3,stats:{vmax:600,engineAccel:600,grip:300}})])});
+const retestDecks=frozen(Object.fromEntries(Object.entries(retestL03).flatMap(([c,L03])=>Object.entries(retestL04).flatMap(([a,L04])=>
+  Object.entries(retestL08).map(([b,L08])=>[c+a+b,c==='1'&&a==='b'&&b==='15'?candidate:{...candidate,L03,L04,L08}])))));
 const validChoice=(map,key)=>typeof key==='string'&&Object.hasOwn(map,key);
 export function normalizeLegendaryOverrides(mode,overrides){
   if(overrides==null)return null;
   if(mode!=='candidate'||typeof overrides!=='object'||Array.isArray(overrides)||
      ![null,Object.prototype].includes(Object.getPrototypeOf(overrides))||
-     Object.keys(overrides).some(k=>k!=='l04'&&k!=='l08')||
+     Object.keys(overrides).some(k=>!['l03','l04','l08'].includes(k))||
+     Object.hasOwn(overrides,'l03')&&!validChoice(retestL03,overrides.l03)||
      Object.hasOwn(overrides,'l04')&&!validChoice(retestL04,overrides.l04)||
      Object.hasOwn(overrides,'l08')&&!validChoice(retestL08,overrides.l08)){
     throw new RangeError('Invalid legendary retest options');
   }
-  const {l04,l08}=overrides;
-  return l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{})}):null;
+  const {l03,l04,l08}=overrides;
+  return l03||l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{}),...(l03?{l03}:{})}):null;
 }
 export function trialCatalog(stage4,catalog30,mode,overrides){
   if(catalog30!==true)return stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
   if(mode==='candidate'&&overrides){
     const arms=normalizeLegendaryOverrides(mode,overrides);
-    if(arms)return retestDecks[(arms.l04??'b')+(arms.l08??'15')];
+    if(arms)return retestDecks[(arms.l03??'1')+(arms.l04??'b')+(arms.l08??'15')];
   }
   return isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS;
 }
@@ -164,8 +170,8 @@ export const trialCard=(id,mode,overrides)=>{const deck=trialCatalog(false,true,
 
 // L03 explicitly has no ordinary grant path: a future caller must commit both
 // returned outputs in the same selection transaction, or commit neither.
-export function planGridContract({initialOrder, order, carId, preStart, lap, remainingRerolls} = {}) {
-  const {initialSlot,destinationSlot} = TRIAL_AUGMENTS.L03.effects[0];
+export function planGridContract({initialOrder, order, carId, preStart, lap, remainingRerolls, card = TRIAL_AUGMENTS.L03} = {}) {
+  const {initialSlot,destinationSlot,maxSpend = Infinity} = card.effects[0];
   if (preStart !== true || lap !== 1 || !Array.isArray(initialOrder) || !Array.isArray(order)
       || initialOrder.length !== 8 || order.length !== 8
       || Array.from(initialOrder).some(id => typeof id !== 'string' || !id)
@@ -174,5 +180,6 @@ export function planGridContract({initialOrder, order, carId, preStart, lap, rem
       || !Number.isSafeInteger(remainingRerolls) || remainingRerolls < 0) return null;
   const next = [...order];
   next.splice(destinationSlot-1,0,next.splice(initialSlot-1,1)[0]);
-  return frozen({ order:next, remainingRerolls:0, spentRerolls:remainingRerolls });
+  const spentRerolls = Math.min(remainingRerolls,maxSpend);
+  return frozen({ order:next, remainingRerolls:remainingRerolls-spentRerolls, spentRerolls });
 }

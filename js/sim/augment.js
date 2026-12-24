@@ -198,8 +198,9 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
   if (carId!==PLAYER_ID||race.tick!==0||!race.lights||!receiptPlan
       ||race.contact.pairs.size||race.finishOrder.length
       ||race.cars.some(c=>c.session.tick!==0||c.session.started||c.session.pending)) return false;
-  const plan=planGridContract({initialOrder,order:race.cars.map(c=>c.id),carId,preStart:true,lap:1,remainingRerolls});
-  if(!plan||receiptPlan.spentRerolls!==plan.spentRerolls||receiptPlan.remainingRerolls!==0
+  const card=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race)).L03;
+  const plan=planGridContract({initialOrder,order:race.cars.map(c=>c.id),carId,preStart:true,lap:1,remainingRerolls,card});
+  if(!plan||receiptPlan.spentRerolls!==plan.spentRerolls||receiptPlan.remainingRerolls!==plan.remainingRerolls
       ||!Array.isArray(receiptPlan.order)||receiptPlan.order.length!==plan.order.length
       ||plan.order.some((id,i)=>id!==receiptPlan.order[i]))return false;
   const next=plan.order.map((id,i)=>{
@@ -208,7 +209,7 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
     const start=c.slot===slot?null:createSession(race.track,{carId:id,start:gridSlotStart(race.track,slot)});
     return {c,slot,start};
   });
-  if(!installAugment(race,carId,TRIAL_AUGMENTS.L03,true))return false;
+  if(!installAugment(race,carId,card,true))return false;
   for(const {c,slot,start} of next){
     if(!start)continue;
     const s=c.session;

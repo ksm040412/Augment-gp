@@ -28,7 +28,7 @@ test('restored official race yields exactly one 39-point classification with the
   const build=onCheckpoint=>{
     const drive=createRaceLoop(track,{carId:'car-0',seed:r.raceSeed,order:raceGridSettings(params).order,paces:racePaces(setup),styles:raceStyles(),
       lights:launch.lights,selectAugments:true,selectOpponentAugments:true,catalog30:true,
-      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17'},
+      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'},
       evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,startReaction:{seed:r.launchSeed,difficulty:setup.difficulty}});
     const race=drive.race;assert.equal(race.tick,0);
     assert.ok(enableDamage(race,damageTrialOptions('guard')));

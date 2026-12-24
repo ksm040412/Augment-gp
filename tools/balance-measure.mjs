@@ -43,7 +43,7 @@ function cardRace(course,seed,card,solo){
   for(const c of race.cars)setDriver(race,c.id,createAiDriver(c.id,track,{pace:c.id===P?(solo?1:RACE_PACE):paces[c.id],style:styles[c.id]??null}),{log:false});
   if(card==='L03'){
     const order=race.cars.map(c=>c.id);
-    if(!grantTrialGridContract(race,P,order,4,planGridContract({initialOrder:order,order,carId:P,preStart:true,lap:1,remainingRerolls:4})))throw Error('L03');
+    if(!grantTrialGridContract(race,P,order,4,planGridContract({initialOrder:order,order,carId:P,preStart:true,lap:1,remainingRerolls:4,card:CATALOG.L03})))throw Error('L03');
   }else if(card&&!grantTrialAugment(race,P,card))throw Error('장착 실패 '+card);
   const me=race.byId[P];
   if(solo)for(let i=race.cars.length-1;i>=0;i--)if(race.cars[i]!==me)race.cars.splice(i,1);

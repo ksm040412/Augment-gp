@@ -43,6 +43,7 @@ export function selectionEffectLines(card,mode=null){
   const e=card.effects[0],pct=bp=>(bp<0?'−':'+')+(Math.abs(bp)/100)+'%';
   switch(card.id){
     case 'L01':return ['그립 '+pct(card.effects.find(x=>x.stat==='grip').bp),'최고속도 '+pct(card.effects.find(x=>x.stat==='vmax').bp)];
+    case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+' · 그립 '+pct(e.stats.grip)]:lines.L03;
     case 'L04':return ['매 랩 첫 '+(e.durationTicks/60)+'초 · 그립 '+pct(e.stats.grip),'가속 '+pct(e.stats.engineAccel)];
     case 'L05':return ['제동 '+Math.round(e.chargeMps*3.6)+'km/h 충전 · '+(e.durationTicks/60)+'초','가속 '+pct(e.engineAccel)+' · 속도 '+pct(e.vmax)];
     case 'L06':return [lines.L06[0],'9·10랩 가속 '+pct(e.rewards[9].engineAccel)+' 외 2종'];
@@ -117,6 +118,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .card .evo-choice{top:3.5%}
     .card .category.combo{display:flex;align-items:center;justify-content:center;gap:.24em;line-height:1;max-height:11%;font-family:var(--font);letter-spacing:-.03em;color:#b6e6ec;overflow:hidden}
     .category.combo .combo-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .category.combo .combo-fx{display:block;font-weight:650;font-size:.82em;margin-top:.12em;color:#d5f5f1;overflow:hidden;text-overflow:ellipsis}
+    .category.combo[data-ready="1"]{color:#b6e6ec}
     .category.combo .ag07-synergy-icon{flex:none;width:1.18em;height:1.18em;pointer-events:none}
     @media(orientation:landscape) and (min-height:366px) and (max-height:435px){
       .card .cardtitle{top:55%;font-size:clamp(14px,2vw,17px);line-height:1.1}
@@ -124,6 +127,13 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     @media(orientation:landscape) and (max-height:365px){
       .card:has(.evo-choice) .pic{top:17.5%;height:19.5%}
       .card .evo-choice{font-size:8px;line-height:1;padding:1px 3px}
+    }
+    /* 완성 효과 줄이 붙는 카드만 그림을 조금 줄여 두 줄 자리를 만든다. */
+    .card:has(.combo-fx) .category.combo{max-height:19%}
+    @media(orientation:landscape) and (max-height:435px){
+      .card:has(.combo-fx) .pic{top:16%;height:15%}
+      .card:has(.combo-fx) .category.combo{top:32.5%}
+      .category.combo .combo-fx{font-size:.88em;letter-spacing:-.04em}
     }
     .combo-details .ag07-synergy-icon{width:20px;height:20px;margin-inline-end:5px;vertical-align:middle}
     .category.combo[data-ready]{font-weight:850;color:#77fff0;text-shadow:0 1px 2px #101b24}
@@ -190,10 +200,10 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial),card=el('choices').children[i].querySelector('.card');
     const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
-    const category=span('category'+(combo?' combo':''),combo?span('combo-label',combo.compact):c.tags.join(' · '));
+    const category=span('category'+(combo?' combo':''),combo?node('span','combo-label',null,combo.compact,...(combo.brief?[span('combo-fx',combo.brief)]:[])):c.tags.join(' · '));
     const comboIcon=combo&&comboUi?.synergyGlyph?.(document,combo.iconId);if(comboIcon)category.prepend(comboIcon);
-    if(combo?.ready)category.dataset.ready='';
-    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact:''));
+    if(combo?.ready)category.dataset.ready=combo.stage===1?'1':'2';
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact+(combo.brief?' '+combo.brief:''):''));
     card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
       span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),category,span('cardtitle',c.name),
       span('effect',span('',b[0]),node('strong','',null,b[1])),
