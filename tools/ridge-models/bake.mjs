@@ -9,16 +9,16 @@ import {GLTFLoader} from '../../vendor/three/loaders/GLTFLoader.js';
 import {buildTrack,poseAt} from '../../js/sim/track.js';
 import {offsetPointAt} from '../../js/render/3d/track-geometry.js';
 import {SITES as KIT} from '../../js/render/3d/ag07-trackside-sites.js';
-import {reshapeRidge,hillHeight,wallClearance,SOURCE} from '../../js/render/3d/ag07-ridge-terrain.js';
+import {reshapeRidge,hillHeight,wallClearance,SOURCE,lakeDistance} from '../../js/render/3d/ag07-ridge-terrain.js';
 import {officialSightRays} from '../course-scenery/sightlines.mjs';
 import {ridgeSightRays} from './sight.mjs';
 import {siteMatrix,RAIL} from '../../js/render/3d/ag07-ridge-park.js';
-import {PLAN,SCATTER,FIXED,TINTS} from './plan.mjs';
+import {PLAN,SCATTER,FIXED,TINTS,DETAIL_FIXED,DETAIL_SCATTER,CLIFF_REPLACEMENTS} from './plan.mjs';
 const root=new URL('../../',import.meta.url),glb=async p=>{const b=fs.readFileSync(new URL(p,root));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene;};
 const track=buildTrack(JSON.parse(fs.readFileSync(new URL('data/ag07-courses.json',root))).tracks['ridge-park']);
 let mesh;(await glb('art/ag07/courses/ridge-park.glb')).traverse(o=>{if(o.isMesh)mesh=o;});
 const a=mesh.geometry.attributes,src={position:a.position.array,normal:a.normal.array,color:a.color.array,index:mesh.geometry.index.array,colorSize:a.color.itemSize};
-const height=hillHeight(reshapeRidge(src,track)),clear=wallClearance(track);
+let height=hillHeight(reshapeRidge(src,track,{valley:false}));const clear=wallClearance(track);
 const kit=await glb('art/ag07/ridge-park-models.glb'),names=[],bounds={};
 for(const o of kit.children){const b=new Box3().setFromObject(o),n=o.userData.name??o.name;bounds[n]={r:Math.max(-b.min.x,b.max.x,-b.min.z,b.max.z),w:Math.max(-b.min.x,b.max.x),d0:b.min.z,d1:b.max.z,h:b.max.y,u:Math.max(-b.min.x,b.max.x)};names.push(n);}
 const FAR=n=>n.startsWith('bush')?'bush-far':n.startsWith('flower')?null:names.includes(n+'-far')?n+'-far':n;
@@ -38,10 +38,10 @@ function blocks(x,z,r,lo,hi){
   return false;
 }
 const facilities=KIT['ridge-park'].rows.map(([k,s,side,o])=>{const q=offsetPointAt(track,s,side*o);return {x:q.x,z:q.y,r:[10.5,5,5,2.6,1,9.5,4][k],s,lat:side*o};});
-const placed=[],rows=[];let seed=20261223;
+let placed=[],rows=[];let seed=20261223;
 const rnd=()=>{seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0;let t=Math.imul(seed^seed>>>13,3266489917);return ((t^t>>>16)>>>0)/4294967296;};
 const round=(x,n)=>+x.toFixed(n);
-function put(name,s,lat,{turn=0,scale=1,tint=0,base=null,sink=0,free=false,gap=0,near=.75}={}){
+function put(name,s,lat,{turn=0,scale=1,tint=0,base=null,sink=0,free=false,gap=0,near=.75,surface=false}={}){
   s=(s+track.length)%track.length;const q=offsetPointAt(track,s,lat),b=bounds[name],r=b.r*scale,x=q.x,z=q.y;
   if(!b)throw Error(name);
   if(!free){                                               // 실제로 돌려 놓은 바닥 네모의 가장자리 전부
@@ -51,12 +51,12 @@ function put(name,s,lat,{turn=0,scale=1,tint=0,base=null,sink=0,free=false,gap=0
   if(!free&&x>-45&&x<264&&z>77&&z<292&&(height(x,z)??-9)<-.7)return 'lake';
   const y=base??height(x,z);if(y===null)return 'off';
   const flower=name.startsWith('flower');
-  if(!flower&&!free){
+  if(!flower&&!free&&!surface){
     for(const p of placed)if(Math.hypot(p.x-x,p.z-z)<(p.r+r)*near+gap)return 'close';
     for(const f of facilities){if(Math.hypot(f.x-x,f.z-z)<f.r+r*.8)return 'kit';if(Math.sign(f.lat)===Math.sign(lat)&&Math.abs(f.s-s)<f.r+r&&Math.abs(lat)<Math.abs(f.lat)&&b.h*scale>1.2)return 'kit';}
     if(blocks(x,z,r*.95,y-1,y+b.h*scale-sink))return 'sight';
   }
-  if(!flower)placed.push({x,z,r:name==='station'?14:r,name});
+  if(!flower&&!surface)placed.push({x,z,r:name==='station'?14:r,name});
   rows.push([MODELS.findIndex(m=>m[0]===name),round(s,1),round(lat,2),round(y-sink,2),round(turn,2),round(scale,2),tint]);return null;
 }
 const lost={};
@@ -65,7 +65,7 @@ for(const [name,s,lat,o] of FIXED){
   for(let k=0;k<=slide;k+=1){why=put(name,s,lat+Math.sign(lat)*k,rest);if(!why)break;}
   if(why)console.log('놓지 못함',name,s,lat,why);
 }
-for(const zone of SCATTER){
+function scatter(zones){for(const zone of zones){
   const {from,to,side,count,models,lat:[l0,l1],scale=[.8,1.2],tints=[0],sink=.15,power=1.5,slope=99,...rest}=zone;let made=0;
   const len=(to-from+track.length)%track.length;
   for(let n=0;n<count;n++)for(let k=0;k<12;k++){
@@ -74,6 +74,25 @@ for(const zone of SCATTER){
     if(!why){made++;break;}lost[why]=(lost[why]??0)+1;
   }
   console.log((zone.name??'').padEnd(14),made+'/'+count);
+}}
+scatter(SCATTER);
+// Preserve original seed and positions away from the carved shoreline.
+const lake=lakeDistance(track),inBasin=(x,z)=>lake(x,z)<1.22;
+rows=rows.filter(r=>{const q=offsetPointAt(track,r[1],r[2]);return !inBasin(q.x,q.y);});
+placed=placed.filter(p=>!inBasin(p.x,p.z));
+height=hillHeight(reshapeRidge(src,track));
+for(const [name,s,lat,o] of DETAIL_FIXED){
+  const {slide=0,...rest}=o??{};let why='';
+  for(let k=0;k<=slide;k++){why=put(name,s,lat+Math.sign(lat)*k,rest);if(!why)break;}
+  if(why)console.log('보강 놓지 못함',name,s,lat,why);
+}
+scatter(DETAIL_SCATTER);
+for(const row of rows){
+  const n=MODELS[row[0]][0],replacement=CLIFF_REPLACEMENTS[Math.round(row[1])];
+  if(n.startsWith('cliff-')&&replacement){
+    row[0]=MODELS.findIndex(m=>m[0]===replacement);
+    if(row[0]<0)throw Error('Missing cliff replacement '+replacement);
+  }
 }
 // 흰 가드레일: 직선과 코너 바깥쪽만. 코너 안쪽과 시선이 레일 높이로 지나가는 자리는 비운다
 const view={'-1':new Set(),1:new Set()};

@@ -83,16 +83,16 @@ function bindRoad(road,track,grain,renderer){
 const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 function makeClouds(course,renderer){
   const w=256,h=128,a=new Uint8Array(w*h*4),sky=hex(course.palette.sky),haze=hex(course.palette.haze);
-  const night=course.id==='lumen-city',seed=course.order*11+3, to=night?[140,151,180]:[249,250,247];
+  const night=course.id==='lumen-city',ridge=course.id==='ridge-park',seed=course.order*11+3, to=night?[140,151,180]:[249,250,247];
   // Latitude rises from just below the horizon to zenith. Seamless noise in
   // longitude gives banks rather than a screen-locked painted cloud overlay.
   for(let y=0;y<h;y++){
-    const v=(y+.5)/h,alt=v*1.06-.06,up=fade(clamp(alt/.60)),belt=clamp(alt/.08)*clamp((.77-alt)/.25);
+    const v=(y+.5)/h,alt=v*1.06-.06,up=fade(clamp(alt/(ridge?.34:.60))),belt=clamp(alt/.08)*clamp((.77-alt)/.25);
     for(let x=0;x<w;x++){
       const u=(x+.5)/w,warp=field(u,v,5,5,seed+7)*.055;
       const f=.49*field(u+warp,v,9,8,seed)+.30*field(u,v+warp,19,17,seed+1)+
         .15*field(u,v,36,29,seed+2)+.06*field(u,v,84,61,seed+3);
-      const veil=fade(clamp((f-.38)*2.9))*belt*(night?.29:.62);
+      const veil=fade(clamp((f-.38)*2.9))*belt*(night?.29:ridge?.48:.62);
       const j=4*(y*w+x);for(let k=0;k<3;k++)a[j+k]=mix(mix(haze[k],sky[k],up),to[k],veil);a[j+3]=255;
     }
   }
@@ -119,13 +119,14 @@ export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,sce
   // a host reuses this scene. GPU attributes must be released BEFORE replacing
   // them: WebGLGeometries only sees the attributes still attached on dispose.
   const restore=[];
-  function remember(mesh,name){
-    const g=mesh.geometry,m=mesh.material,old=g.getAttribute(name),map=m.map,color=m.color.clone();
+  function remember(mesh,name,ridgeColor=false){
+    const g=mesh.geometry,m=mesh.material,old=g.getAttribute(name),map=m.map,color=m.color.clone(),oldColor=ridgeColor?g.getAttribute('color'):null,oldVertexColors=m.vertexColors;
     const program=m.onBeforeCompile,cacheKey=m.customProgramCacheKey;
     restore.push(()=>{g.dispose();if(old)g.setAttribute(name,old);else g.deleteAttribute(name);
+      if(ridgeColor){if(oldColor)g.setAttribute('color',oldColor);else g.deleteAttribute('color');m.vertexColors=oldVertexColors;}
       m.map=map;m.color.copy(color);m.onBeforeCompile=program;m.customProgramCacheKey=cacheKey;m.needsUpdate=true;});
   }
-  remember(meshes.asphalt,'courseInk');remember(meshes.grass,'uv');
+  remember(meshes.asphalt,'courseInk');remember(meshes.grass,'uv',course.id==='ridge-park');
   if(p.sea===p.grass)remember(sea,'uv');
   // Keep each base pigment's hue; lift only road albedo, not the common lamp
   // powers, AG07 optics, painted lines, HUD or the whole scene exposure.
@@ -142,6 +143,22 @@ export function installRaceSurfaces({renderer,scene,track,meshes,sea},course,sce
   }
   const groundTab=texture(a,g,g,'AG07 terrain flecks / field bands',renderer);
   fitUV(ground,stony?12:23);ground.material.map=groundTab;ground.material.needsUpdate=true;
+  if(course.id==='ridge-park'){
+    // Continuous world-space pigment, evaluated once at the canonical grass
+    // ribbon vertices. Alternating pine duff, meadow and earthen shoulders
+    // have irregular boundaries; no repeating UV checker or new pass.
+    const pos=ground.geometry.attributes.position,c=new Float32Array(pos.count*3);
+    const lawn=new T.Color('#8da54e'),pine=new T.Color('#5d783a'),dry=new T.Color('#b5a36c'),soil=new T.Color('#a08a65'),v=new T.Color();
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i),b=field(x/1400,z/1400,24,24,61),k=field(x/1400,z/1400,78,67,63),detail=field(x/1400,z/1400,170,137,67);
+      const forest=fade(clamp((b-.38)*1.7)),edge=(i%(track.count*2))%2===0; // strip outer/inner vertices
+      v.copy(lawn).lerp(pine,forest*.74).lerp(dry,fade(clamp((k-.46)*2.6))*.55)
+        .lerp(soil,fade(clamp((detail-.6)*2.3))*(edge?.38:.24));
+      c.set([v.r,v.g,v.b],i*3);
+    }
+    ground.geometry.setAttribute('color',new T.BufferAttribute(c,3));
+    ground.material.color.setHex(0xffffff);ground.material.vertexColors=true;ground.material.needsUpdate=true;
+  }
   // Only matching floor/shoulder pigments designate land; never texture the
   // ocean outside coastal circuits, the lake at Ridge, or named airfield asphalt.
   if(p.sea===p.grass){fitUV(sea,stony?12:23,true);sea.material.map=groundTab;sea.material.needsUpdate=true;}

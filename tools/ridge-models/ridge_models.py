@@ -507,6 +507,81 @@ def sign(m):
     gable(m, 0, .05, 3.2, .5, 2.75, .35, .25, 'shinglered')
 
 
+# ---- high valley lake, hand-built opaque water / timber leisure scenery ----
+COLORS.update(lake_deep=0x367c9d,lake_mid=0x499ab2,lake_edge=0x74b4ae,lake_ripple=0x91c8d2,
+              gravel=0xb6aa87,bank=0x879254,tentblue=0x417584,tentred=0xb76d48,tentcream=0xd5c5a0,
+              fabricdark=0x374c4b,canvas=0xc4b18a)
+def alpine_lake(m, far=False):
+    # Same low silhouette and water level in both LODs. The runtime terrain
+    # depresses the matching ellipse. No transparency or reflection pass.
+    n = 36 if not far else 24
+    def ring(f,h):
+        return [(50*f*(1+.035*sin(i*tau/n*3)+.022*cos(i*tau/n*7))*cos(i*tau/n),
+                 h, 18*f*(1+.045*cos(i*tau/n*5))*sin(i*tau/n)) for i in range(n)]
+    rings=[ring(.22,.13),ring(.66,.13),ring(.94,.13),ring(1.015,.13),ring(1.10,.27)]
+    m.loft([[(0,.13,0)]*n,rings[0]],'lake_deep',False,out=(0,1,0))
+    for i,color in enumerate(('lake_deep','lake_mid','lake_edge',('gravel','bank'))):
+        m.loft(rings[i:i+2],color,False,out=(0,1,0))
+    old=set(m.bm.verts)
+    # A timber jetty on the road-facing edge, with posts descending below
+    # the waterline. An L-end reads from both approach directions.
+    for u in (-4.8,4.8):
+        for v in (13,18,23,27):
+            m.box(u,-1.6,v,.24,2.28,.24,'timberdark')
+    if far:
+        m.box(0,.6,20,10,.27,15.5,'timberlight')
+        m.box(-5,.6,13,19,.27,4,'timber')
+    else:
+        for i in range(18):
+            m.box(0,.6,12.7+i*.84,10,.24,.77,('timber','timberlight'))
+        for i in range(24):
+            m.box(-14+i*.8,.6,13,.74,.25,4,'timberlight')
+        for v in (15,20,25):
+            for u in (-4.85,4.85):
+                m.box(u,.8,v,.16,.77,.16,'timberdark')
+        for u in (-4.85,4.85):
+            m.box(u,1.46,20,.14,.12,11,'timberlight')
+        rng=random.Random(102)
+        for i in range(44):
+            u,v=rng.uniform(-42,42),rng.uniform(-20,18)
+            if (u/43)**2+(v/20)**2>1 or abs(u)<6 and v>10:continue
+            w=rng.uniform(.7,3.7);m.quad(((u-w,.145,v),(u+w,.145,v),(u+w*.7,.145,v+.13),(u-w*.8,.145,v+.13)),'lake_ripple',(0,1,0))
+    # Small timber shelter at the jetty end and white dinghy sail:
+    # visible above the safety wall from the long approach.
+    for u in (-12,-7):
+        for v in (11.4,14.5):m.beam((u,.83,v),(u,3.1,v),.18,'timberdark',4)
+    gable(m,-9.5,13,5.8,3.5,3.1,1.0,.32,'shingle')
+    # Two quiet canoes; no animated water or extra render passes.
+    for u,v,col in ((15,12,'tentred'),(-18,6,'cream')):
+        m.loft([[(u-2.6,.15,v),(u-1.5,.14,v-.55),(u+1.5,.14,v-.55),(u+2.6,.15,v),(u+1.5,.14,v+.55),(u-1.5,.14,v+.55)],
+                [(u-2.8,.57,v),(u-1.6,.47,v-.75),(u+1.6,.47,v-.75),(u+2.8,.57,v),(u+1.6,.47,v+.75),(u-1.6,.47,v+.75)]],col,False)
+        m.box(u,.31,v,2.7,.13,.63,'timberdark')
+        if col=='cream':
+            m.beam((u,.45,v),(u,3.7,v),.08,'timberlight',4)
+            m.quad(((u,.7,v),(u,3.65,v),(u+2.35,.7,v)),'cream',(0,0,1))
+    for q in m.bm.verts:
+        if q not in old:q.co.y *= .72
+
+def camping(m, far=False):
+    for u,v,ww,hh,dd,col in ((-5,-2,4.4,2.7,4.2,'tentblue'),(2,1.3,4.2,2.55,4.4,'tentcream'),(7,-2.7,3.3,2.15,3.6,'tentred')):
+        a,b,c,d=(u-ww/2,0,v-dd/2),(u+ww/2,0,v-dd/2),(u+ww/2,0,v+dd/2),(u-ww/2,0,v+dd/2)
+        f,g=(u,hh,v-dd/2),(u,hh,v+dd/2)
+        m.quad((a,d,g,f),col,(-1,.3,0));m.quad((b,f,g,c),('fabricdark',col),(1,.3,0))
+        m.quad((a,b,f),'fabricdark',(0,0,-1));m.quad((c,d,g),col,(0,0,1))
+        if not far:
+            m.quad(((u-.58,.05,v+dd/2+.025),(u+.58,.05,v+dd/2+.025),(u,hh*.75,v+dd/2+.025)),'fabricdark',(0,0,1))
+            for x in (-1,1):m.beam((u+x*ww/2,0,v+dd/2),(u,hh,v+dd/2),.055,'canvas',3)
+    # picnic table, benches, stone fire circle
+    m.box(-2,.8,5,2.8,.18,1.4,'timberlight')
+    for u in (-3,-1):
+        m.box(u,0,5,.16,.8,1.2,'timberdark')
+    for v in (3.9,6.1):m.box(-2,.42,v,2.7,.15,.48,'timber')
+    for i in range(7 if far else 10):
+        a=i*tau/(7 if far else 10);blob(m,4+1.05*cos(a),.14,5+1.05*sin(a),(.43,.34,.43),102+i,('rockdark','rocklight'),0)
+    m.tube(4,5,[(.015,.65),(.08,.68)],'rockdark',8,False,True)
+
+
+
 F = lambda f: (lambda m: f(m, True))
 MODELS = {
     'pine-a': conifer(15, 3.5, 7, 8, 'pine0', 'pine1', 1), 'pine-a-far': conifer(15, 3.5, 4, 5, 'pine0', 'pine1', 1),
@@ -525,3 +600,89 @@ MODELS = {
     'lodge': lodge, 'lodge-far': F(lodge), 'cabin': cabin, 'cabin-far': F(cabin), 'deck': deck, 'deck-far': F(deck), 'crowd': crowd, 'crowd-far': F(crowd),
     'station': station, 'station-far': F(station), 'chairs': chairs, 'sign': sign,
 }
+
+MODELS.update({'valley-lake':alpine_lake,'valley-lake-far':F(alpine_lake),'camping':camping,'camping-far':F(camping)})
+
+# More varied granite strata and one small spring waterfall. The new cliff
+# models retain the existing footprint and follow continuous profiles for LOD.
+COLORS.update(granite0=0x858a8b,granite1=0xb2b5b3,granite2=0xd1cbbd,
+              slate0=0x79818a,slate1=0x9ca9af,slate2=0xbfc7c8,
+              granitewarm=0xb9a791,mossdark=0x62773c,wetstone=0x6e8990,
+              fallsblue=0xa9deeb,fallswhite=0xf7fff9,foamb=0xc1e1d8)
+def mountain_face(W,H,D,nu,nh,seed,palette,falls=False):
+    def make(m):
+        # Continuous profile of ridge joints: near/far keep crest and depth.
+        def pt(x,t):
+            e=1-abs(x)
+            top=H*(.69+.31*min(1,e*2.0))*(1+.085*sin(x*7+seed)+.055*cos(x*13-seed))
+            ridge=.7*sin(x*6.5+seed)+.37*cos(x*13-seed)
+            shelf=.6*sin(t*math.pi*5+.75*x)+.4*sin(t*math.pi*9-x)
+            v=-D*(.17+.52*t)+ridge*(1-.25*t)+shelf*(.58 if t else .1)-(1-min(1,e*3))*D*.18
+            return (W*x/2,-1.0+(top+1.0)*t,v)
+        g=[[pt(-1+2*i/nu,j/nh) for i in range(nu+1)] for j in range(nh+1)]
+        for j in range(nh):
+            for i in range(nu):
+                a,b,c,d=g[j][i],g[j][i+1],g[j+1][i+1],g[j+1][i]
+                color=palette[0 if j==0 or (j==2 and (i+seed)%3==0) else 2 if j>=nh-2 or (i+seed)%5==0 else 1]
+                if j>=nh-2 and (i+seed)%4==0:color='mossdark'
+                if falls and abs((i+.5)/nu-.5)<.17:color='wetstone'
+                faces=((a,b,c),(a,c,d)) if (i+j)%2 else ((a,b,d),(b,c,d))
+                for q in faces:m.quad(q,(palette[0],color),(0,.32,1))
+        back=[(p[0],p[1]-.4,p[2]-D*.62) for p in g[-1]]
+        low=[(p[0],-1,p[2]-D*.85) for p in g[-1]]
+        for i in range(nu):
+            m.quad((g[-1][i],g[-1][i+1],back[i+1],back[i]),('mossdark','moss'),(0,1,0))
+            m.quad((back[i],back[i+1],low[i+1],low[i]),palette[1],(0,.4,-1))
+        # A few little moss panels and upright firs rooted at the crest;
+        # no mass instancing or alpha-cutout vegetation.
+        for ix,x in enumerate((-.55,.54) if not falls else (-.61,.63)):
+            u,h,v=pt(x,.94)
+            # exact same position and scale in far model
+            pre=set(m.bm.verts)
+            conifer(2.7 if ix else 3.1,.85,3 if nu>5 else 2,5,'fir0','fir1',seed+ix,skirt=.15)(m)
+            new=[q for q in m.bm.verts if q not in pre]
+            bmesh.ops.translate(m.bm,vec=Vector((u,-v,h-.5)),verts=new)
+        if falls:
+            # Opaque pale water cascades down the actual front, in two bends.
+            # Discrete facets and foam, not translucent sheets or animation.
+            rows=[]
+            for j in range(9 if nu>5 else 5):
+                t=j/((9 if nu>5 else 5)-1)
+                x=.05*sin(t*5.5)+.035*cos(t*9)
+                u,h,v=pt(x,t)
+                w=1.05+.5*(1-t)+.14*sin(t*8)
+                rows.append([(u-w,h,v+.66),(u,h+.025,v+.82),(u+w,h,v+.66)])
+            for j in range(len(rows)-1):
+                m.quad((rows[j][0],rows[j][1],rows[j+1][1],rows[j+1][0]),'fallsblue',(0,.3,1))
+                m.quad((rows[j][1],rows[j][2],rows[j+1][2],rows[j+1][1]),('fallsblue','fallswhite'),(0,.3,1))
+            m.tube(0,1.65,[(-.03,2.45),(.03,2.55)],'fallsblue',12 if nu>5 else 8,False,True)
+            if nu>5:
+                for i in range(6):
+                    a=i*tau/6;m.quad(((cos(a)*1.2,.045,1.65+sin(a)*1.2),(cos(a)*2.3,.045,1.65+sin(a)*2.3),(cos(a+.2)*2.3,.045,1.65+sin(a+.2)*2.3)),'foamb',(0,1,0))
+    return make
+
+MODELS.update({
+    'granite-c':mountain_face(25,13.8,6.5,9,6,5,('granite0','granite1','granite2')),
+    'granite-c-far':mountain_face(25,13.8,6.5,5,3,5,('granite0','granite1','granite2')),
+    'granite-d':mountain_face(19,10.3,5.5,8,5,11,('slate0','slate1','slate2')),
+    'granite-d-far':mountain_face(19,10.3,5.5,4,3,11,('slate0','slate1','slate2')),
+    'granite-e':mountain_face(24,13.2,6,8,5,19,('granite0','granitewarm','granite2')),
+    'granite-e-far':mountain_face(24,13.2,6,4,3,19,('granite0','granitewarm','granite2')),
+    'cliff-falls':mountain_face(25,14,6.5,10,7,9,('slate0','granite1','granite2'),True),
+    'cliff-falls-far':mountain_face(25,14,6.5,5,3,9,('slate0','granite1','granite2'),True),
+})
+
+# Irregular low roadside clumps, same inexpensive no-far tier as flowers.
+COLORS.update(needle=0x9a8454,fern0=0x477138,fern1=0x97b65a,tuftdry=0xb4aa70)
+def ground_clump(seed,kind):
+    def make(m):
+        r=random.Random(seed)
+        for j in range(8):
+            u,v=r.uniform(-.46,.46),r.uniform(-.36,.36)
+            a=r.random()*tau;dx,dz=cos(a),sin(a);h=r.uniform(.12,.32)
+            color=('fern0','fern1') if kind=='fern' else ('needle','tuftdry')
+            # Two tapered, folded blades at an angle (nothing rises above .32m).
+            m.quad(((u-.075*dz,0,v+.075*dx),(u+.075*dz,0,v-.075*dx),(u+.31*dx,h,v+.31*dz)),color,(0,1,0))
+            m.quad(((u,0,v),(u+.12*dx,.04,v+.12*dz),(u-.19*dx,h*.78,v-.19*dz)),color,(0,1,0))
+    return make
+MODELS.update({'flower-fern':ground_clump(21,'fern'),'flower-duff':ground_clump(27,'duff')})

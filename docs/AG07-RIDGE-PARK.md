@@ -104,3 +104,69 @@ node --test tests/ag07-ridge-park.test.mjs        # 규격, 겹침, 시선 약 7
 node tests/ag07-ridge-park.check.mjs              # 8대 경기, 자유주행, 차단·무응답·깨짐, 오프라인
 ```
 시선 검사는 원래 벽에 이미 막혀 있던 시선은 세지 않는다.
+
+## 2026-12-24 보강: 고산 호수·암벽·초지·설산
+기준 main `12c24bccc5c332247c7f6abc0ca7b70f9de3b301` (v0.2.80). 이전 산길 배경을 **재작성하지 않고** 보강했다. 먼저 실제 Python 3.13의 PyPI `bpy==5.3.1`로 기존 소스를 실행했다. 기존 GLB와 재생성 파일 모두 973,552B, SHA-256 `2c2defed7d9b62fb2382da454bba9c2ea38693a26532f82750fd3f9b1956271a`로 완전히 동일했다. 새 모델들도 동일한 Blender bmesh/AO/export 파이프라인으로 빌드했다. 기존 47개 모델은 이름별 position/normal/color/index 버퍼 비교로 47/47 완전히 동일함을 확인했다. 새 메시에는 외부 모델, 텍스처, 투명 재질, 그림자/반사 패스가 없다.
+
+- 1차: 1,140~1,490m 구간 오두막, 캠핑 텐트·피크닉 테이블, 호숫가 들꽃 125클러스터, 선착장·작은 지붕 있는 정자·카누/딩기. 호수 위치는 기존 코스 바깥 1,315m 오른쪽 46m, 반경 50×18m. 호수 물과 어울리도록 지면의 작은 영역만 낮췄다. 벽, 가드레일 충돌체, 코스 좌표 그대로. 낮은 온보드 시점에서는 원래 1m 벽 때문에 호수 표면 전체를 볼 수 없고 나무 선착장/보트가 우선 눈에 띈다. 별도 자유 카메라의 실제 장면을 보조 확인으로 제공한다.
+- 2차: 800~1,050m 기존 절벽 패널 11곳만 다양한 회색 화강암·슬레이트·따뜻한 암석으로 교체. 높이와 폭, 층, 이끼·바위틈 작은 나무가 서로 다름. 862m 패널에 밝은 물줄기와 작은 물 웅덩이. 기존 다른 패널과 낙석망·봉우리는 유지.
+- 3차: 잔디 띠의 기존 정점에 연속적인 공간색(신선한 잔디, 그늘진 숲, 흙/솔잎)을 부여해 인공 격자 없이 변화를 제공. 낮은 고사리·마른 풀 210클러스터. 각 클러스터 0.4m 미만, 먼 LOD 미표시. 기존 텍스처 수/렌더 패스 유지, 시뮬레이션 도로 띠는 변경하지 않음.
+- 4차: 높이와 비탈 방향에 따라 기존 먼 산의 눈 선을 불규칙하게 확장하고 푸른 하늘·원경 안개를 리지 파크만 조정. 가까움/멂 전환의 3m 히스테리시스와 미러 격리(95m 안쪽은 계속 상세)로 경계에서 카메라가 오갈 때 반복 전환을 방지한다.
+
+기존 모델 손실/로드 실패 경로는 그대로. 공유 파일 변경은 `ridge-park` 검사로 제한했다. 커밋은 작업 브랜치에만 순차 반영했으며 공식 버전/패치노트/CLAUDE/PROGRESS/다른 코스/차량/물리/GPU 시험 소스는 바꾸지 않는다. `npm run app:pack`의 app.html·서비스워커 매니페스트만 자동 갱신했다.
+
+### 비교 재현
+```sh
+python3.13 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1
+/tmp/blender/bin/python -B tools/ridge-models/build.py
+node tools/ridge-models/bake.mjs
+npm run app:pack && npm run app:check
+node --test tests/ag07-ridge-park.test.mjs
+npm test
+node tests/ag07-ridge-park.check.mjs
+node tests/race3d.check.mjs
+node tests/race-loading.check.mjs
+node tests/app-offline.check.mjs
+
+# 아래는 실제 같은 카메라·차량 배치·미러 갱신, 640×360
+RIDGE_BEFORE=1 node tools/ridge-models/compare.mjs
+node tools/ridge-models/compare.mjs
+RIDGE_BEFORE=1 RIDGE_DENSE=1 node tools/ridge-models/compare.mjs
+RIDGE_DENSE=1 node tools/ridge-models/compare.mjs
+# RIDGE_DENSE=1은 실제 Three.js 렌더 traversal/카운터, 8대·후방 갱신 기준,
+# WebGL draw 명령은 검사 브라우저에서만 생략. 실화면 FPS가 아니다.
+```
+
+### 성능 및 실제 게임 캡처 결과
+기준은 같은 최신 main 12c24bc/v0.2.80. 2,742.266m 코스를 0~2740m까지 10m 간격으로 275지점 × 두 시점 = 550장면, 8대 배치(앞 4/뒤 3)·후방 미러 갱신 포함. PC 소프트웨어 렌더의 draw 생략 카운터 검사이므로 FPS로 해석하지 않는다. 별도로 실제 픽셀 래스터 30쌍을 촬영했다.
+
+|항목|전 최대|후 최대|같은 지점 최대 증가|평균 전→후|
+|---|---:|---:|---:|---:|
+|T-Cam 삼각형|306,749|309,884|+9,963|272,794→274,740|
+|콕핏 삼각형|321,139|324,274|+10,427|291,458→293,484|
+|T-Cam 호출|150|150|+1|-|
+|콕핏 호출|160|160|+1|-|
+|모델 GLB 바이트|973,552|1,213,632|+240,080|-|
+
+전체 324,274 / 160, 목표 550,000 / 250 이내. 모델 파일 1.214MB (2.5MB 이내, 기존 1.5MB 테스트도 유지). 기존 47개 모델의 실제 정점·색·법선·인덱스 동일; 신설 14개 near/far/작은 초지 모델만 추가. 장면 내 2,232곳(기존 1,894곳), 히스테리시스 3m. 오프라인 생성 목록 392개 / 36,411,240B / ID afae8a13386d081f.
+
+**전후 사진** (왼쪽 전, 오른쪽 후, 실제 모델/카메라/빛/미러):
+[T-Cam 01~04](evidence/ag07-ridge-park-polish/tcam-1.jpg) · [05~08](evidence/ag07-ridge-park-polish/tcam-2.jpg) · [09~12](evidence/ag07-ridge-park-polish/tcam-3.jpg) · [13~16](evidence/ag07-ridge-park-polish/tcam-4.jpg) · [17~20](evidence/ag07-ridge-park-polish/tcam-5.jpg) · [21~24](evidence/ag07-ridge-park-polish/tcam-6.jpg) · [콕핏 01~04](evidence/ag07-ridge-park-polish/cockpit-1.jpg) · [05~06](evidence/ag07-ridge-park-polish/cockpit-2.jpg).
+[호수 보조 전경: 실제 게임 장면의 별도 자유 카메라](evidence/ag07-ridge-park-polish/lake-overview.jpg) (실제 주행 시점 아님).
+[10m 전체 원자료](evidence/ag07-ridge-park-polish/counts-10m.json) · [성능 요약](evidence/ag07-ridge-park-polish/metrics-summary.json).
+
+### 검증 현황
+- 최종 소스 npm test **1,243/1,243** 통과. 리지 파크 집중 11/11(배치 재생성, 70,332 시선, 도로·벽 유격, 근/원거리/미러 LOD, 실패 및 정리, 기존 증가 예산) 통과.
+- app:pack/check 통과. 실제 PC Chromium SwiftShader 30쌍 캡처, 별도 카운터 550/550.
+- 브라우저 회귀 및 첫 화면 시간 아래 기록. iPhone/iPad 실기기 및 실제 하드웨어 GPU FPS는 미검증.
+
+### 브라우저 회귀와 호환성 (최종 게임 코드)
+- `race3d.check.mjs` **29/29 통과**, 8대 위치 1,200 관측 프레임에서 차이 0, 120FPS 가상 프레임 보간, 카메라/정지/화면 배치/외부 요청 검사. 60초 FPS 진단의 SwiftShader 평균 2.6은 기기 FPS 목표 미달이며 실제 하드웨어 결과가 아니다.
+- `ag07-ridge-park.check.mjs`: 전체 실행에서 느린 소프트웨어 렌더로 60초 경기 틱 대기 시간 초과(첫 시도 ok, 재시도 stalled). 같은 최종 파일의 재시도·분리 실행으로 **ok/free/blocked/stalled/broken/offline 6/6 사례 통과**. 정상/자유주행, 파일 차단·8초 무응답·깨짐 후 원래 배경, 서버 없이 8대 경기와 자유주행까지 실제 확인. 기존 시험 코드나 제한 시간 변경 없음.
+- `app-offline.check.mjs` 전체 시나리오: 오프라인 재시작, 메뉴, 시즌 1전과 기존 저장, **10개 전체 코스**, 자유주행 모두 통과. 단 아카데미 2강 소등 대기(`app-offline.check.mjs:83`)에서 90초 초과; `AGP_ONLY=academy` 재시도에서도 동일한 시간 초과. 아카데미는 이번 범위 밖이며 해당 검사 전체는 미통과로 기록. 원인은 확정하지 않았다.
+- 기존 배치 1,894개 중 1,879개는 모델 이름 포함 전 좌표·높이·회전·스케일·색이 완전히 동일. 15개만 변경(암벽 11개 교체 + 호수 영역 기존 나무/바위/덤불 4개 제외), 새 배치/대체 353개. 가드레일 배치 배열 동일, 다른 9개 서킷 설정 완전 동일.
+- CPU 진단: 로컬 버퍼 GLB 파싱 + 실제 배경 설치를 Node에서 교대로 5회씩, 중앙값 3,290.4→3,519.7ms (+229.3ms). 동시 소프트웨어 테스트 중 측정되어 분산이 크며 화면/실기기 첫 프레임 시간이 아니다. [CPU 원자료](evidence/ag07-ridge-park-polish/startup-cpu.json).
+- 최종 1,213,632B GLB도 Blender 파이프라인으로 다시 출력하여 파일 전체 SHA-256 `0e0a81861e6e3e0984b52dab2199ff3666c318a11e787f9756751ab921baa7de` 동일 확인. 실제 픽셀 사진 30장면의 최대 후 삼각형 318,630 / 호출 156.
+- 첫 화면 실제 Chromium SwiftShader 측정 9쌍: 동시 검사 중 전후 차이 +310.3/+13,669.6/−4,850.6ms, 다른 그래픽 검사 종료 후(네트워크 제한 검사만 진행) −166.6/+5,022.6/−243.5ms, 모든 다른 검사 종료 뒤 유휴 환경 −3,548.5/+972.3/−634.3ms(중앙 쌍 −634.3ms, 전/후 중앙값 9,179.6→8,545.3ms). [전후 원자료](evidence/ag07-ridge-park-polish/startup-first-frame.json). 편차가 매우 크고 일부는 +0.5초를 초과하여 **물리 PC 첫 화면 +0.5초 이내 목표는 통과로 판정하지 않는다**. 실제 PC Chrome/Edge 및 iPad 실기기에서는 아직 별도 측정해야 한다.
+- `race-loading.check.mjs`: 초회 레이아웃 캡처 15초 시간 초과 후 원본 명령 전체 재실행 **14 PASS/종료 0**. 실제 리지 파크 네트워크 제한(150ms, SW 없음) 100KB/s **145.4초**, 50KB/s **275.0초** 모두 첫 3D 화면 진입. 50KB/s에서는 기존 대기 안내 상태가 잠시 나왔다가 새 파일이 도착하며 자동 진행했고 오류로 중단되지 않았다.
+- [브라우저 실행 결과·최초 실패 기록](evidence/ag07-ridge-park-polish/browser-test-results.txt). 반복·분리 시험으로 확인한 것은 명시했고, 미검증은 iPad/iPhone 실기기 FPS, 물리 PC 첫 화면 기준, 실제 장시간 주행 중 전환 체감, 아카데미 2강 오프라인 수료(시간 초과). 공식 main·배포는 그대로.

@@ -77,7 +77,7 @@ if(diffuseColor.a<0.028) discard;`);
   });
 }
 
-export async function loadAG05({approvedGloves=false,loadCockpit,loadVehicles=loadAG04Vehicles}={}) {
+export async function loadAG05({approvedGloves=false,loadCockpit,loadVehicles=loadAG04Vehicles,daylight=null}={}) {
   const cockpitAssets=loadCockpit??(async()=>({
     assets:await loadAG05CockpitAssets({approvedGloves}),create:createAG05Cockpit,
   }));
@@ -101,7 +101,7 @@ export async function loadAG05({approvedGloves=false,loadCockpit,loadVehicles=lo
     },
     vehicles(context) {
       const payload=car;car=null;
-      return finishMirrorGlass(mountAG04Vehicles(payload,{...context,materialProfile:(material,role)=>applyAG04MaterialProfile(material,role,context.materials)}),context.roots);
+      return finishMirrorGlass(mountAG04Vehicles(payload,{...context,daylight,materialProfile:(material,role)=>applyAG04MaterialProfile(material,role,context.materials)}),context.roots);
     },
     cockpit(context) {
       const payload=cockpit;cockpit=null;

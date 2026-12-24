@@ -7,6 +7,7 @@ vertex colour holds only the baked ambient occlusion (grey).
 """
 import json
 import os
+import struct
 import sys
 
 import bpy
@@ -131,6 +132,8 @@ def cut(p, panels, rise, axis):
 def relay(kits):
     """Project every old decal triangle onto the new bodywork (3 mm proud).
     Long triangles are cut first so they follow the new curvature."""
+    # kits: own, other rivals, distant. The rival right ahead (Close) wears its
+    # graphics on the own car's fine skin, which its back half shares.
     trees = [shells(k, PAINTED) for k in kits]
     flank = [panels_of(k, ('pod',), 2) for k in kits]
     top = [panels_of(k, ('nose', 'cover', 'surround'), 1) for k in kits]
@@ -143,9 +146,11 @@ def relay(kits):
 
     def zone(c):
         return 'wing' if c[0] < -1.9 else 'pod' if abs(c[2]) > .45 else 'nose' if c[0] > .45 else 'cover'
-    for group, roles in old_overlays().items():
-        far = 'Far' in group
-        use = trees[1:] if far else trees[:2]
+    old = old_overlays()
+    old.update({f'teamClose{i}': old[f'team{i}'] for i in range(1, 8)})
+    for group, roles in old.items():
+        far, fine = 'Far' in group, 'Close' in group or group == 'team0'
+        use = trees[1:] if far else trees[:1] if fine else trees[:2]
         limit, flat = (.22, .003) if far else (.10, .0008)
         levels = {}
         for role, (v, n, idx) in roles.items():
@@ -185,7 +190,7 @@ def relay(kits):
                     continue
                 # Keep the authored stacking: numbers stay above their stripe.
                 rise = .0028 + .0021 * order.get((zone(p.mean(0)), role), 0)
-                lod = 2 if far else int(group != 'team0')
+                lod = 2 if far else int(not fine)
                 where_ = zone(p.mean(0))
                 axis = 2 if where_ == 'pod' and abs(face[2]) > .35 else 1 if where_ in ('nose', 'cover') and face[1] > .45 else 0
                 if axis:
@@ -264,22 +269,76 @@ def follow(decals, body):
         m.normals_split_custom_set(out)
 
 
+def skin_of(team):
+    return 'bodyFar' if 'Far' in team else 'bodyClose' if 'Close' in team else 'body' if team == 'team0' else 'bodyNear'
+
+
+UNIT = .0001
+
+
+def slim(path):
+    """Store shade as bytes, normals as shorts and positions in tenths of a
+    millimetre (KHR_mesh_quantization, read natively by the bundled GLTFLoader):
+    half the size, no visible change."""
+    raw = open(path, 'rb').read()
+    n = struct.unpack_from('<I', raw, 12)[0]
+    d, body = json.loads(raw[20:20 + n]), raw[28 + n:]
+    blob, views, done = bytearray(), [], {}
+    kind = {a: k for m in d['meshes'] for p in m['primitives'] for k, a in p['attributes'].items()}
+    for i, a in enumerate(d['accessors']):
+        v = d['bufferViews'][a['bufferView']]
+        size = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        dt = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]
+        x = np.frombuffer(body, dt, a['count'] * size, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, size)
+        view = {'buffer': 0, 'target': v.get('target', 34962)}
+        if kind.get(i) == 'NORMAL':
+            y = np.zeros((len(x), 4), '<i2')
+            y[:, :3] = np.round(np.clip(x, -1, 1) * 32767)
+            a.update(componentType=5122, normalized=True)
+            view['byteStride'] = 8
+        elif kind.get(i) == 'COLOR_0':
+            y = np.round(x / np.iinfo(x.dtype).max * 255).astype('u1') if x.dtype.kind == 'u' else np.round(np.clip(x, 0, 1) * 255).astype('u1')
+            a.update(componentType=5121, normalized=True)
+        elif kind.get(i) == 'POSITION':
+            y = np.zeros((len(x), 4), '<i2')
+            y[:, :3] = np.round(x / UNIT)
+            a.update(componentType=5122, min=y[:, :3].min(0).tolist(), max=y[:, :3].max(0).tolist())
+            view['byteStride'] = 8
+        else:
+            y = x
+        a.pop('byteOffset', None)
+        data = y.tobytes()
+        view.update(byteOffset=len(blob), byteLength=len(data))
+        blob += data + b'\0' * (-len(data) % 4)
+        a['bufferView'] = len(views)
+        views.append(view)
+    for o in d['nodes']:
+        if 'mesh' in o:
+            assert not {'scale', 'translation', 'rotation', 'matrix'} & set(o), o
+            o['scale'] = [UNIT] * 3
+    d.update(bufferViews=views, buffers=[{'byteLength': len(blob)}], extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'])
+    text = json.dumps(d, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(text) + len(blob), len(text), 0x4E4F534A) + text + struct.pack('<II', len(blob), 0x004E4942) + blob)
+
+
 def main():
-    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else OUT)
+    out = os.path.abspath(next((a for a in sys.argv[1:] if a != '-v'), OUT))
     sc = stage()
     kits = [shapes.body(i) for i in range(3)]
     groups, report = {}, {}
-    for i, s in enumerate(('', 'Near', 'Far')):
+    for i, s in enumerate(('', 'Close', 'Near', 'Far')):
         for rear in (False, True):
             name = ('rear' if rear else 'front') + s
             groups[name] = kit_objects(name, shapes.wheel(i, rear))
-    for i, s in enumerate(('body', 'bodyNear', 'bodyFar')):
-        groups[s] = kit_objects(s, kits[i])
+    for s, k in zip(('body', 'bodyNear', 'bodyFar', 'bodyClose'), (*kits, shapes.body(1, True))):
+        groups[s] = kit_objects(s, k)
     for g, roles in relay(kits).items():
         groups[g] = [make(f'{g}|{r}', p, 45) for r, p in sorted(roles.items())]
-        follow(groups[g], groups['bodyFar' if 'Far' in g else 'body' if g == 'team0' else 'bodyNear'])
+        follow(groups[g], groups[skin_of(g)])
     # Wheels shade themselves only; then they stand still as the body's occluders.
-    for s in ('', 'Near', 'Far'):
+    for s in ('', 'Close', 'Near', 'Far'):
         for a in ('front', 'rear'):
             bake(groups[a + s], [], False, .22)
     stand = []
@@ -292,10 +351,10 @@ def main():
                 c.location = (x, -z * side, y)
                 c.rotation_euler = (0, 0, 0 if side > 0 else np.pi)
                 stand.append(c)
-    for s in ('body', 'bodyNear', 'bodyFar'):
+    for s in ('body', 'bodyClose', 'bodyNear', 'bodyFar'):
         bake(groups[s], stand, True)
     for g in [g for g in groups if g.startswith('team')]:
-        bake(groups[g], stand + groups['bodyFar' if 'Far' in g else 'bodyNear'], True)
+        bake(groups[g], stand + groups[skin_of(g)], True)
     for c in stand:
         bpy.data.objects.remove(c)
     if '-v' in sys.argv:
@@ -313,6 +372,7 @@ def main():
                               export_tangents=False, export_materials='NONE', export_vertex_color='NAME', export_vertex_color_name='Col',
                               export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_animations=False,
                               export_skins=False, export_morph=False, export_cameras=False, export_lights=False, export_extras=False)
+    slim(out)
     print('GLB', os.path.getsize(out))
 
 

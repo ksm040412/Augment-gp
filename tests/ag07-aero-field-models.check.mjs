@@ -16,6 +16,7 @@ try {
     if (only && only !== name) continue;
     const c = await browser.newContext({ viewport: { width: 640, height: 360 }, serviceWorkers: 'block' }), p = await c.newPage(), errors = [], warnings = [];
     p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+    await p.route('**/aero-field-show.glb', (r) => r.abort());   // 에어쇼 모델이 없을 때 나오는 이전 배경을 검사한다
     let asked = 0; await p.route('**/aero-field-models.glb', (r) => { asked++; return handler ? handler(r) : r.continue(); });
     const t0 = Date.now(); await p.goto(base + '?view=3d&race=1&art=ag07&track=aero-field&cam=tcam');
     await p.waitForFunction(() => { const s = window.__agp3d?.snapshot(); return s?.status === 'running' && s.firstFrameMs !== null; }, null, { timeout: 60000 });

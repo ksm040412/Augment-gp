@@ -49,7 +49,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
   const [sunTint,groundTint,sunPower,fillPower,direction]=tuning[course.id];
   const previousBackground=scene.background;
   scene.background=skyTexture(p,night);
-  scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:1150);
+  scene.fog=new THREE.Fog(p.haze,night?125:155,night?700:course.id==='ridge-park'?1450:1150);
   renderer.toneMapping=THREE.NeutralToneMapping;
   renderer.toneMappingExposure=night?1.11:1.00;
   ambient.color.setHex(night?0xc0d4ff:0xeaf6ff);
@@ -83,7 +83,7 @@ export function installAG07CourseLandscape(course,scenery,{renderer,scene,track,
     course,materials:createAG04MaterialMaps(renderer),
     stats:()=>({course:course.id,courseScenery:scenery?'ready':'fallback',triangles,draws,
       trackMeters:track.length,courseTextureBaseBytes:textureBudget,
-      ...(details?{[{'aero-field':'airfield','copper-works':'works'}[course.id]??'ridge']:details.stats()}:{}),
+      ...(details?{[{'aero-field':'airfield','copper-works':'works','crescent-bay':'coast','meridian-gp':'venue','lumen-city':'city','red-quarry':'quarry','salt-run':'salt','glass-gate':'glasshouse'}[course.id]??'ridge']:details.stats()}:{}),
       commonArt:{surfaces:surfaces.stats,facilities:facilities?.stats??null},
       extraFramePasses:0,lighting:night?'evening':'course daylight'}),
   };
@@ -100,12 +100,17 @@ export async function loadAG07CourseArt(id){
   }
   // Optional local code is fetched only for an existing Aero art substrate;
   // a failed add-on can never remove the canonical route or common scenery.
-  let mountDetails=null;
+  let mountDetails=null,look=null;
   if(source&&id==='aero-field'){
     try{
-      const airfield=await import('./ag07-aero-field-scenery.js');
-      const models=await airfield.loadAeroModels(); // null: the simple models stay
-      mountDetails=context=>airfield.installAeroFieldScenery({...context,models});
+      const show=await import('./ag07-aero-field-show.js').catch(error=>{console.warn('AG07 air show unavailable.',error);return null;});
+      const kit=await show?.loadShowModels(); // null: the previous airfield below, exactly as before
+      if(kit){look={...course,palette:show.AERO_LOOK};mountDetails=context=>show.installAeroShow({...context,models:kit});}
+      else{
+        const airfield=await import('./ag07-aero-field-scenery.js');
+        const models=await airfield.loadAeroModels(); // null: the simple models stay
+        mountDetails=context=>airfield.installAeroFieldScenery({...context,models});
+      }
     }
     catch(error){console.warn('AG07 airfield details unavailable; keeping the original airfield.',error);}
   }
@@ -117,7 +122,6 @@ export async function loadAG07CourseArt(id){
     }
     catch(error){console.warn('AG07 mountain details unavailable; keeping the original hills.',error);}
   }
-  let look=null;
   if(source&&id==='copper-works'){
     try{
       const works=await import('./ag07-copper-works.js');
@@ -125,6 +129,54 @@ export async function loadAG07CourseArt(id){
       if(models){look={...course,palette:works.COPPER_LOOK};mountDetails=context=>works.installCopperWorks({...context,models});}
     }
     catch(error){console.warn('AG07 factory details unavailable; keeping the original buildings.',error);}
+  }
+  if(source&&id==='crescent-bay'){
+    try{
+      const bay=await import('./ag07-crescent-bay.js');
+      const models=await bay.loadCrescentModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:bay.CRESCENT_LOOK};mountDetails=context=>bay.installCrescentBay({...context,models});}
+    }
+    catch(error){console.warn('AG07 cliff coast details unavailable; keeping the original coast.',error);}
+  }
+  if(source&&id==='meridian-gp'){
+    try{
+      const venue=await import('./ag07-meridian-gp.js');
+      const models=await venue.loadMeridianModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:venue.MERIDIAN_LOOK};mountDetails=context=>venue.installMeridianGP({...context,models});}
+    }
+    catch(error){console.warn('AG07 venue details unavailable; keeping the original scenery.',error);}
+  }
+  if(source&&id==='lumen-city'){
+    try{
+      const city=await import('./ag07-lumen-city.js');
+      const models=await city.loadLumenModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:city.LUMEN_LOOK};mountDetails=context=>city.installLumenCity({...context,models});}
+    }
+    catch(error){console.warn('AG07 night city details unavailable; keeping the original buildings.',error);}
+  }
+  if(source&&id==='red-quarry'){
+    try{
+      const quarry=await import('./ag07-red-quarry.js');
+      const models=await quarry.loadQuarryModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:quarry.QUARRY_LOOK};mountDetails=context=>quarry.installRedQuarry({...context,models});}
+    }
+    catch(error){console.warn('AG07 quarry details unavailable; keeping the original hills.',error);}
+  }
+  if(source&&id==='salt-run'){
+    try{
+      const salt=await import('./ag07-salt-run.js');
+      const models=await salt.loadSaltModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:salt.SALT_LOOK};mountDetails=context=>salt.installSaltRun({...context,models});}
+    }
+    catch(error){console.warn('AG07 salt plain details unavailable; keeping the original scenery.',error);}
+  }
+  if(source&&id==='glass-gate'){
+    try{
+      const glass=await import('./ag07-glass-gate.js');
+      const models=await glass.loadGlassModels(); // null: the previous scenery and colours stay
+      if(models){look={...course,palette:glass.GLASS_LOOK};mountDetails=context=>glass.installGlassGate({...context,models});}
+    }
+    catch(error){console.warn('AG07 glasshouse garden unavailable; keeping the original domes.',error);}
   }
   return {
     id,title:course.en,course,ready:!!source,
