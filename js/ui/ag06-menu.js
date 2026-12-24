@@ -6,6 +6,7 @@ const PATHS=Object.freeze({
   owned:'M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 9v9m-8-14 8 5 8-5m-12-2 8 5',
   settings:'M6 4v16M12 4v16M18 4v16M3 9h6m0 6h6m0-8h6',
   restart:'M4 11a8 8 0 1 1 1.9 6.2M4 5v6h6',
+  main:'M4 11 12 4l8 7v9h-5v-6H9v6H4Z',
   exit:'M10 4H5v16h5m3-8h8m-4-4 4 4-4 4',
   camera:'M3 6h14v12H3zm14 3 5-3v12l-5-3',
   gas:'M12 3 5 13h6l-1 8 9-11h-6l1-7Z',
@@ -20,7 +21,7 @@ const PATHS=Object.freeze({
   motion:'M4 8h12m-9 4h11m-7 4h9',
 });
 const TITLES={home:'일시정지',owned:'보유 증강',settings:'설정',restart:'경기 재시작',
-  return:'메인 화면 복귀'};
+  return:'2D 화면으로',main:'메인 메뉴'};
 const KNOWN=new Set(Object.keys(TITLES));
 const BASE=Object.freeze({camera:'tcam',autoAccel:false,minimap:true,rearView:false,
   touchControls:true,hudSize:'standard',fps:false});
@@ -77,11 +78,12 @@ function buttonEnabled(el){
   return el?.isConnected&&!el.disabled&&!el.closest('[hidden]');
 }
 
-export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPage,createDetails,
+export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onMain,onPage,createDetails,
   trackName='HARBOR RING',backToCourses=false,backToSeason=false,backToAcademy=false,free=false,practice=false,extraSettings=[]}){
   const base={...BASE,...Object.fromEntries(extraSettings.filter(row=>!row.action).map(row=>[row.key,row.initial]))};
   const commands=[...COMMANDS,...extraSettings];
   const returnTitle=backToAcademy?'교육 목록으로':backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':TITLES.return;
+  const leaveTo=(name,place)=>name==='main'?'메인 메뉴로':place;
   const titles=free?{...TITLES,restart:'처음부터 다시 주행'}:TITLES;
   if(!host?.ownerDocument)throw new TypeError('AG06 menu requires the race host');
   const d=host.ownerDocument,w=d.defaultView;
@@ -126,7 +128,8 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   owned.hidden=practice;
   nav.append(owned,control(d,'settings','설정','settings'),
     control(d,'restart',titles.restart,'restart','ag06-menu-secondary'),
-    control(d,'return',returnTitle,'exit','ag06-menu-secondary'));
+    control(d,'return',returnTitle,'exit','ag06-menu-secondary'),
+    control(d,'main',titles.main,'main','ag06-menu-secondary'));
   home.append(nav);
 
   const settingsMount=element(d,'div','ag06-menu-settings');
@@ -174,20 +177,19 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
   const details=createDetails?.(detailsMount);
   const empty=details?null:element(d,'p','ag06-menu-empty','이번 경기에서 확인할 보유 증강이 없습니다.');
   if(empty)detailsMount.append(empty);
-  for(const name of ['restart','return']){
+  for(const name of ['restart','return','main']){
     const panel=pages[name];
     const info=element(d,'div','ag06-menu-warn');
     info.append(symbol(d,'warning'),element(d,'p',null,
       name==='restart'&&backToAcademy?'현재 수업을 다시 시작합니다. 이전에 수료한 단계는 유지됩니다.':
-      free?(name==='restart'?'출발 지점부터 다시 시작합니다. 이번 연습의 랩타임은 사라집니다.':'서킷 선택으로 돌아가면 이번 연습의 랩타임은 사라집니다.'):
+      free?(name==='restart'?'출발 지점부터 다시 시작합니다. 이번 연습의 랩타임은 사라집니다.':leaveTo(name,'서킷 선택으로')+' 나가면 이번 연습의 랩타임은 사라집니다.'):
       name==='restart'?'처음부터 다시 시작하면 이번 경기 기록과 장착한 증강을 잃습니다.':
         backToAcademy?'다음 방문에는 이 수업의 시작 지점부터 다시 도전할 수 있습니다.':
-        backToSeason?'이번 경기 진행은 저장되지 않습니다. 시즌 일정에서 같은 라운드를 다시 시작할 수 있습니다.':
-        backToCourses?'서킷 선택으로 돌아가면 이번 경기 진행을 잃습니다.':
-          '메인 화면으로 돌아가면 이번 경기 진행과 장착한 증강을 잃습니다.'));
+        backToSeason?'마지막으로 저장된 랩 시작 지점부터 이어갈 수 있습니다. 그 뒤의 주행은 사라집니다.':
+        leaveTo(name,backToCourses?'서킷 선택으로':'2D 화면으로')+' 나가면 이번 경기 진행과 장착한 증강을 잃습니다.'));
     const choices=element(d,'div','ag06-menu-confirm');
     choices.append(control(d,'back','취소',null,'ag06-menu-cancel'),
-      control(d,name+'-confirm',name==='restart'?'다시 시작':backToAcademy?'교육 목록으로':backToSeason?'시즌 일정으로':backToCourses?'서킷 선택으로':'메인 화면으로',null,'ag06-menu-danger'));
+      control(d,name+'-confirm',name==='restart'?'다시 시작':name==='main'?'메인 메뉴로':returnTitle,null,'ag06-menu-danger'));
     panel.append(info,choices);
   }
 
@@ -247,7 +249,7 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
     scroll.scrollTop=0;note.textContent='';
     if(moveFocus){
       if(page==='home')focus(resume);
-      else if(page==='restart'||page==='return')focus(pages[page].querySelector('.ag06-menu-cancel'));
+      else if(page==='restart'||page==='return'||page==='main')focus(pages[page].querySelector('.ag06-menu-cancel'));
       else focus(title);
     }
     if(changed&&notify)onPage?.(page);
@@ -373,12 +375,12 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onPag
     if(cmd==='resume'){onResume?.();return;}
     if(cmd==='back'){flip('home');return;}
     if(KNOWN.has(cmd)&&cmd!=='home'){flip(cmd);return;}
-    if(cmd==='restart-confirm'||cmd==='return-confirm'){
+    if(cmd==='restart-confirm'||cmd==='return-confirm'||cmd==='main-confirm'){
       const p=cmd.split('-')[0];
       if(current!==p||attempted.has(p))return;
       attempted.add(p);
       try{
-        const outcome=p==='restart'?onRestart?.():onReturn?.();
+        const outcome=p==='restart'?onRestart?.():p==='main'?onMain?.():onReturn?.();
         const report=v=>{if(v===false){attempted.delete(p);note.textContent='지금은 이 동작을 할 수 없습니다.';}};
         if(outcome&&typeof outcome.then==='function')Promise.resolve(outcome).then(report,()=>report(false));
         else report(outcome);

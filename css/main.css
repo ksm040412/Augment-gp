@@ -325,19 +325,42 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
 .race-results-course { margin: 0 0 2px; color: #7de6d4; font-size: 13px; font-weight: 700; }
 #race-results-summary { margin: 6px 0 0; color: #c4d6e2; font-size: 14px; }
 .race-results-table { min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-#race-results table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
-#race-results thead { background: #213750; position: sticky; top: 0; color: #c4d6e2; }
+#race-results table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+#race-results thead th { height: 28px; padding-block: 0; background: #213750; position: sticky; top: 0; z-index: 2; color: #c4d6e2; }
 #race-results th, #race-results td { padding: 6px 4px; text-align: center; border-bottom: 1px solid #365069; }
 #race-results th:first-child, #race-results th:last-child { width: 15%; }
 #race-results th:nth-child(3) { width: 38%; }
 #race-results small { display: block; color: #aac4d9; font-size: 11px; }
-#race-results .race-results-player { background: #23474f; color: #c2ffef; font-weight: 700; }
-#race-results footer { display: flex; gap: 8px; justify-content: flex-end; }
+/* 내 순위 줄은 목록을 밀어도 표 위나 아래에 붙어 늘 보인다 */
+#race-results .race-results-player > * { position: sticky; top: 28px; bottom: 0; z-index: 1; background: #23474f; color: #c2ffef; font-weight: 700; }
+#race-results footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#race-results footer button[hidden] { display: none; }
+#race-results-close { margin-right: auto; }
 #race-results-retry { background: #62dbca; border-color: #62dbca; color: #0c1e2e; }
+/* 가로 휴대폰: 제목을 한 줄로 모으고 기록과 최고 랩을 나란히 놓아 여덟 대가 한눈에 보이게 한다 (제안) */
 @media (max-height: 450px) {
-  #race-results[open] { gap: 6px; }
-  #race-results th, #race-results td { padding-block: 4px; }
+  #race-results {
+    width: min(720px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+    max-height: calc(100vh - 8px); padding: 6px 12px;
+    max-height: calc(100dvh - max(4px, env(safe-area-inset-top)) - max(4px, env(safe-area-inset-bottom)));
+  }
+  #race-results[open] { gap: 4px; }
+  #race-results > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+  #race-results > header .race-results-heading { display: contents; }
+  #race-results > header h2 { order: -1; }
+  #race-results > header .race-results-switch { order: 1; margin-left: auto; }
+  #race-results h2 { font-size: 19px; }
+  #race-results .race-results-course, #race-results-summary { margin: 0; font-size: 12px; }
+  #race-results table { font-size: 13px; }
+  #race-results thead th { height: 20px; font-size: 11px; }
+  #race-results tbody th, #race-results tbody td { height: 28px; padding-block: 0; line-height: 1.2; }
+  #race-results tbody small { display: inline-block; margin-left: 8px; }
+  #race-results th:nth-child(3) { width: 50%; }
+  #race-results .race-results-player > * { top: 20px; }
+  #race-results button { min-height: 44px; }
 }
+/* 완주하면 더는 쓸 일이 없는 조작 버튼을 숨긴다. 결과·시점·소리·정지(결과 다시 열기) 버튼은 남는다 */
+#view3d[data-race-finished] #pads, #view3d[data-race-finished] #view3d-recover, #view3d[data-race-finished] #view3d-auto { display: none !important; }
 
 /* Nightly: the read-only augment view shares the results dialog's vertical scroller.
    Keep the existing standings table four columns wide on compact devices. */

@@ -43,7 +43,7 @@ try {
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror',e=>errors.push(String(e)));
-  await p.goto(base);
+  await p.goto(base+'?race=1');
   await checkRace(p,false,1);
   await p.goto(base+'?view=3d&race=1&art=classic&dpr=1');
   await checkRace(p,true,1);
@@ -59,7 +59,7 @@ try {
   await opener.click();
   await p.locator('#race-augment-overlay #confirm').click();
   await p.locator('#view3d-bar a').click();
-  assert.equal(p.url(),base+'?seasonSeed=42&round=3&diff=hard');
+  assert.equal(p.url(),base+'?race=1&seasonSeed=42&round=3&diff=hard');
   await checkRace(p,false,42);
   await p.goto(base+'?solo=1&seasonSeed=42');
   await p.waitForFunction(()=>!!window.__agp?.snapshot().drive);
@@ -85,7 +85,7 @@ try {
     else await fallback.route(/\/js\/ui\/view3d\.js(?:\?.*)?$/,route=>route.abort('failed'));
     await fallback.goto(base+'?view=3d&race=1&art=classic&seasonSeed=42&round=2&diff=hard');
     await fallback.locator(fail === 'webgl' ? '#view3d-msg a' : '.boot-error a').click();
-    assert.equal(fallback.url(),base+'?seasonSeed=42&round=2&diff=hard');
+    assert.equal(fallback.url(),base+'?race=1&seasonSeed=42&round=2&diff=hard');
     await checkRace(fallback,false,42);
     await broken.close();
   }

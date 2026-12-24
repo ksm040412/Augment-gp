@@ -14,7 +14,7 @@ import { createAiDriver } from '../../js/sim/ai.js';
 import { createStartReaction } from '../../js/sim/start-reaction.js';
 import { ag07LaunchPlan } from '../../js/ui/ag07-launch.js';
 import { racePaces, raceStyles, raceCardSeed } from '../../js/ui/race-setup.js';
-import { ag07LegendaryOverrides } from '../../js/ui/ag07-race-options.js';
+import { AG07_LEGACY_LEGENDARY } from '../../js/ui/ag07-race-options.js'; // 시험판은 v0.2.81 규칙에 고정
 import { createTrialSelection, openTrialOffer, confirmTrialOffer, rerollTrialOffer } from '../../js/sim/augment-selection.js';
 import { enableDamage, damageTrialOptions, damagedParams } from '../../js/sim/damage.js';
 import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
@@ -62,7 +62,7 @@ export class O0Room {
     enableDamageRecovery(race,{mode:'both',trackLength:circuit.length,balance:{autoAmount:5}});
     this.deck=createTrialSelection({raceId:this.runId,seed:raceCardSeed(seed,1,seed),
       carIds:this.order,catalog30:true,legendaryTrial:'candidate',
-      legendaryOverrides:ag07LegendaryOverrides(new URLSearchParams(),'candidate','integrated')});
+      legendaryOverrides:AG07_LEGACY_LEGENDARY});
     if(this.o1)for(const id of this.order)registerRepairBudget(race,id,()=>this.deck.cars[id]);
   }
   add(send){

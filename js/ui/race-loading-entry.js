@@ -28,7 +28,7 @@
     const c=Object.hasOwn(COURSES,id)?COURSES[id]:null;
     const round=q.get('seasonRound')||q.get('round'),mode=academy?('아카데미 · '+(/^[1-8]$/.test(q.get('academy'))?q.get('academy')+'강':'수업')):season?('시즌 챔피언십'+(/^(?:[1-9]|10)$/.test(round)?' · '+round+'전':'')):free?'자유주행':q.get('race')==='1'?'단일 경기':'주행 시험';
     const difficulty=free?'AI 없음':academy?'쉬움':q.get('diff')==='hard'?'어려움':q.get('diff')==='easy'?'쉬움':'보통';
-    const back=academy?'./academy.html':season?'./season.html':ag07?'./ag07.html?'+new URLSearchParams({...(c?{track:id}:{}),...(['easy','hard'].includes(q.get('diff'))?{diff:q.get('diff')}:{}),...(free?{ai:'off'}:{})}):'./';
+    const back=academy?'./academy.html':season?'./season.html':ag07?'./ag07.html?'+new URLSearchParams({...(c?{track:id}:{}),...(['easy','hard'].includes(q.get('diff'))?{diff:q.get('diff')}:{}),...(free?{ai:'off'}:{})}):'./?race=1';
     return {c,mode,difficulty,back,academy,season,free};
   };
   let current=null;

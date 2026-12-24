@@ -92,7 +92,7 @@ export function mountAcademyCoach(root,{lesson,onBegin=()=>false,onRetry=()=>fal
     if(Array.isArray(detail)&&detail.length){const ul=el('ul','ac-result-list');ul.append(...detail.map(t=>el('li','',t)));result.append(ul);}
     else if(detail?.length)result.append(el('p','ac-result-detail',detail));
     const nav=el('nav','academy-actions');
-    if(n===8)nav.append(link('시즌 시작','./season.html#new','academy-btn primary'),link('빠른 경기','./ag07.html','academy-btn'),link('메인 메뉴','./season.html','academy-btn'));
+    if(n===8)nav.append(link('시즌 시작','./season.html#new','academy-btn primary'),link('빠른 경기','./ag07.html','academy-btn'),link('메인 메뉴','./app.html','academy-btn'));
     else nav.append(link('다음 수업',lessonHref(n+1),'academy-btn primary'));
     nav.append(link('다시 도전',path,'academy-btn'),link('수업 목록','./academy.html','academy-btn'));
     result.append(nav);if(saved!=='local')result.append(el('small','ac-save-warning',saved==='tab'?'기기 저장이 차단되어 이 탭에만 보관했습니다.':'기기에 저장할 수 없습니다. 페이지를 나가면 이 기록이 사라질 수 있어요.'));
