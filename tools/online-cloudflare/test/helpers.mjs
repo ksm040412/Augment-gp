@@ -16,7 +16,7 @@ export async function startOnline({entry='../src/worker.mjs',bindings={ONLINE_AC
   const script=typeof entry==='string'?await bundle({entry}):entry.script;
   const mf=new Miniflare({modules:true,script,...COMPAT,bindings,durableObjects:{ROOMS:{className:'OnlineRoom',useSQLite:true},LOBBY:{className:'OnlineLobby',useSQLite:true}},
     ...(persist?{durableObjectsPersist:persist}:{}),...(https?{https:true}:{}),...(assets?{assets:{directory:assets,binding:'ASSETS',routerConfig:{has_user_worker:true},assetConfig:{html_handling:'none',not_found_handling:'none'}}}:{}),
-    ...(inspectorPort!==undefined?{inspectorPort}:{}),...(cf?{cf}:{cf:false}),log:new Log(LogLevel.ERROR),host:'127.0.0.1',port,telemetry:{enabled:false}});
+    ...(inspectorPort!==undefined?{inspectorPort}:{}),...(cf?{cf}:{cf:false}),log:new Log(LogLevel.ERROR),...(https?{handleRuntimeStdio:quietTls}:{}),host:'127.0.0.1',port,telemetry:{enabled:false}});
   await mf.ready;return mf;
 }
 export const enter=(mf,body,{origin=ORIGIN,raw}={})=>mf.dispatchFetch(ORIGIN+'/online/enter',{method:'POST',body:raw??JSON.stringify(body),headers:origin?{Origin:origin}:{}});
@@ -47,3 +47,11 @@ export async function pair(mf){
 }
 // 살아 있는 화면이 보내는 1.5초 신호를 흉내 낸다.
 export function keepAlive(...peers){let id=1e6;const t=setInterval(()=>{for(const p of peers)if(!p.closed())try{p.send({type:'ping',id:++id});}catch{}},1500);return ()=>clearInterval(t);}
+// 자체서명 인증서를 브라우저가 한 번씩 거절하며 남기는 줄만 뺀다. 다른 오류는 그대로 보여 준다.
+function quietTls(out,err){
+  out.pipe(process.stdout,{end:false});let skip=false,rest='';
+  err.setEncoding('utf8').on('data',d=>{const lines=(rest+d).split('\n');rest=lines.pop();for(const l of lines){
+    if(l.includes('SSLV3_ALERT_CERTIFICATE_UNKNOWN')){skip=true;continue;}
+    if(skip&&l.startsWith('stack:')){skip=false;continue;}
+    skip=false;if(l)process.stderr.write(l+'\n');}});
+}

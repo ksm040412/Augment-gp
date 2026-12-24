@@ -62,25 +62,33 @@ try{
   const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
   const gas={x:box.x+box.width/2,y:box.y+box.height/2,id:1};await touch('touchStart',[gas]);
   await Promise.all(pages.map(p=>until(async()=>mine(await shot(p))?.speed>8,'차가 달린다',40000)));
+  const t0=Date.now(),step=m=>console.log('['+((Date.now()-t0)/1000).toFixed(1)+'초] '+m);step('두 차 출발');
   // 짧은 조향 탭: 누름과 뗌이 모두 서버에 도착해야 한다.
   const lbox=await pad.locator('#o1-controls [data-control=left]').boundingBox(),left={x:lbox.x+lbox.width/2,y:lbox.y+lbox.height/2,id:2};
   const mark=wires.map(w=>w.length);
-  for(let i=0;i<5;i++){await Promise.all([pc.keyboard.press('ArrowLeft'),(async()=>{await touch('touchStart',[gas,left]);await touch('touchEnd',[gas]);})()]);await sleep(160);}
+  for(let i=0;i<5;i++){await Promise.all([pc.keyboard.press('ArrowLeft'),(async()=>{await touch('touchStart',[gas,left]);await touch('touchEnd',[left]);})()]);await sleep(160);}
   await sleep(400);
   for(const [i,w] of wires.entries()){
     const steer=w.slice(mark[i]).map(m=>m.steer);let taps=0;steer.forEach((v,k)=>{if(v===-1&&(steer[k+1]??0)===0)taps++;});
     assert.equal(taps,5,'화면 '+i+' 탭 '+steer.join(','));
   }
+  step('탭 5/5');
   // 아주 빠르게 바꿔도 평균 초당 20번 이하
-  const from=performance.now(),n0=wires[0].length;for(let i=0;i<150;i++)await pc.keyboard.press(i%2?'ArrowLeft':'ArrowRight');
+  const from=performance.now(),n0=wires[0].length;
+  // 소프트웨어 렌더링에서는 실제 키 하나가 0.5초쯤 걸려, 빠른 연타는 화면 안에서 3초 동안 키 이벤트를 만들어 보낸다.
+  const pressed=await pc.evaluate(async()=>{let n=0;const end=performance.now()+3000;while(performance.now()<end){
+    for(let i=0;i<20;i++,n++){const code=i%2?'ArrowLeft':'ArrowRight';for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true}));}
+    await new Promise(r=>setTimeout(r,8));}return n;});assert.ok(pressed>=30,'연타 '+pressed);
   await sleep(300);const rate=(wires[0].length-n0-3)*1000/(performance.now()-from);assert.ok(rate<=20,'초당 '+rate);
   const s=await Promise.all(pages.map(shot));assert.equal(s[0].runId,s[1].runId);assert.notEqual(s[0].carId,s[1].carId);
   if(captures)await Promise.all(pages.map((p,i)=>p.screenshot({path:join(captures,'drive-'+i+'.png'),timeout:60000})));
   console.log('통과: 1대1 주행 키보드+터치, 탭 5/5, 빠른 입력 전송 초당 '+rate.toFixed(1)+'번');
+  step('재접속 시작');
   // 3. 잠깐 끊김 → 자동 재접속
   await pad.locator('#o1-disconnect').click();await pad.locator('#o1-reconnect').tap();
   await until(async()=>{const x=await shot(pad);return x.connected&&x.carId===s[1].carId&&x.authority;},'같은 차로 재접속');
   console.log('통과: 같은 차로 재접속');
+  step('재시작 시작');
   // 4. 서버 재시작
   assert.deepEqual(errors,[]);await mf.dispose();mf=null;
   mf=await startOnline({entry:{script},persist,https:true,assets,port});

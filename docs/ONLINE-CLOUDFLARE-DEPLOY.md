@@ -86,7 +86,7 @@
 3. 검수가 끝난 버전인지 확인하고 PR을 만든 뒤 **Merge pull request**를 누릅니다.
 4. Cloudflare의 **Deployments** → **View build history**에서 성공했는지 봅니다. 저장한 키는 그대로 남습니다.
 
-문제가 생기면 **Deployments**에서 이전 버전으로 되돌릴 수 있습니다(Rollback).
+문제가 생기면 **Deployments**에서 되돌릴 버전 오른쪽의 점 세 개 버튼 → **Rollback**을 누릅니다.
 
 ## 끄는 법
 
