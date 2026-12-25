@@ -27,7 +27,7 @@ test('AG08 fresh player: five destinations and header settings, no fictional pla
   assert.equal(v.career.earned,0); assert.equal(v.career.paints,3); assert.equal(v.career.helmets,3);
   assert.equal(v.cards.season.title,'1전 · 하버 링'); assert.doesNotMatch(v.cards.season.text,/P[1-8]/);
   assert.deepEqual(v.cards.season.meter,[0,10]); assert.equal(v.cards.academy.href,'./?view=3d&race=1&academy=1');
-  assert.match(v.cards.quick.text,/10개 서킷 · 8대 · 10랩/); assert.equal(v.cards.quick.href,'./ag07.html');
+  assert.match(v.cards.quick.text,/10개 서킷 · 8대 · 10·7·4랩 또는/); assert.equal(v.cards.quick.href,'./ag07.html');
   assert.ok(!('next' in v)); assert.match(v.cards.quick.text,/자유주행/);
 });
 test('AG08 accepted progress: official player ranking and next track use the ledger, not array position',()=>{

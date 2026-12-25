@@ -11,7 +11,7 @@ const CUE_SPACING=170, FRESH_TICKS=8;
 export const cueKind=(event,tier)=>event.kind==='charge'?'charge':tier==='legendary'?'legendary':
   event.delta?.[1]>0?'accel':event.delta?.[2]>0?'grip':'other';
 
-export function createAugmentNoticeState(legendaryTrial=null,legendaryOverrides=null){
+export function createAugmentNoticeState(legendaryTrial=null,legendaryOverrides=null,laps=undefined){
   let cursor=0,previousTick=null;
   const lastShown=new Map();
   return {
@@ -26,7 +26,7 @@ export function createAugmentNoticeState(legendaryTrial=null,legendaryOverrides=
       if(!live)return [];
       const chosen=new Map();
       for(const event of events){
-        const status=view.states.find(x=>x.id===event.id), card=trialCard(event.id,legendaryTrial,legendaryOverrides);
+        const status=view.states.find(x=>x.id===event.id), card=trialCard(event.id,legendaryTrial,legendaryOverrides,laps);
         if(!card||!status||(card.id==='L13'&&event.kind!=='charge')||(event.kind==='charge'?!status.ready:!status.benefit))continue;
         const id=event.id+':'+event.kind;
         // Only presentation is throttled, never the committed active border or boost.
@@ -86,9 +86,9 @@ export function noticeQueue(){
   };
 }
 
-export function mountAG07AugmentFeedback(root,takeCombos=null,legendaryTrial=null,legendaryOverrides=null){
+export function mountAG07AugmentFeedback(root,takeCombos=null,legendaryTrial=null,legendaryOverrides=null,laps=undefined){
   const takeEvolution=createEvolutionNotices(),queue=noticeQueue(),current=new Map(),activeCombos=new Map();
-  const doc=root.ownerDocument,panel=doc.createElement('aside'),state=createAugmentNoticeState(legendaryTrial,legendaryOverrides);
+  const doc=root.ownerDocument,panel=doc.createElement('aside'),state=createAugmentNoticeState(legendaryTrial,legendaryOverrides,laps);
   panel.className='ag07-augment-notice ag07-notice-deck';panel.hidden=true;
   panel.setAttribute('aria-label','최근 증강 발동');panel.setAttribute('aria-live','off');root.append(panel);
   let lastCue=-Infinity,cues=[];

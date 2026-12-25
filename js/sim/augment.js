@@ -199,7 +199,7 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
   if (carId!==PLAYER_ID||race.tick!==0||!race.lights||!receiptPlan
       ||race.contact.pairs.size||race.finishOrder.length
       ||race.cars.some(c=>c.session.tick!==0||c.session.started||c.session.pending)) return false;
-  const card=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race)).L03;
+  const card=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race),race.laps).L03;
   const plan=planGridContract({initialOrder,order:race.cars.map(c=>c.id),carId,preStart:true,lap:1,remainingRerolls,card});
   if(!plan||receiptPlan.spentRerolls!==plan.spentRerolls||receiptPlan.remainingRerolls!==plan.remainingRerolls
       ||!Array.isArray(receiptPlan.order)||receiptPlan.order.length!==plan.order.length
