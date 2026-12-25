@@ -47,7 +47,8 @@ test('다시 경기: 두 사람이 모두 눌러야 시작하고, 결과와 순�
   assert.equal(g.room.handle(a.seat,{type:'again'}),'not-finished');
   g.run();const first=of(a,'result')[0],run=g.room.runId;
   g.room.handle(a.seat,{type:'again'});assert.equal(g.room.phase,'FINISHED');assert.equal(of(b,'again').at(-1).seats[0].again,true);
-  g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'PICK','다시 경기도 증강 선택부터');assert.notEqual(g.room.runId,run);assert.equal(g.room.race.tick,0);
+  g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'LOBBY','다시 경기는 대기실부터');
+  g.ready();assert.equal(g.room.phase,'RACING');assert.notEqual(g.room.runId,run);assert.equal(g.room.race.tick,0);
   assert.equal(a.welcomes.at(-1).race,1);assert.equal(a.welcomes.at(-1).token,a.welcomes[0].token);
   g.run();assert.equal(g.room.phase,'FINISHED');const [x,y]=[a,b].map(p=>of(p,'result').at(-1));
   assert.deepEqual(x,y);assert.notEqual(x.resultId,first.resultId);assert.equal(x.pointsTotal,39);assert.notDeepEqual(x.entries,first.entries);
@@ -72,13 +73,15 @@ test('형식 버전이 다르거나 없으면 이유를 말하고 접속을 거�
 });
 test('방 처리: 나가기는 바로 닫고, 기권한 표는 거절하고, 대기실 5분 제한은 그대로다',()=>{
   const h=hosted(),a=h.open();a.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});const {code}=a.last('welcome'),b=h.open();
-  b.say({type:'join',mode:'o1',code,wire:WIRE_VERSION});a.say({type:'ready'});b.say({type:'ready'});h.go(3000,16);
+  b.say({type:'join',mode:'o1',code,wire:WIRE_VERSION});for(const p of [a,b]){p.say({type:'loaded',rev:0});p.say({type:'ready',rev:0});}h.go(3000,16);
   b.say({type:'leave'});assert.deepEqual(b.closed(),{code:1000,reason:'left'});
   const again=h.open();again.say({type:'resume',mode:'o1',code,token:b.last('welcome').token,wire:WIRE_VERSION});assert.equal(again.last('error').reason,'forfeited');
   a.say({type:'leave'});h.go(61000);assert.equal(h.host.rooms.size,0);
   const c=h.open();c.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});h.go(LOBBY_MS+1000);assert.equal(c.last('expired').reason,'lobby-idle');assert.equal(h.host.rooms.size,0);
 });
-test('방 사용 시간이 10분도 남지 않으면 다시 경기를 받지 않는다',()=>{
-  const h=hosted({ttlMs:9*60_000}),a=h.open();a.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});a.say({type:'again'});
-  assert.equal(a.last('error').reason,'time-short');
+test('남은 방 시간이 1대1은 10분, 8대는 가장 짧은 경기보다 적으면 다시 경기를 받지 않는다',()=>{
+  for(const [ttlMs,aiCount,want] of [[9*60_000,0,'time-short'],[4*60_000,6,'time-short'],[9*60_000,6,'not-finished']]){
+    const h=hosted({ttlMs}),a=h.open();a.say({type:'create',mode:'o1',aiCount,wire:WIRE_VERSION});a.say({type:'again'});
+    assert.equal(a.last('error').reason,want);
+  }
 });

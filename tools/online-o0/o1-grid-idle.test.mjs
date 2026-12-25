@@ -86,7 +86,7 @@ test('둘 다 가만히 있어도 AI가 끝까지 몰아 결과가 나온다. AI
   g.room.detach(a.seat);assert.equal(a.seat.auto,false);ticks(g,60);assert.ok(g.back(a));assert.equal(car(a).driver.type,'human');
   assert.deepEqual(of(a,'idle').at(-1),{type:'idle',carId:'car-1',state:'ai'},'돌아온 사람도 상대 상태를 안다');
   g.run();assert.deepEqual(once(g,b).forfeits,[]);
-  for(const p of [a,b])g.room.handle(p.seat,{type:'again'});g.stage();assert.equal(g.room.phase,'RACING');assert.equal(a.seat.auto||b.seat.auto,false);assert.equal(car(a).driver.type,'human','다시 경기는 직접 출발한다');
+  for(const p of [a,b])g.room.handle(p.seat,{type:'again'});g.ready();g.stage();assert.equal(g.room.phase,'RACING');assert.equal(a.seat.auto||b.seat.auto,false);assert.equal(car(a).driver.type,'human','다시 경기는 직접 출발한다');
 });
 for(const seed of [73,59,1,11,41,7])test('끊김·기권·나가기·대신 운전이 섞여도 결과는 한 번만 확정된다 · 시드 '+seed,t=>{
   const {g,a,b,car}=start(seed),rng=createRng(seed*31+7),dice=n=>Math.floor(nextFloat(rng)*n),done=new Map(),seen={};
@@ -121,7 +121,7 @@ test('결과가 나온 뒤에도 완주한 사람을 3분 기다린다. 두 사�
     const open=()=>{const got=[];let up=true;const link={isOpen:()=>up,buffered:()=>0,send:v=>{if(typeof v==='string')got.push(JSON.parse(v));},close(code){if(up){up=false;c.closed(code);}},terminate(){link.close(1006);}};
       const c=host.connect(link);return {got,say:m=>c.message(JSON.stringify({mode:'o1',wire:WIRE_VERSION,...m})),drop:()=>link.close(1006),last:t=>got.findLast(m=>m.type===t)};};
     const go=ms=>{for(let left=ms;left>0;left-=1000){now+=Math.min(1000,left);host.poll();}};
-    const a=open();a.say({type:'create',aiCount:6});const {code,token}=a.last('welcome'),b=open();b.say({type:'join',code});a.say({type:'ready'});b.say({type:'ready'});
+    const a=open();a.say({type:'create',aiCount:6});const {code,token}=a.last('welcome'),b=open();b.say({type:'join',code});for(const p of [a,b]){p.say({type:'loaded',rev:0});p.say({type:'ready',rev:0});}
     const room=host.rooms.get(code),choose=()=>{for(const s of room.seats)if(room.phase==='PICK'&&!room.decisions.has(s.carId))room.decisions.set(s.carId,room.deck.cars[s.carId].offer.candidates[0]);if(room.phase==='PICK')room.commit(now);};choose();for(const s of room.seats)setDriver(room.race,s.carId,room.ais.get(s.carId),{log:false});
     // 방의 반복 대신 직접 계산해 빨리 끝낸다. 시계는 결과 뒤부터 쓴다.
     const run=until=>{for(let i=0;i<45000&&!until?.();i++){choose();if(room.phase==='RESUME')room.deadline=now;if(room.phase==='FINISHED')break;room.step(now);}};

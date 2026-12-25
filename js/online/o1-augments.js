@@ -7,7 +7,7 @@ import {mountAG07AugmentFeedback} from '../ui/ag07-augment-feedback.js';
 import * as comboUi from '../ui/ag07-synergy-view.js';
 import {INTEGRATED_FACTORS} from '../ui/ag07-race-options.js';
 import {makeRaceResultAugmentList,raceResultAugmentRows} from '../ui/race-result-augments.js';
-import {TRIAL_SELECTION_LAPS} from '../sim/augment-selection.js';
+import {formatOf} from '../sim/race-format.js';
 import {trialCard} from '../sim/augment-catalog.js';
 import {patch} from './o1-patch.js';
 const MODE='candidate',EVENT_TICKS=60;
@@ -20,15 +20,17 @@ export const onlineCardText=(id,text,{position})=>id==='L03'?text.replace('출�
 
 // 서버가 보낸 조각을 이어 붙여 지금 상태를 만든다. 재접속하면 처음부터 다시 받는다.
 export function createAugmentStore(){
-  let status=null,tick=0,events=[],cards=[],loadouts={};
+  let status=null,tick=0,events=[],cards=[],loadouts={},laps;
   return {
+    // 경기 길이마다 카드 설명과 받는 랩이 다르다 (race-format.js)
+    setLaps(v){laps=v;},
     reset(){status=null;tick=0;events=[];cards=[];loadouts={};},
     apply(m){
       status=patch(status,m.d);tick=m.tick;
       events=[...events,...(m.events??[])].filter(e=>e.sequence<=status.cursor&&m.tick-e.tick<=EVENT_TICKS);
       const done=status.finishedIds.length>0,rows=done?status.finishedIds.map(id=>({id})):status.cards;
-      cards=rows.map((row,i)=>ag06CardData(row.id,row,{lap:TRIAL_SELECTION_LAPS[i],tick:row.acquiredTick},tick,done,null,true,
-        status.states.find(s=>s.id===row.id)??null,MODE,INTEGRATED_FACTORS)).filter(Boolean).map(c=>{
+      cards=rows.map((row,i)=>ag06CardData(row.id,row,{lap:formatOf(laps).selectionLaps[i],tick:row.acquiredTick},tick,done,null,true,
+        status.states.find(s=>s.id===row.id)??null,MODE,INTEGRATED_FACTORS,laps)).filter(Boolean).map(c=>{
         const member=(status.synergy?.completed??[]).filter(x=>x.ingredients.includes(c.id));
         return member.length?{...c,comboLabels:member.map(x=>x.label).join(' · '),comboActive:member.some(x=>x.active)}:c;
       });
@@ -41,8 +43,8 @@ export function createAugmentStore(){
 }
 
 // 주행 중 표시: 보유 카드·시너지 줄·발동/진화/시너지 알림, 그리고 상대가 장착한 카드.
-export function mountO1Augments({root,ownedNode,rivalNode,store,rivalId}){
-  const owned=createAG06OwnedHud(ownedNode),notice=mountAG07AugmentFeedback(root,comboUi.createComboNotices(),MODE,INTEGRATED_FACTORS);
+export function mountO1Augments({root,ownedNode,rivalNode,store,rivalId,laps}){
+  const owned=createAG06OwnedHud(ownedNode),notice=mountAG07AugmentFeedback(root,comboUi.createComboNotices(),MODE,INTEGRATED_FACTORS,laps);
   let shown='';
   return {
     update({live,now,tick}){
@@ -56,6 +58,13 @@ export function mountO1Augments({root,ownedNode,rivalNode,store,rivalId}){
     },
     destroy(){owned.dispose();root.querySelector('.ag07-augment-notice')?.remove();rivalNode.replaceChildren();rivalNode.hidden=true;},
   };
+}
+
+// 화면 전체의 누름 감시는 한 번만 붙이고 지금 쓰는 선택 창에 넘긴다. 서킷·길이가 바뀌면 창을 새로 만들기 때문이다.
+let edgeView=null,edge=null;
+function selectionEdge(view){
+  edgeView=view;edge??=bindRaceSelectionBoundary({showing:()=>!!edgeView?.showing(),onKey:e=>edgeView.key(e)});
+  return {transition:edge.transition,release(){if(edgeView===view)edgeView=null;}};
 }
 
 // 싱글의 선택 창. 고르기·리롤·정비는 send 로 서버에 보내고, 새 stage 가 오면 refresh 로 다시 그린다.
@@ -72,7 +81,7 @@ export async function createO1Selection({root,track,first,send,leave}){
     legendaryTrial:MODE,legendaryOverrides:INTEGRATED_FACTORS,cardText:onlineCardText,comboUi,comboPreview:id=>stage?.view.synergies[id]??null,leave,
     confirm:({cardId})=>{const slot=stage.offers.indexOf(cardId);return slot>=0&&ask({type:'pick',slot})?{ok:true}:no;}});
   view.host.dataset.online='';
-  const edge=bindRaceSelectionBoundary({showing:view.showing,onKey:view.key});
+  const edge=selectionEdge(view);
   const lock=()=>view.remote.lock(stage.lockedCard,'장착을 확정했어요. 상대를 기다리고 있어요.');
   return {
     showing:view.showing,
@@ -86,11 +95,12 @@ export async function createO1Selection({root,track,first,send,leave}){
     rejected(reason){if(!busy)return;busy=false;view.remote.unlock({'stale-offer':'후보가 바뀌었어요. 다시 골라 주세요.','stale-stage':'선택 시간이 끝났어요.'}[reason]??'서버가 받지 못했어요. 다시 눌러 주세요.');},
     tick(now,away){if(view.showing()&&deadline!==null)view.remote.status('남은 '+Math.max(0,Math.ceil((deadline-now)/1000))+'초 · '+(away?'상대 연결 끊김':rival));},
     close(){if(!view.showing())return;busy=false;view.sync({offer:null},false);edge.transition();},
+    dispose(){this.close();edge.release();view.host.remove();},
   };
 }
 
 // 결과 화면의 8대 증강 조합. 끝난 경기의 기록만 쓴다.
-export function resultAugments(result,me,nameOf){
-  const rows=raceResultAugmentRows(result,me,false,true,id=>result.builds?.[id],MODE,INTEGRATED_FACTORS);
+export function resultAugments(result,me,nameOf,laps){
+  const rows=raceResultAugmentRows(result,me,false,true,id=>result.builds?.[id],MODE,INTEGRATED_FACTORS,laps);
   return makeRaceResultAugmentList(document,rows.map(r=>({...r,name:nameOf(r.carId)})));
 }

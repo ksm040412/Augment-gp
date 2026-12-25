@@ -20,7 +20,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
   entry=null,page=location.href,now=()=>performance.now()}={}){
   let ws=null,seat=null,key='',url='',role=null,cars=2,decode=null,run=null,phase='OFFLINE',stageSeq=null,lastSeq=0;
   let timer,deadline,pings=new Map(),id=0,samples=[],drops=0,ready=false,connected=false;
-  let inBytes=0,outBytes=0,telemetry=null,clock=[],peakQueuedSendBytes=0;
+  let inBytes=0,outBytes=0,telemetry=null,clock=[],peakQueuedSendBytes=0,rev=0; // rev = 서버가 알려 준 방 설정 번호
   let entering=null,lostAt=null,lastProbeAt=null,watchFrom=null,schedulerGaps=0,lastDisconnect=null;
   const enc=new TextEncoder();
   function notify(status,reason){onConnection({status,reason,canResume:!!seat,role,connected})}
@@ -36,6 +36,8 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
     lastProbeAt=watchFrom=null;
     if(old&&old.readyState<2)try{old.close(1000,'client suspended')}catch{}
   }
+  // 방장은 서버가 정한다. 방장이 나가면 남은 사람에게 넘어온다.
+  function room(m){if(Number.isInteger(m.rev))rev=m.rev;if(m.host!==undefined)role=m.host===seat.carId?'host':'guest';}
   function forget(){cleanup();clock=[];seat=null;role=null;run=null;phase='OFFLINE';stageSeq=null;lastSeq=0;key='';url='';lostAt=null}
   function disconnect(reason='disconnected'){
     if(!ws&&!entering)return;const activeSeat=!!seat&&connected;
@@ -104,7 +106,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
       if(m.type==='error'){
         if(!connected&&entry){refused(mode,m.reason);return}
         if(!connected){const why=m.reason;cleanup();if(!seat){key='';url=''}notify('offline',why)}
-        else onMessage(m,now());
+        else{if(phase==='LOBBY')ready=false;onMessage(m,now());} // 거절된 준비는 다시 누를 수 있어야 한다
         return;
       }
       if(m.type==='welcome'){
@@ -115,7 +117,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
         }
         if(m.wire!==WIRE_VERSION){forget();notify('offline','wire-version');return}
         decode=createSnapshotDecoder();
-        clearTimeout(deadline);connected=true;lostAt=null;watchFrom=now();seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId,race:m.race??0};stageSeq=null;ready=false;
+        clearTimeout(deadline);connected=true;lostAt=null;watchFrom=now();seat={code:m.code,token:m.token,runId:m.runId,carId:m.carId,race:m.race??0};stageSeq=null;ready=false;room(m);
         run=m.runId;lastSeq=Math.max(lastSeq,m.inputSeq??-1);phase=m.phase;
         // Never give the credential to a renderer, exported diagnostics, URL or durable storage.
         const {token,participantId,...publicWelcome}=m;
@@ -134,6 +136,7 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
         onClock(sent,received,m.serverNow);return;
       }
       if(m.type==='telemetry')telemetry=m;
+      if(m.type==='settings'){if(m.rev!==rev)ready=false;room(m);} // 설정이 바뀌면 서버가 준비를 풀었다
       if(['stage','snapshot','applied','selectionState'].includes(m.type)&&Number.isInteger(m.seq))stageSeq=m.seq;
       if(m.type==='stage')phase='PICK';
       if(m.type==='go')phase='RACING';
@@ -155,7 +158,10 @@ export function createO1Session({onMessage=()=>{},onConnection=()=>{},onClock=()
       try{dial(mode,code)}catch(e){forget();throw e}
     },
     resume(){if(!ws&&!entering&&seat)dial('resume')},
-    ready(){if(!connected||phase!=='LOBBY'||ready)return false;ready=send({type:'ready'});return ready},
+    ready(){if(!connected||phase!=='LOBBY'||ready)return false;ready=send({type:'ready',rev});return ready},
+    // 지금 설정의 서킷을 다 불러왔다 / 방장의 설정 변경 (받아들일지는 서버가 정한다)
+    loaded(){return connected&&phase==='LOBBY'&&send({type:'loaded',rev})},
+    change({trackId,laps}){return connected&&phase==='LOBBY'&&role==='host'&&send({type:'settings',trackId,laps})},
     again(){return connected&&phase==='FINISHED'&&send({type:'again'})},
     pick(m){return connected&&phase==='PICK'&&send(m)},
     input(value){if(!connected||stageSeq===null||!['RACING','RESUME'].includes(phase))return null;

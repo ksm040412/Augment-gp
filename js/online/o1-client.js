@@ -14,12 +14,14 @@ import {buildTrack} from '../sim/track.js';
 import {trialCard} from '../sim/augment-catalog.js';
 import {teamOf} from '../sim/teams.js';
 import {formatTime} from './o1-result.js';
+import {DEFAULT_SETTINGS,ONLINE_COURSES,ONLINE_FORMATS,courseName,neededMs,settingsText} from './o1-settings.js';
+import {formatOf,formatSummary} from '../sim/race-format.js';
 import {createAugmentStore,createO1Selection,resultAugments} from './o1-augments.js';
 
 const $=id=>document.getElementById(id);
 const lobby=$('o1-lobby');
 lobby.innerHTML=`
-  <small>AG07 / ONLINE LAB · HARBOR RING</small><h1>온라인 주행</h1>
+  <small>AG07 / ONLINE LAB</small><h1>온라인 주행</h1>
   <p id="o1-status" role="status">두 기기에서 같은 서버를 열고 방 코드로 만나세요.</p>
   <div id="o1-open">
     <label>서버 주소 <input id="o1-endpoint" type="url" spellcheck="false" autocapitalize="none" autocomplete="off"></label>
@@ -30,6 +32,8 @@ lobby.innerHTML=`
   <div id="o1-wait" hidden>
     <p>방 코드 <strong id="o1-room-code"></strong> <button type="button" id="o1-copy">코드 복사</button> · <span id="o1-seat"></span></p>
     <p id="o1-mode"></p>
+    <fieldset id="o1-setup" hidden><legend id="o1-setup-title"></legend>
+      <div id="o1-courses" role="group" aria-label="서킷"></div><div id="o1-laps" role="group" aria-label="경기 길이"></div></fieldset>
     <p id="o1-seats"></p><button type="button" id="o1-ready" disabled>주행 준비 완료</button>
   </div>
   <div id="o1-picking" hidden><h2 id="o1-pick-heading">증강 선택</h2>
@@ -52,12 +56,13 @@ const disconnectBtn=document.createElement('button');
 disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textContent='연결 해제 (시험용)';
 disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectBtn.hidden=true;
 const neutral=()=>({steer:0,throttle:0,brake:0});
-let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,track=null,trackDef=null,epoch=0;
+let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,epoch=0;
+let settings={...DEFAULT_SETTINGS,rev:0,leftMs:null},settingsAt=0,wish=null,opening=null,drawn=false; // settings = 서버가 확정한 방 설정, wish = 답을 기다리는 내 선택
 let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(),augments=createAugmentStore();
-let picker=null,pickerLoad=null; // 8대의 선택 창 (싱글과 같은 화면). 못 열면 아래의 간단한 선택 칸을 쓴다
+let picker=null,pickerFor=null; // 8대의 선택 창 (싱글과 같은 화면). 못 열면 아래의 간단한 선택 칸을 쓴다
 // 조작이 없는 차 → 서버가 알린 상태
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
-const trackURL=new URL('../../data/tracks.json',import.meta.url);
+const trackURLs=['tracks','ag07-courses'].map(n=>new URL('../../data/'+n+'.json',import.meta.url)),tracks=new Map();
 const session=createO1Session({entry:requestEntry,onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
 $('o1-endpoint').value=suggestedSocketURL(location.href);
 const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
@@ -92,7 +97,8 @@ function paint(){
   const showResult=s.connected&&phase==='FINISHED'&&!!result;visible('o1-last',showResult);lobby.toggleAttribute('data-result',showResult);
   visible('o1-actions',s.canResume||connection==='connecting');
   visible('o1-reconnect',s.canResume&&!s.connected&&connection!=='connecting');
-  $('o1-ready').disabled=!view||sceneFailed||!s.connected||s.ready||phase!=='LOBBY';
+  $('o1-ready').disabled=!view||!arrived()||sceneFailed||!s.connected||s.ready||phase!=='LOBBY'||short(settings);
+  drawSetup();
   $('o1-create').disabled=$('o1-create-grid').disabled=$('o1-join').disabled=connection==='connecting';
 }
 function applyPhase(p){
@@ -102,8 +108,16 @@ function applyPhase(p){
   if(p!=='PICK'){picker?.close();offer=null;requestPending=false;deadline=null;}
   paint();
 }
+// 지금 그려진 3D가 방 설정의 서킷인가. 첫 장면까지 그려야 '다 불러옴'이다.
+const arrived=()=>!!view&&drawn&&view.trackId===settings.trackId;
+const short=v=>settings.leftMs!==null&&size===8&&settings.leftMs-(performance.now()-settingsAt)<neededMs(v);
+function dropScene(){
+  epoch++;opening=null;drawn=false;view?.dispose();view=null;motion?.reset();motion=null;frame=null;
+}
+// 선택 창은 서킷·길이에 묶여 있다. 3D가 멈춰 다시 열 때는 그대로 두고 설정이 바뀔 때만 버린다.
+function dropPicker(){pickerFor=null;picker?.dispose();picker=null;}
 function resetView(){
-  setCondition(null);augments.reset();epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
+  setCondition(null);augments.reset();dropScene();dropPicker();authority=null;wish=null;
   pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;againSeats=[];sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';
 }
@@ -116,7 +130,8 @@ function connectionChanged({status:next,reason,canResume}){
   if(next==='connecting'){if(canResume)back.connecting();else status('서버 응답을 기다리고 있습니다.');}
   if(next==='connected')back.clear();
   if(next==='offline'){
-    if(!view)epoch++; // invalidate any unresolved asset/view creation
+    if(!view){epoch++;opening=null;} // invalidate any unresolved asset/view creation
+    wish=null;
     finishedMotion=motion?.metrics()??finishedMotion;applyPhase('OFFLINE');view?.clearInput();motion?.reset();input=neutral();frame=null;authority=null;
     setCondition(null);barState.textContent='서버 연결 끊김';
     const map={'authorization-required':'접속 키를 확인하세요.','invalid-access':'접속 키를 확인하세요.','room-limit':'다른 시험방이 사용 중입니다.',
@@ -141,48 +156,68 @@ function onInput(v){
   if(input.steer===next.steer&&input.throttle===next.throttle&&input.brake===next.brake)return;
   input=next;pace.push(next);
 }
-async function prepare(m){
-  const ticket=epoch;
+// 두 자료 파일은 한 번만 받고, 서킷 모양은 처음 고를 때 한 번만 계산한다.
+async function trackOf(id){
+  load??=Promise.all(trackURLs.map(u=>fetch(u).then(r=>{if(!r.ok)throw Error('course');return r.json();})))
+    .then(files=>Object.assign({},...files.map(d=>d.tracks))).catch(e=>{load=null;throw e});
+  const defs=await load;
+  if(!tracks.has(id))tracks.set(id,{def:defs[id],track:buildTrack(defs[id])});
+  return tracks.get(id);
+}
+let openTimer=0;
+// 방 설정의 서킷을 연다. 방장이 여러 서킷을 빠르게 넘겨 볼 때는 멈춘 뒤에만 불러온다(제안 0.6초).
+function openCircuit(delay=0){
+  clearTimeout(openTimer);
+  if(view&&view.trackId!==settings.trackId||!view&&opening&&opening!==settings.trackId)dropScene();
+  if(view||opening===settings.trackId){announce();return;}
+  if(!session.state().connected)return;
+  sceneFailed=false;status(courseName(settings.trackId)+' 서킷과 차량 모델을 불러오고 있습니다.');
+  if(delay)openTimer=setTimeout(()=>{if(session.state().connected&&!view)prepare(settings.trackId);},delay);else prepare(settings.trackId);
+}
+// 다 불러왔다고 서버에 알린다. 설정이 바뀌거나 다시 접속하면 다시 알린다.
+function announce(){
+  if(phase!=='LOBBY'||!arrived()||sceneFailed)return;
+  if(size===8)session.loaded();
+  status('차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');paint();
+}
+async function prepare(trackId){
+  opening=trackId;const ticket=epoch,selfId=session.state().carId;
   try{
-    if(!track){
-      load??=fetch(trackURL).then(r=>{if(!r.ok)throw Error('course');return r.json();})
-        .then(d=>{trackDef=d.tracks['harbor-ring'];track=buildTrack(trackDef);})
-        .catch(e=>{load=null;throw e});
-      await load;
-    }
+    const {track,def:trackDef}=await trackOf(trackId);
     if(ticket!==epoch||!session.state().connected)return;
-    motion=createO1Motion({track,selfId:m.carId});
+    motion=createO1Motion({track,selfId});
     if(authority)motion.snapshot(authority,authorityAt);
-    const instance=await createO1View({selfId:m.carId,size:m.aiCount+2,track,trackDef,onInput,augments,isCurrent:()=>ticket===epoch,
-      onRenderSubmitted:t=>{if(phase==='RACING'&&authority?.go)cadence.draw(t);},
+    const instance=await createO1View({selfId,size,trackId,track,trackDef,laps:()=>settings.laps,onInput,augments,isCurrent:()=>ticket===epoch,
+      onRenderSubmitted:t=>{if(!drawn&&ticket===epoch){drawn=true;queueMicrotask(announce);}if(phase==='RACING'&&authority?.go)cadence.draw(t);},
       readFrame:t=>{lastFrameAt=t;frame=motion?.frame(t)??null;return frame;},
       onFault:()=>{
         // 다른 앱에 다녀온 직후 3D가 멈추는 것은 기기에서 흔하다. 그때만 한 번 자동으로 다시 연다.
         sceneFailed=true;faultSoon=performance.now()-backAt<3000;if(faultSoon)backAt=-Infinity;
         session.disconnect('webgl');faultSoon=false;
         // Release this scene, but not the in-memory recovery token.
-        queueMicrotask(()=>{if(ticket!==epoch)return;view?.dispose();view=null;motion=null;epoch++;
+        queueMicrotask(()=>{if(ticket!==epoch)return;dropScene();
           notice();paint();});
       }});
     if(ticket!==epoch){instance.dispose();return;}
-    view=instance;view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
-    if(phase==='LOBBY'&&session.state().connected)status(size===8?'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');
+    view=instance;opening=null;view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
     paint();
-  }catch{if(ticket!==epoch)return;sceneFailed=true;session.disconnect('scene');status('하버 링 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
+  }catch(e){if(ticket!==epoch)return;opening=null;sceneFailed=true;session.disconnect('scene');status(courseName(trackId)+' 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
 }
 // 8대: 싱글의 선택 창을 연다. 파일을 못 불러오면 아래의 간단한 선택 칸으로 진행한다.
 function openPicker(){
-  if(size!==8||!offer||!track)return;
+  if(size!==8||!offer)return;
   if(picker){picker.stage(offer,deadline);picker.tick(performance.now());paint();return;}
-  pickerLoad??=createO1Selection({root:$('o1-stage'),track,first:offer,send:m=>session.pick(m),
-    leave:{hint:'지금 나가면 기권으로 처리되고 내 차는 AI가 끝까지 몰아요. 선택 시간은 계속 흐릅니다.',exits:[['방 나가기',()=>session.forget()]]}})
-    .then(p=>{picker=p;if(phase==='PICK')openPicker();},()=>{pickerLoad=null;});
+  if(pickerFor)return;
+  const mark=pickerFor={},first=offer; // 만드는 동안 설정이 바뀌면 버린다
+  trackOf(settings.trackId).then(({track})=>createO1Selection({root:$('o1-stage'),track,first,send:m=>session.pick(m),
+    leave:{hint:'지금 나가면 기권으로 처리되고 내 차는 AI가 끝까지 몰아요. 선택 시간은 계속 흐릅니다.',exits:[['방 나가기',()=>session.forget()]]}}))
+    .then(p=>{if(pickerFor!==mark){p.dispose();return;}picker=p;if(phase==='PICK')openPicker();},()=>{if(pickerFor===mark)pickerFor=null;});
 }
 function drawOffer(){
   const box=$('o1-select');box.replaceChildren();
   if(!offer)return;
   const locked=!!(offer.locked||deck?.active?.lockedCard);
-  $('o1-pick-heading').textContent=(offer.seq===1?'출발 전':('선두 '+[0,1,3,5,7][offer.seq]+'랩 진입'))+' · 증강 '+offer.seq+'/4';
+  $('o1-pick-heading').textContent=(offer.seq===1?'출발 전':('선두 '+formatOf(settings.laps).selectionLaps[offer.seq-1]+'랩 진입'))+' · 증강 '+offer.seq+'/'+formatOf(settings.laps).cards;
   $('o1-rolls').textContent='리롤 '+(deck?.rolls??offer.rolls)+'회';
   $('o1-held').textContent='보유: '+(deck?.owned?.map(name).join(' · ')||'없음');
   const service=serviceOf(offer.service);
@@ -206,23 +241,23 @@ function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
     size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
-    $('o1-mode').textContent=size===8?'8대 경기 · 2명 + AI 6대 · 10랩 · 증강 4장':'1대1 · 10랩';
     $('o1-key').value='';$('o1-room-code').textContent=$('o1-code').value=m.code;
-    $('o1-seat').textContent=(session.state().role==='host'?'방장':'참가자');
-    applyPhase(m.phase);barState.textContent='하버 링 · '+m.carId;status('하버 링과 차량 모델을 준비하고 있습니다.');
-    if(!view){sceneFailed=false;prepare(m);}
-    else{motion.reset();view?.setPhase(phase);view?.clearInput();input=neutral();status(rematch?'같은 방에서 새 경기를 시작합니다.':'같은 차량에 재접속했습니다.');}
+    applyPhase(m.phase);setSettings(m,at);
+    if(view?.trackId===m.trackId){motion.reset();view.setPhase(phase);view.clearInput();input=neutral();status('같은 차량에 재접속했습니다.');}
+    openCircuit();
+    if(rematch)status(size===8?'대기실로 돌아왔습니다. 두 사람이 준비를 누르면 새 경기를 시작합니다.':'같은 방에서 새 경기를 시작합니다.');
     paint();return;
   }
   if(m.type==='snapshot'){
     if(authority&&(m.tick<authority.tick||(m.tick===authority.tick&&m.serverNow<authority.serverNow)))return;
     setCondition(m.cars?.find(c=>c.id===session.state().carId));
     authority=m;authorityAt=at;applyPhase(m.phase);if(m.phase==='RACING'&&m.go)cadence.snapshot(at,m);motion?.snapshot(m,at);view?.setSignal?.(m);
-    if(phase==='LOBBY')$('o1-seats').textContent=(m.seats??[]).map(s=>(s.carId===session.state().carId?'나':'상대')+' '+(!s.connected?'연결 끊김':s.ready?'준비 완료':'접속')).join(' / ');
+    if(phase==='LOBBY')$('o1-seats').textContent=(m.seats??[]).map(s=>(s.carId===session.state().carId?'나':'상대')+' '+(!s.connected?'연결 끊김':s.ready?'준비 완료':s.loaded===false?'서킷 불러오는 중':'준비 전')).join(' / ');
     return;
   }
+  if(m.type==='settings'){setSettings(m,at);return;}
   if(m.type==='telemetry'){
-    const net=session.metrics();barState.textContent='하버 링 · '+session.state().carId+(net.rtt!==null?' · RTT '+Math.round(net.rtt)+'ms':'');
+    const net=session.metrics();barState.textContent=courseName(settings.trackId)+' · '+session.state().carId+(net.rtt!==null?' · RTT '+Math.round(net.rtt)+'ms':'');
     return;
   }
   if(m.type==='selectionState'){
@@ -243,8 +278,9 @@ function message(m,at){
   }
   if(m.type==='error'){
     requestPending=false;if(phase==='PICK'){drawOffer();picker?.rejected(m.reason);}
-    if(m.reason==='time-short'){$('o1-again-state').textContent='방을 쓸 수 있는 시간이 얼마 남지 않아 다시 경기할 수 없어요. 새 방을 만들어 주세요.';return;}
-    status('요청을 반영하지 못했습니다: '+m.reason);return;
+    if(m.reason==='time-short'&&phase==='FINISHED'){$('o1-again-state').textContent='방을 쓸 수 있는 시간이 얼마 남지 않아 다시 경기할 수 없어요. 새 방을 만들어 주세요.';return;}
+    if(phase==='LOBBY'){wish=null;paint();}
+    status(REFUSED[m.reason]??'요청을 반영하지 못했습니다: '+m.reason);return;
   }
   if(m.type==='result'){
     result=m;applyPhase('FINISHED');drawResult();
@@ -254,6 +290,41 @@ function message(m,at){
     idle.set(m.carId,{state:m.state,why:m.why,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
   }
   if(m.type==='again'){againSeats=m.seats??[];drawAgain();}
+}
+const REFUSED={'not-host':'방장만 서킷과 길이를 바꿀 수 있어요.','race-started':'출발한 뒤에는 바꿀 수 없어요.','stale-settings':'방 설정이 바뀌었어요. 확인하고 다시 준비를 눌러 주세요.',
+  'not-loaded':'서킷을 아직 다 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.','time-short':'방을 쓸 수 있는 시간이 부족해요. 더 짧은 경기를 고르거나 새 방을 만들어 주세요.'};
+// 서버가 확정한 방 설정을 받는다. 서킷이 바뀌면 3D를 새로 열고, 길이만 바뀌면 글자만 바꾼다.
+function setSettings(m,at){
+  const old=settings,first=m.type==='welcome',host=session.state().role==='host',before=$('o1-seat').textContent;
+  settings={trackId:m.trackId,laps:m.laps,rev:m.rev,leftMs:m.leftMs??null};settingsAt=at;
+  if(wish&&(first||!host||wish.trackId===m.trackId&&wish.laps===m.laps))wish=null;
+  const moved=old.trackId!==m.trackId,changed=moved||old.laps!==m.laps;
+  augments.setLaps(m.laps);
+  if(changed)dropPicker();
+  if(changed&&!moved)view?.lapsChanged();
+  $('o1-mode').textContent=(size===8?'8대 경기 · 2명 + AI 6대 · ':'1대1 · ')+(size===8?settingsText(settings):courseName(m.trackId)+' '+m.laps+'랩');
+  $('o1-seat').textContent=host?'방장':'참가자';
+  barState.textContent=courseName(m.trackId)+' · '+session.state().carId;
+  if(first)return;
+  if(moved)authority=null; // 옛 서킷의 자리는 그리지 않는다. 새 자리는 바로 뒤에 온다
+  openCircuit(moved?600:0);
+  if(before==='참가자'&&host)status('방장이 나가서 이제 내가 방장이에요. 서킷과 길이를 고를 수 있어요.');
+  paint();
+}
+// 대기실의 서킷·길이 칸. 방장만 누를 수 있고 참가자에게는 지금 고른 것이 보인다.
+function drawSetup(){
+  const show=size===8&&phase==='LOBBY',host=session.state().role==='host',now=wish??settings;visible('o1-setup',show);
+  if(!show)return;
+  const courses=$('o1-courses'),lengths=$('o1-laps');
+  if(!courses.children.length)for(const [box,rows] of [[courses,ONLINE_COURSES.map(c=>['track',c.id,c.ko])],[lengths,ONLINE_FORMATS.map(f=>['laps',f.laps,''])]])
+    for(const [key,value,text] of rows){const b=document.createElement('button');b.type='button';b.dataset[key]=value;b.textContent=text;box.append(b);}
+  $('o1-setup-title').textContent=host?'서킷과 경기 길이':'서킷과 경기 길이 · 방장이 골라요';
+  for(const b of courses.children){b.setAttribute('aria-pressed',String(b.dataset.track===now.trackId));b.disabled=!host;}
+  for(const b of lengths.children){
+    const laps=Number(b.dataset.laps),late=short({trackId:now.trackId,laps}),text=formatSummary(laps,now.trackId)+(late?' · 남은 방 시간 부족':'');
+    if(b.textContent!==text)b.textContent=text;
+    b.setAttribute('aria-pressed',String(laps===now.laps));b.disabled=!host||late;
+  }
 }
 // 서버가 보낸 값만 적는다. 화면이 순위나 점수를 계산하지 않는다.
 function drawResult(){
@@ -267,7 +338,7 @@ function drawResult(){
     return tr;
   }));
   const box=$('o1-result-builds');box.hidden=size!==8;box.open=false;
-  if(size===8)box.lastElementChild.replaceChildren(resultAugments(result,me,id=>id===me?'나':['car-0','car-1'].includes(id)?'상대':teamOf(id)?.name??id));
+  if(size===8)box.lastElementChild.replaceChildren(resultAugments(result,me,id=>id===me?'나':['car-0','car-1'].includes(id)?'상대':teamOf(id)?.name??id,settings.laps));
   drawAgain();
 }
 function drawAgain(){
@@ -275,7 +346,7 @@ function drawAgain(){
   const gone=!other||other.out;
   $('o1-again').disabled=!mine||mine.again||gone;
   $('o1-again-state').textContent=!mine?'':gone?'상대가 방을 나갔어요. 새 방을 만들어 주세요.':!other.connected?'상대가 잠시 끊겼어요.'+(mine.again?' 돌아오면 이어서 기다려요.':''):
-    mine.again?'상대가 누르기를 기다리고 있어요.':other.again?'상대가 다시 경기를 원해요.':'두 사람이 모두 누르면 바로 시작해요.';
+    mine.again?'상대가 누르기를 기다리고 있어요.':other.again?'상대가 다시 경기를 원해요.':size===8?'두 사람이 모두 누르면 대기실로 가요. 서킷과 길이를 바꿀 수 있어요.':'두 사람이 모두 누르면 바로 시작해요.';
 }
 for(const [button,action,cars] of [['create','create',2],['create-grid','create',8],['join','join',2]]){
   $('o1-'+button).onclick=()=>{
@@ -283,6 +354,12 @@ for(const [button,action,cars] of [['create','create',2],['create-grid','create'
     catch(e){status({'insecure-key':'접속 키는 WSS 주소에서만 전송합니다.','invalid-room':'8자리 방 코드를 입력하세요.',busy:'먼저 현재 방에서 나가세요.'}[e.message]??'주소를 확인하세요. WSS 서버의 기본 주소만 입력할 수 있습니다.');}
   };
 }
+for(const box of ['o1-courses','o1-laps'])$(box).onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const old=wish??settings,next={trackId:b.dataset.track??old.trackId,laps:Number(b.dataset.laps??old.laps)};
+  if(next.trackId===old.trackId&&next.laps===old.laps)return;
+  if(session.change(next)){wish=next;drawSetup();}
+};
 $('o1-ready').onclick=()=>{if(session.ready())status('준비 완료. 다른 운전자를 기다립니다.');paint();};
 $('o1-again').onclick=()=>{if(session.again()){$('o1-again').disabled=true;$('o1-again-state').textContent='';}};
 $('o1-copy').onclick=async()=>{
@@ -317,7 +394,7 @@ addEventListener('pageshow',comeBack);
 addEventListener('online',comeBack);
 setInterval(()=>{if(back.stuck())session.disconnect('timeout');notice();},250);
 addEventListener('blur',()=>{view?.clearInput();if(input.steer||input.throttle||input.brake)onInput(neutral());});
-setInterval(()=>quality.refresh(),1000);
+setInterval(()=>{quality.refresh();if(phase==='LOBBY')paint();},1000);
 setInterval(()=>{if(phase==='PICK')picker?.tick(performance.now(),authority?.seats?.some(s=>s.carId!==session.state().carId&&!s.connected));},200);
 setInterval(()=>{if(phase==='PICK'&&deadline!==null)$('o1-time').textContent='남은 시간 '+(Math.max(0,deadline-performance.now())/1000).toFixed(1)+'초';},100);
 if(new URLSearchParams(location.search).get('check')==='1'){

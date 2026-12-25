@@ -16,7 +16,7 @@ try{
     const [{mountO1Condition},{mountO1RaceHud},{buildTrack}]=await Promise.all([
       import('./js/online/o1-condition.js'),import('./js/online/o1-race-hud.js'),import('./js/sim/track.js')]);
     const track=buildTrack((await (await fetch('./data/tracks.json')).json()).tracks['harbor-ring']);
-    const overlay=mountO1RaceHud({root:document.querySelector('#view3d'),track,selfId:'car-2',rivalIds:['car-1'],humanId:'car-1'});
+    const overlay=mountO1RaceHud({root:document.querySelector('#view3d'),track,selfId:'car-2',rivalIds:['car-1'],humanId:'car-1',laps:()=>10});
     overlay.update({x:34,y:0,heading:0,id:'car-2',speed:55,lap:1,rank:2,launched:true},
       [{x:38,y:1,heading:0,id:'car-1'}],{phase:'RACING',go:true,tick:12000,view:'cockpit'});
     document.getElementById('o1-lobby').hidden=true;
