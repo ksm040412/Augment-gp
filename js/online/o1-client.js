@@ -174,7 +174,7 @@ async function prepare(m){
 function openPicker(){
   if(size!==8||!offer||!track)return;
   if(picker){picker.stage(offer,deadline);picker.tick(performance.now());paint();return;}
-  pickerLoad??=createO1Selection({root:$('o1-stage'),track,send:m=>session.pick(m),
+  pickerLoad??=createO1Selection({root:$('o1-stage'),track,first:offer,send:m=>session.pick(m),
     leave:{hint:'지금 나가면 기권으로 처리되고 내 차는 AI가 끝까지 몰아요. 선택 시간은 계속 흐릅니다.',exits:[['방 나가기',()=>session.forget()]]}})
     .then(p=>{picker=p;if(phase==='PICK')openPicker();},()=>{pickerLoad=null;});
 }

@@ -1,7 +1,11 @@
 // Only explicit AG07 choices belong in storage, never resolved URL/default
 // values. Previous versions did not persist these settings on any route.
+import { raceFormat } from '../sim/race-format.js';
+
 export const AG07_PREFS_KEY='augment-gp.ag07-controls.v1';
 const defaults=Object.freeze({camera:'cockpit',rearView:true,ag07Sound:true,ag07Volume:'normal'});
+// 단일 경기에서 마지막으로 고른 경기 길이. 고른 적이 없으면 비워 둔다(기본 10랩은 race-format.js)
+const saved=[...Object.keys(defaults),'raceLaps'];
 const raceCameras=['tcam','cockpit'];
 const inspectionCameras=['overview','straight','left','right','tour'];
 const volumes=['quiet','normal','loud'];
@@ -9,11 +13,12 @@ const volumes=['quiet','normal','loud'];
 function valid(key,value){
   if(key==='camera')return raceCameras.includes(value);
   if(key==='ag07Volume')return volumes.includes(value);
+  if(key==='raceLaps')return raceFormat(value)!==null;
   return (key==='rearView'||key==='ag07Sound')&&typeof value==='boolean';
 }
 function clean(data){
   const result={};
-  for(const key of Object.keys(defaults)){
+  for(const key of saved){
     if(data&&Object.hasOwn(data,key)&&valid(key,data[key]))result[key]=data[key];
   }
   return result;

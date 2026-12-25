@@ -1,6 +1,7 @@
 // The career page is a reader of validated receipts, never a source of race awards.
 import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=helmet4';
 import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=helmet4';
+import { RACE_FORMATS, FULL_FORMAT, savedFormat } from '../sim/race-format.js';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { findGarageHelmet } from '../sim/garage-helmets.js?v=helmet4';
 import { findGarageLivery } from '../sim/garage-liveries.js?v=helmet4';
@@ -79,11 +80,18 @@ function overview(){
   else if(s.overtakeRaces<s.races)nodes.push(text('공식 추월은 계측 기록이 있는 '+fmt(s.overtakeRaces)+'경기만 포함해요.'));
   return nodes;
 }
-function recordTile(name,record){
+function recordTile(name,record,prefix=''){
   if(!record)return pack('div','metric',el('small','',name),el('p','time','—'),text('아직 기록이 없어요.'));
   return pack('div','metric',el('small','',name),el('p','time',stamp(record.ms)),
-    text('시즌 '+fmt(record.seasonNumber)+' · '+record.round+'전 · '+(DIFFICULTY_NAMES[record.difficulty]??record.difficulty)),
+    text(prefix+'시즌 '+fmt(record.seasonNumber)+' · '+record.round+'전 · '+(DIFFICULTY_NAMES[record.difficulty]??record.difficulty)),
     text((record.combinationAt==='lap'?record.lapNumber+'랩 당시 장착 · ':record.combinationAt==='finish'?'당시 미계측 / 결승 장착 · ':'결승 장착 · ')+combos(record.augments)),text('기록 규칙 '+record.recordVersion));
+}
+// 최고 랩은 함께 비교하되 길이를 보여 주고, 완주 시간은 길이마다 따로 보여 준다(10랩은 기록이 없어도 표시)
+function recordTiles(r,when=''){
+  const finish=f=>f===FULL_FORMAT?r.bestFinish:r.bestFinishes?.[f.laps];
+  const finishes=RACE_FORMATS.filter(f=>f===FULL_FORMAT||finish(f));
+  return [recordTile((when||'개인 ')+'베스트 랩',r.bestLap,r.bestLap&&savedFormat(r.bestLap.laps).laps+'랩 경기 · '),
+    ...finishes.map(f=>recordTile(when+'최고 '+f.laps+'랩 완주',finish(f)))];
 }
 function circuits(){
   const list=el('div','record-list');
@@ -93,9 +101,9 @@ function circuits(){
       el('span','record-pill',r.bestRank?(r.bestLap?stamp(r.bestLap.ms)+' · ':'')+'최고 '+pos(r.bestRank):'기록 없음'));
     const body=pack('div','record-body',pack('div','ribbons',...[
       '참가 '+fmt(r.starts),'완주 '+fmt(r.finishes),'우승 '+fmt(r.wins),'포디움 '+fmt(r.podiums),'최고 '+pos(r.bestRank),
-    ].map(v=>el('span','',v))),pack('div','pairs',recordTile('개인 베스트 랩',r.bestLap),recordTile('최고 10랩 완주',r.bestFinish)));
+    ].map(v=>el('span','',v))),pack('div','pairs',...recordTiles(r)));
     for(const old of r.versions.filter(v=>v.recordVersion!==CAREER_RECORD_VERSION)){
-      body.append(pack('details','list-card',el('summary','','이전 규칙 기록 · '+old.recordVersion),pack('div','pairs',recordTile('당시 베스트 랩',old.bestLap),recordTile('당시 최고 10랩',old.bestFinish))));
+      body.append(pack('details','list-card',el('summary','','이전 규칙 기록 · '+old.recordVersion),pack('div','pairs',...recordTiles(old,'당시 '))));
     }
     list.append(pack('details','list-card',summary,body));
   });

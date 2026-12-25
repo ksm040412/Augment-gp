@@ -24,12 +24,12 @@ function run(edit) {
 }
 const places = (out, label) => Number((out.match(new RegExp(`${label} 본문 참조 ID \\d+개 · (\\d+)곳`)) || [])[1]);
 
-test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 169 · PRD 47곳)', { skip: !hasPython && 'python3 없음' }, () => {
+test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 169 · PRD 51곳)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run();
   assert.equal(r.code, 0, r.out);
   assert.equal(places(r.out, 'AUGMENTS.md'), 140);
   assert.equal(places(r.out, 'SYNERGIES.md'), 169);
-  assert.equal(places(r.out, 'PRD.md'), 47);
+  assert.equal(places(r.out, 'PRD.md'), 51);
 });
 
 // 과충전 조합에 쓰인 L05 외에도, 승인 3단계 충전값을 설명하는
@@ -61,13 +61,13 @@ test('조사가 붙은 없는 ID (L99은·R16을·C21과) 를 넣으면 실패�
 test('조사가 붙은 있는 ID 는 통과하고 참조 수에 더해진다', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: L03은 출발 전용이고 R10을 고른다.\n'));
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'PRD.md'), 49);
+  assert.equal(places(r.out, 'PRD.md'), 53);
 });
 
 test('ID 처럼 보이는 다른 글자는 ID 로 세지 않는다 (AC10, C100, C1, R2)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: AC10 C100 C1 R2 C99Turbo 는 카드가 아니다.\n'));
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'PRD.md'), 47);
+  assert.equal(places(r.out, 'PRD.md'), 51);
 });
 
 test('특수·궁극의 카드 ID와 이름을 대조한다 (이름이 틀리면 실패)', { skip: !hasPython && 'python3 없음' }, () => {
@@ -106,7 +106,7 @@ for (const [file, before, after] of [
 test('영문이 붙은 낱말 (C99Turbo, L03x, R10ABS) 은 ID 로 세지 않는다', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run((dir) => appendFileSync(join(dir, 'PRD.md'), '\n검사용 문장: C99Turbo L03x R10ABS 는 카드가 아니다.\n'));
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'PRD.md'), 47);
+  assert.equal(places(r.out, 'PRD.md'), 51);
 });
 
 test('영문 낱말과 조사가 붙은 ID 가 섞여도 조사 쪽은 그대로 잡는다 (C99Turbo 는 무시, C99는 실패)', { skip: !hasPython && 'python3 없음' }, () => {

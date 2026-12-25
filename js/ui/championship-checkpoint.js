@@ -2,6 +2,7 @@
 // unscored round. Only checkpoints produced and replay-validated by the game
 // can advance the fresh admitted race.
 import { upcomingChampionshipRace } from '../sim/championship.js';
+import { lapsField } from '../sim/race-format.js';
 import { findGarageHelmet } from '../sim/garage-helmets.js';
 import { validCareerAdmission } from './career-storage.js?v=helmet4';
 
@@ -23,7 +24,7 @@ function stores(){
 function bindingOf(snapshot){
   if(snapshot?.ok===false||!snapshot?.state||!(/^[a-zA-Z0-9_.:-]{1,160}$/).test(snapshot.branchId??''))return null;
   const r=upcomingChampionshipRace(snapshot.state);
-  return r?{branch:snapshot.branchId,id:snapshot.state.id,round:r.round,track:r.trackId,
+  return r?{branch:snapshot.branchId,id:snapshot.state.id,round:r.round,track:r.trackId,...lapsField(r.laps),
     difficulty:r.difficulty,seasonSeed:r.seasonSeed,launchSeed:r.launchSeed,raceSeed:r.raceSeed}:null;
 }
 const bindingKey=b=>CHECKPOINT_KEY_PREFIX+encodeURIComponent(b.branch)+'.'+b.round;

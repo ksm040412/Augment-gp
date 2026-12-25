@@ -1,3 +1,4 @@
+import { cardsForLaps } from './race-format.js';
 import { STAGE4_C06 } from './stage4-restart.js';
 // PRD v1.9 §6 / docs/AUGMENTS.md, Stage 3 trial only: 6 common, 5 rare, 6 legendary.
 // Values are the documented trial design, not retuned or selected automatically.
@@ -158,7 +159,10 @@ export function normalizeLegendaryOverrides(mode,overrides){
   const {l03,l04,l08}=overrides;
   return l03||l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{}),...(l03?{l03}:{})}):null;
 }
-export function trialCatalog(stage4,catalog30,mode,overrides){
+export function trialCatalog(stage4,catalog30,mode,overrides,laps){
+  return cardsForLaps(baseCatalog(stage4,catalog30,mode,overrides),laps);
+}
+function baseCatalog(stage4,catalog30,mode,overrides){
   if(catalog30!==true)return stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
   if(mode==='candidate'&&overrides){
     const arms=normalizeLegendaryOverrides(mode,overrides);
@@ -166,7 +170,7 @@ export function trialCatalog(stage4,catalog30,mode,overrides){
   }
   return isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS;
 }
-export const trialCard=(id,mode,overrides)=>{const deck=trialCatalog(false,true,mode,overrides);return typeof id==='string'&&Object.hasOwn(deck,id)?deck[id]:null;};
+export const trialCard=(id,mode,overrides,laps)=>{const deck=trialCatalog(false,true,mode,overrides,laps);return typeof id==='string'&&Object.hasOwn(deck,id)?deck[id]:null;};
 
 // L03 explicitly has no ordinary grant path: a future caller must commit both
 // returned outputs in the same selection transaction, or commit neither.

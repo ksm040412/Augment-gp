@@ -16,8 +16,8 @@ function trialRuleLabel(card,mode,overrides) {
   return null;
 }
 
-export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null) {
-  const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides);
+export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null,laps) {
+  const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides,laps);
   if (!Array.isArray(result?.entries)) return EMPTY;
   const rows = result.entries.map(({ carId, rank, augments }) => {
     const player = carId === playerId;

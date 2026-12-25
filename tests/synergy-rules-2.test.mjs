@@ -26,8 +26,8 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' ≠ '+b);
 const rec=ids=>ids.map((cardId,i)=>({cardId,lap:LAPS[i]}));
 const fam=(r,id=P)=>synergyRaceView(r,id).completed.find(x=>x.type==='family');
 // 카드를 모두 출발 전에 장착하고 재료 장부에는 1·3·5·7랩 순서로 적는다 (도구 synergy-measure.mjs 와 같은 방법)
-function fixture(cards,{id=P,on=true}={}){
-  const r=createRace(track,{contacts:false});enableCatalog30(r,'candidate',NOW);enableEvolution(r,true);
+function fixture(cards,{id=P,on=true,laps}={}){
+  const r=createRace(track,{contacts:false,...(laps?{laps}:{})});enableCatalog30(r,'candidate',NOW);enableEvolution(r,true);
   if(on){assert.ok(enableSynergies(r));r.synergyTrial.register(id,'fixture');}
   for(const c of r.cars)setDriver(r,c.id,createHumanDriver(c.id),{log:false});
   cards.forEach((card,i)=>take(r,card,i,id));
@@ -116,6 +116,28 @@ test('완벽한 머신·역전의 서막·최후의 질주는 정해진 조건�
   const f=fixture(['L06','R04','L04']);clear(f);f.tick+=700;for(const x of f.cars)x.session.tick=f.tick;place(f,P,300,50,1);
   near(stat(f,'engineAccel'),T['final-sprint'].early.engineAccel);
   function augRow(r,id){return prepareAugmentStep(r,r.tick+1,raceStandings,false).runtime.cars.get(P).find(x=>x.data.id===id).progress[0].special;}
+});
+test('7·4랩: 랩에 묶인 카드와 시너지가 마지막 랩 기준으로 옮겨지고 문구도 같은 랩을 말한다. 수치는 10랩과 같다',()=>{
+  for(const {laps,spurt,hold,texts} of [{laps:7,spurt:6,hold:5,texts:[/^6·7랩/,/^5랩까지.*6·7랩.*7랩은/,'6랩부터']},{laps:4,spurt:4,hold:3,texts:[/^4랩 /,/^3랩까지.*4랩.*4랩은/,'4랩부터']}]){
+    const at=(r,lap)=>{clear(r);place(r,P,300,50,lap-1);return r;},row=(r,id)=>prepareAugmentStep(r,r.tick+1,raceStandings,false).runtime.cars.get(P).find(x=>x.data.id===id).progress[0].special;
+    // R04 + R02 역전의 서막: 스퍼트 랩에서만
+    const c=fixture(['R02','R04'],{laps}),before=stat(at(c,spurt-1),'engineAccel');
+    near(before,0);near(stat(at(c,spurt),'engineAccel'),(laps===7?1000:1500)+T.comeback.stats.engineAccel);
+    if(laps===7)near(stat(at(c,7),'engineAccel'),1500+T.comeback.stats.engineAccel);
+    // L06 + R04 + L04 최후의 질주: 유지 랩까지 페널티가 없고, 보상 랩에 원래 보상, 마지막 랩에는 한계 돌파 대신 시너지
+    const f=fixture(['L06','R04'],{laps});near(stat(at(f,hold),'engineAccel'),-500);
+    near(stat(at(f,laps),'grip'),1500);assert.equal(row(f,'L06').penalty,-500);
+    if(laps===7){ // 3장이 필요하므로 4랩에서는 완성할 수 없다
+      const s=fixture(['L06','R04','L04'],{laps});s.tick+=700;for(const x of s.cars)x.session.tick=s.tick;
+      near(stat(at(s,2),'engineAccel'),T['final-sprint'].early.engineAccel);near(stat(at(s,6),'grip'),1500+T['final-sprint'].stats.grip);
+      assert.match(synergyRaceView(s,P).completed.find(x=>x.id==='final-sprint').effect,texts[1]);
+    }
+    const v=synergyRaceView(c,P).completed.find(x=>x.id==='comeback');assert.match(v.effect,texts[0]);assert.ok(v.brief.startsWith(texts[2]));
+    for(const [id,own] of [['R04',['R04']],['R22',['R22']],['L06',['L06']]]){
+      const r=fixture(own,{laps});const o=readAG06Owned({drive:{race:r,carId:P},authoritative:true}).find(x=>x.id===id);
+      for(const n of (o.description+' '+o.trigger).match(/\d+(?=·\d|랩)/g))assert.ok(Number(n)<=laps,id+' '+o.trigger);
+    }
+  }
 });
 test('시너지도 그리드 계약도 없는 경기는 규칙 1·규칙 2에서 비트 단위로 같다',()=>{
   const go=(enable,overrides)=>{

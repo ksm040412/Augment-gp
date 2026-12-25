@@ -4,6 +4,7 @@ import { speedOf, forwardSpeed } from './car.js';
 import { deltaS, isCatalog30Track } from './track.js';
 import { acquisitionLap } from './shared-stage.js';
 import { evolutionCorners, observeCornerPassage, precisionCorners } from './evolution-corners.js';
+import { formatOf, isSelectionLap, scaledRequirement } from './race-format.js';
 const specs={
  C06:['재점화',[3,3,2,2],'랩','장착 뒤 정상 랩 완료','랩당 첫 2회 실제 재가속 시 5초간 가속 +25%'],
  R03:['완벽한 궤적',[3,3,2,2],'랩','연속 무이탈·무접촉 랩','최고속도 +8% · 그립 +10%'],
@@ -19,42 +20,44 @@ const specs={
 const NIGHT_RANK=[3,3,2,1], NIGHT_GUARD=[5,4,3,2], NIGHT_CORNERS=[12,10,8,5];
 export function evolutionPreview(id,acquiredLap,context=null){
  const entry=Object.hasOwn(specs,id)?specs[id]:null;
- if(!entry||![1,3,5,7].includes(acquiredLap))return null;
+ if(!entry||!isSelectionLap(context?.laps,acquiredLap))return null;
+ const {laps,selectionLaps}=formatOf(context?.laps),k=selectionLaps.indexOf(acquiredLap);
+ const need=values=>scaledRequirement(values,k,laps),after=laps-acquiredLap,lastPick=k===selectionLaps.length-1;
  const [name,requirements,unit,description,reward]=entry;
  if(context?.extended&&isCatalog30Track(context.track)){
-   const k=(acquiredLap-1)/2,rank=context.rank,n=evolutionCorners(context.track).length,hasGates=n>0;
+   const rank=context.rank,n=evolutionCorners(context.track).length,hasGates=n>0;
    let data;
    if(id==='R02'&&Number.isInteger(rank)&&rank>=1&&rank<=8){
      if(rank>1){
-       const goal=Math.max(1,rank-NIGHT_RANK[k]);
+       const goal=Math.max(1,rank-need(NIGHT_RANK));
        data={required:rank-goal,unit:'계단',grantRank:rank,goalRank:goal,description:'장착 '+rank+'위 → '+goal+'위 이내로 정상 랩 완료'};
-     }else if(hasGates)data={required:NIGHT_GUARD[k],unit:'회',grantRank:1,description:'선두 장착 · 지정 코너 근접 수비'};
+     }else if(hasGates)data={required:need(NIGHT_GUARD),unit:'회',grantRank:1,description:'선두 장착 · 지정 코너 근접 수비'};
      if(data)data.reward='기존 순위별 최고속도 유지 · 가속 +15%';
    }
-   if(id==='R06'&&hasGates)data={required:NIGHT_GUARD[k],unit:'회',description:'지정 코너 12m 이내 근접 수비',reward:'기존 10m 조건에서 제동력 +20% · 그립 +15% · 가속 +10%'};
+   if(id==='R06'&&hasGates)data={required:need(NIGHT_GUARD),unit:'회',description:'지정 코너 12m 이내 근접 수비',reward:'기존 10m 조건에서 제동력 +20% · 그립 +15% · 가속 +10%'};
    if(id==='C05'&&hasGates){
-     const required=acquiredLap===7?Math.min(4,n*3):[8,7,5,4][k];
-     if(required<=n*(11-acquiredLap))data={required,unit:'회',description:'지정 코너에서 실제 타이어로 연석 사용 후 무이탈 탈출',
+     const required=lastPick?Math.min(need([8,7,5,4]),n*after):need([8,7,5,4]);
+     if(required<=n*(after+1))data={required,unit:'회',description:'지정 코너에서 실제 타이어로 연석 사용 후 무이탈 탈출',
        reward:'이탈 추가 감속 −75% · 연석 통과 후 2초 가속 +10%'};
    }
    if(id==='C04'&&precisionCorners(context.track).length){
-     const zones=precisionCorners(context.track).length,required=acquiredLap===7?Math.min(4,zones*3):[10,8,6,4][k];
+     const zones=precisionCorners(context.track).length,required=lastPick?Math.min(need([10,8,6,4]),zones*after):need([10,8,6,4]);
      data={required,unit:'회',description:'지정 구간에서 실제 100km/h 감속 후 무이탈 탈출',
        reward:'제동력 +20% · 정밀 제동 코너 탈출 후 2초 가속 +10%'};
    }
    if(id==='C03'&&hasGates){
      // AUGMENTS.md's explicit late-acquisition proposal counts opportunities
-     // through lap 9. Never advertise an impossible target on a one-gate course.
-     const required=acquiredLap===7?Math.min(NIGHT_CORNERS[k],n*3):NIGHT_CORNERS[k];
-     if(required<=n*(11-acquiredLap))data={required,unit:'회',description:'지정 코너 정방향 무이탈 통과',reward:'그립 +12% · 최고속도 감소 제거'};
+     // through the lap before the last. Never advertise an impossible target on a one-gate course.
+     const required=lastPick?Math.min(need(NIGHT_CORNERS),n*after):need(NIGHT_CORNERS);
+     if(required<=n*(after+1))data={required,unit:'회',description:'지정 코너 정방향 무이탈 통과',reward:'그립 +12% · 최고속도 감소 제거'};
      else return {id,name,acquiredLap,available:false,required:null,unit:'회',description,reward:'남은 지정 코너가 진화 요구량보다 적음'};
    }
    if(data)return {id,name,acquiredLap,available:true,...data};
  }
- return {id,name,acquiredLap,available:!!requirements,required:requirements?.[(acquiredLap-1)/2]??null,unit,description,reward};
+ return {id,name,acquiredLap,available:!!requirements,required:requirements?need(requirements):null,unit,description,reward};
 }
 export function createEvolution(id,car,race,context=null){
- const p=evolutionPreview(id,acquisitionLap(race,car.session),context);
+ const p=evolutionPreview(id,acquisitionLap(race,car.session),{...context,laps:race.laps});
  if(!p)return null;
  const s=car.session;
  return {...p,raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,

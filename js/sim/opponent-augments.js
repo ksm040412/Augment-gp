@@ -8,6 +8,7 @@ export const legendaryRetestSelectorReady=selectorApi.legendaryRetestOfferVersio
 import { trialCatalog } from './augment-catalog.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer } from './augment-selection.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
+import { formatOf, lapsField } from './race-format.js';
 import { TEAMS } from './teams.js';
 import { goTickOf } from './race.js';
 import {emergencySelectionView,transactEmergency,shouldEmergency} from './repair-trade.js';
@@ -24,7 +25,6 @@ export const TRIAL_AI_TEAM_TAGS = Object.freeze({
   'team-a': '엔진', 'team-b': '추월', 'team-c': '제동', 'team-d': '가속',
   'team-e': '코너', 'team-f': '도박', 'team-g': '방어',
 });
-const SLOT_LAPS = [1, 3, 5, 7];
 
 function matchScore(catalog,id, preferred, heldTags) {
   const tags = catalog[id].tags;
@@ -112,14 +112,14 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
   const person=c=>humans?humans.includes(c.id):c.isPlayer;
   const ids = race.cars.map(c=>c.id);
   const catalog30=isCatalog30Race(race), stage4=isStage4Race(race);
-  const state = createTrialSelection({seed,raceId,carIds:ids,legendaryTrial:race.legendaryTrial,legendaryOverrides:race.legendaryOverrides,...(catalog30?{catalog30:true}:{stage4})});
+  const state = createTrialSelection({seed,raceId,...lapsField(race.laps),carIds:ids,legendaryTrial:race.legendaryTrial,legendaryOverrides:race.legendaryOverrides,...(catalog30?{catalog30:true}:{stage4})});
   const vehicles = [...race.cars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).filter(c=>!person(c)).map(c=>{
     const team=TEAMS.find(t=>t.carId===c.id);
     return {carId:c.id,preferred:team ? preferences[team.id]??null : null,
       choose:createRng(streamSeed(seed,'ai-augment-policy-v1:'+c.id)), history:[], failed:false,
       beforeLap:0,beforeTimes:0,beforeRecoveries:0};
   });
-  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false,shared:!!humans};
+  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides,race.laps),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false,shared:!!humans};
   sessions.set(race,runtime);
   for(const v of vehicles)race.synergyTrial?.register(v.carId,state.raceId);
   for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);
@@ -144,11 +144,12 @@ export function settleOpponentAugments(race, runtime, standings) {
   if(!runtime)return;
   if(race.finishOrder.length===race.cars.length){endOpponentAugments(race);return;}
   if(runtime.shared)return;
+  const slots=formatOf(race.laps).selectionLaps;
   let ranks;
   for(const v of runtime.vehicles){
-    if(v.failed||v.history.length===SLOT_LAPS.length)continue;
+    if(v.failed||v.history.length===slots.length)continue;
     const entry=race.byId[v.carId],s=entry.session,lap=s.lap+1;
-    if(entry.finished||!s.started||lap!==SLOT_LAPS[v.history.length]||
+    if(entry.finished||!s.started||lap!==slots[v.history.length]||
        s.lap!==v.beforeLap+1||s.lapTimes.length!==v.beforeTimes+1||
        s.lapTimes.length!==s.lap||s.recoveries!==v.beforeRecoveries)continue;
     ranks??=Object.fromEntries(standings(race).map(x=>[x.id,x.position]));
@@ -162,7 +163,7 @@ export function settleSharedOpponentStage(race,standings){
   if(!runtime?.shared||runtime.ended||lap===null)return;
   const ranks=Object.fromEntries(standings(race).map(x=>[x.id,x.position]));
   for(const v of runtime.vehicles)
-    if(!v.failed&&!race.byId[v.carId].finished&&SLOT_LAPS[v.history.length]===lap)acquire(runtime,race,v,lap,ranks[v.carId]);
+    if(!v.failed&&!race.byId[v.carId].finished&&formatOf(race.laps).selectionLaps[v.history.length]===lap)acquire(runtime,race,v,lap,ranks[v.carId]);
 }
 
 export function endOpponentAugments(race){

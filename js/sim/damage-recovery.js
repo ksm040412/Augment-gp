@@ -1,10 +1,12 @@
 // Optional AG07 recovery trial. Authoritative race state only; no wall clock, UI or RNG.
 import { damageEnabled, damageOf, repairableDamage, predictDamageReduction, reduceDamage,
   serializeDamage, restoreDamage, archivedDamage, damageRuleIdentity, DAMAGE_PARTS } from './damage.js';
+import { formatOf, isSelectionLap } from './race-format.js';
 import { repairBudgetOf, repairTradeReceiptsOf } from './repair-budget.js';
 
 const states = new WeakMap();
-const EMERGENCY_LAPS = [3, 5, 7];
+// 긴급 수리는 경기 중 증강 선택 랩에서만 쓴다 (출발 전 제외). 랩과 처음 리롤 수는 경기 길이가 정한다
+const emergencyLap = (race, lap) => lap > 1 && isSelectionLap(race.laps, lap);
 const MODES = ['auto', 'emergency', 'both'];
 const initial = () => ({ meters: 0, frontier: null, emergencyLaps: [], history: Object.freeze([]), lastReset: null });
 const rowOf = (s, id) => s?.byId.get(id);
@@ -88,7 +90,7 @@ export function previewEmergency(race, id, lap) {
   const target = predictDamageReduction(race, id, s.policy.emergencyAmount);
   if (!target || target.before === target.after) return null;
   const remainingUses = 2 - row.emergencyLaps.length;
-  const reason = !EMERGENCY_LAPS.includes(lap) ? 'lap' :
+  const reason = !emergencyLap(race, lap) ? 'lap' :
     row.emergencyLaps.includes(lap) ? 'used-this-step' : !remainingUses ? 'limit' : undefined;
   return { ...target, remainingUses, progress: row.meters / s.threshold, reason };
 }
@@ -141,11 +143,11 @@ const jsonData = (value, depth = 0) => {
   }
   return true;
 };
-function validBudget(stored, live, laps) {
+function validBudget(stored, live, laps, total) {
   if (!stored || !live) return stored === null && live === null && !laps.length;
   return record(stored) && ['remainingRerolls', 'cardReplacements', 'contractSpend'].every(
     k => count(stored[k]) && stored[k] === live[k]) &&
-    live.remainingRerolls + live.cardReplacements + live.contractSpend + laps.length === 4 &&
+    live.remainingRerolls + live.cardReplacements + live.contractSpend + laps.length === total &&
     Array.isArray(stored.emergencyLaps) && Array.isArray(live.emergencyLaps) &&
     stored.emergencyLaps.length === laps.length && live.emergencyLaps.length === laps.length &&
     laps.every((n, i) => n === stored.emergencyLaps[i] && n === live.emergencyLaps[i]);
@@ -169,7 +171,7 @@ export function restoreRepair(race, data) {
         (src.meters > 0 && (s.mode === 'emergency' || !DAMAGE_PARTS.some(p => parts[p] > 0)))) return false;
     const row = initial(), history = [], offers = new Set();
     const proof = repairTradeReceiptsOf(race, id) ?? [];
-    let prevTick = -1, balanceAfter = 4;
+    let prevTick = -1, balanceAfter = formatOf(race.laps).rerolls;
     for (const e of src.history) {
       if (!record(e) || !Number.isSafeInteger(e.tick) || e.tick < 0 || e.tick < prevTick || e.tick > data.tick) return false;
       prevTick = e.tick;
@@ -185,7 +187,7 @@ export function restoreRepair(race, data) {
       if (e.type === 'auto') {
         if (s.mode === 'emergency' || Math.abs(e.after - Math.min(e.before, Math.round(Math.max(0,e.before - s.policy.autoAmount)*10)/10)) > EPS) return false;
       } else if (e.type === 'emergency') {
-        if (s.mode === 'auto' || !EMERGENCY_LAPS.includes(e.lap) || row.emergencyLaps.length >= 2 ||
+        if (s.mode === 'auto' || !emergencyLap(race, e.lap) || row.emergencyLaps.length >= 2 ||
           e.lap <= (row.emergencyLaps.at(-1) ?? 0) || !validOffer(e.offerId) || offers.has(e.offerId) ||
           !count(e.remainingRerollsBefore) || e.remainingRerollsBefore > balanceAfter ||
           e.remainingRerollsAfter !== e.remainingRerollsBefore - 1 || e.remainingRerollsAfter < 0 ||
@@ -202,7 +204,7 @@ export function restoreRepair(race, data) {
     }
     if (proof.length !== row.emergencyLaps.length ||
       (src.budget && src.budget.remainingRerolls > balanceAfter) ||
-      !validBudget(src.budget, repairBudgetOf(race, id), row.emergencyLaps)) return false;
+      !validBudget(src.budget, repairBudgetOf(race, id), row.emergencyLaps, formatOf(race.laps).rerolls)) return false;
     row.meters = src.meters;
     row.frontier = src.frontier;
     row.history = Object.freeze(history);

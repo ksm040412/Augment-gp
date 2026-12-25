@@ -32,6 +32,7 @@ import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { installBlueFlags } from '../sim/blue-flags.js';
 import { createRaceProximityHUD } from './race-proximity.js';
+import { DEFAULT_LAPS, lapsFromParam, formatOf } from '../sim/race-format.js';
 import { parseRaceSetup, raceGridSettings, raceCardSeed, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
@@ -136,6 +137,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   if(AG07&&TRACK_ID!=='harbor-ring')chooserParams.set('track',TRACK_ID);
   if(CIRCUIT&&['easy','hard'].includes(PARAMS.get('diff')))chooserParams.set('diff',PARAMS.get('diff'));
   if(FREE)chooserParams.set('ai','off');
+  const chosenLaps=PARAMS.has('laps')?lapsFromParam(PARAMS.get('laps')):null;
+  if(CIRCUIT&&chosenLaps&&chosenLaps!==DEFAULT_LAPS)chooserParams.set('laps',String(chosenLaps));
   const chooserQuery=chooserParams.toString();
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
   const leaveHref=ACADEMY?'./academy.html':SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
@@ -1132,6 +1135,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+      // 경기 길이: 시즌은 저장된 시즌이, 단일 경기는 주소가 정한다. 기존 비교(20종)와 잘못된 주소는 10랩
+      laps: championship?championship.round.laps:stage4Active?DEFAULT_LAPS:chosenLaps??DEFAULT_LAPS,
       jumpStart:startReactionOn,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
@@ -1284,7 +1289,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
           if(legacyRules)showLegacyRules();
-          if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
+          if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(drive.race.laps,drive.session.lap+1);
         }else void saveCheckpoint(checkpoint.snapshot());
         seasonFinish=async result=>{
           const outcome=await settle(result);
@@ -1327,7 +1332,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
-        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial,legendaryOverrides);
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial,legendaryOverrides,drive.race.laps);
       } catch { /* Optional HUD feedback must not stop the actual race. */ }
     }
     if(drive.selection){
@@ -1456,7 +1461,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
       },
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
       onMain:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(homeHref);},
-      ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+      ...(AG07?{menuOptions:{cardSlots:RACE?formatOf(drive.race.laps).cards:undefined,backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
     if(academyModule?.manualOnly(ACADEMY)){

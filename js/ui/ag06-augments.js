@@ -5,6 +5,7 @@ import * as catalog from '../sim/augment-catalog.js';
 import { augmentationView } from '../sim/augment.js';
 import { augmentFeedbackView } from '../sim/augment-feedback.js';
 import { TRIAL_SELECTION_LAPS } from '../sim/augment-selection.js';
+import { lapWindows } from '../sim/race-format.js';
 import { evolutionLabel, evolutionDetails, progressText } from './ag07-evolution-view.js';
 import { DT } from '../sim/params.js';
 import { ag07AugmentStatus, NO_AUGMENT_STATUS } from './ag07-augment-status.js';
@@ -15,7 +16,7 @@ export const AG06_RARITIES=Object.freeze({
   rare:Object.freeze({label:'희귀',cuts:2}),
   legendary:Object.freeze({label:'전설',cuts:3}),
 });
-const cardFor=(id,mode,overrides)=>typeof id==='string'&&(catalog.trialCard?.(id,mode,overrides)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
+const cardFor=(id,mode,overrides,laps)=>typeof id==='string'&&(catalog.trialCard?.(id,mode,overrides,laps)??(Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?catalog.TRIAL_AUGMENTS[id]:null));
 const toIcon=id=>{
   const group=(id==='L12'||id==='L13')?'ag07/legendary-trial-icons':Object.hasOwn(catalog.TRIAL_AUGMENTS,id)?'ag06/icons':
     Object.hasOwn(catalog.STAGE4_AUGMENTS,id)?'ag07/stage4-icons':'ag07/catalog30-icons';
@@ -71,14 +72,12 @@ const triggers=Object.freeze({
   R01:'정상 추월이 공식 확정되면',
   R02:'현재 순위에 따라 · 선두에서는 보너스 없음',
   R03:'장착 후 이탈 없이 한 랩을 완료하면',
-  R04:'8·9·10랩에 각각 발동',
   R05:'장착한 랩부터 매 랩 첫 15초',
   R06:'같은 랩 바로 뒤 차량이 10m 이내면',
   R07:'같은 랩의 바로 앞차를 15m 이내에서 2초간 추격한 뒤 정상 추월을 확정하면',
   R08:'정상 추월을 당하면 · 같은 상대는 랩당 한 번',
   R19:'2·3위 또는 결승 랩을 제외한 선두 랩 완료 후',
   R21:'장착 후 각자 유효 랩을 마칠 때마다',
-  R22:'9랩 종료 시 앞차의 같은 결승선 통과 기록과 1초 이내면',
   L12:'출발 후 현재 공식 순위에 따라 · 선두에서는 보너스 없음',
   L13:'180km/h 이상에서 누적 · 실제 제동 또는 150km/h 미만에서 초기화',
   L01:'장착 후 상시',
@@ -86,10 +85,15 @@ const triggers=Object.freeze({
   L03:'첫 출발 전 최초 8번 칸에서 장착할 때 한 번',
   L04:'장착한 랩부터 매 랩 첫 10초',
   L05:'지정 제동 구간에서 충전한 뒤 지정 코너 출구를 통과하면',
-  L06:'장착 랩에 따른 가속 불이익 후 9·10랩에 보상',
   L07:'기본 보너스 · 벽 접촉 또는 이탈 시 그 랩의 가속 효과만 교체',
   L08:'장착 후 상시',
   L09:'장착 후 실제 주행 틱 기준 · 30초 강화와 15초 불이익 반복',
+});
+// 랩 번호가 들어가는 조건은 경기 길이에서 읽는다
+const lapTriggers=Object.freeze({
+  R04:w=>w.spurt.join('·')+(w.spurt.length>1?'랩에 각각 발동':'랩에 발동'),
+  R22:w=>(w.last-1)+'랩 종료 시 앞차의 같은 결승선 통과 기록과 1초 이내면',
+  L06:w=>'장착 랩에 따른 가속 불이익 후 '+w.reward.join('·')+'랩에 보상',
 });
 const timedIDs=new Set(['C02','C05','R01','L05']);
 const NO_STATE=NO_AUGMENT_STATUS;
@@ -126,10 +130,10 @@ function status(card,row,tick,finished,sessionLap) {
   }
   return NO_STATE;
 }
-function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed,mode,overrides) {
-  const card=cardFor(id,mode,overrides), rarity=AG06_RARITIES[card?.tier];
+function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committed,mode,overrides,laps) {
+  const card=cardFor(id,mode,overrides,laps), rarity=AG06_RARITIES[card?.tier];
   if(!card||!rarity)return null;
-  let trigger=triggers[id]??null;
+  let trigger=triggers[id]??lapTriggers[id]?.(lapWindows(laps))??null;
   if(mode){
     const effect=card.effects[0];
     if(id==='L04')trigger='장착한 랩부터 매 랩 첫 '+(effect.durationTicks*DT)+'초';
@@ -168,7 +172,7 @@ export function readAG06Owned({drive,includeFinished=false,authoritative=false}=
   for(const row of rows){
     const id=row.id;
     if(picked.has(id)||cards.length>=4)continue;
-    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined,race.legendaryTrial,race.legendaryOverrides);
+    const info=cardData(id,row,history?.byId.get(id),race.tick,owner.finished,owner.session?.lap,authoritative,feedback?feedback.states.find(c=>c.id===id)??null:undefined,race.legendaryTrial,race.legendaryOverrides,race.laps);
     if(info){cards.push(info);picked.add(id);}
   }
   const sig=signature(cards);

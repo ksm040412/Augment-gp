@@ -54,8 +54,8 @@ export function mountO1Augments({root,ownedNode,rivalNode,store,rivalId}){
 }
 
 // 싱글의 선택 창. 고르기·리롤·정비는 send 로 서버에 보내고, 새 stage 가 오면 refresh 로 다시 그린다.
-export async function createO1Selection({root,track,send,leave}){
-  let stage=null,busy=false,rival='',deadline=null;
+export async function createO1Selection({root,track,first,send,leave}){
+  let stage=first,busy=false,rival='',deadline=null;
   const ask=m=>{if(busy||!stage)return false;busy=send({seq:stage.seq,revision:stage.revision,...m});return busy;};
   const no={ok:false,message:'서버의 답을 기다리고 있어요.'};
   const selection={

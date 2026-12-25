@@ -1,5 +1,6 @@
 // A single synchronous boundary shared by the player and each of the 7 AI.
 import {reserveServiceReroll} from './augment-selection.js';
+import {lastSelectionLap} from './race-format.js';
 import {previewEmergency,commitEmergency} from './damage-recovery.js';
 
 export function emergencySelectionView(race,state,carId){
@@ -41,7 +42,7 @@ export function shouldEmergency(v,{lap,totalLaps,bestScore}){
   // Sensible per-lap thresholds, stricter if a useful new card is unlikely
   // without spending the final reroll. A genuine severe, useful repair wins.
   const threshold=3.8+(v.remainingRerolls===1&&bestScore===0?1.2:0)+(soon?1:0)
-    -(lap===7?.7:0);
+    -(lap===lastSelectionLap(totalLaps)?.7:0);
   const value=actualGain*(.72+.06*Math.min(remaining,8))+Math.max(0,v.before-50)*.035;
   return value>=threshold;
 }
