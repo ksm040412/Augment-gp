@@ -62,14 +62,14 @@ test('phase switch and disconnect discard stale prediction, block movement/RNG u
   assert.equal(m.frame(1100).self.speed,0);
   m.reset();assert.equal(m.frame(90000).self,null);assert.equal(m.metrics().errorSamples,0);
 });
-test('remote interpolation crosses ±pi on short arc, extrapolates at most 75ms then holds, counts episode once',()=>{
+test('remote interpolation crosses ±pi on short arc, extrapolates at most 250ms then holds, counts episode once',()=>{
   const m=motion();m.pong(0,0,0);
   // 내 차에서 멀리 둔다. 가까운 차는 내 차의 시각으로 당겨 그리는 규칙이 따로 있다.
   const remote=(x,h=0)=>row('g',{x,y:900,heading:h,vx:10,vy:0,speed:10});
   m.snapshot(snap(0,row(),remote(0,3.13)),0);
   m.snapshot(snap(3,row(),remote(.5,-3.13)),50);
   const a=m.frame(85).others[0];assert.ok(Math.abs(Math.abs(a.heading)-Math.PI)<.015);assert.ok(Math.abs(a.x-.25)<1e-9);
-  assert.equal(m.frame(350).others[0].x,1.25);assert.equal(m.frame(400).others[0].x,1.25);
+  assert.ok(m.frame(350).others[0].x<3);assert.equal(m.frame(600).others[0].x,3);assert.equal(m.frame(700).others[0].x,3);
   assert.equal(m.metrics().interpolationStops,1);
 });
 test('opponent recovery does not lerp across track; authoritative local recovery discards smoothing',()=>{
@@ -82,7 +82,7 @@ test('opponent recovery does not lerp across track; authoritative local recovery
 });
 test('clock origins may differ, projected tick never advances unbounded through an ordered stall',()=>{
   const m=motion();m.pong(100000,100140,70);m.snapshot(snap(0),100070);
-  assert.equal(m.frame(100100).tick,6);assert.equal(m.frame(120000).tick,24);
+  assert.equal(m.frame(100100).tick,6);assert.equal(m.frame(120000).tick,40);
   assert.equal(m.metrics().meanRttMs,140);
   assert.equal(m.snapshot({...snap(3),cars:[{id:'h',x:0}]},100200),false);
 });

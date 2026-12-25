@@ -16,6 +16,7 @@ import {diagnosticPanel} from './o1-diagnostic-panel.js';
 import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
 import {createO1View} from './o1-view.js';
+import {createAutoQuality} from './o1-auto-quality.js';
 import {mountO1Condition,serviceOf} from './o1-condition.js';
 import {buildTrack} from '../sim/track.js';
 import {trialCard} from '../sim/augment-catalog.js';
@@ -88,9 +89,11 @@ function leaveRoom(){
 }
 // 주소에는 방 코드만, 화면 이동 기록에는 내 차 번호만 남긴다(재접속 토큰은 남기지 않는다). 새로 고친 화면이 자기 자리로 돌아올 때 쓴다.
 const setHash=(code,car=null)=>history.replaceState(code&&car?{room:code,car}:null,'',location.pathname+location.search+(code?'#room='+code:''));
-const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
+const cadence=createCadence();let endpointLabel=null,finishedMotion=null,lastScreen=null;
+// 느린 기기에 맞춘 화질은 서킷을 바꾸거나 다시 경기해도 이어진다. quality=fixed는 같은 화질로 비교하는 검사 전용이다.
+const autoQuality=createAutoQuality({enabled:!(params.get('check')==='1'&&params.get('quality')==='fixed')});
 const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
-  render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
+  screen:lastScreen=view?.screen()??lastScreen,render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
 const quality=diagnosticPanel(report);quality.add(disconnectBtn); // 주행 중 잘못 누르지 않게 진단 창 안에만 둔다
 // 화면 반응과 전송을 같은 순간에 맞춘다. 묶여서 늦게 보낸 입력은 예측에도 그때 넣는다.
 const pace=createInputPace({send:v=>{
@@ -235,7 +238,7 @@ async function prepare(trackId){
     if(ticket!==epoch||!session.state().connected)return;
     motion=createO1Motion({track,selfId});
     if(authority)motion.snapshot(authority,authorityAt);
-    const instance=await createO1View({selfId,size,trackId,track,trackDef,laps:()=>settings.laps,onInput,augments,me:people[selfId],rival:other(),isCurrent:()=>ticket===epoch,
+    const instance=await createO1View({selfId,size,trackId,track,trackDef,laps:()=>settings.laps,onInput,augments,me:people[selfId],rival:other(),quality:autoQuality,isCurrent:()=>ticket===epoch,
       onRenderSubmitted:t=>{if(!drawn&&ticket===epoch){drawn=true;queueMicrotask(announce);}if(phase==='RACING'&&authority?.go)cadence.draw(t);},
       readFrame:t=>{lastFrameAt=t;frame=motion?.frame(t)??null;return frame;},
       onFault:()=>{

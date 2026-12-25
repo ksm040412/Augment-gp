@@ -30,6 +30,7 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
   let phase = 'LOBBY', time = createdAt, baselineSteps = null, baselineShots = null;
   let raceMs = 0, physicsTicks = 0, snapshots = 0;
   let inBytes = 0, outBytes = 0, inMessages = 0, outMessages = 0, disconnectCount = 0;
+  let droppedMs = 0;
   const disconnectedAt = [];
   let lastCloseReason=null;
 
@@ -77,6 +78,9 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
       if (direction === 'out') { outMessages++; outBytes += bytes; }
     },
 
+    // 서버가 밀려서 계산하지 않고 버린 경기 시간. 이만큼 두 사람의 경기가 느리게 흘렀다.
+    drop(ms) { if (Number.isFinite(ms) && ms > 0) droppedMs += ms; },
+
     // Only confirmed room-seat disconnections should call this; no token/IP/URL.
     disconnect(at = now(), reason) {
       if (!Number.isFinite(at)) return;
@@ -102,6 +106,7 @@ export function createRaceTelemetry({ runId, now = () => performance.now(), wind
         type: 'telemetry', runId, phase, observedAtMs: time, targets: TARGETS,
         recent: { sinceMs: Math.max(createdAt, first * width), windowMs, ...rates(recentMs, recentSteps, recentShots) },
         total: { sinceMs: createdAt, ...rates(raceMs, physicsTicks, snapshots) },
+        droppedMs: Math.round(droppedMs),
         traffic: { inBytes, outBytes, inMessages, outMessages },
         disconnects: { count: disconnectCount, lastAtMs: disconnectedAt.at(-1) ?? null, recentAtMs: [...disconnectedAt],
           ...(includeCloseReason?{lastCloseReason}:{}) },

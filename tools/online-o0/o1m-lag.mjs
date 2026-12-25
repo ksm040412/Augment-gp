@@ -33,11 +33,13 @@ export function driver(room,seat,seed,careless){
     next=tick+3+Math.floor(nextFloat(rng)*2);last=v;return v;
   };
 }
-export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null}){
+export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null,stall=null}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
   let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,settings:cars===8?{trackId:'harbor-ring',laps:10}:null,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
   const oneWay=()=>base/2+(spread?-Math.log(1-nextFloat(rng)*.999)*spread/2:0);
+  // stall {first,every,ms}: 이 동안 닿을 자료는 모두 끝날 때 한꺼번에 닿는다(순서 보장 연결이 잠깐 막힌 모습)
+  const reach=(last,t=wall+oneWay())=>{const k=stall&&t>=stall.first?(t-stall.first)%stall.every:Infinity;return Math.max(last,stall&&k<stall.ms?t-k+stall.ms:t);};
   const links=[0,1].map(i=>{
     const l={i,up:[],down:[],ut:0,dt:0,seq:0,corrections:[],hops:new Map(),overlap:0,overlapFrames:0,prev:null,bytes:0};
     l.seat=room.add(m=>{
@@ -45,7 +47,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
       if(m.type==='pick')return;
       if(m.type!=='snapshot')return;
       l.enc??=createSnapshotEncoder(l.seat.carId);l.dec??=createSnapshotDecoder();
-      const b=l.enc(m);l.bytes+=b.length;l.dt=Math.max(l.dt,wall+oneWay());l.down.push({at:l.dt,m:l.dec(b)});
+      const b=l.enc(m);l.bytes+=b.length;l.dt=reach(l.dt);l.down.push({at:l.dt,m:l.dec(b)});
     });
     l.motion=motionOf({track,selfId:l.seat.carId,now:()=>wall});l.drive=driver(room,l.seat,seed*7+i,careless);return l;
   });
@@ -69,8 +71,8 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
         }
       }
     }
-    if(n%90===0)for(const l of links){const sent=wall;l.ut=Math.max(l.ut,wall+oneWay());
-      l.up.push({at:l.ut,run(){const at=wall;l.dt=Math.max(l.dt,wall+oneWay());const back=l.dt;l.down.push({at:back,m:null,pong:true});l.down.pop();l.pongs??=[];l.pongs.push({at:back,sent,server:at});}});}
+    if(n%90===0)for(const l of links){const sent=wall;l.ut=reach(l.ut);
+      l.up.push({at:l.ut,run(){const at=wall;l.dt=reach(l.dt);const back=l.dt;l.down.push({at:back,m:null,pong:true});l.down.pop();l.pongs??=[];l.pongs.push({at:back,sent,server:at});}});}
     for(const l of links)while(l.pongs?.length&&l.pongs[0].at<=wall){const p=l.pongs.shift();rtts.push(wall-p.sent);l.motion.pong(p.sent,wall,p.server);}
     // 앞차를 stage.closing만큼 느리게 두고 뒤에서 부딪히게 한다. 자리만 옮기고 충돌 계산은 그대로다.
     if(stage&&room.race.tick===room.goTick+90)links.forEach((l,i)=>{
@@ -85,8 +87,10 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
       // rest: 첫 사람이 출발 신호 뒤 이 구간(초)에는 손을 떼고 아무것도 하지 않는다.
       const since=(room.race.tick-room.goTick)/60,resting=rest&&l===links[0]&&since>=rest.from&&since<rest.to;
       if(resting&&!l.rested){l.rested=true;l.wasPressing=true;}
-      const v=room.phase!=='RACING'?null:resting?(l.wasPressing?(l.wasPressing=false,{steer:0,throttle:0,brake:0}):null):!stage?l.drive():room.snapshot().go&&room.race.tick===room.goTick+20?{steer:0,throttle:1,brake:0}:null;
-      if(v){const m={type:'input',seq:++l.seq,stageSeq:room.seq,...v};if(l.motion.input(m,wall)){l.ut=Math.max(l.ut,wall+oneWay());l.up.push({at:l.ut,run:()=>room.handle(l.seat,m)});}}
+      const v=room.phase!=='RACING'?null:resting?(l.wasPressing?(l.wasPressing=false,{steer:0,throttle:0,brake:0}):null):!stage?l.drive():room.snapshot().go&&room.race.tick===room.goTick+20?{steer:0,throttle:1,brake:0}:
+        // brake: 앞차가 갑자기 끝까지 밟아 선다
+        stage.brake&&l.i===1&&room.race.tick===room.goTick+120?{steer:0,throttle:0,brake:1}:null;
+      if(v){const m={type:'input',seq:++l.seq,stageSeq:room.seq,...v};if(l.motion.input(m,wall)){l.ut=reach(l.ut);l.up.push({at:l.ut,run:()=>room.handle(l.seat,m)});}}
       const f=l.motion.frame(wall);if(n<l.settle||!f.self||f.phase!=='RACING'){l.prev=null;continue;}
       const now=new Map([f.self,...f.others].map(c=>[c.id,c]));
       if(l.prev)for(const [id,c] of now){
