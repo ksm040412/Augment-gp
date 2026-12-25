@@ -1,12 +1,13 @@
 // 8대 방: 완주한 사람은 기권이 아니다, 조작이 없으면 AI가 대신 몬다, 상태가 섞여도 결과는 한 번만 확정된다.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {IDLE,RACE_GRACE_MS} from './room.mjs';
+import {BLOCKED,IDLE,RACE_GRACE_MS} from './room.mjs';
 import {createRoomHost} from './room-host.mjs';
 import {setDriver} from '../../js/sim/race.js';
 import {speedOf} from '../../js/sim/car.js';
 import {createRng,nextFloat} from '../../js/sim/rng.js';
 import {T,of,rig} from './o1m-rig.mjs';
+import {driver} from './o1m-lag.mjs';
 import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 const start=(seed=73)=>{const g=rig(seed),a=g.join(),b=g.join();g.ready();return {g,a,b,car:p=>g.room.race.byId[p.seat.carId]};};
 const ticks=(g,n)=>{const end=g.room.race.tick+n;g.run(()=>g.room.race.tick>=end);};
@@ -56,11 +57,23 @@ test('안내가 뜬 뒤 조작하면 처음부터 다시 센다. 달리다 멈�
   g.run(()=>b.seat.auto);assert.equal(car(b).driver.type,'ai');g.run();assert.equal(once(g,b).entries.length,8);
 });
 test('일부러 느리게 달리는 사람은 건드리지 않는다',()=>{
-  // 가속을 아주 약하게 계속 누름, 50초마다 살짝 누름, 브레이크만 밟고 서 있음
-  for(const [name,act] of [['약하게 계속',(g,p,n)=>n===0&&g.press(p,{throttle:.02})],['50초마다 살짝',(g,p,n)=>n%3000===0?g.press(p,{throttle:1}):n%3000===12&&g.press(p)],['브레이크 유지',(g,p,n)=>n===0?g.press(p,{throttle:1}):n===30&&g.press(p,{brake:1})]]){
+  // 시속 5km 로 코스를 따라감(가속은 계속 누름), 50초마다 살짝 누름, 브레이크만 밟고 서 있음
+  for(const [name,act] of [['시속 5km',(g,p,n,c)=>{const v=p.crawl();if(v)p.steer=v.steer;if(n%3===0)g.press(p,{steer:p.steer??0,throttle:speedOf(c)<1.4?.3:.01});}],['50초마다 살짝',(g,p,n)=>n%3000===0?g.press(p,{throttle:1}):n%3000===12&&g.press(p)],['브레이크 유지',(g,p,n)=>n===0?g.press(p,{throttle:1}):n===30&&g.press(p,{brake:1})]]){
     const {g,b,car}=start();b.rest=true;g.run(()=>g.room.race.tick>g.room.goTick);
-    for(let n=0;n<7800;n++){act(g,b,n);ticks(g,1);}
+    b.crawl=driver(g.room,b.seat,5);
+    for(let n=0;n<7800;n++){act(g,b,n,car(b).session.car);ticks(g,1);}
     assert.equal(b.seat.auto,false,name);assert.equal(car(b).driver.type,'human',name);assert.deepEqual(of(b,'idle'),[],name);
+  }
+});
+// 가속을 누른 채 벽에 막힌 사람. 자동 복구로 잠깐 풀렸다가 다시 박는 되풀이도 넣는다.
+test('가속을 누른 채 60초 동안 벽에서 못 벗어나면 AI가 몰고, 다시 누르면 돌려준다',()=>{
+  for(const [name,v] of [['오른쪽 벽',{throttle:1,steer:1}],['왼쪽 벽',{throttle:1,steer:-1}],['직진만',{throttle:1}],['약한 가속',{throttle:.3}]]){
+    const {g,b,car}=start();b.rest=true;g.run(()=>g.room.race.tick>g.room.goTick+5);let held=-1;
+    g.run(()=>{if(held!==g.room.seq){held=g.room.seq;g.press(b,v);}return b.seat.auto;});
+    assert.equal(car(b).driver.type,'ai',name);const warn=of(b,'idle').find(m=>m.state==='warn');assert.equal(warn.why,'blocked',name);assert.equal(warn.leftMs,10000);
+    assert.ok(g.room.race.tick-g.room.goTick<BLOCKED.ticks+1800,name+' '+(g.room.race.tick-g.room.goTick));
+    const from=car(b).session.dist;ticks(g,1800);assert.ok(car(b).session.dist-from>100,name+': AI가 빠져나왔다');assert.equal(b.seat.out,false);
+    g.press(b);g.press(b,{throttle:1});assert.equal(car(b).driver.type,'human');assert.equal(b.seat.blocked,0);assert.equal(of(b,'idle').at(-1).state,'off');
   }
 });
 test('밀려서 움직인 동안은 세지 않지만, 이미 센 시간은 지우지 않는다',()=>{
@@ -73,7 +86,7 @@ test('둘 다 가만히 있어도 AI가 끝까지 몰아 결과가 나온다. AI
   g.room.detach(a.seat);assert.equal(a.seat.auto,false);ticks(g,60);assert.ok(g.back(a));assert.equal(car(a).driver.type,'human');
   assert.deepEqual(of(a,'idle').at(-1),{type:'idle',carId:'car-1',state:'ai'},'돌아온 사람도 상대 상태를 안다');
   g.run();assert.deepEqual(once(g,b).forfeits,[]);
-  for(const p of [a,b])g.room.handle(p.seat,{type:'again'});assert.equal(g.room.phase,'RACING');assert.equal(a.seat.auto||b.seat.auto,false);assert.equal(car(a).driver.type,'human','다시 경기는 직접 출발한다');
+  for(const p of [a,b])g.room.handle(p.seat,{type:'again'});g.stage();assert.equal(g.room.phase,'RACING');assert.equal(a.seat.auto||b.seat.auto,false);assert.equal(car(a).driver.type,'human','다시 경기는 직접 출발한다');
 });
 for(const seed of [73,59,1,11,41,7])test('끊김·기권·나가기·대신 운전이 섞여도 결과는 한 번만 확정된다 · 시드 '+seed,t=>{
   const {g,a,b,car}=start(seed),rng=createRng(seed*31+7),dice=n=>Math.floor(nextFloat(rng)*n),done=new Map(),seen={};
@@ -109,9 +122,9 @@ test('결과가 나온 뒤에도 완주한 사람을 3분 기다린다. 두 사�
       const c=host.connect(link);return {got,say:m=>c.message(JSON.stringify({mode:'o1',wire:WIRE_VERSION,...m})),drop:()=>link.close(1006),last:t=>got.findLast(m=>m.type===t)};};
     const go=ms=>{for(let left=ms;left>0;left-=1000){now+=Math.min(1000,left);host.poll();}};
     const a=open();a.say({type:'create',aiCount:6});const {code,token}=a.last('welcome'),b=open();b.say({type:'join',code});a.say({type:'ready'});b.say({type:'ready'});
-    const room=host.rooms.get(code);for(const s of room.seats)setDriver(room.race,s.carId,room.ais.get(s.carId),{log:false});
+    const room=host.rooms.get(code),choose=()=>{for(const s of room.seats)if(room.phase==='PICK'&&!room.decisions.has(s.carId))room.decisions.set(s.carId,room.deck.cars[s.carId].offer.candidates[0]);if(room.phase==='PICK')room.commit(now);};choose();for(const s of room.seats)setDriver(room.race,s.carId,room.ais.get(s.carId),{log:false});
     // 방의 반복 대신 직접 계산해 빨리 끝낸다. 시계는 결과 뒤부터 쓴다.
-    const run=until=>{for(let i=0;i<45000&&room.phase==='RACING'&&!until?.();i++)room.step(now);};
+    const run=until=>{for(let i=0;i<45000&&!until?.();i++){choose();if(room.phase==='RESUME')room.deadline=now;if(room.phase==='FINISHED')break;room.step(now);}};
     return {host,open,go,a,b,room,run,resume(){const p=open();p.say({type:'resume',code,token});return p;}};
   }
   const h=hosted();h.run(()=>h.room.race.byId['car-0'].finished);h.a.drop();h.run();assert.equal(h.room.phase,'FINISHED');

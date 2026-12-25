@@ -16,6 +16,7 @@ import { catalog30NeedsRank, catalog30NeedsSettledRank, catalog30Progress, commi
   initCatalog30Effect, projectCatalog30Effect } from './catalog30-effects.js';
 
 import * as evolutionRuntime from './evolution.js';
+import { acquisitionLap, lapWindowTick, sharedStageLap } from './shared-stage.js';
 const {createEvolution,evolutionView,needsEvolutionMotion,settleEvolution,evolvedProjection,evolvedTrialEffect,evolvedWindow}=evolutionRuntime;
 const evolutionRaces=new WeakSet(), extendedEvolutionRaces=new WeakSet();
 export const isEvolutionRace=race=>evolutionRaces.has(race);
@@ -131,7 +132,8 @@ export function grantAugment(race, carId, definition) {
 const stage4Only = id=>Object.hasOwn(STAGE4_AUGMENTS,id)&&!Object.hasOwn(TRIAL_AUGMENTS,id);
 const catalog30Only = id=>Object.hasOwn(CATALOG30_AUGMENTS,id)&&!Object.hasOwn(STAGE4_AUGMENTS,id);
 function validStage4Acquisition(race,s) {
-  const lap=s.lap+1;
+  const lap=acquisitionLap(race,s);
+  if(lap!==1&&sharedStageLap(race)!==null)return [3,5,7].includes(lap); // 함께 멈춘 단계: 랩 중간의 차도 받는다
   return lap===1 ? race.tick===0&&!!race.lights :
     [3,5,7].includes(lap)&&s.started&&s.lapTimes.length===s.lap&&s.lastCp===0&&s.nextCp===1
       &&s.lapStart>race.tick*DT-DT&&s.lapStart<=race.tick*DT;
@@ -153,7 +155,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   if (data.id === 'L03' && !gridPrepared) return false; // never through ordinary grant
   const openingTick = race.lights ? goTickOf(race.lights) + 1 : 1;
   if (data.id === 'C02' && race.tick >= openingTick) return false;
-  if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,car.session.lap+1)) return false;
+  if (data.id === 'L06' && !Object.hasOwn(data.effects[0].penalties,acquisitionLap(race,car.session))) return false;
   const zones = data.id === 'L05'&&(!catalog30||isStage4Harbor(race.track)) ? powerZonesForTrack(race.track) : null;
   if (data.id === 'L05' && !zones) return false;
   const prior = races.get(race);
@@ -171,11 +173,11 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
       if (effect.kind === 'strict-restart') at.special = initC06(race,carId);
-      if (effect.kind === 'catalog30') at.special = initCatalog30Effect(effect,car.session.lap+1,Math.max(openingTick,race.tick+1));
+      if (effect.kind === 'catalog30') at.special = initCatalog30Effect(effect,acquisitionLap(race,car.session),Math.max(openingTick,race.tick+1));
       if (effect.kind === 'trial') {
-        at.special = initTrialState(effect,car.session,openingTick,zones);
+        at.special = initTrialState(effect,car.session,openingTick,zones,acquisitionLap(race,car.session));
         if (effect.mechanic === 'launch') setTimer(at,openingTick,effect.durationTicks);
-        if (effect.mechanic === 'lap-window') setTimer(at,race.tick===0?openingTick:race.tick+1,effect.durationTicks);
+        if (effect.mechanic === 'lap-window') setTimer(at,race.tick===0?openingTick:lapWindowTick(race,car.session)+1,effect.durationTicks);
       }
       return at;
     }),
@@ -203,13 +205,35 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
   if(!plan||receiptPlan.spentRerolls!==plan.spentRerolls||receiptPlan.remainingRerolls!==plan.remainingRerolls
       ||!Array.isArray(receiptPlan.order)||receiptPlan.order.length!==plan.order.length
       ||plan.order.some((id,i)=>id!==receiptPlan.order[i]))return false;
-  const next=plan.order.map((id,i)=>{
-    const c=race.byId[id],slot=i+1;
-    // Only affected places move. Parameters/tuning remain tied to each vehicle.
-    const start=c.slot===slot?null:createSession(race.track,{carId:id,start:gridSlotStart(race.track,slot)});
-    return {c,slot,start};
-  });
+  const next=gridMoves(race,plan.order);
   if(!installAugment(race,carId,card,true))return false;
+  placeGrid(race,next);
+  return true;
+}
+
+// 온라인 8대: 출발 전에 그리드 계약을 고른 사람들을 3번 칸부터 차례로 세운다(제안). 한 사람이면 위 거래와 같은 자리다.
+// 누가 앞인지는 부르는 쪽(방)이 경기 시드로 정해 carIds 순서로 넘긴다. 하나라도 맞지 않으면 아무것도 바꾸지 않는다.
+export function grantSharedGridContracts(race,carIds,initialOrder,receipts) {
+  if(race.tick!==0||!race.lights||race.contact.pairs.size||race.finishOrder.length||!carIds.length||new Set(carIds).size!==carIds.length
+      ||race.cars.some((c,i)=>c.id!==initialOrder[i]||c.session.tick!==0||c.session.started||c.session.pending))return false;
+  const card=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race)).L03;
+  const {destinationSlot}=card.effects[0],held=races.get(race)?.cars;
+  if(carIds.some(id=>receipts[id]?.cardId!=='L03'||!receipts[id].gridPlan||held?.get(id)?.length))return false;
+  const order=initialOrder.filter(id=>!carIds.includes(id));
+  order.splice(destinationSlot-1,0,...carIds);
+  const next=gridMoves(race,order);
+  for(const id of carIds)if(!installAugment(race,id,card,true))throw new Error('shared grid contract '+id);
+  placeGrid(race,next);
+  return true;
+}
+
+const gridMoves=(race,order)=>order.map((id,i)=>{
+  const c=race.byId[id],slot=i+1;
+  // Only affected places move. Parameters/tuning remain tied to each vehicle.
+  const start=c.slot===slot?null:createSession(race.track,{carId:id,start:gridSlotStart(race.track,slot)});
+  return {c,slot,start};
+});
+function placeGrid(race,next) {
   for(const {c,slot,start} of next){
     if(!start)continue;
     const s=c.session;
@@ -221,7 +245,6 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
   // Initial contact/overtake tables are empty; preserve stable entry objects
   // while putting their subsequent iteration back in actual grid order.
   race.cars.splice(0,race.cars.length,...next.map(e=>e.c));
-  return true;
 }
 
 // Shared race-tier draw and independent per-car draw streams. No gameplay RNG is consumed.
@@ -264,11 +287,11 @@ function condition(effect, session, position) {
 
 // Pure with respect to visible race state. This runs before input validation;
 // expiry, growth and event ledgers are never committed on an invalid tick.
-export function prepareAugmentStep(race, tick, standings, locked = false) {
+// probe: 화면 예측용 미리보기(온라인). 준 차 모형만 계산하고 관측 기록도 남기지 않는다. 경기 계산은 넘기지 않는다.
+export function prepareAugmentStep(race, tick, standings, locked = false, probe = null) {
   const runtime = races.get(race);
   if (!runtime) return null;
   if (!runtime.cars.size) return runtime.ended ? null : { runtime, rows: [], overtakeFrom: 0 };
-  const witness=locked?null:feedbackScope(race);
   let ranks;
   const rankOf = id => {
     if (!ranks) {
@@ -277,13 +300,13 @@ export function prepareAugmentStep(race, tick, standings, locked = false) {
     }
     return {rows:ranks.rows,index:ranks.indices.get(id)};
   };
-  const rows = race.cars.map(car => {
+  const rows = (probe??race.cars).map(car => {
     const cards = runtime.cars.get(car.id);
     if (!cards || car.finished) return null;
     const { session } = car;
     const totals = [0, 0, 0, 0];
     let drag = 1, motion = null, chaseTarget = null, c06At = null, c06Bp = 0, catalog30;
-    const feedback=witness?.carId===car.id?[]:null;
+    const feedback=!locked&&!probe&&feedbackScope(race,car.id)?[]:null;
     const combo=locked?null:race.synergyTrial?.cars.get(car.id);
     // Negative source contributions only, prior to netting against positive cards.
     const negatives=combo?.entries.has('gambling')?[]:null;
@@ -485,7 +508,7 @@ export function settleAugmentStep(race, step) {
       if(row?.synergy)race.synergyTrial.settle(row.synergy,car,race,row,passers.get(car.id),runtime.cars.get(car.id),()=>settledRank(car.id));
       race.synergyTrial?.finish(car.id);
       finishAugmentCar(runtime, car.id, evolution);
-      if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
+      if(feedbackScope(race,car.id))publishFeedback(race,car.id,race.tick,null,null);
       continue;
     }
     const row = rows[i];
@@ -535,8 +558,8 @@ export function settleAugmentStep(race, step) {
       if(card.data.id==='C06'&&card.evolution?.evolvedTick===race.tick)evolveC06Window(card.progress[0],race.tick);
     }
     if(row.synergy)race.synergyTrial.settle(row.synergy,car,race,row,passes,cards,()=>settledRank(car.id));
-    if(row.feedback&&row.feedbackMoved)publishFeedback(race,race.tick,row,cards,STATS,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS);
-    else if(feedbackScope(race)?.carId===car.id)publishFeedback(race,race.tick,null,null);
+    if(row.feedback&&row.feedbackMoved)publishFeedback(race,car.id,race.tick,row,cards,STATS,AUGMENT_STAT_FLOOR,AUGMENT_STAT_CAPS);
+    else if(feedbackScope(race,car.id))publishFeedback(race,car.id,race.tick,null,null);
   }
   if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
 }
@@ -551,7 +574,7 @@ export function endRaceAugments(race) {
   runtime.draws.clear();
   runtime.ended = true;
   race.synergyTrial?.end();
-  if(feedbackScope(race))publishFeedback(race,race.tick,null,null);
+  for(const car of race.cars)if(feedbackScope(race,car.id))publishFeedback(race,car.id,race.tick,null,null);
 }
 
 export function finishedAugmentIds(race, carId) {

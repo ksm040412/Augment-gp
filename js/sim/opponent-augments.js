@@ -12,6 +12,7 @@ import { TEAMS } from './teams.js';
 import { goTickOf } from './race.js';
 import {emergencySelectionView,transactEmergency,shouldEmergency} from './repair-trade.js';
 import {registerRepairBudget} from './repair-budget.js';
+import { sharedStageLap } from './shared-stage.js';
 const D_AT_GO=new Set(['L08','L09']);
 const FIRST_EFFECT_UNKNOWN=new Set(['C06','C09','C12','C16','R07','R08','R19','R21','R22','L12','L13']);
 
@@ -102,21 +103,23 @@ function acquire(runtime, race, vehicle, lap, rank) {
   runtime.receipts.push(receipt);
 }
 
-export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(++lifecycle),preferences=TRIAL_AI_TEAM_TAGS}={}) {
+export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(++lifecycle),preferences=TRIAL_AI_TEAM_TAGS,humans=null}={}) {
   if(sessions.has(race))return;
   if(race.tick!==0||!race.lights||race.cars.length!==8||race.cars.filter(c=>c.isPlayer).length!==1){
     throw new RangeError('Opponent augments require the initial 8-car lit grid');
   }
+  // humans(온라인): 사람이 모는 차. 이때 AI 는 자기 랩이 아니라 함께 멈춘 단계에서 받는다(settleSharedOpponentStage).
+  const person=c=>humans?humans.includes(c.id):c.isPlayer;
   const ids = race.cars.map(c=>c.id);
   const catalog30=isCatalog30Race(race), stage4=isStage4Race(race);
   const state = createTrialSelection({seed,raceId,carIds:ids,legendaryTrial:race.legendaryTrial,legendaryOverrides:race.legendaryOverrides,...(catalog30?{catalog30:true}:{stage4})});
-  const vehicles = [...race.cars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).filter(c=>!c.isPlayer).map(c=>{
+  const vehicles = [...race.cars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).filter(c=>!person(c)).map(c=>{
     const team=TEAMS.find(t=>t.carId===c.id);
     return {carId:c.id,preferred:team ? preferences[team.id]??null : null,
       choose:createRng(streamSeed(seed,'ai-augment-policy-v1:'+c.id)), history:[], failed:false,
       beforeLap:0,beforeTimes:0,beforeRecoveries:0};
   });
-  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
+  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false,shared:!!humans};
   sessions.set(race,runtime);
   for(const v of vehicles)race.synergyTrial?.register(v.carId,state.raceId);
   for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);
@@ -140,6 +143,7 @@ export function captureOpponentAugmentStep(race) {
 export function settleOpponentAugments(race, runtime, standings) {
   if(!runtime)return;
   if(race.finishOrder.length===race.cars.length){endOpponentAugments(race);return;}
+  if(runtime.shared)return;
   let ranks;
   for(const v of runtime.vehicles){
     if(v.failed||v.history.length===SLOT_LAPS.length)continue;
@@ -150,6 +154,15 @@ export function settleOpponentAugments(race, runtime, standings) {
     ranks??=Object.fromEntries(standings(race).map(x=>[x.id,x.position]));
     acquire(runtime,race,v,lap,ranks[v.carId]);
   }
+}
+
+// 함께 멈춘 단계에서 아직 달리는 AI 전부에게 같은 정책으로 한 장씩. 한 단계에 한 번만 지급된다.
+export function settleSharedOpponentStage(race,standings){
+  const runtime=sessions.get(race),lap=sharedStageLap(race);
+  if(!runtime?.shared||runtime.ended||lap===null)return;
+  const ranks=Object.fromEntries(standings(race).map(x=>[x.id,x.position]));
+  for(const v of runtime.vehicles)
+    if(!v.failed&&!race.byId[v.carId].finished&&SLOT_LAPS[v.history.length]===lap)acquire(runtime,race,v,lap,ranks[v.carId]);
 }
 
 export function endOpponentAugments(race){

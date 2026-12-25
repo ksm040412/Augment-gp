@@ -6,10 +6,10 @@ const timed = (at,tick) => at.from <= tick && tick < at.until;
 const physical = (row,s) => row.motion?.moved && !row.motion.touched && !row.motion.wall
   && row.recoveries === s.recoveries;
 
-export function initTrialState(effect, session, openingTick, zones) {
+export function initTrialState(effect, session, openingTick, zones, lap=session.lap+1) {
   switch(effect.mechanic) {
     case 'launch': return {openingTick};
-    case 'all-in': return {penalty:effect.penalties[session.lap+1]};
+    case 'all-in': return {penalty:effect.penalties[lap]};
     case 'clean-lap': return {covered:!session.started || session.time-session.lapStart <= DT+1e-8, dirty:session.surface==='grass'};
     case 'perfectionist': return {dirty:session.surface==='grass'};
     case 'power-bank': return {zones, chargeMps:0, armed:false, episode:null, used:new Map()};

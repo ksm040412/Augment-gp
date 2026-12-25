@@ -2,6 +2,7 @@
 // confirmed pass detection, checkpoint credit, or base catalog definitions.
 import { speedOf, forwardSpeed } from './car.js';
 import { deltaS, isCatalog30Track } from './track.js';
+import { acquisitionLap } from './shared-stage.js';
 import { evolutionCorners, observeCornerPassage, precisionCorners } from './evolution-corners.js';
 const specs={
  C06:['재점화',[3,3,2,2],'랩','장착 뒤 정상 랩 완료','랩당 첫 2회 실제 재가속 시 5초간 가속 +25%'],
@@ -53,7 +54,7 @@ export function evolutionPreview(id,acquiredLap,context=null){
  return {id,name,acquiredLap,available:!!requirements,required:requirements?.[(acquiredLap-1)/2]??null,unit,description,reward};
 }
 export function createEvolution(id,car,race,context=null){
- const p=evolutionPreview(id,car.session.lap+1,context);
+ const p=evolutionPreview(id,acquisitionLap(race,car.session),context);
  if(!p)return null;
  const s=car.session;
  return {...p,raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,

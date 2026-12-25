@@ -3,6 +3,7 @@
 import {DT,DEFAULT_CAR} from '../sim/params.js';
 import {moveSession} from '../sim/session.js';
 import {CONTACT,overlapAxes} from '../sim/contact.js';
+import {planParams} from './o1-drive-plan.js';
 
 const MS=DT*1000, MAX_REPLAY=24, MAX_COAST=75;
 // Impact smoothing is presentation-only. Never replay an impulse.
@@ -58,7 +59,8 @@ function predict(anchor,steps,pending,anchorLocal,track,alpha=0,renderAt=Infinit
     const applied=launched?held:{steer:held.steer,throttle:0,brake:0};
     // A sampled tap can begin and finish in the same tick; launch still gets one throttle tick.
     const frame={...applied,kind:'set',throttle:press&&launched&&!held.throttle?1:applied.throttle};
-    moveSession(session,frame,params);
+    // 서버와 같은 순서: 이 계산을 시작할 때의 번호와 속도로 증강 수치를 고른다.
+    moveSession(session,frame,row.plan?planParams(row.plan,anchor.tick+n,Math.hypot(car.vx,car.vy)):params);
     const p=session.pending.p;
     session.index=p.index;session.s=p.s;session.surface=Math.abs(p.lateral)<=p.halfWidth?'asphalt':'grass';
   }
