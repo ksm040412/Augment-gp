@@ -10,12 +10,13 @@ export function mountO1RaceHud({root,track,selfId,rivalIds,humanId}){
   const map=createRaceMinimap(track,{cars});
   map.node.querySelector('svg').setAttribute('aria-label',track.name+' 미니맵. 화살표는 내 차, 원은 '+(eight?'상대와 AI 차':'상대방')+', S/F는 출발·결승선.');
   map.node.querySelector('[data-car-id="'+humanId+'"] title').textContent='상대 차량';
-  const title=document.createElement('span');title.className='ag07-race-type';title.textContent=eight?'증강 없는 시험 경기':'ONLINE · 2인 대전';
+  const title=document.createElement('span');title.className='ag07-race-type';title.textContent=eight?'ONLINE · 2명 + AI 6대':'ONLINE · 2인 대전';
   map.node.querySelector('.race-minimap__header').replaceChildren(title);
   slot.replaceChildren(map.node);
   const hud=createAG06Hud({root,minimapNode:slot,rearSlot:rear,trackName:track.name});
   const pace=mountPaceRibbons(root);
   return {
+    ownedNode:hud.ownedNode,
     update(p,rivalPoses,state){
       cars[0].finished=!!p.done;rivalPoses.forEach((r,i)=>{cars[i+1].finished=!!r.done;});
       map.update(p,rivalPoses,false);

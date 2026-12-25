@@ -2,6 +2,7 @@
 // confirmed pass detection, checkpoint credit, or base catalog definitions.
 import { speedOf, forwardSpeed } from './car.js';
 import { deltaS, isCatalog30Track } from './track.js';
+import { acquisitionLap } from './shared-stage.js';
 import { evolutionCorners, observeCornerPassage, precisionCorners } from './evolution-corners.js';
 import { formatOf, isSelectionLap, scaledRequirement } from './race-format.js';
 const specs={
@@ -56,7 +57,7 @@ export function evolutionPreview(id,acquiredLap,context=null){
  return {id,name,acquiredLap,available:!!requirements,required:requirements?need(requirements):null,unit,description,reward};
 }
 export function createEvolution(id,car,race,context=null){
- const p=evolutionPreview(id,car.session.lap+1,{...context,laps:race.laps});
+ const p=evolutionPreview(id,acquisitionLap(race,car.session),{...context,laps:race.laps});
  if(!p)return null;
  const s=car.session;
  return {...p,raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,

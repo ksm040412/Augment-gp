@@ -79,11 +79,15 @@ test('재접속: 15초 안에는 같은 차, 잘못된 토큰은 거절. 재접�
   // 둘 다 떠나면 15초 뒤 방과 반복이 정리된다.
   await eventually(async()=>(await door(m,{action:'resume',code:p.code})).reason==='room-ended',20000);
 });
-test('8대 방: 선택 없이 출발하고 이진 스냅샷이 8대를 담는다. 한 명이 나가면 기권, 둘 다 나가면 방이 닫힌다',async t=>{
+test('8대 방: 두 사람이 첫 증강을 고르면 출발하고 이진 스냅샷이 8대를 담는다. 한 명이 나가면 기권, 둘 다 나가면 방이 닫힌다',async t=>{
   const m=await startOnline({entry:{script}});t.after(()=>m.dispose());
   const p=await pair(m,{aiCount:6});t.after(keepAlive(p.host,p.guest));assert.deepEqual([p.w1.aiCount,p.w1.carId,p.w2.carId],[6,'car-0','car-1']);
   p.host.send({type:'ready'});p.guest.send({type:'ready'});
-  const s=await p.host.wait(x=>x.type==='snapshot'&&x.tick>30);assert.equal(s.cars.length,8);assert.equal(s.phase,'RACING');assert.equal(p.host.messages.some(x=>x.type==='stage'),false);
+  const offers=await Promise.all([p.host,p.guest].map(x=>x.wait(v=>v.type==='stage')));assert.equal(offers[0].view.offer.candidates.length,3);assert.equal(offers[0].view.remainingRerolls,4);
+  p.host.send({type:'pick',seq:1,slot:0,revision:offers[0].revision});assert.equal((await p.guest.wait(x=>x.type==='selected')).carId,'car-0');assert.equal(p.guest.messages.some(x=>x.type==='loadouts'&&Object.keys(x.cars).length),false,'고르는 동안 상대 카드는 오지 않는다');
+  p.guest.send({type:'pick',seq:1,slot:1,revision:offers[1].revision});const cards=(await p.host.wait(x=>x.type==='loadouts'&&Object.keys(x.cars).length)).cars;
+  assert.deepEqual([cards['car-0'],cards['car-1']],[[offers[0].offers[0]],[offers[1].offers[1]]]);assert.equal(Object.values(cards).every(v=>v.length===1),true);assert.ok(await p.host.wait(x=>x.type==='augments'));
+  const s=await p.host.wait(x=>x.type==='snapshot'&&x.tick>30);assert.equal(s.cars.length,8);assert.equal(s.phase,'RACING');
   p.guest.send({type:'leave'});assert.deepEqual(await p.guest.ended(),{code:1000,reason:'left'});
   assert.ok(await p.host.wait(x=>x.type==='snapshot'&&x.seats.some(v=>v.out)));
   const d=await door(m,{action:'resume',code:p.code}),back=await dial(m,d.path);back.send({type:'resume',mode:'o1',wire,code:p.code,token:p.w2.token});

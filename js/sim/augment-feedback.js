@@ -3,13 +3,23 @@
 const scopes=new WeakMap(), EMPTY=Object.freeze([]);
 export function enableAugmentFeedback(race,carId){
   if(race?.tick!==0||!race.byId?.[carId]?.isPlayer||scopes.has(race))return false;
-  scopes.set(race,{carId,tick:0,states:EMPTY,events:EMPTY,next:0,turbineCue:false});
+  return watch(race,carId);
+}
+// 온라인: 사람이 둘이라 차마다 따로 본다. 관측만 하므로 경기 계산은 그대로다.
+export function enableSharedAugmentFeedback(race,carIds){
+  if(race?.tick!==0||scopes.has(race)||carIds.some(id=>!race.byId[id]))return false;
+  for(const id of carIds)watch(race,id);
   return true;
 }
-export const feedbackScope=race=>scopes.get(race);
+function watch(race,carId){
+  if(!scopes.has(race))scopes.set(race,new Map());
+  scopes.get(race).set(carId,{tick:0,states:EMPTY,events:EMPTY,next:0,turbineCue:false});
+  return true;
+}
+export const feedbackScope=(race,carId)=>scopes.get(race)?.get(carId);
 export function augmentFeedbackView(race,carId){
-  const row=scopes.get(race);
-  return row?.carId===carId?{tick:row.tick,states:row.states,events:row.events,cursor:row.next}:null;
+  const row=feedbackScope(race,carId);
+  return row?{tick:row.tick,states:row.states,events:row.events,cursor:row.next}:null;
 }
 export const captureFeedback=id=>({id,passive:[0,0,0,0],reactive:[0,0,0,0],timer:null});
 export function noteFeedback(card,index,bp,effect,at,tick,projected){
@@ -24,8 +34,8 @@ export function noteFeedback(card,index,bp,effect,at,tick,projected){
   }
 }
 const bounded=(n,floor,cap)=>Math.max(floor,Math.min(n,cap));
-export function publishFeedback(race,tick,row,cards,stats,floor,caps){
-  const x=scopes.get(race);
+export function publishFeedback(race,carId,tick,row,cards,stats,floor,caps){
+  const x=feedbackScope(race,carId);
   if(!x)return;
   if(!row){
     x.tick=tick;x.states=EMPTY;
