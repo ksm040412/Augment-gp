@@ -146,6 +146,7 @@ function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committe
       :status(card,row,tick,finished,sessionLap)),
   });
 }
+export {cardData as ag06CardData}; // 온라인: 서버가 보낸 같은 모양의 상태로 같은 카드를 그린다
 const signature=cards=>cards.map(c=>[c.id,c.acquiredLap,c.state,c.progressKind,c.progressValue,c.stateText,c.remainingSeconds,c.evolution?.evolvedTick,progressText(c.evolution)].join(':')).join('|');
 
 /** Returns only the requested live player's held cards, in acquisition order.

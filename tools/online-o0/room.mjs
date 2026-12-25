@@ -121,7 +121,7 @@ export class O0Room {
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
     seat.send(this.snapshot());
     if(this.o1)seat.send(this.contactWire.privateHistory(this.race,seat.carId));
-    if(this.phase==='PICK')this.sendOffer(seat);
+    if(this.phase==='PICK'){this.sendOffer(seat);this.pickPresence();}
     else this.sendSelectionState(seat);
     if(this.grid){seat.status=null;this.sendStatus(seat);seat.send({type:'loadouts',cars:this.shownCards});}
     for(const s of this.seats)if(this.idleState(s)!=='off')seat.send(this.idleMessage(s));
@@ -135,7 +135,7 @@ export class O0Room {
   isBlocked(s){return s.blocked>=BLOCKED.ticks-BLOCKED.warnTicks;}
   idleState(s){return s.auto?'ai':s.idle>=IDLE.ticks-IDLE.warnTicks||this.isBlocked(s)?'warn':'off';}
   idleMessage(s){const state=this.idleState(s),stuck=this.isBlocked(s);
-    return {type:'idle',carId:s.carId,state,...(stuck?{why:'blocked'}:{}),
+    return {type:'idle',carId:s.carId,state,...(stuck&&!s.auto?{why:'blocked'}:{}),
       ...(state==='warn'?{leftMs:Math.round((stuck?BLOCKED.ticks-s.blocked:IDLE.ticks-s.idle)*DT*1000)}:{})};}
   setIdle(s,idle,auto=s.auto,blocked=s.blocked){
     const before=this.idleState(s);s.idle=idle;s.auto=auto;s.blocked=blocked;
@@ -165,7 +165,7 @@ export class O0Room {
     seat.nextSeq=null;seat.queue.length=0;seat.steer=0;seat.send=null;seat.away=this.now();seat.ready=seat.again=seat.pressing=seat.gas=false;seat.blockedAt=null;this.setIdle(seat,0,false,0);
     if(!this.diagnostic)this.race.launchReaction.clear(seat.carId);
     setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
-    this.againState();
+    this.againState();this.pickPresence();
   }
   graceMs(){return this.o1&&this.phase==='LOBBY'?LOBBY_GRACE_MS:RACE_GRACE_MS;}
   // 방에서 나가기. 대기실에서는 자리를 비우고, 8대 경기 중에는 바로 기권이다(이미 완주했으면 기권이 아니다). 1대1 경기 중에는 끊김과 같다.
@@ -185,6 +185,8 @@ export class O0Room {
     if(!this.seats.length)this.abandon('all-left',now);
   }
   // 결과 화면에서 두 사람이 모두 누르면 같은 방에서 새 경기를 만든다.
+  // 멈춰 고르는 동안에는 스냅샷이 흐르지 않으므로 끊김·돌아옴을 따로 알린다.
+  pickPresence(){if(this.grid&&this.phase==='PICK')this.broadcast(this.snapshot());}
   againState(){
     if(this.o1&&this.phase==='FINISHED')this.broadcast({type:'again',
       seats:this.seats.map(s=>({carId:s.carId,connected:!!s.send,again:s.again,out:s.out}))});
@@ -250,7 +252,7 @@ export class O0Room {
       serverNow:this.now(),offers:[...o.candidates],tier:o.tier,rolls:car.remainingRerolls,
       ...(this.o1?{service:v?{part:v.part,before:v.before,after:v.after,cost:v.cost,canUse:v.canUse,reason:v.reason}:null}:{}),
       revision:o.revision,locked:this.decisions.has(s.carId),lockedCard:this.decisions.get(s.carId)??null,op:s.op,
-      ...(this.grid?{view:this.selectionView(s.carId)}:{})});
+      ...(this.grid?{view:this.selectionView(s.carId),rivalLocked:this.seats.some(p=>p!==s&&(p.out||this.decisions.has(p.carId)))}:{})});
   }
   // 싱글 선택 화면(race-selection.js snapshot)이 쓰는 것과 같은 모양. 본인에게만 보낸다.
   selectionView(carId){
@@ -330,7 +332,7 @@ export class O0Room {
       feedback.states.map(x=>[x.active,x.ready,x.delta]),feedback.cursor]);
     if(edgeOnly&&edge===s.edge)return;
     s.edge=edge;
-    const now={lap:this.race.byId[id].session.lap,cards:view.cards,finishedIds:view.finishedIds,finishedEvolutions:view.finishedEvolutions,states:feedback.states,cursor:feedback.cursor,synergy};
+    const now={cards:view.cards,finishedIds:view.finishedIds,finishedEvolutions:view.finishedEvolutions,states:feedback.states,cursor:feedback.cursor,synergy};
     const d=diff(s.status,now),events=feedback.events.filter(e=>e.sequence>s.cue);
     s.cue=feedback.cursor;s.status=now;
     if(d!==undefined)s.send({type:'augments',tick:this.race.tick,d,...(events.length?{events}:{})});
@@ -430,7 +432,7 @@ export class O0Room {
       this.deck=x.state;s.op=m.op;this.sendOffer(s);return;
     }
     this.decisions.set(s.carId,o.candidates[m.slot]);
-    this.broadcast({type:'selected',seq:this.seq,participantId:s.id});
+    this.broadcast({type:'selected',seq:this.seq,participantId:s.id,...(this.grid?{carId:s.carId}:{})});
     if(this.grid&&!s.auto)this.setIdle(s,0);
     if(this.decided())this.commit(now);
     else this.sendSelectionState(s);

@@ -14,6 +14,7 @@ import {buildTrack} from '../sim/track.js';
 import {trialCard} from '../sim/augment-catalog.js';
 import {teamOf} from '../sim/teams.js';
 import {formatTime} from './o1-result.js';
+import {createAugmentStore,createO1Selection,resultAugments} from './o1-augments.js';
 
 const $=id=>document.getElementById(id);
 const lobby=$('o1-lobby');
@@ -37,11 +38,12 @@ lobby.innerHTML=`
   </div>
   <div id="o1-last" hidden><h2 id="o1-result-title"></h2>
     <table><thead><tr><th scope="col">순위</th><th scope="col">차량</th><th scope="col">기록</th><th scope="col">최고 랩</th><th scope="col">점수</th></tr></thead><tbody id="o1-result-rows"></tbody></table>
+    <details id="o1-result-builds" hidden><summary>8대의 증강 조합</summary><div></div></details>
     <p><button type="button" id="o1-again">다시 경기</button> <span id="o1-again-state" role="status"></span></p></div>
   <p id="o1-grace" role="timer" hidden></p>
   <p id="o1-actions" hidden><button type="button" id="o1-reconnect">같은 차량으로 재접속</button>
     <button type="button" id="o1-leave">방 나가기</button></p>
-  <small>로컬 커리어와 시즌 점수에는 반영하지 않습니다. 8대 경기는 증강 없는 시험 경기입니다. 1대1의 증강은 선택·리롤·복구만 시험하며 주행 효과는 아직 없습니다.</small>`;
+  <small>로컬 커리어와 시즌 점수에는 반영하지 않습니다. 8대 경기의 증강은 싱글플레이와 같은 규칙으로 작동합니다. 1대1의 증강은 선택·리롤·복구만 시험하며 주행 효과는 아직 없습니다.</small>`;
 const status=t=>{$('o1-status').textContent=t;};
 const name=id=>trialCard(id,'integrated')?.name??id;
 const visible=(id,show)=>{$(id).hidden=!show;};
@@ -51,7 +53,9 @@ disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textC
 disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectBtn.hidden=true;
 const neutral=()=>({steer:0,throttle:0,brake:0});
 let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,track=null,trackDef=null,epoch=0;
-let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(); // 조작이 없는 차 → 서버가 알린 상태
+let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(),augments=createAugmentStore();
+let picker=null,pickerLoad=null; // 8대의 선택 창 (싱글과 같은 화면). 못 열면 아래의 간단한 선택 칸을 쓴다
+// 조작이 없는 차 → 서버가 알린 상태
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
 const trackURL=new URL('../../data/tracks.json',import.meta.url);
 const session=createO1Session({entry:requestEntry,onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
@@ -81,7 +85,7 @@ function paint(){
   const s=session.state(),racing=['RACING','RESUME'].includes(phase);
   disconnectBtn.hidden=!s.connected||!racing;
   $('o1-stage').toggleAttribute('data-away',s.canResume&&!s.connected);
-  lobby.hidden=connection==='connected'&&racing&&!!view&&!sceneFailed;
+  lobby.hidden=connection==='connected'&&(racing&&!!view&&!sceneFailed||phase==='PICK'&&!!picker?.showing());
   visible('o1-open',!s.canResume&&connection!=='connected');
   visible('o1-wait',s.connected&&phase==='LOBBY');
   visible('o1-picking',s.connected&&phase==='PICK');
@@ -95,11 +99,11 @@ function applyPhase(p){
   if(typeof p!=='string'||p===phase)return;
   cadence.boundary();phase=p;motion?.freeze(p);view?.setPhase(p);
   if(!['RESUME','RACING'].includes(p)){view?.clearInput();input=neutral();pace.clear();}
-  if(p!=='PICK'){offer=null;requestPending=false;deadline=null;}
+  if(p!=='PICK'){picker?.close();offer=null;requestPending=false;deadline=null;}
   paint();
 }
 function resetView(){
-  setCondition(null);epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
+  setCondition(null);augments.reset();epoch++;view?.dispose();view=null;motion?.reset();motion=null;authority=null;frame=null;
   pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;againSeats=[];sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';
 }
@@ -149,7 +153,7 @@ async function prepare(m){
     if(ticket!==epoch||!session.state().connected)return;
     motion=createO1Motion({track,selfId:m.carId});
     if(authority)motion.snapshot(authority,authorityAt);
-    const instance=await createO1View({selfId:m.carId,size:m.aiCount+2,track,trackDef,onInput,isCurrent:()=>ticket===epoch,
+    const instance=await createO1View({selfId:m.carId,size:m.aiCount+2,track,trackDef,onInput,augments,isCurrent:()=>ticket===epoch,
       onRenderSubmitted:t=>{if(phase==='RACING'&&authority?.go)cadence.draw(t);},
       readFrame:t=>{lastFrameAt=t;frame=motion?.frame(t)??null;return frame;},
       onFault:()=>{
@@ -162,9 +166,17 @@ async function prepare(m){
       }});
     if(ticket!==epoch){instance.dispose();return;}
     view=instance;view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
-    if(phase==='LOBBY'&&session.state().connected)status(size===8?'차량이 준비됐습니다. 두 운전자가 준비를 누르면 바로 출발 신호가 켜집니다.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');
+    if(phase==='LOBBY'&&session.state().connected)status(size===8?'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');
     paint();
   }catch{if(ticket!==epoch)return;sceneFailed=true;session.disconnect('scene');status('하버 링 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
+}
+// 8대: 싱글의 선택 창을 연다. 파일을 못 불러오면 아래의 간단한 선택 칸으로 진행한다.
+function openPicker(){
+  if(size!==8||!offer||!track)return;
+  if(picker){picker.stage(offer,deadline);picker.tick(performance.now());paint();return;}
+  pickerLoad??=createO1Selection({root:$('o1-stage'),track,send:m=>session.pick(m),
+    leave:{hint:'지금 나가면 기권으로 처리되고 내 차는 AI가 끝까지 몰아요. 선택 시간은 계속 흐릅니다.',exits:[['방 나가기',()=>session.forget()]]}})
+    .then(p=>{picker=p;if(phase==='PICK')openPicker();},()=>{pickerLoad=null;});
 }
 function drawOffer(){
   const box=$('o1-select');box.replaceChildren();
@@ -193,8 +205,8 @@ function drawOffer(){
 function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
-    size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;
-    $('o1-mode').textContent=size===8?'8대 경기 · 2명 + AI 6대 · 10랩 · 증강 없는 시험 경기':'1대1 · 10랩';
+    size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
+    $('o1-mode').textContent=size===8?'8대 경기 · 2명 + AI 6대 · 10랩 · 증강 4장':'1대1 · 10랩';
     $('o1-key').value='';$('o1-room-code').textContent=$('o1-code').value=m.code;
     $('o1-seat').textContent=(session.state().role==='host'?'방장':'참가자');
     applyPhase(m.phase);barState.textContent='하버 링 · '+m.carId;status('하버 링과 차량 모델을 준비하고 있습니다.');
@@ -215,19 +227,22 @@ function message(m,at){
   }
   if(m.type==='selectionState'){
     deck=m;applyPhase(m.phase);
-    if(m.active?.lockedCard)requestPending=false;
+    if(m.active?.lockedCard){requestPending=false;if(size===8)picker?.locked(m.active.lockedCard);}
     if(m.phase==='PICK'&&offer?.seq===m.seq)drawOffer();
     return;
   }
   if(m.type==='stage'){
     applyPhase('PICK');offer=m;requestPending=false;deadline=session.localDeadline(m.deadline,m.serverNow,at);
-    drawOffer();paint();return;
+    drawOffer();openPicker();paint();return;
   }
+  if(m.type==='augments'){augments.apply(m);return;}
+  if(m.type==='loadouts'){augments.setLoadouts(m.cars);return;}
+  if(m.type==='selected'){if(m.carId&&m.carId!==session.state().carId)picker?.rivalDone();return;}
   if(m.type==='applied'||m.type==='go'){
     applyPhase(m.phase??'RACING');if(m.type==='applied'&&m.phase==='RESUME')view?.setSignal?.(m);return;
   }
   if(m.type==='error'){
-    requestPending=false;if(phase==='PICK')drawOffer();
+    requestPending=false;if(phase==='PICK'){drawOffer();picker?.rejected(m.reason);}
     if(m.reason==='time-short'){$('o1-again-state').textContent='방을 쓸 수 있는 시간이 얼마 남지 않아 다시 경기할 수 없어요. 새 방을 만들어 주세요.';return;}
     status('요청을 반영하지 못했습니다: '+m.reason);return;
   }
@@ -236,7 +251,7 @@ function message(m,at){
     status('서버가 경기 결과를 확정했습니다. 시험 결과는 커리어에 저장되지 않습니다.');paint();return;
   }
   if(m.type==='idle'){
-    idle.set(m.carId,{state:m.state,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
+    idle.set(m.carId,{state:m.state,why:m.why,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
   }
   if(m.type==='again'){againSeats=m.seats??[];drawAgain();}
 }
@@ -251,6 +266,8 @@ function drawResult(){
     for(const v of [e.rank,who,formatTime(e.elapsedTime),formatTime(e.bestLap),e.points??'—']){const td=document.createElement('td');td.textContent=v;tr.append(td);}
     return tr;
   }));
+  const box=$('o1-result-builds');box.hidden=size!==8;box.open=false;
+  if(size===8)box.lastElementChild.replaceChildren(resultAugments(result,me,id=>id===me?'나':['car-0','car-1'].includes(id)?'상대':teamOf(id)?.name??id));
   drawAgain();
 }
 function drawAgain(){
@@ -301,13 +318,14 @@ addEventListener('online',comeBack);
 setInterval(()=>{if(back.stuck())session.disconnect('timeout');notice();},250);
 addEventListener('blur',()=>{view?.clearInput();if(input.steer||input.throttle||input.brake)onInput(neutral());});
 setInterval(()=>quality.refresh(),1000);
+setInterval(()=>{if(phase==='PICK')picker?.tick(performance.now(),authority?.seats?.some(s=>s.carId!==session.state().carId&&!s.connected));},200);
 setInterval(()=>{if(phase==='PICK'&&deadline!==null)$('o1-time').textContent='남은 시간 '+(Math.max(0,deadline-performance.now())/1000).toFixed(1)+'초';},100);
 if(new URLSearchParams(location.search).get('check')==='1'){
   // Read-only telemetry, sampled *after* rendering. Never expose the socket, token, key, or mutators.
   Object.defineProperty(window,'__agpO1',{value:Object.freeze({snapshot:()=>{
     const s=session.state();
     return structuredClone({phase,tick:authority?.tick??0,runId:s.runId,carId:s.carId,role:s.role,connected:s.connected,
-      owned:deck?.owned??[],rolls:deck?.rolls??null,lastSeq:s.lastSeq,ack:authority?.cars.find(c=>c.id===s.carId)?.ack??null,
+      owned:deck?.owned??[],cards:augments.cards,synergy:augments.synergy,rivalCards:augments.loadout(s.carId==='car-0'?'car-1':'car-0'),picking:!!picker?.showing(),pickLeft:deadline===null?null:deadline-performance.now(),rolls:deck?.rolls??null,lastSeq:s.lastSeq,ack:authority?.cars.find(c=>c.id===s.carId)?.ack??null,
       authority,frame,view:view?.stats()??null,metrics:motion?.metrics()??null,network:session.metrics(),quality:report(),input,lastInputAt,lastFrameAt});
   }})});
 }

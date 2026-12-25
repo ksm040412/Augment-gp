@@ -158,6 +158,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .leave{min-width:64px;min-height:44px;padding:0 12px;border:1px solid #5b7990;border-radius:5px;background:#152736;color:#dcebf3;font-size:13px;font-weight:750;white-space:nowrap}
     .leave-end .confirm{clip-path:none;border-radius:5px}.leave-end .confirm:after{display:none}
     .load-error .detail{margin-top:14px}
+    /* 온라인: 남은 시간과 상대 상태를 작은 화면에서도 보인다 */
+    :host([data-online]) .topright .status{display:inline-flex;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
     @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}
       /* 낮은 화면: 44px 나가기 버튼이 위쪽 띠 안에 들어가고 글자는 가운데에 온다 */
       .top:has(.leave){height:46px}.top:has(.leave) .topright{height:auto;align-items:center}
@@ -303,7 +305,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(b.dataset.roll===undefined||(pointer(e)&&performance.now()-lastRollAt<175))return;
     const i=Number(b.dataset.roll),x=selection.reroll({offerId,index:i,expectedCardId:view.offer.candidates[i]});
     if(!x.ok){el('notice').textContent=x.message??lockText[x.error]??'교체할 수 없어요.';return;}
-    lastRollAt=performance.now();view=selection.snapshot();offerId=view.offer.id;
+    lastRollAt=performance.now();if(x.pending)return; // 온라인: 서버의 답이 오면 remote.refresh 가 그린다
+    view=selection.snapshot();offerId=view.offer.id;
     paintCard(i,'reroll');paintState();
     el('notice').textContent=(i+1)+'번 후보가 '+resolve(x.replaced.to).name+'으로 바뀌었어요.';
   });
@@ -335,7 +338,20 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!detailsOpen&&['Digit1','Digit2','Digit3'].includes(e.code)){pick(Number(e.code.at(-1))-1);return true;}
     return false;
   }
-  return {host,key,showing:()=>open,
+  // 온라인 8대 전용. 확정과 리롤의 답이 나중에 오므로 밖에서 다시 그리게 한다. 싱글은 부르지 않는다.
+  const freeze=on=>{for(const b of [...el('choices').querySelectorAll('button'),el('confirm')])b.disabled=on||(b===el('confirm')&&selected===null);};
+  const remote={
+    refresh(){
+      const old=view.offer.candidates;view=selection.snapshot();offerId=view.offer.id;ready=true;
+      view.offer.candidates.forEach((id,i)=>{if(id!==old[i]){paintCard(i,'reroll');el('notice').textContent=(i+1)+'번 후보가 '+resolve(id).name+'으로 바뀌었어요.';}});
+      freeze(false);paintState();
+    },
+    lock(cardId,text){if(detailsOpen)hideDetails();selected=Math.max(0,view.offer.candidates.indexOf(cardId));paintState();ready=false;freeze(true);if(el('repair-offer'))el('repair-offer').hidden=true;
+      el('preview').replaceChildren(node('strong','',null,resolve(view.offer.candidates[selected]).name),span('',text));el('notice').textContent=text;},
+    unlock(text){ready=true;freeze(false);paintState();el('notice').textContent=text;},
+    status(text){const s=sh.querySelector('.status');if(s.textContent!==text)s.textContent=text;},
+  };
+  return {host,key,remote,showing:()=>open,
     sync(v,available){
       const visible=available&&(!!v.offer||!!v.error);
       if(visible!==open){open=visible;host.hidden=!open;raceRoot.inert=open;

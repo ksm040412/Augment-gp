@@ -106,7 +106,7 @@ export function checkBuilds(shard,shards,test){
 }
 export const COMBOS=Object.freeze({0:['comeback'],1:['redzone','acceleration'],2:['overcharge','corner-master'],3:['perfect-machine','cornering'],4:['final-sprint'],
   5:['hunting-season','overtaking'],6:['defense'],8:['engine'],9:['growth'],11:['gambling']});
-if(process.argv[1]===(await import('node:url')).fileURLToPath(import.meta.url)){
+if(process.argv?.[1]&&process.argv[1]===(await import('node:url')).fileURLToPath(import.meta.url)){
   const pick=(process.argv[2]??'').split(',').filter(Boolean).map(Number);
   for(const i of pick.length?pick:BUILDS.keys()){const t=performance.now(),r=compareBuild({build:BUILDS[i],...DRIVES[i]});console.log(i,'같음',r.ticks,r.build.join(','),'| 작동',r.active.join(' '),'| 진화',r.evolved.join(' ')||'-','| 시너지',r.combos.join(' ')||'-',Math.round(performance.now()-t)+'ms');}
 }
