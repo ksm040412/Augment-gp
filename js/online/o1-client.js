@@ -140,7 +140,7 @@ function dropScene(){
 // 선택 창은 서킷·길이에 묶여 있다. 3D가 멈춰 다시 열 때는 그대로 두고 설정이 바뀔 때만 버린다.
 function dropPicker(){pickerFor=null;picker?.dispose();picker=null;}
 function resetView(){
-  setCondition(null);augments.reset();dropScene();dropPicker();authority=null;wish=null;
+  setCondition(null);tookOver=false;augments.reset();dropScene();dropPicker();authority=null;wish=null;
   pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;againSeats=[];sceneFailed=false;requestPending=false;
   $('o1-seat').textContent=$('o1-room-code').textContent='';people={};
 }
@@ -220,11 +220,12 @@ function announce(){
   waitText='';lobbyText();paint();
 }
 // 대기실 안내. 친구를 기다리는지, 나간 방장을 기다리는지, 출발할 수 있는지.
-let waitText='';
+let waitText='',tookOver=false; // tookOver = 방장이 나가 방장을 넘겨받았다. 다음 친구가 올 때까지 그렇게 안내한다
 const waitingHost=()=>session.state().role==='guest'&&!!authority?.seats?.some(s=>s.carId!==session.state().carId&&!s.connected);
 function lobbyText(){
   if(phase!=='LOBBY'||!arrived()||sceneFailed||!authority)return;
-  const text=authority.seats.length<2?'차량이 준비됐어요. 친구를 기다리고 있어요.':waitingHost()?'방장이 돌아오기를 기다리는 중이에요. 이 화면을 켜 두세요.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.';
+  if(authority.seats.length>1)tookOver=false;
+  const text=authority.seats.length<2?tookOver?'방장이 나가서 이제 내가 방장이에요. 서킷과 길이를 고를 수 있어요.':'차량이 준비됐어요. 친구를 기다리고 있어요.':waitingHost()?'방장이 돌아오기를 기다리는 중이에요. 이 화면을 켜 두세요.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.';
   if(text!==waitText)status(waitText=text);
 }
 async function prepare(trackId){
@@ -356,7 +357,7 @@ function setSettings(m,at){
   if(first)return;
   if(moved)authority=null; // 옛 서킷의 자리는 그리지 않는다. 새 자리는 바로 뒤에 온다
   openCircuit(moved?600:0);
-  if(before==='참가자'&&host)status('방장이 나가서 이제 내가 방장이에요. 서킷과 길이를 고를 수 있어요.');
+  if(before==='참가자'&&host){tookOver=true;status(waitText='방장이 나가서 이제 내가 방장이에요. 서킷과 길이를 고를 수 있어요.');}
   paint();
 }
 // 대기실의 서킷·길이 칸. 방장만 누를 수 있고 참가자에게는 지금 고른 것이 보인다.

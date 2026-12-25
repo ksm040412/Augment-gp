@@ -35,7 +35,7 @@ try{
   await pad.press('#o1-copy');await until(async()=>/복사했어요|직접 복사/.test(await pad.p.locator('#o1-copy').innerText()),'복사 안내');
   await until(async()=>!await pad.p.locator('#o1-ready').isDisabled(),'차량 준비');await photo(pad,'lobby');
   await hide(pad,true);await until(()=>!room.seats[0].send,'서버가 떠남을 안다');await sleep(17000);
-  assert.equal(room.phase,'LOBBY');assert.match(await pad.p.locator('#o1-grace').innerText(),/10\d초/);
+  assert.equal(room.phase,'LOBBY');assert.match(await pad.p.locator('#o1-grace').innerText(),/^돌아올 수 있는 시간 9분 4\d초$/);
   await hide(pad,false);await until(()=>room.seats[0].send,'대기실로 돌아옴');
   step('대기실에서 17초 다른 앱에 있다가 같은 방으로 돌아왔다');
   await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
