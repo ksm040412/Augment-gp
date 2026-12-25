@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "d76ae96c98d15237";
-const BYTES = 58822125;
+const REVISION = "6c9c7d6142e700cb";
+const BYTES = 58822540;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -409,7 +409,7 @@ const FILES = [
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
 ["js/ui/career-page.js","sha256-eVq+KbumsdEotJarQgYZPBFwm2ERN9t8hAnCeCT5z7g="],
 ["js/ui/career-reward-view.js","sha256-+ojzkNezxKaBuXwG7l7K9+3NI9gmNM0Fx+GfqhCSPv4="],
-["js/ui/career-storage.js","sha256-L4yqtPTIipkNakM/msDafK31NDRiklqfHUGlQd4qr9E="],
+["js/ui/career-storage.js","sha256-ySc9dCRtwyVP/v0zPf15VjTzFoZvMaggr3NgkKrRCD8="],
 ["js/ui/championship-checkpoint.js","sha256-ak2hxVFUw7SPbsDxJlcQtCo+jQhVCNRu/jKHCH9c964="],
 ["js/ui/championship-race.js","sha256-wmbNI/V9wZvPnuunkuDbIXotKZ5imRn1UUfMu9AYNmI="],
 ["js/ui/championship-storage.js","sha256-/8t3sAVKm6jadnORy8oVEDMfCHz0Ym3V17dL0edGp/c="],

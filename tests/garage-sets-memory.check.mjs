@@ -1,0 +1,53 @@
+// Repeated set changes in the production renderer; no game save or unlock fixture.
+// The GPU counters are exact, while collected JS heap is diagnostic, not a device FPS claim.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {startServer,BASE} from '../tools/serve.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const server=await startServer(0),root='http://127.0.0.1:'+server.address().port+BASE;
+const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+try{
+ const context=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:1});
+ const p=await context.newPage(),cdp=await context.newCDPSession(p),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/qa-garage-sets.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><canvas style="width:100vw;height:100vh"></canvas></body></html>'}));
+ await p.goto(root+'qa-garage-sets.html');
+ await p.evaluate(async()=>{
+   const {createGarageScene,garageSceneResources}=await import('./js/render/3d/ag07-garage-scene.js');
+   const {sets}=await import('./js/sim/garage-sets.js');
+   window.rig=await createGarageScene({canvas:document.querySelector('canvas')});
+   window.ids=sets.map(s=>s[0]);window.resources=garageSceneResources;rig.setAutoRotate(false);
+   window.drawSet=async(id)=>{
+     const settle=async(fn,expect)=>{
+       const start=rig.metrics().frames;fn();
+       await new Promise((resolve,reject)=>{
+         const timer=setTimeout(()=>reject(Error('rendered frame timeout')),30000);
+         const frame=()=>{const m=rig.metrics();if(m.frames>start&&expect(m)){clearTimeout(timer);resolve(m);}else requestAnimationFrame(frame);};requestAnimationFrame(frame);
+       });
+     };
+     await settle(()=>{rig.setMode('car');rig.setLivery(id);rig.setSeat('helmet-'+id);},m=>m.mode==='car'&&m.livery===id&&m.seatedHelmet==='helmet-'+id&&m.drawCalls>0);
+     await settle(()=>{rig.setMode('helmet');rig.setHelmet('helmet-'+id);},m=>m.mode==='helmet'&&m.helmet==='helmet-'+id&&m.drawCalls>0);
+     await settle(()=>rig.setMode('car'),m=>m.mode==='car'&&m.livery===id&&m.drawCalls>0);
+   };
+ });
+ const measure=async(cycle)=>{
+   await cdp.send('HeapProfiler.collectGarbage');
+   const heap=await cdp.send('Runtime.getHeapUsage'),dom=await cdp.send('Memory.getDOMCounters');
+   const m=await p.evaluate(()=>rig.metrics());
+   const row={cycle,heapBytes:heap.usedSize,domNodes:dom.nodes,drawCalls:m.drawCalls,triangles:m.triangles,textures:m.textures,geometries:m.geometries,resources:m.resources};
+   console.log(JSON.stringify(row));return row;
+ };
+ // Warm every new shader/texture program before measuring post-GC baseline.
+ await p.evaluate(async()=>{for(const id of ids)await drawSet(id);await drawSet(ids[0]);});
+ const baseline=await measure(0);
+ for(let cycle=1;cycle<=12;cycle++){
+   await p.evaluate(async()=>{for(const id of ids)await drawSet(id);await drawSet(ids[0]);});
+   if(cycle%4===0){
+     const next=await measure(cycle);
+     for(const k of ['drawCalls','triangles','textures','geometries'])assert.equal(next[k],baseline[k],'resource drift '+k);
+     assert.deepEqual(next.resources,baseline.resources);
+   }
+ }
+ const disposed=await p.evaluate(()=>{rig.dispose();return resources();});
+ for(const k of ['scenes','listeners','loops','observers'])assert.equal(disposed[k],0,'retained '+k);
+ assert.deepEqual(errors,[]);console.log('PASS 12 cycles × 8 sets + return-to-baseline; disposable renderer');
+}finally{await browser.close();server.close();}

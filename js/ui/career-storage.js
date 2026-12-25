@@ -345,7 +345,13 @@ export function exportCareerCode(storage = local()) {
   if(!state.ok) throw new Error(state.error);
   const data={...state.data,achievements:projectAwards(state.data.events,state.data.achievements)};
   const projected=garageProjection(data);
-  const bytes=new TextEncoder().encode(JSON.stringify({...data,garage:projected.garage,helmets:projected.helmetState}));
+  // A read/export must not materialize newly introduced set IDs in an old
+  // backup. Its verified receipts unlock them on import; genuinely persisted
+  // new items (including an equipped one) remain portable.
+  const portable=(projection,stored)=>({...projection,
+    unlocked:projection.unlocked.filter(id=>!pairedIds.has(id)||stored.unlocked.includes(id))});
+  const bytes=new TextEncoder().encode(JSON.stringify({...data,
+    garage:portable(projected.garage,data.garage),helmets:portable(projected.helmetState,data.helmets)}));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return p.prefix+btoa(binary);

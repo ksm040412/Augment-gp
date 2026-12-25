@@ -8,7 +8,17 @@ import { join } from 'node:path';
 import { browserArgs, makeVersion, openSite, status } from './helpers/app-site.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const v = makeVersion(), site = await openSite(v), dir = mkdtempSync(join(tmpdir(), 'agp-offline-')), only = process.env.AGP_ONLY;
-const open = async () => { const c = await chromium.launchPersistentContext(dir, { ...browserArgs, viewport: { width: 667, height: 320 }, hasTouch: true }); c.setDefaultTimeout(90000); return c; };
+const open = async () => {
+  const c = await chromium.launchPersistentContext(dir, { ...browserArgs, viewport: { width: 667, height: 320 }, hasTouch: true });
+  c.setDefaultTimeout(90000);
+  // Chromium may restore multiple tabs from this temporary test profile.
+  // Normalize only at launch; the strict post-race single-page check remains.
+  const [first,...rest]=c.pages();
+  for(const p of rest)await p.close();
+  if(!first)await c.newPage();
+  assert.equal(c.pages().length,1,'temporary test profile startup has exactly one tab');
+  return c;
+};
 const KEY = 'augment-gp.championship.v1', listed = new Set(v.paths), asked = new Set(), bad = [], errors = [];
 let c = await open();
 const watch = (p) => { p.on('pageerror', (e) => errors.push(p.url() + ' ' + e)); p.on('request', (r) => { if (r.url().startsWith(site.url)) asked.add(new URL(r.url()).pathname.slice('/Augment-gp/'.length) || 'index.html'); });

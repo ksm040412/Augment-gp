@@ -96,3 +96,30 @@ test('legacy v4 sees new pairs once across tabs without auto equip, including af
  assert.equal(claimGarageNotice(view(s),{storage:s}),null);
  assert.deepEqual([view(s).equipped,view(s).helmetEquipped],['arctic-white','polar']);
 });
+
+test('v0.2.83 v4 backup stays byte-identical on read; new pairs are derived on import',async()=>{
+ const source=mem();await mergeCareerReceipts(season,{storage:source});await paint(source,'arctic-white');await wear(source,'polar');
+ const ledger=readCareer(source).data;
+ // Represent a pre-expansion v4 ledger using only the original 12 definitions.
+ const originalCar=new Set(GARAGE_LIVERIES.slice(0,12).map(x=>x.id));
+ const originalHelmet=new Set(GARAGE_HELMETS.slice(0,12).map(x=>x.id));
+ for(const [key,ids] of [['garage',originalCar],['helmets',originalHelmet]]){
+   ledger[key].unlocked=ledger[key].unlocked.filter(id=>ids.has(id));
+   ledger[key].seen=ledger[key].unlocked.slice();
+ }
+ const raw=JSON.stringify(ledger);
+ source.setItem(CAREER_KEY,raw);
+ const previousCode='AGPC1.'+Buffer.from(raw,'utf8').toString('base64');
+ assert.equal(exportCareerCode(source),previousCode);
+ assert.equal(source.getItem(CAREER_KEY),raw);
+ const target=mem(), preview=previewCareerImport(previousCode,{storage:target});assert.ok(preview.ok);
+ assert.ok((await commitCareerImport(preview.token,{storage:target,confirmed:true})).ok);
+ assert.deepEqual([view(target).equipped,view(target).helmetEquipped],['arctic-white','polar']);
+ for(const id of ['citrus','checkered','tidal','prism']){
+   assert.ok(view(target).unlocked.includes(id));assert.ok(view(target).unlockedHelmets.includes('helmet-'+id));
+ }
+ assert.ok((await paint(target,'prism')).ok);assert.ok((await wear(target,'helmet-prism')).ok);
+ const equipped=JSON.parse(Buffer.from(exportCareerCode(target).slice(6),'base64').toString('utf8'));
+ assert.equal(equipped.garage.equipped,'prism');assert.ok(equipped.garage.unlocked.includes('prism'));
+ assert.equal(equipped.helmets.equipped,'helmet-prism');assert.ok(equipped.helmets.unlocked.includes('helmet-prism'));
+});
