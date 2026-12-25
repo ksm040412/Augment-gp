@@ -16,17 +16,19 @@ try{
    const {sets}=await import('./js/sim/garage-sets.js');
    window.rig=await createGarageScene({canvas:document.querySelector('canvas')});
    window.ids=sets.map(s=>s[0]);window.resources=garageSceneResources;rig.setAutoRotate(false);
-   window.drawSet=async(id)=>{
+   window.drawSet=async(id,helmetId='helmet-'+id)=>{
      const settle=async(fn,expect)=>{
        const start=rig.metrics().frames;fn();
-       await new Promise((resolve,reject)=>{
+       return await new Promise((resolve,reject)=>{
          const timer=setTimeout(()=>reject(Error('rendered frame timeout')),30000);
          const frame=()=>{const m=rig.metrics();if(m.frames>start&&expect(m)){clearTimeout(timer);resolve(m);}else requestAnimationFrame(frame);};requestAnimationFrame(frame);
        });
      };
-     await settle(()=>{rig.setMode('car');rig.setLivery(id);rig.setSeat('helmet-'+id);},m=>m.mode==='car'&&m.livery===id&&m.seatedHelmet==='helmet-'+id&&m.drawCalls>0);
-     await settle(()=>{rig.setMode('helmet');rig.setHelmet('helmet-'+id);},m=>m.mode==='helmet'&&m.helmet==='helmet-'+id&&m.drawCalls>0);
-     await settle(()=>rig.setMode('car'),m=>m.mode==='car'&&m.livery===id&&m.drawCalls>0);
+     await settle(()=>{rig.setMode('car');rig.setLivery(id);rig.setSeat(helmetId);},m=>m.mode==='car'&&m.livery===id&&m.seatedHelmet===helmetId&&m.drawCalls>0);
+     const helmet=await settle(()=>{rig.setMode('helmet');rig.setHelmet(helmetId);},m=>m.mode==='helmet'&&m.helmet===helmetId&&m.drawCalls>0);
+     const car=await settle(()=>rig.setMode('car'),m=>m.mode==='car'&&m.livery===id&&m.drawCalls>0);
+     const select=({drawCalls,triangles,textures,geometries})=>({drawCalls,triangles,textures,geometries});
+     return {car:select(car),helmet:select(helmet)};
    };
  });
  const measure=async(cycle)=>{
@@ -38,6 +40,15 @@ try{
  };
  // Warm every new shader/texture program before measuring post-GC baseline.
  await p.evaluate(async()=>{for(const id of ids)await drawSet(id);await drawSet(ids[0]);});
+ // Compare each new design with an existing custom car/helmet at the same
+ // camera and with both lazy models already initialized.
+ const costs=await p.evaluate(async()=>{
+   const prior=await drawSet('arctic-white','polar'),current={};
+   for(const id of ids)current[id]=await drawSet(id);
+   await drawSet(ids[0]);return {prior,current};
+ });
+ console.log('design costs '+JSON.stringify(costs));
+ for(const [id,cost] of Object.entries(costs.current))assert.deepEqual(cost,costs.prior,'render cost changed '+id);
  const baseline=await measure(0);
  for(let cycle=1;cycle<=12;cycle++){
    await p.evaluate(async()=>{for(const id of ids)await drawSet(id);await drawSet(ids[0]);});
