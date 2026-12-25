@@ -56,7 +56,7 @@ try{
     const s=await d.shot();assert.equal(s.view.others.length,7);assert.equal(new Set(s.view.others.map(o=>o.id)).size,7);assert.equal(s.authority.cars.length,8);
     const hud=await d.p.locator('#view3d').innerText();assert.match(hud,/ONLINE · 2명 \+ AI 6대/);assert.doesNotMatch(hud,/증강 없는/);assert.match(hud,/8/);
     assert.equal(await d.p.locator('#o1-map .race-minimap__rival').count(),7);assert.equal(await d.p.locator('#o1-map .race-minimap__player').count(),1);
-    assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^상대/);await inside(d,'#view3d div, #view3d button, #view3d span');
+    assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^루키 드라이버 · /);await inside(d,'#view3d div, #view3d button, #view3d span');
   });
   await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
   // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
