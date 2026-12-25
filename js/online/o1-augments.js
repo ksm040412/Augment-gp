@@ -13,6 +13,9 @@ import {patch} from './o1-patch.js';
 const MODE='candidate',EVENT_TICKS=60;
 export const cardName=id=>trialCard(id,MODE,INTEGRATED_FACTORS)?.name??id;
 
+// 그리드 계약의 싱글 문구는 8번 칸 출발을 전제로 한다. 온라인에서는 서버가 알려 준 내 출발 순위로 바꾼다(글자만, 효과는 그대로).
+export const onlineCardText=(id,text,{position})=>id==='L03'?text.replace('출발 전 8위','출발 전 '+position+'위'):text;
+
 // 서버가 보낸 조각을 이어 붙여 지금 상태를 만든다. 재접속하면 처음부터 다시 받는다.
 export function createAugmentStore(){
   let status=null,tick=0,events=[],cards=[],loadouts={};
@@ -64,7 +67,7 @@ export async function createO1Selection({root,track,first,send,leave}){
     emergencyRepair:()=>ask({type:'service',op:(stage.op??-1)+1})?{ok:true,pending:true}:no,
   };
   const view=await createRaceAugmentSelectionView({raceRoot:root,selection,onTransition(){},catalog30:true,evolution:true,extendedTrack:track,
-    legendaryTrial:MODE,legendaryOverrides:INTEGRATED_FACTORS,comboUi,comboPreview:id=>stage?.view.synergies[id]??null,leave,
+    legendaryTrial:MODE,legendaryOverrides:INTEGRATED_FACTORS,cardText:onlineCardText,comboUi,comboPreview:id=>stage?.view.synergies[id]??null,leave,
     confirm:({cardId})=>{const slot=stage.offers.indexOf(cardId);return slot>=0&&ask({type:'pick',slot})?{ok:true}:no;}});
   view.host.dataset.online='';
   const edge=bindRaceSelectionBoundary({showing:view.showing,onKey:view.key});

@@ -37,6 +37,14 @@ try{
   await all(async d=>assert.deepEqual(await d.cards(),[...offer(d)]));await sleep(600);await photo(pc,'pick');await photo(pad,'pick');
   await all(async d=>{const box=await d.p.locator(O+'.app button').evaluateAll(n=>n.filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.className,r.left,r.top,r.right,r.bottom];})),v=d.p.viewportSize();
     for(const [id,l,t,r,b] of box)assert.ok(l>=-1&&t>=-1&&r<=v.width+1&&b<=v.height+1,d.name+' '+id+' 화면 밖 '+[l,t,r,b]);});
+  // 그리드 계약 문구: 두 사람 모두 자기 출발 순위(태블릿 8위, PC 7위)로 보인다. 카드 앞면·상세·읽어 주는 이름 모두
+  const deck=room.deck;for(const [d,id,rank] of [[pad,'car-0',8],[pc,'car-1',7]]){
+    const c=room.deck.cars[id];room.deck={...room.deck,cars:{...room.deck.cars,[id]:{...c,offer:{...c.offer,candidates:['L03',...c.offer.candidates.filter(x=>x!=='L03')].slice(0,3)}}}};room.sendOffer(seat(d));
+    await until(async()=>(await d.cards())[0]==='L03','그리드 계약 후보');const card=d.p.locator(O+'[data-card-id=L03]');
+    assert.match(await card.innerText(),new RegExp('출발 전 '+rank+'위 → 3위'));assert.match(await card.getAttribute('aria-label'),new RegExp('출발 전 '+rank+'위에서 3위로'));
+    await d.press(O+'[data-pick="0"]');await d.press(O+'#detail');assert.match(await d.p.locator(O+'#dialog').innerText(),new RegExp('출발 전 '+rank+'위에서 3위로'));await photo(d,'grid-contract');
+    await d.p.keyboard.press('Escape');room.deck={...room.deck,cars:{...room.deck.cars,[id]:deck.cars[id]}};room.sendOffer(seat(d));await until(async()=>JSON.stringify(await d.cards())===JSON.stringify(offer(d)),'원래 후보');
+  }
   // 태블릿: 리롤 연타. 한 번 누를 때마다 서버가 확정한 카드로 바뀐다
   const first=await pad.cards();await pad.press(O+'[data-roll="0"]');await until(async()=>(await pad.cards())[0]!==first[0],'리롤 반영');assert.deepEqual(await pad.cards(),[...offer(pad)]);
   const rollBox=await pad.p.locator(O+'[data-roll="1"]').boundingBox();for(let i=0;i<5;i++)await pad.p.touchscreen.tap(rollBox.x+rollBox.width/2,rollBox.y+rollBox.height/2);

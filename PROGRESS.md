@@ -13,10 +13,23 @@
 - 통과(로컬): Node 온라인 서버 검사 155/155(8대 10랩 완주 시드 73·59·1·11·2024, 두 화면 결과 일치, 점수 합 39, 카드 중복 없음, 두 사람 합계 2.89~3.25MB), workerd 서버 검사 154 통과·1 건너뜀(Node HTTP 서버 전용, 같은 5시드와 싱글 비교 16조합 포함), worker 16/16, Node ↔ workerd 비교 10/10, `npm test` 1349/1349(합친 뒤 1370/1370), `app:check`.
 - 통과(로컬 Chromium): 새 `o1m2-augment`(1366×768 키보드 + 844×390 터치: 선택·상세·리롤 연타·상대 대기·긴급 정비·끊김·시간 초과·발동 알림·결과 조합·다시 경기·선택 중 나가기), `o1m-grid`, `o1-browser`, `o1-return`, `o1c-browser`, `o1c-service-ui`, `o1c-hud-layout`, `o1-quality-ui`, `o1-heartbeat`, `o1-drive-cadence`, `o1-browser-matrix`, Cloudflare 브라우저 검사. 싱글 회귀 `race3d`, `synergy-rules-ui`, `app-offline`. 바뀐 온라인 화면 전부와 요청받은 싱글 검사를 골랐다.
 - main을 합친 뒤: 충돌은 `PROGRESS.md`·`ag-worker.js`(다시 만듦)·`evolution.js`·`opponent-augments.js`였고 랩 번호는 `race-format.js` 값을 읽게 맞췄다. 새 main의 선택 창은 만들 때 바로 후보를 읽어 온라인에서 간단한 선택 칸으로 떨어졌고, 첫 후보를 함께 넘기게 고쳤다(`o1m2-augment`가 찾았다). 다시 돌려 통과한 것: `npm test` 1370/1370, Node 온라인 155/155, workerd 154 통과·1 건너뜀, worker 16/16, 비교 10/10, `o1m2-augment`, `o1m-grid`, `o1-browser`, `race3d`, `synergy-rules-ui`, `app-offline`. 효과별 보정, 실제 시간 10랩 측정, 나머지 화면 검사는 합치기 전 코드의 결과다.
+- **독립 검수 통과 뒤 (2026-12-25):** main `ad37d7d`(#193, v0.2.84)를 merge 커밋으로 합쳤다. 충돌은 `ag-worker.js`(다시 만듦)와 `PROGRESS.md`(양쪽 기록 유지)뿐이었다. 7번 칸 사람에게도 그리드 계약이 '출발 전 8위 → 3위'로 나오던 문구를 온라인에서만 실제 출발 순위로 바꿨다(카드 앞면·상세·읽어 주는 이름). 효과와 싱글 문구는 그대로다. 다시 돌려 통과한 것: `npm test` 1370/1370, `app:check`, Node 온라인 156/156(문구 검사 1개 추가), workerd 154 통과·1 건너뜀(Node 전용), worker 16/16, 비교 10/10, `o1m2-augment`(두 사람의 문구 7위·8위 확인 추가), Cloudflare 브라우저 검사. 이번에 다시 돌리지 않은 것: `race3d`·`synergy-rules-ui`·`app-offline`과 나머지 온라인 화면 검사.
 - 검사 중 실패와 원인: worker 검사 1개와 `o1m-grid`는 '선택 없이 출발'이라는 옛 전제라 고쳤다. 새 화면 검사에서 상대가 선택 중에 끊겨도 표시되지 않는 문제(멈춘 동안 스냅샷이 없음)와 작은 화면에서 남은 시간이 안 보이는 문제를 찾아 제품 코드를 고쳤다.
 - 만들지 않은 것: 온라인 경기 길이 선택(방장이 고르고 기본 7랩). 지시에 따라 온라인은 10랩 그대로다.
 - 미실행: 실제 배포, M2-1 실기기, WebKit, 전체 `npm run test:browser`(바뀐 화면과 관련 검사만 골랐다).
 - 다음 작업: 독립 검수 → 사용자 병합 → `cloudflare-release` 배포 → 아이패드·아이폰에서 증강 경기 확인, 사지방 PC 진단 수치 받기. 그다음 M3(메인 메뉴 입장).
+
+### 2026-12-25 · 폰을 돌린 뒤 주행 화면이 눌려 보이는 문제 수정 (v0.2.84)
+
+- 이유: 사용자 아이폰 화면 신고(4랩, 하버 링, 콕핏). 3D 그림 전체가 옆으로 약 2.17배 늘어나고 후방 미러가 틀에서 벗어났다. 956 ÷ 440과 같은 비율이다.
+- 원인: `view3d.js`가 `resize`·`orientationchange` 신호 때 `window.innerWidth`를 한 번만 읽었다. 신호 때 폭이 아직 세로 값이면 그림이 440×440으로 남고 다시 맞출 기회가 없었다. 신고 화면의 비율과 재현 결과로 본 판단이고, 아이폰에서 직접 값을 재지는 않았다. v0.2.83에서 생긴 문제가 아니라 전부터 있던 코드다.
+- 수정: 캔버스가 실제로 놓인 크기를 쓰고, `ResizeObserver`로 그 크기가 바뀌면 다음 프레임 전에 다시 맞춘다. 세로 판단과 후방 미러 위치도 같은 크기를 쓴다. 경기 계산과 온라인 코드는 바꾸지 않았다(온라인 화면은 이미 캔버스 크기를 본다).
+- 새 검사 `tests/view3d-rotate.check.mjs`: 신호 때 옛 크기가 읽히는 상황을 세 크기에서 흉내 낸다. 고치기 전 코드는 440×440으로 실패했고, 고친 뒤 9가지 모두 통과했다.
+- 통과: `npm test` 1370/1370, `app:check`, `app-auto-update` 7종(실제 배포본 v0.2.73·v0.2.82·v0.2.83에서 올리기 포함), `mobile3d`, `touch-stuck`, `pause-tap`, `race3d-layout`, `drive3d-lost`, `hud3d-3c`, `race3d`, `app-offline`, `race-length` 증강 선택, `menu-flow`(844×390 정지), `patch-notes-design`.
+- `patch-notes-design`은 처음에 실패했다. 이번 노트가 한 줄이라 낮은 화면에서 밀 내용이 없었다. 밀기 검사는 내용이 있는 최근 노트로 하고, 최신 노트의 창·단추 검사는 따로 더했다.
+- **실패(main과 같음):** `race-rear-mirror` 287줄, 480×280에서 미러와 버튼 겹침.
+- 미실행: 실기기, WebKit, 전체 `npm run test:browser`, `app-auto-update`의 나머지 이전 버전 8종.
+- 다음 작업: 사용자 병합 → 아이폰에서 여러 번 돌려 확인.
 
 ### 2026-12-25 · 경기 길이 10·7·4랩 선택 (v0.2.83) — 독립 검수 요청
 

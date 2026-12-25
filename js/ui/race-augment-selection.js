@@ -96,9 +96,10 @@ function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null,leave=null}) {
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,cardText=null,legendaryTrial=null,legendaryOverrides=null,leave=null}) {
   const laps=selection.snapshot().totalLaps,format=formatOf(laps); // 경기 길이는 경기 도중 바뀌지 않는다
   const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides,laps);
+  const wording=(id,text)=>cardText?cardText(id,text,view):text; // 온라인: 출발 순위처럼 사람마다 다른 문구만 바꾼다. 싱글은 넘기지 않는다
   const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides,laps);
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
@@ -223,12 +224,12 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,{laps,...(extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:{})}):null;
   const comboFor=id=>comboUi?.choiceNotes(comboPreview?.(id));
   function paintCard(i,motion){
-    const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial,laps),card=el('choices').children[i].querySelector('.card');
+    const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial,laps).map(text=>wording(id,text)),card=el('choices').children[i].querySelector('.card');
     const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
     const category=span('category'+(combo?' combo':''),combo?node('span','combo-label',null,combo.compact,...(combo.brief?[span('combo-fx',combo.brief)]:[])):c.tags.join(' · '));
     const comboIcon=combo&&comboUi?.synergyGlyph?.(document,combo.iconId);if(comboIcon)category.prepend(comboIcon);
     if(combo?.ready)category.dataset.ready=combo.stage===1?'1':'2';
-    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact+(combo.brief?' '+combo.brief:''):''));
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+wording(id,c.desc)+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact+(combo.brief?' '+combo.brief:''):''));
     card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
       span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),category,span('cardtitle',c.name),
       span('effect',span('',b[0]),node('strong','',null,b[1])),
@@ -289,7 +290,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     const id=view.offer.candidates[selected],c=resolve(id);detailsOpen=true;memo(e);
     focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
     el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
-      node('div','head',null,slot(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
+      node('div','head',null,slot(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,wording(id,c.desc)),
       ...(evoFor(id)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evoFor(id)))]:[]),
       ...(comboUi?.choiceDetails(document,comboPreview?.(id))??[]),
       node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>resolve(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),

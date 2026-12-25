@@ -147,6 +147,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   const leaveText=ACADEMY?'교육 목록으로':SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
+  // 실제로 놓인 화면 크기. iPhone 은 돌리는 도중 resize 신호 때 window.innerWidth 가 옛 값일 수 있어 캔버스가 놓인 크기를 먼저 쓴다
+  const viewSize = () => ({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
   const back = el('a', { className: 'btn', href: leaveHref, textContent: '← '+leaveText });
   back.setAttribute('aria-label',leaveText);
@@ -295,7 +297,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
         rearHud.removeAttribute('data-rear');
         return null;
       }
-      rearBox = { x: r.left, y: window.innerHeight - r.bottom, width: r.width, height: r.height };
+      rearBox = { x: r.left, y: viewSize().h - r.bottom, width: r.width, height: r.height };
     }
     if (rearRecoveries !== drive.session.recoveries) {
       rearRecoveries = drive.session.recoveries;
@@ -311,7 +313,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   let paused = false;
   // 60초 FPS 측정 (주행 시작 시각부터 고정 1000ms 구간, 구간마다 실제 그린 프레임 수. 정지·세로·안내창·탭 숨김이 걸친 구간은 뺀다, perf3d.js)
   const perfRec = DRIVE && PERF.perf ? createPerfMeter() : null;
-  let portrait = window.innerHeight > window.innerWidth;
+  const isPortrait = () => { const { w, h } = viewSize(); return h > w; };
+  let portrait = isPortrait();
   let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
   let input = { steer: 0, throttle: 0, brake: 0 };
   const touch = createPointerTracker();
@@ -853,7 +856,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     lightDots.forEach((d, k) => d.classList.toggle('on', k < L.lit));
   }
   function checkOrientation() {
-    const now = window.innerHeight > window.innerWidth;
+    const now = isPortrait();
     if (now !== portrait) { interruptPreparation(); clearAll(); }
     if (now && !paused) setPaused(true);
     portrait = now;
@@ -1512,8 +1515,11 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     });
   }
 
+  let sizedW = 0, sizedH = 0, sizeDirty = false;
   const resize = () => {
-    scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    ({ w: sizedW, h: sizedH } = viewSize());
+    sizeDirty = false;
+    scene.resize(sizedW, sizedH, window.devicePixelRatio || 1);
     rearDirty = true;
     rearTooSmall = false;
     proximity?.invalidateLayout();
@@ -1523,6 +1529,16 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
   resize();
+  // 창 신호를 놓치거나 신호 때 옛 크기를 읽었어도, 캔버스가 놓인 크기가 바뀌면 다음 프레임을 그리기 직전에 다시 맞춘다
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; }).observe(canvas);
+  const syncSize = () => {
+    if (!sizeDirty) return;
+    sizeDirty = false;
+    const { w, h } = viewSize();
+    if (w === sizedW && h === sizedH) return;
+    resize();
+    if (drive) checkOrientation();
+  };
   if(raceLoading?.failed())return;
   raceLoading?.step(4);
 
@@ -1537,6 +1553,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     if (st.status !== 'running') return;
     if(benchmark?.skipFrame?.()){raf=requestAnimationFrame(loop);return;}
     if(raceLoading?.failed()){st.status='failed';st.reason='loading-timeout';return;}
+    syncSize();
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
     const benchActive=benchmark?.beforeFrame(now)??true;
