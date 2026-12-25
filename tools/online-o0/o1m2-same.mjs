@@ -3,6 +3,7 @@
 // 온라인 방은 실제 선택 절차(PICK → 확정 → 재개)를 거친다. 두 경기의 8대 상태·카드 상태·시너지를 매 계산 비교한다.
 import assert from 'node:assert/strict';
 import {rig} from './o1m-rig.mjs';
+import {formatOf} from '../../js/sim/race-format.js';
 import {createRaceLoop} from '../../js/sim/race-loop.js';
 import {setDriver,stepRace} from '../../js/sim/race.js';
 import {AI_BASIC,aiDecide,createAiDriver} from '../../js/sim/ai.js';
@@ -21,7 +22,7 @@ import {INTEGRATED_FACTORS} from '../../js/ui/ag07-race-options.js';
 import {ag07LaunchPlan} from '../../js/ui/ag07-launch.js';
 import {racePaces,raceStyles,raceCardSeed} from '../../js/ui/race-setup.js';
 export const CARDS=trialCatalog(true,true,'candidate',INTEGRATED_FACTORS);
-const LAPS=[1,3,5,7],view=(race,id)=>JSON.stringify([augmentationView(race,id),synergyRaceView(race,id)]);
+const view=(race,id)=>JSON.stringify([augmentationView(race,id),synergyRaceView(race,id)]);
 const pose=race=>race.cars.flatMap(c=>{const s=c.session,k=s.car;return [c.id,k.x,k.y,k.heading,k.vx,k.vy,k.steer,s.lap,s.dist];});
 // 방의 후보 첫 칸을 원하는 카드로 바꾼다. 확정·자격 검사는 그대로 거친다.
 export function offerCard(room,carId,cardId){
@@ -38,13 +39,13 @@ function qaDriver(id,kind,track,race){
     return makeInputFrame({carId:id,tick:v.tick,seq:seq+1,...input});
   }};
 }
-export function compareBuild({build,seed=73,mine=1.12,rival=.8,laps=10}){
+export function compareBuild({build,seed=73,mine=1.12,rival=.8,settings={trackId:'harbor-ring',laps:10},laps=settings.laps}){
   // 온라인
-  const g=rig(seed);g.auto=false;const a=g.join();a.pick=()=>0;const b=g.join();b.pick=()=>0;
+  const LAPS=formatOf(settings.laps).selectionLaps,g=rig(seed,{settings});g.auto=false;const a=g.join();a.pick=()=>0;const b=g.join();b.pick=()=>0;
   const online=g.room.race;
   const [track,aiPaces,styles,launch]=[g.room.race.track,racePaces({round:1,difficulty:'normal'}),raceStyles(),ag07LaunchPlan(new URLSearchParams({launchSeed:String(seed)}),null)];
   // 기준: 싱글 경기 고리
-  const loop=createRaceLoop(track,{seed,order:g.room.order.filter(id=>id!=='car-0'),paces:aiPaces,styles,lights:launch.lights,selectAugments:true,selectOpponentAugments:true,
+  const loop=createRaceLoop(track,{seed,laps:settings.laps,order:g.room.order.filter(id=>id!=='car-0'),paces:aiPaces,styles,lights:launch.lights,selectAugments:true,selectOpponentAugments:true,
     selectionSeed:raceCardSeed(seed,1,seed),catalog30:true,legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS,evolution:true,extendedEvolution:true,enableSynergy:enableSynergies}),single=loop.race;
   single.launchReaction=createStartReaction(single.cars,launch.goTick,seed,'normal',styles);
   enableDamage(single,damageTrialOptions('guard'));enableDamageRecovery(single,{mode:'both',trackLength:track.length,balance:{autoAmount:5}});

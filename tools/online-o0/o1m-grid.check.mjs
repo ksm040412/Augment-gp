@@ -30,7 +30,8 @@ try{
   // 1. 방 만들기, 코드 복사, 대기실에서 15초 넘게 다른 앱에 다녀오기
   await pad.press('#o1-create-grid');
   const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
-  assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대.*증강 4장/);
+  assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대 · 하버 링 · 7랩 · 증강 3장/);
+  await pad.press('#o1-laps [data-laps="10"]');await until(async()=>/10랩 · 증강 4장/.test(await pad.p.locator('#o1-mode').innerText()),'10랩으로 바꿈');
   await pad.press('#o1-copy');await until(async()=>/복사했어요|직접 복사/.test(await pad.p.locator('#o1-copy').innerText()),'복사 안내');
   await until(async()=>!await pad.p.locator('#o1-ready').isDisabled(),'차량 준비');await photo(pad,'lobby');
   await hide(pad,true);await until(()=>!room.seats[0].send,'서버가 떠남을 안다');await sleep(17000);
@@ -96,7 +97,8 @@ try{
   step('10랩 완주'+(realtime?' (실제 시간)':' (서버 계산 빨리 감기)')+', 두 화면 결과 일치, 점수 합 39');
   // 3. 다시 경기
   const old=room.runId;await pc.press('#o1-again');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');
-  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='PICK','새 경기');await picks();await until(()=>room.phase==='RACING','새 경기 출발');
+  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='LOBBY','대기실로 돌아옴');
+  await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'다시 준비'));await all(d=>d.press('#o1-ready'));await until(()=>room.phase==='PICK','새 경기');await picks();await until(()=>room.phase==='RACING','새 경기 출발');
   await all(d=>until(async()=>{const s=await d.shot();return s.phase==='RACING'&&s.authority?.go&&s.runId===room.runId&&s.view.rendered;},'두 번째 출발'));
   await all(async d=>assert.equal(await d.p.locator('#o1-lobby').isVisible(),false));
   await go();await all(d=>until(async()=>speed(await d.shot())>8,'두 번째 직접 가속'));await lift();step('같은 방에서 다시 경기 시작');

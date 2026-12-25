@@ -1,14 +1,12 @@
 // M2-2: 서킷 10곳 × 10·7·4랩 완주. 카드 수, 점수 합 39, 순위 중복 없음, 두 화면 결과 일치.
-// 길이 하나만 돌리기: AGP_LAPS=7 node --test tools/online-o0/o1m22-circuits.test.mjs
-import {test} from 'node:test';
+// 오래 걸려 길이마다 파일 하나로 나눈다(o1m22-circuits-10·7·4.test.mjs).
 import assert from 'node:assert/strict';
 import {of,rig} from './o1m-rig.mjs';
 import {ONLINE_COURSES} from '../../js/online/o1-settings.js';
-import {RACE_FORMATS} from '../../js/sim/race-format.js';
+import {raceFormat} from '../../js/sim/race-format.js';
 import {opponentAugmentReport} from '../../js/sim/opponent-augments.js';
 import {isStage4Harbor} from '../../js/sim/track.js';
-const only=process.env.AGP_LAPS;
-for(const f of RACE_FORMATS)if(!only||Number(only)===f.laps)for(const c of ONLINE_COURSES)test(c.id+' '+f.laps+'랩',t=>{
+export function checkCircuits(laps,test){const f=raceFormat(laps);for(const c of ONLINE_COURSES)test(c.id+' '+f.laps+'랩',t=>{
   const g=rig(73+c.order,{settings:null}),a=g.join(),b=g.join();
   assert.equal(g.room.handle(a.seat,{type:'settings',trackId:c.id,laps:f.laps}),undefined);
   g.ready();g.run(undefined,90000);assert.equal(g.room.phase,'FINISHED');
@@ -23,4 +21,4 @@ for(const f of RACE_FORMATS)if(!only||Number(only)===f.laps)for(const c of ONLIN
   }
   assert.deepEqual(opponentAugmentReport(g.room.race).errors,[]);assert.equal(opponentAugmentReport(g.room.race).receipts.length,6*f.cards);
   t.diagnostic(JSON.stringify({tick:g.room.race.tick,seconds:Math.round(g.room.race.tick/60),twoPlayersMB:Math.round((a.bytes+b.bytes)/1e4)/100}));
-});
+});}

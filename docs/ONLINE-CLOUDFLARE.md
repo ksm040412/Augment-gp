@@ -3,7 +3,7 @@
 **사용자 결정 (2026-12-24):** 온라인 서버는 Cloudflare로 확정했다. Render와 Oracle은 쓰지 않는다. 비용 0원, 카드 등록과 유료 전환은 금지다.
 켜는 법은 [ONLINE-CLOUDFLARE-DEPLOY.md](ONLINE-CLOUDFLARE-DEPLOY.md), 코드는 [tools/online-cloudflare](../tools/online-cloudflare/README.md)에 있다.
 
-**현재 상태 (M2-1 준비):** 8대 경기에 증강을 넣었다([ONLINE-M2.md](ONLINE-M2.md)). 아직 배포하지 않았고 로컬에서만 확인했다.
+**현재 상태 (M2-2 준비):** 8대 경기에 증강을 넣었고 방장이 서킷 10곳과 10·7·4랩을 고른다([ONLINE-M2.md](ONLINE-M2.md)). 아직 배포하지 않았고 로컬에서만 확인했다.
 
 **M1:** M0의 1대1 시험판은 사용자가 배포해 아이패드·아이폰으로 시험했다(도쿄, 왕복 평균 91ms). 2명 + AI 6대([ONLINE-M1.md](ONLINE-M1.md))는 2026-12-25 사용자가 실기기에서 아이폰·아이패드는 할 만하고 나머지 기능도 잘 된다고 확인했다. **사지방 PC는 렉이 심했고 원인은 아직 모른다**(화면 속도·왕복 시간 기록 없음).
 
