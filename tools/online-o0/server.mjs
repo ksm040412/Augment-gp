@@ -18,7 +18,7 @@ export async function startO0Server({port=0,bindHost,publicOrigin,allowedOrigins
   if(driveEnabled!==undefined&&typeof driveEnabled!=='boolean')throw Error('invalid driveEnabled');
   const serveDrive=driveEnabled??!external; // external operator explicitly opts in after review
   const host=createRoomHost({now,seed,aiCount,pickMs,resumeMs,verifyAccess:config.verifyAccess,authRequired:external,
-    serveDrive,maxRooms:MAX_ROOMS,singleActive:external});
+    serveDrive,wireOnly:external,maxRooms:MAX_ROOMS,singleActive:external});
   const rooms=host.rooms;
   let boundPort=0;
   const http=createServer(async(req,res)=>{

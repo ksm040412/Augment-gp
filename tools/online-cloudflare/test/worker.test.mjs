@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { KEY, ORIGIN, bundle, dial, door, enter, keepAlive, pair, startOnline } from './helpers.mjs';
+import { KEY, ORIGIN, bundle, dial, door, enter, keepAlive, pair, startOnline, wire } from './helpers.mjs';
 import { LIMITS, FREE, hasBudget, dayOf } from '../src/limits.mjs';
 import { mayDeploy } from '../scripts/deploy.mjs';
 const script=await bundle({entry:'../src/worker.mjs'});
@@ -54,11 +54,12 @@ test('요청 크기와 형식, 메시지 크기와 빈도 제한',async()=>{
 });
 test('1대1: 두 사람만 같은 방에 들어가고 남은 주행 모드는 거절한다',async()=>{
   const d=await door(mf,{action:'create'}),p=await dial(mf,d.path);
-  for(const m of [{type:'create'},{type:'create',aiCount:6},{type:'create',mode:'o1',aiCount:6},{type:'create',diagnostic:true}]){const n=p.messages.length;p.send(m);await p.wait(x=>p.messages.indexOf(x)>=n&&x.type==='error');}
-  p.send({type:'create',mode:'o1'});const w=await p.wait(m=>m.type==='welcome');assert.equal(w.code,d.code);
-  const g=await dial(mf,d.path);g.send({type:'join',mode:'o1',code:'00000000'});assert.equal((await g.wait(m=>m.type==='error')).reason,'invalid-room');
-  g.send({type:'join',mode:'o1',code:d.code});await g.wait(m=>m.type==='welcome');
-  const third=await dial(mf,d.path);third.send({type:'join',mode:'o1',code:d.code});assert.equal((await third.wait(m=>m.type==='error')).reason,'invalid-seat');
+  for(const m of [{type:'create'},{type:'create',aiCount:6},{type:'create',mode:'o1',wire,aiCount:3},{type:'create',mode:'o1',aiCount:0},{type:'create',mode:'o1',wire:wire+1},{type:'create',diagnostic:true}]){const n=p.messages.length;p.send(m);await p.wait(x=>p.messages.indexOf(x)>=n&&x.type==='error');}
+  assert.equal(p.messages.filter(x=>x.reason==='wire-version').length,2,'형식 버전이 없거나 다르면 거절');
+  p.send({type:'create',mode:'o1',wire});const w=await p.wait(m=>m.type==='welcome');assert.equal(w.code,d.code);
+  const g=await dial(mf,d.path);g.send({type:'join',mode:'o1',wire,code:'00000000'});assert.equal((await g.wait(m=>m.type==='error')).reason,'invalid-room');
+  g.send({type:'join',mode:'o1',wire,code:d.code});await g.wait(m=>m.type==='welcome');
+  const third=await dial(mf,d.path);third.send({type:'join',mode:'o1',wire,code:d.code});assert.equal((await third.wait(m=>m.type==='error')).reason,'invalid-seat');
   for(const x of [p,g,third])x.close();
 });
 test('재접속: 15초 안에는 같은 차, 잘못된 토큰은 거절. 재접속 뒤에도 경기가 이어진다',async t=>{
@@ -70,13 +71,24 @@ test('재접속: 15초 안에는 같은 차, 잘못된 토큰은 거절. 재접�
   await p.host.wait(x=>x.type==='snapshot'&&x.tick>10);
   p.guest.close();await p.guest.ended();
   const again=await door(m,{action:'resume',code:p.code}),bad=await dial(m,again.path);
-  bad.send({type:'resume',mode:'o1',code:p.code,token:'nope'});assert.equal((await bad.wait(x=>x.type==='error')).reason,'invalid-seat');bad.close();
-  const back=await dial(m,again.path);t.after(keepAlive(back));back.send({type:'resume',mode:'o1',code:p.code,token:p.w2.token});
+  bad.send({type:'resume',mode:'o1',wire,code:p.code,token:'nope'});assert.equal((await bad.wait(x=>x.type==='error')).reason,'invalid-seat');bad.close();
+  const back=await dial(m,again.path);t.after(keepAlive(back));back.send({type:'resume',mode:'o1',wire,code:p.code,token:p.w2.token});
   const w=await back.wait(x=>x.type==='welcome');assert.equal(w.carId,p.w2.carId);assert.equal(w.runId,p.w1.runId);
   const s=await back.wait(x=>x.type==='snapshot'),next=await back.wait(x=>x.type==='snapshot'&&x.tick>s.tick+30);assert.equal(next.phase,'RACING');
   p.host.close();back.close();
   // 둘 다 떠나면 15초 뒤 방과 반복이 정리된다.
   await eventually(async()=>(await door(m,{action:'resume',code:p.code})).reason==='room-ended',20000);
+});
+test('8대 방: 선택 없이 출발하고 이진 스냅샷이 8대를 담는다. 한 명이 나가면 기권, 둘 다 나가면 방이 닫힌다',async t=>{
+  const m=await startOnline({entry:{script}});t.after(()=>m.dispose());
+  const p=await pair(m,{aiCount:6});t.after(keepAlive(p.host,p.guest));assert.deepEqual([p.w1.aiCount,p.w1.carId,p.w2.carId],[6,'car-0','car-1']);
+  p.host.send({type:'ready'});p.guest.send({type:'ready'});
+  const s=await p.host.wait(x=>x.type==='snapshot'&&x.tick>30);assert.equal(s.cars.length,8);assert.equal(s.phase,'RACING');assert.equal(p.host.messages.some(x=>x.type==='stage'),false);
+  p.guest.send({type:'leave'});assert.deepEqual(await p.guest.ended(),{code:1000,reason:'left'});
+  assert.ok(await p.host.wait(x=>x.type==='snapshot'&&x.seats.some(v=>v.out)));
+  const d=await door(m,{action:'resume',code:p.code}),back=await dial(m,d.path);back.send({type:'resume',mode:'o1',wire,code:p.code,token:p.w2.token});
+  assert.equal((await back.wait(x=>x.type==='error')).reason,'forfeited');back.close();
+  p.host.send({type:'leave'});await eventually(async()=>!!(await door(m,{action:'resume',code:p.code})).reason,20000);
 });
 test('서버가 다시 시작되면 멈춘 방 대신 재시작을 알리고 정리한다',async t=>{
   const persist=await mkdtemp(join(tmpdir(),'agp-do-'));t.after(()=>rm(persist,{recursive:true,force:true}));

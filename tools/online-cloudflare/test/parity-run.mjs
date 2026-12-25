@@ -16,7 +16,7 @@ export function parityRun({seed,mode,aiCount=0,scripted=false,maxTicks=60000}){
   }
   return {phase:room.phase,tick:room.race.tick,result:room.result&&{entries:room.result.entries,pointsTotal:room.result.pointsTotal},receipts:room.receipts.map(r=>[r.carId,r.cardId]),trace};
 }
-export const CASES=[{seed:73,mode:'o1'},{seed:59,mode:'o1'},{seed:1,mode:'o1'},{seed:73,mode:null,aiCount:6},{seed:19,mode:null,aiCount:6},{seed:41,mode:'o1',scripted:true,maxTicks:7200}];
+export const CASES=[{seed:73,mode:'o1'},{seed:59,mode:'o1'},{seed:1,mode:'o1'},{seed:73,mode:'o1',aiCount:6},{seed:59,mode:'o1',aiCount:6},{seed:1,mode:'o1',aiCount:6},{seed:41,mode:'o1',aiCount:6,scripted:true,maxTicks:7200},{seed:73,mode:null,aiCount:6},{seed:19,mode:null,aiCount:6},{seed:41,mode:'o1',scripted:true,maxTicks:7200}];
 export function compare(a,b){
   let worst=0,first=null;const n=Math.min(a.trace.length,b.trace.length);
   for(let i=0;i<n;i++)a.trace[i].forEach((c,k)=>c.forEach((v,j)=>{const d=Math.abs(v-b.trace[i][k][j]);if(d&&first===null)first=(i+1)*20;if(d>worst)worst=d;}));

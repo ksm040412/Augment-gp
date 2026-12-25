@@ -1,6 +1,7 @@
 // 입장 절차(HTTPS → 방 주소 → 그 방에 연결), 서버 재시작 안내, 연결 시험 계산
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 import {createO1Session} from '../../js/online/o1-session.js';
 import {requestEntry} from '../../js/online/o1-entry.js';
 import {runProbe,summarize,placeName} from '../../js/online/o1-probe.js';
@@ -12,7 +13,7 @@ function bench(answers){
   const api=createO1Session({page,now:()=>t,onConnection:m=>changes.push(m),entry:async q=>{asks.push(q);const a=answers.shift();if(a.reason)throw Object.assign(Error(),a);return a;},
     socketFactory:url=>{const s={url,wire:[],readyState:0,bufferedAmount:0,open(){this.readyState=1;this.onopen();},receive(m){this.onmessage({data:JSON.stringify(m)});},
       send(v){this.wire.push(JSON.parse(v));},close(){this.readyState=3;}};sockets.push(s);return s;}});
-  const welcome=s=>s.receive({type:'welcome',code,token:'seat',mode:'o1',runId:'R',aiCount:0,carId:'car-1',phase:'LOBBY',inputSeq:-1});
+  const welcome=s=>s.receive({type:'welcome',code,token:'seat',mode:'o1',wire:WIRE_VERSION,runId:'R',aiCount:0,carId:'car-1',phase:'LOBBY',inputSeq:-1});
   return {api,sockets,asks,changes,welcome,advance:ms=>{t+=ms;}};
 }
 const good={code,path:'/online/room/'+code};

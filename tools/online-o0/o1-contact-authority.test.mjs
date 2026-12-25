@@ -58,11 +58,11 @@ test('strong re-impact while the same pair is active advances the fence, weak on
   const pair={a:0,b:1,start:2,total:2.5};
   const r={cars:[c,d],tick:2,contact:{pairs:new Map([['a:b',pair]])}};
   const wire=new O1ContactWire();
-  wire.afterStep(r);assert.equal(wire.tickByCar.get('a'),2);
-  pair.total+=0.25;r.tick++;wire.afterStep(r,pair);assert.equal(wire.tickByCar.get('b'),2);
-  pair.total+=4;r.tick++;r.contact.pairs.clear();wire.afterStep(r,pair);
+  wire.afterStep(r,[]);assert.equal(wire.tickByCar.get('a'),2);
+  pair.total+=0.25;r.tick++;wire.afterStep(r,[pair]);assert.equal(wire.tickByCar.get('b'),2);
+  pair.total+=4;r.tick++;r.contact.pairs.clear();wire.afterStep(r,[pair]);
   assert.equal(wire.tickByCar.get('a'),4);assert.equal(wire.tickByCar.get('b'),4);
-  r.tick++;wire.afterStep(r,pair);assert.equal(wire.tickByCar.get('a'),4);
+  r.tick++;wire.afterStep(r,[pair]);assert.equal(wire.tickByCar.get('a'),4);
 });
 
 test('canonical automatic and emergency repair; stale revisions, duplicate operations, locked picks and reconnect never spend/reapply',()=>{
