@@ -1,7 +1,7 @@
 // The career page is a reader of validated receipts, never a source of race awards.
 import { achievementsPanel, careerAwardIdentity, editCareerAwards } from './career-awards-panel.js?v=helmet4';
 import { careerView, careerNickname, CAREER_RECORD_VERSION } from '../sim/career.js?v=helmet4';
-import { RACE_FORMATS, FULL_FORMAT } from '../sim/race-format.js';
+import { RACE_FORMATS, FULL_FORMAT, savedFormat } from '../sim/race-format.js';
 import { DIFFICULTY_NAMES } from '../sim/teams.js';
 import { findGarageHelmet } from '../sim/garage-helmets.js?v=helmet4';
 import { findGarageLivery } from '../sim/garage-liveries.js?v=helmet4';
@@ -88,9 +88,10 @@ function recordTile(name,record,prefix=''){
 }
 // 최고 랩은 함께 비교하되 길이를 보여 주고, 완주 시간은 길이마다 따로 보여 준다(10랩은 기록이 없어도 표시)
 function recordTiles(r,when=''){
-  const finishes=RACE_FORMATS.filter(f=>f===FULL_FORMAT||r.bestFinishes?.[f.laps]);
-  return [recordTile((when||'개인 ')+'베스트 랩',r.bestLap,r.bestLap&&r.bestLap.laps+'랩 경기 · '),
-    ...finishes.map(f=>recordTile(when+'최고 '+f.laps+'랩 완주',r.bestFinishes?.[f.laps]))];
+  const finish=f=>f===FULL_FORMAT?r.bestFinish:r.bestFinishes?.[f.laps];
+  const finishes=RACE_FORMATS.filter(f=>f===FULL_FORMAT||finish(f));
+  return [recordTile((when||'개인 ')+'베스트 랩',r.bestLap,r.bestLap&&savedFormat(r.bestLap.laps).laps+'랩 경기 · '),
+    ...finishes.map(f=>recordTile(when+'최고 '+f.laps+'랩 완주',finish(f)))];
 }
 function circuits(){
   const list=el('div','record-list');

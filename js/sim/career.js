@@ -136,7 +136,7 @@ function change(ms,old) {
   return {kind:old?'improved':'first',previousMs:old?.ms??null,currentMs:ms,deltaMs:old?old.ms-ms:null};
 }
 function emptyTrack(trackId) {
-  return {trackId,starts:0,finishes:0,wins:0,podiums:0,bestRank:null,bestLap:null,bestFinish:null,bestFinishes:{},versions:[]};
+  return {trackId,starts:0,finishes:0,wins:0,podiums:0,bestRank:null,bestLap:null,bestFinish:null,versions:[]};
 }
 function project(events,nickname,wanted=null) {
   nickname=careerNickname(nickname);
@@ -154,22 +154,23 @@ function project(events,nickname,wanted=null) {
     // Participation is only counted from a settled finish, never from an unverified start/abandon.
     t.starts++; t.finishes++; t.wins+=Number(e.rank===1); t.podiums+=Number(e.rank<=3); t.bestRank=Math.min(t.bestRank??8,e.rank);
     let bucket=byVersion.get(e.recordVersion);
-    if (!bucket) {bucket={recordVersion:e.recordVersion,bestLap:null,bestFinish:null,bestFinishes:{}}; byVersion.set(e.recordVersion,bucket); t.versions.push(bucket);}
+    if (!bucket) {bucket={recordVersion:e.recordVersion,bestLap:null,bestFinish:null}; byVersion.set(e.recordVersion,bucket); t.versions.push(bucket);}
     // 최고 랩은 길이와 관계없이 함께, 총 경기 시간은 같은 길이끼리만 비교한다
     const laps=careerEventLaps(e);
-    const lapRecord=change(e.bestLapMs,bucket.bestLap), finishRecord=change(e.elapsedMs,bucket.bestFinishes[laps]);
-    const result=ms=>({ms,laps,difficulty:e.difficulty,augments:e.augments.slice(),runId:e.runId,seasonNumber:run.number,round:e.round,recordVersion:e.recordVersion});
+    // 10랩은 이전 버전과 같은 칸(bestFinish)만 쓰고, 짧은 경기 기록이 생길 때만 bestFinishes 를 더한다
+    const full=laps===DEFAULT_LAPS, lapRecord=change(e.bestLapMs,bucket.bestLap), finishRecord=change(e.elapsedMs,full?bucket.bestFinish:bucket.bestFinishes?.[laps]);
+    const result=ms=>({ms,...lapsField(laps),difficulty:e.difficulty,augments:e.augments.slice(),runId:e.runId,seasonNumber:run.number,round:e.round,recordVersion:e.recordVersion});
     if (lapRecord.kind!=='none') bucket.bestLap={...result(e.bestLapMs),augments:(e.bestLapAugments??e.augments).slice(),
       lapNumber:e.bestLapRound??null,combinationAt:e.bestLapRound==null?'finish':'lap'};
     if (finishRecord.kind!=='none') {
-      bucket.bestFinishes[laps]=result(e.elapsedMs);
-      if (laps===DEFAULT_LAPS) bucket.bestFinish=bucket.bestFinishes[laps]; // 이전 화면이 읽던 '최고 10랩 완주'
+      if (full) bucket.bestFinish=result(e.elapsedMs);
+      else (bucket.bestFinishes??={})[laps]=result(e.elapsedMs);
     }
-    if (e.recordVersion===CAREER_RECORD_VERSION) {t.bestLap=bucket.bestLap; t.bestFinish=bucket.bestFinish; t.bestFinishes=bucket.bestFinishes;}
+    if (e.recordVersion===CAREER_RECORD_VERSION) {t.bestLap=bucket.bestLap; t.bestFinish=bucket.bestFinish; if(bucket.bestFinishes)t.bestFinishes=bucket.bestFinishes;}
     if (e.final) {
       const f=e.final, champion=f.rank===1;
       stats.championships+=Number(champion); stats.bestSeasonRank=Math.min(stats.bestSeasonRank??8,f.rank);
-      seasons.push({runId:e.runId,seasonNumber:run.number,difficulty:e.difficulty,laps:careerEventLaps(e),
+      seasons.push({runId:e.runId,seasonNumber:run.number,difficulty:e.difficulty,...lapsField(careerEventLaps(e)),
         rank:f.rank,points:f.points,wins:f.wins,podiums:f.podiums,champion:champion,xp:run.xp,
         rounds:f.rounds.map(r=>({...r,points:RACE_POINTS[r.rank-1]})),creditedRounds:run.ranks.size});
     }

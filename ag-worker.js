@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "b8af25300ee6c875";
-const BYTES = 58752859;
+const REVISION = "b3790e2009a0ad98";
+const BYTES = 58753072;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -308,7 +308,7 @@ const FILES = [
 ["js/sim/blue-flags.js","sha256-ejXamfT04Jmy3HQl+0Ef36R8tC75Tug+XaQhDW23Jm4="],
 ["js/sim/car.js","sha256-5rw4SHHv0xelcfTNQ87SiDzlU1eBk4tNYbKJ0t8/mZM="],
 ["js/sim/career-achievements.js","sha256-xV5xIrmJ7HO8CURCy4qNDnhgKBk2u3/9qw9eQUscOUQ="],
-["js/sim/career.js","sha256-eQi1au0BSYBhJWLogN1R+MnXkWFaK1/r3Ikcu5st6e0="],
+["js/sim/career.js","sha256-LS1A5JsHh2rltwTFvZamMdpQVlqEaoaY0DHX1N2fEFE="],
 ["js/sim/catalog30-effects.js","sha256-2eyXKNq+9ebEx5U9bOtozpoCISrObaBha+Lqbb/4C/Y="],
 ["js/sim/championship.js","sha256-2Tm31vuYfZ77J04wShAUwsroA3ymdq6NXSW8UXCSOYw="],
 ["js/sim/clock.js","sha256-ldDTZ0Bt9ykLRgU+jbhkbx014FHMbcUtKiAZMQ+60H0="],
@@ -397,7 +397,7 @@ const FILES = [
 ["js/ui/app-home.js","sha256-hRbuSlZhV+4aCDW6w+o0HJyqdoNKwfuAn4uRuw6vZRU="],
 ["js/ui/app-return.js","sha256-LSt2GhfQxpfC0tVMkZkUiR26PcxdwTx3q0lvkF+xZaY="],
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
-["js/ui/career-page.js","sha256-WROmXy2pHP9Qu0WhRTtgi+xvjhKsgAosFHfrb9dnevc="],
+["js/ui/career-page.js","sha256-eVq+KbumsdEotJarQgYZPBFwm2ERN9t8hAnCeCT5z7g="],
 ["js/ui/career-reward-view.js","sha256-+ojzkNezxKaBuXwG7l7K9+3NI9gmNM0Fx+GfqhCSPv4="],
 ["js/ui/career-storage.js","sha256-/PUpJ+eArvKPuph6GBMfKfKByHouAAH46xFrS12f19g="],
 ["js/ui/championship-checkpoint.js","sha256-ak2hxVFUw7SPbsDxJlcQtCo+jQhVCNRu/jKHCH9c964="],

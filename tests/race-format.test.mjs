@@ -105,9 +105,7 @@ test('이전 커리어 저장본·코드와 화면 값이 그대로다', async (
   assert.equal(storage.getItem(CAREER_KEY), legacy.careerRaw);
   assert.deepEqual(c.data.events, JSON.parse(legacy.careerRaw).events);
   const now = JSON.parse(JSON.stringify(careerView(c.data.events)));
-  // 길이 표시로 늘어난 칸만 빼면 이전 결과와 같다
-  for (const t of now.tracks) { for (const b of [t, ...t.versions]) { assert.equal(b.bestFinishes[10]?.ms, b.bestFinish?.ms); delete b.bestFinishes; for (const r of [b.bestLap, b.bestFinish]) if (r) { assert.equal(r.laps, 10); delete r.laps; } } }
-  for (const s of now.seasons) { assert.equal(s.laps, 10); delete s.laps; }
+  // 10랩 기록에는 새 칸이 생기지 않는다 → 이전 결과와 완전히 같다
   assert.deepEqual(now, legacy.careerView);
   const empty = memory(), p = previewCareerImport(legacy.careerCode, { storage: empty });
   assert.ok((await commitCareerImport(p.token, { storage: empty, confirmed: true })).ok);

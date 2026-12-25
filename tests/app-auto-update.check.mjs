@@ -197,7 +197,7 @@ async function killed() {
     await holder.close(); // automatic handoff, no click/reload or direct call to showUpdateNotes
     await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.85/); assert.equal(await records(p), before);
     await confirmSeen(p, '0.2.85');
-    assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '84'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
+    assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '85'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
   } finally { await c?.close().catch(() => {}); site.close(); rmSync(dir, { recursive: true, force: true }); }
 }
 // Two real windows in a single profile: a manual update may reload both homes. Use the real
