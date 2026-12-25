@@ -58,7 +58,7 @@ export function compareBuild({build,seed=73,mine=1.12,rival=.8,laps=10}){
   const drivers=race=>{for(const [id,pace] of [['car-0',mine],['car-1',rival]])setDriver(race,id,typeof pace==='string'?qaDriver(id,pace,track,race):createAiDriver(id,track,{pace,style:null}),{log:false});};
   // 영수증 내용은 방이 확정한 것을 쓴다(후보·등급은 비교 대상이 아니다). 장착·시너지 판정은 각 경기가 따로 한다.
   const receipt=id=>single.synergyTrial.receipt({...g.room.receipts.findLast(r=>r.carId===id),raceId:loop.selection.raceId});
-  g.ready=()=>{};for(const p of [a,b]){p.pick=null;g.room.handle(p.seat,{type:'ready'});}a.pick=b.pick=()=>0;
+  g.ready=()=>{};for(const p of [a,b]){p.pick=null;g.prepare(p);}a.pick=b.pick=()=>0;
   pickOnline();
   if(build[0]==='L03'){const r=g.room.receipts.find(x=>x.cardId==='L03');assert.ok(grantTrialGridContract(single,'car-0',single.cars.map(c=>c.id),r.remainingRerolls+r.spentRerolls,r.gridPlan));}
   else assert.ok(grantTrialAugment(single,'car-0',build[0]));

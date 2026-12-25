@@ -4,7 +4,7 @@ import {createAG06Hud} from '../ui/ag06-hud.js';
 import {createRaceMinimap} from '../ui/race-minimap.js';
 import {mountPaceRibbons} from '../ui/ag07-presentation.js';
 
-export function mountO1RaceHud({root,track,selfId,rivalIds,humanId}){
+export function mountO1RaceHud({root,track,selfId,rivalIds,humanId,laps}){
   const slot=root.querySelector('#o1-map'),rear=root.querySelector('#o1-rear');
   const cars=[{id:selfId,isPlayer:true,finished:false},...rivalIds.map(id=>({id,isPlayer:false,finished:false}))],eight=cars.length===8;
   const map=createRaceMinimap(track,{cars});
@@ -20,8 +20,8 @@ export function mountO1RaceHud({root,track,selfId,rivalIds,humanId}){
     update(p,rivalPoses,state){
       cars[0].finished=!!p.done;rivalPoses.forEach((r,i)=>{cars[i+1].finished=!!r.done;});
       map.update(p,rivalPoses,false);
-      const grid=!state.go,lap=p.done?10:Number.isInteger(p.lap)?Math.min(10,p.lap+1):null;
-      hud.update({view:state.view,lap,maxLaps:10,rank:p.rank,total:cars.length,
+      const grid=!state.go,max=laps(),lap=p.done?max:Number.isInteger(p.lap)?Math.min(max,p.lap+1):null;
+      hud.update({view:state.view,lap,maxLaps:max,rank:p.rank,total:cars.length,
         tick:state.tick,grid,locked:!p.launched,finished:!!p.done,spin:!!p.spinning,recoveries:p.recoveries,
         speed:Math.abs(p.speed??0)*3.6});
       pace.update(state.phase==='RACING'&&state.go,p.speed??0);

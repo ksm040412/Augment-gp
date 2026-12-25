@@ -14,7 +14,7 @@ export function equip(g,build){
 }
 test('속도 경계: 0~380km/h 를 1km/h 간격으로 봐도 수치표와 같다',()=>{
   for(const build of [BUILDS[8],BUILDS[2],BUILDS[10],BUILDS[1]]){
-    const g=rig(73);g.join();g.join();const pick=equip(g,build);for(const p of g.players)g.room.handle(p.seat,{type:'ready'});pick();
+    const g=rig(73);g.join();g.join();const pick=equip(g,build);for(const p of g.players)g.prepare(p);pick();
     for(const T of [900,5600,10500,15500]){
       while(g.room.race.tick<T){g.run(()=>g.room.phase==='PICK'||g.room.race.tick>=T);pick();}
       const race=g.room.race,plan=drivePlan(race,'car-0');
@@ -25,7 +25,7 @@ test('속도 경계: 0~380km/h 를 1km/h 간격으로 봐도 수치표와 같다
   assert.deepEqual([...SPEED_EDGES].sort((a,b)=>a-b),[...SPEED_EDGES]);
 });
 test('시간: 0.4초 앞의 어느 계산을 봐도 하나씩 구한 값과 같다. 미리보기는 경기를 바꾸지 않는다',()=>{
-  const g=rig(73);g.join();g.join();const pick=equip(g,BUILDS[1]);for(const p of g.players)g.room.handle(p.seat,{type:'ready'});pick();
+  const g=rig(73);g.join();g.join();const pick=equip(g,BUILDS[1]);for(const p of g.players)g.prepare(p);pick();
   let seen=0,edges=0;
   while(g.room.race.tick<9000&&g.room.phase!=='FINISHED'){
     const to=g.room.race.tick+7;g.run(()=>g.room.phase==='PICK'||g.room.race.tick>=to);pick();

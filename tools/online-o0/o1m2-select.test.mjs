@@ -10,7 +10,7 @@ import {opponentAugmentReport} from '../../js/sim/opponent-augments.js';
 import {patch} from '../../js/online/o1-patch.js';
 import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 const last=(p,type)=>of(p,type).at(-1);
-const both=g=>{for(const p of g.players)g.room.handle(p.seat,{type:'ready'});};
+const both=g=>{for(const p of g.players)g.prepare(p);};
 const pick=(g,p,slot=0)=>g.room.handle(p.seat,{type:'pick',seq:g.room.seq,slot,revision:last(p,'stage').revision});
 const cards=(g,id)=>augmentationView(g.room.race,id).cards.map(c=>c.id);
 // 화면이 받은 조각을 모두 이어 붙인 내 카드 상태
@@ -102,7 +102,7 @@ test('카드를 두 번 받지 않는다. 다시 경기에서는 카드·리롤�
   for(const e of r.entries){assert.equal(e.augments.length,4,e.carId);assert.equal(new Set(e.augments).size,4);}
   assert.equal(g.room.receipts.length,8);assert.deepEqual(opponentAugmentReport(g.room.race).errors,[]);
   assert.equal(opponentAugmentReport(g.room.race).receipts.length,24);
-  const n=a.got.length;g.room.handle(a.seat,{type:'again'});g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'PICK');assert.equal(g.room.seq,1);
+  const n=a.got.length;g.room.handle(a.seat,{type:'again'});g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'LOBBY');both(g);assert.equal(g.room.phase,'PICK');assert.equal(g.room.seq,1);
   const s=last(a,'stage');assert.equal(s.rolls,4);assert.deepEqual(s.view.owned,[]);assert.deepEqual(status(a,n).cards,[]);assert.deepEqual(a.got.slice(n).find(m=>m.type==='loadouts').cars,{});
 });
 test('기권한 사람은 기다리지 않는다. 카드는 AI가 모는 동안에도 이어서 받는다',()=>{
@@ -114,6 +114,6 @@ test('방 처리 전체(이진 형식·버전 2)에서도 선택이 오간다',(
   let now=0;const host=createRoomHost({seed:73,now:()=>now,wireOnly:true,lobbyMs:300000});
   const open=()=>{const got=[];let up=true;const link={isOpen:()=>up,buffered:()=>0,send:v=>typeof v==='string'&&got.push(JSON.parse(v)),close(){up=false;},terminate(){up=false;}};const c=host.connect(link);return {got,say:m=>c.message(JSON.stringify(m)),last:t=>got.findLast(m=>m.type===t)};};
   assert.equal(WIRE_VERSION,2);const a=open(),b=open();a.say({type:'create',mode:'o1',aiCount:6,wire:2});b.say({type:'join',mode:'o1',code:a.last('welcome').code,wire:2});
-  a.say({type:'ready'});b.say({type:'ready'});assert.equal(a.last('stage').view.offer.candidates.length,3);
+  for(const p of [a,b]){p.say({type:'loaded',rev:0});p.say({type:'ready',rev:0});}assert.equal(a.last('stage').view.offer.candidates.length,3);
   a.say({type:'pick',seq:1,slot:0,revision:0});b.say({type:'pick',seq:1,slot:0,revision:0});assert.equal(a.last('applied').phase,'RACING');assert.equal(a.last('loadouts').cars['car-1'].length,1);
 });

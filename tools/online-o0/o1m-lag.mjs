@@ -35,7 +35,7 @@ export function driver(room,seat,seed,careless){
 }
 export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
-  let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,now:()=>wall}),track=room.race.track;
+  let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,settings:cars===8?{trackId:'harbor-ring',laps:10}:null,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
   const oneWay=()=>base/2+(spread?-Math.log(1-nextFloat(rng)*.999)*spread/2:0);
   const links=[0,1].map(i=>{
@@ -49,7 +49,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
     });
     l.motion=motionOf({track,selfId:l.seat.carId,now:()=>wall});l.drive=driver(room,l.seat,seed*7+i,careless);return l;
   });
-  for(const l of links)room.handle(l.seat,{type:'ready'});
+  for(const l of links){if(room.grid)room.handle(l.seat,{type:'loaded',rev:room.rev});room.handle(l.seat,{type:'ready',rev:room.rev});}
   if(cars===2)for(const l of links)room.handle(l.seat,{type:'pick',seq:1,slot:0,revision:0});
   const rtts=[];let recent=new Map(),wallTouch=new Map(),surface=new Map();
   const total=Math.round(seconds*60);
