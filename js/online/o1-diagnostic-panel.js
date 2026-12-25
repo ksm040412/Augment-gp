@@ -19,6 +19,7 @@ export function diagnosticPanel(read){
       '서버 물리 '+fmt(s.physicsHz,' Hz')+' · 스냅샷 '+fmt(s.snapshotHz,' Hz'),
       '이 좌석 수신 / 송신 '+r.localApplicationBytes.rx+' / '+r.localApplicationBytes.tx+' B · 끊김 '+r.disconnects+'회',
       '10cm 초과 보정 '+fmt(k.over10cm)+'회 · 최근 / 최대 '+fmt(k.lastM,'m')+' / '+fmt(k.maxM,'m')+' · 강제 재설정 '+fmt(k.hardResets)+'회',
+      '그중 충돌 때 '+fmt(k.impacts)+'회 · 최대 '+fmt(k.impactMaxM,'m'),
       '마지막 화면 / 스냅샷 경과 '+fmt(v.lastSubmitAgeMs,'ms')+' / '+fmt(v.lastSnapAgeMs,'ms'),
       '화면 제출은 GPU·디스플레이 완료 시점이 아니며, 수신 지연에는 브라우저 정체도 포함됩니다.',
     ].join('\n');

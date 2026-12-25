@@ -1,0 +1,99 @@
+// M1 확인: 브라우저 2개로 대기실 → 8대 주행 → 완주 → 다시 경기 → 끊김·재접속·기권. 1366×768 키보드 + 844×390 터치.
+// 로컬 Chromium(소프트웨어 렌더링) 결과다. 실기기·실제 인터넷·FPS 결과가 아니다.
+// 10랩은 실제로 7분쯤 걸린다. 기본은 서버 계산을 빨리 감아 완주시키고, AGP_REALTIME=1이면 실제 시간으로 끝까지 기다린다.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {setDriver} from '../../js/sim/race.js';
+import {startO0Server} from './server.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const until=async(f,what,ms=40000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await sleep(50);}throw Error('기다림 초과: '+what);};
+const server=await startO0Server({seed:73}),base=server.url.replace('ws:','http:').replace(/\/$/,''),browsers=[],errors=[],shots=process.env.AGP_CAPTURES,realtime=process.env.AGP_REALTIME==='1';
+if(shots)await mkdir(shots,{recursive:true});
+const step=m=>console.log('통과: '+m);
+try{
+  const make=async(options,touch)=>{
+    const b=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});browsers.push(b);
+    const context=await b.newContext({...options,permissions:touch?[]:['clipboard-read','clipboard-write']}),p=await context.newPage();p.setDefaultTimeout(40000);
+    p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+    const cdp=await context.newCDPSession(p),d={p,context,touch,name:touch?'pad':'pc',shot:()=>p.evaluate(()=>window.__agpO1?.snapshot()),press:s=>touch?p.locator(s).tap():p.locator(s).click(),
+      status:()=>p.locator('#o1-status').innerText(),finger:(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points})};
+    await p.goto(base+'/online-o1.html?check=1');await p.locator('#o1-create-grid').waitFor();return d;
+  };
+  const [pc,pad]=await Promise.all([make({viewport:{width:1366,height:768}},false),make({viewport:{width:844,height:390},hasTouch:true,isMobile:true},true)]),both=[pc,pad],all=f=>Promise.all(both.map(f));
+  const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};
+  const hide=(d,v)=>d.p.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'));if(!v)dispatchEvent(new Event('pageshow'));},v);
+  const inside=async(d,sel)=>assert.deepEqual(await d.p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>[e.tagName+'#'+e.id,e.getBoundingClientRect()])
+    .filter(([,r])=>r.width&&(r.left<-1||r.right>innerWidth+1)).map(([n,r])=>n+' '+r.left+'~'+r.right),sel),[],d.name+' 가로로 넘침');
+  // 1. 방 만들기, 코드 복사, 대기실에서 15초 넘게 다른 앱에 다녀오기
+  await pad.press('#o1-create-grid');
+  const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
+  assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대.*증강 없는 시험 경기/);
+  await pad.press('#o1-copy');await until(async()=>/복사했어요|직접 복사/.test(await pad.p.locator('#o1-copy').innerText()),'복사 안내');
+  await until(async()=>!await pad.p.locator('#o1-ready').isDisabled(),'차량 준비');await photo(pad,'lobby');
+  await hide(pad,true);await until(()=>!room.seats[0].send,'서버가 떠남을 안다');await sleep(17000);
+  assert.equal(room.phase,'LOBBY');assert.match(await pad.p.locator('#o1-grace').innerText(),/10\d초/);
+  await hide(pad,false);await until(()=>room.seats[0].send,'대기실로 돌아옴');
+  step('대기실에서 17초 다른 앱에 있다가 같은 방으로 돌아왔다');
+  await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
+  assert.match(await pc.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대/);
+  await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code);
+  await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'준비 버튼'));await all(d=>d.press('#o1-ready'));
+  // 2. 주행: 선택 없이 출발, 8대, 두 사람이 직접 출발
+  await all(d=>until(async()=>{const s=await d.shot();return s?.authority?.go&&s.view?.rendered;},'출발 신호'));
+  assert.equal(room.phase,'RACING');await all(async d=>assert.equal(await d.p.locator('#o1-picking').isVisible(),false));
+  const gas=await pad.p.locator('[data-control=throttle]').boundingBox(),finger={x:gas.x+gas.width/2,y:gas.y+gas.height/2,id:1};
+  const go=async()=>{await pc.p.keyboard.down('ArrowUp');await pad.finger('touchStart',[finger]);},lift=async()=>{await pc.p.keyboard.up('ArrowUp');await pad.finger('touchEnd',[finger]);};
+  const speed=s=>s.authority.cars.find(c=>c.id===s.carId).speed;
+  await go();await all(d=>until(async()=>speed(await d.shot())>10,'직접 가속'));await photo(pc,'race');await photo(pad,'race');
+  await all(async d=>{
+    const s=await d.shot();assert.equal(s.view.others.length,7);assert.equal(new Set(s.view.others.map(o=>o.id)).size,7);assert.equal(s.authority.cars.length,8);
+    const hud=await d.p.locator('#view3d').innerText();assert.match(hud,/증강 없는 시험 경기/);assert.match(hud,/8/);
+    assert.equal(await d.p.locator('#o1-map .race-minimap__rival').count(),7);assert.equal(await d.p.locator('#o1-map .race-minimap__player').count(),1);
+    assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^상대/);await inside(d,'#view3d div, #view3d button, #view3d span');
+  });
+  await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
+  // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
+  async function finish(run){
+    const auto=()=>{for(const s of run.seats)if(s.send)setDriver(run.race,s.carId,run.ais.get(s.carId),{log:false});};
+    auto();if(realtime){await until(()=>run.phase==='FINISHED','실제 시간 완주',12*60_000);return;}
+    for(;run.phase==='RACING';await sleep(5))for(let i=0;i<240&&run.phase==='RACING';i++)run.step(performance.now());
+  }
+  const table=d=>d.p.locator('#o1-result-rows tr').evaluateAll(rows=>rows.map(r=>({car:r.dataset.car,cells:[...r.cells].map(c=>c.textContent)})));
+  async function results(run){
+    await all(d=>until(async()=>await d.p.locator('#o1-last').isVisible(),'결과 화면'));const [a,b]=[await table(pc),await table(pad)],truth=run.result;
+    assert.deepEqual(a.map(r=>[r.car,r.cells[0],...r.cells.slice(2)]),b.map(r=>[r.car,r.cells[0],...r.cells.slice(2)]),'두 화면이 같은 결과');
+    assert.deepEqual(a.map(r=>r.car),truth.entries.map(e=>e.carId));assert.deepEqual(a.map(r=>Number(r.cells[4])),truth.entries.map(e=>e.points));
+    assert.equal(a.reduce((n,r)=>n+Number(r.cells[4]),0),39);assert.ok(a.every(r=>/^\d+:\d\d\.\d{3}$/.test(r.cells[2])&&/^\d+:\d\d\.\d{3}$/.test(r.cells[3])));
+    await all(d=>inside(d,'#o1-last td, #o1-last button, #o1-actions button'));
+    await all(async d=>{for(const id of ['#o1-again','#o1-leave']){const r=await d.p.locator(id).boundingBox();assert.ok(r.y>=0&&r.y+r.height<=d.p.viewportSize().height,d.name+' '+id+' 밀지 않아도 보인다 '+JSON.stringify(r));}});return a;
+  }
+  await finish(room);const first=await results(room);assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
+  step('10랩 완주'+(realtime?' (실제 시간)':' (서버 계산 빨리 감기)')+', 두 화면 결과 일치, 점수 합 39');
+  // 3. 다시 경기
+  const old=room.runId;await pc.press('#o1-again');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');
+  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='RACING','새 경기');
+  await all(d=>until(async()=>{const s=await d.shot();return s.phase==='RACING'&&s.authority?.go&&s.runId===room.runId&&s.view.rendered;},'두 번째 출발'));
+  await all(async d=>assert.equal(await d.p.locator('#o1-lobby').isVisible(),false));
+  await go();await all(d=>until(async()=>speed(await d.shot())>8,'두 번째 직접 가속'));await lift();step('같은 방에서 다시 경기 시작');
+  // 4. 주행 중 끊김 → AI 대신 운전 → 돌아와 이어받기
+  const seat=room.seats.find(s=>s.carId===room.seats.find(x=>x.carId==='car-0').carId),car=room.race.byId[seat.carId]; // 방을 만든 태블릿
+  await hide(pad,true);await until(()=>!seat.send,'끊김');assert.equal(car.driver.type,'ai');
+  await until(async()=>/끊김 \(AI 운전\)/.test(await pc.p.locator('#o1-rival-input').innerText()),'상대 끊김 표시');
+  const from=car.session.car.x;await sleep(3000);assert.notEqual(car.session.car.x,from);
+  await hide(pad,false);await until(()=>seat.send&&car.driver.type==='human','이어받음');await until(async()=>(await pad.shot()).phase==='RACING','주행 화면');
+  await pad.finger('touchStart',[finger]);await until(async()=>(await pad.shot()).authority.cars.find(c=>c.id===seat.carId).input.throttle===1,'돌아온 뒤 직접 가속');await pad.finger('touchEnd',[finger]);
+  step('끊긴 동안 AI가 몰고, 돌아온 뒤 이어받았다');
+  // 5. 15초 초과 → 기권, 남은 사람은 끝까지
+  await hide(pad,true);await until(()=>seat.out,'기권',25000);assert.equal(room.phase,'RACING');
+  await until(async()=>/기권 \(AI 운전\)/.test(await pc.p.locator('#o1-rival-input').innerText()),'상대 기권 표시');await photo(pc,'forfeit');
+  await hide(pad,false);await sleep(1000);assert.match(await pad.status(),/15초|기권/);await pad.press('#o1-reconnect').catch(()=>{});await until(async()=>/기권으로 처리/.test(await pad.status()),'기권 안내');
+  await finish(room);await until(async()=>await pc.p.locator('#o1-last').isVisible(),'기권 경기 결과');
+  assert.ok((await table(pc)).some(r=>r.car==='car-0'&&/상대 \(기권\)/.test(r.cells[1])));assert.match(await pc.p.locator('#o1-again-state').innerText(),/나갔어요/);assert.equal(await pc.p.locator('#o1-again').isDisabled(),true);
+  await pc.press('#o1-leave');await pc.p.getByText('방에서 나왔습니다').waitFor();assert.ok(await pc.p.locator('#o1-create-grid').isVisible());
+  step('15초 초과는 기권, AI가 완주, 남은 사람은 결과를 보고 나왔다');
+  assert.deepEqual(errors,[]);console.log('PASS o1m-grid 1366×768 키보드 · 844×390 터치');
+}catch(e){console.error(e.stack,errors);process.exitCode=1;}
+finally{await Promise.allSettled(browsers.map(b=>b.close()));await server.close();}

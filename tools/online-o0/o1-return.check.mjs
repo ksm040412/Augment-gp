@@ -17,7 +17,7 @@ try{
     const b=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});browsers.push(b);
     const context=await b.newContext({viewport:{width,height},hasTouch:true,isMobile:true}),p=await context.newPage();p.setDefaultTimeout(30000);
     p.on('pageerror',e=>errors.push(e.message));const cdp=await context.newCDPSession(p),sent=[];let welcomes=0;
-    p.on('websocket',w=>{w.on('framesent',f=>{const m=JSON.parse(f.payload);if(m.type==='input')sent.push(m);});w.on('framereceived',f=>{if(JSON.parse(f.payload).type==='welcome')welcomes++;});});
+    p.on('websocket',w=>{w.on('framesent',f=>{const m=JSON.parse(f.payload);if(m.type==='input')sent.push(m);});w.on('framereceived',f=>{if(typeof f.payload==='string'&&JSON.parse(f.payload).type==='welcome')welcomes++;});});
     const touch=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y,id])=>({x,y,id}))});
     const scale=()=>p.evaluate(()=>visualViewport.scale);
     // held: 이미 누르고 있는 손가락. 두 손가락을 벌렸다가 뗀다.
@@ -43,7 +43,13 @@ try{
     await d.p.goto(base+'/online-o1.html?check=1');await d.p.locator('#o1-create').waitFor();assert.equal(await d.scale(),1);
     for(const px of await d.p.evaluate(()=>[...document.querySelectorAll('input,textarea')].map(e=>parseFloat(getComputedStyle(e).fontSize))))assert.ok(px>=16,'입력 글자 '+px);
     const box=await d.p.locator('#o1-lobby').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
-    await d.pinch(x,y);await d.pinch(20,d.height/2);await d.doubleTap(x,box.y+20);assert.equal(await d.scale(),1,'대기실 배율');
+    await d.pinch(x,y);await d.pinch(20,d.height/2);await d.pinch(d.width/2,20);await d.doubleTap(x,box.y+20);
+    const wide=await d.scale();assert.equal(wide,1,'대기실 배율(맨 위 띠 벌리기 포함)');
+    // 한쪽만 빠져도 Chromium에서는 다른 쪽이 막아 배율이 그대로라, 두 장치를 따로 확인한다(iPad Safari는 둘 다 쓴다).
+    assert.deepEqual(await d.p.evaluate(()=>{const lobby=document.getElementById('o1-lobby'),t=n=>new Touch({identifier:n,target:lobby,clientX:200+n*50,clientY:200});
+      const move=new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[t(1),t(2)]}),pinch=new Event('gesturestart',{bubbles:true,cancelable:true});
+      return {twoFingers:!lobby.dispatchEvent(move),gesture:!lobby.dispatchEvent(pinch),page:getComputedStyle(document.documentElement).touchAction,lobby:getComputedStyle(lobby).touchAction};}),
+      {twoFingers:true,gesture:true,page:'none',lobby:'pan-y'},'확대 막기 장치 두 개');
     // 위아래 밀기: 내용이 넘치게 창 높이만 줄여서 확인한다.
     await d.p.locator('#o1-lobby').evaluate(e=>{e.style.maxHeight='180px';});
     const c=await d.p.locator('#o1-lobby').boundingBox(),cx=c.x+c.width-14;

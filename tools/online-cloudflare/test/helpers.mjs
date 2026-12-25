@@ -2,6 +2,9 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { Miniflare, Log, LogLevel } from 'miniflare';
+import { createFrameReader } from '../../online-o0/o1-frames.mjs';
+import { WIRE_VERSION } from '../../../js/online/o1-wire.js';
+export const wire=WIRE_VERSION;
 export const here=dirname(fileURLToPath(import.meta.url));
 export const KEY='local-check-only-not-a-real-key';
 export const ORIGIN='https://online.test';
@@ -24,8 +27,8 @@ export async function door(mf,body){const r=await enter(mf,{access:KEY,...body})
 export async function dial(mf,path,{origin=ORIGIN,key=KEY}={}){
   const res=await mf.dispatchFetch(ORIGIN+path,{headers:{Upgrade:'websocket',...(origin?{Origin:origin}:{})}});
   if(res.status!==101)return {status:res.status};
-  const ws=res.webSocket,messages=[],waits=new Set();let closed=null;
-  ws.addEventListener('message',e=>{messages.push(JSON.parse(e.data));for(const f of [...waits])f();});
+  const ws=res.webSocket,messages=[],waits=new Set(),read=createFrameReader();let closed=null;try{ws.binaryType='arraybuffer';}catch{}
+  ws.addEventListener('message',e=>{messages.push(read(e.data));for(const f of [...waits])f();});
   ws.addEventListener('close',e=>{closed={code:e.code,reason:e.reason};for(const f of [...waits])f();});
   ws.accept();
   const until=(get,ms=8000,what='')=>new Promise((ok,no)=>{
@@ -38,11 +41,11 @@ export async function dial(mf,path,{origin=ORIGIN,key=KEY}={}){
   if(key!==null){peer.send({type:'authorize',token:key});await peer.wait(m=>m.type==='authorized'||m.type==='error');}
   return peer;
 }
-export async function pair(mf){
+export async function pair(mf,{aiCount=0}={}){
   const a=await door(mf,{action:'create'});if(a.reason)throw Error(a.reason);
-  const host=await dial(mf,a.path);host.send({type:'create',mode:'o1',aiCount:0});const w1=await host.wait(m=>m.type==='welcome');
+  const host=await dial(mf,a.path);host.send({type:'create',mode:'o1',wire,aiCount});const w1=await host.wait(m=>m.type==='welcome');
   const b=await door(mf,{action:'join',code:a.code}),guest=await dial(mf,b.path);
-  guest.send({type:'join',mode:'o1',code:a.code});const w2=await guest.wait(m=>m.type==='welcome');
+  guest.send({type:'join',mode:'o1',wire,code:a.code});const w2=await guest.wait(m=>m.type==='welcome');
   return {code:a.code,path:a.path,host,guest,w1,w2};
 }
 // 살아 있는 화면이 보내는 1.5초 신호를 흉내 낸다.

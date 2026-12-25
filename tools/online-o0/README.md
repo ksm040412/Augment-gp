@@ -33,6 +33,15 @@ AGP_CHROMIUM=/path/to/chromium node tools/online-o0/pair-ui.check.mjs
 node --test tests/static.test.mjs
 ```
 
+## M1: 2명 + AI 6대
+
+규칙과 결과는 [ONLINE-M1.md](../../docs/ONLINE-M1.md). `create {mode:'o1',wire,aiCount:6}`이 8대 방, `aiCount:0`이 1대1이다. `wire`는 `js/online/o1-wire.js`의 형식 버전이며 다르면 `wire-version`으로 거절한다. 로컬 Node 서버만 `wire`가 없는 JSON 도구를 받는다. `leave`는 방 나가기, `again`은 다시 경기다.
+
+```sh
+node tools/online-o0/o1m-lag.mjs         # 지연·흔들림에서 보정과 튐 (약 20초)
+node tools/online-o0/o1m-grid.check.mjs  # 브라우저 2개로 완주·다시 경기·끊김·기권 (약 2분, AGP_REALTIME=1이면 실제 시간)
+```
+
 ## 메시지 경계
 
 | 방향 | 로컬 프로토콜 |

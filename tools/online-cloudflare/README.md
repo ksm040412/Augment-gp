@@ -1,6 +1,6 @@
 # 온라인 시험 서버 (Cloudflare)
 
-Cloudflare Workers Free + SQLite Durable Objects에서 도는 1대1 시험 서버입니다. 싱글플레이는 이 폴더를 부르지 않습니다.
+Cloudflare Workers Free + SQLite Durable Objects에서 도는 1대1·8대(2명 + AI 6대) 시험 서버입니다. 싱글플레이는 이 폴더를 부르지 않습니다.
 켜는 법은 [docs/ONLINE-CLOUDFLARE-DEPLOY.md](../../docs/ONLINE-CLOUDFLARE-DEPLOY.md), 구조와 한도는 [docs/ONLINE-CLOUDFLARE.md](../../docs/ONLINE-CLOUDFLARE.md)를 봅니다.
 
 | 파일 | 하는 일 |
@@ -22,7 +22,7 @@ npm ci --prefix tools/online-cloudflare
 cd tools/online-cloudflare
 npm test                    # 기존 서버 검사를 workerd에서 실행, Node와 비교, 배포 묶음 검사
 node test/browser.check.mjs # 브라우저 2개 (playwright 필요, 약 1분 30초)
-node test/bench.mjs 0       # 2대 10랩 실제 시간 측정 (약 8분). 6을 넣으면 AI 6대 포함
+node test/bench.mjs 0       # 2대 10랩 실제 시간 측정 (약 7분). 6을 넣으면 8대 경기
 npx wrangler deploy --dry-run --outdir .bundle   # 올리지 않고 묶음만 만든다
 ```
 

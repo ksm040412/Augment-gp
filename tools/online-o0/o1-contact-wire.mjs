@@ -14,11 +14,10 @@ export class O1ContactWire {
     this.pairTotals = new WeakMap();
     this.historyCache = new WeakMap();
   }
-  // 2-human O1 has at most one stock contact pair. The prior pair reference
-  // also sees a final impact if finish/ghost cleanup removed it in this tick.
+  // prior: every stock pair that existed before the step. They also show a final
+  // impact if finish/ghost cleanup removed the pair in this tick.
   afterStep(race, prior) {
     const observe = pair => {
-      if (!pair) return;
       const total = pair.total, impulse = total - (this.pairTotals.get(pair) ?? 0);
       this.pairTotals.set(pair, total);
       if (impulse > 0 && (pair.start === race.tick || impulse >= CONTACT.spinNewHit)) {
@@ -26,8 +25,7 @@ export class O1ContactWire {
         this.tickByCar.set(race.cars[pair.b].id, race.tick);
       }
     };
-    observe(prior);
-    for (const pair of race.contact.pairs.values()) if (pair !== prior) observe(pair);
+    for (const pair of new Set([...prior, ...race.contact.pairs.values()])) observe(pair);
     // New pair created AND removed inside one stock step (e.g. finish line).
     for (const car of race.cars) {
       const last = car.contact.last;
