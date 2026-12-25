@@ -43,7 +43,7 @@ async function menu() {
       const c = document.querySelector('#ag07-chosen'); if (c.scrollWidth > c.clientWidth + 1 || foot.bottom > innerHeight + 1) bad.push('아래 줄 넘침'); return bad; }), [], n);
     await shot(page, 'menu-' + n);
   }
-  await resize(o, SIZES[1]); await page.locator('input[name=laps][value="7"]').tap(); assert.match(await page.locator('#ag07-chosen').innerText(), /8대 · 7랩 · 증강 3장 · 약 \d+분/);
+  await resize(o, SIZES[1]); await page.locator('input[name=laps][value="7"]').tap(); assert.match(await page.locator('#ag07-chosen').innerText(), /8대 · 7랩 · 증강 3장 · 약\s\d+분/);
   assert.equal(new URLSearchParams((await href(page)).slice(3)).get('laps'), '7');
   const minutes = await page.locator('#ag07-lengths label small').first().innerText(); await page.locator('.course input[value=glass-gate]').check(); assert.notEqual(await page.locator('#ag07-lengths label small').first().innerText(), minutes, '예상 시간은 서킷에 맞춘다');
   await page.goto(base + 'ag07.html'); await menuReady(page); assert.equal(await checked(page), '7', '마지막 선택을 기억한다');
