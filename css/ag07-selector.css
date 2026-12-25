@@ -24,6 +24,7 @@ legend{float:left;padding:0;margin-right:6px;font-size:13px;font-weight:700;whit
 .controls input,.course input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:manipulation}
 .course input{z-index:3}
 .controls span{display:grid;place-items:center;min-width:56px;min-height:44px;padding:0 13px;border:1px solid #3a4c58;border-radius:6px;background:#111b24;color:#cbd8e0;font-size:13px;font-weight:600;white-space:nowrap}
+.lengths span{padding-block:4px;line-height:1.25;text-align:center}.lengths b{font-size:14px}.lengths small{font-size:11px;color:#a9bac6}.lengths :checked+span small{color:#c9eef0}
 .controls input:checked+span{border-color:var(--teal);background:#0f3540;color:#fff;box-shadow:inset 0 0 10px #00cccb2b}
 fieldset:disabled :is(input,span){cursor:default}
 .controls input:focus-visible+span,.course:has(:focus-visible),footer a:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -72,7 +73,7 @@ footer a{display:flex;align-items:center;justify-content:center;min-height:44px;
 }
 /* 휴대폰 세로 */
 @media(max-width:620px) and (orientation:portrait){
-  .edition{display:none}h1{font-size:25px}h1 span{display:block}.controls{grid-template-columns:1fr}.controls label{flex:1}.controls span{width:100%;padding:0 4px}
+  .edition{display:none}h1{font-size:25px}h1 span{display:block}.controls{grid-template-columns:1fr}.controls label{flex:1}.controls span{width:100%;padding:0 4px}.lengths label{min-width:0}.lengths span{white-space:normal;padding:4px 2px}
   #ag07-course-grid{grid-template-columns:1fr 1fr}.name{font-size:15px}.meta{font-size:11.5px}
   footer{display:grid;grid-template-columns:1fr auto;gap:7px 10px}footer nav{grid-column:1/-1}footer nav a{flex:1;min-height:44px;padding:0 6px;font-size:12px}#ag07-chosen{margin:0;text-align:left}#ag07-chosen span{display:block;font-size:12px}#ag07-chosen span::before{content:none}
 }

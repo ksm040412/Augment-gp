@@ -6,6 +6,7 @@
 // 출발 신호(2-1b)는 lightsAt·lockedAt. 체크포인트·랩·완주·순위(2-1c)는 raceStandings.
 // 기본 AI 운전자는 js/sim/ai.js(2-2a). 경기를 만들 때 운전자를 주지 않으면 테스트용 정지 운전자다.
 // 차끼리 충돌(2-3a)은 js/sim/contact.js. 아직 없는 것: 추월·방어 AI(2-3b), 결과·점수(2-4).
+import { DEFAULT_LAPS } from './race-format.js';
 import { DEFAULT_CAR, CAR_SIZE, DT } from './params.js';
 import { createSession, moveSession, settleSession, sessionView } from './session.js';
 import { observeSportingStep, settleSportingStep, observeRepairFault } from './sporting-review.js';
@@ -26,7 +27,7 @@ export const PLAYER_ID = 'car-0';         // 단독 주행과 같은 ID (기존 
 export const RIVAL_IDS = Object.freeze(['car-1', 'car-2', 'car-3', 'car-4', 'car-5', 'car-6', 'car-7']);
 export const PLAYER_GRID_SLOT = 8;        // PRD 2쪽
 // 경기 길이 (PRD v1.6~v1.8 10쪽 '10랩', 2쪽 '경기마다 10랩')
-export const RACE_LAPS = 10;
+export const RACE_LAPS = DEFAULT_LAPS; // 기본 10랩. 7·4랩은 race-format.js
 
 // 그리드 배치 (제안): 1번 칸은 결승선 10m 뒤, 한 칸마다 8m씩 뒤로, 좌우 2.5m 엇갈림.
 // 차 길이 5m·폭 2m → 앞뒤 차 사이 3m, 같은 줄 옆차와는 16m 떨어져 겹치지 않는다.

@@ -78,7 +78,7 @@ function buttonEnabled(el){
   return el?.isConnected&&!el.disabled&&!el.closest('[hidden]');
 }
 
-export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onMain,onPage,createDetails,
+export function createAG06Menu({cardSlots=4,host,onResume,onSetting,onRestart,onReturn,onMain,onPage,createDetails,
   trackName='HARBOR RING',backToCourses=false,backToSeason=false,backToAcademy=false,free=false,practice=false,extraSettings=[]}){
   const base={...BASE,...Object.fromEntries(extraSettings.filter(row=>!row.action).map(row=>[row.key,row.initial]))};
   const commands=[...COMMANDS,...extraSettings];
@@ -122,7 +122,7 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onMai
   home.append(resume);
   const nav=element(d,'div','ag06-menu-home-links');
   const owned=control(d,'owned','보유 증강','owned');
-  const ownedCount=element(d,'span','ag06-menu-count','0 / 4');
+  const ownedCount=element(d,'span','ag06-menu-count','0 / '+cardSlots);
   ownedCount.setAttribute('aria-hidden','true');
   owned.append(ownedCount);
   owned.hidden=practice;
@@ -233,8 +233,8 @@ export function createAG06Menu({host,onResume,onSetting,onRestart,onReturn,onMai
       const cardsInRace=cards.length<=4?cards:cards.slice(0,4);
       if(previousOwned!==cardsInRace.length){
         previousOwned=cardsInRace.length;
-        ownedCount.textContent=previousOwned+' / 4';
-        owned.setAttribute('aria-label','보유 증강 '+previousOwned+'개 / 최대 4개');
+        ownedCount.textContent=previousOwned+' / '+cardSlots;
+        owned.setAttribute('aria-label','보유 증강 '+previousOwned+'개 / 최대 '+cardSlots+'개');
       }
       details?.update(cardsInRace);
     }

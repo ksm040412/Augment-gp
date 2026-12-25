@@ -1,4 +1,5 @@
 // DOM only: confirmed receipts arrive after saving. The animation never awards XP.
+import { savedFormat } from '../sim/race-format.js';
 import { ACHIEVEMENTS, CAREER_TITLES } from '../sim/career-achievements.js?v=helmet4';
 import { GARAGE_LIVERIES } from '../sim/garage-liveries.js?v=helmet4';
 import { GARAGE_HELMETS } from '../sim/garage-helmets.js?v=helmet4';
@@ -89,10 +90,11 @@ export function makeCareerReward(doc,detail,{animate=false}={}){
   const parts=['완주 '+reward.finish,'순위 '+reward.position];
   if(reward.fastest)parts.push('최속 랩 '+reward.fastest);
   const mult=Number(reward.multiplier); if(mult!==1)parts.push('난이도 ×'+mult);
+  if(reward.lengthMultiplier)parts.push('경기 길이 ×'+reward.lengthMultiplier);
   if(reward.season)parts.push('시즌 완주 +'+reward.season);
   if(reward.champion)parts.push('시즌 챔피언 +'+reward.champion);
   panel.append(text(doc,'p','career-inline-meta','Lv. '+after.level+' · '+parts.join(' · ')));
-  for(const [name,record] of [['개인 베스트 랩',lapRecord],['10랩 완주',finishRecord]]){
+  for(const [name,record] of [['개인 베스트 랩',lapRecord],[savedFormat(detail.event?.laps).laps+'랩 완주',finishRecord]]){
     if(record?.kind==='first')panel.append(text(doc,'p','career-record-flag',name+' 첫 기록 · '+time(record.currentMs)));
     if(record?.kind==='improved')panel.append(text(doc,'p','career-record-flag','NEW RECORD · '+name+' '+time(record.currentMs)+' · '+n(record.deltaMs)+'ms 단축'));
   }

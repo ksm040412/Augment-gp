@@ -6,7 +6,8 @@ import { ag07CatalogRoute } from './ag07-catalog-route.js';
 import * as raceOptions from './ag07-race-options.js?v=0.2.72';
 import { carryRepairTrial } from './ag07-repair-route.js';
 import { buildTrack } from '../sim/track.js';
-import { RACE_CARS,RACE_LAPS } from '../sim/race.js';
+import { RACE_CARS } from '../sim/race.js';
+import { RACE_FORMATS,DEFAULT_LAPS,lapsFromParam,formatSummary,estimatedMinutes } from '../sim/race-format.js';
 
 const grid=document.querySelector('#ag07-course-grid');
 const NS='http://www.w3.org/2000/svg';
@@ -40,9 +41,25 @@ for(const control of cameraControls){
     updateLinks();
   });
 }
+// 경기 길이: 주소(경기에서 돌아올 때) → 마지막 선택 → 기본 10랩. 예상 시간은 고른 서킷에 맞춰 바뀐다
+const lengthNotes=[];
+{
+  const box=document.querySelector('#ag07-lengths');
+  const start=(params.has('laps')?lapsFromParam(params.get('laps')):null)??readAG07Preferences().raceLaps??DEFAULT_LAPS;
+  for(const f of RACE_FORMATS){
+    const label=el('label'),input=el('input'),face=el('span'),note=el('small');
+    input.type='radio';input.name='laps';input.value=String(f.laps);input.checked=f.laps===start;
+    input.addEventListener('change',()=>{saveAG07Preference('raceLaps',f.laps);updateLinks();});
+    face.append(el('b','',f.laps+'랩'),note);label.append(input,face);box.append(label);
+    lengthNotes.push({f,note});
+  }
+}
 function updateLinks(){
   const comparison=menuOptions('catalog')==='comparison',solo=menuOptions('opponents')==='off';
   for(const set of document.querySelectorAll('[data-race-only]'))set.disabled=solo;
+  // '기존 비교'(20종)는 10랩에서만 연다
+  document.querySelector('#ag07-lengths').disabled=solo||comparison;
+  const laps=comparison?DEFAULT_LAPS:Number(menuOptions('laps'));
   const evolutionOff=params.get('evolution')==='0';
   const features=raceOptions.ag07FeatureRoute(params,!comparison);
   const preset=(raceOptions.ag07OfficialLegendaryPreset??raceOptions.ag07LegendaryPreset)?.(params,!comparison);
@@ -51,7 +68,7 @@ function updateLinks(){
   const factors=raceOptions.ag07LegendaryOverrides?.(params,legendary,preset);
   const factorLabels=[factors?.l04&&'한계 돌파 '+factors.l04.toUpperCase()+'안',factors?.l08&&'등가교환 제동 −'+factors.l08+'%'].filter(Boolean);
   // 시험용 옵션이 없는 평소 화면에는 쉬운 안내만 보인다. 증강 수는 아래 카드가 코스마다 보여 준다
-  const plain=!comparison&&[...params.keys()].every(key=>['track','diff','ai','cam','catalog'].includes(key));
+  const plain=!comparison&&[...params.keys()].every(key=>['track','diff','ai','cam','catalog','laps'].includes(key));
   catalogNote.textContent=solo?'자유주행: AI·증강·출발 신호 없이 혼자 달립니다. 가속을 누르면 출발하고, 랩타임은 이번 연습에서만 보입니다. 시즌·커리어에는 반영되지 않습니다.':plain?'AI 차들과 겨루는 정식 경기입니다. 달리는 동안 증강 카드를 고르고, 조건을 채우면 진화와 시너지가 생깁니다. 시즌·커리어 점수에는 반영되지 않습니다.':(comparison
     ?'기존 비교: 하버 링은 증강 20종, 다른 9개 서킷은 증강 없는 연습입니다.'
     :newCards?(preset?'정규 전설 개편: ':'전설 시험: ')+'하버 링 32종, 파워 뱅크를 제외한 다른 9개 서킷 31종.':legendary?'전설 수치만 비교: 하버 링 30종, 다른 9개 서킷 29종.':'하버 링은 증강 30종, 다른 9개 서킷은 파워 뱅크를 제외한 29종을 사용합니다.')
@@ -72,6 +89,7 @@ function updateLinks(){
     carryRepairTrial(params,q);
     const diff=menuOptions('difficulty');
     if(diff==='easy'||diff==='hard')q.set('diff',diff);
+    if(laps!==DEFAULT_LAPS)q.set('laps',String(laps));
     const route=ag07CatalogRoute({params:q,track:t,course:c.id,ag07Ready:!!t,ag07Route:true});
     availability.textContent=!t?'코스 자료 확인 필요':solo?'AI·증강 없음':route.practice?'연습 · 증강 없음':'증강 '+(route.catalogSize+(newCards&&route.catalog30?2:0))+'종';
     if(!input.checked)continue;
@@ -79,7 +97,8 @@ function updateLinks(){
     if(solo){q.delete('race');q.delete('art');}
     go.href='./?'+(solo?String(q).replace('view=3d','view=3d&free=1'):q);
     go.textContent=solo?'연습 출발':'레이스 출발';
-    chosen.replaceChildren(el('b','',c.ko),el('span','',solo?'자유주행 · 혼자':RACE_CARS+'대 · '+RACE_LAPS+'랩'));
+    chosen.replaceChildren(el('b','',c.ko),el('span','',solo?'자유주행 · 혼자':RACE_CARS+'대 · '+formatSummary(laps,c.id).replace('약 ','약\u00a0')));
+    for(const {f,note} of lengthNotes)note.textContent='증강 '+f.cards+'장 · 약 '+estimatedMinutes(f.laps,c.id)+'분';
     go.hidden=false;
   }
 }

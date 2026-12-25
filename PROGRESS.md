@@ -1,5 +1,21 @@
 # 진행 기록
 
+### 2026-12-25 · 경기 길이 10·7·4랩 선택 (v0.2.83) — 독립 검수 요청
+
+- 이유: 사용자 요청(2026-12-24 결정). 단일 경기를 10·7·4랩 중에 고른다. 증강은 4·3·2장, 리롤은 4·3·2회다. 브랜치 `claude/relaxed-davinci-kb72r1`에 main `debf214`(v0.2.82 + 온라인 M0·M1)를 합쳤다. 병합·배포하지 않았다. 규칙과 표는 `docs/RACE-LENGTH.md`.
+- 충돌은 `ag-worker.js`(다시 만듦)와 `js/sim/lap-checkpoint.js`(시너지 규칙 번호와 랩 수를 모두 저장) 두 개였다.
+- 내용: (1) 서킷 트레이닝에서 길이를 고르고 랩 수·증강 장수·예상 시간을 본다. 마지막 선택을 기억하고 처음에는 10랩이다. (2) R04·R21·R22·L06, 역전의서막, 최후의질주가 그 길이의 마지막 랩에 맞춰 켜지고 설명도 같은 랩을 말한다. 수치는 그대로다. (3) 956×440 증강 선택의 아래 버튼 잘림을 고치고 `synergy-rules-ui`의 예외를 없앴다. (4) PRD에 결정을 더하고, 더하기 전 본문을 `docs/PRD-v1.9.md`로 보존했다. 준비 메모와 대기 패치는 `docs/RACE-LENGTH.md`로 정리하고 지웠다.
+- 시즌은 10랩 그대로다. 저장본에 `laps` 칸을 쓰지 않는다. 커리어 계산 값도 10랩만 있으면 이전 버전과 같다.
+- **제안값:** 커리어 보상 100·70·40%(지금은 받을 곳이 없음), 예상 시간, 짧은 경기의 진화 요구량, 길이 이름.
+- 온라인: 방장이 고르고 기본 7랩이라는 결정만 문서에 적었다. `js/online`·`tools/online-o0`·`tools/online-cloudflare`는 바꾸지 않았다.
+- 10랩 계산: main과 최종 코드를 서킷 10곳 × 시드 3으로 비교해 30/30 경기의 전체 기록 해시가 같다. 7랩·4랩도 30경기씩 8대가 모두 완주했다(이 60경기는 마지막 커리어·화면 수정 전 코드).
+- 통과: `npm test` 1370/1370, `app:check`, `check:prd`, `check:augments`. 온라인 서버 Node 124/124, workerd 실패 0·건너뜀 1(Node 서버 전용), `o1-browser`·`o1m-grid`·`o1-return`.
+- 통과(Chromium, 순차): `race-length`(길이 선택·증강 선택 다섯 화면, 7·4랩 완주와 결과), `synergy-rules-ui`(옛 저장 이어하기 포함), `circuit-training`, `free-drive`, `menu-flow`(844×390 정지·완주, 1366×768 시즌), `championship-checkpoint`·`-race`·`-screens`·`-browser`, `career-awards-ui`, `race-results`, `ag07-preferences`, `ag08-home-data`·`-layout`, `patch-notes-design`, `app-offline`, `app-auto-update` 14종(실제 배포본 v0.2.73~v0.2.82에서 올리기 포함), `race3d`. 커리어 코드 수정 뒤에는 관련 검사와 `app-offline`만 다시 돌렸다.
+- 검사에서 찾아 고친 것: 390×844에서 길이 칸이 13px 넘침(CSS). 커리어 계산 값에 `laps: 10` 칸이 늘어 이전 버전과 달라짐(10랩에는 칸을 만들지 않게 고침). 나머지는 검사 쪽 실수다: 예상 시간의 줄바꿈 방지 칸, 가짜 다음 버전 번호 85.
+- **실패(이번 변경과 무관):** `career-page` 88줄, 다른 탭에서 닉네임을 바꾼 뒤 다시 저장하는 부분. 이 브랜치 3번, main 3번 모두 같은 줄에서 실패했다. 고치지 않았다.
+- 미실행: 실기기, WebKit, 전체 `npm run test:browser`, `view3d`·`harbor3d`·`race-minimap`·`race-rear-mirror`·`ag06-optin`·`night-synergy-ui`·`ag07-review-catalog`(v0.2.82에서 main도 실패로 기록된 검사), 온라인 화면 검사의 나머지, 실제 배포.
+- 다음 작업: 독립 검수 → 사용자 병합 → 실기기에서 7랩·4랩 확인. 4랩에서 약한 카드(표)를 손볼지는 사용자 결정.
+
 ### 2026-12-25 · 온라인 M1 후속: 완주 뒤 기권 표시, 조작 없는 사람, 결과 한 번 확정 — 독립 검수 요청
 
 - 이유: 사용자 요청. #188 병합(main `119fd7b`) 뒤 남은 세 가지. 브랜치 `claude/online-m1-finish-idle`. 버전은 올리지 않았고 병합·배포하지 않았다. 규칙 설명은 `docs/ONLINE-M1.md` 3절.

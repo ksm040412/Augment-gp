@@ -213,7 +213,7 @@ export function saveChampionship(proposal,options={}) {
     if(prev.archive.some(x=>x.id===next.id))return fail('conflict');
     // Do not replace a completed history with a conflicting/partial copy under the same identity.
     if(current.id===next.id && current.results.length===10)return fail('conflict');
-  }else if(current.seed!==next.seed || current.difficulty!==next.difficulty ||
+  }else if(current.seed!==next.seed || current.difficulty!==next.difficulty || current.laps!==next.laps ||
     next.results.length!==current.results.length+1 || !eq(next.results.slice(0,-1),current.results))return fail('conflict');
 
   const archive=[...prev.archive],branches={state:current&&current.id===next.id&&!importSave?prev.branches.state:newBranch(),
@@ -224,7 +224,7 @@ export function saveChampionship(proposal,options={}) {
     try{
       const row=inboxEntry(options.careerReceipt), e=row.event, round=next.results.at(-1);
       if(!current||current.id!==next.id||importSave||options.overwrite||!round||e.runId!==next.id||e.round!==round.round||
-         e.trackId!==round.trackId||e.difficulty!==next.difficulty||careerOutbox.length>=MAX_OUTBOX)return fail('invalid');
+         e.trackId!==round.trackId||e.difficulty!==next.difficulty||e.laps!==next.laps||careerOutbox.length>=MAX_OUTBOX)return fail('invalid');
       const own=round.result.entries.find(r=>r.carId==='car-0');
       if(!own||own.rank!==e.rank||own.points!==e.points||Math.round(own.elapsedTime*1000)!==e.elapsedMs||
          (own.bestLap===null?null:Math.round(own.bestLap*1000))!==e.bestLapMs||!eq(own.augments,e.augments))return fail('invalid');
