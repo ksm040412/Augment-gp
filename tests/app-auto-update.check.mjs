@@ -86,7 +86,9 @@ async function fromDeployed(from, version, seenBefore) {
     // free/locked status, then compare every original fact (including the raw ledger).
     const priorFacts=JSON.parse(data), afterFacts=JSON.parse(await facts()), priorGarage=priorFacts[4], afterGarage=afterFacts[4];
     const added=['bubblegum','retro-sunset','citrus','checkered','tidal','sakura-night','prism','dragon'];
-    for(const [rows,unlocked,prefix] of [['liveries','unlocked',''],['helmets','unlockedHelmets','helmet-']]){
+    // v0.2.86 already ships all 20, so nothing may be added or changed from there.
+    if(version==='0.2.86')for(const rows of ['liveries','helmets'])assert.equal(priorGarage[rows].length,20);
+    else for(const [rows,unlocked,prefix] of [['liveries','unlocked',''],['helmets','unlockedHelmets','helmet-']]){
       const ids=added.map(id=>prefix+id), free=ids.slice(0,2);
       assert.equal(priorGarage[rows].length,12);assert.equal(afterGarage[rows].length,20);
       assert.deepEqual(afterGarage[rows].slice(12).map(x=>[x.id,x.available]),ids.map(id=>[id,free.includes(id)]));
@@ -104,7 +106,7 @@ async function fromDeployed(from, version, seenBefore) {
     // 서버 없이 다시 열기, 설정에서 지난 패치노트 보기
     site.stop(); p = await launch(c, site); await status(p, /오프라인 준비 완료/); await p.goto(site.url + 'season.html#settings'); await p.getByRole('button', { name: '패치노트 보기' }).click(); await popup(p).waitFor();
     assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.87', 'v0.2.86', 'v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
-    await popup(p).locator('summary').nth(14).click(); await popup(p).locator('details').nth(14).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
+    await popup(p).locator('summary').nth(15).click(); await popup(p).locator('details').nth(15).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
     await p.keyboard.press('Escape'); await popup(p).waitFor({ state: 'detached' });
     for (const f of ['garage.html', 'career.html', 'academy.html', '?race=1&seasonSeed=7']) assert.equal((await p.goto(site.url + f)).status(), 200);
     assert.equal(await records(p), before); assert.ok((await p.evaluate(() => caches.keys())).includes('other-game-v9')); assert.deepEqual(c.problems, []);
@@ -130,7 +132,7 @@ async function automatic() {
     for (const f of ['?race=1&seasonSeed=7', '?view=3d&race=1&academy=1', 'season.html', 'app.html']) { const other = await c.newPage(); await other.goto(site.url + f); await other.evaluate(() => { window.__alive = 1; });
       await relaunchHeld(p); await status(p, /다른 창이 열려 있어 적용을 미뤘습니다/); await p.waitForTimeout(300); assert.equal(await other.evaluate(() => window.__alive), 1, f); assert.equal(await loads(p), 1); await other.close(); }
     await relaunchHeld(p); await popup(p).waitFor(); assert.equal(await loads(p), 2, '적용 뒤 한 번만 다시 열림'); assert.match(await popup(p).innerText(), /v0\.2\.88/); await confirmSeen(p, '0.2.88');
-    await p.waitForTimeout(1200); assert.equal(await loads(p), 2); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '87');
+    await p.waitForTimeout(1200); assert.equal(await loads(p), 2); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '88');
     // 확인한 적이 0.2.73 이면 사이에 놓친 노트를 함께
     await p.evaluate((k) => localStorage.setItem(k, '{"seen":"0.2.73"}'), SEEN); p = await launch(c, site); await popup(p).waitFor(); assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.88', 'v0.2.87', 'v0.2.86', 'v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74']);
     assert.deepEqual(c.problems, []); ok('진행률 · 창 4종 보류 · 새로 열 때 1회 적용 · 직접 확인 · 건너뛴 노트');
@@ -166,7 +168,7 @@ async function broken() {
     await harm(); await relaunchHeld(p); await status(p, /새 버전이 준비/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').count(), 0, '손상된 채로 적용하지 않음'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.87');
     await p.goto(site.url + 'app.html'); await status(p, /새 버전이 준비/); await harm(); site.stop(); await relaunchHeld(p); await status(p, /새 버전을 다시 받지 못했습니다.*지금 버전/); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('#build-number').innerText(), 'v0.2.87');
     site.reset(); await p.goto(site.url + 'app.html'); await relaunchHeld(p); await status(p, /새 버전이 준비/); await relaunchHeld(p); await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.88/);
-    await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '87'); assert.deepEqual(c.problems, []); ok('다운로드 중단·재시도 · 받아 둔 파일 손상 → 이전 버전 유지 → 다시 받아 자동 적용');
+    await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '88'); assert.deepEqual(c.problems, []); ok('다운로드 중단·재시도 · 받아 둔 파일 손상 → 이전 버전 유지 → 다시 받아 자동 적용');
   } finally { await c.close(); site.close(); }
 }
 // 4. 내려받는 도중 브라우저가 꺼짐 → 오프라인에서 이전 버전 → 이어받아 적용. 받는 사이 더 새로운 버전이 나온 경우 포함
@@ -211,7 +213,7 @@ async function killed() {
     await holder.close(); // automatic handoff, no click/reload or direct call to showUpdateNotes
     await popup(p).waitFor(); assert.match(await popup(p).innerText(), /0\.2\.89/); assert.equal(await records(p), before);
     await confirmSeen(p, '0.2.89');
-    assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '88'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
+    assert.equal((await p.evaluate(() => caches.keys())).length, 1, '중단된 저장본 정리'); site.stop(); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '89'); ok('업데이트 도중 앱 종료 → 이전 버전 → 더 새로운 버전 적용');
   } finally { await c?.close().catch(() => {}); site.close(); rmSync(dir, { recursive: true, force: true }); }
 }
 // Two real windows in a single profile: a manual update may reload both homes. Use the real
@@ -271,7 +273,7 @@ async function multipleHomes() {
   } finally { await c.close(); site.close(); }
 }
 try {
-  const jobs = { old: () => fromDeployed(old, '0.2.73', null), prev: () => fromDeployed(prev, '0.2.74', '0.2.74'), mid: () => fromDeployed(mid, '0.2.75', '0.2.75'), recent: () => fromDeployed(recent, '0.2.76', '0.2.76'), current: () => fromDeployed(current, '0.2.77', '0.2.77'), latest: () => fromDeployed(latest, '0.2.78', '0.2.78'), live: () => fromDeployed(live, '0.2.79', '0.2.79'), last: () => fromDeployed(last, '0.2.80', '0.2.80'), newest: () => fromDeployed(newest, '0.2.81', '0.2.81'), deployed: () => fromDeployed(deployed, '0.2.82', '0.2.82'), length: () => fromDeployed(length, '0.2.83', '0.2.83'), rotation: () => fromDeployed(rotation, '0.2.84', '0.2.84'), results: () => fromDeployed(results, sets, '0.2.85', '0.2.85'), sets: () => fromDeployed(sets, '0.2.86', '0.2.86'), auto: automatic, break: broken, kill: killed, multi: multipleHomes }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
+  const jobs = { old: () => fromDeployed(old, '0.2.73', null), prev: () => fromDeployed(prev, '0.2.74', '0.2.74'), mid: () => fromDeployed(mid, '0.2.75', '0.2.75'), recent: () => fromDeployed(recent, '0.2.76', '0.2.76'), current: () => fromDeployed(current, '0.2.77', '0.2.77'), latest: () => fromDeployed(latest, '0.2.78', '0.2.78'), live: () => fromDeployed(live, '0.2.79', '0.2.79'), last: () => fromDeployed(last, '0.2.80', '0.2.80'), newest: () => fromDeployed(newest, '0.2.81', '0.2.81'), deployed: () => fromDeployed(deployed, '0.2.82', '0.2.82'), length: () => fromDeployed(length, '0.2.83', '0.2.83'), rotation: () => fromDeployed(rotation, '0.2.84', '0.2.84'), results: () => fromDeployed(results, '0.2.85', '0.2.85'), sets: () => fromDeployed(sets, '0.2.86', '0.2.86'), auto: automatic, break: broken, kill: killed, multi: multipleHomes }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
   // Exercise the same complete scenarios without starving each other's worker
   // installations (each independently hashes and writes ~23 MB). The multi case
   // itself still keeps both application windows open concurrently.
