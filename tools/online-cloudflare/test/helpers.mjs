@@ -22,10 +22,14 @@ export async function startOnline({entry='../src/worker.mjs',bindings={ONLINE_AC
     ...(inspectorPort!==undefined?{inspectorPort}:{}),...(cf?{cf}:{cf:false}),log:new Log(LogLevel.ERROR),...(https?{handleRuntimeStdio:quietTls}:{}),host:'127.0.0.1',port,telemetry:{enabled:false}});
   await mf.ready;return mf;
 }
-export const enter=(mf,body,{origin=ORIGIN,raw}={})=>mf.dispatchFetch(ORIGIN+'/online/enter',{method:'POST',body:raw??JSON.stringify(body),headers:origin?{Origin:origin}:{}});
-export async function door(mf,body){const r=await enter(mf,{access:KEY,...body});return {status:r.status,...await r.json()};}
-export async function dial(mf,path,{origin=ORIGIN,key=KEY}={}){
-  const res=await mf.dispatchFetch(ORIGIN+path,{headers:{Upgrade:'websocket',...(origin?{Origin:origin}:{})}});
+// 검사마다 다른 인터넷 주소에서 온 것으로 한다. 반복 제한은 ip를 정해 놓고 따로 본다(doors.test.mjs).
+let visitor=0;export const someone=()=>'10.'+(++visitor>>16)+'.'+(visitor>>8&255)+'.'+(visitor&255);
+export const enter=(mf,body,{origin=ORIGIN,raw,ip=someone()}={})=>mf.dispatchFetch(ORIGIN+'/online/enter',{method:'POST',body:raw??JSON.stringify(body),
+  headers:{'CF-Connecting-IP':ip,...(origin?{Origin:origin}:{})}});
+// 키는 연결 시험과 비상 스위치에만 필요하다. 경기 입장은 키 없이 보낸다.
+export async function door(mf,body,opt){const r=await enter(mf,{wire,...(['probe','switch'].includes(body.action)?{access:KEY}:{}),...body},opt);return {status:r.status,...await r.json()};}
+export async function dial(mf,path,{origin=ORIGIN,key=null,ip=someone()}={}){
+  const res=await mf.dispatchFetch(ORIGIN+path,{headers:{Upgrade:'websocket','CF-Connecting-IP':ip,...(origin?{Origin:origin}:{})}});
   if(res.status!==101)return {status:res.status};
   const ws=res.webSocket,messages=[],waits=new Set(),read=createFrameReader();let closed=null;try{ws.binaryType='arraybuffer';}catch{}
   ws.addEventListener('message',e=>{messages.push(read(e.data));for(const f of [...waits])f();});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createReturn,GRACE_MS,LOBBY_GRACE_MS,RETURN} from '../../js/online/o1-return.js';
-import {LOBBY_GRACE_MS as SERVER_LOBBY,RACE_GRACE_MS} from './room.mjs';
+import {createReturn,GRACE_MS,LOBBY_GRACE_MS,WAIT_GRACE_MS,RETURN} from '../../js/online/o1-return.js';
+import {LOBBY_GRACE_MS as SERVER_LOBBY,LOBBY_WAIT_MS,RACE_GRACE_MS} from './room.mjs';
 function lab(){
   let t=0,lostAt=null,jobs=[],id=0;const s={visible:true,online:true,resumes:[]};
   const r=createReturn({lostFor:()=>lostAt===null?null:t-lostAt,resume:()=>{s.resumes.push(t);r.connecting();},visible:()=>s.visible,online:()=>s.online,
@@ -42,8 +42,10 @@ test('붙자마자 다시 끊기는 서버에도 1분에 정해진 횟수까지�
   assert.equal(l.s.resumes.length,RETURN.maxTries);assert.match(l.r.view().text,/아래 버튼/);
   const m=lab();m.lose('closed');m.go(300);assert.equal(m.r.stuck(),false);m.go(RETURN.attemptMs);assert.equal(m.r.stuck(),true);
 });
-test('대기실에서 떠났으면 2분까지 기다리고, 경기 중이면 15초다. 서버와 같은 값을 쓴다',()=>{
-  assert.deepEqual([GRACE_MS,LOBBY_GRACE_MS],[RACE_GRACE_MS,SERVER_LOBBY]);
+test('대기실에서 떠났으면 2분, 혼자 친구를 기다리다 떠났으면 10분, 경기 중이면 15초다. 서버와 같은 값을 쓴다',()=>{
+  assert.deepEqual([GRACE_MS,LOBBY_GRACE_MS,WAIT_GRACE_MS],[RACE_GRACE_MS,SERVER_LOBBY,LOBBY_WAIT_MS]);
+  const w=lab();w.s.visible=false;w.lose('hidden',{lobby:true,alone:true});assert.equal(w.r.view().seconds,600);w.go(540000);w.s.visible=true;w.r.comeBack();w.go(10);assert.equal(w.s.resumes.length,1,'9분 뒤 자동으로 돌아온다');
+  const x=lab();x.s.visible=false;x.lose('hidden',{lobby:true,alone:true});x.go(WAIT_GRACE_MS+1);assert.match(x.r.view().text,/10분이 지나/);
   const l=lab();l.s.visible=false;l.lose('hidden',{lobby:true});assert.equal(l.r.view().seconds,120);l.go(110000);assert.equal(l.r.view().expired,false);
   l.s.visible=true;l.r.comeBack();l.go(10);assert.deepEqual(l.s.resumes,[110000]);
   const m=lab();m.s.visible=false;m.lose('hidden',{lobby:true});m.go(LOBBY_GRACE_MS+1);assert.match(m.r.view().text,/2분이 지나/);

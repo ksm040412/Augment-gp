@@ -15,7 +15,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const poll=async(fn,why,ms=45000)=>{const end=performance.now()+ms;while(performance.now()<end){const r=await fn();if(r)return r;await sleep(30);}throw Error('Timed out: '+why);};
 const shot=p=>p.evaluate(()=>window.__agpO1?.snapshot());
 const server=await startO0Server({manual:true,seed:73}), browsers=[],pages=[],errors=[],wires=[];
-const url=server.url.replace('ws:','http:')+'/online-o1.html?check=1';
+const url=server.url.replace('ws:','http:')+'/online-o1.html?lab=1&check=1';
 // 화면이 실제로 쓰는 새 콕핏(js/render/3d/ag07-cockpit.js가 읽는 파일)의 삼각형 수와 비교한다.
 const cockpitBuild=JSON.parse(await readFile(new URL('../../art/ag07/race-cockpit.json',import.meta.url),'utf8'));
 assert.equal(cockpitBuild.stats.visibleTriangles,18818);
@@ -40,7 +40,7 @@ try{
   await b.route('**/data/tracks.json',async route=>{blockedAt=performance.now();await gate;await route.continue();});
   await Promise.all(pages.map(p=>p.goto(url)));
   await a.locator('#o1-create').click();
-  const code=await poll(()=>a.locator('#o1-room-code').innerText().then(x=>x.match(/[A-F0-9]{8}/)?.[0]),'host room');
+  const code=await poll(()=>a.locator('#o1-room-code').innerText().then(x=>x.match(/[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}/)?.[0].replace('-','')),'host room');
   room=server.rooms.get(code);
   await b.locator('#o1-code').fill(code);await b.locator('#o1-join').click();
   await poll(()=>blockedAt!==null&&room.seats.length===2&&wires[1].welcomes===1,'admitted guest awaiting course asset');
@@ -94,7 +94,7 @@ try{
     assert.equal(s.view.self.id,room.seats[i].carId);assert.equal(s.view.others[0].id,room.seats[1-i].carId);
     assert.ok(s.view.rendered&&s.view.frames>1);
     assert.deepEqual(s.view.visualBuild,{pack:'ag07',body:'AG04-Blender',mounted:2,
-      cockpitTriangles:cockpitBuild.stats.visibleTriangles,boards:3,halo:.25,helmet:'helmet-original'});
+      cockpitTriangles:cockpitBuild.stats.visibleTriangles,boards:3,halo:.25,helmet:'helmet-original',livery:'original'});
     for(const selector of ['.ag06-rank','.ag06-speed','#view3d-minimap [data-start-finish]','#view3d-rear-mirror']){
       assert.ok(await p.locator(selector).isVisible(),selector);
     }

@@ -28,6 +28,8 @@ test('배포 파일에 외부 주소(http://, https://, //cdn)가 없다', () =>
       // Exact local SVG namespace declaration only; every other URL remains forbidden.
       source = source.replace("const ns = 'http://www.w3.org/2000/svg';", '');
     }
+    // 우리 온라인 서버 주소 하나만, 설정 파일의 한 줄에서만 (사용자 결정 2026-12-25). 다른 주소·다른 파일은 그대로 막는다.
+    if (f === 'js/online/o1-server.js') source = source.replace(/^export const ONLINE_SERVER='https:\/\/augment-gp-online\.[a-z0-9-]+\.workers\.dev';$/m, '');
     if (f === 'js/online/o1-view.js') source = source.replace("createElementNS('http://www.w3.org/2000/svg',", "createElementNS('svg-namespace',");
     if (f === 'css/ag06-hud.css' || f === 'css/ag07-race.css') {
       // The only CSS exception is an xmlns inside a locally embedded SVG.
@@ -206,7 +208,13 @@ test('범위: 서버 연결·DRS 없음, 저장은 AG07 설정과 시즌·커리
   }
 });
 
-test('O1 네트워크는 별도 진단 페이지에 격리되고 공식 저장소를 읽거나 쓰지 않는다',()=>{
+test('온라인 서버 주소 자리는 한 줄뿐이고 비어 있거나 우리 서버다',()=>{
+  const line=read('js/online/o1-server.js').match(/^export const ONLINE_SERVER='([^']*)';$/m);
+  assert.ok(line);assert.match(line[1],/^$|^https:\/\/augment-gp-online\.[a-z0-9-]+\.workers\.dev$/);
+  for(const f of shipped)if(f!=='js/online/o1-server.js')assert.doesNotMatch(read(f),/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/,f);
+});
+
+test('멀티플레이는 메인 메뉴의 링크로만 이어지고, 저장은 차고 읽기 한 곳뿐이다',()=>{
   assert.match(read('online-o1.html'), /src="\.\/js\/online\/o1-client\.js"/);
   for(const f of shipped){
     const s=read(f);
@@ -214,8 +222,14 @@ test('O1 네트워크는 별도 진단 페이지에 격리되고 공식 저장�
       assert.doesNotMatch(s,/localStorage|sessionStorage|indexedDB|XMLHttpRequest|navigator\.sendBeacon/,f);
       if(!/^js\/online\/o1-session\.js$/.test(f))
         assert.doesNotMatch(s,/new\s+WebSocket\s*\(/,f);
+      // 저장 모듈은 화면 파일 한 곳에서 차고를 '읽기'로만 쓴다. 이메일·기록·커리어 저장은 부르지 않는다.
+      const saves=[...s.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']*-storage\.js[^']*)'/g)].map(m=>m[1].trim()+' '+m[2]);
+      assert.deepEqual(saves,f==='js/online/o1-client.js'?['readGarage ../ui/garage-storage.js?v=helmet4']:[],f);
     }else{
-      assert.doesNotMatch(s,/online-(?:o1|test)\.html|from\s+['"][^'"]*\/online\//,f);
+      // 메인 메뉴의 멀티플레이 링크 두 곳만 허용한다. 싱글 파일이 온라인 코드를 불러오는 일은 여전히 없다.
+      const menu={'app.html':'href="./online-o1.html"','js/ui/ag08-home.js':"'./online-o1.html'"}[f];
+      if(menu)assert.equal(s.split(menu).length,2,f);
+      assert.doesNotMatch(menu?s.replace(menu,''):s,/online-(?:o1|test)\.html|from\s+['"][^'"]*\/online\//,f);
     }
   }
 });

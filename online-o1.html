@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1924"><meta name="referrer" content="no-referrer">
-<title>O1 온라인 주행 시험 · Augment GP</title>
+<title>멀티플레이 · Augment GP</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="./css/main.css"><link rel="stylesheet" href="./css/ag06-hud.css">
 <link rel="stylesheet" href="./css/ag06-augments.css"><link rel="stylesheet" href="./css/ag07-race.css"><link rel="stylesheet" href="./css/online-o1.css">
 </head>
 <body>
-<main id="o1-stage" data-phase="LOBBY" aria-label="온라인 주행 시험">
+<main id="o1-stage" data-phase="LOBBY" aria-label="멀티플레이 경기">
 <canvas id="o1-canvas" aria-label="AG07 실제 3D 경기"></canvas>
-<header class="strip"><b>AG<span>07</span> <small>ONLINE / O1</small></b><span id="o1-online-state" role="status">서버 연결 대기</span><nav><button id="o1-camera" type="button">콕핏</button><button id="o1-sound" type="button" aria-pressed="true">소리</button><button id="o1-rear-toggle" type="button" aria-pressed="true">후방</button></nav></header>
+<header class="strip"><b>AG<span>07</span> <small>MULTIPLAYER</small></b><span id="o1-online-state" role="status">서버 연결 대기</span><nav><button id="o1-camera" type="button">콕핏</button><button id="o1-sound" type="button" aria-pressed="true">소리</button><button id="o1-rear-toggle" type="button" aria-pressed="true">후방</button></nav></header>
 <div id="view3d" class="race-ui ag07">
   <div id="view3d-left-hud" data-rear>
     <div id="o1-map"></div>
     <div id="o1-rear"><div id="view3d-rear-mirror" aria-label="후방 카메라"><span>REAR VIEW</span></div></div>
   </div>
-  <div class="instruments"><span id="o1-rival-input" aria-label="상대 운전자 입력">상대 · 대기</span><span id="o1-rival-cards" role="img" hidden></span>
+  <div class="instruments"><span id="o1-rival-input" aria-label="상대 운전자"><b id="o1-rival-name">상대</b> · <span id="o1-rival-act">대기</span></span><span id="o1-rival-cards" role="img" hidden></span>
     <details id="o1-condition" aria-label="내 차량 파손 및 수리" hidden>
       <summary><span id="o1-damage-summary"></span><span id="o1-repair-summary"></span></summary>
       <div class="condition-details"><b>내 차 · 서버 판정</b><p id="o1-condition-parts"></p><p id="o1-repair-counts"></p><p id="o1-repair-history"></p></div>
@@ -29,7 +29,7 @@
   </div></div>
 </div>
 </main>
-<section id="o1-lobby" data-scroll aria-label="온라인 시험 대기실"><h1>온라인 주행 시험</h1><p>대기실을 여는 중입니다.</p></section>
-<noscript>온라인 시험에는 JavaScript와 WebGL 2가 필요합니다.</noscript>
+<section id="o1-lobby" data-scroll aria-label="멀티플레이 대기실"><h1>멀티플레이</h1><p>화면을 여는 중이에요.</p><p><a href="./app.html">메인 메뉴</a></p></section>
+<noscript>멀티플레이에는 JavaScript와 WebGL 2가 필요합니다.</noscript>
 <script type="module" src="./js/online/o1-client.js"></script>
 </body></html>

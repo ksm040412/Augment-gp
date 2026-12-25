@@ -24,7 +24,7 @@ try{
     see=(p,id,text)=>p.waitForFunction(([id,text])=>document.getElementById(id).textContent.includes(text),[id,text],{timeout:12000}),
     pick=(p,slot)=>p.locator('#pair-picks button').nth(slot).click();
   await a.locator('#pair-create').tap();await see(a,'pair-label','방장');const code=await a.locator('#pair-code').inputValue();
-  assert.match(code,/^[0-9A-F]{8}$/);
+  assert.match(code,/^[2-9A-HJKMNP-TV-Z]{8}$/);
   await b.locator('#pair-code').fill(code);await click(b,'pair-join');await see(b,'pair-label','참가자');
   assert.equal(await b.locator('#pair-end').isDisabled(),true);
   await see(a,'pair-peers','상대 기기');await see(b,'pair-peers','상대 기기');assert.equal(sockets.length,2);

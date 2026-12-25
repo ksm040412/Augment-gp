@@ -45,11 +45,10 @@ try{
   if(captures)await Promise.all(pages.map((p,i)=>p.screenshot({path:join(captures,'probe-'+i+'.png'),fullPage:true})));
   console.log('통과: 연결 시험 두 화면\n'+report[1]);
   // 2. 1대1 주행
-  await Promise.all(pages.map(p=>p.goto(base+'online-o1.html?check=1')));
-  for(const p of pages)await p.locator('#o1-key').fill(KEY);
+  await Promise.all(pages.map(p=>p.goto(base+'online-o1.html?lab=1&check=1')));
   await pc.locator('#o1-create').click();
-  const code=await until(async()=>(await pc.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드');
-  await pad.locator('#o1-code').fill('00000000');await pad.locator('#o1-join').tap();await pad.getByText('방 코드를 확인하세요').waitFor();
+  const code=await until(async()=>(await pc.locator('#o1-room-code').innerText()).match(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)?.[0].replace('-',''),'방 코드');
+  await pad.locator('#o1-code').fill('22222222');await pad.locator('#o1-join').tap();await pad.getByText('그런 방이 없어요').waitFor();
   errors.length=0; // 위의 404는 의도한 거절이다
   await pad.locator('#o1-code').fill(code);await pad.locator('#o1-join').tap();
   await Promise.all(pages.map((p,i)=>i?p.locator('#o1-ready').tap():p.locator('#o1-ready').click()));

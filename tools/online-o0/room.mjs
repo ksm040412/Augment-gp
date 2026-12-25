@@ -33,6 +33,7 @@ import { createRng, nextFloat, streamSeed } from '../../js/sim/rng.js';
 import { WIRE_VERSION } from '../../js/online/o1-wire.js';
 import { diff } from '../../js/online/o1-patch.js';
 import { DEFAULT_SETTINGS, leastMs, neededMs, settingsFault } from '../../js/online/o1-settings.js';
+import { DEFAULT_PERSON } from '../../js/online/o1-people.js';
 import { drivePlan } from './drive-plan.mjs';
 
 // 서킷은 처음 고를 때 한 번만 만든다. 증강·진화 자격이 서킷 객체에 붙으므로 다른 모양으로 바꾸지 않는다.
@@ -51,6 +52,8 @@ const MAX_QUEUED_INPUTS=3;
 const GRID_RIVALS=Object.freeze(['car-2','car-3','car-4','car-5','car-6','car-7','car-1']),GRID_SEATS=Object.freeze(['car-0','car-1']);
 // 끊긴 사람을 기다리는 시간. 대기실은 방 코드를 다른 앱으로 보내고 올 수 있게 길다 (제안).
 export const RACE_GRACE_MS=15_000, LOBBY_GRACE_MS=120_000;
+// 혼자 친구를 기다리는 방을 지켜 두는 시간. 방장이 링크를 보내러 나가 연결이 끊겨도 같다 (제안).
+export const LOBBY_WAIT_MS=10*60_000;
 // 8대 경기에서 출발하지 않거나 멈춘 채 조작이 없는 사람 (모두 제안). 출발 신호 뒤 주행 계산 수로 센다.
 // 새 조작이 오거나 무엇이든 누르고 있으면 0부터 다시 센다. 다른 차에 밀려 움직이는 동안은 멈춰 둔다(지우지 않는다).
 export const IDLE=Object.freeze({ticks:60*60,warnTicks:10*60,speed:1});
@@ -118,14 +121,21 @@ export class O0Room {
       legendaryOverrides:this.grid?INTEGRATED_FACTORS:AG07_LEGACY_LEGENDARY});
     if(this.o1)for(const id of this.grid?GRID_SEATS:this.order)registerRepairBudget(race,id,()=>this.deck.cars[id]);
   }
-  add(send){
+  // back: 새로 고친 화면이 알려 주는 원래 차 번호. 대기실에서 그 자리가 끊겨 있을 때만 그 자리를 이어받는다. 재접속 토큰은 새로 만든다.
+  add(send,person=DEFAULT_PERSON,back=null){
+    const mine=this.o1&&this.phase==='LOBBY'&&back!==null?this.seats.find(s=>s.carId===back&&!s.send):null;
+    if(mine){
+      Object.assign(mine,{id:randomUUID(),token:randomBytes(32).toString('base64url'),send,person});this.sit(mine);return mine;
+    }
     if(this.phase!=='LOBBY'||this.seats.length===2)return null;
     const carId=(this.grid?GRID_SEATS:this.order.slice(0,2)).find(id=>!this.seats.some(s=>s.carId===id)), human=createHumanDriver(carId);
     // The disposable probe has no steering UI. Its two participants own choices,
     // not driving input; use the same stock driver before and after reconnect.
     if(!this.diagnostic)setDriver(this.race,carId,human,{log:false});
     const seat={id:randomUUID(),token:randomBytes(32).toString('base64url'),carId,human,
-      send,ready:false,loaded:false,inputSeq:-1,appliedSeq:-1,nextSeq:null,steer:0,queue:[],op:-1,away:null,out:false,forfeit:false,idle:0,blocked:0,blockedAt:null,auto:false,pressing:false,gas:false,sawResult:false,again:false,status:null,cue:0};
+      send,person,ready:false,loaded:false,inputSeq:-1,appliedSeq:-1,nextSeq:null,steer:0,queue:[],op:-1,away:null,hold:false,out:false,forfeit:false,idle:0,blocked:0,blockedAt:null,auto:false,pressing:false,gas:false,sawResult:false,again:false,status:null,cue:0};
+    // 방장이 링크를 보내러 나가 있는 동안 친구가 먼저 왔다. 그때부터 방장이 돌아올 시간을 새로 준다.
+    for(const s of this.seats)if(s.hold)s.away=this.now();
     this.seats.push(seat);this.host??=seat;this.lobbyAt=this.now();return seat;
   }
   synchronize(seat){
@@ -133,7 +143,7 @@ export class O0Room {
       ...(this.o1?{mode:'o1',wire:WIRE_VERSION,race:this.round,...this.settingsBody()}:{}),
       ...(this.diagnostic?{diagnostic:true,host:seat===this.seats[0]}:{}),
       runId:this.runId,inputSeq:seat.inputSeq,phase:this.phase,aiCount:this.order.length-2});
-    seat.send(this.snapshot());
+    seat.send(this.snapshot());this.sendPeople();
     if(this.o1)seat.send(this.contactWire.privateHistory(this.race,seat.carId));
     if(this.phase==='PICK'){this.sendOffer(seat);this.pickPresence();}
     else this.sendSelectionState(seat);
@@ -144,6 +154,9 @@ export class O0Room {
       seat.send(this.result);this.againState();
     }
   }
+  // 두 사람이 서로 보는 정보. 닉네임·스킨·헬멧은 입장할 때 검사한 값이다(o1-people.js).
+  people(){return Object.fromEntries(this.seats.map(s=>[s.carId,s.person]));}
+  sendPeople(){if(this.o1)this.broadcast({type:'people',cars:this.people()});}
   // 방 설정과 방장. leftMs = 방을 쓸 수 있는 남은 시간(제한이 없으면 null)
   settingsBody(){const left=this.leftMs();
     return {...this.settings,rev:this.rev,host:this.host?.carId??null,leftMs:Number.isFinite(left)?Math.max(0,Math.round(left)):null};}
@@ -207,11 +220,25 @@ export class O0Room {
   }
   detach(seat){
     seat.nextSeq=null;seat.queue.length=0;seat.steer=0;seat.send=null;seat.away=this.now();seat.ready=seat.loaded=seat.again=seat.pressing=seat.gas=false;seat.blockedAt=null;this.setIdle(seat,0,false,0);
+    if(this.alone()){seat.hold=true;this.lobbyAt=seat.away;}
     if(!this.diagnostic)this.race.launchReaction.clear(seat.carId);
     setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
     this.againState();this.pickPresence();
   }
-  graceMs(){return this.o1&&this.phase==='LOBBY'?LOBBY_GRACE_MS:RACE_GRACE_MS;}
+  // 친구를 기다리는 방인가 (hold = 혼자 기다리다 나간 사람의 자리)
+  alone(){return this.o1&&this.phase==='LOBBY'&&this.seats.length===1;}
+  graceMs(seat){return this.o1&&this.phase==='LOBBY'?(seat.hold?LOBBY_WAIT_MS:LOBBY_GRACE_MS):RACE_GRACE_MS;}
+  // 대기실을 오래 비워 두었는가. 나간 방장을 친구가 기다리는 동안은 그 자리의 시간(graceMs)이 정한다.
+  lobbyIdle(now,limitMs){
+    if(this.phase!=='LOBBY'||!this.alone()&&this.seats.some(s=>s.hold))return false;
+    return now-this.lobbyAt>=(this.alone()?Math.max(limitMs,LOBBY_WAIT_MS):limitMs);
+  }
+  // 끊겼던 사람을 자기 차에 다시 앉힌다.
+  sit(seat){
+    if(this.phase==='LOBBY'&&seat.hold)this.lobbyAt=this.now();
+    seat.away=null;seat.hold=false;seat.human.setInput(zero);
+    if(!this.diagnostic)setDriver(this.race,seat.carId,seat.human,{log:false});
+  }
   // 방에서 나가기. 대기실에서는 자리를 비우고, 8대 경기 중에는 바로 기권이다(이미 완주했으면 기권이 아니다). 1대1 경기 중에는 끊김과 같다.
   leave(seat,now=this.now()){
     if(this.phase==='LOBBY'){
@@ -226,7 +253,9 @@ export class O0Room {
   drop(seat,now){
     seat.send=null;setDriver(this.race,seat.carId,this.ais.get(seat.carId),{log:false});
     this.seats=this.seats.filter(s=>s!==seat);
-    if(!this.seats.length)this.abandon('all-left',now);else this.rehost();
+    if(!this.seats.length)return this.abandon('all-left',now);
+    if(this.alone()){this.lobbyAt=now;if(!this.seats[0].send)this.seats[0].hold=true;} // 다시 혼자 기다린다
+    this.sendPeople();this.rehost();
   }
   // 결과 화면에서 두 사람이 모두 누르면 같은 방에서 새 경기를 만든다. 8대는 설정을 그대로 둔 채 대기실로 돌아간다.
   // 멈춰 고르는 동안에는 스냅샷이 흐르지 않으므로 끊김·돌아옴을 따로 알린다.
@@ -248,9 +277,8 @@ export class O0Room {
   reconnect(token,send){
     this.timers(this.now());
     const seat=this.seats.find(s=>s.token===token&&!s.send);
-    if(!seat||seat.out||this.phase==='ABANDONED'||(this.phase!=='FINISHED'&&!(this.grid&&this.finished(seat))&&this.now()-seat.away>=this.graceMs()))return null;
-    seat.away=null;seat.send=send;seat.human.setInput(zero);
-    if(!this.diagnostic)setDriver(this.race,seat.carId,seat.human,{log:false});
+    if(!seat||seat.out||this.phase==='ABANDONED'||(this.phase!=='FINISHED'&&!(this.grid&&this.finished(seat))&&this.now()-seat.away>=this.graceMs(seat)))return null;
+    seat.send=send;this.sit(seat);
     return seat;
   }
   abandon(reason='internal-room-error',now=this.now()){
@@ -407,7 +435,7 @@ export class O0Room {
       if(now<this.deadline)return;
       this.commit(now);
     }
-    const late=this.seats.filter(s=>s.away!==null&&!s.out&&now-s.away>=this.graceMs()&&
+    const late=this.seats.filter(s=>s.away!==null&&!s.out&&now-s.away>=this.graceMs(s)&&
       !(this.grid&&this.finished(s))); // 8대 경기에서 완주한 사람은 언제 돌아와도 결과를 볼 수 있다
     if(late.length){
       if(this.o1&&this.phase==='LOBBY'){for(const s of late)this.drop(s,now);this.lobbyPresence();return;}
@@ -543,6 +571,9 @@ export class O0Room {
       const entries=full?.entries??raceStandings(this.race).map(r=>({carId:r.id,rank:r.position,finishTime:r.finishTime,
         ...(this.o1?{elapsedTime:Math.max(0,r.finishTime-this.goTick*DT),bestLap:this.race.byId[r.id].session.bestLap}:{})}));
       this.result={type:'result',resultId:this.runId+':1',entries,pointsTotal:full?.pointsTotal??null,tick:this.race.tick,
+        // 결과 화면이 싱글과 같은 표를 그리는 데 쓰는 두 사람의 랩 기록과 출발 칸
+        ...(this.o1?{people:this.people(),lapTimes:Object.fromEntries(this.seats.map(s=>[s.carId,[...this.race.byId[s.carId].session.lapTimes]])),
+          slots:Object.fromEntries(this.seats.map(s=>[s.carId,this.race.byId[s.carId].slot]))}:{}),
         ...(this.grid?{forfeits:this.seats.filter(s=>s.forfeit).map(s=>s.carId),builds:Object.fromEntries(this.order.map(id=>[id,
           {evolutions:augmentationView(this.race,id).finishedEvolutions,combos:synergyRaceView(this.race,id)?.completed??[]}]))}:{})};
       // The finish can fall between scheduled 20 Hz frames. Freeze the exact

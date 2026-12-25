@@ -356,6 +356,8 @@ function installReceivers(roots,casters){
   function linkMaterial(mat){
     if(!mat?.isMeshStandardMaterial||shaders.has(mat))return;
     const original=mat.onBeforeCompile,cacheKey=mat.customProgramCacheKey();
+    // 이미 이 코드를 가진 재질을 복사해 만든 스킨 재질이면 한 번 더 넣지 않는다(두 번 넣으면 그려지지 않는다).
+    if(cacheKey.includes(';AG05-local-light-v1')){shaders.add(mat);return;}
     mat.onBeforeCompile=function(shader,renderer){
       original.call(this,shader,renderer);
       shader.uniforms.ag05VehicleShade={value:values};

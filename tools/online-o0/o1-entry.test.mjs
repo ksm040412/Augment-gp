@@ -6,7 +6,7 @@ import {createO1Session} from '../../js/online/o1-session.js';
 import {requestEntry} from '../../js/online/o1-entry.js';
 import {runProbe,summarize,placeName} from '../../js/online/o1-probe.js';
 import {readEntry,codeOfPath,roomPath,entryStatus} from './entry.mjs';
-const page='https://game.test/online-o1.html',endpoint='wss://game.test/',code='FACE00FF',access='fake-key';
+const page='https://game.test/online-o1.html',endpoint='wss://game.test/',code='FACE22FF',access='fake-key';
 const turn=()=>new Promise(r=>setTimeout(r,0));
 function bench(answers){
   const sockets=[],asks=[],changes=[];let t=1000;
@@ -54,16 +54,16 @@ test('입장 요청: 키는 본문에만, 막힘·서버 없음·서버 이유�
   const reply=(status,body)=>()=>({ok:status===200,status,json:async()=>body});
   assert.deepEqual(await ask(reply(200,good)),good);
   assert.equal(seen.url,'https://game.test/online/enter');assert.equal(JSON.stringify({...seen.o,body:'',signal:0,u:seen.url}).includes(access),false);
-  assert.deepEqual(JSON.parse(seen.o.body),{action:'join',code,access});
+  assert.deepEqual(JSON.parse(seen.o.body),{action:'join',wire:WIRE_VERSION,code,access});
   await assert.rejects(ask(()=>{throw TypeError('net');}),e=>e.reason==='blocked');
   await assert.rejects(ask(()=>({ok:false,status:404,json:async()=>{throw Error();}})),e=>e.reason==='no-server');
   await assert.rejects(ask(reply(403,{reason:'invalid-access'})),e=>e.reason==='invalid-access');
 });
 test('서버 쪽 입장 요청 검사',()=>{
-  assert.deepEqual(readEntry(JSON.stringify({action:'create',access})),{action:'create',code:null,access});
-  for(const bad of ['','[]','{','{"action":"x"}','{"action":"create","code":"FACE00FF"}',JSON.stringify({action:'probe',access:'x'.repeat(2000)})])assert.ok(readEntry(bad).reason);
-  for(const c of [undefined,'face00ff','FACE00F','FACE00FFF','../FACE0'])assert.equal(readEntry(JSON.stringify({action:'join',code:c})).reason,'invalid-room');
-  assert.equal(codeOfPath(roomPath(code)),code);for(const p of ['/','/online/room/','/online/room/face00ff','/online/room/FACE00FF/x'])assert.equal(codeOfPath(p),null);
+  assert.deepEqual(readEntry(JSON.stringify({action:'create',wire:WIRE_VERSION,access})),{action:'create',code:null,access});
+  for(const bad of ['','[]','{','{"action":"x"}','{"action":"create","code":"FACE22FF"}',JSON.stringify({action:'probe',access:'x'.repeat(2000)})])assert.ok(readEntry(bad).reason);
+  for(const c of [undefined,'face22ff','FACE22F','FACE22FFF','../FACE0'])assert.equal(readEntry(JSON.stringify({action:'join',wire:WIRE_VERSION,code:c})).reason,'invalid-room');
+  assert.equal(codeOfPath(roomPath(code)),code);for(const p of ['/','/online/room/','/online/room/face22ff','/online/room/FACE22FF/x'])assert.equal(codeOfPath(p),null);
   assert.equal(entryStatus('invalid-room'),404);assert.equal(entryStatus('?'),400);
 });
 function probeBench({pong=30,dropAt=null,open=true,errorOnAuth=null}={}){

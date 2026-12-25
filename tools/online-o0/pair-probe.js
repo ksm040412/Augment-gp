@@ -141,7 +141,7 @@ window.createPairProbe = function ({el,put,endpoint,health,telemetry,net,stats,e
     try{url=endpoint()}catch{put('state','승인된 루트 WSS 주소 또는 로컬 루프백을 입력하세요.');return;}
     if(el('access').value&&url.protocol!=='wss:'){put('state','키는 암호화된 WSS에만 보냅니다.');return;}
     const joinCode=el('pair-code').value.trim().toUpperCase();
-    if(mode==='guest'&&!/^[0-9A-F]{8}$/.test(joinCode)){put('pair-label','방 코드 8자리를 입력하세요.');return}
+    if(mode==='guest'&&!/^[2-9A-HJKMNP-TV-Z]{8}$/.test(joinCode)){put('pair-label','방 코드 8자리를 입력하세요.');return}
     clear();const a={pair:true,mode,url,joinCode,online:false,socket:null,resume:null,phase:'LOBBY',
       tickShown:-12,pending:new Map(),rtts:[],serial:0,drops:0,sentInLobby:0,lastPing:-Infinity};
     if(!claim(a,mode))return;current=a;put('results','이 기기 측정 전');put('room','두 기기 방의 서버 계측 대기');open(a,false);

@@ -40,7 +40,7 @@ try{
   console.log('통과: 확대 손동작이 연결 시험 화면에서는 배율을 키운다(검사가 확대를 잡아낼 수 있다)');
   // 1. 대기실
   await all(async d=>{
-    await d.p.goto(base+'/online-o1.html?check=1');await d.p.locator('#o1-create').waitFor();assert.equal(await d.scale(),1);
+    await d.p.goto(base+'/online-o1.html?lab=1&check=1');await d.p.locator('#o1-create').waitFor();assert.equal(await d.scale(),1);
     for(const px of await d.p.evaluate(()=>[...document.querySelectorAll('input,textarea')].map(e=>parseFloat(getComputedStyle(e).fontSize))))assert.ok(px>=16,'입력 글자 '+px);
     const box=await d.p.locator('#o1-lobby').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await d.pinch(x,y);await d.pinch(20,d.height/2);await d.pinch(d.width/2,20);await d.doubleTap(x,box.y+20);
@@ -59,7 +59,7 @@ try{
     assert.equal(await d.p.locator('#o1-code').evaluate(e=>getComputedStyle(e).userSelect!=='none'&&e.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true}))),true,'글자 선택');
   });
   await a.p.locator('#o1-create').tap();
-  const code=await until(async()=>(await a.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드');
+  const code=await until(async()=>(await a.p.locator('#o1-room-code').innerText()).match(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)?.[0].replace('-',''),'방 코드');
   await b.p.locator('#o1-code').tap();await b.p.keyboard.type(code);assert.equal(await b.p.locator('#o1-code').inputValue(),code);await b.p.locator('#o1-join').tap();
   assert.ok(await a.p.locator('#o1-room-code').evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const s=getSelection();s.removeAllRanges();s.addRange(r);return s.toString()===e.textContent&&getComputedStyle(e).userSelect!=='none';}),'방 코드 선택');
   await all(d=>d.p.locator('#o1-ready').tap());await all(d=>d.p.locator('#o1-select [data-slot="0"]').tap());
