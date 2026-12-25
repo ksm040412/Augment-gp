@@ -106,7 +106,7 @@ async function fromDeployed(from, version, seenBefore) {
     // 서버 없이 다시 열기, 설정에서 지난 패치노트 보기
     site.stop(); p = await launch(c, site); await status(p, /오프라인 준비 완료/); await p.goto(site.url + 'season.html#settings'); await p.getByRole('button', { name: '패치노트 보기' }).click(); await popup(p).waitFor();
     assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.88', 'v0.2.87', 'v0.2.86', 'v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
-    await popup(p).locator('summary').nth(15).click(); await popup(p).locator('details').nth(15).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
+    await popup(p).locator('summary').nth(16).click(); await popup(p).locator('details').nth(16).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
     await p.keyboard.press('Escape'); await popup(p).waitFor({ state: 'detached' });
     for (const f of ['garage.html', 'career.html', 'academy.html', '?race=1&seasonSeed=7']) assert.equal((await p.goto(site.url + f)).status(), 200);
     assert.equal(await records(p), before); assert.ok((await p.evaluate(() => caches.keys())).includes('other-game-v9')); assert.deepEqual(c.problems, []);
