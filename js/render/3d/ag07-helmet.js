@@ -1,3 +1,4 @@
+import {pearl} from './ag07-set-ink.js';
 // A new full-face AG07 shell, modelled in metres. Y up, face +Z; origin is the
 // underside of the neck seal. The near and race rigs use identical profile stations.
 import * as T from '../../../vendor/three/three.module.js';
@@ -174,6 +175,7 @@ export function createAG07Helmet({id='helmet-original',detail='display'}={}){
     const d=HELMET_FINISH[validated],c=makeHelmetCanvas(validated,512);
     const next=c?new T.CanvasTexture(c):null;if(next){next.colorSpace=T.SRGBColorSpace;next.anisotropy=4;next.name='helmet paint '+validated;}
     const prev=atlas;atlas=next;mat.map=next;mat.color.set(next?0xffffff:d[0]);mat.roughness=validated==='midnight'?.62:validated==='crown'?.34:.42;
+    mat.onBeforeCompile=validated==='helmet-prism'?pearl:T.Material.prototype.onBeforeCompile;
     mat.metalness=validated==='crown'?.34:validated==='phantom'?.29:.16;mat.needsUpdate=true;
     visor.color.set(d[4]);visor.color.lerp(new T.Color(0xffffff),.20);
     // A stable material uniform must also update when the compiled program is reused.
