@@ -51,7 +51,7 @@ disconnectBtn.type='button';disconnectBtn.id='o1-disconnect';disconnectBtn.textC
 disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectBtn.hidden=true;
 const neutral=()=>({steer:0,throttle:0,brake:0});
 let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,track=null,trackDef=null,epoch=0;
-let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];
+let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(); // 조작이 없는 차 → 서버가 알린 상태
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
 const trackURL=new URL('../../data/tracks.json',import.meta.url);
 const session=createO1Session({entry:requestEntry,onMessage:message,onConnection:connectionChanged,onClock:(s,r,server)=>motion?.pong(s,r,server)});
@@ -108,7 +108,7 @@ const ENDED={left:'방에서 나왔습니다.',forfeited:'15초 안에 돌아오
   'room-ended':'방이 이미 끝났습니다. 새 방을 만들어 주세요.','lobby-idle':'대기실을 오래 비워 두어 방을 닫았습니다.',
   finished:'경기가 끝나 방을 닫았습니다.','time-limit':'방 사용 시간(30분)이 끝나 닫았습니다.'};
 function connectionChanged({status:next,reason,canResume}){
-  const was=connection,wasPhase=phase;connection=next;
+  const was=connection,wasPhase=phase,completed=size===8&&phase==='RACING'&&!!authority?.cars.find(c=>c.id===session.state().carId)?.done;connection=next;
   if(next==='connecting'){if(canResume)back.connecting();else status('서버 응답을 기다리고 있습니다.');}
   if(next==='connected')back.clear();
   if(next==='offline'){
@@ -126,7 +126,7 @@ function connectionChanged({status:next,reason,canResume}){
       'server-busy':'서버가 요청을 받지 못했습니다. 오늘 무료 사용량을 다 썼을 수도 있습니다.','forbidden-origin':'이 화면 주소는 서버에서 허용되지 않았습니다.'};
     if(!canResume&&reason==='wire-version'){back.clear();resetView();status('화면과 서버의 버전이 달라 접속할 수 없습니다. 두 기기 모두 화면을 새로 고친 뒤 다시 들어와 주세요.');}
     else if(!canResume){back.clear();status(map[reason]?map[reason]+' 서버 주소와 연결을 확인하세요.':causeText(reason)+' 다시 시도해 주세요.');}
-    else if(was==='connected')back.lost(reason,{allow:faultSoon,ended:wasPhase==='FINISHED',lobby:wasPhase==='LOBBY'});
+    else if(was==='connected')back.lost(reason,{allow:faultSoon,ended:wasPhase==='FINISHED',lobby:wasPhase==='LOBBY',done:completed});
     else back.failed(reason,{allow:faultSoon});
   }
   if(next==='ended'){back.clear();applyPhase('OFFLINE');resetView();status(ENDED[size===8&&reason==='abandoned'?'abandoned-grid':reason]??'재접속 유예가 끝나 시험이 종료됐습니다.');}
@@ -161,7 +161,7 @@ async function prepare(m){
           notice();paint();});
       }});
     if(ticket!==epoch){instance.dispose();return;}
-    view=instance;view.setPhase(phase);if(authority)view.setSignal?.(authority);
+    view=instance;view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
     if(phase==='LOBBY'&&session.state().connected)status(size===8?'차량이 준비됐습니다. 두 운전자가 준비를 누르면 바로 출발 신호가 켜집니다.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');
     paint();
   }catch{if(ticket!==epoch)return;sceneFailed=true;session.disconnect('scene');status('하버 링 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
@@ -193,7 +193,7 @@ function drawOffer(){
 function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
-    size=m.aiCount+2;authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;
+    size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;
     $('o1-mode').textContent=size===8?'8대 경기 · 2명 + AI 6대 · 10랩 · 증강 없는 시험 경기':'1대1 · 10랩';
     $('o1-key').value='';$('o1-room-code').textContent=$('o1-code').value=m.code;
     $('o1-seat').textContent=(session.state().role==='host'?'방장':'참가자');
@@ -234,6 +234,9 @@ function message(m,at){
   if(m.type==='result'){
     result=m;applyPhase('FINISHED');drawResult();
     status('서버가 경기 결과를 확정했습니다. 시험 결과는 커리어에 저장되지 않습니다.');paint();return;
+  }
+  if(m.type==='idle'){
+    idle.set(m.carId,{state:m.state,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
   }
   if(m.type==='again'){againSeats=m.seats??[];drawAgain();}
 }
