@@ -1,5 +1,5 @@
-// 자동 업데이트·패치노트를 실제 Chromium 으로 확인. 이전 버전은 실제로 배포됐던 커밋(494a01c = v0.2.73, 158b802 = v0.2.74, 2fb9cbd = v0.2.75, dabd557 = v0.2.76, 11b6d85 = v0.2.77, 05a9ab7 = v0.2.78, 3f611b3 = v0.2.79, 12c24bc = v0.2.80, 341d9bb = v0.2.81, debf214 = v0.2.82)을 그대로 쓴다.
-//   AGP_ONLY=old|prev|mid|recent|current|latest|live|last|newest|deployed|auto|break|kill|multi 로 나눠 실행할 수 있다. '앱을 새로 연다' = 창을 모두 닫고 새 창을 연다.
+// 자동 업데이트·패치노트를 실제 Chromium 으로 확인. 이전 버전은 실제로 배포됐던 커밋(494a01c = v0.2.73, 158b802 = v0.2.74, 2fb9cbd = v0.2.75, dabd557 = v0.2.76, 11b6d85 = v0.2.77, 05a9ab7 = v0.2.78, 3f611b3 = v0.2.79, 12c24bc = v0.2.80, 341d9bb = v0.2.81, debf214 = v0.2.82, 80f5ef6 = v0.2.83)을 그대로 쓴다.
+//   AGP_ONLY=old|prev|mid|recent|current|latest|live|last|newest|deployed|length|auto|break|kill|multi 로 나눠 실행할 수 있다. '앱을 새로 연다' = 창을 모두 닫고 새 창을 연다.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const only = process.env.AGP_ONLY, shots = process.env.AGP_APP_CAPTURES; if (shots) mkdirSync(shots, { recursive: true });
 const next = (v, n) => ({ 'js/version.js': (s) => s.replace(/VERSION = '[\d.]+'/, `VERSION = '${v}'`), 'season.html': (s) => s.replace('</body>', `<i data-v="${n}"></i></body>`),
   'data/patch-notes.json': (s) => JSON.stringify([{ version: v, date: '2026-12-30', added: ['시험 ' + v], gameplay: [], balance: [], fixed: [] }, ...JSON.parse(s)]) });
-const old = deployedVersion(process.env.AGP_OLD_COMMIT || '494a01c'), prev = deployedVersion('158b802'), mid = deployedVersion('2fb9cbd'), recent = deployedVersion('dabd557'), current = deployedVersion('11b6d85'), latest = deployedVersion('05a9ab7'), live = deployedVersion('3f611b3'), last = deployedVersion('12c24bc'), newest = deployedVersion('341d9bb'), deployed = deployedVersion('debf214'), now = makeVersion(), v86 = makeVersion(next('0.2.86', 86)), v87 = makeVersion(next('0.2.87', 87));
+const old = deployedVersion(process.env.AGP_OLD_COMMIT || '494a01c'), prev = deployedVersion('158b802'), mid = deployedVersion('2fb9cbd'), recent = deployedVersion('dabd557'), current = deployedVersion('11b6d85'), latest = deployedVersion('05a9ab7'), live = deployedVersion('3f611b3'), last = deployedVersion('12c24bc'), newest = deployedVersion('341d9bb'), deployed = deployedVersion('debf214'), length = deployedVersion('80f5ef6'), rotation = deployedVersion('ad37d7d'), now = makeVersion(), v86 = makeVersion(next('0.2.86', 86)), v87 = makeVersion(next('0.2.87', 87));
 const browser = await chromium.launch(browserArgs), ok = (t) => console.log('OK ' + t);
 const SEEN = 'augment-gp.patch-notes.v1', popup = (p) => p.locator('dialog.patch-notes[open]');
 const records = (p) => p.evaluate((k) => JSON.stringify(Object.entries(localStorage).filter(([n]) => n !== k).sort()), SEEN);
@@ -80,7 +80,7 @@ async function fromDeployed(from, version, seenBefore) {
     // 모두 닫고 새로 열면 재설치 없이 새 버전 + 패치노트 한 번
     p = await launch(c, site); await popup(p).waitFor(); const text = await popup(p).innerText();
     for (const t of ['v0.2.85', '2026. 12. 25', '신규 콘텐츠', '게임플레이 개선', '밸런스 변경', '오류 수정', '확인']) assert.ok(text.includes(t), t);
-    assert.deepEqual(await popup(p).locator('[data-patch-version]').evaluateAll((rows) => rows.map((r) => r.dataset.patchVersion)), ({ '0.2.74': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76', '0.2.75'], '0.2.75': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76'], '0.2.76': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77'], '0.2.77': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78'], '0.2.78': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79'], '0.2.79': ['0.2.85', '0.2.83', '0.2.82', '0.2.81', '0.2.80'], '0.2.80': ['0.2.85', '0.2.83', '0.2.82', '0.2.81'], '0.2.81': ['0.2.85', '0.2.83', '0.2.82'], '0.2.82': ['0.2.85', '0.2.83'] }[seenBefore] ?? ['0.2.85'])); assert.equal(await seen(p), seenBefore, '확인 전에는 본 것으로 적지 않음');
+    assert.deepEqual(await popup(p).locator('[data-patch-version]').evaluateAll((rows) => rows.map((r) => r.dataset.patchVersion)), ({ '0.2.74': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76', '0.2.75'], '0.2.75': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76'], '0.2.76': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77'], '0.2.77': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78'], '0.2.78': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79'], '0.2.79': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80'], '0.2.80': ['0.2.85', '0.2.84', '0.2.83', '0.2.82', '0.2.81'], '0.2.81': ['0.2.85', '0.2.84', '0.2.83', '0.2.82'], '0.2.82': ['0.2.85', '0.2.84', '0.2.83'], '0.2.83': ['0.2.85', '0.2.84'] }[seenBefore] ?? ['0.2.85'])); assert.equal(await seen(p), seenBefore, '확인 전에는 본 것으로 적지 않음');
     await status(p, /오프라인 준비 완료/); assert.equal(await records(p), before); assert.equal(await facts(), data, '새 버전이 읽은 시즌·레벨·업적·리버리·헬멧·설정'); assert.ok(await p.locator('#hub-season-summary').isVisible()); assert.match(await p.locator('#hub-season-summary').innerText(), /3\/10 완료/);
     // 확인 전에 앱이 꺼지면 다시 나오고, 확인한 뒤에는 나오지 않는다
     p = await launch(c, site); await popup(p).waitFor(); await confirmSeen(p, '0.2.85');
@@ -89,8 +89,8 @@ async function fromDeployed(from, version, seenBefore) {
     assert.deepEqual(files(site), [], '같은 버전에서는 다시 받지 않음'); assert.equal(await records(p), before);
     // 서버 없이 다시 열기, 설정에서 지난 패치노트 보기
     site.stop(); p = await launch(c, site); await status(p, /오프라인 준비 완료/); await p.goto(site.url + 'season.html#settings'); await p.getByRole('button', { name: '패치노트 보기' }).click(); await popup(p).waitFor();
-    assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.85', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
-    await popup(p).locator('summary').nth(11).click(); await popup(p).locator('details').nth(11).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
+    assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
+    await popup(p).locator('summary').nth(13).click(); await popup(p).locator('details').nth(13).getByRole('button', { name: /밸런스 변경/ }).click(); assert.ok(await popup(p).getByText('등가교환').isVisible()); if (shots) await p.screenshot({ path: shots + '/notes-settings.png' });
     await p.keyboard.press('Escape'); await popup(p).waitFor({ state: 'detached' });
     for (const f of ['garage.html', 'career.html', 'academy.html', '?race=1&seasonSeed=7']) assert.equal((await p.goto(site.url + f)).status(), 200);
     assert.equal(await records(p), before); assert.ok((await p.evaluate(() => caches.keys())).includes('other-game-v9')); assert.deepEqual(c.problems, []);
@@ -118,7 +118,7 @@ async function automatic() {
     await relaunchHeld(p); await popup(p).waitFor(); assert.equal(await loads(p), 2, '적용 뒤 한 번만 다시 열림'); assert.match(await popup(p).innerText(), /v0\.2\.86/); await confirmSeen(p, '0.2.86');
     await p.waitForTimeout(1200); assert.equal(await loads(p), 2); await p.goto(site.url + 'season.html'); assert.equal(await p.locator('[data-v]').getAttribute('data-v'), '86');
     // 확인한 적이 0.2.73 이면 사이에 놓친 노트를 함께
-    await p.evaluate((k) => localStorage.setItem(k, '{"seen":"0.2.73"}'), SEEN); p = await launch(c, site); await popup(p).waitFor(); assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.86', 'v0.2.85', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74']);
+    await p.evaluate((k) => localStorage.setItem(k, '{"seen":"0.2.73"}'), SEEN); p = await launch(c, site); await popup(p).waitFor(); assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.86', 'v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74']);
     assert.deepEqual(c.problems, []); ok('진행률 · 창 4종 보류 · 새로 열 때 1회 적용 · 직접 확인 · 건너뛴 노트');
     for (const [width, height] of [[1194, 834], [844, 390], [667, 320], [390, 844], [1366, 768]]) { await p.setViewportSize({ width, height }); const b = await popup(p).boundingBox(), k = await popup(p).getByRole('button', { name: '확인' }).boundingBox();
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height && k.height >= 44 && k.y + k.height <= b.y + b.height, `${width}×${height}`);
@@ -237,7 +237,7 @@ async function multipleHomes() {
     async function manual(p) {
       await p.click('#save'); await p.click('#notes'); await popup(p).waitFor();
       assert.equal(await popup(p).getByRole('heading', { name: '업데이트 기록' }).count(), 1);
-      assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.86', 'v0.2.85', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
+      assert.deepEqual(await popup(p).locator('.patch-version').allInnerTexts(), ['v0.2.86', 'v0.2.85', 'v0.2.84', 'v0.2.83', 'v0.2.82', 'v0.2.81', 'v0.2.80', 'v0.2.79', 'v0.2.78', 'v0.2.77', 'v0.2.76', 'v0.2.75', 'v0.2.74', 'v0.2.73', 'v0.2.72']);
     }
     await manual(other); // history remains available while the other tab owns its automatic popup
     await popup(other).getByRole('button', { name: '확인', exact: true }).click(); await popup(other).waitFor({ state: 'detached' });
@@ -257,7 +257,7 @@ async function multipleHomes() {
   } finally { await c.close(); site.close(); }
 }
 try {
-  const jobs = { old: () => fromDeployed(old, '0.2.73', null), prev: () => fromDeployed(prev, '0.2.74', '0.2.74'), mid: () => fromDeployed(mid, '0.2.75', '0.2.75'), recent: () => fromDeployed(recent, '0.2.76', '0.2.76'), current: () => fromDeployed(current, '0.2.77', '0.2.77'), latest: () => fromDeployed(latest, '0.2.78', '0.2.78'), live: () => fromDeployed(live, '0.2.79', '0.2.79'), last: () => fromDeployed(last, '0.2.80', '0.2.80'), newest: () => fromDeployed(newest, '0.2.81', '0.2.81'), deployed: () => fromDeployed(deployed, '0.2.82', '0.2.82'), auto: automatic, break: broken, kill: killed, multi: multipleHomes }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
+  const jobs = { old: () => fromDeployed(old, '0.2.73', null), prev: () => fromDeployed(prev, '0.2.74', '0.2.74'), mid: () => fromDeployed(mid, '0.2.75', '0.2.75'), recent: () => fromDeployed(recent, '0.2.76', '0.2.76'), current: () => fromDeployed(current, '0.2.77', '0.2.77'), latest: () => fromDeployed(latest, '0.2.78', '0.2.78'), live: () => fromDeployed(live, '0.2.79', '0.2.79'), last: () => fromDeployed(last, '0.2.80', '0.2.80'), newest: () => fromDeployed(newest, '0.2.81', '0.2.81'), deployed: () => fromDeployed(deployed, '0.2.82', '0.2.82'), length: () => fromDeployed(length, '0.2.83', '0.2.83'), rotation: () => fromDeployed(rotation, '0.2.84', '0.2.84'), auto: automatic, break: broken, kill: killed, multi: multipleHomes }, run = Object.keys(jobs).filter((k) => !only || k === only); assert.ok(run.length);
   // Exercise the same complete scenarios without starving each other's worker
   // installations (each independently hashes and writes ~23 MB). The multi case
   // itself still keeps both application windows open concurrently.
@@ -266,4 +266,4 @@ try {
     catch (error) { console.log('FAIL ' + k, error?.stack); process.exitCode = 1; }
   }
   if (!process.exitCode) console.log('PASS app-auto-update ' + (only ?? 'all'));
-} finally { await browser.close(); for (const v of [old, prev, mid, recent, current, latest, live, last, newest, deployed, now, v86, v87]) v.remove(); }
+} finally { await browser.close(); for (const v of [old, prev, mid, recent, current, latest, live, last, newest, deployed, length, rotation, now, v86, v87]) v.remove(); }
