@@ -12,7 +12,7 @@ const ACTIVE_PHASES=new Set(['PICK','RESUME','RACING']);
 const isActive=r=>r.terminalAt===null;
 // 완주하고 끊긴 사람이 결과를 보러 돌아올 때까지 끝난 방을 남겨 두는 시간 (제안)
 const RESULT_WAIT_MS=3*60_000;
-const REMATCH_MS=10*60_000; // 방 사용 시간이 이보다 적게 남으면 다시 경기를 받지 않는다 (제안)
+const REMATCH_MS=10*60_000; // 방 사용 시간이 이보다 적게 남으면 1대1의 다시 경기를 받지 않는다. 8대는 서킷·길이로 따진다 (제안)
 export const roomCode=()=>randomBytes(4).toString('hex').toUpperCase();
 export const isRoomCode=v=>typeof v==='string'&&/^[0-9A-F]{8}$/.test(v);
 
@@ -155,7 +155,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
           const count=m.aiCount??(mode==='o1'?0:aiCount);
           if(![0,6].includes(count))return reject('ai-count');
           let code=bound;if(code===null)do{code=roomCode();}while(has(code));
-          room=new O0Room(code,{seed,mode,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,now});
+          room=new O0Room(code,{seed,mode,aiCount:count,diagnostic:m.diagnostic===true,pickMs,resumeMs,ttlMs,now});
           reserved.delete(code);
           track(room);
           observe(room,t);
@@ -178,10 +178,10 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
         if(m.type==='leave'&&room.o1){
           telemetry.get(room)?.disconnect(t,'peer-closed');room.leave(seat,t);return link.close(1000,'left');
         }
-        if(m.type==='again'&&ttlMs-(t-room.created)<REMATCH_MS)return reject('time-short');
+        if(m.type==='again'&&(room.grid?!room.canRematch():ttlMs-(t-room.created)<REMATCH_MS))return reject('time-short');
         const run=room.runId,failure=room.handle(seat,m);if(room.runId!==run)track(room);
         observe(room,t);if(failure)reject(failure);
-        else if(m.type==='ready'||m.type==='pick'){room.diagnosticStatus();room.lobbyPresence();}
+        else if(['ready','pick','settings','loaded'].includes(m.type)){room.diagnosticStatus();room.lobbyPresence();}
       }
     }
     return {
@@ -209,7 +209,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
     for(const p of [...peers])p.check(t);
     for(const r of [...rooms.values()]){
       if(t-r.created>=ttlMs){finish(r,'time-limit',{type:'expired',reason:'time-limit'});continue;}
-      if(lobbyMs&&r.phase==='LOBBY'&&t-r.created>=lobbyMs){finish(r,'lobby-idle',{type:'expired',reason:'lobby-idle'});continue;}
+      if(lobbyMs&&r.phase==='LOBBY'&&t-r.lobbyAt>=lobbyMs){finish(r,'lobby-idle',{type:'expired',reason:'lobby-idle'});continue;}
       if(r.terminalAt!==null){
         const empty=r.seats.every(s=>!s.send);
         const waiting=r.grid&&r.phase==='FINISHED'&&r.seats.some(s=>!s.send&&!s.out&&!s.sawResult);

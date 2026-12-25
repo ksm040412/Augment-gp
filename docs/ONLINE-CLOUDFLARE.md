@@ -3,7 +3,7 @@
 **사용자 결정 (2026-12-24):** 온라인 서버는 Cloudflare로 확정했다. Render와 Oracle은 쓰지 않는다. 비용 0원, 카드 등록과 유료 전환은 금지다.
 켜는 법은 [ONLINE-CLOUDFLARE-DEPLOY.md](ONLINE-CLOUDFLARE-DEPLOY.md), 코드는 [tools/online-cloudflare](../tools/online-cloudflare/README.md)에 있다.
 
-**현재 상태 (M2-1 준비):** 8대 경기에 증강을 넣었다([ONLINE-M2.md](ONLINE-M2.md)). 아직 배포하지 않았고 로컬에서만 확인했다.
+**현재 상태 (M2-2 준비):** 8대 경기에 증강을 넣었고 방장이 서킷 10곳과 10·7·4랩을 고른다([ONLINE-M2.md](ONLINE-M2.md)). 아직 배포하지 않았고 로컬에서만 확인했다.
 
 **M1:** M0의 1대1 시험판은 사용자가 배포해 아이패드·아이폰으로 시험했다(도쿄, 왕복 평균 91ms). 2명 + AI 6대([ONLINE-M1.md](ONLINE-M1.md))는 2026-12-25 사용자가 실기기에서 아이폰·아이패드는 할 만하고 나머지 기능도 잘 된다고 확인했다. **사지방 PC는 렉이 심했고 원인은 아직 모른다**(화면 속도·왕복 시간 기록 없음).
 
@@ -80,9 +80,9 @@
 
 ## 검사
 
-- 온라인 서버 검사 22개 파일(M2-1에서 증강 6개 추가)을 Node와 workerd에서 똑같이 실행한다(`test/suite-in-workerd.test.mjs`).
+- 온라인 서버 검사 27개 파일(M2-1에서 증강 6개, M2-2에서 서킷·길이 5개 추가)을 Node와 workerd에서 똑같이 실행한다(`test/suite-in-workerd.test.mjs`).
 - workerd에서 뺀 파일: `transport`(Node TLS와 HTTP 서버), `o1-relay`(Node 중계 도구), `o1-quality`(리눅스 프로세스 수치), `o1c-hud`(화면 계산). 앞의 입장·키·출처·크기·빈도 항목은 배포 묶음을 직접 두드리는 `test/worker.test.mjs`가 대신 본다.
-- 같은 시드·입력 비교(`test/parity.test.mjs`): 끝난 틱, 순위, 카드, 포인트는 완전히 같다. 위치는 최대 0.28mm 다르다. 실행기마다 `Math.atan2`·`Math.sin`의 마지막 자리가 다를 수 있어서이고, 비트까지 같다고 주장하지 않는다.
+- 같은 시드·입력 비교(`test/parity.test.mjs`): 끝난 틱, 순위, 카드, 포인트는 완전히 같다. 위치는 1mm 안에서 다르다. 실행기마다 `Math.atan2`·`Math.sin`의 마지막 자리가 다를 수 있어서이고, 비트까지 같다고 주장하지 않는다. M2-2에서 접촉이 많은 글라스 게이트 7랩은 이 끝자리 차이(1조분의 1m)가 10분 동안 6m까지 커져 1mm 기준을 넘었다. 기준을 늘리지 않고, 두 쪽에 같은 수학 함수(`test/same-math.mjs`)를 넣어 위치·속도·결과가 모두 비트까지 같은지 검사한다. 온라인 경기는 서버 한 곳에서만 계산하므로 두 사람의 결과가 갈리지는 않는다.
 
 ## 아직 모르는 것
 

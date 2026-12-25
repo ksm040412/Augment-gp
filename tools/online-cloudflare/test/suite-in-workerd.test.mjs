@@ -7,7 +7,7 @@ import { bundle, COMPAT } from './helpers.mjs';
 const NODE_ONLY=new Map([
   ['o1-authority','drive HTTP entry/asset allowlist and off switch leave O0 probe and health usable'],
 ]);
-const files=['diagnostic','final-snapshot','o1-authority','o1-contact-authority','o1-motion','o1-session','reconnect','render-config','telemetry','wire','o1-input','o1-entry','o1-wire','o1-grid','o1-grid-race','o1-grid-idle','o1m2-plan','o1m2-select','o1m2-rules-1','o1m2-rules-2','o1m2-rules-3','o1m2-rules-4'];
+const files=['diagnostic','final-snapshot','o1-authority','o1-contact-authority','o1-motion','o1-session','reconnect','render-config','telemetry','wire','o1-input','o1-entry','o1-wire','o1-grid','o1-grid-race','o1-grid-idle','o1m2-plan','o1m2-select','o1m2-rules-1','o1m2-rules-2','o1m2-rules-3','o1m2-rules-4','o1m22-settings','o1m22-same','o1m22-circuits-10','o1m22-circuits-7','o1m22-circuits-4'];
 const running=[];after(()=>Promise.all(running.map(m=>m.dispose())));
 for(const file of files)test('workerd · '+file,async t=>{
   const script=await bundle({contents:`import {runAll} from './shim-test.mjs';import '../../online-o0/${file}.test.mjs';

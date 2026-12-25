@@ -1,7 +1,7 @@
 // 온라인 스냅샷의 작은 이진 형식. 서버와 화면이 같은 파일을 쓴다. 규칙이나 화면은 모른다.
 // 매번 바뀌는 차 상태는 고정 칸에 담고, 순위·랩·파손처럼 가끔 바뀌는 값은 바뀐 것만 뒤에 JSON으로 붙인다.
 // WebSocket은 순서를 지키므로 '바뀐 것만' 보내도 안전하다. 연결할 때마다 새 부호기로 전체를 한 번 보낸다.
-export const WIRE_VERSION=2; // 형식을 바꾸면 반드시 올린다. 다르면 서버와 화면이 서로 거절한다.
+export const WIRE_VERSION=3; // 형식을 바꾸면 반드시 올린다. 다르면 서버와 화면이 서로 거절한다.
 const HEAD=15, ROW=17, INPUT=4, OWN=10;
 const KEY=1, SLOW=2;                                              // 머리 깃발
 const LAUNCHED=1, AWAIT=2, SPIN=4, DONE=8, GRASS=16, INPUTS=32;   // 차 깃발

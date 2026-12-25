@@ -57,8 +57,8 @@ export function o1Lineup(selfId,size=2){
   return {humanId,others:ids.filter(id=>id!==selfId),show};
 }
 
-export async function createO1View({selfId,size=2,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null}){
-  const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack('harbor-ring');
+export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null}){
+  const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack(trackId);
   if(!isCurrent())throw new Error('O1 view superseded');
   const stage=$('o1-stage'),canvas=$('o1-canvas'),signals=$('o1-lights'),message=$('o1-message'),rearSlot=$('o1-rear');
   const cameraButton=$('o1-camera'),soundButton=$('o1-sound'),rearButton=$('o1-rear-toggle');
@@ -70,11 +70,12 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
   let go=false,lit=0,goUntil=0,resumeUntil=0,note='',cue=null,lastSelfRecovery=null,latestTick=null;
   let idleSelf=null,idleRival=null;
   let showRear=true,wantSound=true,unlocking=false,contextLost=false,dirty=true;
-  const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:trackDef?.brakeBoards??null,
+  const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:artPack.filterBrakeBoards?artPack.filterBrakeBoards(trackDef?.brakeBoards??null):trackDef?.brakeBoards??null,
     player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
     rivals:{ids:otherIds.map(show),poses:()=>rivals}});
-  const hud=mountO1RaceHud({root:$('view3d'),track,selfId:show(selfId),rivalIds:otherIds.map(show),humanId:show(humanId)}),audio=createAG07Audio(),input=controls();
-  const cards=augments&&size===8?mountO1Augments({root:$('view3d'),ownedNode:hud.ownedNode,rivalNode:$('o1-rival-cards'),store:augments,rivalId:humanId}):null;
+  const hud=mountO1RaceHud({root:$('view3d'),track,selfId:show(selfId),rivalIds:otherIds.map(show),humanId:show(humanId),laps}),audio=createAG07Audio(),input=controls();
+  const mountCards=()=>augments&&size===8?mountO1Augments({root:$('view3d'),ownedNode:hud.ownedNode,rivalNode:$('o1-rival-cards'),store:augments,rivalId:humanId,laps:laps()}):null;
+  let cards=mountCards();
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -166,7 +167,9 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
       halo:s.car.pillar.opacity,helmet:s.car.playerHelmet};
     return visualBuild;
   }
-  return {setView,clearInput,setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
+  return {trackId,setView,clearInput,
+    // 경기 길이만 바뀌면 3D 장면은 두고 카드 설명만 새 길이로 다시 붙인다.
+    lapsChanged(){cards?.destroy();cards=mountCards();},setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
     stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),self:{...player},
       others:rivals.map(p=>({...p})),input:{...input.sample()}}),
     dispose(){

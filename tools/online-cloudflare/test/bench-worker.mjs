@@ -10,7 +10,8 @@ export class OnlineRoom extends Base{
   onRoom(room){this.bench=room;}
   async tick(){
     const r=this.bench;
-    if(r?.phase==='RACING'&&!r.autodrive){r.autodrive=true;for(const s of r.seats)setDriver(r.race,s.carId,r.ais.get(s.carId),{log:false});}
+    // 재접속하면 방이 사람에게 돌려주므로 그때마다 다시 AI를 태운다
+    if(r?.phase==='RACING')for(const s of r.seats)if(r.race.byId[s.carId].driver.type!=='ai')setDriver(r.race,s.carId,r.ais.get(s.carId),{log:false});
     return super.tick();
   }
   stats(){const h=this.host?.health;return h&&{...h,phase:this.bench?.phase,tick:this.bench?.race.tick,spent:(Date.now()-this.started)/1000};}
