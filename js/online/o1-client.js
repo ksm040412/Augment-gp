@@ -34,7 +34,7 @@ lobby.innerHTML=`
   <div id="o1-open">
     <div id="o1-me"></div>
     <div id="o1-doors">
-      <button type="button" id="o1-create-grid"><b>방 만들기</b><small>친구 2명 + AI 6대</small></button>
+      <button type="button" id="o1-create-grid"><b>방 만들기</b><small>나 + 친구 1명 + AI 6대</small></button>
       <form id="o1-join-form"><label for="o1-code">방 코드</label><input id="o1-code" maxlength="200" placeholder="ABCD-EFGH" spellcheck="false" autocapitalize="characters" autocomplete="off" enterkeyhint="go"><button type="submit" id="o1-join">코드로 참가</button></form>
     </div>
     <div id="o1-lab" hidden>
@@ -86,7 +86,8 @@ function leaveRoom(){
   shown=null;resultView.close();
   if(session.state().canResume)session.forget();else{status('방에서 나왔어요. 새 방을 만들거나 코드로 참가하세요.');paint();}
 }
-const setHash=code=>history.replaceState(null,'',location.pathname+location.search+(code?'#room='+code:''));
+// 주소에는 방 코드만, 화면 이동 기록에는 내 차 번호만 남긴다(재접속 토큰은 남기지 않는다). 새로 고친 화면이 자기 자리로 돌아올 때 쓴다.
+const setHash=(code,car=null)=>history.replaceState(code&&car?{room:code,car}:null,'',location.pathname+location.search+(code?'#room='+code:''));
 const cadence=createCadence();let endpointLabel=null,finishedMotion=null;
 const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
   render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
@@ -104,7 +105,7 @@ let backAt=-Infinity,faultSoon=false,noticeText='';
 function notice(){
   const v=back.view();visible('o1-grace',!!v&&v.seconds!==null);
   if(!v){noticeText='';return;}
-  if(v.seconds!==null)$('o1-grace').textContent='돌아올 수 있는 시간 '+v.seconds+'초';
+  if(v.seconds!==null)$('o1-grace').textContent='돌아올 수 있는 시간 '+(v.seconds>=60?Math.floor(v.seconds/60)+'분 ':'')+v.seconds%60+'초';
   if(v.text!==noticeText)status(noticeText=v.text);
 }
 function comeBack(){if(document.hidden)return;if(!session.state().connected)backAt=performance.now();back.comeBack();notice();}
@@ -145,7 +146,7 @@ function resetView(){
 }
 const ENDED={left:'방에서 나왔습니다.',forfeited:'15초 안에 돌아오지 못해 기권으로 처리됐어요. 내 차는 AI가 끝까지 몰아요. 새 방을 만들어 주세요.',
   abandoned:'한 사람이 15초 안에 돌아오지 못했거나 서버에 문제가 생겨 경기가 끝났어요. 새 방을 만들어 주세요.','abandoned-grid':'두 사람이 모두 나갔거나 서버에 문제가 생겨 경기가 끝났어요. 새 방을 만들어 주세요.','wire-version':'서버가 새 버전으로 바뀌어 이어서 달릴 수 없어요. 화면을 새로 고친 뒤 새 방을 만들어 주세요.','server-restarted':'서버가 다시 시작되어 경기가 종료됐어요. 이 경기는 이어서 할 수 없어요. 새 방을 만들거나 화면을 닫아 주세요.',
-  'room-ended':'방이 이미 끝났습니다. 새 방을 만들어 주세요.','lobby-idle':'대기실을 오래 비워 두어 방을 닫았습니다.',
+  'room-ended':'방이 이미 끝났습니다. 새 방을 만들어 주세요.','lobby-idle':'오래 출발하지 않아 방을 닫았어요. 새 방을 만들어 주세요.',
   finished:'경기가 끝나 방을 닫았습니다.','time-limit':'방 사용 시간(30분)이 끝나 닫았습니다.'};
 // 들어가지 못한 이유. 쉬운 말로 다음에 할 일까지 적는다.
 const WHY={'no-address':'온라인 서버 주소가 아직 설정되지 않았어요. 싱글플레이는 그대로 할 수 있어요.',
@@ -170,7 +171,7 @@ const WHY={'no-address':'온라인 서버 주소가 아직 설정되지 않았�
 // 이 이유로 거절된 초대 링크는 다시 열어도 같다. 새로 고침 때 되풀이하지 않게 주소에서 뺀다.
 const GONE=new Set(['invalid-room','room-ended','server-restarted']);
 function connectionChanged({status:next,reason,canResume}){
-  const was=connection,wasPhase=phase,completed=size===8&&phase==='RACING'&&!!authority?.cars.find(c=>c.id===session.state().carId)?.done;connection=next;
+  const was=connection,wasPhase=phase,wasAlone=(authority?.seats?.length??1)<2,completed=size===8&&phase==='RACING'&&!!authority?.cars.find(c=>c.id===session.state().carId)?.done;connection=next;
   if(next==='connecting'){if(canResume)back.connecting();else status('온라인 서버에 연결하고 있어요.');}
   if(next==='connected')back.clear();
   if(next==='offline'){
@@ -180,7 +181,7 @@ function connectionChanged({status:next,reason,canResume}){
     setCondition(null);barState.textContent='서버 연결 끊김';
     if(!canResume&&reason==='wire-version'){back.clear();resetView();status(WHY['wire-version']);}
     else if(!canResume){back.clear();resetView();if(GONE.has(reason))setHash(null);status(reason==='invalid-access'&&!lab?WHY['old-server']:WHY[reason]??causeText(reason)+' 다시 시도해 주세요.');}
-    else if(was==='connected')back.lost(reason,{allow:faultSoon,ended:wasPhase==='FINISHED',lobby:wasPhase==='LOBBY',done:completed});
+    else if(was==='connected')back.lost(reason,{allow:faultSoon,ended:wasPhase==='FINISHED',lobby:wasPhase==='LOBBY',alone:wasAlone,done:completed});
     else back.failed(reason,{allow:faultSoon});
   }
   if(next==='offline'&&shown){resultView.close();} // 다시 연결되면 서버가 결과를 또 보낸다
@@ -216,7 +217,15 @@ function openCircuit(delay=0){
 function announce(){
   if(phase!=='LOBBY'||!arrived()||sceneFailed)return;
   if(size===8)session.loaded();
-  status('차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.');paint();
+  waitText='';lobbyText();paint();
+}
+// 대기실 안내. 친구를 기다리는지, 나간 방장을 기다리는지, 출발할 수 있는지.
+let waitText='';
+const waitingHost=()=>session.state().role==='guest'&&!!authority?.seats?.some(s=>s.carId!==session.state().carId&&!s.connected);
+function lobbyText(){
+  if(phase!=='LOBBY'||!arrived()||sceneFailed||!authority)return;
+  const text=authority.seats.length<2?'차량이 준비됐어요. 친구를 기다리고 있어요.':waitingHost()?'방장이 돌아오기를 기다리는 중이에요. 이 화면을 켜 두세요.':'차량이 준비됐습니다. 두 운전자가 준비를 누르면 첫 증강 선택이 열립니다.';
+  if(text!==waitText)status(waitText=text);
 }
 async function prepare(trackId){
   opening=trackId;const ticket=epoch,selfId=session.state().carId;
@@ -279,7 +288,7 @@ function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
     size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
-    $('o1-key').value='';$('o1-code').value='';$('o1-room-code').textContent=showCode(m.code);setHash(m.code);shown=null;resultView.close();
+    $('o1-key').value='';$('o1-code').value='';$('o1-room-code').textContent=showCode(m.code);setHash(m.code,m.carId);shown=null;resultView.close();
     applyPhase(m.phase);setSettings(m,at);
     if(view?.trackId===m.trackId){motion.reset();view.setPhase(phase);view.clearInput();input=neutral();status('같은 차량에 재접속했습니다.');}
     openCircuit();
@@ -290,7 +299,7 @@ function message(m,at){
     if(authority&&(m.tick<authority.tick||(m.tick===authority.tick&&m.serverNow<authority.serverNow)))return;
     setCondition(m.cars?.find(c=>c.id===session.state().carId));
     authority=m;authorityAt=at;applyPhase(m.phase);if(m.phase==='RACING'&&m.go)cadence.snapshot(at,m);motion?.snapshot(m,at);view?.setSignal?.(m);
-    drawSeats();
+    drawSeats();lobbyText();
     return;
   }
   if(m.type==='people'){people=m.cars;view?.setRival(other());drawSeats();return;}
@@ -370,10 +379,10 @@ let seatsKey='';
 function drawSeats(){
   if(phase!=='LOBBY'||!session.state().connected){seatsKey='';return;}
   const me=session.state().carId,rows=authority?.seats??[],mine=rows.find(s=>s.carId===me),friend=rows.find(s=>s.carId!==me);
-  const note=s=>!s?'':!s.connected?'연결 끊김':s.ready?'준비 완료':s.loaded===false?'서킷 불러오는 중':'준비 전';
+  const note=s=>!s?'':!s.connected?(s!==mine&&waitingHost()?'기다리는 중':'연결 끊김'):s.ready?'준비 완료':s.loaded===false?'서킷 불러오는 중':'준비 전';
   const list=[[people[me],'나',note(mine),mine?.ready],[friend&&people[friend.carId],'상대',note(friend),friend?.ready]],key=JSON.stringify(list);
   if(key===seatsKey)return;seatsKey=key;
-  $('o1-seats').replaceChildren(...list.map(([p,tag,text,ready])=>personCard(p??null,p?{tag,note:text,state:ready?'ready':''}:{note:tag==='나'?'내 정보를 확인하는 중':'친구를 기다리는 중 · 링크를 보내 주세요'})));
+  $('o1-seats').replaceChildren(...list.map(([p,tag,text,ready])=>personCard(p??null,p?{tag,note:text,state:ready?'ready':''}:{note:tag==='나'?'내 정보를 확인하는 중':'링크를 보내고 10분 안에 돌아오세요'})));
 }
 // 서버가 보낸 값만 적는다. 화면이 순위나 점수를 계산하지 않는다.
 function drawResult(){
@@ -389,12 +398,12 @@ function drawAgain(){
   resultView.again(!!mine&&!mine.again&&!gone,!mine?'':gone?'상대가 방을 나갔어요. 새 방을 만들어 주세요.':!other.connected?'상대가 잠시 끊겼어요.'+(mine.again?' 돌아오면 이어서 기다려요.':''):
     mine.again?'상대가 누르기를 기다리고 있어요.':other.again?'상대가 다시 경기를 원해요.':size===8?'두 사람이 모두 다시 경기를 누르면 대기실로 가요.':'두 사람이 모두 누르면 바로 시작해요.');
 }
-function enter(mode,{size:cars=8,code=''}={}){
+function enter(mode,{size:cars=8,code='',was=null}={}){
   const endpoint=lab?$('o1-endpoint').value.trim():serverFor(location.href);
   if(!endpoint){status(WHY['no-address']);return;}
   if(navigator.onLine===false){status(WHY.offline);return;}
   shown=null;resultView.close();
-  try{session.open({mode,size:cars,endpoint,access:lab?$('o1-key').value:'',code,profile:myself()});endpointLabel=new URL(endpoint).host;cadence.reset();finishedMotion=null;}
+  try{session.open({mode,size:cars,endpoint,access:lab?$('o1-key').value:'',code,was,profile:myself()});endpointLabel=new URL(endpoint).host;cadence.reset();finishedMotion=null;}
   catch(e){status({'insecure-key':'접속 키는 WSS 주소에서만 전송합니다.','invalid-room':'방 코드는 8글자예요. 다시 확인해 주세요.',busy:'먼저 지금 방에서 나가 주세요.'}[e.message]??'서버 주소를 확인하세요. WSS 서버의 기본 주소만 입력할 수 있습니다.');}
 }
 $('o1-create').onclick=()=>enter('create',{size:2});$('o1-create-grid').onclick=()=>enter('create');
@@ -409,11 +418,13 @@ function openInvite(){
   const code=codeOfHash(location.hash);if(code===undefined)return;
   const busy=session.state().canResume||connection==='connecting';
   if(busy){
-    const now=readCode($('o1-room-code').textContent);if(now)setHash(now);
+    const now=readCode($('o1-room-code').textContent);if(now)setHash(now,session.state().carId);
     if(code!==now)status('지금 방에 있어요. 다른 방으로 가려면 먼저 방 나가기를 눌러 주세요.');return;
   }
   if(!code){setHash(null);status('초대 링크가 잘렸거나 잘못됐어요. 친구에게 링크를 다시 받거나 방 코드를 넣어 주세요.');return;}
-  $('o1-code').value=showCode(code);enter('join',{code});
+  // 새로 고친 화면이면 끊겨 있는 내 자리로 돌아간다.
+  const mine=history.state,was=mine?.room===code&&/^car-[01]$/.test(mine.car)?mine.car:null;
+  $('o1-code').value=showCode(code);enter('join',{code,was});
 }
 addEventListener('hashchange',openInvite);
 if(home)$('o1-home').onclick=()=>{if(session.state().canResume)session.forget();};
@@ -460,7 +471,7 @@ $('o1-select').onclick=e=>{
 // so the existing server grace/empty-seat policy owns the vehicle while the tab is away.
 addEventListener('offline',()=>session.disconnect('offline'));
 // 대기실에서 새로 고침하거나 다른 화면으로 가면 자리를 바로 비운다. 같은 링크로 다시 들어올 때 '꽉 찼다'고 막히지 않게 한다.
-// 혼자 있는 방은 비우면 방이 사라지므로 그대로 두고, 경기 중에는 기권이 되므로 끊김으로만 알린다.
+// 혼자 있는 방은 비우면 방이 사라지므로 끊김으로만 알리고(새로 고치면 같은 자리로 돌아온다), 경기 중에는 기권이 되므로 끊김으로만 알린다.
 addEventListener('pagehide',e=>{if(!e.persisted&&phase==='LOBBY'&&authority?.seats?.length>1&&session.state().connected)session.forget();else session.disconnect('hidden');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)session.disconnect('hidden');});
 document.addEventListener('visibilitychange',comeBack);

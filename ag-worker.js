@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "0c2417137c030da4";
-const BYTES = 58872419;
+const REVISION = "18f4370deeb11d74";
+const BYTES = 58872430;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -193,7 +193,7 @@ const FILES = [
 ["css/patch-notes.css","sha256-k3plyWFz3rvA72oslj5Eh8pmKpnrD5hVVQPTwD22IwI="],
 ["css/race-loading.css","sha256-o/sKFCQ2lcsz7dReqv7GY2sEZwz2ugSNzBornJEo6ao="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
-["data/patch-notes.json","sha256-tHPCl/gf4UCogaQRxYMsYi+75pZER2O1hS0WMKMIwR4="],
+["data/patch-notes.json","sha256-nj3GQ1GUuOdXsnO5szFe4dHoO7Lv4pNmtarCuBHfN48="],
 ["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
 ["garage.html","sha256-nHy8G+9IUejjWcAq8UxCu3MyMIRvPjmM7EUdtdXjH7E="],
 ["index.html","sha256-88NTzzaTg14O1/31fAiw8PIzzIvMg2pIlZMFIUquwPI="],
@@ -404,7 +404,7 @@ const FILES = [
 ["js/ui/ag07-selector.js","sha256-JRRWD5nPqwSDApoCH4hJzIKOeI3jiuIBnmlzGBXAnPc="],
 ["js/ui/ag07-synergy-icons.js","sha256-VLw0yZ2uRVQBdx8jB5LUZVldTd6UCXUSY/1bMTxzxUE="],
 ["js/ui/ag07-synergy-view.js","sha256-N+2ONfx/w5LXEjGUCtKkzltbQuSnp+e1RMEhHektbOw="],
-["js/ui/ag08-home.js","sha256-HY7KaLmTL+6fBJJ8Dg0yjhCNCJkcoIr/pcZmTfRDUbQ="],
+["js/ui/ag08-home.js","sha256-hlL9JV9PT55DrwGIu8lGscVceOWOWQDkSjcgTt1wBgY="],
 ["js/ui/app-home.js","sha256-hRbuSlZhV+4aCDW6w+o0HJyqdoNKwfuAn4uRuw6vZRU="],
 ["js/ui/app-return.js","sha256-LSt2GhfQxpfC0tVMkZkUiR26PcxdwTx3q0lvkF+xZaY="],
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],

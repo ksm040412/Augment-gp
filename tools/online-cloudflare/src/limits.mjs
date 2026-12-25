@@ -11,6 +11,8 @@ export const LIMITS=Object.freeze({
   creates:8,                       // 방 만들기
   ownRooms:3,                      // 한 곳에서 만들어 동시에 열어 둘 수 있는 방
   tryKeepMs:3600_000,              // 횟수 기록을 지우는 시간
+  // 연결이 하나도 없는 방은 70~140초 뒤 메모리에서 내려갈 수 있다(Cloudflare 문서, 2026-12-25 확인). 이 간격으로 깨워 둔다.
+  wakeMs:30_000,
   beatMs:60_000, staleMs:150_000, tombstoneMs:3600_000,
 });
 export const dayOf=t=>new Date(t).toISOString().slice(0,10); // 공식 초기화 시각 = 00:00 UTC

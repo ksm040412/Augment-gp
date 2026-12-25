@@ -74,7 +74,7 @@ export function buildHomeView({season, academy, career}) {
   const s = seasonData(season), a = academyData(academy), p = career?.progress;
   const cards = { season: s.card, academy: a.card,
     quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · '+RACE_FORMATS.map(f=>f.laps).join('·')+'랩 또는 AI 없는 자유주행'),
-    multi: detail('multi', '방을 만들어 링크를 보내거나 코드로 참가 · 친구 2명 + AI 6대 · 인터넷 필요'),
+    multi: detail('multi', '방을 만들어 링크를 보내거나 코드로 참가 · 나 + 친구 1명 + AI 6대 · 인터넷 필요'),
     garage: detail('garage', career ? career.livery + ' · ' + career.helmet + ' | 리버리 ' + career.paints + '/' + career.paintsTotal +
       ' · 헬멧 ' + career.helmets + '/' + career.helmetsTotal : '기본 차량 미리보기 · ' + noCareer),
     career: detail('career', career ? 'Lv. ' + p.level + ' · 누적 ' + p.totalXp + ' XP · 업적 ' + career.earned + '/' + career.total + ' · ' + career.title :

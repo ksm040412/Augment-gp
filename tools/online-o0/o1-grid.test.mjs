@@ -1,7 +1,7 @@
 // M1: 2명 + AI 6대 방의 규칙. 끊김·기권·다시 경기·대기실·버전 거절.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LOBBY_GRACE_MS,RACE_GRACE_MS} from './room.mjs';
+import {LOBBY_GRACE_MS,LOBBY_WAIT_MS,RACE_GRACE_MS} from './room.mjs';
 import {createRoomHost} from './room-host.mjs';
 import {T,of,rig} from './o1m-rig.mjs';
 import {WIRE_VERSION} from '../../js/online/o1-wire.js';
@@ -35,9 +35,9 @@ test('둘 다 나가면 경기가 끝난다: 직접 나가기와 둘 다 끊김'
   const h=rig(),c=h.join(),d=h.join();h.ready();h.run(()=>h.room.race.tick>300);
   h.room.detach(c.seat);h.room.detach(d.seat);let n=0;h.run(()=>++n>1200);assert.equal(h.room.phase,'ABANDONED');
 });
-test('대기실에서는 2분까지 기다리고, 지나면 자리만 비운다. 아무도 없으면 방을 닫는다',()=>{
-  const g=rig(),a=g.join();g.room.detach(a.seat);g.pass(LOBBY_GRACE_MS-1000);assert.ok(g.back(a),'코드를 보내고 1분 59초 뒤에 돌아왔다');
-  const b=g.join();g.room.detach(b.seat);g.pass(LOBBY_GRACE_MS+1);
+test('친구가 있는 대기실에서는 2분까지 기다리고, 지나면 자리만 비운다. 아무도 없으면 방을 닫는다',()=>{
+  const g=rig(),a=g.join(),b=g.join();g.room.detach(a.seat);g.pass(LOBBY_GRACE_MS-1000);assert.ok(g.back(a),'1분 59초 뒤에 돌아왔다');
+  g.room.detach(b.seat);g.pass(LOBBY_GRACE_MS+1);
   assert.equal(g.room.phase,'LOBBY');assert.equal(g.back(b),null);assert.deepEqual(a.last.seats.map(s=>s.carId),['car-0']);
   assert.equal(g.join().seat.carId,'car-1','빈 자리에 다시 들어온다');
   g.room.leave(a.seat);g.room.leave(g.players.at(-1).seat);assert.equal(g.room.phase,'ABANDONED');
@@ -71,13 +71,14 @@ test('형식 버전이 다르거나 없으면 이유를 말하고 접속을 거�
   const q=h.open();q.say({type:'join',mode:'o1',code,wire:WIRE_VERSION+1});assert.equal(q.last('error').reason,'wire-version');
   assert.equal([...h.host.rooms.values()][0].seats.length,1);
 });
-test('방 처리: 나가기는 바로 닫고, 기권한 표는 거절하고, 대기실 5분 제한은 그대로다',()=>{
+test('방 처리: 나가기는 바로 닫고, 기권한 표는 거절하고, 두 사람이 있는 대기실은 5분, 혼자 기다리는 방은 10분이다',()=>{
   const h=hosted(),a=h.open();a.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});const {code}=a.last('welcome'),b=h.open();
   b.say({type:'join',mode:'o1',code,wire:WIRE_VERSION});for(const p of [a,b]){p.say({type:'loaded',rev:0});p.say({type:'ready',rev:0});}h.go(3000,16);
   b.say({type:'leave'});assert.deepEqual(b.closed(),{code:1000,reason:'left'});
   const again=h.open();again.say({type:'resume',mode:'o1',code,token:b.last('welcome').token,wire:WIRE_VERSION});assert.equal(again.last('error').reason,'forfeited');
   a.say({type:'leave'});h.go(61000);assert.equal(h.host.rooms.size,0);
-  const c=h.open();c.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});h.go(LOBBY_MS+1000);assert.equal(c.last('expired').reason,'lobby-idle');assert.equal(h.host.rooms.size,0);
+  const c=h.open();c.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});h.go(LOBBY_WAIT_MS-1000);assert.equal(h.host.rooms.size,1);h.go(2000);assert.equal(c.last('expired').reason,'lobby-idle');assert.equal(h.host.rooms.size,0);
+  const d=h.open(),e=h.open();d.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});e.say({type:'join',mode:'o1',code:d.last('welcome').code,wire:WIRE_VERSION});h.go(LOBBY_MS-1000);assert.equal(h.host.rooms.size,1);h.go(2000);assert.equal(e.last('expired').reason,'lobby-idle');
 });
 test('남은 방 시간이 1대1은 10분, 8대는 가장 짧은 경기보다 적으면 다시 경기를 받지 않는다',()=>{
   for(const [ttlMs,aiCount,want] of [[9*60_000,0,'time-short'],[4*60_000,6,'time-short'],[9*60_000,6,'not-finished']]){

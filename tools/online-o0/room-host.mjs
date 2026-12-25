@@ -173,7 +173,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
           if((m.mode??null)!==(target.o1?'o1':null))return reject('wrong-room-mode');
           room=target;
           if(m.type==='resume'&&typeof m.token!=='string')return reject('invalid-seat');
-          seat=m.type==='join'?room.add(send,cleanPerson(m.profile)):room.reconnect(m.token,send);
+          seat=m.type==='join'?room.add(send,cleanPerson(m.profile),typeof m.seat==='string'?m.seat:null):room.reconnect(m.token,send);
           if(!seat){const old=target.seats.find(s=>s.token===m.token);room=null;
             if(m.type==='join')return reject(['FINISHED','ABANDONED'].includes(target.phase)?'room-ended':'room-full');
             return reject(old?.forfeit?'forfeited':old?.out?'room-ended':'invalid-seat');}
@@ -216,7 +216,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
     for(const p of [...peers])p.check(t);
     for(const r of [...rooms.values()]){
       if(t-r.created>=ttlMs){finish(r,'time-limit',{type:'expired',reason:'time-limit'});continue;}
-      if(lobbyMs&&r.phase==='LOBBY'&&t-r.lobbyAt>=lobbyMs){finish(r,'lobby-idle',{type:'expired',reason:'lobby-idle'});continue;}
+      if(lobbyMs&&r.lobbyIdle(t,lobbyMs)){finish(r,'lobby-idle',{type:'expired',reason:'lobby-idle'});continue;}
       if(r.terminalAt!==null){
         const empty=r.seats.every(s=>!s.send);
         const waiting=r.grid&&r.phase==='FINISHED'&&r.seats.some(s=>!s.send&&!s.out&&!s.sawResult);

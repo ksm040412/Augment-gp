@@ -1,6 +1,6 @@
 // M3-1: 공식 게임 주소(https://ksm040412.github.io/Augment-gp/)와 다른 주소의 온라인 서버를 그대로 흉내 내 두 화면으로 본다.
 // 게임 파일은 저장소에서, 서버는 로컬 workerd에서 준다. 실제 인터넷·iPhone·iPad·사지방 PC 결과가 아니다.
-//   node test/friends.check.mjs [play|refuse|closed]   (없으면 모두. closed는 서버를 끄므로 마지막)
+//   node test/friends.check.mjs [play|wait|refuse|closed]   (없으면 모두. closed는 서버를 끄므로 마지막)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -16,6 +16,7 @@ const script=await bundle({contents:`import worker from '../src/worker.mjs';impo
   export default worker;
   export class OnlineLobby extends L{now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;} raise(v){this.add(this.now(),v);} open(){return this.sql.exec("SELECT code FROM rooms WHERE state='open'").toArray().map(r=>r.code);}}
   export class OnlineRoom extends R{
+    now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;} seats(){return this.host?[...this.host.rooms.values()][0]?.seats.map(s=>[s.carId,!!s.send])??[]:[];}
     // 경기 계산은 그대로 두고 기다리는 시간만 줄인다: 기본 AI에게 맡겨 여러 순번을 한꺼번에 계산한다.
     rush(){const r=[...this.host.rooms.values()][0];if(!r)return null;
       if(r.phase==='RACING'){for(const s of r.seats)setDriver(r.race,s.carId,r.ais.get(s.carId),{log:false});for(let i=0;i<900&&r.phase==='RACING';i++)r.step(Date.now());}
@@ -35,7 +36,7 @@ async function visitor(width,height,{touch=false,person=null,files={}}={}){
     const f=decodeURIComponent(u.pathname.slice('/Augment-gp/'.length))||'index.html';
     let body=files[f]??null;
     if(!body)try{body=await readFile(join(root,f));}catch{return r.fulfill({status:404,body:''});}
-    if(f==='js/online/o1-server.js')body=String(body).replace("ONLINE_SERVER=''","ONLINE_SERVER='"+server+"'");
+    if(f==='js/online/o1-server.js'){const text=String(body);body=text.replace(/^export const ONLINE_SERVER='[^']*';$/m,"export const ONLINE_SERVER='"+server+"';");assert.notEqual(body,text,'실제 서버 대신 로컬 서버');}
     if(f==='js/ui/garage-storage.js'&&person)body='export const readGarage=()=>('+JSON.stringify({ok:true,...person})+');';
     return r.fulfill({body,contentType:TYPES[extname(f)]??'application/octet-stream'});
   });
@@ -115,6 +116,28 @@ async function play(){
   const joined=sent.map(t=>{try{return JSON.parse(t);}catch{return {};}}).find(m=>m.type==='create');assert.deepEqual(joined.profile,{nickname:LONG,livery:'electric-blue',helmet:'helmet-dragon'});
   step('끝난 방 안내, 보낸 것은 닉네임·스킨·헬멧뿐');await a.c.close();await b.c.close();
 }
+// 방장이 링크를 보내러 다른 앱에 다녀온다. 화면 숨김은 브라우저 신호로 흉내 내고, 서버 시계만 앞으로 돌린다.
+async function wait(){
+  const who=n=>({nickname:n,equipped:'electric-blue',helmetEquipped:'helmet-dragon'}),HOLD=/방장이 돌아오기를 기다리는 중/;
+  const a=await visitor(844,390,{touch:true,person:who('방장')}),b=await visitor(1366,768,{person:who('친구')});
+  const hide=(d,on)=>d.p.evaluate(on=>{Object.defineProperty(document,'hidden',{value:on,configurable:true});document.dispatchEvent(new Event('visibilitychange'));},on);
+  const open=async()=>{await a.p.goto(SITE+'online-o1.html?check=1');await a.press('#o1-create-grid');const code=await a.room();return {code,room:await stub('ROOMS',code)};};
+  const live=d=>until(async()=>{const s=await d.shot();return s.connected&&s.authority&&s;},d.name+' 연결'),off=()=>until(async()=>!(await a.shot()).connected,'끊김'),gone=()=>until(async()=>!(await (await lobby()).open()).length,'방 닫힘',4000);
+  const {code,room}=await open();await live(a);await a.says(/친구를 기다리고 있어요/);assert.match(await a.text('#o1-seats'),/링크를 보내고 10분 안에 돌아오세요/);
+  for(const [w,h] of [[667,320],[844,390],[1366,768]]){await a.p.setViewportSize({width:w,height:h});a.name=w+'x'+h;await fits(a,LOBBY,32);await a.photo('wait-host');}
+  await a.p.setViewportSize({width:844,height:390});a.name='844x390';step('방장 화면 안내가 세 크기에 맞는다');
+  await hide(a,true);await off();assert.match(await a.text('#o1-grace'),/^돌아올 수 있는 시간 (10분 0|9분 5\d)초$/);await room.skip(9*60_000);await hide(a,false);const s=await live(a);assert.deepEqual([s.carId,s.role],['car-0','host']);step('9분 뒤 방장이 자동으로 같은 자리에 돌아온다');
+  await a.p.reload();assert.equal(await a.room(),code);const r=await live(a);assert.deepEqual([r.carId,r.role],['car-0','host']);assert.deepEqual(await room.seats(),[['car-0',true]],'새로 고침이 친구 자리를 차지하지 않는다');step('새로 고침해도 같은 자리의 방장이다');
+  assert.equal(await a.p.evaluate(()=>JSON.stringify(history.state)),JSON.stringify({room:code,car:'car-0'}),'화면 이동 기록에 토큰은 없다');
+  await hide(a,true);await off();await b.p.goto(SITE+'online-o1.html?check=1#room='+code);await b.says(HOLD);assert.match(await b.text('#o1-seats'),/방장[\s\S]*기다리는 중/);assert.equal((await b.shot()).carId,'car-1');
+  for(const [w,h] of [[667,320],[844,390],[1366,768]]){await b.p.setViewportSize({width:w,height:h});b.name=w+'x'+h;await fits(b,LOBBY,32);await b.photo('wait-friend');}
+  await room.skip(9*60_000);await until(async()=>JSON.stringify(await room.seats())===JSON.stringify([['car-0',false],['car-1',true]]),'친구는 남고 방장 자리도 남는다');await hide(a,false);assert.equal((await live(a)).carId,'car-0');await b.says(/두 운전자가 준비를 누르면/);await a.says(/두 운전자가 준비를 누르면/);step('방장이 끊긴 동안 친구가 먼저 들어와 기다리고, 방장이 9분 뒤 같은 자리로 온다');
+  await b.press('#o1-leave');await a.says(/친구를 기다리고 있어요/);await a.press('#o1-leave');await gone();await b.p.goto(SITE+'online-o1.html#room='+code);await b.p.reload();await b.says(/이미 끝난 방/);step('방 나가기는 바로 닫는다');
+  await open();await live(a);await hide(a,true);await off();await a.press('#o1-leave');await gone();await hide(a,false);step('끊긴 채 방 나가기를 눌러도 바로 닫힌다');
+  const last=await open();await live(a);await hide(a,true);await off();await last.room.skip(10*60_000+1000);await gone();
+  await b.p.goto(SITE+'online-o1.html#room='+last.code);await b.p.reload();await b.says(/이미 끝난 방/);await hide(a,false);await a.says(/끝났|사라졌|새 방/);step('10분이 지나면 닫히고 링크와 복귀 모두 이유를 알린다');
+  await a.c.close();await b.c.close();
+}
 async function refuse(){
   const l=await lobby(),d=await visitor(844,390,{touch:true}),open=h=>d.p.goto('about:blank').then(()=>d.p.goto(SITE+'online-o1.html'+h));
   const type=async v=>{await d.p.locator('#o1-code').fill(v);await d.press('#o1-join');};
@@ -154,7 +177,7 @@ async function closed(){
   await d.press('#o1-home');await d.p.waitForURL('**/app.html');await d.press('[data-hub-menu=quick]');await d.p.waitForURL('**/ag07.html');await until(async()=>await d.p.locator('#ag07-course-grid[aria-busy=false] .course').count()===10,'단일 경기 화면');step('오프라인·서버 꺼짐에는 이유만 알리고 싱글은 열린다');
 }
 try{
-  for(const [name,run] of Object.entries({play,refuse,closed}))if(!part||part===name)await run();
+  for(const [name,run] of Object.entries({play,wait,refuse,closed}))if(!part||part===name)await run();
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[],'다른 주소 요청 없음');console.log('PASS friends '+(part??'전체'));
 }catch(e){console.error(e.stack,errors);if(shots)for(const [i,b] of browsers.entries())await b.contexts()[0]?.pages()[0]?.screenshot({path:join(shots,'fail-'+i+'.png')}).catch(()=>{});process.exitCode=1;}
 finally{await Promise.allSettled(browsers.map(b=>b.close()));await mf?.dispose();}
