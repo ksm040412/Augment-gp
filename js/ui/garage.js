@@ -2,7 +2,7 @@
 // compare-and-swap in the career ledger, not an entitlement stored by the UI.
 import {GARAGE_LIVERIES,findGarageLivery} from '../sim/garage-liveries.js?v=helmet4';
 import {GARAGE_HELMETS,findGarageHelmet} from '../sim/garage-helmets.js';
-import {readGarage,equipGarageLivery,equipGarageHelmet} from './garage-storage.js?v=helmet4';
+import {claimGarageNotice,readGarage,equipGarageLivery,equipGarageHelmet} from './garage-storage.js?v=helmet4';
 
 const $=id=>document.getElementById(id),root=$('garage');
 let canvas=$('garage-canvas');
@@ -58,7 +58,7 @@ function renderSelection(){
   const item=rows.get(selected)??rows.get(defaults[mode]),known=!!snapshot.ok,equipped=known&&item.id===equipId();
   root.dataset.preview=item.id;root.dataset.equipped=known?equipId():'';root.dataset.equippedLivery=known?snapshot.equipped:'';root.dataset.equippedHelmet=known?snapshot.helmetEquipped:'';
   $('garage-index').textContent=pad(num(item.id))+' / '+pad(rows.size);
-  $('garage-livery-state').textContent=equipped?'장착 중':known?(item.available?'미리보기':'잠긴 '+modeNames[mode]+' 미리보기'):'미리보기';
+  $('garage-livery-state').textContent=equipped?'장착 중':known?(item.available?'미리보기':'잠긴 '+modeNames[mode]+' 미리보기')+' · 장착 '+rows.get(equipId()).name:'미리보기';
   $('garage-selected-name').textContent=item.name;
   $('garage-tier').textContent=tiers[item.tier]+' '+modeNames[mode]+(mode==='helmet'?' · '+item.visor+' 바이저':'');$('garage-detail-tier').textContent=tiers[item.tier].toUpperCase()+' / '+item.tier.toUpperCase();
   $('garage-detail-status').textContent=equipped?'장착 중':!known?'미확인':item.available?'장착 가능':'잠금';
@@ -187,3 +187,12 @@ small.addEventListener?.('change',()=>{if(!panelTouched)setPanel(!small.matches)
 window.addEventListener('pagehide',()=>{live=false;sceneToken++;scene?.dispose();scene=null;});
 window.addEventListener('pageshow',e=>{if(e.persisted){live=true;refresh();startScene();}});
 setPanel(!small.matches);refresh({reread:false});if(location.hash==='#helmet'||new URLSearchParams(location.search).get('mode')==='helmet')switchMode('helmet');startScene();
+
+claimGarageNotice(snapshot)?.then(result=>{
+  if(!live||!result.ok)return;
+  refresh();
+  const count=result.acknowledgedLiveries.length+result.acknowledgedHelmets.length;
+  const notice=node('div','garage-unlock chrome','기존 기록으로 외형 '+count+'개 해금');
+  notice.setAttribute('role','status');root.append(notice);
+  setTimeout(()=>notice.remove(),5000);
+});
