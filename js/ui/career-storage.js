@@ -1,3 +1,4 @@
+import {sets} from '../sim/garage-sets.js';
 // Career persists compact official settlement receipts, not XP counters or replays.
 // The season outbox is the authority for admission. Never infer results by scanning old saves.
 import {
@@ -60,6 +61,7 @@ function projectAwards(events, awards){
   return ids.length?{...awards,earned:[...awards.earned,...ids],recent:ids}:awards;
 }
 // The two collections share only unlock rules. Each has its own choice, earned IDs and acknowledgements.
+const pairedIds=new Set(sets.flatMap(([id])=>[id,'helmet-'+id]));
 const garageCatalog=new Map(GARAGE_LIVERIES.map(l=>[l.id,l]));
 const helmetCatalog=new Map(GARAGE_HELMETS.map(l=>[l.id,l]));
 const GARAGE_ORIGINAL='original', HELMET_ORIGINAL='helmet-original';
@@ -288,8 +290,8 @@ export async function refreshCareerAchievements(options={}){
     const newlyEarned=[...new Set([...achievements.retro,...achievements.earned.filter(id=>!prior.has(id))])];
     const projection=garageProjection({...old.data,achievements});
     // Acknowledged past progress is materialized once, without replaying a finish animation.
-    const newL=projection.garage.unlocked.filter(id=>!old.data.garage.unlocked.includes(id));
-    const newH=projection.helmetState.unlocked.filter(id=>!old.data.helmets.unlocked.includes(id));
+    const newL=projection.garage.unlocked.filter(id=>!pairedIds.has(id)&&!old.data.garage.unlocked.includes(id));
+    const newH=projection.helmetState.unlocked.filter(id=>!pairedIds.has(id)&&!old.data.helmets.unlocked.includes(id));
     const garage={...projection.garage,seen:[...projection.garage.seen,...newL]};
     const helmets={...projection.helmetState,seen:[...projection.helmetState.seen,...newH]};
     return newlyEarned.length||!equal(garage,old.data.garage)||!equal(helmets,old.data.helmets)
@@ -317,10 +319,12 @@ export async function acknowledgeCareerAwards(ids,options={}){
        (Object.hasOwn(options,'epoch')&&options.epoch!==old.data.epoch))return fail('conflict',old.raw);
     const a=old.data.achievements, earned=new Set(a.earned), seen=new Set(a.seen);
     const acknowledged=[...new Set(ids)].filter(id=>earned.has(id)&&!seen.has(id));
-    const garage=old.data.garage;
+    // Materialize already-qualified sets atomically with the first garage notice.
+    const view=options.garageNotice?garageProjection(old.data):null;
+    const garage=view?.garage??old.data.garage;
     const liverySeen=new Set(garage.seen), unlocked=new Set(garage.unlocked);
     const acknowledgedLiveries=[...new Set(options.liveryIds??[])].filter(id=>unlocked.has(id)&&!liverySeen.has(id));
-    const helmets=old.data.helmets, seenH=new Set(helmets.seen), hasH=new Set(helmets.unlocked);
+    const helmets=view?.helmetState??old.data.helmets, seenH=new Set(helmets.seen), hasH=new Set(helmets.unlocked);
     const acknowledgedHelmets=[...new Set(options.helmetIds??[])].filter(id=>hasH.has(id)&&!seenH.has(id));
     const metadata={acknowledged,acknowledgedLiveries,acknowledgedHelmets};
     return acknowledged.length||acknowledgedLiveries.length||acknowledgedHelmets.length
@@ -341,7 +345,13 @@ export function exportCareerCode(storage = local()) {
   if(!state.ok) throw new Error(state.error);
   const data={...state.data,achievements:projectAwards(state.data.events,state.data.achievements)};
   const projected=garageProjection(data);
-  const bytes=new TextEncoder().encode(JSON.stringify({...data,garage:projected.garage,helmets:projected.helmetState}));
+  // A read/export must not materialize newly introduced set IDs in an old
+  // backup. Its verified receipts unlock them on import; genuinely persisted
+  // new items (including an equipped one) remain portable.
+  const portable=(projection,stored)=>({...projection,
+    unlocked:projection.unlocked.filter(id=>!pairedIds.has(id)||stored.unlocked.includes(id))});
+  const bytes=new TextEncoder().encode(JSON.stringify({...data,
+    garage:portable(projected.garage,data.garage),helmets:portable(projected.helmetState,data.helmets)}));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return p.prefix+btoa(binary);

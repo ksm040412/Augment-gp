@@ -1,3 +1,4 @@
+import {paintSet,isSet,pearl} from './ag07-set-ink.js';
 // One shared, Blender-authored AG07 chassis; only the owner's painted panels
 // get this removable vinyl. Wheels, glass, halo, carbon and instruments stay stock.
 import * as T from '../../../vendor/three/three.module.js';
@@ -13,6 +14,7 @@ function drawChart(ctx,row,chart){
  const line=(color,w,...points)=>{ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineJoin='miter';ctx.beginPath();ctx.moveTo(points[0],points[1]);for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);ctx.stroke();};
  const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  const v=top?9:48;
+ if(isSet(row.id))return paintSet(ctx,row.id);
  switch(row.id){
  case 'arctic-white':
    // Long uninterrupted white surfaces; the hairline splits into two at the intake.
@@ -106,7 +108,7 @@ function vinyl(row){
  return map;
 }
 
-function makeFilm(material,texture,matte){
+function makeFilm(material,texture,matte,id){
  // clone() intentionally doesn't copy onBeforeCompile: explicitly compose the
  // physical kit's per-face roughness + the AG04 normal-map adapter first.
  const m=material.clone(),before=material.onBeforeCompile.bind(material),key=material.customProgramCacheKey();
@@ -119,14 +121,19 @@ function makeFilm(material,texture,matte){
       float agU=clamp((2.5-agVinylPos.x)*0.2,0.001,0.999);
       bool agRoof=abs(normalize(agVinylNormal).y)>0.64;
       float agY=agRoof?clamp(abs(agVinylPos.z)/0.99,0.0,1.0):clamp((1.08-agVinylPos.y)/1.05,0.0,1.0);
+      ${isSet(id)?`
+      // Continuous distance over the body, mirrored at the outer wing.
+      float wrap=abs(agVinylPos.z)+(1.08-agVinylPos.y);
+      agY=1.0-abs(1.0-wrap);`:''}
       vec4 agInk=texture2D(agVinyl,vec2(agU,(agRoof?0.5:0.0)+0.008+0.484*agY));
       diffuseColor.rgb=mix(diffuseColor.rgb,agInk.rgb,agInk.a);`);
- };m.customProgramCacheKey=()=>key+'-ag07-vinyl-1';return m;
+   if(id==='prism')pearl(shader);
+ };m.customProgramCacheKey=()=>key+'-ag07-vinyl-1'+(id==='prism'?'pearl':isSet(id)?'wrap':'');return m;
 }
 function roleColors(row){
  const [main,deep,accent,detail]=row.colors;
- const secondary={'arctic-white':main,'carbon-black':deep,'crimson-edge':main,'electric-blue':deep,'solar-flare':main,'jade-racing':main,nebula:deep,ghost:detail,'apex-hunter':deep,'world-champion':main,'augment-legend':main}[row.id];
- const wing={'arctic-white':deep,'carbon-black':deep,'crimson-edge':deep,'electric-blue':main,'solar-flare':deep,'jade-racing':deep,nebula:main,ghost:deep,'apex-hunter':deep,'world-champion':main,'augment-legend':deep}[row.id];
+ const secondary={'arctic-white':main,'carbon-black':deep,'crimson-edge':main,'electric-blue':deep,'solar-flare':main,'jade-racing':main,nebula:deep,ghost:detail,'apex-hunter':deep,'world-champion':main,'augment-legend':main}[row.id]??main;
+ const wing={'arctic-white':deep,'carbon-black':deep,'crimson-edge':deep,'electric-blue':main,'solar-flare':deep,'jade-racing':deep,nebula:main,ghost:deep,'apex-hunter':deep,'world-champion':main,'augment-legend':deep}[row.id]??main;
  return Object.fromEntries(Object.entries({main,secondary,wing,ink:accent,dark:deep,light:row.id==='world-champion'?accent:detail}).map(([key,v])=>[key,new T.Color(v)]));
 }
 
@@ -147,6 +154,10 @@ export function createAG07Livery(nodes){
      if(!texture)attribute.array.set(original.get(node));
      else{
        const colors=roleColors(row);
+       if(node.overlay&&isSet(row.id)){
+         colors.dark=new T.Color('#101520');colors.light=new T.Color('#FFFFFF');
+         colors.ink=new T.Color('#F8FCFF');
+       }
        for(const {start,count,role} of node.tags){
          const c=colors[role];if(!c)continue;
          for(let i=start;i<start+count;i++)c.toArray(attribute.array,i*3);
@@ -157,7 +168,7 @@ export function createAG07Livery(nodes){
  }
  function material(base,node){
    if(!texture||node.role!=='paint'||node.overlay)return base;
-   if(!custom.has(base))custom.set(base,makeFilm(base,texture,row.id==='carbon-black'));
+   if(!custom.has(base))custom.set(base,makeFilm(base,texture,row.id==='carbon-black',row.id));
    return custom.get(base);
  }
  return {set,material,dispose:disposeFilm,current:()=>row.id};

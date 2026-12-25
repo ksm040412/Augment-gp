@@ -115,8 +115,8 @@ test('[3D-0·3D-1] 3D 시험 장면은 경기 계산을 바꾸지 않는다 (장
   // 화면 흐름 = 두 고리 + 경기 설정(teams)·시즌 그리드 + 2-4 결과 확정(race-results)뿐이다. 장면에는 여전히 연결하지 않는다.
   const sim = staticClosure('js/ui/view3d.js').filter((f) => f.startsWith('js/sim/')).sort();
   const loops = [...new Set(staticClosure('js/sim/drive-loop.js').concat(staticClosure('js/sim/race-loop.js'), staticClosure('js/sim/teams.js'), staticClosure('js/sim/season-grid.js'), staticClosure('js/sim/race-results.js')))].filter((f) => f.startsWith('js/sim/')).sort();
-  // 그 밖에는 아래 일곱뿐이다: 블루 플래그·자유주행, 시즌·커리어·업적·차고 표시 규칙. 모두 화면·시계·난수·저장을 쓰지 않는 순수 계산
-  const shown = ['blue-flags', 'career', 'career-achievements', 'championship', 'free-drive', 'garage-helmets', 'garage-liveries'].map((n) => `js/sim/${n}.js`);
+  // 그 밖에는 아래 여덟뿐이다: 블루 플래그·자유주행, 시즌·커리어·업적·차고 표시 규칙. 모두 화면·시계·난수·저장을 쓰지 않는 순수 계산
+  const shown = ['blue-flags', 'career', 'career-achievements', 'championship', 'free-drive', 'garage-helmets', 'garage-liveries', 'garage-sets'].map((n) => `js/sim/${n}.js`);
   for (const f of shown) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /Math\.random|Date\.now|performance\.now|localStorage|\bdocument\b|\bwindow\b|requestAnimationFrame|\bTHREE\b|\/ui\/|\/render\//, f);
   assert.deepEqual(sim, [...new Set([...loops, ...shown])].sort());
   assert.deepEqual(staticClosure('js/sim/drive-loop.js').filter((f) => f.startsWith('js/sim/')).sort(), ['js/sim/car.js', 'js/sim/clock.js', 'js/sim/drive-loop.js', 'js/sim/input-frame.js', 'js/sim/params.js', 'js/sim/session.js', 'js/sim/tap-latch.js', 'js/sim/track.js', 'js/sim/tuning.js']); // v0.2.47: 짧은 조향 탭 보존(tap-latch, 순수)

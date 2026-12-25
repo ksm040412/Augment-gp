@@ -22,10 +22,10 @@ const e=(i=1,rank=1)=>({epoch:'initial-v1',verified:true,event:{
 const ids = s=>readGarage({storage:s}).unlocked;
 const equip=(s,id,expectedRaw=readGarage({storage:s}).raw)=>equipGarageLivery(id,{storage:s,expectedRaw});
 
-test('12 official livery IDs and only 3 are initially usable; locked or unknown never persist',async()=>{
- assert.equal(GARAGE_LIVERIES.length,12);assert.equal(new Set(GARAGE_LIVERIES.map(l=>l.id)).size,12);
+test('20 official livery IDs and only 5 are initially usable; locked or unknown never persist',async()=>{
+ assert.equal(GARAGE_LIVERIES.length,20);assert.equal(new Set(GARAGE_LIVERIES.map(l=>l.id)).size,20);
  const s=memory();
- assert.deepEqual(ids(s),['original','arctic-white','carbon-black']);
+ assert.deepEqual(ids(s),['original','arctic-white','carbon-black','bubblegum','retro-sunset']);
  const old=readGarage({storage:s});
  assert.equal((await equip(s,'world-champion')).ok,false);
  assert.equal((await equip(s,'legendary!')).ok,false);assert.equal(readGarage({storage:s}).raw,old.raw);
@@ -34,7 +34,7 @@ test('12 official livery IDs and only 3 are initially usable; locked or unknown 
  s.denied=true;assert.equal(readGarage({storage:s}).equipped,'original');
 });
 
-test('verified career progress unlocks 12 without changing XP; one claim, no auto-equip',async()=>{
+test('verified career progress unlocks 18 in one season without changing XP; one claim, no auto-equip',async()=>{
  const s=memory();
  const one=await mergeCareerReceipts([e()],{storage:s});
  assert.ok(one.ok);assert.ok(one.newLiveries.includes('solar-flare')&&one.newLiveries.includes('ghost'));
@@ -44,7 +44,7 @@ test('verified career progress unlocks 12 without changing XP; one claim, no aut
  assert.deepEqual((await acknowledgeCareerAwards(one.newlyEarned,{storage:s,epoch:'initial-v1',liveryIds:one.newLiveries})).acknowledgedLiveries,[]);
  const events=Array.from({length:10},(_,i)=>e(i+1));const applied=await mergeCareerReceipts(events,{storage:s});
  assert.ok(applied.ok);assert.equal(applied.accepted,9);
- assert.equal(readGarage({storage:s}).unlocked.length,12);
+ assert.equal(readGarage({storage:s}).unlocked.length,18);
  assert.equal(careerView(readCareer(s).data.events).progress.totalXp,careerView(events.map(r=>r.event)).progress.totalXp);
  assert.equal((await mergeCareerReceipts(events,{storage:s})).newLiveries.length,0);
  assert.equal(readGarage({storage:s}).equipped,'original');

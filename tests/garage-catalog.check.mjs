@@ -18,7 +18,7 @@ try{
     const {createGarageScene}=await import('./js/render/3d/ag07-garage-scene.js');
     window.rig=await createGarageScene({canvas:document.querySelector('canvas')});
     return GARAGE_LIVERIES.map(x=>x.id);
-  });assert.equal(ids.length,12);
+  });assert.equal(ids.length,20);
   const matrix={};
   for(const view of ['front-quarter','rear-quarter']){
     matrix[view]={};

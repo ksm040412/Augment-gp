@@ -34,7 +34,7 @@ try{
    const preview=p.getByRole('button',{name:'가져올 기록 미리보기',exact:true});
    await click(preview);assert.equal(await p.locator('.import-livery').innerText(),'AG ORIGINAL → WORLD CHAMPION');
    assert.equal(await p.locator('.import-helmet').innerText(),'AG ORIGINAL → CROWN');
-   assert.equal(await p.locator('.import-unlocks').innerText(),'새로 해금되는 외형 18개 · 리버리 9개 / 헬멧 9개');
+   assert.equal(await p.locator('.import-unlocks').innerText(),'새로 해금되는 외형 26개 · 리버리 13개 / 헬멧 13개');
    await click(p.getByRole('button',{name:'취소',exact:true}));assert.equal(await p.evaluate(()=>localStorage.getItem('augment-gp.career.v1')),null);
    await click(preview);await click(p.getByRole('button',{name:'확인하고 가져오기'}));await p.getByText('커리어 백업을 확인하고 반영했습니다.').waitFor();
    const actual=await p.evaluate(async()=>{const s=(await import('./js/ui/garage-storage.js?v=helmet4')).readGarage();return [s.equipped,s.helmetEquipped,s.data.events.length,s.data.achievements.title,s.data.achievements.badges.length];});
