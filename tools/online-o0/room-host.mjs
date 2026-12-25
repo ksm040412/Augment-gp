@@ -10,6 +10,8 @@ export const DT=1000/60, MAX_MESSAGE_BYTES=2048, MAX_MESSAGES_PER_SECOND=200, MA
 const TRAFFIC_EXCLUDED=new Set(['telemetry','welcome','authorized','diagnosticStatus','diagnosticEnded']);
 const ACTIVE_PHASES=new Set(['PICK','RESUME','RACING']);
 const isActive=r=>r.terminalAt===null;
+// 완주하고 끊긴 사람이 결과를 보러 돌아올 때까지 끝난 방을 남겨 두는 시간 (제안)
+const RESULT_WAIT_MS=3*60_000;
 const REMATCH_MS=10*60_000; // 방 사용 시간이 이보다 적게 남으면 다시 경기를 받지 않는다 (제안)
 export const roomCode=()=>randomBytes(4).toString('hex').toUpperCase();
 export const isRoomCode=v=>typeof v==='string'&&/^[0-9A-F]{8}$/.test(v);
@@ -167,7 +169,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
           room=target;
           if(m.type==='resume'&&typeof m.token!=='string')return reject('invalid-seat');
           seat=m.type==='join'?room.add(send):room.reconnect(m.token,send);
-          if(!seat){const out=target.seats.some(s=>s.out&&s.token===m.token);room=null;return reject(out?'forfeited':'invalid-seat');}
+          if(!seat){const old=target.seats.find(s=>s.token===m.token);room=null;return reject(old?.forfeit?'forfeited':old?.out?'room-ended':'invalid-seat');}
         }else return reject('not-joined');
         room.synchronize(seat);room.diagnosticStatus();room.lobbyPresence(seat);
         send(observe(room,t).sample(t));
@@ -210,7 +212,9 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
       if(lobbyMs&&r.phase==='LOBBY'&&t-r.created>=lobbyMs){finish(r,'lobby-idle',{type:'expired',reason:'lobby-idle'});continue;}
       if(r.terminalAt!==null){
         const empty=r.seats.every(s=>!s.send);
-        if(t-r.terminalAt>keepFinishedMs||(purgeEmpty&&r.phase==='ABANDONED'&&empty)){
+        const waiting=r.grid&&r.phase==='FINISHED'&&r.seats.some(s=>!s.send&&!s.out&&!s.sawResult);
+        const keepUntil=Math.max(r.terminalAt,r.grid?r.returnedAt:0)+keepFinishedMs;
+        if(t>(waiting?Math.max(keepUntil,r.terminalAt+RESULT_WAIT_MS):keepUntil)||(purgeEmpty&&r.phase==='ABANDONED'&&empty)){
           finish(r,r.phase==='FINISHED'?'finished':'abandoned',{type:'expired',reason:r.phase==='FINISHED'?'finished':'abandoned'});continue;
         }
       }

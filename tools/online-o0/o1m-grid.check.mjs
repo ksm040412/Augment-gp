@@ -56,6 +56,9 @@ try{
   });
   await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
   // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
+  const forward=async(run,done,what)=>{if(realtime)return until(done,what,12*60_000);
+    for(;run.phase==='RACING'&&!done();await sleep(5))for(let i=0;i<240&&run.phase==='RACING'&&!done();i++)run.step(performance.now());assert.ok(done(),what);};
+  const said=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-message').innerText()),what),label=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-rival-input').innerText()),what);
   async function finish(run){
     const auto=()=>{for(const s of run.seats)if(s.send)setDriver(run.race,s.carId,run.ais.get(s.carId),{log:false});};
     auto();if(realtime){await until(()=>run.phase==='FINISHED','실제 시간 완주',12*60_000);return;}
@@ -70,7 +73,21 @@ try{
     await all(d=>inside(d,'#o1-last td, #o1-last button, #o1-actions button'));
     await all(async d=>{for(const id of ['#o1-again','#o1-leave']){const r=await d.p.locator(id).boundingBox();assert.ok(r.y>=0&&r.y+r.height<=d.p.viewportSize().height,d.name+' '+id+' 밀지 않아도 보인다 '+JSON.stringify(r));}});return a;
   }
-  await finish(room);const first=await results(room);assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
+  // 조작이 없는 사람(PC): 10초 전 안내 → AI가 대신 운전 → 누르면 바로 돌려받음. 태블릿 차는 기본 AI에 맡긴다.
+  const [padSeat,pcSeat]=['car-0','car-1'].map(id=>room.seats.find(s=>s.carId===id)),padCar=room.race.byId['car-0'],pcCar=room.race.byId['car-1'];
+  await until(()=>!padSeat.pressing&&!pcSeat.pressing,'두 사람이 손을 뗐다');setDriver(room.race,'car-0',room.ais.get('car-0'),{log:false});
+  await forward(room,()=>room.idleState(pcSeat)==='warn','안내 시각');await said(pc,/조작이 없어요 · \d+초 뒤 AI가 대신 운전해요/,'10초 전 안내');await photo(pc,'idle-warn');
+  await forward(room,()=>pcSeat.auto,'AI가 넘겨받음');await said(pc,/AI가 대신 운전 중 · 조작하면 바로 돌려받아요/,'대신 운전 안내');await label(pad,/조작 없음 \(AI 운전\)/,'상대 화면 표시');await photo(pc,'idle-ai');
+  await inside(pc,'#view3d div, #view3d button, #view3d span');
+  await pc.p.keyboard.down('ArrowUp');await until(()=>pcCar.driver.type==='human'&&!pcSeat.auto,'바로 돌려받음');await until(async()=>await pc.p.locator('#o1-message').innerText()==='','안내가 사라짐');
+  await pc.p.keyboard.up('ArrowUp');step('조작이 없으면 10초 전에 안내하고 AI가 몰다가, 누르면 바로 돌려준다');
+  // 완주한 사람(태블릿)이 다른 앱에 17초 다녀온다. PC는 다시 손을 떼서 한참 뒤에 있다.
+  await forward(room,()=>padCar.finished,'태블릿 완주');await said(pad,/완주! 다른 차를 기다리는 중/,'완주 안내');await hide(pad,true);await until(()=>!padSeat.send,'완주 뒤 떠남');
+  await label(pc,/^상대 · 완주$/,'상대 완주 표시');await sleep(17000);assert.equal(room.phase,'RACING');assert.equal(padSeat.out,false);
+  assert.match(await pad.status(),/완주 기록은 그대로/);await hide(pad,false);await until(()=>padSeat.send,'15초가 지나도 돌아옴');await said(pad,/완주! 다른 차를 기다리는 중/,'돌아온 뒤 완주 안내');
+  step('완주한 뒤 17초 떠났다가 자동으로 돌아왔다. 기권이 아니다');
+  await finish(room);assert.deepEqual(room.result.forfeits,[]);assert.equal(room.counters.results,1);const first=await results(room);
+  await all(async d=>assert.doesNotMatch(await d.p.locator('#o1-last').innerText(),/기권/));assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
   step('10랩 완주'+(realtime?' (실제 시간)':' (서버 계산 빨리 감기)')+', 두 화면 결과 일치, 점수 합 39');
   // 3. 다시 경기
   const old=room.runId;await pc.press('#o1-again');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');

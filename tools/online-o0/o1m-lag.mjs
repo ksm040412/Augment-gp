@@ -33,7 +33,7 @@ export function driver(room,seat,seed,careless){
     next=tick+3+Math.floor(nextFloat(rng)*2);last=v;return v;
   };
 }
-export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,trace=null}){
+export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
   let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
@@ -81,7 +81,10 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
     room.step(wall);
     room.race.cars.forEach((c,i)=>{if(c.session.recoveries!==rec[i])recent.set(c.id,room.race.tick);if(c.session.wallContact===0)wallTouch.set(c.id,room.race.tick);if(c.session.surface==='grass')surface.set(c.id,room.race.tick);});
     for(const l of links){
-      const v=room.phase!=='RACING'?null:!stage?l.drive():room.snapshot().go&&room.race.tick===room.goTick+20?{steer:0,throttle:1,brake:0}:null;
+      // rest: 첫 사람이 출발 신호 뒤 이 구간(초)에는 손을 떼고 아무것도 하지 않는다.
+      const since=(room.race.tick-room.goTick)/60,resting=rest&&l===links[0]&&since>=rest.from&&since<rest.to;
+      if(resting&&!l.rested){l.rested=true;l.wasPressing=true;}
+      const v=room.phase!=='RACING'?null:resting?(l.wasPressing?(l.wasPressing=false,{steer:0,throttle:0,brake:0}):null):!stage?l.drive():room.snapshot().go&&room.race.tick===room.goTick+20?{steer:0,throttle:1,brake:0}:null;
       if(v){const m={type:'input',seq:++l.seq,stageSeq:room.seq,...v};if(l.motion.input(m,wall)){l.ut=Math.max(l.ut,wall+oneWay());l.up.push({at:l.ut,run:()=>room.handle(l.seat,m)});}}
       const f=l.motion.frame(wall);if(n<l.settle||!f.self||f.phase!=='RACING'){l.prev=null;continue;}
       const now=new Map([f.self,...f.others].map(c=>[c.id,c]));
