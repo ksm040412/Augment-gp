@@ -137,7 +137,9 @@ test('연결 시험 방: 왕복 신호만 받고 끝내면 바로 사라진다',
   p.send({type:'create',mode:'o1'});assert.equal((await p.wait(m=>m.type==='error')).reason,'unknown-command');
   p.send({type:'where'});assert.ok('place' in await p.wait(m=>m.type==='where'));
   p.send({type:'done'});assert.equal((await p.ended()).code,1000);
-  await eventually(async()=>(await door(mf,{action:'resume',code:d.code})).reason==='room-ended');
+  // 시험 방 코드는 경기 입장에서 늘 '없는 방'이다. 방 주소로만 사라진 것을 확인할 수 있다.
+  assert.equal((await door(mf,{action:'resume',code:d.code})).reason,'invalid-room');
+  await eventually(async()=>(await dial(mf,d.path)).status===410);
 });
 test('배포는 전용 브랜치의 Cloudflare 빌드에서만 한다',()=>{
   assert.equal(mayDeploy({WORKERS_CI:'1',WORKERS_CI_BRANCH:'cloudflare-release'}),true);
