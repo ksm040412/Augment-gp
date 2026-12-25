@@ -1,7 +1,7 @@
 // 3-3b presentation of the same horizontal 3-3a panel, scoped above the real
 // 3D canvas (no second renderer, sample rank, preloaded selections or examples).
 import { CATALOG30_AUGMENTS, STAGE4_AUGMENTS, trialCard } from '../sim/augment-catalog.js';
-import { formatOf, lapWindows } from '../sim/race-format.js';
+import { formatOf, lapWindows, lateGrowthMax } from '../sim/race-format.js';
 import { evolutionPreview } from '../sim/evolution.js';
 import { evolutionDetails, evolutionLabel } from './ag07-evolution-view.js';
 import { mountRepairOffer, repairSelectionCss } from './ag07-repair-selection.js';
@@ -23,7 +23,6 @@ const lines={
   R07:['15m 이내 2초 추격 후 정상 추월','5초 가속 +15% · 속도 +10%'],
   R08:['정상 추월당함 · 상대별 랩당 1회','4초 가속 +22%'],
   R19:['2·3위 그립 +5%','선두 랩 완료 후 +12%'],
-  R21:['장착 후 완료 랩마다 가속 증가','최대 +15%'],
   L08:['제동력 −20%','가속 +18% · 속도 +15%'],
   L09:['30초 강화 · 15초 불이익 반복','가속 +30% · 속도 +18%'],
   C01:['상시 적용','최고속도 +4%'],C02:['출발 신호 뒤 첫 랩','최대 6초 가속 +40%'],
@@ -40,6 +39,7 @@ const lines={
 const plain=bp=>Math.abs(bp)/100,range=list=>{const a=plain(list[0]),b=plain(list.at(-1));return a===b?String(a):a+'~'+b;};
 const lapLines={
   R04(e,w){const rows=w.spurt.map(lap=>e.table[lap]);return [w.spurt.join('·')+'랩 최고속도 +'+range(rows.map(r=>r.vmax))+'%','가속 +'+range(rows.map(r=>r.engineAccel))+'%'];},
+  R21:(e,w)=>['장착 후 완료 랩마다 가속 증가','최대 +'+plain(lateGrowthMax(e,w.last))+'%'],
   R22:(e,w)=>[e.gateLap+'랩 종료 시 바로 앞차와 '+e.seconds+'초 이내',w.last+'랩 가속 +'+plain(e.stats.engineAccel)+'% · 속도 +'+plain(e.stats.vmax)+'%'],
   L06:(e,w,picks)=>[e.throughLap+'랩까지 가속 '+range(picks.map(lap=>e.penalties[lap]))+'% 감소',w.reward.join('·')+'랩 가속 +'+plain(e.rewards[w.last].engineAccel)+'% 외 2종'],
 };

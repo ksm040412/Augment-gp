@@ -97,7 +97,7 @@ function updateLinks(){
     if(solo){q.delete('race');q.delete('art');}
     go.href='./?'+(solo?String(q).replace('view=3d','view=3d&free=1'):q);
     go.textContent=solo?'연습 출발':'레이스 출발';
-    chosen.replaceChildren(el('b','',c.ko),el('span','',solo?'자유주행 · 혼자':RACE_CARS+'대 · '+formatSummary(laps,c.id)));
+    chosen.replaceChildren(el('b','',c.ko),el('span','',solo?'자유주행 · 혼자':RACE_CARS+'대 · '+formatSummary(laps,c.id).replace('약 ','약\u00a0')));
     for(const {f,note} of lengthNotes)note.textContent='증강 '+f.cards+'장 · 약 '+estimatedMinutes(f.laps,c.id)+'분';
     go.hidden=false;
   }

@@ -52,6 +52,8 @@ export const lapWindows = (laps) => WINDOWS[formatOf(laps).laps];
 //   R04: 마지막 랩부터 거꾸로 맞춘다(마지막 랩은 늘 +9%). L06: 장착 랩별 페널티도 원래 값
 const signed = (bp) => (bp < 0 ? '−' : '+') + Math.abs(bp) / 100 + '%';
 const slashed = (values) => values.map((bp, i) => (bp < 0 ? '−' : i ? '' : '+') + Math.abs(bp) / 100).join('/');
+// R21 이 그 길이에서 실제로 닿는 최대값: 장착 랩마다 (남은 랩 × 랩당 값), 상한은 카드 값 그대로
+export const lateGrowthMax = ({ perLap, maxBp }, laps) => { const f = formatOf(laps); return Math.min(maxBp, Math.max(...f.selectionLaps.map((lap) => perLap[lap] * (f.laps - lap)))); };
 const REVISE = Object.freeze({
   R04(card, f, w) {
     const from = card.effects[0].table, rows = w.spurt.map((lap) => from[FULL_FORMAT.laps - f.laps + lap]);
@@ -59,8 +61,8 @@ const REVISE = Object.freeze({
       effect: { table: Object.fromEntries(w.spurt.map((lap, i) => [lap, rows[i]])) } };
   },
   R21(card, f) {
-    const { perLap, maxBp } = card.effects[0];
-    return { desc: `장착 후 완료한 랩당 가속 ${slashed(f.selectionLaps.map((lap) => perLap[lap]))}%p (${f.selectionLaps.join('·')}랩 장착 순), 최대 ${signed(maxBp)}.`, effect: {} };
+    const { perLap } = card.effects[0];
+    return { desc: `장착 후 완료한 랩당 가속 ${slashed(f.selectionLaps.map((lap) => perLap[lap]))}%p (${f.selectionLaps.join('·')}랩 장착 순), 최대 ${signed(lateGrowthMax(card.effects[0], f.laps))}.`, effect: {} };
   },
   R22(card, f, w) {
     return { desc: `${w.last - 1}랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 ${w.last}랩 동안 최고속도 +10%, 가속 +12%.`, effect: { gateLap: w.last - 1 } };

@@ -67,6 +67,8 @@ test('카드: 10랩은 같은 객체, 짧은 경기는 랩 번호만 바뀌고 �
   assert.deepEqual(cardsForLaps(deck, 7).R04.effects[0].table, { 6: deck.R04.effects[0].table[9], 7: deck.R04.effects[0].table[10] });
   assert.equal(cardsForLaps(deck, 7).L06.effects[0].throughLap, 5); assert.equal(cardsForLaps(deck, 4).L06.effects[0].throughLap, 3);
   assert.equal(cardsForLaps(deck, 7).L06.desc, '1·3·5랩 장착 시 5랩까지 가속 −5/−7/−10%. 6·7랩 가속 +40%, 최고속도 +20%, 그립 +15%.');
+  assert.equal(cardsForLaps(deck, 7).R21.desc, '장착 후 완료한 랩당 가속 +3/3/4%p (1·3·5랩 장착 순), 최대 +15%.');
+  assert.equal(cardsForLaps(deck, 4).R21.desc, '장착 후 완료한 랩당 가속 +3/3%p (1·3랩 장착 순), 최대 +9%.'); // 상한 +15%에는 닿지 않는다
   assert.equal(cardsForLaps(deck, 4).R04.desc, '4랩 최고속도 +9%, 가속 +15%');
 });
 
