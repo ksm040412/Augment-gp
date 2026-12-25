@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "cb24cd1b239adb32";
-const BYTES = 58790466;
+const REVISION = "b36a62257dfbc11b";
+const BYTES = 58792299;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -181,7 +181,7 @@ const FILES = [
 ["css/ag08.css","sha256-87lnpOu8EYwUL1vdmLal5MRAhM3UBn+HLh4gyk96BXc="],
 ["css/app-home.css","sha256-zJUyJZe86+K34xy3BDgjWNSBslIZZfB6iCyfzuOXVd4="],
 ["css/championship.css","sha256-IHZwgr9l8z3b1jTc5SJy6faeVKdXVgtwI/tHLieNy68="],
-["css/main.css","sha256-+qQ4B3Sv3llGcf1juVYLKPsXN/v3YqBg5F4zYaxgNH8="],
+["css/main.css","sha256-Q7WrgvpZV8MNUCqEttVwW0PCsm3/udlNZT4rFXB2/RQ="],
 ["css/patch-notes.css","sha256-k3plyWFz3rvA72oslj5Eh8pmKpnrD5hVVQPTwD22IwI="],
 ["css/race-loading.css","sha256-o/sKFCQ2lcsz7dReqv7GY2sEZwz2ugSNzBornJEo6ao="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
@@ -418,7 +418,7 @@ const FILES = [
 ["js/ui/race-minimap.js","sha256-HhHbvPpJq1xTPM0xJ/ALJ3/NEg6i1wez05IKjylxkzc="],
 ["js/ui/race-proximity.js","sha256-2HqUlM7eq0AWw52v+fE11z9DK1rOUkf1sn+FNRp4MiU="],
 ["js/ui/race-result-augments.js","sha256-yDzAeQ13KNEyhxqb+AUtKdUXreHcQ6O01nbrtxQgA44="],
-["js/ui/race-results-presentation.js","sha256-x5PfVYTSeUn0mnvkYiaGnrlnVVLphM0/eS3h8b+pxw8="],
+["js/ui/race-results-presentation.js","sha256-pF2OtqLUJQQ4ckazFqT+tsyZrFvmv+Hn87/Lb/EkYY0="],
 ["js/ui/race-results.js","sha256-nCV3DopLfTGryLM2YF0yq3g6zLWJLgeruPnvcqFR7sA="],
 ["js/ui/race-resume-countdown.js","sha256-0Ctz5ya3B40ulEK5cZ9Ge0NZ+g1AmHdaYUADlwlcEb0="],
 ["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],

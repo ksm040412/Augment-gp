@@ -44,7 +44,9 @@ export function makeResultStandings(doc, course) {
     rows.replaceChildren(...entries.map(r=>{
       const own=r.carId===playerId, rank=el('th','',Number.isInteger(r.rank)?String(r.rank):'—');rank.scope='row';
       if(own)rank.append(el('span','result-you','YOU'));
-      const who=el('td','result-table-driver',nameFor(r.carId)??'—');
+      const who=el('td','result-table-driver');
+      const name=el('span','result-driver-name',nameFor(r.carId)??'—');
+      name.title=name.textContent;name.setAttribute('aria-label',name.textContent);who.append(name);
       const time=el('td');time.append(el('span','',resultTime(finalTime(r))));
       if(r.sportingReview)time.append(el('small','race-results-penalty',r.sportingReview.seconds?'추돌 +'+r.sportingReview.seconds+'초':'추돌 경고'));
       const best=el('td',fastest!==null&&r.bestLap===fastest?'result-best-lap':'',resultTime(r.bestLap));
@@ -63,12 +65,12 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
   const rankLabel=el('span','result-rank-label','완주 순위');
   const hero=el('header','result-rank-hero');hero.append(rank,rankLabel);
   const identity=el('strong','result-nickname',typeof nickname==='string'&&nickname?nickname:'—');
-  identity.title=identity.textContent;
+  identity.title=identity.textContent;identity.setAttribute('aria-label',identity.textContent);
   const driver=el('div','result-driver');driver.append(el('span','result-label','드라이버'),identity,el('span','result-car',carLabel??'—'));
   const points=el('strong','result-points','—'), progress=el('span','result-progress','—');
   progress.setAttribute('role','status');
-  const scoring=el('div','result-scoring');scoring.append(points,el('span','result-label','획득 점수'),progress);
-  const intro=el('div','result-intro');intro.append(driver,scoring);
+  const scoring=el('div','result-scoring');scoring.append(points,el('span','result-label','획득 점수'));
+  const intro=el('div','result-intro');intro.append(driver,scoring,progress);
   const elapsed=el('strong','result-time','—'), gap=el('span','result-gap','—'), best=el('strong','result-time','—');
   const elapsedField=field('완주 기록',elapsed);
   const metrics=el('div','result-metrics');metrics.append(elapsedField,field('최고 랩',best),gap);
@@ -125,7 +127,7 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
       const chips=el('div','result-own-cards');
       for(const c of own.cards){
         const chip=el('span','result-own-chip');chip.dataset.cardId=c.id;chip.dataset.tier=c.tier;
-        const label=el('span','',c.evolvedName??c.name);label.title=c.name;
+        const label=el('span','',c.evolvedName??c.name);label.className='result-own-name';label.title=label.textContent;label.setAttribute('aria-label',label.textContent);
         chip.append(makeAG06OwnedIcon(doc,c),label);chips.append(chip);
       }
       augments.append(chips);

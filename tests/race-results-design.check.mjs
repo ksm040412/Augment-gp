@@ -23,6 +23,7 @@ const cases=[
   {id:'p5-4',laps:4,rank:5},
   {id:'p1-7',laps:7,rank:1},
   {id:'p8-10',laps:10,rank:8,long:true,penalty:true},
+  {id:'p5-long',laps:10,rank:5,long:true,penalty:true},
   {id:'season-success',laps:10,rank:2,season:'success'},
   {id:'season-failure',laps:10,rank:3,season:'failure',penalty:true},
   {id:'no-augments',laps:4,rank:5,empty:true},
@@ -52,7 +53,7 @@ try{
     assert.ok(source.includes('const state = createRaceFinish(race);'));
     source=source.replace('const state = createRaceFinish(race);',`const original=createRaceFinish(race); const state={...original,snapshot:()=>window.__visualResult??original.snapshot()}; 
       if(window.__visualScenario.season) championshipFinish=window.__visualSave;
-      ${before?'':'nickname=window.__visualScenario.long?"아주긴드라이버닉네임ABCDEFGHIJKLM":"에이펙스"; readBuildArchive=carId=>window.__visualArchive?.(carId);'}`)
+      ${before?'':'nickname=window.__visualScenario.long?"아주아주긴레이싱드라이버닉네임입니다정말길어요끝":"에이펙스"; readBuildArchive=carId=>window.__visualArchive?.(carId);'}`)
     // switch to injected finisher before constructing presentation, for season UI only
     .replace('const state = createRaceFinish(race);','');
     await route.fulfill({response,body:source});
@@ -128,6 +129,9 @@ try{
      await page.setViewportSize({width:w,height:h});await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:side,right:side,top:0,bottom}});
      await page.evaluate(async()=>{await window.__visualFrame();await new Promise(r=>requestAnimationFrame(r));});
      if(!before){
+       const nickname=fixture.long?'아주아주긴레이싱드라이버닉네임입니다정말길어요끝':'에이펙스';
+       assert.equal(await dialog.locator('.result-nickname').textContent(),nickname);
+       assert.equal(await dialog.locator('.race-results-player .result-driver-name').textContent(),nickname);
        assert.equal(await dialog.locator('.result-rank').textContent(),'P'+fixture.rank+' // '+fixture.rank+'위');
        assert.equal(await dialog.locator('.result-lap').count(),fixture.laps);
        assert.equal(await dialog.locator('.result-lap.fastest').count(),1);
@@ -141,7 +145,7 @@ try{
        assert.equal(await dialog.locator('tbody tr.race-results-player td:nth-child(4)').textContent(),fixture.rank===1?'선두':'+'+((expected.mine.adjustedElapsedTime??expected.mine.elapsedTime)-(expected.entries[0].adjustedElapsedTime??expected.entries[0].elapsedTime)).toFixed(3)+'초');
        if(fixture.season==='success')assert.match(await dialog.locator('.result-progress').textContent(),/23점/);
        if(fixture.season==='failure')assert.match(await dialog.locator('.result-progress').textContent(),/미확정/);
-       const layout=await dialog.evaluate((d,{side,bottom})=>{
+       const layout=await dialog.evaluate((d,{side,bottom,long})=>{
          const bad=[],b=d.getBoundingClientRect(), rect=n=>n.getBoundingClientRect(), visible=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
          if(b.left<side-.6||b.right>innerWidth-side+.6||b.top<-.6||b.bottom>innerHeight-bottom+.6)bad.push('safe-area '+[b.left,b.top,b.right,b.bottom]);
          for(const n of d.querySelectorAll('button'))if(visible(n)){const r=rect(n);if(r.height<43.5||r.width<43.5||r.left<b.left-.6||r.right>b.right+.6||r.top<b.top-.6||r.bottom>b.bottom+.6)bad.push('button '+n.textContent);}
@@ -151,10 +155,35 @@ try{
          const r=d.querySelector('.race-results-table'), t=d.querySelector('table'), rail=d.querySelector('.result-player-rail');
          if(r.scrollWidth>r.clientWidth+1||rail.scrollWidth>rail.clientWidth+1)bad.push('horizontal scroll');
          const before=r.scrollTop,header=()=>rect(t.querySelector('thead th')).bottom, mine=t.querySelector('.race-results-player th');
+         // A DOM-visible node can be clipped or wrap; measure actual text line boxes and
+         // intersection with scrollports rather than relying on isVisible().
+         const lines=n=>{const range=document.createRange();range.selectNodeContents(n);return [...range.getClientRects()].filter(x=>x.height>0&&x.width>0);};
+         for(const n of d.querySelectorAll('.result-nickname,.result-driver-name,.result-car,.result-progress')){
+           const textRects=lines(n), style=getComputedStyle(n), tops=new Set(textRects.map(x=>Math.round(x.top)));
+           if(tops.size!==1||style.whiteSpace!=='nowrap')bad.push('wrapped '+n.className+' '+n.textContent);
+           if(n.matches('.result-nickname,.result-driver-name')){
+             if(n.title!==n.textContent||n.getAttribute('aria-label')!==n.textContent||style.textOverflow!=='ellipsis'||style.overflowX!=='hidden')bad.push('nickname metadata/ellipsis '+n.textContent);
+             if(!long&&n.matches('.result-nickname,.race-results-player .result-driver-name')&&n.scrollWidth>n.clientWidth+1)bad.push('short nickname clipped '+n.textContent);
+           }else if(textRects.some(x=>x.right>rect(n).right+1))bad.push('truncated non-nickname '+n.textContent);
+         }
+         const progress=d.querySelector('.result-progress'), driver=d.querySelector('.result-driver'), scoring=d.querySelector('.result-scoring');
+         if(rect(progress).top<Math.max(rect(driver).bottom,rect(scoring).bottom)-1)bad.push('progress not on separate row');
+         rail.scrollTop=0;r.scrollTop=0;
+         const port=rect(r), cards=[...d.querySelectorAll('.result-own-chip')], railPort=rect(rail);
+         const fully=(q,p,top=p.top)=>q.top>=top-1&&q.bottom<=p.bottom+1&&q.left>=p.left-1&&q.right<=p.right+1;
+         const initialRows=[...t.querySelectorAll('tbody tr')].filter(q=>fully(rect(q),port,header())).length;
+         const initialCards=cards.filter(q=>fully(rect(q),railPort)).length;
+         if(innerWidth>=844&&initialRows!==8)bad.push('initial visible rows '+initialRows);
+         if(innerWidth>=844&&initialCards!==cards.length)bad.push('initial visible cards '+initialCards+'/'+cards.length);
+         for(const row of t.querySelectorAll('tbody tr')){
+           const q=rect(row), m=rect(mine);
+           if(!row.classList.contains('race-results-player')&&q.top<m.bottom-1&&q.bottom>m.top+1)bad.push('player covers another row');
+           if(q.top<port.bottom-1&&q.bottom>port.bottom+1)bad.push('partially clipped row '+row.textContent);
+         }
          let count=0;
          for(const y of [0,60,9999]){r.scrollTop=y;let m=rect(mine),rb=rect(r);if(m.top<header()-1||m.bottom>rb.bottom+1)bad.push('player row '+y);const full=[...t.querySelectorAll('tbody th')].map(rect).filter(x=>x.top>=header()-1&&x.bottom<=rb.bottom+1).sort((a,b)=>a.bottom-b.bottom);let n=0,end=-Infinity;for(const q of full){if(q.top>=end-1){n++;end=q.bottom;}}count=Math.max(count,n);}
-         r.scrollTop=before;return {bad,count,table:[r.clientHeight,r.scrollHeight],rail:[rail.clientHeight,rail.scrollHeight]};
-       },{side,bottom});assert.deepEqual(layout.bad,[],fixture.id+' '+w+'x'+h+' '+JSON.stringify(layout));if(w>=844&&!fixture.long&&!fixture.penalty)assert.equal(layout.count,8,'8대 한눈에 '+w+'x'+h);console.log(fixture.id,w,h,JSON.stringify(layout));
+         r.scrollTop=before;return {bad,count,initialRows,initialCards,table:[r.clientHeight,r.scrollHeight],rail:[rail.clientHeight,rail.scrollHeight]};
+       },{side,bottom,long:!!fixture.long});assert.deepEqual(layout.bad,[],fixture.id+' '+w+'x'+h+' '+JSON.stringify(layout));if(w>=844)assert.equal(layout.count,8,'8대 한눈에 '+w+'x'+h);console.log(fixture.id,w,h,JSON.stringify(layout));
      }
      if(capture(w,h)){
        const path=dir+'/'+fixture.id+'-'+w+'x'+h+'.png';
