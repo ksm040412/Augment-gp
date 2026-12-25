@@ -95,8 +95,14 @@ html,body{touch-action:none}
 #o1-courses,#o1-laps{display:grid;gap:5px}
 #o1-courses{grid-template-columns:repeat(5,minmax(0,1fr))}
 #o1-laps{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6px}
-#o1-lobby #o1-setup button{padding:4px;min-height:40px;font-weight:650;line-height:1.2}
+#o1-lobby #o1-setup button{padding:4px;min-height:40px;font-size:14px;font-weight:650;line-height:1.2;word-break:keep-all}
 #o1-lobby #o1-setup button[aria-pressed=true]{background:#0b6f70;border-color:#5fe6df;box-shadow:inset 0 0 0 1px #5fe6df}
 #o1-lobby #o1-setup button[aria-pressed=true]:disabled{opacity:1}
 @media(max-width:560px){#o1-courses{grid-template-columns:repeat(3,minmax(0,1fr))}#o1-laps{grid-template-columns:1fr}}
 @media(max-height:480px){#o1-lobby p{margin:.3em 0}#o1-lobby h1{font-size:18px;margin:0 0 3px}#o1-setup{margin:3px 0;padding:2px 6px 6px}#o1-lobby #o1-setup button{min-height:36px}}
+/* 낮은 화면의 대기실: 제목을 접고 준비 상태와 준비 버튼을 한 줄에 놓아 방 나가기까지 밀지 않고 보이게 한다. */
+@media(max-height:480px){
+  #o1-lobby:has(#o1-setup:not([hidden]))>h1{display:none}
+  #o1-lobby #o1-setup button{font-size:13px}
+  #o1-setup:not([hidden])~#o1-seats{display:inline-block;margin:0 8px 0 0}
+}

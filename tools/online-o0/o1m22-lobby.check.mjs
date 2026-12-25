@@ -28,9 +28,9 @@ try{
   const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};
   const hide=(d,v)=>d.p.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'));if(!v)dispatchEvent(new Event('pageshow'));},v);
   const seat=d=>room.seats.find(s=>s.carId===(d===pad?'car-0':'car-1'));
-  // 대기실 칸과 준비 버튼이 밀지 않아도 화면 안에 있고 서로 겹치지 않는다
+  // 설정·준비·나가기 버튼이 밀지 않아도 화면 안에 있고 서로 겹치지 않는다. 맨 아래의 시험용 '주행 진단 결과'는 밀어서 보는 도구라 화면 안 조건만 뺀다
   const fits=async d=>{const v=d.p.viewportSize(),rows=await d.p.locator('#o1-lobby button').evaluateAll(n=>n.filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent,r.left,r.top,r.right,r.bottom,e.scrollWidth>e.clientWidth+1];}));
-    for(const [i,[id,l,t,r,b,cut]] of rows.entries()){assert.ok(l>=0&&t>=0&&r<=v.width+.5&&b<=v.height+.5,d.name+' '+id+' 화면 밖 '+[l,t,r,b]);assert.equal(cut,false,d.name+' '+id+' 글자 잘림');
+    for(const [i,[id,l,t,r,b,cut]] of rows.entries()){if(id!=='주행 진단 결과')assert.ok(l>=0&&t>=0&&r<=v.width+.5&&b<=v.height+.5,d.name+' '+id+' 화면 밖 '+[l,t,r,b]);assert.equal(cut,false,d.name+' '+id+' 글자 잘림');
       for(const [id2,l2,t2,r2,b2] of rows.slice(i+1))assert.ok(l2>=r-.5||l>=r2-.5||t2>=b-.5||t>=b2-.5,d.name+' 겹침 '+id+' / '+id2);}};
   const loaded=(id,laps)=>until(()=>room.settings.trackId===id&&room.settings.laps===laps&&room.seats.every(s=>s.loaded),id+' 두 기기 불러오기');
   await pad.press('#o1-create-grid');const code=await until(async()=>(await pad.text('#o1-room-code')).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
@@ -87,7 +87,7 @@ try{
     await all(d=>d.press('#o1-camera'));auto();await forward(()=>room.phase==='PICK','선택');await take();await until(()=>room.phase==='RACING','재개');auto();await forward(()=>room.phase==='PICK','선택');await take();await until(()=>room.phase==='RACING','재개');auto();await forward(()=>room.phase==='FINISHED','완주');
     // 5. 대기실에서 방장이 나가면 남은 사람이 방장
     await all(d=>until(()=>d.p.locator('#o1-last').isVisible(),'결과'));await all(d=>d.press('#o1-again'));await until(()=>room.phase==='LOBBY','대기실');await until(async()=>await pad.p.locator('#o1-leave').isVisible(),'나가기');await pad.press('#o1-leave');
-    await until(async()=>await pc.text('#o1-seat')==='방장','방장 넘겨받음');assert.match(await pc.text('#o1-status'),/내가 방장/);await pc.press('#o1-laps [data-laps="4"]');await until(()=>room.settings.laps===4,'새 방장이 바꿈');await photo(pc,'new-host');
+    await until(async()=>await pc.text('#o1-seat')==='방장','방장 넘겨받음');assert.match(await pc.text('#o1-status'),/내가 방장/);await pc.press('#o1-laps [data-laps="4"]');await until(()=>room.settings.laps===4,'새 방장이 바꿈');await until(async()=>/1 ?\/ ?4/.test((await pc.text('#view3d')).replace(/\s+/g,' ')),'길이만 바꿔도 계기판의 랩 수가 맞음',15000);await photo(pc,'new-host');
     step('방장이 나가면 남은 사람('+courseName(room.settings.trackId)+' 방)이 방장이 되어 바꿀 수 있다');
   }
   assert.deepEqual(errors,[]);console.log('PASS o1m22-lobby 1366×768 · 844×390'+(tour?' 서킷 10곳':''));
