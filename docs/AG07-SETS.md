@@ -106,3 +106,20 @@ Chromium SwiftShader 차고에서 780×420으로 촬영했다. 각 사진의 윗
 - 추가 24회 × 8세트(192세트 + 24회 기준 복귀, 각각 CAR→HELMET→CAR) GC/실제 도달 가능한 객체 계측 **통과**. 텍스처/지오메트리/드로우콜/삼각형·DOM·활성 자원 수는 0/4/8/12/16/20/24회 모두 동일. CanvasTexture 10, Texture 39, Material 76, MeshStandardMaterial 42, BufferGeometry 132, HTMLCanvasElement 9, WebGLTexture 20, WebGLProgram 24 모두 동일. GC 후 JS 힙 6,243,888 → 6,135,316 B(−108,572 B, 중간 최대 +25,676 B). 먼저 관측한 12회 힙 증가가 계속 누적되는 현상은 재현하지 못했다. 폐기 후 CanvasTexture 0, HTMLCanvasElement 1(시험 화면 자체), 활성 씬/리스너/루프/관찰자 0. 브라우저 내부 캐시 및 실기기 장시간 메모리/발열은 미검증. [실제 계측](evidence/garage84/sets-review-metrics.json).
 - `AGP_ONLY=rotation node tests/app-auto-update.check.mjs`: 실제 기존 main v0.2.84의 로컬 배포 아카이브 → v0.2.86 시험판 업데이트 통과. 변경된 파일 21개만 받고 기존 저장/장착/설정 보존, 신규 20종 카탈로그와 기본 2종 추가 검증, 패치노트 1회, 같은 버전 4회 반복 및 오프라인 통과. 공식 배포는 수행하지 않았다.
 - 인수 후 전체를 다시 실행하지 않은 항목: garage-catalog/garage-browser/garage-race/garage-driver/garage-driver-offline/helmet-visual/helmet-showroom/ag07-race-car/race3d(위 인수 전 검증 기록 및 사진). 다른 과거 버전의 자동 업데이트 전체 행렬 미재실행. iPhone/iPad Safari 및 PC 실기기의 장시간 FPS·메모리/발열은 별도 검수 필요.
+
+
+## 독립 검수 후 #194·#195 통합 (2026-12-25)
+
+이전 절의 버전 순서 권장은 이 통합으로 완료되었다. main `a573189`을 검수 완료 `54a2905`에 merge 커밋 `950d43e`로 반영했다. v0.2.86 유지, v0.2.85·v0.2.86 노트 모두 보존, 스킨 도장/모델/해금/저장 관련 코드에는 별도 수정 없음. 오프라인 목록 443개, 58,867,048 B, 리비전 97fc48c5c0a4d040.
+
+| 실측 검사 | 결과 |
+|---|---|
+| npm test | 1374/1374 |
+| app:pack → app:check | 통과 |
+| app-auto-update 전체 | 17/17 (기존 13버전 + 자동/손상/중단/다중 창 4종) |
+| patch-notes-design | 6/6 |
+| garage-browser | 4/4 |
+| app-offline | 전체 통과, 321개 요청 모두 저장 목록 내 |
+| race-results-design p8-10 (추가 회귀) | 5/5, 844×390에서 8대/증강 4장 최초 화면 내 |
+
+업데이트는 실제 이전 커밋의 로컬 아카이브로 검증했다. 0.2.84→0.2.86에서 두 노트(0.2.86, 0.2.85), 확인한 0.2.85→0.2.86에서는 0.2.86만 표시되고 저장 데이터/장착/설정 유지, 명시 확인 후 재표시 억제. 원래 제한 시간 유지. 모든 명령 종료 코드 0. 실기기 검증 및 공식 병합·배포는 하지 않았다.
