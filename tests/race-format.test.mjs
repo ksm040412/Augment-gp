@@ -49,23 +49,25 @@ test('예상 시간은 서킷마다 다르고 10곳 모두 있다', () => {
   assert.equal(estimatedMinutes(10, '없는 곳'), null);
 });
 
-test('카드: 10랩은 같은 객체, 짧은 경기는 마지막 랩 기준이고 ID·등급·순서는 같다', () => {
-  const deck = trialCatalog(false, true, 'candidate', { l04: 'c', l08: '17' });
+test('카드: 10랩은 같은 객체, 짧은 경기는 랩 번호만 바뀌고 수치·ID·등급·순서는 같다', () => {
+  const deck = trialCatalog(false, true, 'candidate', { l04: 'c', l08: '17', l03: '2' });
   assert.equal(cardsForLaps(deck, 10), deck);
   for (const laps of [7, 4]) {
-    const d = cardsForLaps(deck, laps), f = raceFormat(laps);
-    assert.equal(cardsForLaps(deck, laps), d); assert.ok(Object.isFrozen(d.L06.effects[0].rewards));
+    const d = cardsForLaps(deck, laps), f = raceFormat(laps), e = (id) => d[id].effects[0], from = (id) => deck[id].effects[0];
+    assert.equal(cardsForLaps(deck, laps), d); assert.ok(Object.isFrozen(e('L06').rewards));
     assert.deepEqual(Object.values(d).map((c) => [c.id, c.tier]), Object.values(deck).map((c) => [c.id, c.tier]));
-    assert.deepEqual(Object.keys(d).filter((id) => d[id] !== deck[id]), laps === 7 ? ['L06', 'R04', 'R21', 'R22'] : ['L06', 'R03', 'R04', 'R21', 'R22']);
-    assert.equal(d.R22.effects[0].gateLap, laps - 1);
-    assert.deepEqual(d.R04.effects[0].table[laps], { vmax: 900, engineAccel: 1500 });
-    assert.deepEqual(Object.keys(d.L06.effects[0].penalties).map(Number), [...f.selectionLaps]);
-    assert.deepEqual(Object.keys(d.R21.effects[0].perLap).map(Number), [...f.selectionLaps]);
-    assert.equal(d.L06.effects[0].rewards[laps].engineAccel, 4000);
-    for (const id of ['L06', 'R03', 'R04', 'R21', 'R22']) for (const n of (d[id] === deck[id] ? '' : d[id].desc).match(/\d+(?=[랩·])/g) ?? []) assert.ok(Number(n) <= laps, id + d[id].desc);
+    assert.deepEqual(Object.keys(d).filter((id) => d[id] !== deck[id]).sort(), ['L06', 'R04', 'R21', 'R22']);
+    assert.equal(e('R22').gateLap, laps - 1); assert.deepEqual(e('R22').stats, from('R22').stats);
+    assert.deepEqual(e('R04').table[laps], from('R04').table[10]);
+    assert.deepEqual(e('L06').penalties, from('L06').penalties); assert.deepEqual(e('L06').rewards[laps], from('L06').rewards[10]);
+    assert.deepEqual(e('R21'), from('R21'));
+    for (const id of ['L06', 'R04', 'R21', 'R22']) for (const n of d[id].desc.match(/\d+(?=랩|·)/g) ?? []) assert.ok(Number(n) <= laps, id + d[id].desc);
+    assert.equal(f.selectionLaps.every((lap) => d.R21.desc.includes(String(lap))), true);
   }
-  assert.deepEqual(cardsForLaps(deck, 7).R04.effects[0].table[6], { vmax: 600, engineAccel: 1000 });
+  assert.deepEqual(cardsForLaps(deck, 7).R04.effects[0].table, { 6: deck.R04.effects[0].table[9], 7: deck.R04.effects[0].table[10] });
   assert.equal(cardsForLaps(deck, 7).L06.effects[0].throughLap, 5); assert.equal(cardsForLaps(deck, 4).L06.effects[0].throughLap, 3);
+  assert.equal(cardsForLaps(deck, 7).L06.desc, '1·3·5랩 장착 시 5랩까지 가속 −5/−7/−10%. 6·7랩 가속 +40%, 최고속도 +20%, 그립 +15%.');
+  assert.equal(cardsForLaps(deck, 4).R04.desc, '4랩 최고속도 +9%, 가속 +15%');
 });
 
 test('진화 요구량: 10랩은 이전 값, 짧은 경기는 남은 랩 안에 끝낼 수 있다', () => {

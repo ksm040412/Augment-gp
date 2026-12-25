@@ -1,4 +1,5 @@
 // 3-0: data-only, race-local augmentation. Nothing is installed or drawn by the game yet.
+import { formatOf, isSelectionLap, raceFormat } from './race-format.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 import { goTickOf, gridSlotStart, raceStandings, PLAYER_ID } from './race.js';
 import { createSession } from './session.js';
@@ -52,7 +53,7 @@ export function enableCatalog30(race,legendaryTrial=null,legendaryOverrides=null
   }
   const overrides=legendaryOverrides===null?null:catalogVersion.normalizeLegendaryOverrides(legendaryTrial,legendaryOverrides);
   if(legendaryTrial!==null&&!catalogVersion.isLegendaryTrial(legendaryTrial))throw new RangeError('Invalid legendary experiment');
-  if(!isCatalog30Track(race.track)||race.tick!==0||race.laps!==10||!race.lights||race.cars.length!==8
+  if(!isCatalog30Track(race.track)||race.tick!==0||!raceFormat(race.laps)||!race.lights||race.cars.length!==8
     ||!race.cars.at(-1).isPlayer||races.has(race)||isStage4Race(race)) {
     throw new RangeError('Catalog 30 requires an approved initial 8-car track');
   }
@@ -133,7 +134,7 @@ const catalog30Only = id=>Object.hasOwn(CATALOG30_AUGMENTS,id)&&!Object.hasOwn(S
 function validStage4Acquisition(race,s) {
   const lap=s.lap+1;
   return lap===1 ? race.tick===0&&!!race.lights :
-    [3,5,7].includes(lap)&&s.started&&s.lapTimes.length===s.lap&&s.lastCp===0&&s.nextCp===1
+    isSelectionLap(race.laps,lap)&&s.started&&s.lapTimes.length===s.lap&&s.lastCp===0&&s.nextCp===1
       &&s.lapStart>race.tick*DT-DT&&s.lapStart<=race.tick*DT;
 }
 
@@ -145,7 +146,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   if(catalog30Only(id)&&(!catalog30||!stage4Transaction||!validStage4Acquisition(race,car.session)))return false;
   const isNew=stage4Only(id)&&(stage4||definition===STAGE4_AUGMENTS[id]);
   if(isNew&&(!stage4Transaction||!stage4||!validStage4Acquisition(race,car.session)))return false;
-  const catalog=trialCatalog(stage4,catalog30,legendaryTrialOf(race),legendaryOverridesOf(race));
+  const catalog=trialCatalog(stage4,catalog30,legendaryTrialOf(race),legendaryOverridesOf(race),race.laps);
   if((id==='L12'||id==='L13')&&(!Object.hasOwn(catalog,id)||!stage4Transaction||!validStage4Acquisition(race,car.session)))return false;
   const trial = Object.hasOwn(catalog,id) ? catalog[id] : null;
   if (trial && trial !== definition) fail('Trial card must use its immutable canonical data');
@@ -159,7 +160,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
   const prior = races.get(race);
   const held = prior?.cars.get(carId);
   if (car.finished || prior?.ended || race.finishOrder.length === race.cars.length
-      || held?.some(card => card.data.id === data.id) || held?.length >= 4) return false;
+      || held?.some(card => card.data.id === data.id) || held?.length >= formatOf(race.laps).cards) return false;
   const runtime = prior ?? runtimeOf(race);
   const evoContext=isExtendedEvolutionRace(race)?{
     extended:true,track:race.track,rank:id==='R02'?raceStandings(race).find(r=>r.id===car.id)?.position:null,
@@ -187,7 +188,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
 
 // Explicit Stage 3 trial acquisition by stable vehicle ID.
 export function grantTrialAugment(race, carId, cardId) {
-  const catalog=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race));
+  const catalog=trialCatalog(isStage4Race(race),isCatalog30Race(race),legendaryTrialOf(race),legendaryOverridesOf(race),race.laps);
   if (typeof cardId !== 'string' || !Object.hasOwn(catalog,cardId)) throw new RangeError('Unknown trial card ID');
   return installAugment(race,carId,catalog[cardId],false,true);
 }
@@ -571,7 +572,7 @@ export function augmentationView(race, carId) {
         const upgraded=i===0&&evolvedWindow?.(evolution,race.tick);
         if(upgraded)return {...upgraded,steps:0};
         const {from,until,steps,special,activeTick,activeRemainingTicks}=at;
-        const replaced=data.id==='L04'&&race.byId[carId].session.lap===9&&race.synergyTrial?.cars.get(carId)?.entries.has('final-sprint');
+        const replaced=data.id==='L04'&&race.byId[carId].session.lap===race.laps-1&&race.synergyTrial?.cars.get(carId)?.entries.has('final-sprint');
         return {
         kind: data.effects[i].kind, startsAt: from, remainingTicks: replaced?0:stage4&&activeTick===race.tick
           ? activeRemainingTicks : Math.max(0, until - Math.max(from, race.tick + 1)), steps,

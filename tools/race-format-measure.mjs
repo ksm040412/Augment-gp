@@ -27,7 +27,7 @@ export function runRace(course, seed, laps = 10) {
   const grid = raceGridSettings(q), setup = parseRaceSetup(q), launch = ag07LaunchPlan(q, null);
   const drive = createRaceLoop(track, { carId: P, seed, order: grid.order, paces: racePaces(setup), styles: raceStyles(), lights: launch.lights,
     selectAugments: true, selectOpponentAugments: true, catalog30: true, selectionSeed: raceCardSeed(seed, setup.round, launch.seed),
-    legendaryTrial: 'candidate', legendaryOverrides: { l04: 'c', l08: '17' }, evolution: true, extendedEvolution: true,
+    legendaryTrial: 'candidate', legendaryOverrides: { l04: 'c', l08: '17', l03: '2' }, evolution: true, extendedEvolution: true,
     enableSynergy: enableSynergies, startReaction: { seed: launch.seed, difficulty: setup.difficulty }, ...(laps === 10 ? {} : { laps }) });
   const { race } = drive;
   if (race.laps !== laps) throw new Error('경기 길이가 적용되지 않았습니다: ' + race.laps);

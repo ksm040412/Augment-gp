@@ -116,7 +116,7 @@ export function installOpponentAugments(race,{seed=race.seed,raceId='ai-race-'+(
       choose:createRng(streamSeed(seed,'ai-augment-policy-v1:'+c.id)), history:[], failed:false,
       beforeLap:0,beforeTimes:0,beforeRecoveries:0};
   });
-  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
+  const runtime={state,catalog:trialCatalog(stage4,catalog30,race.legendaryTrial,race.legendaryOverrides,race.laps),tierOrder:state.tierOrder,vehicles,initialOrder:Object.freeze(ids),receipts:[],errors:[],ended:false};
   sessions.set(race,runtime);
   for(const v of vehicles)race.synergyTrial?.register(v.carId,state.raceId);
   for(const v of vehicles)registerRepairBudget(race,v.carId,()=>runtime.state?.cars[v.carId]);

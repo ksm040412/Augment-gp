@@ -1,6 +1,6 @@
 // 경기 길이 한 곳 정의 (사용자 결정 2026-12-24: 10랩 / 7랩 / 4랩). 순수 — 화면·저장·시계·난수를 쓰지 않는다.
 // 랩 수, 증강 받는 랩, 리롤, XP 비율은 모두 여기서만 읽는다. 다른 파일에 10·4·[1,3,5,7] 을 다시 적지 않는다.
-// 이름·리롤 횟수·XP 비율과 아래 카드·진화 조정값은 **제안**이다.
+// 랩 수·증강 랩·리롤·마지막 구간 랩은 사용자 결정, 이름·XP 비율·진화 요구량은 **제안**이다.
 const format = (id, name, laps, selectionLaps, rerolls, xpPercent) => Object.freeze({
   id, name, laps, selectionLaps: Object.freeze(selectionLaps), cards: selectionLaps.length, rerolls, xpPercent,
 });
@@ -38,28 +38,37 @@ export function scaledRequirement(values, slot, laps) {
   return Math.max(1, Math.round(values[slot] * left / base));
 }
 
-// 랩에 묶인 카드 (제안값, 측정 뒤 조정). 10랩 줄은 없다 → 카드 목록의 원래 값을 그대로 쓴다.
-//   R04·L06·R22 의 랩 번호는 사용자 결정, L06 페널티 크기와 R03·R21 값은 제안
-const FORMAT_CARDS = Object.freeze({
-  7: {
-    R04: { effect: { table: { 6: { vmax: 600, engineAccel: 1000 }, 7: { vmax: 900, engineAccel: 1500 } } },
-      desc: () => '6·7랩 최고속도 +6/9%, 가속 +10/15%' },
-    R21: { effect: { perLap: { 1: 400, 3: 500, 5: 750 } },
-      desc: () => '장착 후 완료한 랩당 가속 +4/5/7.5%p (1·3·5랩 장착 순), 최대 +15%.' },
-    R22: { effect: { gateLap: 6 },
-      desc: () => '6랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 7랩 동안 최고속도 +10%, 가속 +12%.' },
-    L06: { effect: { penalties: { 1: -700, 3: -1000, 5: -1500 }, throughLap: 5 }, rewardLaps: [6, 7],
-      desc: (r) => `1·3·5랩 장착 시 5랩까지 가속 −7/−10/−15%. 6·7랩 가속 +${r.engineAccel / 100}%, 최고속도 +${r.vmax / 100}%, 그립 +${r.grip / 100}%.` },
+// 마지막 구간의 랩 번호 (사용자 결정 2026-12-24). 카드 R04·L06·R22 와 시너지 '역전의서막'·'최후의질주'가 함께 쓴다.
+//   spurt: 마지막 스퍼트가 도는 랩, holdThrough: 올인 페널티가 끝나는 랩, reward: 올인 보상 랩, last: 마지막 랩
+const WINDOWS = Object.freeze({
+  10: { spurt: [8, 9, 10], holdThrough: 8, reward: [9, 10], last: 10 },
+  7: { spurt: [6, 7], holdThrough: 5, reward: [6, 7], last: 7 },
+  4: { spurt: [4], holdThrough: 3, reward: [4], last: 4 },
+});
+for (const w of Object.values(WINDOWS)) { Object.freeze(w.spurt); Object.freeze(w.reward); Object.freeze(w); }
+export const lapWindows = (laps) => WINDOWS[formatOf(laps).laps];
+
+// 랩에 묶인 카드. 수치(%)는 카드 목록의 원래 값 그대로 두고 랩 번호만 옮긴다. 10랩은 카드 목록을 그대로 쓴다.
+//   R04: 마지막 랩부터 거꾸로 맞춘다(마지막 랩은 늘 +9%). L06: 장착 랩별 페널티도 원래 값
+const signed = (bp) => (bp < 0 ? '−' : '+') + Math.abs(bp) / 100 + '%';
+const slashed = (values) => values.map((bp, i) => (bp < 0 ? '−' : i ? '' : '+') + Math.abs(bp) / 100).join('/');
+const REVISE = Object.freeze({
+  R04(card, f, w) {
+    const from = card.effects[0].table, rows = w.spurt.map((lap) => from[FULL_FORMAT.laps - f.laps + lap]);
+    return { desc: `${w.spurt.join('·')}랩 최고속도 ${slashed(rows.map((r) => r.vmax))}%, 가속 ${slashed(rows.map((r) => r.engineAccel))}%`,
+      effect: { table: Object.fromEntries(w.spurt.map((lap, i) => [lap, rows[i]])) } };
   },
-  4: {
-    R03: { effect: { perLap: 400, maxSteps: 1 }, desc: () => '장착 뒤 이탈 없이 한 랩을 완주하면 최고속도 +4%' },
-    R04: { effect: { table: { 4: { vmax: 900, engineAccel: 1500 } } }, desc: () => '4랩(마지막 랩) 최고속도 +9%, 가속 +15%' },
-    R21: { effect: { perLap: { 1: 500, 3: 1500 } },
-      desc: () => '장착 후 완료한 랩당 가속 +5/15%p (1·3랩 장착 순), 최대 +15%.' },
-    R22: { effect: { gateLap: 3 },
-      desc: () => '3랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 4랩 동안 최고속도 +10%, 가속 +12%.' },
-    L06: { effect: { penalties: { 1: -1000, 3: -1500 }, throughLap: 3 }, rewardLaps: [4],
-      desc: (r) => `1·3랩 장착 시 3랩까지 가속 −10/−15%. 4랩 가속 +${r.engineAccel / 100}%, 최고속도 +${r.vmax / 100}%, 그립 +${r.grip / 100}%.` },
+  R21(card, f) {
+    const { perLap, maxBp } = card.effects[0];
+    return { desc: `장착 후 완료한 랩당 가속 ${slashed(f.selectionLaps.map((lap) => perLap[lap]))}%p (${f.selectionLaps.join('·')}랩 장착 순), 최대 ${signed(maxBp)}.`, effect: {} };
+  },
+  R22(card, f, w) {
+    return { desc: `${w.last - 1}랩 종료 시 바로 앞차와 결승선 통과 시각이 1초 이내면 ${w.last}랩 동안 최고속도 +10%, 가속 +12%.`, effect: { gateLap: w.last - 1 } };
+  },
+  L06(card, f, w) {
+    const { penalties, rewards } = card.effects[0], reward = Object.values(rewards)[0];
+    return { desc: `${f.selectionLaps.join('·')}랩 장착 시 ${w.holdThrough}랩까지 가속 ${slashed(f.selectionLaps.map((lap) => penalties[lap]))}%. ${w.reward.join('·')}랩 가속 ${signed(reward.engineAccel)}, 최고속도 ${signed(reward.vmax)}, 그립 ${signed(reward.grip)}.`,
+      effect: { throughLap: w.holdThrough, rewards: Object.fromEntries(w.reward.map((lap) => [lap, reward])) } };
   },
 });
 const deepFreeze = (v) => { if (v && typeof v === 'object') { Object.values(v).forEach(deepFreeze); Object.freeze(v); } return v; };
@@ -67,27 +76,18 @@ const decks = new WeakMap();
 // 같은 카드 목록·길이는 늘 같은 객체다(카드 원본 확인이 객체 동일성을 본다). 10랩은 받은 목록을 그대로 돌려준다.
 // 카드 ID·등급·순서는 바꾸지 않으므로 추첨 결과가 달라지지 않는다.
 export function cardsForLaps(deck, laps) {
-  const revisions = FORMAT_CARDS[formatOf(laps).laps];
-  if (!revisions) return deck;
+  const f = formatOf(laps);
+  if (f === FULL_FORMAT) return deck;
   let byLaps = decks.get(deck);
   if (!byLaps) decks.set(deck, byLaps = new Map());
-  if (!byLaps.has(laps)) {
-    byLaps.set(laps, deepFreeze(Object.fromEntries(Object.entries(deck).map(([id, card]) => {
-      const r = revisions[id];
-      if (!r) return [id, card];
-      const effect = { ...card.effects[0], ...r.effect };
-      const reward = r.rewardLaps && Object.values(card.effects[0].rewards)[0];
-      if (reward) effect.rewards = Object.fromEntries(r.rewardLaps.map((lap) => [lap, reward]));
-      return [id, { ...card, desc: r.desc(reward), effects: [effect, ...card.effects.slice(1)] }];
+  if (!byLaps.has(f.laps)) {
+    byLaps.set(f.laps, deepFreeze(Object.fromEntries(Object.entries(deck).map(([id, card]) => {
+      const change = REVISE[id]?.(card, f, lapWindows(f.laps));
+      return [id, change ? { ...card, desc: change.desc, effects: [{ ...card.effects[0], ...change.effect }, ...card.effects.slice(1)] } : card];
     }))));
   }
-  return byLaps.get(laps);
+  return byLaps.get(f.laps);
 }
-
-// 성장 시너지: 완성 뒤 공식 랩 완료당 가속(1/100 %)과 최대 횟수 (제안). 4랩은 재료 3장을 모을 수 없다
-export const GROWTH_SYNERGY = Object.freeze({
-  10: Object.freeze({ perLap: 300, maxSteps: 5 }), 7: Object.freeze({ perLap: 750, maxSteps: 2 }),
-});
 
 // 예상 시간: 서킷별 평균 한 바퀴(초) × 바퀴 수. 2026-12-24 화면 없는 8대 경기(보통, 시드 3개)의 8대 평균 측정값이라 **제안** 안내값이다.
 // 카드를 고르는 동안 멈춘 시간은 넣지 않는다. 다시 재기: node tools/race-format-measure.mjs
