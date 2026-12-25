@@ -9,6 +9,8 @@ import { awaitRace, chooseCard } from './helpers/fast-race.mjs';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const dir=process.env.AGP_SHOTS; if(dir)mkdirSync(dir,{recursive:true});
 const before=process.env.AGP_RESULTS_BEFORE==='1';
+const captureSizes=process.env.AGP_RESULTS_CAPTURE?.split(',');
+const capture=(w,h)=>dir&&(!captureSizes||captureSizes.includes(w+'x'+h));
 async function screenshot(cdp,path){
   // CDP captures the real composited WebGL/DOM pixels without triggering a new
   // layout viewport or screenshot font-wait loop in Playwright.
@@ -24,6 +26,7 @@ const cases=[
   {id:'season-success',laps:10,rank:2,season:'success'},
   {id:'season-failure',laps:10,rank:3,season:'failure',penalty:true},
   {id:'no-augments',laps:4,rank:5,empty:true},
+  {id:'unsettled',laps:4,rank:5,unsettled:true},
 ];
 const selected=process.argv.length>2?cases.filter(c=>process.argv.slice(2).includes(c.id)):cases;
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE;
@@ -49,7 +52,7 @@ try{
     assert.ok(source.includes('const state = createRaceFinish(race);'));
     source=source.replace('const state = createRaceFinish(race);',`const original=createRaceFinish(race); const state={...original,snapshot:()=>window.__visualResult??original.snapshot()}; 
       if(window.__visualScenario.season) championshipFinish=window.__visualSave;
-      ${before?'':'nickname=window.__visualScenario.long?"아주긴드라이버닉네임ABCDEFGHIJKLM":"강승모"; readBuildArchive=carId=>window.__visualArchive?.(carId);'}`)
+      ${before?'':'nickname=window.__visualScenario.long?"아주긴드라이버닉네임ABCDEFGHIJKLM":"에이펙스"; readBuildArchive=carId=>window.__visualArchive?.(carId);'}`)
     // switch to injected finisher before constructing presentation, for season UI only
     .replace('const state = createRaceFinish(race);','');
     await route.fulfill({response,body:source});
@@ -63,7 +66,7 @@ try{
       if(f.season==='failure' && window.__visualSaveCount===1)return {ok:false,retry:true,message:'결과를 저장하지 못했습니다. 다시 시도하거나, 닫기 전에 아래 저장 코드를 복사하세요.',code:'시험 전용 저장 코드'};
       return {ok:true,seasonPoints:23,message:'시즌에 경기 결과를 반영했습니다.',href:'./season.html',career:{
         reward:{total:180,finish:100,position:80,multiplier:1},before:{level:1,ratio:.9},after:{level:2,ratio:.1,toNext:100},levelsGained:1,
-        nickname:'강승모',awardIds:['a01'],newLiveries:['solar-flare'],newHelmets:['inferno'],event:{laps:10}
+        nickname:'에이펙스',awardIds:['a01'],newLiveries:['solar-flare'],newHelmets:['inferno'],event:{laps:10}
       }};
     };
    },fixture);
@@ -91,10 +94,25 @@ try{
        const car=race.byId[entry.carId];car.session.lap=f.laps;car.session.bestLap=entry.bestLap;car.finished=true;car.finishTick=race.tick;car.finishTime=entry.elapsedTime;
      }
      race.finishOrder.splice(0,race.finishOrder.length,...order);
-     window.__visualResult={phase:'complete',finished:8,total:8,result:{entries,pointsTotal:39}};
+     window.__visualResult=f.unsettled?{phase:'settling',finished:1,total:8,result:null}:{phase:'complete',finished:8,total:8,result:{entries,pointsTotal:39}};
      return {mine,entries};
    },fixture);
-   const dialog=page.locator('#race-results[open]');await dialog.waitFor({timeout:60000});
+   const dialog=page.locator('#race-results[open]');
+   if(fixture.unsettled){
+     await page.locator('#race-results-dock-home').waitFor();
+     await page.keyboard.press('Escape');await dialog.waitFor();
+     assert.equal(await dialog.locator('h2').textContent(),'결과 계산 중');
+     assert.equal(await dialog.locator('table').isVisible(),false);
+     await page.evaluate(()=>{window.__visualResult={phase:'incomplete',finished:3,total:8,result:null};});
+     await page.waitForFunction(()=>document.querySelector('#race-results')?.dataset.resultPhase==='incomplete');
+     assert.match(await dialog.locator('#race-results-summary').textContent(),/점수를 부여하지 않았습니다/);
+     assert.equal(await dialog.locator('tbody tr').count(),0);
+     await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+     await page.locator('#race-results-open').press('Enter');await dialog.waitFor();
+     assert.equal(await dialog.locator('tbody tr').count(),0);
+     assert.deepEqual(errors,[]);console.log('PASS waiting / incomplete / keyboard reopen');continue;
+   }
+   await dialog.waitFor({timeout:60000});
    assert.equal(await dialog.locator('tbody tr').count(),8);
    if(fixture.season){
      await page.waitForFunction(()=>window.__visualSaveCount===1&&typeof window.__releaseVisualSave==='function');
@@ -138,14 +156,34 @@ try{
          r.scrollTop=before;return {bad,count,table:[r.clientHeight,r.scrollHeight],rail:[rail.clientHeight,rail.scrollHeight]};
        },{side,bottom});assert.deepEqual(layout.bad,[],fixture.id+' '+w+'x'+h+' '+JSON.stringify(layout));if(w>=844&&!fixture.long&&!fixture.penalty)assert.equal(layout.count,8,'8대 한눈에 '+w+'x'+h);console.log(fixture.id,w,h,JSON.stringify(layout));
      }
-     if(dir){
+     if(capture(w,h)){
        const path=dir+'/'+fixture.id+'-'+w+'x'+h+'.png';
        try{await screenshot(cdp,path);}catch(error){console.warn('첫 화면 캡처 재시도',fixture.id,w,h,error.message);await page.evaluate(()=>window.__visualFrame());await screenshot(cdp,path);}
+     }
+     if(!before&&fixture.season){
+       await dialog.getByRole('button',{name:fixture.season==='success'?'보상 · 저장':'저장 안내'}).click();
+       if(fixture.season==='success'){
+         const unlock=dialog.locator('[data-career-helmets-new]');await unlock.scrollIntoViewIfNeeded();assert.ok(await unlock.isVisible(),'unlock remains reachable');
+       }else{
+         await dialog.locator('[data-season-backup] summary').click();await dialog.locator('[data-season-backup] textarea').scrollIntoViewIfNeeded();
+         assert.equal(await dialog.locator('[data-season-backup] textarea').inputValue(),'시험 전용 저장 코드');
+       }
+       assert.equal(await dialog.locator('tbody tr').count(),8,'reward and backup do not replace standings');
+       if(capture(w,h)){
+         const path=dir+'/'+fixture.id+'-detail-'+w+'x'+h+'.png';
+         try{await screenshot(cdp,path);}catch(error){console.warn('상세 캡처 재시도',fixture.id,w,h,error.message);await page.evaluate(()=>window.__visualFrame());await screenshot(cdp,path);}
+       }
+       if(fixture.season==='failure')await dialog.locator('[data-season-backup] summary').click();
+       await dialog.getByRole('button',{name:'내 성적 보기'}).click();
      }
    }
    if(!before&&fixture.season){
      await dialog.getByRole('button',{name:fixture.season==='success'?'보상 · 저장':'저장 안내'}).click();
      if(fixture.season==='failure'){
+       const href=page.url(), prompt=page.waitForEvent('dialog');
+       const leaving=dialog.locator('#race-results-home').click();
+       const confirm=await prompt;assert.match(confirm.message(),/아직 저장하지 못했습니다/);await confirm.dismiss();await leaving;
+       assert.equal(page.url(),href,'failed save cancellation stays in result screen');
        await dialog.locator('[data-season-backup] summary').click();
        assert.equal(await dialog.locator('[data-season-backup] textarea').inputValue(),'시험 전용 저장 코드');
        await dialog.locator('#race-results-retry').click();await page.waitForFunction(()=>window.__visualSaveCount===2);
@@ -155,6 +193,14 @@ try{
      assert.ok(await dialog.locator('[data-career-reward]').isVisible());
      assert.match(await dialog.locator('.result-progress').textContent(),/23점/);
      if(dir)await screenshot(cdp,dir+'/'+fixture.id+'-rewards.png');
+   }
+   if(!before){
+     // Browser-visible numerical data, not only a screenshot.
+     const {resultTime}=await import('../js/ui/race-results-presentation.js');
+     assert.deepEqual(await dialog.locator('tbody tr td:nth-child(3)>span').allTextContents(),expected.entries.map(e=>resultTime(e.adjustedElapsedTime??e.elapsedTime)));
+     assert.deepEqual(await dialog.locator('tbody tr td:nth-child(5)').allTextContents(),expected.entries.map(e=>resultTime(e.bestLap)));
+     assert.deepEqual(await dialog.locator('tbody tr td:last-child').allTextContents(),expected.entries.map(e=>String(e.points)));
+     await dialog.locator('.result-lap-details summary').click();assert.equal(await dialog.locator('.result-lap-details ol li:visible').count(),fixture.laps);await dialog.locator('.result-lap-details summary').click();
    }
    if(!before&&!fixture.empty){await dialog.getByRole('button',{name:'증강 조합 보기'}).click();assert.equal(await dialog.locator('.race-results-augment-car').count(),8);await dialog.getByRole('button',{name:'순위 보기'}).click();}
    assert.deepEqual(await page.evaluate(()=>Object.entries(localStorage).filter(([k])=>/^(augment-gp\.(career|championship))/.test(k))),storedBefore);

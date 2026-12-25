@@ -569,21 +569,26 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   #race-results[data-result-layout] .result-rank-hero{display:flex;flex-wrap:wrap;align-items:baseline;padding:6px 8px;gap:2px 5px}
   #race-results[data-result-layout] .result-rank{font-size:clamp(22px,3.2vw,28px)}
   #race-results[data-result-layout] .result-player-card[data-podium="none"] .result-rank-label{display:none}
-  #race-results[data-result-layout] .result-card-content{padding:5px 7px;gap:4px}
+  #race-results[data-result-layout] .result-card-content{padding:4px 7px;gap:2px}
   #race-results[data-result-layout] .result-intro{gap:4px}
   #race-results[data-result-layout] .result-intro .result-label{display:none}
-  #race-results[data-result-layout] .result-metrics{padding-block:3px;gap:1px 4px}
+  #race-results[data-result-layout] .result-metrics{padding-block:2px;gap:1px 4px}
   #race-results[data-result-layout] .result-field{gap:0;align-content:start}
   #race-results[data-result-layout] .result-gap{line-height:1.15}
   #race-results[data-result-layout] .result-field+.result-field{padding-left:4px}
-  #race-results[data-result-layout] .result-lap-chart{gap:3px;margin-top:3px}
-  #race-results[data-result-layout] .result-lap-track{height:18px}
+  #race-results[data-result-layout] .result-lap-chart{gap:3px;margin-top:2px}
+  #race-results[data-result-layout] .result-lap-track{height:15px}
   #race-results[data-result-layout] .result-own-chip{padding:2px 3px;gap:3px}
   #race-results[data-result-layout] .result-own-augments{padding-top:3px}
   #race-results[data-result-layout] .result-own-cards{margin-top:3px}
   #race-results[data-result-layout] .result-own-synergy{margin-top:2px}
-  #race-results[data-result-layout] .result-own-synergy img{width:16px;height:16px}
+  #race-results[data-result-layout] .result-own-synergy img{width:14px;height:14px}
   #race-results[data-result-layout] .result-own-chip img{width:16px;height:16px}
+  #race-results[data-result-layout] .result-extras{padding:4px}
+  #race-results[data-result-layout] .result-extras .career-reward{padding:4px 5px}
+  #race-results[data-result-layout] .result-extras .career-achievement-notice{padding:4px;margin-top:4px}
+  #race-results[data-result-layout] .result-extras .career-achievement-list li{gap:4px}
+  #race-results[data-result-layout] .result-extras .career-achievement-list img,#race-results[data-result-layout] .result-extras .career-helmet-icon{width:28px;height:28px}
   #race-results[data-result-layout] .result-table-heading{padding:4px 6px}
   #view3d #race-results[data-result-layout] thead th{height:20px;padding:2px 1px}
   #view3d #race-results[data-result-layout] tbody th,#view3d #race-results[data-result-layout] tbody td{height:26px;padding:2px 1px;font-size:12px}
@@ -602,7 +607,9 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
   #view3d #race-results[data-result-layout] tbody th,#view3d #race-results[data-result-layout] tbody td{height:18px;font-size:11px;padding:1px;line-height:1.15}
   #race-results[data-result-layout] footer .ag06-menu-symbol{width:15px;height:15px}
   #race-results[data-result-layout] footer button{gap:3px}
-  #race-results[data-result-layout] .result-card-content{padding:5px;gap:4px}
+  #race-results[data-result-layout] table th:nth-child(1){width:11%}
+  #race-results[data-result-layout] table th:nth-child(2){width:21%}
+  #race-results[data-result-layout] .result-card-content{padding:4px;gap:2px}
   #race-results[data-result-layout] .result-rank-label{line-height:1.1}
   #race-results[data-result-layout] .result-intro{display:grid;grid-template-columns:minmax(0,1fr) auto}
   #race-results[data-result-layout] .result-driver,#race-results[data-result-layout] .result-scoring{gap:1px}

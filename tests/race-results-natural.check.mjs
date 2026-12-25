@@ -4,12 +4,13 @@
 // without waiting for software-rendered frames. Not a frame-rate/timing test.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import {startServer,BASE} from '../tools/serve.mjs';
 import {installFastRace,awaitRace,driveToFinish,snap} from './helpers/fast-race.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const shots=process.env.AGP_SHOTS;if(shots)mkdirSync(shots,{recursive:true});
 const server=await startServer(0),base='http://127.0.0.1:'+server.address().port+BASE;
+let captureFailed=false;
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 try{
  for(const laps of [4,7,10]){
@@ -39,7 +40,19 @@ try{
    assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>/career|championship/.test(k)).length),0);
    assert.deepEqual(errors,[]);
    console.log('PASS',laps+'랩','실제 8대 완주',mine.rank+'위',mine.points+'점','증강',mine.augments.join('/'),'실제 기록과 UI 일치');
-   if(shots)await page.screenshot({path:shots+'/natural-'+laps+'.png',timeout:30000});
+   if(shots){
+     try{
+       // Only after validating the real settled result: retain the actual last
+       // composited frame for the screenshot, without changing the race or UI.
+       await page.evaluate(()=>{const raf=window.requestAnimationFrame.bind(window);
+         window.requestAnimationFrame=cb=>{if(cb.name==='loop'){window.__capturedRaceLoop=cb;return 0;}return raf(cb);};
+       });
+       await page.waitForFunction(()=>!!window.__capturedRaceLoop);
+       const cdp=await ctx.newCDPSession(page);
+       let timer;try{const {data}=await Promise.race([cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('capture timeout')),30000);})]);writeFileSync(shots+'/natural-'+laps+'.png',Buffer.from(data,'base64'));}finally{clearTimeout(timer);}
+     }catch(e){captureFailed=true;console.error('CAPTURE FAIL',laps,e.message);}
+   }
   }finally{await ctx.close();}
  }
 }finally{await browser.close();server.close();}
+if(captureFailed)process.exitCode=1;
