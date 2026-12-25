@@ -261,7 +261,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
   const wheelsSharp = makeWheels(tireModel, 'wheels'), wheelsBlur = makeWheels(tireBlurModel, 'wheels-blur');
   const artVehicleRoots = artPack ? [
     { id: ownCar.id, root: ownCar.mesh, own: true, ghost: ownGhost },
-    ...rivalCars.map(r => ({ id: r.id, root: r.mesh, own: false, ghost: () => r.ghost })),
+    ...rivalCars.map(r => ({ id: r.id, root: r.mesh, own: false, ghost: () => r.ghost, ...(rivals.skinned === r.id ? { skin: true } : {}) })),
   ] : null;
   const experimentCars = artPack?.vehicles({
     renderer, scene, mirrorLayer: MIRROR_LAYER, materials: experimentLandscape?.materials,
@@ -272,6 +272,28 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     try {
       ({helmet:driverHelmet,mount:driverMount}=artPack.mountDriverHelmet(ownCar.mesh,playerHelmet));
     }catch(error){console.warn('AG07 optional driver helmet unavailable.',error);}
+  }
+  // 온라인 상대 한 명의 스킨·헬멧 (rivals.skinned = 차량 ID). 싱글플레이는 넘기지 않는다.
+  let rivalLook = null, rivalHead = null;
+  function setRivalLook({ livery, helmet }) {
+    const r = rivalCars.find(c => c.id === rivals?.skinned);
+    if (!r) return null;
+    try { livery = experimentCars?.setRivalLivery?.(r.id, livery) ?? null; }
+    catch (error) { console.warn('상대 스킨을 입히지 못했습니다.', error); livery = null; }
+    if (artPack?.mountDriverHelmet && rivalHead?.id !== helmet) {
+      rivalHead?.mount.dispose(); rivalHead?.helmet.dispose(); rivalHead = null;
+      try {
+        rivalHead = { id: helmet, ...artPack.mountDriverHelmet(r.mesh, helmet) };
+        rivalHead.mount.object.traverse(o => { if (o.isMesh) o.layers.enable(MIRROR_LAYER); });
+      } catch (error) { console.warn('상대 헬멧을 올리지 못했습니다.', error); }
+    }
+    return rivalLook = { livery, helmet: rivalHead ? helmet : null };
+  }
+  const HELMET_REACH = 90; // 이보다 먼 상대의 헬멧은 그리지 않는다 (m, 제안)
+  function placeRivalHead() {
+    if (!rivalHead) return;
+    const r = rivalCars.find(c => c.id === rivals.skinned);
+    rivalHead.mount.object.visible = !r.ghost && r.mesh.position.distanceTo(camera.position) < HELMET_REACH;
   }
   const experimentCockpit = artPack?.cockpit({ renderer, root: ownCar.mesh, materials: experimentLandscape?.materials });
   const experimentAtmosphere = artPack?.atmosphere?.({
@@ -463,6 +485,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     placeWheels(spin);
     if (experimentCars || experimentCockpit) {
       const cockpitOwn = current === 'cockpit' && followId === ownCar.id;
+      placeRivalHead();
       experimentCars?.update({ wheelOwners, cockpitOwn, pillarOpacity, camera });
       experimentCockpit?.update({ visible: wheel.tilt.visible, steerAngle: wheel.mesh.rotation.x, speed: player.speed() });
     }
@@ -520,7 +543,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       place();
     },
     disposeCourseArt(){experimentLandscape?.disposeCourseArt?.();},
-    disposeDriverAppearance(){driverMount?.dispose();driverHelmet?.dispose();driverMount=null;driverHelmet=null;},
+    disposeDriverAppearance(){driverMount?.dispose();driverHelmet?.dispose();driverMount=null;driverHelmet=null;rivalHead?.mount.dispose();rivalHead?.helmet.dispose();rivalHead=null;},
+    setRivalLook,
     resetRearMirror() { rearMirror?.reset(); experimentCars?.setMirrorTexture?.(null); },
     rearMirrorFailed() { return rearMirror?.failed() ?? false; },
     frame(dt, rear = null) {
@@ -634,7 +658,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         track: { name: track.name, length: track.length, count: track.count },
         boards: bgeo ? { count: bgeo.boards.length, labels: bgeo.labels, list: bgeo.boards, faceTriangles: bgeo.face.triangleCount, bodyTriangles: bgeo.body.triangleCount, vertices: bgeo.face.vertexCount + bgeo.body.vertexCount } : null,
         curbs: plan.runs.map((r) => ({ side: r.side, s: r.s, length: r.length, minRadius: r.minRadius })),
-        car: { id: followId, driver: carById(followId).driver, playerLivery:followId===ownCar.id?equippedPaint:null, requestedLivery:followId===ownCar.id?playerLivery:null, playerHelmet:followId===ownCar.id&&driverHelmet?(driverHelmet.id??playerHelmet):null, helmetVisible:!!driverMount?.object.visible, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
+        car: { id: followId, driver: carById(followId).driver, playerLivery:followId===ownCar.id?equippedPaint:null, requestedLivery:followId===ownCar.id?playerLivery:null, rivalLook, playerHelmet:followId===ownCar.id&&driverHelmet?(driverHelmet.id??playerHelmet):null, helmetVisible:!!driverMount?.object.visible, livery: carById(followId).livery, visible: carById(followId).mesh.visible, vertices: carModel.vertexCount, triangles: carModel.triangleCount,
           length: carModel.bounds.length, width: carModel.bounds.width, fov: camera.fov, near: camera.near, pose: poseOf(carById(followId)),
           wheel: { visible: wheel.tilt.visible, steer: wheel.steer, angle: wheel.mesh.rotation.x, triangles: wheelModel.triangleCount, testSteer: wheel.testSteer },
           pillar: { opacity: pillarOpacity, seeThrough: cars[0].pillar.visible, opaqueTriangles: seeThrough.opaqueTriangles, seeThroughTriangles: seeThrough.seeThroughTriangles, drawCount: cars[0].mesh.geometry.drawRange.count } },

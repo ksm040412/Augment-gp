@@ -20,13 +20,13 @@ try{
   let relay,host,guest;
   try{
    relay=await startO1OrderRelay(s.url,condition);
-   const url=relay.url+'/online-o1.html?check=1';
+   const url=relay.url+'/online-o1.html?lab=1&check=1';
    host=await browsers[0].newPage({viewport:{width:900,height:520}});
    guest=await browsers[1].newPage({viewport:{width:900,height:520}});
    const errors=[];for(const p of [host,guest]){p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)});}
    await Promise.all([host.goto(url),guest.goto(url)]);
    await host.locator('#o1-create').click();
-   const codeHandle=await keyWait(host,()=>/\b[0-9A-F]{8}\b/.exec(document.querySelector('#o1-room-code')?.textContent??'')?.[0]);
+   const codeHandle=await keyWait(host,()=>/[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}/.exec(document.querySelector('#o1-room-code')?.textContent??'')?.[0].replace('-',''));
    await guest.locator('#o1-code').fill(await codeHandle.jsonValue());await codeHandle.dispose();
    await guest.locator('#o1-join').click();
    await Promise.all([host.locator('#o1-ready').click(),guest.locator('#o1-ready').click()]);

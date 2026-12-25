@@ -99,9 +99,9 @@ try{
   devices.push({page,ctx,cdp,wire,proxy:i===0?proxy:guestProxy,record:record?await recordFrames(cdp,join(capture,'device'+i)):null});
  }
  const [host,guest]=devices,[a,b]=devices.map(d=>d.page);
- await Promise.all([a.goto(proxy.url+'/online-o1.html?check=1'),b.goto(guestProxy.url+'/online-o1.html?check=1')]);
+ await Promise.all([a.goto(proxy.url+'/online-o1.html?lab=1&check=1'),b.goto(guestProxy.url+'/online-o1.html?lab=1&check=1')]);
  await a.locator('#o1-create').click();
- const code=await until(async()=>{const t=await a.locator('#o1-room-code').innerText();return /\b[0-9A-F]{8}\b/.exec(t)?.[0]},'create room');
+ const code=await until(async()=>{const t=await a.locator('#o1-room-code').innerText();return /[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}/.exec(t)?.[0].replace('-','')},'create room');
  await b.locator('#o1-code').fill(code);await b.locator('#o1-join').tap();
  await until(()=>guest.wire.welcomes.length,'guest admitted');
  const wa=host.wire.welcomes[0],wb=guest.wire.welcomes[0];assert.equal(wa.runId,wb.runId);assert.notEqual(wa.carId,wb.carId);assert.notEqual(wa.participantId,wb.participantId);

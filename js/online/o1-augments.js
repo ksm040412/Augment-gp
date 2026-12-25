@@ -99,8 +99,6 @@ export async function createO1Selection({root,track,first,send,leave}){
   };
 }
 
-// 결과 화면의 8대 증강 조합. 끝난 경기의 기록만 쓴다.
-export function resultAugments(result,me,nameOf,laps){
-  const rows=raceResultAugmentRows(result,me,false,true,id=>result.builds?.[id],MODE,INTEGRATED_FACTORS,laps);
-  return makeRaceResultAugmentList(document,rows.map(r=>({...r,name:nameOf(r.carId)})));
-}
+// 결과 화면의 8대 증강 조합. 끝난 경기의 기록만 쓴다. 싱글 결과 화면이 쓰는 것과 같은 줄이다.
+export const resultAugmentRows=(result,me,nameOf,laps)=>raceResultAugmentRows(result,me,false,true,id=>result.builds?.[id],MODE,INTEGRATED_FACTORS,laps,{includePlayerOnly:true})
+  .map(r=>({...r,name:nameOf(r.carId)}));

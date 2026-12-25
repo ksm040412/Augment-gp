@@ -20,9 +20,9 @@ function round(s) {
     finishTime:405+k,augments:['C01','L04','R05','C03']}));
   return recordChampionshipResult(s,{round,trackId,result:{entries,pointsTotal:39}});
 }
-test('AG08 fresh player: five destinations and header settings, no fictional placing or earned goals',()=>{
+test('AG08 fresh player: six destinations and header settings, no fictional placing or earned goals',()=>{
   const v = buildHomeView(opts);
-  assert.deepEqual(Object.keys(v.cards).sort(),['academy','career','garage','quick','season']); assert.equal(v.career.nickname,'루키 드라이버');
+  assert.deepEqual(Object.keys(v.cards).sort(),['academy','career','garage','multi','quick','season']); assert.equal(v.career.nickname,'루키 드라이버');
   assert.equal(v.career.progress.totalXp,0); assert.equal(v.career.progress.toNext,100);
   assert.equal(v.career.earned,0); assert.equal(v.career.paints,5); assert.equal(v.career.helmets,5);
   assert.equal(v.cards.season.title,'1전 · 하버 링'); assert.doesNotMatch(v.cards.season.text,/P[1-8]/);

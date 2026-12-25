@@ -22,7 +22,12 @@
     <button type="button" id="test-copy">결과 복사</button> <span id="test-copied" role="status"></span>
     <textarea id="test-text" readonly rows="8" aria-label="복사할 결과" hidden></textarea>
   </section>
-  <p class="go"><a href="./online-o1.html">온라인 주행 시험 열기</a></p>
+  <p class="go"><a href="./online-o1.html">멀티플레이 열기</a></p>
+  <details id="door"><summary>새 방 막기 (비상 스위치)</summary>
+    <p>접속 키를 넣고 누르세요. 막아도 이미 열린 방의 경기는 끝까지 이어져요.</p>
+    <p id="door-state" role="status">상태를 아직 확인하지 않았어요.</p>
+    <button type="button" id="door-check">상태 확인</button> <button type="button" id="door-close">새 방 막기</button> <button type="button" id="door-open">다시 열기</button>
+  </details>
   <p class="note">시험 중에는 이 화면을 켜 두세요. 접속 키는 결과·주소·기록에 남기지 않아요.</p>
 </main>
 <noscript>연결 시험에는 JavaScript가 필요해요.</noscript>

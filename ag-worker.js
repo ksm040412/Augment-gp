@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "97fc48c5c0a4d040";
-const BYTES = 58867048;
+const REVISION = "18f4370deeb11d74";
+const BYTES = 58872430;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -8,7 +8,7 @@ const FILES = [
 ["ag-512.png","sha256-QXP60k6/YlrtrBZ72Hmqhm6KMfULP0MvRozEedvYkmg="],
 ["ag-safe.png","sha256-JnWAw5kQCDYDXHO/y55wQK9HDEBLHnf/tHiO2pmFn+s="],
 ["ag07.html","sha256-wkqNqV29XR2Pqy87T3V0yRDiuG0qwinNvVguQ9AOaTs="],
-["app.html","sha256-Ttqs8ktHtwLqJ0b5et2BFZDMqGl8yddfwF52Ud/dLw4="],
+["app.html","sha256-mc+Rmb+obYByPUzm/+HRqL1Fs1SlPzFgfGpVoMypor4="],
 ["app.webmanifest","sha256-HyzR5mvM3dGmzD0Z9hmLszce3miViOXGnsWcFLoU4Dw="],
 ["art/ag03/car-colors.json","sha256-y+bXEyuzssVwQcQqxGq0IeSvLSiWKJrFuMtOL6kqFJM="],
 ["art/ag03/car-positions.bin","sha256-qJC6UWaILtGOMahOGU9v3wgvNqU3/RTVwDoZTfmDTGQ="],
@@ -187,13 +187,13 @@ const FILES = [
 ["css/ag07-race.css","sha256-RdJevM1/3NAXyH86bPOWrdbFvl2dJW+G/ry/aGG9AnM="],
 ["css/ag07-selector.css","sha256-VCOBOrmTofLDM7wDxz7Eh7nr+s1d7luTf9u0xAkiEkk="],
 ["css/ag08.css","sha256-87lnpOu8EYwUL1vdmLal5MRAhM3UBn+HLh4gyk96BXc="],
-["css/app-home.css","sha256-zJUyJZe86+K34xy3BDgjWNSBslIZZfB6iCyfzuOXVd4="],
+["css/app-home.css","sha256-Ix33UCJNcYd/PsRWp6v7ugrBqUXEk5r3hAE1XAT9jjc="],
 ["css/championship.css","sha256-IHZwgr9l8z3b1jTc5SJy6faeVKdXVgtwI/tHLieNy68="],
 ["css/main.css","sha256-Q7WrgvpZV8MNUCqEttVwW0PCsm3/udlNZT4rFXB2/RQ="],
 ["css/patch-notes.css","sha256-k3plyWFz3rvA72oslj5Eh8pmKpnrD5hVVQPTwD22IwI="],
 ["css/race-loading.css","sha256-o/sKFCQ2lcsz7dReqv7GY2sEZwz2ugSNzBornJEo6ao="],
 ["data/ag07-courses.json","sha256-VdVTUP9Fxu9e9ff/tTTZKQqdmZaooz0zGC5ZMfrE37I="],
-["data/patch-notes.json","sha256-mxqdYRuKP6MUAuZZnmZRBA5B+4udemnA0/1EZg4dmQU="],
+["data/patch-notes.json","sha256-nj3GQ1GUuOdXsnO5szFe4dHoO7Lv4pNmtarCuBHfN48="],
 ["data/tracks.json","sha256-KsrrdBVoP6JGCYEBEDXdATczL/Rjb9aDJGUgmoxy6Ck="],
 ["garage.html","sha256-nHy8G+9IUejjWcAq8UxCu3MyMIRvPjmM7EUdtdXjH7E="],
 ["index.html","sha256-88NTzzaTg14O1/31fAiw8PIzzIvMg2pIlZMFIUquwPI="],
@@ -218,8 +218,8 @@ const FILES = [
 ["js/render/3d/ag04-landscape.js","sha256-3+v33gEtxndaZ59yBcfxVBFFXpKKhlvfpONXTPsogUc="],
 ["js/render/3d/ag04-lighting.js","sha256-68rRAOWBoeM1X6g1U7VmZla/u3ndZC3rRb8y5n4KnOM="],
 ["js/render/3d/ag04-pack.js","sha256-dXAUGdVxqjyGEiSjcbQ0B2F1DPetB35fifBwGLmOk4s="],
-["js/render/3d/ag04-vehicles.js","sha256-8VXx7xiNMf1RJZb01Y2lLTWxmBZ8oibwoV3YxzhqI10="],
-["js/render/3d/ag05-atmosphere.js","sha256-vDL3wc4IGMB74IrYsHnO0XiNbUP4YrgAsZghVJ7X9tE="],
+["js/render/3d/ag04-vehicles.js","sha256-kJf1/RX9csSR87uvz5dZJQxQKVAmyeaITVun+jszEF4="],
+["js/render/3d/ag05-atmosphere.js","sha256-zju/7d1yH93CcOXNAyLH3laTiuDUAfwgdXgp12IKnUk="],
 ["js/render/3d/ag05-cockpit.js","sha256-M23auqGKrp/81x0taPvqYfq3T3nzppBrR9USJH/CGPQ="],
 ["js/render/3d/ag05-district-models.js","sha256-iaJwhGt2WDmJw3MUU9w3uj4wRjYo36/A1k7wYMtfdQE="],
 ["js/render/3d/ag05-districts.js","sha256-2fNxe3myHAaA+gCARm/57y2PfaQ9/Don4HBx5gky1I0="],
@@ -296,7 +296,7 @@ const FILES = [
 ["js/render/3d/cockpit-wheel.js","sha256-mLMV6351FcrvPRBt94zB5d5AYpftunOdVpI2LbG+lAk="],
 ["js/render/3d/cockpit.js","sha256-CX8TZEwz1MKnMk4rgxPvNFPDh4V7Q3UlYiOYljxnbag="],
 ["js/render/3d/harbor-palette.js","sha256-HNnB649czx1bJeTfPxiPOH6iawTB5uhMZo6Atr4f/AU="],
-["js/render/3d/harbor-scene.js","sha256-Ar6+T3f9kP6M3GhF+c7FygYbISVFD3mCmIVLONUurIY="],
+["js/render/3d/harbor-scene.js","sha256-Bm2ov6KLNz2AVIdakNvAZpSwU7x407cF/Noyo+syp8o="],
 ["js/render/3d/rear-mirror.js","sha256-qE/B9uYx9rLb2YONLkMro4II0C+V2F34VsXIJy6EBBQ="],
 ["js/render/3d/tcam.js","sha256-Tn9+t2BD3S28UeKXYxPXkQiE5jUxH7T7c1JkmoFCHlc="],
 ["js/render/3d/test-scene.js","sha256-HOW8NlCdqmZgjXOkUpp/e7+BNz0cP7ae/OOMh0sSD3Q="],
@@ -404,7 +404,7 @@ const FILES = [
 ["js/ui/ag07-selector.js","sha256-JRRWD5nPqwSDApoCH4hJzIKOeI3jiuIBnmlzGBXAnPc="],
 ["js/ui/ag07-synergy-icons.js","sha256-VLw0yZ2uRVQBdx8jB5LUZVldTd6UCXUSY/1bMTxzxUE="],
 ["js/ui/ag07-synergy-view.js","sha256-N+2ONfx/w5LXEjGUCtKkzltbQuSnp+e1RMEhHektbOw="],
-["js/ui/ag08-home.js","sha256-ODva/qs7pPwMgagPZcmDfTnxIG5yGT6EIz0IqZ1Iiw0="],
+["js/ui/ag08-home.js","sha256-hlL9JV9PT55DrwGIu8lGscVceOWOWQDkSjcgTt1wBgY="],
 ["js/ui/app-home.js","sha256-hRbuSlZhV+4aCDW6w+o0HJyqdoNKwfuAn4uRuw6vZRU="],
 ["js/ui/app-return.js","sha256-LSt2GhfQxpfC0tVMkZkUiR26PcxdwTx3q0lvkF+xZaY="],
 ["js/ui/career-awards-panel.js","sha256-6+MWJV1MKzGdzvi4Iof6w9eFGdAN72nvelHTu8e26CE="],
@@ -435,7 +435,7 @@ const FILES = [
 ["js/ui/race-setup.js","sha256-Qn59SZtz3kLdnxjl4F+OL3HhiIINw5j1DKSeb1ZMgc8="],
 ["js/ui/touch-test.js","sha256-QGlJDcCFO8KO4Um9Y6bhgNSCLIpnHjAoIsfs/GdiSns="],
 ["js/ui/view3d.js","sha256-0rM6Po4LDJCVUQ7NpqXa06zlaIf6qwDnNKiWsGtzO8A="],
-["js/version.js","sha256-dhUrKxTrXIX5Z9TOM4zWD2+Njb7be26Y7NEJbiPT+bA="],
+["js/version.js","sha256-BQBtcuj3jhWUGbW5DS8B+MIQaPobivkj+TWyu/Syp3k="],
 ["season.html","sha256-WsF8F1hDXfUT+/qRMDd/32RaTelLG55FEyqvJvsGVoU="],
 ["trial-ui/art.js","sha256-7oZa3TZgkvdPDt53y65c3VStOArFM7HjMH0/35pbv2s="],
 ["trial-ui/assets/barlow-subset.ttf","sha256-Mhm2ki/G0/9j9VNFC4wGkCr7/+UBdLUcvajNl5CrlKI="],
@@ -661,11 +661,18 @@ const blocked = () => new Response('<!doctype html><html lang="ko"><meta charset
   '<p>시즌·차고·커리어 기록은 그대로입니다. 앱 홈에서 오프라인 저장을 다시 눌러 주세요.</p><p><a style="color:#5ef5ec" href="' + HOME + '">앱 홈으로</a></p></body></html>',
   { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 
+// 멀티플레이는 저장하지 않는다. 인터넷이 없을 때 열면 브라우저 오류 대신 이유와 돌아갈 길을 보여 준다.
+const needsNet = () => new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Augment GP</title>' +
+  '<body style="font:16px system-ui;background:#0c131a;color:#f5fafc;padding:12vh 8vw;line-height:1.7"><h1 style="font-size:22px">멀티플레이는 인터넷이 필요해요</h1>' +
+  '<p>연결한 뒤 다시 열어 주세요. 오프라인 저장을 해 두었다면 싱글플레이는 그대로 할 수 있어요.</p><p><a style="color:#5ef5ec;display:inline-block;padding:10px 0" href="' + HOME + '">메인 메뉴로</a></p></body></html>',
+  { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+const direct = (request, url) => request.mode === 'navigate' && url.startsWith(ROOT + 'online') ? fetch(request).catch(needsNet) : fetch(request);
+
 async function serve(e, url) {
   const request = e.request;
   let version = await current().catch(() => null);
   if (version && !await caches.has(version.name)) { serving = null; version = await current().catch(() => null); }
-  if (!version || !version.hash.has(url)) return fetch(request); // 저장본을 지운 뒤이거나 제공 중인 버전에 없는 파일
+  if (!version || !version.hash.has(url)) return direct(request, url); // 저장본을 지운 뒤이거나 제공 중인 버전에 없는 파일
   if (request.mode !== 'navigate' && e.clientId) {
     // 저장 목록에 없는 화면(온라인 대전 등)은 화면과 부품 모두 서버의 같은 버전을 쓴다
     const page = await self.clients.get(e.clientId);

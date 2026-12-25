@@ -86,7 +86,7 @@ test('남은 방 시간 안에 못 끝낼 경기는 고르거나 출발할 수 �
   assert.equal(change(g,a,'glass-gate',10),'time-short');assert.deepEqual(g.room.settings,{trackId:'harbor-ring',laps:7});assert.equal(change(g,a,'glass-gate',4),undefined);
   g.pass(ttlMs-neededMs({trackId:'glass-gate',laps:4})+1);for(const p of g.players)g.room.handle(p.seat,{type:'loaded',rev:g.room.rev});
   assert.equal(g.room.handle(a.seat,{type:'ready',rev:g.room.rev}),'time-short');assert.equal(g.room.phase,'LOBBY');
-  for(const c of ONLINE_COURSES)for(const laps of [10,7,4])assert.ok(neededMs({trackId:c.id,laps})<25*60_000,'대기실 5분을 다 써도 첫 경기는 시작할 수 있다 '+c.id);
+  for(const c of ONLINE_COURSES)for(const laps of [10,7,4])assert.ok(neededMs({trackId:c.id,laps})<20*60_000,'친구를 10분 기다려도 첫 경기는 시작할 수 있다 '+c.id);
 });
 test('실제 메시지 경로: 이전 버전 화면은 거절하고, 다시 경기의 대기실도 5분을 새로 센다',()=>{
   let now=0;const host=createRoomHost({seed:73,now:()=>now,wireOnly:true,lobbyMs:5*60_000}),open=()=>{const got=[];let up=true;const c=host.connect({isOpen:()=>up,buffered:()=>0,send:v=>typeof v==='string'&&got.push(JSON.parse(v)),close(){if(up){up=false;c.closed(1000);}},terminate(){this.close();}});

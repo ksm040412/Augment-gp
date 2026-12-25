@@ -16,11 +16,11 @@ try{
   const page=await browser.newPage({viewport:{width:667,height:320}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/js/online/o1-view.js',r=>r.fulfill({contentType:'application/javascript',body:
-    'export async function createO1View({trackId,onRenderSubmitted}){setTimeout(()=>onRenderSubmitted(performance.now()));return {trackId,setPhase(){},setSignal(){},setIdle(){},clearInput(){},dispose(){},stats(){return {}}}}'}));
-  await page.goto(server.url.replace('ws:','http:')+'/online-o1.html?check=1');
+    'export async function createO1View({trackId,onRenderSubmitted}){setTimeout(()=>onRenderSubmitted(performance.now()));return {trackId,setPhase(){},setRival(){},setSignal(){},setIdle(){},clearInput(){},dispose(){},stats(){return {}}}}'}));
+  await page.goto(server.url.replace('ws:','http:')+'/online-o1.html?lab=1&check=1');
   await page.locator('#o1-create').click();
   const code=page.locator('#o1-room-code');await code.waitFor({state:'visible'});
-  const room=server.rooms.get(await code.textContent()),seat=room.seats[0],peer=room.add(()=>{});
+  const room=server.rooms.get((await code.textContent()).replace('-','')),seat=room.seats[0],peer=room.add(()=>{});
   assert.ok(peer);room.handle(peer,{type:'ready'});
   await page.locator('#o1-ready').click();
   await page.locator('#o1-select [data-slot="0"]').click();

@@ -127,7 +127,7 @@ try{
       },null,{timeout:120000});
       const r=await p.evaluate(measure);rows.push(r);console.log(JSON.stringify(r));
       if(out){await p.screenshot({path:join(out,`home-${w}x${h}.jpg`),type:'jpeg',quality:86});await writeFile(join(out,'layout.json'),JSON.stringify(rows,null,2));}
-      assert.deepEqual(r.keys,['season','quick','academy','garage','career']);
+      assert.deepEqual(r.keys,['season','quick','multi','academy','garage','career']);
       assert.equal(r.gearCount,1);assert.equal(r.spill,0);assert.deepEqual(r.badTargets,[]);assert.deepEqual(r.targetOverlaps,[]);
       assert.deepEqual(r.small,[]);assert.deepEqual(r.clippedText,[]);assert.equal(r.trackCopies,1);
       for(const k of r.korean){assert.ok(k.shown&&k.first&&k.px>=(r.phone?15:18)&&(!k.enPx||k.px>k.enPx),JSON.stringify(k));}

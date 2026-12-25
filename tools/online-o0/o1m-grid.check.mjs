@@ -29,18 +29,18 @@ try{
     .filter(([,r])=>r.width&&(r.left<-1||r.right>innerWidth+1)).map(([n,r])=>n+' '+r.left+'~'+r.right),sel),[],d.name+' 가로로 넘침');
   // 1. 방 만들기, 코드 복사, 대기실에서 15초 넘게 다른 앱에 다녀오기
   await pad.press('#o1-create-grid');
-  const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
+  const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)?.[0].replace('-',''),'방 코드'),room=server.rooms.get(code);
   assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대 · 하버 링 · 7랩 · 증강 3장/);
   await pad.press('#o1-laps [data-laps="10"]');await until(async()=>/10랩 · 증강 4장/.test(await pad.p.locator('#o1-mode').innerText()),'10랩으로 바꿈');
   await pad.press('#o1-copy');await until(async()=>/복사했어요|직접 복사/.test(await pad.p.locator('#o1-copy').innerText()),'복사 안내');
   await until(async()=>!await pad.p.locator('#o1-ready').isDisabled(),'차량 준비');await photo(pad,'lobby');
   await hide(pad,true);await until(()=>!room.seats[0].send,'서버가 떠남을 안다');await sleep(17000);
-  assert.equal(room.phase,'LOBBY');assert.match(await pad.p.locator('#o1-grace').innerText(),/10\d초/);
+  assert.equal(room.phase,'LOBBY');assert.match(await pad.p.locator('#o1-grace').innerText(),/^돌아올 수 있는 시간 9분 4\d초$/);
   await hide(pad,false);await until(()=>room.seats[0].send,'대기실로 돌아옴');
   step('대기실에서 17초 다른 앱에 있다가 같은 방으로 돌아왔다');
   await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
   assert.match(await pc.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대/);
-  await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code);
+  await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code.slice(0,4)+'-'+code.slice(4));
   await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'준비 버튼'));await all(d=>d.press('#o1-ready'));
   // 선택 창에서 첫 카드를 골라 확정한다. 카드 자체의 확인은 o1m2-augment.check.mjs 가 한다.
   const picks=()=>all(async d=>{await until(()=>d.p.locator('#race-augment-overlay').isVisible(),'선택 창');await d.press('#race-augment-overlay [data-pick="0"]');await d.press('#race-augment-overlay #confirm');});
@@ -56,7 +56,7 @@ try{
     const s=await d.shot();assert.equal(s.view.others.length,7);assert.equal(new Set(s.view.others.map(o=>o.id)).size,7);assert.equal(s.authority.cars.length,8);
     const hud=await d.p.locator('#view3d').innerText();assert.match(hud,/ONLINE · 2명 \+ AI 6대/);assert.doesNotMatch(hud,/증강 없는/);assert.match(hud,/8/);
     assert.equal(await d.p.locator('#o1-map .race-minimap__rival').count(),7);assert.equal(await d.p.locator('#o1-map .race-minimap__player').count(),1);
-    assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^상대/);await inside(d,'#view3d div, #view3d button, #view3d span');
+    assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^루키 드라이버 · /);await inside(d,'#view3d div, #view3d button, #view3d span');
   });
   await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
   // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
@@ -70,14 +70,14 @@ try{
     auto();if(realtime){await until(()=>run.phase==='FINISHED','실제 시간 완주',12*60_000);return;}
     for(;!['FINISHED','ABANDONED'].includes(run.phase);await sleep(5)){hurry(run);if(run.phase==='RACING')auto();for(let i=0;i<240&&run.phase==='RACING';i++)run.step(performance.now());}
   }
-  const table=d=>d.p.locator('#o1-result-rows tr').evaluateAll(rows=>rows.map(r=>({car:r.dataset.car,cells:[...r.cells].map(c=>c.textContent)})));
+  const table=d=>d.p.locator('#race-results tbody tr').evaluateAll(rows=>rows.map(r=>({car:r.dataset.car,cells:[...r.cells].map(c=>c.textContent)})));
   async function results(run){
-    await all(d=>until(async()=>await d.p.locator('#o1-last').isVisible(),'결과 화면'));const [a,b]=[await table(pc),await table(pad)],truth=run.result;
-    assert.deepEqual(a.map(r=>[r.car,r.cells[0],...r.cells.slice(2)]),b.map(r=>[r.car,r.cells[0],...r.cells.slice(2)]),'두 화면이 같은 결과');
-    assert.deepEqual(a.map(r=>r.car),truth.entries.map(e=>e.carId));assert.deepEqual(a.map(r=>Number(r.cells[4])),truth.entries.map(e=>e.points));
-    assert.equal(a.reduce((n,r)=>n+Number(r.cells[4]),0),39);assert.ok(a.every(r=>/^\d+:\d\d\.\d{3}$/.test(r.cells[2])&&/^\d+:\d\d\.\d{3}$/.test(r.cells[3])));
-    await all(d=>inside(d,'#o1-last td, #o1-last button, #o1-actions button'));
-    await all(async d=>{for(const id of ['#o1-again','#o1-leave']){const r=await d.p.locator(id).boundingBox();assert.ok(r.y>=0&&r.y+r.height<=d.p.viewportSize().height,d.name+' '+id+' 밀지 않아도 보인다 '+JSON.stringify(r));}});return a;
+    await all(d=>until(async()=>await d.p.locator('#race-results').isVisible(),'결과 화면'));const [a,b]=[await table(pc),await table(pad)],truth=run.result;
+    assert.deepEqual(a.map(r=>[r.car,parseInt(r.cells[0]),...r.cells.slice(2)]),b.map(r=>[r.car,parseInt(r.cells[0]),...r.cells.slice(2)]),'두 화면이 같은 결과');
+    assert.deepEqual(a.map(r=>r.car),truth.entries.map(e=>e.carId));assert.deepEqual(a.map(r=>Number(r.cells[5])),truth.entries.map(e=>e.points));
+    assert.equal(a.reduce((n,r)=>n+Number(r.cells[5]),0),39);assert.ok(a.every(r=>/^\d+:\d\d\.\d{3}$/.test(r.cells[2])&&/^\d+:\d\d\.\d{3}$/.test(r.cells[4])));
+    await all(d=>inside(d,'#race-results td, #race-results button'));
+    await all(async d=>{for(const id of ['#race-results-retry','#o1-result-leave']){const r=await d.p.locator(id).boundingBox();assert.ok(r.y>=0&&r.y+r.height<=d.p.viewportSize().height,d.name+' '+id+' 밀지 않아도 보인다 '+JSON.stringify(r));}});return a;
   }
   // 조작이 없는 사람(PC): 10초 전 안내 → AI가 대신 운전 → 누르면 바로 돌려받음. 태블릿 차는 기본 AI에 맡긴다.
   const [padSeat,pcSeat]=['car-0','car-1'].map(id=>room.seats.find(s=>s.carId===id)),padCar=room.race.byId['car-0'],pcCar=room.race.byId['car-1'];
@@ -89,15 +89,15 @@ try{
   await pc.p.keyboard.up('ArrowUp');step('조작이 없으면 10초 전에 안내하고 AI가 몰다가, 누르면 바로 돌려준다');
   // 완주한 사람(태블릿)이 다른 앱에 17초 다녀온다. PC는 다시 손을 떼서 한참 뒤에 있다.
   await forward(room,()=>padCar.finished,'태블릿 완주');await said(pad,/완주! 다른 차를 기다리는 중/,'완주 안내');await hide(pad,true);await until(()=>!padSeat.send,'완주 뒤 떠남');
-  await label(pc,/^상대 · 완주$/,'상대 완주 표시');await sleep(17000);assert.equal(room.phase,'RACING');assert.equal(padSeat.out,false);
+  await label(pc,/· 완주$/,'상대 완주 표시');await sleep(17000);assert.equal(room.phase,'RACING');assert.equal(padSeat.out,false);
   assert.match(await pad.status(),/완주 기록은 그대로/);await hide(pad,false);await until(()=>padSeat.send,'15초가 지나도 돌아옴');await said(pad,/완주! 다른 차를 기다리는 중/,'돌아온 뒤 완주 안내');
   step('완주한 뒤 17초 떠났다가 자동으로 돌아왔다. 기권이 아니다');
   await finish(room);assert.deepEqual(room.result.forfeits,[]);assert.equal(room.counters.results,1);const first=await results(room);
-  await all(async d=>assert.doesNotMatch(await d.p.locator('#o1-last').innerText(),/기권/));assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
+  await all(async d=>assert.doesNotMatch(await d.p.locator('#race-results').innerText(),/기권/));assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
   step('10랩 완주'+(realtime?' (실제 시간)':' (서버 계산 빨리 감기)')+', 두 화면 결과 일치, 점수 합 39');
   // 3. 다시 경기
-  const old=room.runId;await pc.press('#o1-again');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');
-  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='LOBBY','대기실로 돌아옴');
+  const old=room.runId;await pc.press('#race-results-retry');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');
+  assert.equal(room.runId,old);await pad.press('#race-results-retry');await until(()=>room.runId!==old&&room.phase==='LOBBY','대기실로 돌아옴');
   await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'다시 준비'));await all(d=>d.press('#o1-ready'));await until(()=>room.phase==='PICK','새 경기');await picks();await until(()=>room.phase==='RACING','새 경기 출발');
   await all(d=>until(async()=>{const s=await d.shot();return s.phase==='RACING'&&s.authority?.go&&s.runId===room.runId&&s.view.rendered;},'두 번째 출발'));
   await all(async d=>assert.equal(await d.p.locator('#o1-lobby').isVisible(),false));
@@ -114,9 +114,9 @@ try{
   await hide(pad,true);await until(()=>seat.out,'기권',25000);assert.equal(room.phase,'RACING');
   await until(async()=>/기권 \(AI 운전\)/.test(await pc.p.locator('#o1-rival-input').innerText()),'상대 기권 표시');await photo(pc,'forfeit');
   await hide(pad,false);await sleep(1000);assert.match(await pad.status(),/15초|기권/);await pad.press('#o1-reconnect').catch(()=>{});await until(async()=>/기권으로 처리/.test(await pad.status()),'기권 안내');
-  await finish(room);await until(async()=>await pc.p.locator('#o1-last').isVisible(),'기권 경기 결과');
-  assert.ok((await table(pc)).some(r=>r.car==='car-0'&&/상대 \(기권\)/.test(r.cells[1])));assert.match(await pc.p.locator('#o1-again-state').innerText(),/나갔어요/);assert.equal(await pc.p.locator('#o1-again').isDisabled(),true);
-  await pc.press('#o1-leave');await pc.p.getByText('방에서 나왔습니다').waitFor();assert.ok(await pc.p.locator('#o1-create-grid').isVisible());
+  await finish(room);await until(async()=>await pc.p.locator('#race-results').isVisible(),'기권 경기 결과');
+  assert.ok((await table(pc)).some(r=>r.car==='car-0'&&/\(기권\)/.test(r.cells[1])));assert.match(await pc.p.locator('#o1-again-state').innerText(),/나갔어요/);assert.equal(await pc.p.locator('#race-results-retry').isDisabled(),true);
+  await pc.press('#o1-result-leave');await pc.p.getByText('방에서 나왔습니다').waitFor();assert.ok(await pc.p.locator('#o1-create-grid').isVisible());
   step('15초 초과는 기권, AI가 완주, 남은 사람은 결과를 보고 나왔다');
   assert.deepEqual(errors,[]);console.log('PASS o1m-grid 1366×768 키보드 · 844×390 터치');
 }catch(e){console.error(e.stack,errors);process.exitCode=1;}

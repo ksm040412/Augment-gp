@@ -19,29 +19,13 @@ test('상태 주소와 첫 주소. 다른 경로는 없다',async()=>{
   for(const p of ['/tools/online-o0/config.mjs','/.git/config','/docs/PRD.md','/online/room/','/online/room/xx'])assert.equal((await mf.dispatchFetch(ORIGIN+p)).status,404,p);
   assert.equal((await mf.dispatchFetch('http://online.test/healthz')).status,403,'암호화 안 된 접속');
 });
-test('접속 키: 없거나 틀리면 방이 생기지 않고 응답에 키가 없다',async()=>{
-  for(const access of [undefined,'',KEY+'x','x'.repeat(KEY.length)]){
-    const r=await enter(mf,{action:'create',access});assert.equal(r.status,403);assert.deepEqual(await r.json(),{reason:'invalid-access'});
-  }
-  const ok=await enter(mf,{action:'create',access:KEY}),text=await ok.text();assert.equal(ok.status,200);assert.equal(text.includes(KEY),false);
-  const {path}=JSON.parse(text);
-  const bad=await dial(mf,path,{key:'wrong-key-wrong-key-wrong-key'});assert.equal((await bad.ended()).code,1008);assert.equal(bad.messages[0].reason,'invalid-access');
-  const none=await dial(mf,path,{key:null});none.send({type:'create',mode:'o1'});assert.equal((await none.ended()).code,1008);
-});
-test('키가 저장되지 않은 서버는 닫혀 있다',async t=>{
-  for(const bindings of [{},{ONLINE_ACCESS_KEY:'short'}]){
-    const m=await startOnline({entry:{script},bindings});t.after(()=>m.dispose());
-    const r=await enter(m,{action:'create',access:'short'});assert.equal(r.status,503);assert.deepEqual(await r.json(),{reason:'not-configured'});
-    assert.equal((await dial(m,'/online/room/FACE00FF')).status,503);
-  }
-});
 test('허용 출처: 다른 사이트의 입장과 연결을 거절한다',async()=>{
-  const r=await enter(mf,{action:'create',access:KEY},{origin:'https://other.test'});assert.equal(r.status,403);assert.equal(r.headers.get('access-control-allow-origin'),null);
+  const r=await enter(mf,{action:'create',wire},{origin:'https://other.test'});assert.equal(r.status,403);assert.equal(r.headers.get('access-control-allow-origin'),null);
   const d=await door(mf,{action:'create'});assert.equal((await dial(mf,d.path,{origin:'https://other.test'})).status,403);
 });
 test('잘못된 방 코드로는 방도 객체도 생기지 않는다',async()=>{
-  for(const [code,reason] of [['ABCDEF01','invalid-room'],['abc','invalid-room'],['../../x','invalid-room']])assert.equal((await door(mf,{action:'join',code})).reason,reason);
-  assert.equal((await dial(mf,'/online/room/ABCDEF01')).status,404);
+  for(const code of ['ABCDEF23','abc','../../x','ABCDEF01'])assert.equal((await door(mf,{action:'join',code})).reason,'invalid-room',code);
+  for(const path of ['/online/room/ABCDEF23','/online/room/ABCDEF01'])assert.equal((await dial(mf,path)).status,404);
 });
 test('요청 크기와 형식, 메시지 크기와 빈도 제한',async()=>{
   assert.equal((await enter(mf,null,{raw:JSON.stringify({action:'create',access:'x'.repeat(5000)})})).status,400);
@@ -57,9 +41,9 @@ test('1대1: 두 사람만 같은 방에 들어가고 남은 주행 모드는 �
   for(const m of [{type:'create'},{type:'create',aiCount:6},{type:'create',mode:'o1',wire,aiCount:3},{type:'create',mode:'o1',aiCount:0},{type:'create',mode:'o1',wire:wire+1},{type:'create',diagnostic:true}]){const n=p.messages.length;p.send(m);await p.wait(x=>p.messages.indexOf(x)>=n&&x.type==='error');}
   assert.equal(p.messages.filter(x=>x.reason==='wire-version').length,2,'형식 버전이 없거나 다르면 거절');
   p.send({type:'create',mode:'o1',wire});const w=await p.wait(m=>m.type==='welcome');assert.equal(w.code,d.code);
-  const g=await dial(mf,d.path);g.send({type:'join',mode:'o1',wire,code:'00000000'});assert.equal((await g.wait(m=>m.type==='error')).reason,'invalid-room');
+  const g=await dial(mf,d.path);g.send({type:'join',mode:'o1',wire,code:'22222222'});assert.equal((await g.wait(m=>m.type==='error')).reason,'invalid-room');
   g.send({type:'join',mode:'o1',wire,code:d.code});await g.wait(m=>m.type==='welcome');
-  const third=await dial(mf,d.path);third.send({type:'join',mode:'o1',wire,code:d.code});assert.equal((await third.wait(m=>m.type==='error')).reason,'invalid-seat');
+  const third=await dial(mf,d.path);third.send({type:'join',mode:'o1',wire,code:d.code});assert.equal((await third.wait(m=>m.type==='error')).reason,'room-full');
   for(const x of [p,g,third])x.close();
 });
 test('재접속: 15초 안에는 같은 차, 잘못된 토큰은 거절. 재접속 뒤에도 경기가 이어진다',async t=>{
@@ -103,7 +87,7 @@ test('서버가 다시 시작되면 멈춘 방 대신 재시작을 알리고 정
   await one.dispose();
   const two=await startOnline({entry:{script},persist});t.after(()=>two.dispose());
   const found=await door(two,{action:'resume',code:p.code});assert.equal(found.status,200,'목록에는 아직 열려 있다');
-  const back=await dial(two,found.path,{key:null});assert.equal((await back.wait(m=>m.type==='error')).reason,'server-restarted');assert.equal((await back.ended()).code,1012);
+  const back=await dial(two,found.path);assert.equal((await back.wait(m=>m.type==='error')).reason,'server-restarted');assert.equal((await back.ended()).code,1012);
   await eventually(async()=>(await door(two,{action:'resume',code:p.code})).reason==='server-restarted');
   const fresh=await pair(two);assert.ok(fresh.code);fresh.host.close();fresh.guest.close();
 });
@@ -149,11 +133,31 @@ test('정리: 쓰지 않은 방, 방치한 대기실, 신호가 끊긴 연결, �
 });
 test('연결 시험 방: 왕복 신호만 받고 끝내면 바로 사라진다',async()=>{
   const d=await door(mf,{action:'probe'});assert.equal((await door(mf,{action:'join',code:d.code})).reason,'invalid-room','경기 방으로 쓸 수 없다');
-  const p=await dial(mf,d.path);p.send({type:'ping',id:7});assert.deepEqual(await p.wait(m=>m.type==='pong'),{type:'pong',id:7});
+  const p=await dial(mf,d.path,{key:KEY});p.send({type:'ping',id:7});assert.deepEqual(await p.wait(m=>m.type==='pong'),{type:'pong',id:7});
   p.send({type:'create',mode:'o1'});assert.equal((await p.wait(m=>m.type==='error')).reason,'unknown-command');
   p.send({type:'where'});assert.ok('place' in await p.wait(m=>m.type==='where'));
   p.send({type:'done'});assert.equal((await p.ended()).code,1000);
-  await eventually(async()=>(await door(mf,{action:'resume',code:d.code})).reason==='room-ended');
+  // 시험 방 코드는 경기 입장에서 늘 '없는 방'이다. 방 주소로만 사라진 것을 확인할 수 있다.
+  assert.equal((await door(mf,{action:'resume',code:d.code})).reason,'invalid-room');
+  await eventually(async()=>(await dial(mf,d.path)).status===410);
+});
+test('방장이 나가 아무도 연결되지 않은 방: 알람으로 깨워 두고, 9분 뒤 돌아오고, 10분이 지나거나 나가면 바로 닫는다',async t=>{
+  const script=await bundle({contents:`import w from '../src/worker.mjs';import {OnlineRoom as R} from '../src/room-object.mjs';export {OnlineLobby} from '../src/lobby-object.mjs';export default w;
+    export class OnlineRoom extends R{now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;} async alarm(){this.rang=(this.rang??0)+1;await super.alarm();}
+      async look(){return {at:await this.ctx.storage.getAlarm(),wakes:this.wakes,rang:this.rang??0,rooms:this.host?.rooms.size??0};} async fire(){await this.alarm();} drop(){clearTimeout(this.timer);this.host=null;}}`});
+  const m=await startOnline({entry:{script}});t.after(()=>m.dispose());
+  const room=async code=>{const ns=await m.getDurableObjectNamespace('ROOMS');return ns.get(ns.idFromName(code));};
+  const start=async()=>{const d=await door(m,{action:'create'}),p=await dial(m,d.path);p.send({type:'create',mode:'o1',wire,aiCount:6});const w=await p.wait(x=>x.type==='welcome');return {d,p,w,r:await room(d.code)};};
+  const resume=async a=>{const e=await door(m,{action:'resume',code:a.d.code});if(e.reason)return e;const p=await dial(m,e.path);p.send({type:'resume',mode:'o1',wire,code:a.d.code,token:a.w.token});return {p,w:await p.wait(x=>x.type==='welcome'||x.type==='error')};};
+  const a=await start();assert.equal((await a.r.look()).at,null,'연결되어 있으면 알람을 쓰지 않는다');a.p.close();
+  const l=await eventually(async()=>{const l=await a.r.look();return l.at&&l;});assert.ok(l.at-Date.now()<=LIMITS.wakeMs&&l.at-Date.now()>LIMITS.wakeMs-5000);
+  await a.r.fire();await eventually(async()=>(await a.r.look()).wakes===2);
+  await a.r.skip(9*60_000);const back=await resume(a);assert.equal(back.w.carId,'car-0');back.p.close();
+  await eventually(async()=>(await a.r.look()).wakes>=2);await a.r.skip(10*60_000+1000);
+  await eventually(async()=>(await door(m,{action:'resume',code:a.d.code})).reason==='room-ended');assert.equal((await a.r.look()).at,null,'닫힌 방에는 알람이 남지 않는다');
+  const b=await start();b.p.send({type:'leave'});await eventually(async()=>(await door(m,{action:'join',code:b.d.code})).reason==='room-ended');
+  // 그래도 메모리에서 내려가면 다음 알람이 자리를 비우고, 들어온 사람에게는 이유를 알린다
+  const c=await start();c.p.close();await eventually(async()=>(await c.r.look()).at);await c.r.drop();await c.r.fire();assert.equal((await door(m,{action:'join',code:c.d.code})).reason,'server-restarted');
 });
 test('배포는 전용 브랜치의 Cloudflare 빌드에서만 한다',()=>{
   assert.equal(mayDeploy({WORKERS_CI:'1',WORKERS_CI_BRANCH:'cloudflare-release'}),true);

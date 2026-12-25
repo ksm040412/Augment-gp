@@ -30,7 +30,7 @@ export function diagnosticPanel(read){
   }
   const lobby=document.getElementById('o1-lobby'),lobbyTrigger=document.createElement('button');
   lobbyTrigger.type='button';lobbyTrigger.textContent='주행 진단 결과';lobbyTrigger.setAttribute('aria-controls',panel.id);
-  lobby.append(lobbyTrigger);
+  lobbyTrigger.id='o1-diag-open';document.getElementById('o1-note').after(lobbyTrigger);
   lobbyTrigger.onclick=()=>toggle(true);trigger.onclick=()=>toggle(panel.hidden);panel.querySelector('[data-close]').onclick=()=>toggle(false);
   panel.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggle(false);}};
   panel.querySelector('[data-copy]').onclick=async()=>{
