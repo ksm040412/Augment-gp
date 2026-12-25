@@ -154,3 +154,8 @@ html,body{touch-action:none}
 #view3d #race-results .o1-friend-row>*{background:#2b3a1e;color:#e9f7c9}
 #race-results .result-extras .o1-person{margin-top:6px}
 #o1-rival-name{display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-weight:700}
+/* 좁은 순위표에서는 이름이 먼저다. 차 그림은 빼고 헬멧만 둔다(상대의 스킨·헬멧은 왼쪽 카드에 그대로 있다). */
+@media(max-width:900px),(max-height:480px){
+  #race-results .result-table-driver .o1-art-car{display:none}#race-results .result-table-driver .o1-arts{margin-right:3px}
+  #race-results .result-table-driver:has(.o1-arts) .result-driver-name{max-width:calc(100% - 19px)}
+}

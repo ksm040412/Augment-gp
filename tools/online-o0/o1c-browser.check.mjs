@@ -94,7 +94,7 @@ try{
     assert.equal(s.view.self.id,room.seats[i].carId);assert.equal(s.view.others[0].id,room.seats[1-i].carId);
     assert.ok(s.view.rendered&&s.view.frames>1);
     assert.deepEqual(s.view.visualBuild,{pack:'ag07',body:'AG04-Blender',mounted:2,
-      cockpitTriangles:cockpitBuild.stats.visibleTriangles,boards:3,halo:.25,helmet:'helmet-original'});
+      cockpitTriangles:cockpitBuild.stats.visibleTriangles,boards:3,halo:.25,helmet:'helmet-original',livery:'original'});
     for(const selector of ['.ag06-rank','.ag06-speed','#view3d-minimap [data-start-finish]','#view3d-rear-mirror']){
       assert.ok(await p.locator(selector).isVisible(),selector);
     }

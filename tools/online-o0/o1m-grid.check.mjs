@@ -40,7 +40,7 @@ try{
   step('대기실에서 17초 다른 앱에 있다가 같은 방으로 돌아왔다');
   await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
   assert.match(await pc.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대/);
-  await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code);
+  await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code.slice(0,4)+'-'+code.slice(4));
   await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'준비 버튼'));await all(d=>d.press('#o1-ready'));
   // 선택 창에서 첫 카드를 골라 확정한다. 카드 자체의 확인은 o1m2-augment.check.mjs 가 한다.
   const picks=()=>all(async d=>{await until(()=>d.p.locator('#race-augment-overlay').isVisible(),'선택 창');await d.press('#race-augment-overlay [data-pick="0"]');await d.press('#race-augment-overlay #confirm');});
