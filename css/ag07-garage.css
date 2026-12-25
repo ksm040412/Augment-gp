@@ -130,3 +130,4 @@ select{min-height:44px;border:1px solid #40545a;background:#17262a;color:#e1eeee
 
 /* 휴대폰 가로: 제목 두 줄 + 등급 고르기. 해금 수와 '전체 등급' 글자가 잘리지 않게 한다 */
 @media(max-height:600px){.overline{display:none}.collection-title{flex-wrap:wrap;gap:0 6px;margin:0;padding-right:92px;min-height:44px;align-content:center}.collection-title h2{flex-basis:100%;line-height:1.2}.filter-wrap select{max-width:none;width:88px;font-size:12px;padding:2px 4px}}
+.garage-unlock{position:fixed;top:24%;left:50%;transform:translateX(-50%);background:#11151bf2;color:#fff;border:1px solid #00ccca;border-radius:8px;padding:8px 14px;pointer-events:none;font-size:13px;z-index:6}

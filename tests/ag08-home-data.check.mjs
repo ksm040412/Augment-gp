@@ -60,7 +60,7 @@ try {
   assert.match(await tp.locator('#hub-season-summary').innerText(),/하버 링/);
   // Touch tablets have room to preview without entering, phones open the link directly.
   await tp.setViewportSize({width:1194,height:834});await tp.locator('[data-hub-preview=garage]').tap();assert.equal(tp.url(),url(home));
-  assert.match(await tp.locator('#record').innerText(),/리버리 3\/12 · 헬멧 3\/12/);await tp.setViewportSize({width:844,height:390});
+  assert.match(await tp.locator('#record').innerText(),/리버리 5\/20 · 헬멧 5\/20/);await tp.setViewportSize({width:844,height:390});
   await tp.locator('[data-hub-menu=academy]').tap();await tp.waitForURL('**/academy.html');
   assert.equal(await tp.locator('#academy-lessons a').count(),4);await tp.locator('a[href="./app.html"]').first().tap();
   await tp.waitForURL('**/app.html');assert.equal(await tp.locator('#hub-driver').textContent(),'루키 드라이버');

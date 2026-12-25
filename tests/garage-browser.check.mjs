@@ -8,7 +8,7 @@ import {startServer,BASE} from '../tools/serve.mjs';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
 const sizes=[[667,320],[844,390],[1194,834],[1366,768]].filter(([width])=>!process.env.AGP_GARAGE_SIZES||process.env.AGP_GARAGE_SIZES.split(',').includes(String(width)));
 assert.ok(sizes.length,'no matching viewport');
-const ids=['original','arctic-white','carbon-black','crimson-edge','electric-blue','solar-flare','jade-racing','nebula','ghost','apex-hunter','world-champion','augment-legend'];
+const ids=['original','arctic-white','carbon-black','crimson-edge','electric-blue','solar-flare','jade-racing','nebula','ghost','apex-hunter','world-champion','augment-legend','bubblegum','retro-sunset','citrus','checkered','tidal','sakura-night','prism','dragon'];
 const shots=process.env.AGP_GARAGE_SHOTS; if(shots)await mkdir(shots,{recursive:true});
 const server=await startServer(),root='http://127.0.0.1:'+server.address().port+BASE;
 let browser;const reports=[],proof={};
@@ -40,6 +40,13 @@ try{
     await shot('garage-'+width);
     await panel(true);if(width===667)await shot('garage-667-library');assert.equal(await $('[data-livery-id]').count(),ids.length);
     assert.deepEqual((await $('[data-livery-id]').evaluateAll(ns=>ns.map(n=>n.dataset.liveryId))).sort(),[...ids].sort());
+    if(width===844){
+      await select('dragon');assert.ok(await $('#garage-list').evaluate(n=>n.scrollTop>0));
+      assert.equal(await $('#garage-detail-status').innerText(),'잠금');
+      assert.equal(await $('#garage-progress-text').innerText(),'0 / 3');
+      assert.match(await $('#garage-livery-state').innerText(),/AG ORIGINAL/);
+      await shot('garage-844-dragon');
+    }
     await select('world-champion');assert.ok(await $('#garage-equip').isDisabled());assert.equal(await $('#garage').getAttribute('data-equipped'),'original');
     if(width===1366)await shot('locked-world-champion');
     await select('arctic-white');assert.ok(await $('#garage-equip').isEnabled());await tap('#garage-equip');

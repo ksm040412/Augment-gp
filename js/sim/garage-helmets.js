@@ -1,3 +1,4 @@
+import {setRows} from './garage-sets.js';
 // Cosmetic definitions; these numbers describe only verified career unlocks.
 const free=()=>({type:'free',target:1,label:'기본 제공'});
 const level=n=>({type:'level',target:n,label:'드라이버 레벨 '+n});
@@ -14,7 +15,8 @@ const rows=[
  ['phantom','PHANTOM','epic',['#AEBCCB','#485763','#ECF4F6','#293941'],'다크 미러',award('a11',3,'같은 시즌 3연승'),'비대칭 은회색 장갑판을 닮은 표면 분할.'],
  ['venom','VENOM','epic',['#BEF232','#182126','#798A43','#BCDD49'],'라임 미러',award('a09',10,'공식 경기 누적 10승'),'라임색 송곳니가 바이저 양쪽으로 내려온다.'],
  ['crown','CROWN','legendary',['#D9AD53','#20232A','#F6DB92','#C79C48'],'골드 미러',award('a22',1,'첫 시즌 종합 우승'),'챔피언 왕관, 측면 월계수와 샴페인 골드 바이저.'],
- ['ascension','ASCENSION','legendary',['#101726','#00CCCA','#E3BA60','#90CED8'],'프리즘',award('a30',1,'어려움 난이도 시즌 종합 우승'),'비대칭 결정체와 청록·금색 AG 모노그램.']
+ ['ascension','ASCENSION','legendary',['#101726','#00CCCA','#E3BA60','#90CED8'],'프리즘',award('a30',1,'어려움 난이도 시즌 종합 우승'),'비대칭 결정체와 청록·금색 AG 모노그램.'],
+ ...setRows(true,free,level,award)
 ];
 export const GARAGE_HELMETS=Object.freeze(rows.map(([id,name,tier,colors,visor,condition,description])=>
  Object.freeze({id,name,tier,colors:Object.freeze(colors),visor,condition:Object.freeze(condition),description})));

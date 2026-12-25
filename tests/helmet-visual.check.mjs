@@ -51,7 +51,7 @@ try{
  }
  const {p,stats}=await open(startServer);report.initial=stats;
  const ids=await p.evaluate(async()=>(await import('./js/sim/garage-helmets.js')).GARAGE_HELMETS.map(h=>h.id));
- assert.equal(new Set(ids).size,12);
+ assert.equal(new Set(ids).size,20);
  for(const [livery,helmet] of [['original','helmet-original'],['world-champion','crown'],['augment-legend','ascension']]){
   const name='car-'+livery+'--'+helmet;
   report.car[name]=await snap(p,{mode:'car',view:'front-quarter',livery,helmet},name);console.log(name,JSON.stringify(report.car[name]));
