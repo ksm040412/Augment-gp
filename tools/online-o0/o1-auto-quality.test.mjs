@@ -57,3 +57,10 @@ test('진단: 해상도·화질 단계·튐 횟수·화면 크기·서버가 버
   assert.equal(JSON.stringify(r).includes('secret'),false);
   assert.equal(qualityReport({render:null,net:{rttSummary:null},phase:'LOBBY'}).server.droppedMs,null,'옛 서버');
 });
+
+test('사람이 거울을 켜면 그 뒤로 자동으로 끄지 않고, 자동으로 끈 상태는 새 화면까지 이어진다',()=>{
+  const q=createAutoQuality(),k={t:0};draw(q,k,30,60,{dpr:3});assert.deepEqual([q.state().mirrorOff,q.state().level],[true,4]);
+  q.pause();assert.equal(q.state().mirrorOff,true);
+  q.keepMirror();assert.deepEqual([q.state().mirrorOff,q.state().level],[false,3]);assert.deepEqual(draw(q,k,20,40,{dpr:3}),[]);assert.equal(q.state().mirrorOff,false);
+  const early=createAutoQuality(),j={t:0};early.keepMirror();assert.deepEqual(draw(early,j,30,60,{dpr:3}).map(x=>x[0]),['resolution','resolution','resolution']);
+});

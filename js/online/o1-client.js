@@ -93,7 +93,7 @@ const cadence=createCadence();let endpointLabel=null,finishedMotion=null,lastScr
 // 느린 기기에 맞춘 화질은 서킷을 바꾸거나 다시 경기해도 이어진다. quality=fixed는 같은 화질로 비교하는 검사 전용이다.
 const autoQuality=createAutoQuality({enabled:!(params.get('check')==='1'&&params.get('quality')==='fixed')});
 const report=()=>qualityReport({endpoint:endpointLabel,phase,connected:session.state().connected,
-  screen:lastScreen=view?.screen()??lastScreen,render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
+  screen:lastScreen=view?.screen?.()??lastScreen,render:cadence.read(performance.now()),net:session.metrics(),pred:!session.state().connected&&finishedMotion?finishedMotion:motion?.metrics()??null});
 const quality=diagnosticPanel(report);quality.add(disconnectBtn); // 주행 중 잘못 누르지 않게 진단 창 안에만 둔다
 // 화면 반응과 전송을 같은 순간에 맞춘다. 묶여서 늦게 보낸 입력은 예측에도 그때 넣는다.
 const pace=createInputPace({send:v=>{

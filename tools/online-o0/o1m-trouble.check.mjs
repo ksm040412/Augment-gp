@@ -32,7 +32,7 @@ for(const [name,o] of Object.entries(cases)){
     assert.equal(await p.locator('#o1-rear').isVisible(),false);console.log('통과: '+name+' 화질 '+steps.join(' · '));
     if(shots)await p.screenshot({path:join(shots,'slow-'+name+'.png')});
     // 거울은 사람이 다시 켤 수 있고, 켠 뒤에는 자동으로 끄지 않는다
-    await p.locator('#o1-rear-toggle').dispatchEvent('click');await sleep(6000);assert.equal((await read()).s.mirror,true,'다시 켠 거울');
+    if(o.touch){await p.locator('#o1-rear-toggle').dispatchEvent('click');await sleep(6000);const s=(await read()).s;assert.deepEqual([s.mirror,s.mirrorAutoOff],[true,false],'다시 켠 거울');}
     for(let i=0;i<6&&!/인터넷/.test((await read()).text);i++){await p.evaluate(()=>{window.__hold=true;});await sleep(2600);await p.evaluate(()=>window.__free());await sleep(500);}
     const text=(await read()).text;assert.match(text,/인터넷이 불안정해요 · 기기가 느려 화질을 낮췄어요/);
     for(const [w,h] of o.touch?[[844,390],[667,320]]:[[1366,768],[1024,768]]){
@@ -42,8 +42,13 @@ for(const [name,o] of Object.entries(cases)){
       if(shots)await p.screenshot({path:join(shots,'net-'+w+'x'+h+'.png')});assert.deepEqual(bad,[],w+'×'+h);
     }
     await p.locator('#o1-quality').dispatchEvent('click');const panel=await p.locator('#o1-quality-panel [data-values]').textContent();
-    for(const re of [/화면 \d+×\d+/,/화질 단계 4/,/상대 차 튐\(30cm 초과\) \d+회/,/서버가 버린 시간 \d+ms/])assert.match(panel,re);
+    for(const re of [/화면 \d+×\d+/,o.touch?/화질 단계 3 .*후방 거울 켬/:/화질 단계 4 .*후방 거울 자동으로 끔/,/상대 차 튐\(30cm 초과\) \d+회/,/서버가 버린 시간 \d+ms/])assert.match(panel,re);
     const report=JSON.stringify(await p.evaluate(()=>__agpO1.snapshot().quality));for(const secret of [room.code,room.seats[0].token,room.runId])assert.equal(report.includes(secret),false);
+    if(!o.touch){ // 새 방(새 3D 화면)에서도 낮춘 해상도와 끈 거울이 이어진다
+      await p.locator('#o1-leave').dispatchEvent('click');await until(()=>p.locator('#o1-create-grid').isVisible(),'첫 화면');await p.locator('#o1-create-grid').click();
+      const next=await until(async()=>{const s=await read().then(r=>r.s,()=>null);return s?.renderWidth===Math.floor((await p.evaluate(()=>innerWidth))*.75)&&await p.locator('#o1-stage[data-rendered]').count()&&s;},'새 화면');
+      assert.deepEqual([next.qualityLevel,next.resolutionCap,next.mirror,next.mirrorAutoOff],[4,.75,false,true]);assert.equal(await p.locator('#o1-rear-toggle').getAttribute('aria-pressed'),'false');
+    }
     assert.deepEqual(errors,[]);console.log('통과: '+name+' 원인 안내 배치와 진단 글');
   }finally{await peer?.close();await browser?.close();await server.close();}
 }

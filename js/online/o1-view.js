@@ -129,13 +129,13 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   listen(document,'pointerdown',unlock,{capture:true});listen(document,'keydown',unlock,{capture:true});
   listen(cameraButton,'click',()=>setView(scene.view==='cockpit'?'tcam':'cockpit'));
   listen(soundButton,'click',e=>{wantSound=!wantSound;soundButton.setAttribute('aria-pressed',String(wantSound));wantSound?unlock(e):audio.disable();});
-  const toggleRear=()=>{showRear=!showRear;rearSlot.hidden=!showRear;$('view3d-left-hud').toggleAttribute('data-rear',showRear);rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();};
-  listen(rearButton,'click',toggleRear);
+  const setRear=on=>{showRear=on;rearSlot.hidden=!showRear;$('view3d-left-hud').toggleAttribute('data-rear',showRear);rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();};
+  listen(rearButton,'click',()=>{if(!showRear)quality.keepMirror();setRear(!showRear);});
   listen(window,'resize',resize);listen(document,'visibilitychange',()=>{clearInput();previous=0;quality.pause();net.reset();if(document.hidden)audio.setActive(false);});
   listen(canvas,'webglcontextlost',e=>{e.preventDefault();contextLost=true;clearInput();audio.setActive(false);stage.removeAttribute('data-rendered');onFault('그래픽 연결이 중단되었습니다. 화면을 다시 열어 같은 좌석으로 재접속하세요.');});
   listen(canvas,'webglcontextrestored',()=>{contextLost=false;resize();previous=0;});
   const ro=new ResizeObserver(resize);ro.observe(stage);ro.observe($('view3d-rear-mirror'));
-  soundButton.setAttribute('aria-pressed','true');rearButton.setAttribute('aria-pressed','true');rearSlot.hidden=false;$('view3d-left-hud').setAttribute('data-rear','');
+  soundButton.setAttribute('aria-pressed','true');setRear(!quality.state().mirrorOff); // 앞 경기에서 자동으로 껐으면 새 화면에서도 끈 채로 시작한다
   setView('cockpit');resize();
   function frame(now){
     if(disposed)return;
@@ -156,7 +156,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     if(live){
       // 그리기 전에 바꾼다. 그린 뒤 크기를 바꾸면 한 장이 검게 비친다.
       const change=quality.frame(now,{dpr:window.devicePixelRatio||1,hasMirror:showRear&&!!rearBox});
-      if(change==='resolution')resize();else if(change==='mirror')toggleRear();
+      if(change==='resolution')resize();else if(change==='mirror')setRear(false);
       showText(trouble,troubleText(net.frame(now),quality.note(now)));
     }else{quality.pause();showText(trouble,'');}
     if(dirty||live){

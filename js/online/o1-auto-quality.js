@@ -5,13 +5,13 @@ export const NET=Object.freeze({lateMs:120,quietMs:700,windowMs:2000,look:5,bad:
 export const NOTE_MS=6000;
 
 export function createAutoQuality({enabled=true}={}){
-  let at=0,mirror=true,last=null,from=0,start=null,frames=0,slow=0,fps=null,loweredAt=null;
+  let at=0,mirror=true,kept=false,last=null,from=0,start=null,frames=0,slow=0,fps=null,loweredAt=null;
   const restart=t=>{last=t;from=t+QUALITY.settleMs;start=null;frames=0;slow=0;};
   // 다음 단계. 기기 배율이 낮아 그대로인 단계는 건너뛴다(배율 1인 PC는 1.5·1.25·1이 모두 같다).
   function lower(dpr,hasMirror){
     const now=Math.min(dpr,QUALITY.caps[at]),next=QUALITY.caps.findIndex((cap,i)=>i>at&&Math.min(dpr,cap)<now-1e-6);
     if(next>0){at=next;return 'resolution';}
-    if(mirror&&hasMirror){mirror=false;return 'mirror';}
+    if(mirror&&!kept&&hasMirror){mirror=false;return 'mirror';}
     return null;
   }
   return {
@@ -29,6 +29,8 @@ export function createAutoQuality({enabled=true}={}){
       if(change){loweredAt=t;restart(t);}
       return change;
     },
+    // 사람이 거울을 직접 켜면 그 뒤로 자동으로 끄지 않는다.
+    keepMirror(){kept=true;mirror=true;},
     // 정지·선택·숨김: 이 사이의 시간은 느린 것으로 세지 않는다.
     pause(){last=null;},
     // 낮춘 직후와, 낮췄는데도 계속 느린 동안만 알린다.
