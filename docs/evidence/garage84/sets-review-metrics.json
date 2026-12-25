@@ -1,0 +1,382 @@
+{
+  "renderer": "Chromium software SwiftShader; production garage scene in independent QA page",
+  "designCosts": {
+    "prior": {
+      "car": {
+        "drawCalls": 39,
+        "triangles": 76290,
+        "textures": 16,
+        "geometries": 59
+      },
+      "helmet": {
+        "drawCalls": 29,
+        "triangles": 16956,
+        "textures": 16,
+        "geometries": 59
+      }
+    },
+    "current": {
+      "bubblegum": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "retro-sunset": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "citrus": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "checkered": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "tidal": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "sakura-night": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "prism": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      },
+      "dragon": {
+        "car": {
+          "drawCalls": 39,
+          "triangles": 76290,
+          "textures": 16,
+          "geometries": 59
+        },
+        "helmet": {
+          "drawCalls": 29,
+          "triangles": 16956,
+          "textures": 16,
+          "geometries": 59
+        }
+      }
+    }
+  },
+  "cycles12": [
+    {
+      "cycle": 0,
+      "heapBytes": 6274108,
+      "domNodes": 31,
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 4,
+      "heapBytes": 6422588,
+      "domNodes": 31,
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 8,
+      "heapBytes": 6463496,
+      "domNodes": 31,
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 12,
+      "heapBytes": 6576836,
+      "domNodes": 31,
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    }
+  ],
+  "cycles24Audit": [
+    {
+      "cycle": 0,
+      "heapBytes": 6243888,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 4,
+      "heapBytes": 6269564,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 8,
+      "heapBytes": 6161816,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 12,
+      "heapBytes": 6166492,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 16,
+      "heapBytes": 6164928,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 20,
+      "heapBytes": 6160560,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    },
+    {
+      "cycle": 24,
+      "heapBytes": 6135316,
+      "domNodes": 31,
+      "live": {
+        "CanvasTexture": 10,
+        "Texture": 39,
+        "Material": 76,
+        "MeshStandardMaterial": 42,
+        "BufferGeometry": 132,
+        "HTMLCanvasElement": 9,
+        "WebGLTexture": 20,
+        "WebGLProgram": 24
+      },
+      "drawCalls": 39,
+      "triangles": 76290,
+      "textures": 16,
+      "geometries": 59,
+      "resources": {
+        "scenes": 1,
+        "listeners": 11,
+        "loops": 0,
+        "observers": 1
+      }
+    }
+  ],
+  "afterDisposeLive": {
+    "CanvasTexture": 0,
+    "Texture": 22,
+    "Material": 19,
+    "MeshStandardMaterial": 1,
+    "BufferGeometry": 24,
+    "HTMLCanvasElement": 1,
+    "WebGLTexture": 2,
+    "WebGLProgram": 1
+  }
+}
