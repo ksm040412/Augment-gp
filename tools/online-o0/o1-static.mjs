@@ -12,7 +12,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
 export function isDriveAsset(path){
   if(!/^\/[A-Za-z0-9_./-]+$/.test(path)||path.slice(1).split('/').some(part=>!part||part[0]==='.'))return false;
   const ext=extname(path);
-  return ['/online-o1.html','/online-test.html'].includes(path)||['/css/main.css','/css/online-o1.css','/css/online-test.css','/css/ag06-hud.css','/css/ag07-race.css','/trial-ui/assets/barlow-subset.ttf'].includes(path)||
+  return ['/online-o1.html','/online-test.html'].includes(path)||['/css/main.css','/css/online-o1.css','/css/online-test.css','/css/ag06-hud.css','/css/ag07-race.css','/css/ag06-augments.css','/trial-ui/style.css','/trial-ui/art.js','/trial-ui/assets/barlow-subset.ttf'].includes(path)||
        (path.startsWith('/js/')&&ext==='.js')||(path.startsWith('/vendor/three/')&&ext==='.js')||
        (path==='/data/tracks.json'||path==='/data/ag07-courses.json')||(path.startsWith('/art/')&&['.bin','.json','.glb','.svg','.png','.jpg','.webp','.woff2'].includes(ext));
 }

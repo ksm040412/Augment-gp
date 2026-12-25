@@ -4,6 +4,7 @@ import {loadAG07Pack} from '../render/3d/ag07-pack.js';
 import {createHarborScene} from '../render/3d/harbor-scene.js';
 import {poseAt} from '../sim/track.js';
 import {mountO1RaceHud} from './o1-race-hud.js';
+import {mountO1Augments} from './o1-augments.js';
 import {createAG07Audio} from '../ui/ag07-audio.js';
 import {createKeyState,KEYMAP} from '../input/key-state.js';
 import {createPointerTracker} from '../input/pointer-tracker.js';
@@ -56,7 +57,7 @@ export function o1Lineup(selfId,size=2){
   return {humanId,others:ids.filter(id=>id!==selfId),show};
 }
 
-export async function createO1View({selfId,size=2,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true}){
+export async function createO1View({selfId,size=2,track,trackDef,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null}){
   const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack('harbor-ring');
   if(!isCurrent())throw new Error('O1 view superseded');
   const stage=$('o1-stage'),canvas=$('o1-canvas'),signals=$('o1-lights'),message=$('o1-message'),rearSlot=$('o1-rear');
@@ -73,6 +74,7 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
     player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
     rivals:{ids:otherIds.map(show),poses:()=>rivals}});
   const hud=mountO1RaceHud({root:$('view3d'),track,selfId:show(selfId),rivalIds:otherIds.map(show),humanId:show(humanId)}),audio=createAG07Audio(),input=controls();
+  const cards=augments&&size===8?mountO1Augments({root:$('view3d'),ownedNode:hud.ownedNode,rivalNode:$('o1-rival-cards'),store:augments,rivalId:humanId}):null;
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -144,11 +146,13 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
       speed:p.speed,throttle:raw.throttle,brake:raw.brake,steer:raw.steer,surface:p.surface,launchLocked:!go,cue});cue=null;
     if(now-hudAt<90)return;hudAt=now;
     hud.update(p,rivals,{go,tick:state.tick,phase,view:scene.view});
+    // 발동 소리는 출발 신호 소리에 양보한다.
+    const heard=cards?.update({live:phase==='RACING'&&go&&!p.done,now,tick:state.tick});if(heard)cue??=heard;
     const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
     showText($('o1-rival-input'),'상대 · '+(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
     const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
-      idleSelf?.state==='warn'?'조작이 없어요 · '+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
+      idleSelf?.state==='warn'?(idleSelf.why==='blocked'?'벽에 막혀 있어요 · ':'조작이 없어요 · ')+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
   }
   req=requestAnimationFrame(frame);
@@ -170,6 +174,6 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
       scene.resetRearMirror();scene.disposeDriverAppearance();scene.renderer.dispose();scene.renderer.forceContextLoss();
       // A later room gets its own canvas/context; never initialize WebGL on an explicitly lost canvas.
       canvas.replaceWith(canvas.cloneNode(false));stage.removeAttribute('data-rendered');stage.removeAttribute('data-self');stage.dataset.phase='LOBBY';
-      signals.hidden=true;showText(message,'');hud.destroy();rearSlot.hidden=false;
+      signals.hidden=true;showText(message,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
     }};
 }

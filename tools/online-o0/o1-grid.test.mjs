@@ -47,7 +47,7 @@ test('다시 경기: 두 사람이 모두 눌러야 시작하고, 결과와 순�
   assert.equal(g.room.handle(a.seat,{type:'again'}),'not-finished');
   g.run();const first=of(a,'result')[0],run=g.room.runId;
   g.room.handle(a.seat,{type:'again'});assert.equal(g.room.phase,'FINISHED');assert.equal(of(b,'again').at(-1).seats[0].again,true);
-  g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'RACING');assert.notEqual(g.room.runId,run);assert.equal(g.room.race.tick,0);
+  g.room.handle(b.seat,{type:'again'});assert.equal(g.room.phase,'PICK','다시 경기도 증강 선택부터');assert.notEqual(g.room.runId,run);assert.equal(g.room.race.tick,0);
   assert.equal(a.welcomes.at(-1).race,1);assert.equal(a.welcomes.at(-1).token,a.welcomes[0].token);
   g.run();assert.equal(g.room.phase,'FINISHED');const [x,y]=[a,b].map(p=>of(p,'result').at(-1));
   assert.deepEqual(x,y);assert.notEqual(x.resultId,first.resultId);assert.equal(x.pointsTotal,39);assert.notDeepEqual(x.entries,first.entries);

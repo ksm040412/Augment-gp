@@ -30,7 +30,7 @@ try{
   // 1. 방 만들기, 코드 복사, 대기실에서 15초 넘게 다른 앱에 다녀오기
   await pad.press('#o1-create-grid');
   const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
-  assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대.*증강 없는 시험 경기/);
+  assert.match(await pad.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대.*증강 4장/);
   await pad.press('#o1-copy');await until(async()=>/복사했어요|직접 복사/.test(await pad.p.locator('#o1-copy').innerText()),'복사 안내');
   await until(async()=>!await pad.p.locator('#o1-ready').isDisabled(),'차량 준비');await photo(pad,'lobby');
   await hide(pad,true);await until(()=>!room.seats[0].send,'서버가 떠남을 안다');await sleep(17000);
@@ -41,7 +41,10 @@ try{
   assert.match(await pc.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대/);
   await pc.press('#o1-copy');await until(async()=>/복사했어요/.test(await pc.p.locator('#o1-copy').innerText()),'복사됨');assert.equal(await pc.p.evaluate(()=>navigator.clipboard.readText()),code);
   await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'준비 버튼'));await all(d=>d.press('#o1-ready'));
-  // 2. 주행: 선택 없이 출발, 8대, 두 사람이 직접 출발
+  // 선택 창에서 첫 카드를 골라 확정한다. 카드 자체의 확인은 o1m2-augment.check.mjs 가 한다.
+  const picks=()=>all(async d=>{await until(()=>d.p.locator('#race-augment-overlay').isVisible(),'선택 창');await d.press('#race-augment-overlay [data-pick="0"]');await d.press('#race-augment-overlay #confirm');});
+  await picks();
+  // 2. 주행: 8대, 두 사람이 직접 출발
   await all(d=>until(async()=>{const s=await d.shot();return s?.authority?.go&&s.view?.rendered;},'출발 신호'));
   assert.equal(room.phase,'RACING');await all(async d=>assert.equal(await d.p.locator('#o1-picking').isVisible(),false));
   const gas=await pad.p.locator('[data-control=throttle]').boundingBox(),finger={x:gas.x+gas.width/2,y:gas.y+gas.height/2,id:1};
@@ -50,19 +53,21 @@ try{
   await go();await all(d=>until(async()=>speed(await d.shot())>10,'직접 가속'));await photo(pc,'race');await photo(pad,'race');
   await all(async d=>{
     const s=await d.shot();assert.equal(s.view.others.length,7);assert.equal(new Set(s.view.others.map(o=>o.id)).size,7);assert.equal(s.authority.cars.length,8);
-    const hud=await d.p.locator('#view3d').innerText();assert.match(hud,/증강 없는 시험 경기/);assert.match(hud,/8/);
+    const hud=await d.p.locator('#view3d').innerText();assert.match(hud,/ONLINE · 2명 \+ AI 6대/);assert.doesNotMatch(hud,/증강 없는/);assert.match(hud,/8/);
     assert.equal(await d.p.locator('#o1-map .race-minimap__rival').count(),7);assert.equal(await d.p.locator('#o1-map .race-minimap__player').count(),1);
     assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^상대/);await inside(d,'#view3d div, #view3d button, #view3d span');
   });
   await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
   // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
   const forward=async(run,done,what)=>{if(realtime)return until(done,what,12*60_000);
-    for(;run.phase==='RACING'&&!done();await sleep(5))for(let i=0;i<240&&run.phase==='RACING'&&!done();i++)run.step(performance.now());assert.ok(done(),what);};
+    for(;!['FINISHED','ABANDONED'].includes(run.phase)&&!done();await sleep(5)){hurry(run);for(let i=0;i<240&&run.phase==='RACING'&&!done();i++)run.step(performance.now());}assert.ok(done(),what);};
+  // 3·5·7랩 선택: 서버 쪽에서 첫 카드로 마감을 앞당긴다 (시간 초과와 같은 결과)
+  const hurry=run=>{if(run.phase==='PICK'&&!realtime)run.deadline=0;};
   const said=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-message').innerText()),what),label=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-rival-input').innerText()),what);
   async function finish(run){
     const auto=()=>{for(const s of run.seats)if(s.send)setDriver(run.race,s.carId,run.ais.get(s.carId),{log:false});};
     auto();if(realtime){await until(()=>run.phase==='FINISHED','실제 시간 완주',12*60_000);return;}
-    for(;run.phase==='RACING';await sleep(5))for(let i=0;i<240&&run.phase==='RACING';i++)run.step(performance.now());
+    for(;!['FINISHED','ABANDONED'].includes(run.phase);await sleep(5)){hurry(run);if(run.phase==='RACING')auto();for(let i=0;i<240&&run.phase==='RACING';i++)run.step(performance.now());}
   }
   const table=d=>d.p.locator('#o1-result-rows tr').evaluateAll(rows=>rows.map(r=>({car:r.dataset.car,cells:[...r.cells].map(c=>c.textContent)})));
   async function results(run){
@@ -91,7 +96,7 @@ try{
   step('10랩 완주'+(realtime?' (실제 시간)':' (서버 계산 빨리 감기)')+', 두 화면 결과 일치, 점수 합 39');
   // 3. 다시 경기
   const old=room.runId;await pc.press('#o1-again');await until(async()=>/상대가 다시 경기를/.test(await pad.p.locator('#o1-again-state').innerText()),'상대의 다시 경기 표시');
-  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='RACING','새 경기');
+  assert.equal(room.runId,old);await pad.press('#o1-again');await until(()=>room.runId!==old&&room.phase==='PICK','새 경기');await picks();await until(()=>room.phase==='RACING','새 경기 출발');
   await all(d=>until(async()=>{const s=await d.shot();return s.phase==='RACING'&&s.authority?.go&&s.runId===room.runId&&s.view.rendered;},'두 번째 출발'));
   await all(async d=>assert.equal(await d.p.locator('#o1-lobby').isVisible(),false));
   await go();await all(d=>until(async()=>speed(await d.shot())>8,'두 번째 직접 가속'));await lift();step('같은 방에서 다시 경기 시작');

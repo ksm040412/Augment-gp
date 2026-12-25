@@ -7,6 +7,7 @@ import {trialCatalog} from './augment-catalog.js';
 import {isCatalog30Race,augmentationView,AUGMENT_STAT_CAPS,AUGMENT_STAT_FLOOR} from './augment.js';
 import {isStage4Harbor,deltaS} from './track.js';
 import {speedOf} from './car.js';
+import {acquisitionLap} from './shared-stage.js';
 import {evolutionCorners,observeCornerPassage} from './evolution-corners.js';
 import {ownedCount,reachableMissing} from './synergy-runtime-v1.js';
 
@@ -108,7 +109,7 @@ export function enableSynergies(race){
     // actually happen for this vehicle at this committed selection boundary.
     const installed=augmentationView(race,receipt.carId).cards.at(-1);
     if(installed?.id!==receipt.cardId||installed.acquiredTick!==race.tick||
-       race.byId[receipt.carId].session.lap+1!==receipt.lap)return;
+       acquisitionLap(race,race.byId[receipt.carId].session)!==receipt.lap)return;
     const next=recordSynergyReceipt(st.ledger,receipt);
     if(!next.ok||next.state===st.ledger)return;
     st.ledger=next.state;st.cached=null;

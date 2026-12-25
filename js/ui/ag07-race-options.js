@@ -16,7 +16,7 @@ export function ag07StartReactionEnabled(params,{ag07Ready=false,catalog30=false
 }
 
 const LEGENDARY_TRIAL_MODES=new Set(['balance','candidate','reference']);
-const INTEGRATED_FACTORS=Object.freeze({l04:'c',l08:'17',l03:'2'});
+export const INTEGRATED_FACTORS=Object.freeze({l04:'c',l08:'17',l03:'2'});
 // v0.2.81까지의 정식 규칙. 그 규칙으로 저장된 경기를 이어 갈 때만 쓴다.
 export const AG07_LEGACY_LEGENDARY=Object.freeze({l04:'c',l08:'17'});
 

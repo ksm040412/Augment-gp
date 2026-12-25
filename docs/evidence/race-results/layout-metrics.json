@@ -1,0 +1,452 @@
+[
+  {
+    "case": "p5-4",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "table": [
+      166,
+      166
+    ],
+    "rail": [
+      193,
+      246
+    ]
+  },
+  {
+    "case": "p5-4",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "table": [
+      232,
+      232
+    ],
+    "rail": [
+      261,
+      261
+    ]
+  },
+  {
+    "case": "p5-4",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      240,
+      240
+    ],
+    "rail": [
+      271,
+      271
+    ]
+  },
+  {
+    "case": "p5-4",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      468,
+      468
+    ],
+    "rail": [
+      515,
+      515
+    ]
+  },
+  {
+    "case": "p5-4",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      497,
+      497
+    ],
+    "rail": [
+      548,
+      548
+    ]
+  },
+  {
+    "case": "p1-7",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "table": [
+      166,
+      166
+    ],
+    "rail": [
+      193,
+      272
+    ]
+  },
+  {
+    "case": "p1-7",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "table": [
+      234,
+      234
+    ],
+    "rail": [
+      263,
+      287
+    ]
+  },
+  {
+    "case": "p1-7",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      266,
+      266
+    ],
+    "rail": [
+      297,
+      297
+    ]
+  },
+  {
+    "case": "p1-7",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      502,
+      502
+    ],
+    "rail": [
+      549,
+      549
+    ]
+  },
+  {
+    "case": "p1-7",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      582
+    ]
+  },
+  {
+    "case": "p8-10",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 7,
+    "table": [
+      166,
+      201
+    ],
+    "rail": [
+      193,
+      409
+    ]
+  },
+  {
+    "case": "p8-10",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 7,
+    "table": [
+      234,
+      251
+    ],
+    "rail": [
+      263,
+      356
+    ]
+  },
+  {
+    "case": "p8-10",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      281,
+      281
+    ],
+    "rail": [
+      312,
+      369
+    ]
+  },
+  {
+    "case": "p8-10",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      637
+    ]
+  },
+  {
+    "case": "p8-10",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      661
+    ]
+  },
+  {
+    "case": "season-success",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "table": [
+      166,
+      166
+    ],
+    "rail": [
+      193,
+      721
+    ]
+  },
+  {
+    "case": "season-success",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "table": [
+      234,
+      234
+    ],
+    "rail": [
+      263,
+      646
+    ]
+  },
+  {
+    "case": "season-success",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      281,
+      281
+    ],
+    "rail": [
+      312,
+      656
+    ]
+  },
+  {
+    "case": "season-success",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      961
+    ]
+  },
+  {
+    "case": "season-success",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      998
+    ]
+  },
+  {
+    "case": "season-failure",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 7,
+    "table": [
+      166,
+      177
+    ],
+    "rail": [
+      193,
+      482
+    ]
+  },
+  {
+    "case": "season-failure",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 7,
+    "table": [
+      234,
+      238
+    ],
+    "rail": [
+      263,
+      445
+    ]
+  },
+  {
+    "case": "season-failure",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      281,
+      281
+    ],
+    "rail": [
+      312,
+      444
+    ]
+  },
+  {
+    "case": "season-failure",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      718
+    ]
+  },
+  {
+    "case": "season-failure",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      738
+    ]
+  },
+  {
+    "case": "no-augments",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "table": [
+      164,
+      164
+    ],
+    "rail": [
+      191,
+      191
+    ]
+  },
+  {
+    "case": "no-augments",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "table": [
+      228,
+      228
+    ],
+    "rail": [
+      257,
+      257
+    ]
+  },
+  {
+    "case": "no-augments",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "table": [
+      228,
+      228
+    ],
+    "rail": [
+      259,
+      259
+    ]
+  },
+  {
+    "case": "no-augments",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "table": [
+      388,
+      388
+    ],
+    "rail": [
+      435,
+      435
+    ]
+  },
+  {
+    "case": "no-augments",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "table": [
+      390,
+      390
+    ],
+    "rail": [
+      441,
+      441
+    ]
+  }
+]

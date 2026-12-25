@@ -76,7 +76,7 @@ try{
  await ok.click();await modal.waitFor({state:'detached'});
  // Real app home auto entry, with exactly the prior seen version on this ephemeral origin.
  await p.evaluate(()=>localStorage.setItem('augment-gp.patch-notes.v1',JSON.stringify({seen:'0.2.84'})));
- await p.goto(base+'app.html');await modal.waitFor();assert.equal(await modal.locator('.patch-version').first().innerText(),'v0.2.86');
+ await p.goto(base+'app.html');await modal.waitFor();assert.deepEqual(await modal.locator('.patch-version').allInnerTexts(),['v0.2.86','v0.2.85']);
  if(out)await p.screenshot({path:join(out,'patch-app-home.png')});
  await ok.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('augment-gp.patch-notes.v1'))?.seen==='0.2.86');
  assert.deepEqual(errors,[]);
