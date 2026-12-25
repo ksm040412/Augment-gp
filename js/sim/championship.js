@@ -2,6 +2,7 @@
 import { RACE_POINTS } from './race-results.js';
 import { TEAMS, DIFFICULTY_NAMES } from './teams.js';
 import { streamSeed } from './rng.js';
+import { DEFAULT_LAPS, raceFormat, savedFormat, lapsField } from './race-format.js';
 import { trialCatalog } from './augment-catalog.js';
 
 export const CHAMPIONSHIP_SCHEDULE = Object.freeze([
@@ -10,6 +11,10 @@ export const CHAMPIONSHIP_SCHEDULE = Object.freeze([
 ]);
 export const CHAMPIONSHIP_VERSION = 1;
 export const CHAMPIONSHIP_RULES = 'ag07-fixed-10x10-v1';
+// 7·4랩 시즌은 규칙 이름도 다르다 → 길이를 모르는 이전 화면이 10랩 시즌으로 잘못 이어가지 않는다.
+// 10랩 시즌은 이전 저장본과 글자까지 같게 laps 칸을 두지 않는다(규칙 이름의 뒤쪽 10 이 랩 수).
+const rulesFor = laps => laps===DEFAULT_LAPS ? CHAMPIONSHIP_RULES : 'ag07-fixed-10x'+laps+'-v1';
+export const championshipLaps = s => savedFormat(s?.laps)?.laps ?? null;
 const participants = Object.freeze([
   Object.freeze({carId:'car-0', teamId:null, style:null}),
   ...TEAMS.map(t=>Object.freeze({carId:t.carId,teamId:t.id,style:t.style})),
@@ -25,7 +30,7 @@ function exactArray(v,len) {
   return Array.isArray(v) && v.length === len && Array.from({length:len},(_,i)=>i).every(i=>owns(v,i));
 }
 function validHeader(s) {
-  return plain(s) && s.version === CHAMPIONSHIP_VERSION && s.rulesVersion === CHAMPIONSHIP_RULES &&
+  return plain(s) && s.version === CHAMPIONSHIP_VERSION && savedFormat(s.laps) && s.rulesVersion === rulesFor(championshipLaps(s)) &&
     typeof s.id === 'string' && /^[A-Za-z0-9_.:-]{1,96}$/.test(s.id) &&
     Number.isSafeInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
     typeof s.difficulty === 'string' && owns(DIFFICULTY_NAMES,s.difficulty) &&
@@ -33,8 +38,9 @@ function validHeader(s) {
     exactArray(s.participants,8) && s.participants.every((p,i)=>plain(p) && p.carId===participants[i].carId &&
       p.teamId===participants[i].teamId && p.style===participants[i].style);
 }
-export function createChampionship({seed,difficulty='normal',id='season-'+seed}={}) {
-  const state = {version:CHAMPIONSHIP_VERSION,rulesVersion:CHAMPIONSHIP_RULES,id,seed,difficulty,
+export function createChampionship({seed,difficulty='normal',id='season-'+seed,laps=DEFAULT_LAPS}={}) {
+  check(raceFormat(laps),'경기 길이를 확인하세요.');
+  const state = {version:CHAMPIONSHIP_VERSION,rulesVersion:rulesFor(laps),id,seed,difficulty,...lapsField(laps),
     participants,schedule:CHAMPIONSHIP_SCHEDULE,results:freeze([])};
   check(validHeader(state),'시즌 ID·시드·난이도를 확인하세요.');
   return freeze(state);
@@ -43,13 +49,13 @@ export function upcomingChampionshipRace(s) {
   const round=s.results.length+1;
   if(round>10) return null;
   // AI grid stays fixed. Three independent streams: launch, driving and round-specific card draw.
-  return freeze({round,trackId:s.schedule[round-1],difficulty:s.difficulty,seasonSeed:s.seed,
+  return freeze({round,trackId:s.schedule[round-1],difficulty:s.difficulty,laps:championshipLaps(s),seasonSeed:s.seed,
     launchSeed:streamSeed(s.seed,'championship-v1:launch:'+round),raceSeed:streamSeed(s.seed,'championship-v1:race:'+round)});
 }
 
 // Copy only official classification, times and confirmed acquisition IDs; no live car/driver/card objects.
 // Sporting decisions are already reflected in the official order. Never re-sort by the unadjusted finish time.
-function officialSummary(r, trackId) {
+function officialSummary(r, trackId, cardCount) {
   check(plain(r) && r.pointsTotal === 39 && exactArray(r.entries,8),'8대의 공식 결과·39점이 필요합니다.');
   const seen = new Set();
   const entries=r.entries.map((e,i)=>{
@@ -66,36 +72,36 @@ function officialSummary(r, trackId) {
         Math.abs(e.adjustedElapsedTime-e.elapsedTime-seconds)<1e-7,'가산 시간 기록이 맞지 않습니다.');
       row.adjustedElapsedTime=e.adjustedElapsedTime; row.penaltySeconds=seconds;
     }
-    check(exactArray(e.augments,4) && e.augments.every(id=>typeof id==='string' && owns(cards,id) &&
-      (id!=='L05'||trackId==='harbor-ring')) && new Set(e.augments).size===4,
-      '공식 경기에서 실제 획득한 서로 다른 증강 4장이 필요합니다.');
+    check(exactArray(e.augments,cardCount) && e.augments.every(id=>typeof id==='string' && owns(cards,id) &&
+      (id!=='L05'||trackId==='harbor-ring')) && new Set(e.augments).size===cardCount,
+      '공식 경기에서 실제 획득한 서로 다른 증강 '+cardCount+'장이 필요합니다.');
     row.augments=freeze([...e.augments]);
     return freeze(row);
   });
   return freeze({entries:freeze(entries),pointsTotal:39});
 }
-function ledgerRecord(row,i){
+function ledgerRecord(row,i,s){
   check(plain(row) && row.round===i+1 && row.trackId===CHAMPIONSHIP_SCHEDULE[i],'경기 번호와 고정 코스 순서가 다릅니다.');
-  return freeze({round:row.round,trackId:row.trackId,result:officialSummary(row.result,row.trackId)});
+  return freeze({round:row.round,trackId:row.trackId,result:officialSummary(row.result,row.trackId,savedFormat(s.laps).cards)});
 }
 export function validateChampionship(s){
   try{
     return validHeader(s) && Array.isArray(s.results) && s.results.length<=10 &&
-      exactArray(s.results,s.results.length) && s.results.every((r,i)=>!!ledgerRecord(r,i));
+      exactArray(s.results,s.results.length) && s.results.every((r,i)=>!!ledgerRecord(r,i,s));
   }catch{return false;}
 }
 // Canonical representation for persistence/replay comparisons, ignoring untrusted extra fields.
 export function restoreChampionship(s){
   check(validateChampionship(s),'호환되지 않거나 손상된 시즌입니다.');
-  return freeze({...createChampionship(s),results:freeze(s.results.map(ledgerRecord))});
+  return freeze({...createChampionship(s),results:freeze(s.results.map((r,i)=>ledgerRecord(r,i,s)))});
 }
 export function recordChampionshipResult(s, record) {
   check(validateChampionship(s),'호환되지 않거나 손상된 시즌입니다.');
   const idx=record?.round-1;
   check(Number.isInteger(idx) && idx>=0 && idx<10 && idx<=s.results.length,'이전 경기를 먼저 완료하세요.');
-  const row=ledgerRecord(record,idx);
+  const row=ledgerRecord(record,idx,s);
   if (idx<s.results.length) {
-    check(JSON.stringify(ledgerRecord(s.results[idx],idx))===JSON.stringify(row),'이미 다른 공식 결과가 기록됐습니다.');
+    check(JSON.stringify(ledgerRecord(s.results[idx],idx,s))===JSON.stringify(row),'이미 다른 공식 결과가 기록됐습니다.');
     return s;
   }
   return freeze({...s,results:freeze([...s.results,row])});

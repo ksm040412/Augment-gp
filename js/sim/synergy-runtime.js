@@ -2,13 +2,13 @@
 // Every matching receipt goes through the existing ingredient ledger, never a draw,
 // temporary card, evolved name, replayed input or mutable UI model.
 import {SYNERGY_RECIPES,createSynergyState,recordSynergyReceipt,synergyView,previewSynergyChoice,familyTierView} from './augment-synergy.js';
-import {TRIAL_SELECTION_LAPS} from './augment-selection.js';
+import {formatOf,lapWindows} from './race-format.js';
 import {trialCatalog} from './augment-catalog.js';
 import {isCatalog30Race,augmentationView,AUGMENT_STAT_CAPS,AUGMENT_STAT_FLOOR} from './augment.js';
 import {isStage4Harbor,deltaS} from './track.js';
 import {speedOf} from './car.js';
 import {evolutionCorners,observeCornerPassage} from './evolution-corners.js';
-import {ownedCount,reachableMissing,hasLapDownside} from './synergy-runtime-v1.js';
+import {ownedCount,reachableMissing} from './synergy-runtime-v1.js';
 
 export const SYNERGY_RULES=2;
 // 모든 수치는 제안. 단위 bp(100 = 1%). 계열은 [1단계, 완성] 순서이고 1단계는 완성의 약 40%다.
@@ -26,7 +26,7 @@ export const SYNERGY_TUNING=deepFreeze({
   redzone:{stats:{[V]:800,[G]:500}},
   overcharge:{requiredKmh:96,stats:{[V]:1500,[G]:1500}},
   'perfect-machine':{stats:{[A]:600,[G]:200}},
-  comeback:{fromLap:8,floor:400,stats:{[A]:1500,[V]:300,[G]:400}},
+  comeback:{floor:400,stats:{[A]:1500,[V]:300,[G]:400}},
   'corner-master':{bankKmh:30,seconds:4,stats:{[A]:2000,[V]:800}},
   'hunting-season':{seconds:8,chaseMeters:25,stats:{[G]:1500,[V]:800},chase:{[G]:600,[V]:300},keepSeconds:3},
   'final-sprint':{early:{[A]:1000,[V]:400},stats:{[G]:1000,[B]:1000},seconds:6,reward:{[G]:1000,[B]:1000}},
@@ -43,16 +43,21 @@ const DESCRIBE={
   gambling:i=>`증강의 음수 능력치 ${Math.round(T.gambling.relief[i]*100)}% 완화 · 완화할 페널티가 없는 랩은 ${say(T.gambling.stats[i])}`,
   growth:i=>`랩을 마칠 때마다 ${say(T.growth.stats[i])} · 최대 ${T.growth.maxLaps}회`,
 };
-const effectOf=(id,stage)=>DESCRIBE[id]?DESCRIBE[id](stage-1):IMPLEMENTED_SYNERGIES[id];
+// 랩 번호가 들어가는 효과 문구. 랩 번호는 경기 길이(race-format.js)에서만 읽는다.
+const LAP_DESCRIBE={
+ comeback:w=>`${w.spurt.join('·')}랩 언더독 최고속도 보너스 최소 ${pct(T.comeback.floor)} · ${say(T.comeback.stats)}`,
+ 'final-sprint':w=>`${w.holdThrough}랩까지 올인의 가속 페널티 없이 ${say(T['final-sprint'].early)} · ${w.reward.join('·')}랩 ${say(T['final-sprint'].stats)} · ${w.last}랩은 한계 돌파 대신 첫 추월·근접 수비 뒤 ${T['final-sprint'].seconds}초간 ${say(T['final-sprint'].reward)} 추가`,
+};
+const effectOf=(id,stage,laps)=>DESCRIBE[id]?DESCRIBE[id](stage-1):LAP_DESCRIBE[id]?LAP_DESCRIBE[id](lapWindows(laps)):IMPLEMENTED_SYNERGIES[id];
 export const IMPLEMENTED_SYNERGIES=Object.freeze({
  ...Object.fromEntries(Object.entries(DESCRIBE).map(([id,f])=>[id,f(1)])),
  redzone:`한계 돌파와 집중 주행이 겹치는 동안 그립 손실 없음 · ${say(T.redzone.stats)}`,
  overcharge:`파워 뱅크 충전 요구량 120 → ${T.overcharge.requiredKmh}km/h · 방출 중 ${say(T.overcharge.stats)}`,
  'perfect-machine':`완성 뒤 첫 실수의 완벽주의자 페널티 1회 면제 · 이번 랩에 실수가 없는 동안 ${say(T['perfect-machine'].stats)}`,
- comeback:`${T.comeback.fromLap}·9·10랩 언더독 최고속도 보너스 최소 ${pct(T.comeback.floor)} · ${say(T.comeback.stats)}`,
+ comeback:LAP_DESCRIBE.comeback(lapWindows()),
  'corner-master':`지정 코너를 깨끗이 탈출하면 ${T['corner-master'].seconds}초간 ${say(T['corner-master'].stats)} · 다음 파워 뱅크 충전 +${T['corner-master'].bankKmh}km/h`,
  'hunting-season':`정상 추월 뒤 ${T['hunting-season'].seconds}초간 ${say(T['hunting-season'].stats)} · 앞차 ${T['hunting-season'].chaseMeters}m 안에서는 ${say(T['hunting-season'].chase)}`,
- 'final-sprint':`8랩까지 올인의 가속 페널티 없이 ${say(T['final-sprint'].early)} · 9·10랩 ${say(T['final-sprint'].stats)} · 10랩은 한계 돌파 대신 첫 추월·근접 수비 뒤 ${T['final-sprint'].seconds}초간 ${say(T['final-sprint'].reward)} 추가`,
+ 'final-sprint':LAP_DESCRIBE['final-sprint'](lapWindows()),
 });
 // 카드·HUD 알림용 짧은 문구. 자세한 조건은 effect 에 있다.
 const BRIEF={
@@ -66,10 +71,10 @@ const BRIEF={
   redzone:()=>`그립 손실 없음 · 속도 ${pct(T.redzone.stats[V])}`,
   overcharge:()=>`충전 ${T.overcharge.requiredKmh}km/h · 속도 ${pct(T.overcharge.stats[V])}`,
   'perfect-machine':()=>`무실수 가속 ${pct(T['perfect-machine'].stats[A])}`,
-  comeback:()=>`${T.comeback.fromLap}랩부터 가속 ${pct(T.comeback.stats[A])}`,
+  comeback:(_,w)=>`${w.spurt[0]}랩부터 가속 ${pct(T.comeback.stats[A])}`,
   'corner-master':()=>`코너 탈출 가속 ${pct(T['corner-master'].stats[A])}`,
   'hunting-season':()=>`추월 뒤 그립 ${pct(T['hunting-season'].stats[G])}`,
-  'final-sprint':()=>`가속 ${pct(T['final-sprint'].early[A])} · 9랩부터 그립 ${pct(T['final-sprint'].stats[G])}`,
+  'final-sprint':(_,w)=>`가속 ${pct(T['final-sprint'].early[A])} · ${w.reward[0]}랩부터 그립 ${pct(T['final-sprint'].stats[G])}`,
 };
 const FLAGS=Object.freeze({engine:1,acceleration:2,cornering:4,overtaking:8,defense:16,growth:32,redzone:64,
  overcharge:128,'perfect-machine':256,comeback:512,'hunting-season':1024,'final-sprint':2048,'corner-master':4096,gambling:8192});
@@ -84,7 +89,7 @@ function chosen(rt,view,records){
  return [...(family?[family]:[]),...view.matches.filter(m=>available(rt,m.id)&&
   (m.type==='ultimate'?m.id===view.ultimateCandidate:m.type==='special'&&!m.blockedBy))];
 }
-const desc=m=>freeze({...m,effect:effectOf(m.id,m.stage??2),brief:BRIEF[m.id]((m.stage??2)-1)});
+const desc=(m,laps)=>freeze({...m,effect:effectOf(m.id,m.stage??2,laps),brief:BRIEF[m.id]((m.stage??2)-1,lapWindows(laps))});
 const cmp=(n,i)=>Math.max(AUGMENT_STAT_FLOOR,Math.min(caps[i],n));
 const on=(at,tick)=>at?.from>0&&at.from<=tick&&tick<at.until;
 const initial=()=>({entries:new Map(),mask:0,lastTick:-1,finished:false,since:{},keep:{},trophies:new Set()});
@@ -94,7 +99,7 @@ export function enableSynergies(race){
  const rt={rules:SYNERGY_RULES,cars:new Map(race.cars.map(c=>[c.id,initial()])),archive:new Map(),cardIds,
   cornerCourse:evolutionCorners(race.track).length>0,register(carId,raceId){
     const st=this.cars.get(carId);if(!st||st.ledger)return;
-    st.ledger=createSynergyState({raceId,carIds:[carId],cardIds});
+    st.ledger=createSynergyState({raceId,carIds:[carId],cardIds,laps:formatOf(race.laps).laps});
   },
   receipt(receipt){
     if(!receipt)return;
@@ -113,7 +118,7 @@ export function enableSynergies(race){
     for(const m of now){
       const old=st.entries.get(m.id);
       if(old&&old.stage===m.stage)continue;
-      st.entries.set(m.id,{...desc(m),completedTick:race.tick,active:old?.active??false,activeTicks:old?.activeTicks??0,activations:old?.activations??0,
+      st.entries.set(m.id,{...desc(m,race.laps),completedTick:race.tick,active:old?.active??false,activeTicks:old?.activeTicks??0,activations:old?.activations??0,
         ...(m.id==='final-sprint'?{suppressedTicks:0,rewardActiveTicks:0,rewardTick:null,rewardReason:null}:{}),
         ...(m.id==='corner-master'?{bankCredits:0,bankCreditKmh:0}:{}),
         ...(m.id==='overcharge'?{rule:'charge-threshold',requiredKmh:T.overcharge.requiredKmh}:{})});
@@ -153,10 +158,10 @@ function preview(race,carId,candidateId,futurePools=[]){
  const rt=race.synergyTrial,st=lookup(race,carId);if(!st?.ledger)return null;
  const v=previewSynergyChoice(st.ledger,carId,candidateId);if(!v)return null;
  const pools=futurePools.map(pool=>pool.filter(id=>rt.cardIds.includes(id)&&!['C02','L03'].includes(id)));
- const prior=st.ledger.cars[carId],now=chosen(rt,v,[...prior,{cardId:candidateId,lap:TRIAL_SELECTION_LAPS[prior.length]}]);
+ const prior=st.ledger.cars[carId],now=chosen(rt,v,[...prior,{cardId:candidateId,lap:formatOf(race.laps).selectionLaps[prior.length]}]);
  const family=now.find(m=>m.type==='family'),old=[...st.entries.values()].find(e=>e.type==='family');
  const completes=now.filter(m=>{const e=st.entries.get(m.id);return !e||e.stage!==m.stage;})
-  .map(m=>m.type==='family'&&old&&old.id!==m.id?freeze({...desc(m),replaces:old.label}):desc(m)), progress=[];
+  .map(m=>m.type==='family'&&old&&old.id!==m.id?freeze({...desc(m,race.laps),replaces:old.label}):desc(m,race.laps)), progress=[];
  for(const def of SYNERGY_RECIPES){
    if(!available(rt,def.id)||def.blockedBy||st.entries.has(def.id)&&def.type!=='family'||completes.some(x=>x.id===def.id&&x.stage!==1))continue;
    if(def.type==='family'&&family?.stage===2||def.type==='ultimate'&&v.ultimateCandidate)continue;
@@ -167,9 +172,21 @@ function preview(race,carId,candidateId,futurePools=[]){
    if(!reachable.length)continue;
    const missing=def.type==='family'?[def.members.filter(id=>reachable.some(ids=>ids.includes(id))).join('/')]:
      reachable.map(ids=>ids.join('/'));
-   progress.push(freeze({id:def.id,type:def.type,label:def.label,effect:IMPLEMENTED_SYNERGIES[def.id],have,need,missing:freeze(missing)}));
+   progress.push(freeze({id:def.id,type:def.type,label:def.label,effect:effectOf(def.id,2,race.laps),have,need,missing:freeze(missing)}));
  }
  return freeze({completes:freeze(completes),progress:freeze(progress)});
+}
+// 페널티가 있는 랩인지는 랩 시작(또는 획득) 때 정한다. 규칙 1의 같은 함수에 경기 길이만 더했다.
+function hasLapDownside(cards,lap,mask,laps){
+ return cards.some(({data,evolution})=>{
+   switch(data.id){
+     case 'C03':case 'C07':return evolution?.evolvedTick==null;
+     case 'L04':return lap!==laps||!(mask&FLAGS['final-sprint']);
+     case 'L06':return lap<=data.effects[0].throughLap;
+     case 'L01':case 'L07':case 'L08':case 'L09':return true;
+     default:return false;
+   }
+ });
 }
 // direction 1 = 바로 뒤차, −1 = 바로 앞차. 같은 랩에서 실제로 달리는 차만 본다.
 function neighbour(race,car,rankOf,direction,meters){
@@ -182,7 +199,7 @@ function neighbour(race,car,rankOf,direction,meters){
 const guardSteps=st=>Math.min(T.defense.guardMax,Math.floor(st.guardTicks/ticks(T.defense.guardSeconds)));
 function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  const mask=st.mask;if(!mask)return null;
- const {session:s}=car,lap=s.lap+1,owned=id=>cards.find(x=>x.data.id===id);
+ const {session:s}=car,lap=s.lap+1,windows=lapWindows(race.laps),owned=id=>cards.find(x=>x.data.id===id);
  const l04=mask&(FLAGS['final-sprint']|FLAGS.redzone)?owned('L04'):null;
  const changes=[],add=(id,i,bp)=>{
    if(!bp)return;
@@ -217,14 +234,14 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  }
  if(has('defense')&&hold('defense',1,T.defense.meters))give('defense',T.defense.stats[tier('defense')]);
  if(has('defense'))give('defense',T.defense.guard[tier('defense')],guardSteps(st));
- if(has('comeback')&&lap>=T.comeback.fromLap){
+ if(has('comeback')&&lap>=windows.spurt[0]){
    const at=rankOf(car.id);add('comeback',0,Math.max(0,T.comeback.floor-Math.min(700,at.index*100)));give('comeback',T.comeback.stats);
  }
  if(has('final-sprint')){
    const t=T['final-sprint'];
-   if(lap<=8){const loss=owned('L06')?.progress[0].special.penalty??0;if(loss<0){add('final-sprint',1,-loss);relieveL06=true;}give('final-sprint',t.early);}
+   if(lap<=windows.holdThrough){const loss=owned('L06')?.progress[0].special.penalty??0;if(loss<0){add('final-sprint',1,-loss);relieveL06=true;}give('final-sprint',t.early);}
    else give('final-sprint',t.stats);
-   if(lap===10){
+   if(lap===windows.last){
      if(on(l04?.progress[0],tick)){
        for(const [key,bp] of Object.entries(l04.data.effects[0].stats))add('final-sprint',stats.indexOf(key),-bp);
        suppressL04=true;
@@ -248,7 +265,7 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  }
  if(has('gambling')){
    const k=tier('gambling');
-   gamblingFallback=st.gamblingLap===lap?st.gamblingFallback:!hasLapDownside(cards,lap,mask);
+   gamblingFallback=st.gamblingLap===lap?st.gamblingFallback:!hasLapDownside(cards,lap,mask,windows.last);
    if(gamblingFallback)give('gambling',T.gambling.stats[k]);
    else for(const [id,i,bp] of negatives??[]){
      // 이미 없앤 페널티(레드존·최후의 질주)를 두 번 줄이지 않는다.
@@ -260,7 +277,7 @@ function projectSynergies(st,race,car,tick,cards,totals,rankOf,negatives){
  // Stat passives/windows are lit only for a nonzero post-cap applied change, not paper gains.
  for(const [bit,i,bp] of changes)if(cmp(totals[i],i)!==cmp(totals[i]-bp,i))active|=bit;
  return {st,active,near,gamblingLap:lap,gamblingFallback,gamblingRelief,suppressL04,sprintReward,relieveL04,redzoneGripRelief,overcharge:!!has('overcharge'),
-    observeBank:!!has('corner-master'),observeSprint:!!has('final-sprint')&&lap===10&&!st.sprintUsed};
+    observeBank:!!has('corner-master'),observeSprint:!!has('final-sprint')&&lap===windows.last&&!st.sprintUsed};
 }
 function settleSynergies(frame,car,race,row,passes,cards,rank){
  const {st}=frame;if(st.lastTick===race.tick)return;
@@ -304,7 +321,7 @@ function settleSynergies(frame,car,race,row,passes,cards,rank){
  }
  if(frame.observeSprint){
    const defended=observeCornerPassage(st.finalCorner,car,race,row,()=>rank().rows)?.defended;
-   const passed=passes?.some(p=>p.passerId===car.id&&p.tick===tick&&p.lap===10&&p.passTick>st.since['final-sprint']);
+   const passed=passes?.some(p=>p.passerId===car.id&&p.tick===tick&&p.lap===lapWindows(race.laps).last&&p.passTick>st.since['final-sprint']);
    if(defended||passed){st.sprintUsed=true;st.sprintUntil=tick+1+ticks(T['final-sprint'].seconds);
      const e=st.entries.get('final-sprint');e.rewardTick=tick;e.rewardReason=passed?'pass':'defense';}
  }
