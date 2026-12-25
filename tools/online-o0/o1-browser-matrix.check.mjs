@@ -20,7 +20,7 @@ try{
   let relay,host,guest;
   try{
    relay=await startO1OrderRelay(s.url,condition);
-   const url=relay.url+'/online-o1.html?lab=1&check=1';
+   const url=relay.url+'/online-o1.html?lab=1&check=1&quality=fixed';
    host=await browsers[0].newPage({viewport:{width:900,height:520}});
    guest=await browsers[1].newPage({viewport:{width:900,height:520}});
    const errors=[];for(const p of [host,guest]){p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)});}

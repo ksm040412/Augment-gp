@@ -11,6 +11,7 @@ import {createKeyState,KEYMAP} from '../input/key-state.js';
 import {createPointerTracker} from '../input/pointer-tracker.js';
 import {combineInputs} from '../input/combine.js';
 import {bindTouchButtons,isGameKey} from '../input/dom-bindings.js';
+import {createAutoQuality,createNetWatch,troubleText} from './o1-auto-quality.js';
 
 const $=id=>document.getElementById(id), ZERO=Object.freeze({steer:0,throttle:0,brake:0,steerHeld:false});
 const drivable=phase=>phase==='RACING'||phase==='RESUME';
@@ -58,7 +59,7 @@ export function o1Lineup(selfId,size=2){
   return {humanId,others:ids.filter(id=>id!==selfId),show};
 }
 
-export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null,me=DEFAULT_PERSON,rival=null}){
+export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null,me=DEFAULT_PERSON,rival=null,quality=createAutoQuality()}){
   const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack(trackId);
   if(!isCurrent())throw new Error('O1 view superseded');
   const stage=$('o1-stage'),canvas=$('o1-canvas'),signals=$('o1-lights'),message=$('o1-message'),rearSlot=$('o1-rear');
@@ -87,6 +88,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   }
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
+  const net=createNetWatch(),trouble=$('o1-trouble');
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
   stage.dataset.self=selfId;stage.dataset.view=scene.view;stage.dataset.phase=phase;
   stage.removeAttribute('data-rendered');
@@ -97,7 +99,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   }
   function resize(){
     if(disposed||contextLost)return;
-    dirty=true;const rect=canvas.getBoundingClientRect();scene.resize(Math.max(1,rect.width),Math.max(1,rect.height),window.devicePixelRatio);
+    dirty=true;const rect=canvas.getBoundingClientRect();scene.resize(Math.max(1,rect.width),Math.max(1,rect.height),Math.min(window.devicePixelRatio||1,quality.cap));
     const box=$('view3d-rear-mirror').getBoundingClientRect();
     rearBox=box.width>=60?{x:box.left-rect.left,y:rect.bottom-box.bottom,width:box.width,height:box.height}:null;
   }
@@ -105,7 +107,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   function setPhase(next){
     if(next===phase)return;
     if(!(drivable(phase)&&drivable(next)))clearInput();
-    dirty=true;phase=next;stage.dataset.phase=phase;
+    dirty=true;phase=next;stage.dataset.phase=phase;net.reset();quality.pause();
     if(!drivable(phase)){audio.setActive(false);signals.hidden=true;goUntil=0;note='';}
   }
   function setSignal(s){
@@ -118,6 +120,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     if(!s.go&&n>lit&&n>0)cue={kind:'red',lit:n,token:'grid-'+n};
     if(!go&&s.go&&frames>0&&lit>0)goUntil=performance.now()+800;
     lit=n;go=s.go;
+    if(go&&phase==='RACING'&&Number.isFinite(s.serverNow))net.snapshot(performance.now(),s.serverNow);
   }
   function unlock(e){
     if(!e.isTrusted||!wantSound||unlocking||document.hidden||audio.status().enabled)return;
@@ -126,12 +129,13 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   listen(document,'pointerdown',unlock,{capture:true});listen(document,'keydown',unlock,{capture:true});
   listen(cameraButton,'click',()=>setView(scene.view==='cockpit'?'tcam':'cockpit'));
   listen(soundButton,'click',e=>{wantSound=!wantSound;soundButton.setAttribute('aria-pressed',String(wantSound));wantSound?unlock(e):audio.disable();});
-  listen(rearButton,'click',()=>{showRear=!showRear;rearSlot.hidden=!showRear;$('view3d-left-hud').toggleAttribute('data-rear',showRear);rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();});
-  listen(window,'resize',resize);listen(document,'visibilitychange',()=>{clearInput();previous=0;if(document.hidden)audio.setActive(false);});
+  const setRear=on=>{showRear=on;rearSlot.hidden=!showRear;$('view3d-left-hud').toggleAttribute('data-rear',showRear);rearButton.setAttribute('aria-pressed',String(showRear));scene.resetRearMirror();resize();};
+  listen(rearButton,'click',()=>{if(!showRear)quality.keepMirror();setRear(!showRear);});
+  listen(window,'resize',resize);listen(document,'visibilitychange',()=>{clearInput();previous=0;quality.pause();net.reset();if(document.hidden)audio.setActive(false);});
   listen(canvas,'webglcontextlost',e=>{e.preventDefault();contextLost=true;clearInput();audio.setActive(false);stage.removeAttribute('data-rendered');onFault('그래픽 연결이 중단되었습니다. 화면을 다시 열어 같은 좌석으로 재접속하세요.');});
   listen(canvas,'webglcontextrestored',()=>{contextLost=false;resize();previous=0;});
   const ro=new ResizeObserver(resize);ro.observe(stage);ro.observe($('view3d-rear-mirror'));
-  soundButton.setAttribute('aria-pressed','true');rearButton.setAttribute('aria-pressed','true');rearSlot.hidden=false;$('view3d-left-hud').setAttribute('data-rear','');
+  soundButton.setAttribute('aria-pressed','true');setRear(!quality.state().mirrorOff); // 앞 경기에서 자동으로 껐으면 새 화면에서도 끈 채로 시작한다
   setView('cockpit');resize();
   function frame(now){
     if(disposed)return;
@@ -148,7 +152,14 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     if(phase==='RACING'){ownRoll+=(p.vx*Math.cos(p.heading)+p.vy*Math.sin(p.heading))*dt;for(const r of rows)rolls.set(r.id,rolls.get(r.id)+(r.vx*Math.cos(r.heading)+r.vy*Math.sin(r.heading))*dt);}
     rivals=rows.map(r=>({...r,id:show(r.id),roll:rolls.get(r.id),ghost:!!r.done}));
     if(lastSelfRecovery!==p.recoveries){scene.resetRearMirror();lastSelfRecovery=p.recoveries;}
-    if(dirty||phase==='RACING'&&go){
+    const live=phase==='RACING'&&go;
+    if(live){
+      // 그리기 전에 바꾼다. 그린 뒤 크기를 바꾸면 한 장이 검게 비친다.
+      const change=quality.frame(now,{dpr:window.devicePixelRatio||1,hasMirror:showRear&&!!rearBox});
+      if(change==='resolution')resize();else if(change==='mirror')setRear(false);
+      showText(trouble,troubleText(net.frame(now),quality.note(now)));
+    }else{quality.pause();showText(trouble,'');}
+    if(dirty||live){
       scene.frame(dt,showRear&&rearBox?{now,fps:20,box:rearBox}:null);dirty=false;
       frames++;onRenderSubmitted(now);if(frames===1||!stage.hasAttribute('data-rendered'))stage.dataset.rendered='ag07';
     }
@@ -177,7 +188,9 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
       halo:s.car.pillar.opacity,helmet:s.car.playerHelmet,livery:s.car.playerLivery};
     return visualBuild;
   }
-  return {trackId,setView,clearInput,setRival,
+  // 진단용. 화면 크기(CSS px)와 실제로 그리는 해상도.
+  const screen=()=>({width:Math.round(canvas.clientWidth),height:Math.round(canvas.clientHeight),ratio:window.devicePixelRatio||1,renderWidth:canvas.width,renderHeight:canvas.height,mirror:showRear&&!!rearBox,...quality.state()});
+  return {trackId,screen,setView,clearInput,setRival,
     // 경기 길이만 바뀌면 3D 장면은 두고 카드 설명만 새 길이로 다시 붙인다.
     lapsChanged(){cards?.destroy();cards=mountCards();},setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
     stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),rivalLook:frames?scene.stats().car.rivalLook:null,self:{...player},
@@ -187,6 +200,6 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
       scene.resetRearMirror();scene.disposeDriverAppearance();scene.renderer.dispose();scene.renderer.forceContextLoss();
       // A later room gets its own canvas/context; never initialize WebGL on an explicitly lost canvas.
       canvas.replaceWith(canvas.cloneNode(false));stage.removeAttribute('data-rendered');stage.removeAttribute('data-self');stage.dataset.phase='LOBBY';
-      signals.hidden=true;showText(message,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
+      signals.hidden=true;showText(message,'');showText(trouble,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
     }};
 }
