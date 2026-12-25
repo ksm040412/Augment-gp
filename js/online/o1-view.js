@@ -67,6 +67,7 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
   let player={...start,id:selfId,speed:0},rivals=otherIds.map(id=>({...start,id:show(id),roll:0}));
   const rolls=new Map(otherIds.map(id=>[id,0]));let ownRoll=0,rivalSeat=null,phase='LOBBY',disposed=false,req=0,previous=0,hudAt=-Infinity,frames=0,rearBox=null;
   let go=false,lit=0,goUntil=0,resumeUntil=0,note='',cue=null,lastSelfRecovery=null,latestTick=null;
+  let idleSelf=null,idleRival=null;
   let showRear=true,wantSound=true,unlocking=false,contextLost=false,dirty=true;
   const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:trackDef?.brakeBoards??null,
     player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
@@ -144,9 +145,10 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
     if(now-hudAt<90)return;hudAt=now;
     hud.update(p,rivals,{go,tick:state.tick,phase,view:scene.view});
     const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
-    showText($('o1-rival-input'),'상대 · '+(rivalSeat?.out?'기권 (AI 운전)':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
+    showText($('o1-rival-input'),'상대 · '+(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
-    const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
+    const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
+      idleSelf?.state==='warn'?'조작이 없어요 · '+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
   }
   req=requestAnimationFrame(frame);
@@ -160,7 +162,7 @@ export async function createO1View({selfId,size=2,track,trackDef,onInput,readFra
       halo:s.car.pillar.opacity,helmet:s.car.playerHelmet};
     return visualBuild;
   }
-  return {setView,clearInput,setPhase,setSignal,setStatus(text){note=String(text??'');},
+  return {setView,clearInput,setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
     stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),self:{...player},
       others:rivals.map(p=>({...p})),input:{...input.sample()}}),
     dispose(){

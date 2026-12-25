@@ -1,5 +1,5 @@
 // 끊긴 뒤 같은 차로 돌아오는 판단만 한다. 화면·소켓을 모른다. 시간 값은 유예(서버 규칙) 말고는 모두 제안이다.
-export const GRACE_MS=15000,LOBBY_GRACE_MS=120000; // room.mjs의 재접속 유예(경기 중, 대기실)와 같은 값
+export const GRACE_MS=15000,LOBBY_GRACE_MS=120000,DONE_GRACE_MS=30*60000; // room.mjs의 재접속 유예(경기 중, 대기실)와 같은 값. 완주한 차는 방이 열려 있는 동안(최대 30분) 돌아올 수 있다
 export const RETURN=Object.freeze({firstMs:300,retryMs:2000,attemptMs:6000,maxTries:12,windowMs:60000});
 // 저절로 끊긴 이유. 직접 해제(manual)와 장면 준비 실패(scene)는 넣지 않는다.
 const SELF=new Set(['hidden','offline','closed','heartbeat','blocked','timeout','socket-error','server-backpressure','server-busy']);
@@ -13,7 +13,7 @@ export const causeText=reason=>CAUSE[reason]??'서버와의 연결이 갑자기 
 
 export function createReturn({lostFor,resume,visible=()=>true,online=()=>true,now=()=>performance.now(),
   later=(f,ms)=>setTimeout(f,ms),cancel=clearTimeout}){
-  let cause=null,auto=false,busyAt=null,timer=null,tries=[],finished=false,grace=GRACE_MS;
+  let cause=null,auto=false,busyAt=null,timer=null,tries=[],finished=false,completed=false,grace=GRACE_MS;
   const stop=()=>{if(timer!==null)cancel(timer);timer=null;};
   const inGrace=()=>{const t=lostFor();return t!==null&&t<grace;};
   const spare=()=>{tries=tries.filter(t=>now()-t<RETURN.windowMs);return tries.length<RETURN.maxTries;};
@@ -24,8 +24,8 @@ export function createReturn({lostFor,resume,visible=()=>true,online=()=>true,no
   }
   return {
     // 달리던 연결이 끊겼다. allow: 원래는 자동이 아닌 이유도 이번만 자동으로 돌아간다(화면 전환 직후의 3D 멈춤).
-    lost(reason,{allow=false,ended=false,lobby=false}={}){
-      grace=lobby?LOBBY_GRACE_MS:GRACE_MS;busyAt=null;finished=ended;cause=!online()&&reason!=='manual'&&SELF.has(reason)&&reason!=='hidden'?'offline':reason;
+    lost(reason,{allow=false,ended=false,lobby=false,done=false}={}){
+      grace=done?DONE_GRACE_MS:lobby?LOBBY_GRACE_MS:GRACE_MS;busyAt=null;finished=ended||done;completed=done;cause=!online()&&reason!=='manual'&&SELF.has(reason)&&reason!=='hidden'?'offline':reason;
       auto=allow||SELF.has(reason);plan(RETURN.firstMs);
     },
     // 재접속 시도가 실패했다. 다시 해도 소용없는 이유면 자동 시도를 멈춘다.
@@ -51,7 +51,7 @@ export function createReturn({lostFor,resume,visible=()=>true,online=()=>true,no
         auto&&!online()?'인터넷이 돌아오면 같은 차에 자동으로 다시 연결해요.':
         auto&&!visible()?'이 화면으로 돌아오면 같은 차에 자동으로 다시 연결해요.':
         auto&&timer!==null?'같은 차에 자동으로 다시 연결할게요.':'같은 차로 돌아오려면 아래 버튼을 눌러 주세요.';
-      return {cause,busy,expired,text:causeText(cause)+' '+next,seconds:finished||left<=0?null:Math.ceil(left/1000)};
+      return {cause,busy,expired,text:causeText(cause)+(completed?' 완주 기록은 그대로예요.':'')+' '+next,seconds:finished||left<=0?null:Math.ceil(left/1000)};
     },
   };
 }

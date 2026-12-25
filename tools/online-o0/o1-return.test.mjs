@@ -49,3 +49,9 @@ test('대기실에서 떠났으면 2분까지 기다리고, 경기 중이면 15�
   const m=lab();m.s.visible=false;m.lose('hidden',{lobby:true});m.go(LOBBY_GRACE_MS+1);assert.match(m.r.view().text,/2분이 지나/);
   m.join();m.lose('hidden');assert.equal(m.r.view().seconds,15);
 });
+test('8대 경기를 완주한 뒤 끊기면 15초가 지나도 자동으로 돌아가고, 끝났다거나 기권했다고 하지 않는다',()=>{
+  const l=lab();l.s.visible=false;l.lose('hidden',{done:true});assert.equal(l.r.view().seconds,null);l.go(90000);
+  assert.equal(l.r.view().expired,false);assert.match(l.r.view().text,/완주 기록은 그대로예요/);assert.doesNotMatch(l.r.view().text,/15초|기권/);
+  l.s.visible=true;l.r.comeBack();l.go(10);assert.deepEqual(l.s.resumes,[90000]);
+  l.join();l.s.visible=false;l.lose('hidden');l.go(GRACE_MS+1);assert.match(l.r.view().text,/15초가 지났어요/);assert.doesNotMatch(l.r.view().text,/완주/);
+});
