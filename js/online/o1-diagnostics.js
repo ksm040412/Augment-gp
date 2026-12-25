@@ -49,6 +49,6 @@ export function qualityReport({endpoint,phase,connected,render,net,pred,now=new 
     localApplicationBytes:{rx:net.inBytes,tx:net.outBytes},disconnects:net.drops,lastClose:net.lastDisconnect,
     schedulerStalls:net.schedulerGaps,peakQueuedSendBytes:net.peakQueuedSendBytes,correction:{comparisons:pred?.corrections??null,
       over10cm:pred?.correctionsOver10cm??null,lastM:pred?.lastCorrectionM??null,
-      maxM:pred?.maxCorrectionM??null,hardResets:pred?.hardResets??null,sameTickErrorP95M:pred?.errorP95M??null,
+      maxM:pred?.maxCorrectionM??null,impacts:pred?.impactRebases??null,impactMaxM:pred?.impactMaxCorrectionM??null,hardResets:pred?.hardResets??null,sameTickErrorP95M:pred?.errorP95M??null,
       interpolationStops:pred?.interpolationStops??null}};
 }

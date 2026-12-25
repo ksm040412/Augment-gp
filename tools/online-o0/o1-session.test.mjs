@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 import {createO1Session,validatedSocketURL,suggestedSocketURL} from '../../js/online/o1-session.js';
 
 const localPage='http://localhost:9100/online-o1.html';
@@ -18,7 +19,7 @@ function simulated(page=securePage){
   const api=createO1Session({page,socketFactory,now:()=>t,onMessage:m=>records.push(m),
     onConnection:m=>changes.push(m),onClock:(...v)=>clock.push(v)});
   const welcome=(s,p={})=>s.receive({type:'welcome',code:'FACE00FF',token,participantId:'fake-pid',
-    mode:'o1',trackId:'harbor-ring',runId:'R',aiCount:0,carId:'car-2',phase:'LOBBY',inputSeq:-1,...p});
+    mode:'o1',wire:WIRE_VERSION,trackId:'harbor-ring',runId:'R',aiCount:0,carId:'car-2',phase:'LOBBY',inputSeq:-1,...p});
   return {api,sockets,records,changes,welcome,clock,advance(dt){t+=dt}};
 }
 const drive=()=>({steer:0,throttle:1,brake:0});
@@ -39,7 +40,7 @@ test('two-seat protocol, room/credential separation and monotonic input sequence
   t.after(()=>api.forget());
   api.open({mode:'join',endpoint,access,code:'FACE00FF'});
   const s=sockets[0];s.open();assert.deepEqual(s.wire,[{type:'authorize',token:access}]);
-  s.receive({type:'authorized'});assert.deepEqual(s.wire[1],{type:'join',mode:'o1',code:'FACE00FF'});
+  s.receive({type:'authorized'});assert.deepEqual(s.wire[1],{type:'join',mode:'o1',wire:WIRE_VERSION,code:'FACE00FF'});
   welcome(s);assert.equal(api.state().carId,'car-2');
   assert.equal(JSON.stringify(records).includes(token),false);assert.equal(JSON.stringify(records).includes('fake-pid'),false);
   assert.equal(api.localDeadline(2500,450,300),2350);
@@ -57,10 +58,10 @@ test('reconnect accepts only the same O1 run/seat; previous socket events and it
   const {api,sockets,records,welcome}=simulated();
   t.after(()=>api.forget());
   api.open({mode:'create',endpoint});let s=sockets[0];s.open();
-  assert.deepEqual(s.wire[0],{type:'create',mode:'o1',aiCount:0});welcome(s);
+  assert.deepEqual(s.wire[0],{type:'create',mode:'o1',wire:WIRE_VERSION,aiCount:0});welcome(s);
   s.receive({type:'snapshot',phase:'RACING',seq:1});assert.equal(api.input(drive()),1);
   api.disconnect('offline');assert.equal(api.state().canResume,true);assert.equal(api.input(drive()),null);
-  api.resume();const resumed=sockets[1];resumed.open();assert.deepEqual(resumed.wire[0],{type:'resume',mode:'o1',code:'FACE00FF',token});
+  api.resume();const resumed=sockets[1];resumed.open();assert.deepEqual(resumed.wire[0],{type:'resume',mode:'o1',wire:WIRE_VERSION,code:'FACE00FF',token});
   s.receive({type:'result',resultId:'obsolete'});assert.equal(records.some(r=>r.resultId==='obsolete'),false);
   welcome(resumed,{phase:'RACING',inputSeq:7});assert.equal(api.input(drive()),null,'cannot send before new stage boundary known');
   resumed.receive({type:'snapshot',phase:'RACING',seq:2});resumed.receive({type:'selectionState',phase:'RACING',seq:2,owned:['C01','C03'],rolls:2,active:null});

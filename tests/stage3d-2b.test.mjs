@@ -146,7 +146,10 @@ test('[3D-2b] 주행 모드 화면 흐름: ?view=3d&drive=1 만 실제 주행, �
   // 경기 설정(raceOptions)은 경기일 때만 만들고, 경기 · 자유주행 · 단독 주행이 서로 다른 고리를 쓴다. ?view=3d&drive=1 은 그대로 단독 세션
   const options = /const raceOptions = RACE \? \{([\s\S]*?)\} : null;/.exec(v)?.[1]; assert.ok(options);
   assert.match(options, /carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles\(\), order: RACE_GRID\.order,/);
-  assert.match(options, /selectAugments: !ag07Practice,\s*selectionSeed: raceCardSeed\(RACE_GRID\.seasonSeed,RACE_SETUP\.round,ag07Launch\?\.seed\),\s*selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch\?\.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy:synergyApi\?\.enableSynergies $/);
+  assert.match(options, /selectAugments: !ag07Practice,\s*selectionSeed: raceCardSeed\(RACE_GRID\.seasonSeed,RACE_SETUP\.round,ag07Launch\?\.seed\),\s*selectOpponentAugments: !!ag07Presentation && !ag07Practice, lights:ag07Launch\?\.lights, stage4:stage4Active, catalog30:catalog30Active, evolution:evolutionActive, extendedEvolution, legendaryTrial, legendaryOverrides, enableSynergy $/);
+  // 시너지 규칙은 새 규칙이 기본이고, 규칙 표시가 없는 예전 저장을 이어 갈 때만 규칙 1을 쓴다
+  assert.match(v, /let enableSynergy=synergyApi\?\.enableSynergies,legacyRules=false;/);
+  assert.match(v, /if\(prior\.kind==='checkpoint'&&prior\.payload\.synergyRules!==2\)\{\s*enableSynergy=\(await import\('\.\.\/sim\/synergy-runtime-v1\.js'\)\)\.enableSynergiesV1;/);
   assert.match(v, /drive=RACE\?createRaceLoop\(track,raceOptions\):FREE\?createFreeDrive\(track,\{carId:PLAYER_CAR\}\):createDriveLoop\(track,\{carId:PLAYER_CAR\}\);/);
   assert.match(v, /const FREE = SCENE === 'harbor' && !RACE && !SEASON_ROUTE && PARAMS\.get\('free'\) === '1';/);
   assert.deepEqual([...v.matchAll(/createRaceLoop\(track,([^;]*)\);/g)].map((m) => m[1]).slice(1), ['{...raceOptions,legendaryTrial:null,legendaryOverrides:null}'], '경기 고리를 다시 만드는 곳은 전설 시험값을 끄는 한 곳뿐');

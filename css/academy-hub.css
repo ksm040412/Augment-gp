@@ -58,3 +58,13 @@ h1{margin:0;font-size:clamp(39px,3.67vw,58px);font-weight:850;line-height:1.12;l
 @media(orientation:landscape) and (max-height:420px){
  .hub-content:before{height:44svh;background-size:cover,cover,71% auto;background-position:center,center,right 65%;background-repeat:no-repeat}
 }
+/* 누르는 자리 44px, 본문 11px 이상. 낮은 화면은 줄 사이를 줄여 카드 네 장을 그대로 둔다 */
+.hub-brand{min-height:44px}
+@media(orientation:landscape) and (max-height:570px){
+ .hero-actions small,.ac-category,.ac-state,.ac-desc,.ac-location{font-size:11px}
+ .ac-category,.ac-state{padding:1px 4px;line-height:1.1}.ac-title{line-height:1.12}.ac-desc,.ac-location{line-height:1.15}
+ .ac-info{gap:1px}.ac-meta,.ac-location{margin:0}.hero-actions small{max-width:none}
+}
+@media(orientation:landscape) and (max-height:570px){.license{width:max-content}.lic-head small{display:none}}
+@media(orientation:landscape) and (max-height:570px) and (max-width:760px){.ac-location{display:none}}
+.ac-state{font-size:max(11px,clamp(9px,.83vw,13px))}

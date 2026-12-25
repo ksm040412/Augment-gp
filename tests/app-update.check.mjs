@@ -53,13 +53,16 @@ try {
   const calm = await browser.newContext({ reducedMotion: 'reduce' }), quiet = await calm.newPage(); await quiet.goto(site.url + 'app.html'); assert.equal(await quiet.locator('#intro').isVisible(), false); await calm.close();
   ok('첫 방문·연출·감속 설정·7개 화면 크기');
 
-  // 2. 공식 웹 동선 유지, 앱에서 들어온 창만 앱 홈 복귀
+  // 2. 웹으로 바로 들어와도, 앱에서 들어와도 메인 메뉴는 앱 홈 하나. 옵션 없는 첫 주소는 앱 홈으로 가고 뒤로 가기가 되풀이되지 않는다
   const web = await (await browser.newContext()).newPage();
-  for (const p of ['season', 'ag07', 'academy']) { await web.goto(site.url + p + '.html'); assert.equal(await web.locator('[data-app-only]:visible').count(), 0); for (const a of await web.locator('a[data-app-return]').all()) assert.equal(await a.getAttribute('href'), './season.html'); }
+  for (const p of ['season', 'ag07', 'academy']) { await web.goto(site.url + p + '.html'); await web.getByRole('link', { name: /메인 메뉴/ }).first().click(); await web.waitForURL('**/app.html'); }
+  for (const p of ['garage', 'career']) { await web.goto(site.url + p + '.html'); await web.getByRole('link', { name: /메인 메뉴/ }).first().click(); await web.waitForURL('**/app.html'); }
+  await web.goto(site.url + 'career.html'); await web.goto(site.url); await web.waitForURL('**/app.html'); assert.equal(await web.locator('#screen').count(), 0);
+  await web.goBack(); await web.waitForURL('**/career.html'); await web.goForward(); await web.waitForURL('**/app.html');
   await web.goto(site.url + 'season.html'); await web.getByRole('link', { name: '앱 설치 · 오프라인 저장' }).click(); await web.waitForURL('**/app.html'); await web.context().close();
-  for (const p of ['season', 'academy']) { await home.goto(site.url + p + '.html'); await home.locator('a[data-app-return][href="./app.html"]').first().click(); await home.waitForURL('**/app.html'); }
-  await home.goto(site.url + 'ag07.html'); await home.getByRole('link', { name: '앱 홈' }).click(); await home.waitForURL('**/app.html');
-  ok('기존 웹 동선 유지 · 앱 진입 창만 앱 홈 복귀');
+  for (const p of ['season', 'academy']) { await home.goto(site.url + p + '.html'); await home.locator('a[href="./app.html"]').first().click(); await home.waitForURL('**/app.html'); }
+  await home.goto(site.url + 'ag07.html'); await home.getByRole('link', { name: '메인 메뉴' }).click(); await home.waitForURL('**/app.html');
+  ok('메인 메뉴 = 앱 홈 (웹·앱 같음) · 첫 주소 이동 · 뒤로 가기');
 
   // 3. 기존 기록과 다른 앱 캐시를 심고, 저장 중 끊김 → 재시도 이어받기
   await home.goto(site.url + 'season.html#new'); await home.getByText('시즌 생성', { exact: true }).first().click();

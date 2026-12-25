@@ -21,13 +21,13 @@ export const DEFAULT_LIVERY = 'teal';
 // 실제 팀 색·무늬 디자인은 뒤 단계에서 정한다. 플레이어 청록(#00CCCA)과 겹치지 않는 색만 쓴다.
 const rival = (name, body) => Object.freeze({ name, slots: Object.freeze({ ...LIVERIES.teal.slots, body, mirror: body }), pattern: null });
 export const RIVAL_LIVERIES = Object.freeze({
-  'car-1': rival('임시 빨강 (팀 A)', '#E0403A'),
-  'car-2': rival('임시 주황 (팀 B)', '#F28C28'),
-  'car-3': rival('임시 노랑 (팀 C)', '#E9C53A'),
-  'car-4': rival('임시 파랑 (팀 D)', '#3A6FE0'),
-  'car-5': rival('임시 보라 (팀 E)', '#8E5BD9'),
-  'car-6': rival('임시 분홍 (팀 F)', '#D9529B'),
-  'car-7': rival('임시 은색 (팀 G)', '#9AA3AD'),
+  'car-1': rival('임시 빨강 (크레스트윈드)', '#E0403A'),
+  'car-2': rival('임시 주황 (아이언헤론)', '#F28C28'),
+  'car-3': rival('임시 노랑 (문레이크)', '#E9C53A'),
+  'car-4': rival('임시 파랑 (스톰페더)', '#3A6FE0'),
+  'car-5': rival('임시 보라 (오로라폭스)', '#8E5BD9'),
+  'car-6': rival('임시 분홍 (그레이릿지)', '#D9529B'),
+  'car-7': rival('임시 은색 (솔트핀치)', '#9AA3AD'),
 });
 
 // 2-2d 바퀴 색 (제안). 8대 모두 같은 바퀴라 형상 하나를 함께 쓴다 (car-wheels.js, 칸 이름 WHEEL_SLOTS).

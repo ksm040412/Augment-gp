@@ -127,7 +127,7 @@ export function createRaceLoop(track, { carId = PLAYER_ID, paces = {}, styles = 
       }
       const settings={track:track.id??track.name,length:track.length,...lapsField(race.laps),carId,paces,styles,hz,seed:race.seed,selectionSeed,
         grid:race.cars.map(c=>c.id),lights:race.lights,legendaryTrial,legendaryOverrides,
-        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,startReaction,...(jumpStart&&start?{jumpStart:true}:{})};
+        stage4,catalog30,evolution,extendedEvolution,synergy:!!race.synergyTrial,...(race.synergyTrial?.rules===2?{synergyRules:2}:{}),startReaction,...(jumpStart&&start?{jumpStart:true}:{})};
       checkpoint=makeLapCheckpointControl(api,settings,opts,
         f=>clock.advance(clock.stepMs,tick=>commitFrame(tick,f,f.recover)),
         ()=>{input=ZERO;tap.clear();throttleTap=false;pendingRecover=false;inputClock=null;script=null;freeze();timer.show();});

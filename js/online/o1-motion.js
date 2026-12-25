@@ -2,15 +2,19 @@
 // All times passed to this API are monotonic milliseconds; network time has its own origin.
 import {DT,DEFAULT_CAR} from '../sim/params.js';
 import {moveSession} from '../sim/session.js';
-import {CONTACT} from '../sim/contact.js';
+import {CONTACT,overlapAxes} from '../sim/contact.js';
 
-const MS=DT*1000, MAX_REPLAY=15, MAX_COAST=75;
-// Impact smoothing is presentation-only. Never replay an impulse or interpolate through it.
-// A small residual *tangent* to separation softens the camera without undoing the server's
-// separation along the collision normal. After three 28ms time constants it is under 1cm.
-const IMPACT_TAU=28,IMPACT_SKIN=.18;
+const MS=DT*1000, MAX_REPLAY=24, MAX_COAST=75;
+// Impact smoothing is presentation-only. Never replay an impulse.
+// 충돌은 서버만 정하므로 화면은 왕복 시간만큼 앞으로 더 나가 있다가 되돌아온다(뒤에서 세게 받으면 1~2.5m).
+// 한 장에 되돌리지 않고 IMPACT_TAU로 풀어 준다. 부딪힌 상대는 화면 속 내 차를 기준으로 그려서 겹치지 않는다. (제안)
+const IMPACT_TAU=70;
+// 보여 주는 시각은 갑자기 멈추거나 건너뛰지 않고 이 비율 안에서만 빨라지거나 느려진다. 크게 어긋나면 바로 맞춘다. (제안)
+// 상대 차가 한 장에 HOP_M보다 크게 건너뛰면 그 차이를 HOP_TAU 동안 풀어 준다. HOP_MAX_M보다 크면 순간이동(복구)으로 보고 그대로 둔다. (제안)
+const HOP_M=.12,HOP_TAU=90,HOP_MAX_M=6;
+const SLEW=.06,CLOCK_SLEW=.02,SNAP_MS=250;
 const PAIR_NEAR=8,PAIR_END=18; // metres between centres, presentation only
-const APPROACH_NEAR=12,APPROACH_END=26,APPROACH_MS=220;
+const APPROACH_NEAR=12,APPROACH_END=45,APPROACH_MS=350;
 const impactOf=c=>Number.isSafeInteger(c?.impactTick)&&c.impactTick>0?c.impactTick:0;
 const STOP=Object.freeze({steer:0,throttle:0,brake:0});
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
@@ -31,7 +35,7 @@ const cleanOffset=()=>({x:0,y:0,h:0,at:0,tau:65});
 // projection from that routine. No settleSession: lap, recovery and collisions are authoritative.
 function predict(anchor,steps,pending,anchorLocal,track,alpha=0,renderAt=Infinity){
   const row=anchor.self,car=copyPose(row);
-  if(!running(anchor)||row.done||!steps&&!alpha)return {pose:car,display:car};
+  if(!running(anchor)||!steps&&!alpha)return {pose:car,display:car};
   const session={track,car,tick:anchor.tick,s:0,index:row.idx??-1,surface:row.surface??'asphalt',
     wallContact:Infinity,lastSeq:row.ack??0};
   const params=anchor.params;
@@ -72,7 +76,7 @@ function blendVisualPose(a,b,t){
 }
 
 function remotePose(a,b,t){
-  return !b||b.recoveries!==a.recoveries||impactOf(b)!==impactOf(a)?copyPose(a):blendVisualPose(a,b,t);
+  return !b||b.recoveries!==a.recoveries?copyPose(a):blendVisualPose(a,b,t);
 }
 
 // A delayed remote car and a predicted local car are normally shown on different clocks.
@@ -81,11 +85,11 @@ function remotePose(a,b,t){
 // does not perform a local overlap test, move a physics car or synthesize an impulse. Fade
 // back to normal world-space interpolation as the pair opens; once apart, disarm until
 // another server-confirmed contact. No effect on an ordinary close pass.
-function nearPairPose(own,peer,self,weight){
+function nearPairPose(own,peer,self,weight,base){
   const dh=angle(own.heading,self.heading),co=Math.cos(dh),si=Math.sin(dh);
   const dx=peer.x-own.x,dy=peer.y-own.y;
-  return {...peer,x:peer.x+weight*(self.x+co*dx-si*dy-peer.x),
-    y:peer.y+weight*(self.y+si*dx+co*dy-peer.y),heading:peer.heading+weight*dh};
+  return {...base,x:base.x+weight*(self.x+co*dx-si*dy-base.x),
+    y:base.y+weight*(self.y+si*dx+co*dy-base.y),heading:base.heading+weight*angle(base.heading,peer.heading+dh)};
 }
 
 // Presentation only: find the first time two fixed-heading render footprints would
@@ -109,13 +113,20 @@ function approachTime(own,peer,seconds){
   return enter===0&&x*vx+y*vy>0?seconds:enter;
 }
 const smooth=x=>x*x*(3-2*x);
+// 그린 두 차가 겹친 깊이(m). 그림을 고르는 데만 쓴다.
+const box=c=>{const fx=Math.cos(c.heading),fy=Math.sin(c.heading);return {x:c.x,y:c.y,fx,fy,rx:-fy,ry:fx};};
+function drawnOverlap(a,b){
+  if(dist(a,b)>=Math.hypot(CONTACT.length,CONTACT.width))return 0;
+  const axes=overlapAxes(box(a),box(b));return axes?Math.min(...axes.map(k=>k.depth)):0;
+}
 function approachPose(own,peer,self,age,buffered){
   const range=dist(own,peer),u=clamp((APPROACH_END-range)/(APPROACH_END-APPROACH_NEAR),0,1);
-  if(u===0||!own.launched||!peer.launched||own.done||peer.done||own.spinning||peer.spinning)return buffered;
+  if(u===0||!own.launched||!peer.launched)return buffered;
   const span=clamp(age,0,APPROACH_MS)/1000;
-  const t=approachTime(own,peer,span),weight=smooth(u);
+  const t=own.done||peer.done?span:approachTime(own,peer,span),weight=smooth(u);
   const dx=peer.x-own.x+(peer.vx-own.vx)*t,dy=peer.y-own.y+(peer.vy-own.vy)*t;
-  const dh=angle(own.heading,self.heading),co=Math.cos(dh),si=Math.sin(dh);
+  // 내 차가 도는 동안 둘레 차까지 함께 돌리지 않는다.
+  const dh=own.spinning||self.spinning?0:angle(own.heading,self.heading),co=Math.cos(dh),si=Math.sin(dh);
   return {...buffered,x:buffered.x+weight*(self.x+co*dx-si*dy-buffered.x),
     y:buffered.y+weight*(self.y+si*dx+co*dy-buffered.y),heading:buffered.heading+weight*angle(buffered.heading,peer.heading+dh)};
 }
@@ -125,9 +136,19 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   let anchor=null,blocked=null,lastSeq=-1,offset=cleanOffset(),history=[],pending=[],trace=new Map();
   let clockSamples=[],rtts=[],arrivalNoise=0,cursor=-Infinity,starved=false,underruns=0,resets=0;
   let errors=[],maxCorrection=0,totalCorrections=0,correctionsOver10cm=0,lastCorrectionM=null,frames=[],lastFrame=null,overflow=0,sameTickSamples=0;
-  let firstInput=null,responseMs=null,pair=null;
+  let firstInput=null,responseMs=null,shownAt=null,tuned=null,tunedAt=null;
+  const shown=new Map(); // 상대 차 → 직전 목표 자리와 아직 풀지 않은 차이
+  const pairs=new Map(); // 부딪힌 상대 → {hit, floor, recoveries, otherRecoveries}
   let impactRebases=0,impactMaxCorrectionM=0,impactResidualM=0,fencedInputs=0;
-  const clock=()=>clockSamples.length?clockSamples.reduce((a,b)=>a.rtt<b.rtt?a:b).offset:null;
+  const measured=()=>clockSamples.length?clockSamples.reduce((a,b)=>a.rtt<b.rtt?a:b).offset:null;
+  const clock=()=>tuned;
+  // 더 좋은 왕복 측정이 들어와도 달리는 중에는 시계를 조금씩만 옮긴다. 10ms만 건너뛰어도 고속에서는 0.8m가 튄다.
+  function tune(t){
+    const want=measured();
+    if(want===null||tuned===null||tunedAt===null||!running(anchor)||Math.abs(want-tuned)>SNAP_MS)tuned=want;
+    else{const most=CLOCK_SLEW*Math.max(0,t-tunedAt);tuned+=clamp(want-tuned,-most,most);}
+    tunedAt=tunedAt===null?t:Math.max(t,tunedAt);
+  }
   function anchorTime(s){return s.serverNow-(clock()??(s.serverNow-s.arrival));}
   function projectAt(s,t){
     if(!s)return null;
@@ -141,8 +162,21 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     return {...p,x:p.x+offset.x*f,y:p.y+offset.y*f,heading:p.heading+offset.h*f};
   }
   function clearMotion(){
-    pending=[];history=[];trace.clear();offset=cleanOffset();starved=false;cursor=-Infinity;arrivalNoise=0;
-    firstInput=null;pair=null;
+    pending=[];history=[];trace.clear();offset=cleanOffset();starved=false;cursor=-Infinity;shownAt=null;arrivalNoise=0;
+    firstInput=null;pairs.clear();shown.clear();
+  }
+  function ease(c,t,self){
+    const p=shown.get(c.id),dt=p?t-p.t:0;let x=0,y=0;
+    if(p&&dt>=0&&dt<200&&p.c.recoveries===c.recoveries){
+      const f=Math.exp(-dt/HOP_TAU);x=p.x*f;y=p.y*f;
+      const jx=c.x-p.c.x-(c.vx+p.c.vx)*dt/2000,jy=c.y-p.c.y-(c.vy+p.c.vy)*dt/2000,jump=Math.hypot(jx,jy);
+      // 자료가 끊겨 세워 둔 차는 속도만큼 밀지 않는다. 끊김 동안 앞으로 나가는 거리는 MAX_COAST까지다.
+      if(!starved&&jump>HOP_M&&jump<HOP_MAX_M){x-=jx;y-=jy;}
+    }
+    let out=x||y?{...c,x:c.x+x,y:c.y+y}:c;
+    // 부드럽게 푸느라 내 차와 겹쳐 보이게 되면 풀지 않고 바로 제자리에 그린다.
+    if(out!==c&&!c.done&&!self.done&&drawnOverlap(self,out)>drawnOverlap(self,c)+.02){x=y=0;out=c;}
+    shown.set(c.id,{c,t,x,y});return out;
   }
   function snapshot(m,t=now()){
     if(!Number.isFinite(t)||!Number.isFinite(m?.serverNow)||!Number.isSafeInteger(m.tick)||!Array.isArray(m.cars)||
@@ -150,6 +184,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     const self=m.cars.find(c=>c.id===selfId);if(!self)return false;
     if(anchor&&(m.tick<anchor.tick||m.serverNow<anchor.serverNow))return false;
     const next={...m,arrival:t,self,params:self.params?{...DEFAULT_CAR,...self.params}:DEFAULT_CAR};
+    tune(t);
     // A late RACING sample cannot undo an explicitly observed freeze.
     if(blocked&&blocked!==m.phase)return false;
     const changed=!anchor||anchor.phase!==m.phase||anchor.seq!==m.seq||blocked!==null;
@@ -168,19 +203,17 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     anchor=next;blocked=null;
     if(!running(next)||changed){offset=cleanOffset();prior=null;}
     pending=pending.filter(e=>e.seq>(self.ack??-1));
-    const partner=m.cars.find(c=>c.id!==selfId);
-    if(partner&&running(next)){
-      const hit=impactOf(self),same=hit>0&&hit===impactOf(partner);
+    for(const c of m.cars){
+      if(c.id===selfId)continue;
+      const hit=impactOf(self),near=dist(self,c)<PAIR_END;let p=pairs.get(c.id);
       // On reconnect the first state is an absolute baseline, not a second impulse.
-      if(same&&(impact||(changed&&m.tick-hit<=60)))pair={id:partner.id,recoveries:self.recoveries,otherRecoveries:partner.recoveries};
-      if(!same||pair&&(pair.recoveries!==self.recoveries||pair.otherRecoveries!==partner.recoveries||
-        dist(self,partner)>=PAIR_END)||self.done||partner.done)pair=null;
-    }else pair=null;
+      // Show the rival no earlier than this authoritative post-contact sample; every other car keeps its own time.
+      if(running(next)&&near&&hit>0&&hit===impactOf(c)&&(impact||(changed&&m.tick-hit<=60)))
+        pairs.set(c.id,p={hit:p?.hit??hit,floor:m.serverNow,recoveries:self.recoveries,otherRecoveries:c.recoveries});
+      if(p&&(!running(next)||!near||self.done||c.done||p.recoveries!==self.recoveries||p.otherRecoveries!==c.recoveries))pairs.delete(c.id);
+    }
     if(impact){
       impactRebases++;trace.clear();
-      // Do not render a pre-contact rival beside a locally rebased post-contact car.
-      // Advance the presentation cursor just to this authoritative paired sample; never rewind it.
-      cursor=Math.max(cursor,m.serverNow);
       // ACK, not local time, is the durable input fence. An unACKed control demonstrably
       // sampled before impact stays pending for server acknowledgement but cannot be replayed
       // into this new visual trajectory. The half-RTT uncertainty is intentional: do not
@@ -198,17 +231,9 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
       if(impact)impactMaxCorrectionM=Math.max(impactMaxCorrectionM,correction);
       if(old.self.recoveries!==self.recoveries||correction>5||Math.abs(angle(corrected.heading,prior.heading))>0.65){
         offset=cleanOffset();resets++;trace.clear();if(impact)impactResidualM=0;
-      }else if(impact){
-        // O1-c has exactly two human cars. Use their canonical separation direction, not an
-        // independently computed local collision. No radial leftover, no pre-spin heading blend.
-        const peer=m.cars.find(c=>c.id!==selfId&&impactOf(c)===impactOf(self));
-        const nx=peer?self.x-peer.x:0,ny=peer?self.y-peer.y:0,len=Math.hypot(nx,ny);
-        const dx=prior.x-corrected.x,dy=prior.y-corrected.y;
-        const tangent=len>1e-6?clamp((-ny*dx+nx*dy)/len,-IMPACT_SKIN,IMPACT_SKIN):0;
-        offset={x:len?-ny*tangent/len:0,y:len?nx*tangent/len:0,h:0,at:t,tau:IMPACT_TAU};
-        impactResidualM=Math.abs(tangent);
       }else offset={x:prior.x-corrected.x,y:prior.y-corrected.y,h:angle(corrected.heading,prior.heading),at:t,
         tau:impactOf(self)&&m.tick-impactOf(self)<9?IMPACT_TAU:65};
+      if(impact)impactResidualM=Math.hypot(offset.x,offset.y);
     }
     if(!changed && old && t>=old.arrival){
       const variation=Math.abs((t-old.arrival)-(m.serverNow-old.serverNow));
@@ -231,13 +256,14 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   function pong(sent,received,serverNow){
     if(![sent,received,serverNow].every(Number.isFinite)||received<sent||received-sent>5000)return false;
     const rtt=received-sent;
-    push(clockSamples,{rtt,offset:serverNow-(sent+received)/2},16);push(rtts,rtt,256);
+    push(clockSamples,{rtt,offset:serverNow-(sent+received)/2},16);push(rtts,rtt,256);tune(received);
     return true;
   }
   function frame(t=now()){
     if(lastFrame!==null&&t>lastFrame)push(frames,t-lastFrame,256);
     lastFrame=t;
     if(!anchor)return {self:null,others:[],phase:blocked??'LOBBY',tick:0};
+    tune(t);
     const dynamic=running(anchor)&&!blocked;
     const pred=dynamic?projectAt(anchor,t):{pose:copyPose(anchor.self),tick:anchor.tick};
     if(dynamic&&!trace.has(pred.tick)){trace.set(pred.tick,pred.pose);if(trace.size>64)trace.delete(trace.keys().next().value);}
@@ -249,41 +275,40 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
       const localToServer=clock()??(anchor.serverNow-anchor.arrival);
       const oneWay=clockSamples.length?Math.min(...clockSamples.map(s=>s.rtt))/2:0;
       const delay=oneWay+60+Math.min(75,2*arrivalNoise);
-      cursor=Math.max(cursor,t+localToServer-delay); // never reverse presentation time after a jitter spike
-      let a=history[0],b=null;
-      for(const s of history){if(s.serverNow<=cursor)a=s;else{b=s;break;}}
-      const dt=Math.max(0,cursor-a.serverNow);
-      const drought=!b&&dt>MAX_COAST;
+      const serverT=t+localToServer,want=serverT-delay,passed=shownAt===null?0:Math.max(0,t-shownAt);
+      const behind=want-cursor-passed;
+      // never reverse presentation time after a jitter spike, and never stall it for a frame either
+      cursor=!Number.isFinite(cursor)||Math.abs(behind)>SNAP_MS?Math.max(cursor,want):cursor+passed+clamp(behind,-SLEW*passed,SLEW*passed);
+      shownAt=t;
+      const at=when=>{let a=history[0],b=null;for(const s of history){if(s.serverNow<=when)a=s;else{b=s;break;}}return {a,b,dt:Math.max(0,when-a.serverNow)};};
+      const main=at(cursor),drought=!main.b&&main.dt>MAX_COAST;
       if(drought&&!starved)underruns++;
       starved=drought;
-      const sample=c=>{
+      const sample=(c,{a,b,dt})=>{
         if(b)return remotePose(c,b.cars.find(x=>x.id===c.id),clamp(dt/Math.max(1,b.serverNow-a.serverNow),0,1));
-        const secs=c.done?0:Math.min(dt,MAX_COAST)/1000;
+        const secs=Math.min(dt,MAX_COAST)/1000;
         return {...c,x:c.x+c.vx*secs,y:c.y+c.vy*secs,heading:c.heading+(c.yaw??0)*secs};
       };
-      const sampledOwn=sample(a.self);
-      others=a.cars.filter(c=>c.id!==selfId).map(c=>{
-        const peer=sample(c);
-        if(!pair||c.id!==pair.id||!impactOf(c)||impactOf(c)!==impactOf(sampledOwn)||
-          c.recoveries!==pair.otherRecoveries||sampledOwn.recoveries!==pair.recoveries){
-          const latestPeer=anchor.cars.length===2?anchor.cars.find(r=>r.id===peer.id):null;
-          if(!latestPeer||!Number.isSafeInteger(a.self.impactTick)||!Number.isSafeInteger(c.impactTick)||
-            impactOf(sampledOwn)!==impactOf(anchor.self)||impactOf(c)!==impactOf(latestPeer)||
-            a.self.recoveries!==anchor.self.recoveries||peer.recoveries!==latestPeer.recoveries||
-            b&&(impactOf(b.self)!==impactOf(a.self)||b.self.recoveries!==a.self.recoveries))return peer;
-          // If the buffer ran dry, sweep from the last *observed* pair, not from peers
-          // that have already coasted through each other in the ordinary far-view path.
-          return approachPose(b?sampledOwn:a.self,b?peer:c,self,t+localToServer-(b?Math.max(cursor,a.serverNow):a.serverNow),peer);
-        }
-        const range=dist(sampledOwn,peer),u=clamp((PAIR_END-range)/(PAIR_END-PAIR_NEAR),0,1);
-        return u>0?nearPairPose(sampledOwn,peer,self,u*u*(3-2*u)):peer;
-      });
+      others=anchor.cars.filter(c=>c.id!==selfId).map(latest=>{
+        const pair=pairs.get(latest.id),view=pair&&pair.floor>cursor?at(pair.floor):main,{a,b}=view;
+        const row=a.cars.find(c=>c.id===latest.id)??latest,peer=sample(row,view),own=sample(a.self,view);
+        if(row.recoveries!==latest.recoveries||a.self.recoveries!==anchor.self.recoveries)return peer;
+        // If the buffer ran dry, sweep from the last *observed* pair, not from peers
+        // that have already coasted through each other in the ordinary far-view path.
+        // 보여 주는 시각과 최신 스냅샷 사이에 충돌이 있었으면 충돌 뒤의 최신 자료에서 이어 간다.
+        const old=impactOf(a.self)!==impactOf(anchor.self)||impactOf(row)!==impactOf(latest);
+        const base=old?approachPose(anchor.self,latest,self,serverT-anchor.serverNow,peer):
+          approachPose(b?own:a.self,b?peer:row,self,serverT-(b?Math.max(cursor,a.serverNow):a.serverNow),peer);
+        if(!pair||a.tick<pair.hit)return base;
+        const range=dist(own,peer),u=clamp((PAIR_END-range)/(PAIR_END-PAIR_NEAR),0,1);
+        return u>0?nearPairPose(own,peer,self,smooth(u),base):base;
+      }).map(c=>ease(c,t,self));
     }
     return {self,others,phase:blocked??anchor.phase,tick:pred.tick};
   }
   function freeze(phase){blocked=phase??'PAUSED';clearMotion();}
   function reset(){
-    anchor=null;blocked=null;lastSeq=-1;clearMotion();clockSamples=[];rtts=[];errors=[];frames=[];
+    anchor=null;blocked=null;lastSeq=-1;clearMotion();clockSamples=[];tuned=tunedAt=null;rtts=[];errors=[];frames=[];
     lastFrame=null;responseMs=lastCorrectionM=null;correctionsOver10cm=0;impactRebases=impactMaxCorrectionM=impactResidualM=fencedInputs=0;maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
   }
   function metrics(){

@@ -1,6 +1,8 @@
 // Two independent Chromium processes and two real WebSockets. A test-only rear-impact approach
 // is positioned ONCE on the server, after both drivers launch via trusted browser controls.
 // No browser prediction hooks, injected collision/health values, AI or network frames.
+import {createFrameReader} from './o1-frames.mjs';
+import {createSnapshotDecoder,createSnapshotEncoder} from '../../js/online/o1-wire.js';
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -14,7 +16,9 @@ const poll=async(fn,why,ms=45000)=>{const end=performance.now()+ms;while(perform
 const shot=p=>p.evaluate(()=>window.__agpO1?.snapshot());
 const server=await startO0Server({manual:true,seed:73}), browsers=[],pages=[],errors=[],wires=[];
 const url=server.url.replace('ws:','http:')+'/online-o1.html?check=1';
-const cockpitBuild=JSON.parse(await readFile(new URL('../../art/ag07/ag07-cockpit.json',import.meta.url),'utf8'));
+// 화면이 실제로 쓰는 새 콕핏(js/render/3d/ag07-cockpit.js가 읽는 파일)의 삼각형 수와 비교한다.
+const cockpitBuild=JSON.parse(await readFile(new URL('../../art/ag07/race-cockpit.json',import.meta.url),'utf8'));
+assert.equal(cockpitBuild.stats.visibleTriangles,18818);
 const step=room=>room.step(performance.now());
 let room,unblock;const marks={};
 try{
@@ -24,7 +28,7 @@ try{
     const p=await b.newPage({viewport:size,deviceScaleFactor:1});p.setDefaultTimeout(45000);pages.push(p);
     const wire={welcomes:0,closes:0,lastTick:null,inputs:[]};wires.push(wire);
     p.on('pageerror',e=>errors.push(e.message));
-    p.on('websocket',ws=>{ws.on('close',()=>wire.closes++);ws.on('framereceived',f=>{const msg=JSON.parse(f.payload);
+    p.on('websocket',ws=>{ws.on('close',()=>wire.closes++);const read=createFrameReader();ws.on('framereceived',f=>{const msg=read(f.payload);
       if(msg.type==='welcome')wire.welcomes++;if(msg.type==='snapshot')wire.lastTick=msg.tick;});
       ws.on('framesent',f=>{const msg=JSON.parse(f.payload);if(msg.type==='input')wire.inputs.push(msg);});
     });
@@ -70,6 +74,13 @@ try{
   assert.equal(pulses().length,1,'physical rear impact, not a HUD-only fixture');const first=pulses()[0];
   while(room.race.tick%3!==0)step(room);
   const published=room.snapshot();
+  // 화면은 이 차로 보낸 이진 스냅샷과 같아야 하고, 그 값은 서버 원래 값과 위치 1cm·속도 1cm/s 안이어야 한다.
+  // 파손·충돌 시각·순위처럼 반올림하지 않는 값은 완전히 같아야 한다.
+  const sentTo=id=>createSnapshotDecoder()(createSnapshotEncoder(id)(published)).cars;
+  const faithful=(got,label)=>{assert.deepEqual(got.map(c=>c.id),published.cars.map(c=>c.id),label);
+    for(const c of published.cars){const q=got.find(x=>x.id===c.id);
+      assert.ok(Math.hypot(q.x-c.x,q.y-c.y)<.01&&Math.hypot(q.vx-c.vx,q.vy-c.vy)<.01&&Math.abs(q.yaw-c.yaw)<.001,label+' '+c.id);
+      for(const k of ['damage','impactTick','lap','rank','spinning','launched','contacts'])assert.deepEqual(q[k],c[k],label+' '+k);}};
   // The stock solver can produce a fresh substantial impulse while the same pair remains
   // in contact between two 20 Hz samples. Both peers must use the LAST authority fence,
   // not replay the initial impact or mint another damage event.
@@ -79,7 +90,7 @@ try{
   assert.ok(published.cars.find(c=>c.id===rear.id).input.throttle>0);assert.ok(published.cars.find(c=>c.id===lead.id).input.brake>0);
   const observed=await Promise.all(pages.map(async(p,i)=>{
     await poll(async()=>{const s=await shot(p);return s.authority?.tick===published.tick&&s.view?.self?.impactTick===fence&&s.view?.others[0]?.impactTick===fence;},'own post-impact state rendered by AG07 driver '+i);
-    const s=await shot(p);assert.deepEqual(s.authority.cars,published.cars);
+    const s=await shot(p);assert.deepEqual(s.authority.cars,sentTo(room.seats[i].carId));faithful(s.authority.cars,'화면 '+i);
     assert.equal(s.view.self.id,room.seats[i].carId);assert.equal(s.view.others[0].id,room.seats[1-i].carId);
     assert.ok(s.view.rendered&&s.view.frames>1);
     assert.deepEqual(s.view.visualBuild,{pack:'ag07',body:'AG04-Blender',mounted:2,
@@ -101,11 +112,13 @@ try{
   await Promise.all([a.keyboard.up('ArrowUp'),b.keyboard.up('ArrowDown')]);
   // One actual browser transport teardown and normal resume control. No mutation of reconnect
   // token or car state. The authoritative test clock is deliberately parked at the captured tick.
-  await b.locator('#o1-disconnect').click();await poll(()=>!room.seats[1].send,'guest detached');
+  await b.locator('#o1-quality').click();await b.locator('#o1-disconnect').click();await poll(()=>!room.seats[1].send,'guest detached');
   const awayAt=performance.now();await b.locator('#o1-reconnect').click();
   await poll(async()=>{const s=await shot(b);return wires[1].welcomes===2&&s.connected&&s.authority?.tick===published.tick&&s.frame?.self?.id===lead.id;},'same seat resumed');
-  const recovered=await shot(b);for(const c of published.cars){const r=recovered.authority.cars.find(x=>x.id===c.id);
-    for(const k of ['damage','repair','impactTick','x','y','vx','vy','yaw','spinning'])assert.deepEqual(r[k],c[k],k);}
+  const recovered=await shot(b);faithful(recovered.authority.cars,'재접속');
+  {const own=recovered.authority.cars.find(c=>c.id===lead.id).repair,real=published.cars.find(c=>c.id===lead.id).repair;
+    assert.ok(own.remainingMeters===real.remainingMeters||Math.abs(own.remainingMeters-real.remainingMeters)<=.5);
+    assert.deepEqual({...own,remainingMeters:0},{...real,remainingMeters:0});}
   assert.equal(damageLog(room.race).filter(e=>e.kind==='rear').length,2,'one damaged body entry per car');
   assert.equal(room.receipts.length,2,'no replayed pick');assert.equal(wires[0].welcomes,1);
   for(const p of pages)assert.ok((await p.evaluate(()=>window.__trustedO1c)).includes('ArrowUp'));

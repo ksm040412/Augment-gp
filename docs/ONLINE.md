@@ -1,4 +1,7 @@
 # Augment GP 온라인 멀티플레이
+
+> **서버 확정 (사용자 결정, 2026-12-24):** Cloudflare Workers Free + SQLite Durable Objects를 쓴다. Render와 Oracle은 **사용 안 함**이다. [구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md). 아래의 Render·Oracle 언급은 이전 기록이다.
+
 2026-12-21 사용자 확정 기획 및 O0 검수안. 기준 main `e19a727`(#136). **플레이 서비스·외부 호스트·공식 배포 승인 아님.** [PRD 12~13쪽](PRD.md) · [기술 경계](ONLINE-ARCHITECTURE.md) · [무료 비용](ONLINE-COST.md) · [카드 호환표](ONLINE-AUGMENTS.md)
 
 ## 확정 규칙

@@ -1,5 +1,7 @@
 # O0 접속 시험 운영서: Render 싱가포르 → Oracle 한국
 
+> **사용 안 함 (사용자 결정, 2026-12-24):** 온라인 서버는 Cloudflare로 확정했다([구조와 한도](ONLINE-CLOUDFLARE.md) · [켜는 법](ONLINE-CLOUDFLARE-DEPLOY.md)). 아래 Render·Oracle 내용은 측정 기록과 설치 자료로만 남긴다. 새로 가입하거나 배포하지 않는다.
+
 > O1 후속: [Oracle 설치·복구 자료](ONLINE-ORACLE.md), [Cloudflare 예비 대안](ONLINE-CLOUDFLARE.md), [같은 클라이언트의 호스트 비교 절차](ONLINE-HOST-COMPARISON.md)를 함께 확인한다. 이 문서의 기존 Render 구성은 이번 작업에서 변경하지 않았다.
 
 **승인 후 운영자가 사용할 절차이며, 배포 완료 기록이 아니다.** 이번 작업에서는 클라우드 계정 생성·카드 등록·인스턴스 생성·외부 WSS 접속·공식 Pages 변경을 하지 않는다. 공식 싱글플레이는 서버 없이 그대로 실행한다. 이 문서에서 말하는 서버는 친구가 실제 경기를 즐기는 서비스가 아니라 연결·재접속·부하 측정용 Node 프로세스다.

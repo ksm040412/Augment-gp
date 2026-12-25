@@ -271,7 +271,7 @@ try{
 
  const plain = await browser.newContext({viewport:{width:844,height:390}});
  const noMirror = await plain.newPage();
- for (const query of ['', '?solo=1','?view=3d&drive=1','?view=3d']){
+ for (const query of ['?race=1', '?solo=1','?view=3d&drive=1','?view=3d']){
    await noMirror.goto(origin+query);
    await noMirror.waitForFunction(q=>q.includes('view=3d') ? window.__agp3d?.snapshot().status==='running' : !!window.__agp?.snapshot().drive,query);
    assert.equal(await noMirror.locator(button).count(),0);

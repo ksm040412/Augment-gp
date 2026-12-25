@@ -152,7 +152,7 @@ async function startScene(){
     document.documentElement.dataset.scene='ready';sceneMessage();
   }catch{
     if(token!==sceneToken||!live)return;
-    document.documentElement.dataset.scene='error';sceneMessage('3D 차량을 불러오지 못했습니다. 컬렉션과 패독은 계속 이용할 수 있습니다.',true);
+    document.documentElement.dataset.scene='error';sceneMessage('3D 차량을 불러오지 못했습니다. 컬렉션과 메인 메뉴는 계속 이용할 수 있습니다.',true);
   }
 }
 Object.defineProperty(window,'garageMetrics',{value:()=>scene?.metrics()??null,configurable:true});

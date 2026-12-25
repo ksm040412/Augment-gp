@@ -128,8 +128,11 @@
 /* Real completed combinations only. A lit underline accompanies saturation so
    active/inactive is not encoded solely in hue. No slot or tap surface added. */
 .ag07-combo-strip{display:flex;align-items:center;justify-content:center;gap:3px;pointer-events:none;line-height:0}
-.ag07-combo-strip>span{display:block;position:relative;opacity:.8;filter:saturate(.23)}
+.ag07-combo-strip>span{display:block;position:relative;opacity:.55;filter:grayscale(1)}
 .ag07-combo-strip>span[data-active=on]{opacity:1;filter:none}
+.ag07-combo-strip>span[data-active=on] img{border-radius:50%;box-shadow:0 0 0 1.5px #77ffeb,0 0 6px #77ffeb99}
+/* 계열 1단계(2장): 오른쪽 아래 작은 I 표시. 완성은 표시가 없다. */
+.ag07-combo-strip>span[data-stage="1"]::before{content:"I";position:absolute;z-index:1;right:-1px;bottom:0;padding:1px 3px;font:850 8px/1 system-ui;color:#0d2229;background:#d5f5f1;border-radius:2px}
 .ag07-combo-strip>span[data-active=on]::after{content:"";position:absolute;bottom:1px;left:32%;right:32%;height:2px;background:#f5fffd;border-radius:2px}
 .ag07-combo-strip img{display:block;width:clamp(19px,2.2vw,27px);height:auto;pointer-events:none}
 .ag07-combo-panel strong>.ag07-synergy-icon{width:22px;height:22px;margin-inline-end:5px;vertical-align:middle}

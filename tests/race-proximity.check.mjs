@@ -160,7 +160,7 @@ try {
   await ctx.close();
 
   const q=await browser.newPage({viewport:{width:844,height:390}});
-  for(const query of ['', '?solo=1','?view=3d&drive=1','?view=3d']){
+  for(const query of ['?race=1', '?solo=1','?view=3d&drive=1','?view=3d']){
     await q.goto(address+query);
     await q.waitForFunction(v=>v?window.__agp3d?.snapshot().status==='running':!!window.__agp?.snapshot().drive,query.includes('view=3d'));
     assert.equal(await q.locator(warn).count(),0);
