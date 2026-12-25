@@ -76,8 +76,9 @@ body.ag08{margin:0;background:var(--ag-base);word-break:keep-all}
  .hub-board{padding:0 max(var(--gutter),var(--ag-safe-right)) 0 max(var(--gutter),var(--ag-safe-left));gap:0}
  .hub-rail{gap:0}.menu-route{min-height:44px;padding:3px 9px;gap:7px}
  .menu-route[data-hub-menu=season]{min-height:54px;margin-bottom:2px}.route-index,.name-en,.route-forward,.menu-inspect,.hub-detail{display:none}
- .hub-rail{flex-flow:row wrap}.hub-route-row{flex:1 0 100%}.hub-route-row:is(:has([data-hub-menu=quick]),:has([data-hub-menu=multi])){flex:1 0 0}
- .menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]){padding-inline:6px;justify-content:center}.menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]) .ag-icon{display:none}
+ .hub-rail{flex-flow:row wrap}.hub-route-row{flex:1 0 100%}.hub-route-row:is(:has([data-hub-menu=quick]),:has([data-hub-menu=multi])){flex:1 1 40%}
+ .menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]){padding-inline:3px;text-align:center}.menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]) .ag-icon{display:none}
+ .menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]) .name-ko{font-size:clamp(15px,2.4vw,16px)}
  .route-label{gap:1px;flex:1}.menu-route .ag-icon{width:17px;height:17px}.name-ko{font-size:16px;white-space:nowrap}.menu-route[data-hub-menu=season] .name-ko{font-size:20px}
  #hub-season-summary{display:block;color:#b9d9dd;font-size:11px}
  #lessons{position:static;transform:none;color:#aec2cb;font-size:11px}

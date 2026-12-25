@@ -119,7 +119,7 @@ html,body{touch-action:none}
 .o1-art-car svg{filter:drop-shadow(0 0 1px #dcecf2a0)}.o1-art-helmet svg{filter:drop-shadow(0 0 1px #dcecf2a0)}
 #o1-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#o1-actions{display:contents}#o1-actions[hidden]{display:none}
 #o1-ready{flex:1;font-weight:750}#o1-leave{margin-left:auto}
-#o1-note{color:#aabac5;margin-top:8px;font-size:11px;margin-right:8px}#o1-lobby #o1-diag-open{min-height:32px;padding:2px 9px;margin-top:8px;font-size:12px}
+#o1-note{color:#aabac5;margin-top:8px;font-size:11px;margin-right:8px}#o1-lobby #o1-diag-open{padding:2px 9px;margin-top:8px;font-size:12px}
 @media(max-width:560px){#o1-doors,#o1-seats{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px){
   #o1-lobby{width:min(97vw,820px);padding:7px 11px;max-height:calc(100dvh - 6px)}
@@ -130,7 +130,7 @@ html,body{touch-action:none}
   .o1-person{padding:3px 7px}.o1-art-car svg{width:46px;height:23px}.o1-art-helmet svg{width:22px;height:19px}
   #o1-seats{margin:4px 0;gap:6px}#o1-invite{gap:4px 6px}
   #o1-lobby #o1-invite button{min-height:36px;padding:3px 9px;font-size:13px}#o1-room-code{font-size:17px}
-  #o1-lobby:has(#o1-wait:not([hidden])) #o1-diag-open{display:none}#o1-lobby:has(#o1-wait:not([hidden])) #o1-note,#o1-lobby:has(#o1-setup:not([hidden])) #o1-mode{display:none}
+  #o1-lobby #o1-diag-open{min-height:32px}#o1-lobby:has(#o1-wait:not([hidden])) #o1-diag-open{display:none}#o1-lobby:has(#o1-wait:not([hidden])) #o1-note,#o1-lobby:has(#o1-setup:not([hidden])) #o1-mode{display:none}
   #o1-setup{margin:3px 0;padding:0 6px 4px}#o1-lobby #o1-setup legend{font-size:12px}#o1-laps{margin-top:4px}#o1-courses,#o1-laps{gap:4px}
   #o1-lobby #o1-setup button{min-height:36px;font-size:13px;padding:2px 4px}
   #o1-foot{margin-top:4px}#o1-lobby #o1-foot button{min-height:40px}

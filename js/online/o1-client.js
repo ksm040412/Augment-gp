@@ -155,7 +155,7 @@ const WHY={'no-address':'온라인 서버 주소가 아직 설정되지 않았�
   'server-busy':'온라인 서버가 요청을 받지 못했어요. 오늘 무료 사용량을 다 썼을 수도 있어요. 싱글플레이는 그대로 할 수 있어요.',
   'invalid-room':'그런 방이 없어요. 코드가 맞는지 확인하거나 친구에게 링크를 다시 받아 주세요.',
   'room-ended':'이미 끝난 방이에요. 새 방을 만들거나 친구에게 새 링크를 받아 주세요.','server-restarted':'서버가 다시 시작되어 그 방은 사라졌어요. 새 방을 만들어 주세요.',
-  'room-full':'방이 꽉 찼거나 이미 경기를 시작했어요. 방금 화면을 새로 고쳤다면 2분 뒤 자리가 비면 다시 들어올 수 있어요.',
+  'room-full':'방이 꽉 찼거나 이미 경기를 시작했어요. 다른 앱에서 연 화면이 자리를 잡고 있다면 그 화면을 닫고 2분 뒤 다시 해 주세요.',
   'too-many-tries':'틀린 방 코드를 여러 번 넣어서 잠시 막았어요. 10분쯤 뒤에 다시 해 주세요.',
   'too-many-rooms':'짧은 시간에 방을 많이 만들었어요. 이미 만든 방을 쓰거나 10분쯤 뒤에 다시 해 주세요.',
   'room-limit':'지금 열려 있는 방이 많아서 새 방을 만들 수 없어요. 몇 분 뒤 다시 해 주세요. 친구 방에는 들어갈 수 있어요.',
@@ -459,7 +459,9 @@ $('o1-select').onclick=e=>{
 // Frozen tabs cannot continue driving on a stale held pedal. Disconnect upon suspension
 // so the existing server grace/empty-seat policy owns the vehicle while the tab is away.
 addEventListener('offline',()=>session.disconnect('offline'));
-addEventListener('pagehide',()=>session.disconnect('hidden'));
+// 대기실에서 새로 고침하거나 다른 화면으로 가면 자리를 바로 비운다. 같은 링크로 다시 들어올 때 '꽉 찼다'고 막히지 않게 한다.
+// 혼자 있는 방은 비우면 방이 사라지므로 그대로 두고, 경기 중에는 기권이 되므로 끊김으로만 알린다.
+addEventListener('pagehide',e=>{if(!e.persisted&&phase==='LOBBY'&&authority?.seats?.length>1&&session.state().connected)session.forget();else session.disconnect('hidden');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)session.disconnect('hidden');});
 document.addEventListener('visibilitychange',comeBack);
 addEventListener('pageshow',comeBack);

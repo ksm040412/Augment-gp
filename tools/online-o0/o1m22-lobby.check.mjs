@@ -28,12 +28,12 @@ try{
   const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};
   const hide=(d,v)=>d.p.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'));if(!v)dispatchEvent(new Event('pageshow'));},v);
   const seat=d=>room.seats.find(s=>s.carId===(d===pad?'car-0':'car-1'));
-  // 설정·준비·나가기 버튼이 밀지 않아도 화면 안에 있고 서로 겹치지 않는다. 맨 아래의 시험용 '주행 진단 결과'는 밀어서 보는 도구라 화면 안 조건만 뺀다
+  // 설정·준비·나가기 버튼이 밀지 않아도 화면 안에 있고 서로 겹치지 않는다.
   const fits=async d=>{const v=d.p.viewportSize(),rows=await d.p.locator('#o1-lobby button').evaluateAll(n=>n.filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent,r.left,r.top,r.right,r.bottom,e.scrollWidth>e.clientWidth+1];}));
-    for(const [i,[id,l,t,r,b,cut]] of rows.entries()){if(id!=='주행 진단 결과')assert.ok(l>=0&&t>=0&&r<=v.width+.5&&b<=v.height+.5,d.name+' '+id+' 화면 밖 '+[l,t,r,b]);assert.equal(cut,false,d.name+' '+id+' 글자 잘림');
+    for(const [i,[id,l,t,r,b,cut]] of rows.entries()){assert.ok(l>=0&&t>=0&&r<=v.width+.5&&b<=v.height+.5,d.name+' '+id+' 화면 밖 '+[l,t,r,b]);assert.equal(cut,false,d.name+' '+id+' 글자 잘림');
       for(const [id2,l2,t2,r2,b2] of rows.slice(i+1))assert.ok(l2>=r-.5||l>=r2-.5||t2>=b-.5||t>=b2-.5,d.name+' 겹침 '+id+' / '+id2);}};
   const loaded=(id,laps)=>until(()=>room.settings.trackId===id&&room.settings.laps===laps&&room.seats.every(s=>s.loaded),id+' 두 기기 불러오기');
-  await pad.press('#o1-create-grid');const code=await until(async()=>(await pad.text('#o1-room-code')).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
+  await pad.press('#o1-create-grid');const code=await until(async()=>(await pad.text('#o1-room-code')).match(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)?.[0].replace('-',''),'방 코드'),room=server.rooms.get(code);
   await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
   await all(async d=>{assert.equal(await d.p.locator('#o1-courses button').count(),10);assert.equal(await d.p.locator('#o1-laps button').count(),3);assert.equal(await d.on(),'harbor-ring,7');});
   assert.equal(await pad.text('#o1-seat'),'방장');assert.equal(await pc.text('#o1-seat'),'참가자');assert.equal(await pc.p.locator('#o1-setup button:enabled').count(),0,'참가자는 누를 수 없다');
@@ -50,8 +50,8 @@ try{
   }else{
     // 1. 준비한 뒤 설정이 바뀌면 두 사람의 준비가 풀린다
     await loaded('harbor-ring',7);await until(async()=>!await pc.off('#o1-ready'),'준비 버튼');await photo(pad,'lobby');await photo(pc,'lobby');await all(fits);
-    await pc.press('#o1-ready');await until(()=>seat(pc).ready,'PC 준비');await until(async()=>/상대 준비 완료/.test(await pad.text('#o1-seats')),'준비 표시');
-    await pad.press('#o1-laps [data-laps="4"]');await until(async()=>await pc.on()==='harbor-ring,4','길이가 바로 보임');assert.equal(seat(pc).ready,false);await until(async()=>/나 준비 전/.test(await pc.text('#o1-seats')),'준비가 풀림');await until(async()=>!await pc.off('#o1-ready'),'다시 준비할 수 있음');
+    await pc.press('#o1-ready');await until(()=>seat(pc).ready,'PC 준비');await until(async()=>/상대[^]*준비 완료/.test(await pad.text('#o1-seats')),'준비 표시');
+    await pad.press('#o1-laps [data-laps="4"]');await until(async()=>await pc.on()==='harbor-ring,4','길이가 바로 보임');assert.equal(seat(pc).ready,false);await until(async()=>/나[^]*준비 전[^]*상대/.test(await pc.text('#o1-seats')),'준비가 풀림');await until(async()=>!await pc.off('#o1-ready'),'다시 준비할 수 있음');
     await pc.press('#o1-ready');await until(()=>seat(pc).ready,'PC 다시 준비');
     // 여러 서킷을 빠르게 넘겨도 마지막 것만 남는다
     for(const id of ['salt-run','red-quarry','crescent-bay'])await pad.press('#o1-courses [data-track='+id+']');
@@ -75,18 +75,18 @@ try{
     const forward=async(done,what)=>{for(;!done()&&!['FINISHED','ABANDONED'].includes(room.phase);await sleep(5))for(let i=0;i<120&&!done()&&room.phase==='RACING';i++)room.step(performance.now());assert.ok(done(),what);};
     await forward(()=>room.phase==='PICK','3랩 선택');assert.equal(room.seq,2);await all(d=>until(()=>open(d),'두 번째 선택 창'));await back(pad);await until(()=>open(pad),'선택 창');assert.deepEqual(await cards(pad),offer(pad));
     await take();await until(()=>room.phase==='RACING','재개');auto();await forward(()=>room.phase==='FINISHED','완주');step('선택 중과 주행 중에 끊겼다 돌아와도 같은 서킷·4랩, 증강 2장으로 완주');
-    await all(d=>until(()=>d.p.locator('#o1-last').isVisible(),'결과'));
-    await all(async d=>{const rows=await d.p.locator('#o1-result-rows tr').evaluateAll(n=>n.map(r=>[r.dataset.car,Number(r.cells[4].textContent)]));assert.deepEqual(rows,room.result.entries.map(e=>[e.carId,e.points]));assert.equal(rows.reduce((n,r)=>n+r[1],0),39);
+    await all(d=>until(()=>d.p.locator('#race-results').isVisible(),'결과'));
+    await all(async d=>{const rows=await d.p.locator('#race-results tbody tr').evaluateAll(n=>n.map(r=>[r.dataset.car,Number(r.cells[5].textContent)]));assert.deepEqual(rows,room.result.entries.map(e=>[e.carId,e.points]));assert.equal(rows.reduce((n,r)=>n+r[1],0),39);
       assert.ok(room.result.entries.every(e=>e.augments.length===2));});await photo(pc,'result');
     // 4. 다시 경기 → 설정을 유지한 대기실 → 서킷·길이 변경 → 새 경기
-    await all(d=>d.press('#o1-again'));await until(()=>room.phase==='LOBBY','대기실');await all(d=>until(async()=>await d.on()==='crescent-bay,4','설정 유지'));await loaded('crescent-bay',4);await photo(pad,'rematch');await all(fits);
+    await all(d=>d.press('#race-results-retry'));await until(()=>room.phase==='LOBBY','대기실');await all(d=>until(async()=>await d.on()==='crescent-bay,4','설정 유지'));await loaded('crescent-bay',4);await photo(pad,'rematch');await all(fits);
     await pad.press('#o1-courses [data-track=harbor-ring]');await pad.press('#o1-laps [data-laps="7"]');await loaded('harbor-ring',7);await all(d=>until(async()=>!await d.off('#o1-ready'),'준비 버튼'));await all(d=>d.press('#o1-ready'));
     await all(d=>until(()=>open(d),'새 선택 창'));await all(async d=>{assert.match(await d.text(O+'#remaining'),/^3/);assert.deepEqual(await cards(d),offer(d));assert.deepEqual((await d.shot()).cards,[]);});await take();
     await all(d=>until(async()=>{const s=await d.shot();return s.phase==='RACING'&&s.authority?.go&&s.view?.rendered;},'두 번째 출발'));await all(async d=>assert.match((await d.text('#view3d')).replace(/\s+/g,' '),/1 ?\/ ?7/));
     assert.ok(await pc.p.locator('#race-augment-overlay').count()===1,'옛 선택 창이 남지 않는다');step('다시 경기는 설정을 유지한 대기실로 가고, 바꾼 서킷·길이로 새로 출발한다');
     await all(d=>d.press('#o1-camera'));auto();await forward(()=>room.phase==='PICK','선택');await take();await until(()=>room.phase==='RACING','재개');auto();await forward(()=>room.phase==='PICK','선택');await take();await until(()=>room.phase==='RACING','재개');auto();await forward(()=>room.phase==='FINISHED','완주');
     // 5. 대기실에서 방장이 나가면 남은 사람이 방장
-    await all(d=>until(()=>d.p.locator('#o1-last').isVisible(),'결과'));await all(d=>d.press('#o1-again'));await until(()=>room.phase==='LOBBY','대기실');await until(async()=>await pad.p.locator('#o1-leave').isVisible(),'나가기');await pad.press('#o1-leave');
+    await all(d=>until(()=>d.p.locator('#race-results').isVisible(),'결과'));await all(d=>d.press('#race-results-retry'));await until(()=>room.phase==='LOBBY','대기실');await until(async()=>await pad.p.locator('#o1-leave').isVisible(),'나가기');await pad.press('#o1-leave');
     await until(async()=>await pc.text('#o1-seat')==='방장','방장 넘겨받음');assert.match(await pc.text('#o1-status'),/내가 방장/);await pc.press('#o1-laps [data-laps="4"]');await until(()=>room.settings.laps===4,'새 방장이 바꿈');await until(async()=>/1 ?\/ ?4/.test((await pc.text('#view3d')).replace(/\s+/g,' ')),'길이만 바꿔도 계기판의 랩 수가 맞음',15000);await photo(pc,'new-host');
     step('방장이 나가면 남은 사람('+courseName(room.settings.trackId)+' 방)이 방장이 되어 바꿀 수 있다');
   }

@@ -62,7 +62,7 @@ export function createO1ResultView({root,home=null,onAgain,onLeave}){
     const open=()=>{if(dialog.open)return;look(false);dialog.showModal();root.setAttribute('data-result-modal','');closeButton.focus({preventScroll:true});
       const own=standings.rows.querySelector('.race-results-player');if(own)scroll.scrollTop=Math.max(0,own.offsetTop+own.offsetHeight-scroll.clientHeight);};
     swap.onclick=()=>look(panel.hidden);closeButton.onclick=()=>dialog.close();reopen.onclick=open;leave.onclick=dockLeave.onclick=()=>onLeave();again.onclick=()=>onAgain();
-    if(menu)menu.onclick=()=>location.assign(home);
+    if(menu)menu.onclick=()=>{onLeave();location.assign(home);};
     dialog.addEventListener('close',()=>{root.removeAttribute('data-result-modal');reopen.focus({preventScroll:true});});
     dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();dialog.close();}});
     root.append(dock,dialog);open();

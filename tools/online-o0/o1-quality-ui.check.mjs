@@ -13,7 +13,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/js/online/o1-view.js',r=>r.fulfill({contentType:'application/javascript',body:
     'export async function createO1View({trackId,onRenderSubmitted,readFrame}){const i=setInterval(()=>{const t=performance.now();readFrame(t);onRenderSubmitted(t);},33);return {trackId,setPhase(){},clearInput(){},setIdle(){},dispose(){clearInterval(i);},stats(){return {frames:0}}}}'}));
-  await page.goto(server.url.replace('ws:','http:')+'/online-o1.html?check=1');
+  await page.goto(server.url.replace('ws:','http:')+'/online-o1.html?lab=1&check=1');
   await page.getByText('주행 진단 결과',{exact:true}).click();await page.locator('#o1-quality-panel [data-close]').click();
   await page.locator('#o1-create').click();await page.waitForFunction(()=>window.__agpO1?.snapshot().connected);
   const room=[...server.rooms.values()][0];peer=await connectProbe(server.url);peer.send({type:'join',mode:'o1',code:room.code});

@@ -27,7 +27,7 @@ try{
   const [pc,pad]=await Promise.all([make({viewport:{width:1366,height:768}},false),make({viewport:{width:844,height:390},hasTouch:true,isMobile:true},true)]),both=[pc,pad],all=f=>Promise.all(both.map(f));
   const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};
   const hide=(d,v)=>d.p.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'));if(!v)dispatchEvent(new Event('pageshow'));},v);
-  await pad.press('#o1-create-grid');const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[0-9A-F]{8}$/)?.[0],'방 코드'),room=server.rooms.get(code);
+  await pad.press('#o1-create-grid');const code=await until(async()=>(await pad.p.locator('#o1-room-code').innerText()).match(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)?.[0].replace('-',''),'방 코드'),room=server.rooms.get(code);
   await pc.p.locator('#o1-code').fill(code);await pc.press('#o1-join');await until(()=>room.seats.length===2,'두 번째 사람');
   await pad.press('#o1-laps [data-laps="10"]');await all(d=>until(async()=>/10랩/.test(await d.p.locator('#o1-mode').innerText()),'10랩'));
   await all(async d=>{assert.match(await d.p.locator('#o1-mode').innerText(),/2명 \+ AI 6대 · 하버 링 · 10랩 · 증강 4장/);assert.doesNotMatch(await d.p.locator('body').innerText(),/증강 없는/);});
@@ -96,11 +96,11 @@ try{
       return [...document.querySelectorAll('#o1-controls button')].filter(b=>hit(r(b),dock)).map(b=>b.dataset.control).concat(hit(r(document.querySelector('.instruments')),r(document.querySelector('.strip')))?['위쪽 줄']:[]);});assert.deepEqual(over,[],d.name+' 겹침');});
   step('5·7랩: 보유 카드 네 장, 발동 알림, 서버와 같은 카드');
   // 5. 완주·결과·다시 경기
-  await forward(()=>room.phase==='FINISHED','완주');await all(d=>until(()=>d.p.locator('#o1-last').isVisible(),'결과'));
-  await all(async d=>{await d.press('#o1-result-builds summary');const rows=await d.p.locator('.race-results-augment-car').evaluateAll(n=>n.map(e=>[e.dataset.carId,[...e.querySelectorAll('.race-results-augment-chip')].map(c=>c.dataset.cardId)]));
+  await forward(()=>room.phase==='FINISHED','완주');await all(d=>until(()=>d.p.locator('#race-results').isVisible(),'결과'));
+  await all(async d=>{await d.press('.race-results-switch');const rows=await d.p.locator('.race-results-augment-car').evaluateAll(n=>n.map(e=>[e.dataset.carId,[...e.querySelectorAll('.race-results-augment-chip')].map(c=>c.dataset.cardId)]));
     assert.deepEqual(rows,room.result.entries.map(e=>[e.carId,[...e.augments]]));});await photo(pc,'result');await photo(pad,'result');
   assert.equal(room.result.entries.reduce((n,e)=>n+e.points,0),39);
-  await all(d=>d.press('#o1-again'));await until(()=>room.phase==='LOBBY','대기실');await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'다시 준비'));await all(d=>d.press('#o1-ready'));await until(()=>room.phase==='PICK','다시 경기 선택');await all(d=>until(d.open,'새 선택 창'));
+  await all(d=>d.press('#race-results-retry'));await until(()=>room.phase==='LOBBY','대기실');await all(d=>until(async()=>!await d.p.locator('#o1-ready').isDisabled(),'다시 준비'));await all(d=>d.press('#o1-ready'));await until(()=>room.phase==='PICK','다시 경기 선택');await all(d=>until(d.open,'새 선택 창'));
   await all(async d=>{const s=await d.shot();assert.deepEqual(s.cards,[]);assert.deepEqual(s.rivalCards,[]);assert.match(await d.p.locator(O+'#remaining').innerText(),/^4/);});
   // 선택 중 나가기 안내
   await pad.press(O+'#leave');assert.match(await pad.p.locator(O+'#dialog').innerText(),/기권/);await pad.p.getByRole('button',{name:'방 나가기'}).tap();await pad.p.getByText('방에서 나왔습니다').waitFor();assert.equal(await pad.open(),false);
