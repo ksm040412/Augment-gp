@@ -30,6 +30,32 @@ export function gridChange(slot, rank) {
   return slot + ' → ' + rank + (slot>rank?'  ▲'+(slot-rank):slot<rank?'  ▼'+(rank-slot):'  유지');
 }
 
+// Reusable with a future online server's confirmed entries. It does not
+// read local storage, drive the race, or assign points/ranks.
+export function makeResultStandings(doc, course) {
+  const el=(tag,cls='',text='')=>{const n=doc.createElement(tag);n.className=cls;n.textContent=text;return n;};
+  const table=el('table'), rows=el('tbody'), head=el('thead'), line=el('tr');
+  for(const label of ['순위','차량','완주 기록','차이','최고 랩','점수']){
+    const th=el('th','',label);th.scope='col';line.append(th);
+  }
+  head.append(line);table.append(head,rows);table.setAttribute('aria-label',course+' 경기 결과');
+  function render(entries,playerId,nameFor){
+    const leader=entries[0],fastest=fastestResultLap(entries);
+    rows.replaceChildren(...entries.map(r=>{
+      const own=r.carId===playerId, rank=el('th','',Number.isInteger(r.rank)?String(r.rank):'—');rank.scope='row';
+      if(own)rank.append(el('span','result-you','YOU'));
+      const who=el('td','result-table-driver',nameFor(r.carId)??'—');
+      const time=el('td');time.append(el('span','',resultTime(finalTime(r))));
+      if(r.sportingReview)time.append(el('small','race-results-penalty',r.sportingReview.seconds?'추돌 +'+r.sportingReview.seconds+'초':'추돌 경고'));
+      const best=el('td',fastest!==null&&r.bestLap===fastest?'result-best-lap':'',resultTime(r.bestLap));
+      const tr=el('tr',own?'race-results-player':'');
+      tr.append(rank,who,time,el('td','',resultGap(r,leader)),best,el('td','',known(r.points)?String(r.points):'—'));
+      return tr;
+    }));
+  }
+  return {table,rows,render};
+}
+
 export function makeResultPresentation(doc, { nickname, carLabel, season, lapCount }) {
   const el=(tag, cls='', text='')=>{const n=doc.createElement(tag);n.className=cls;n.textContent=text;return n;};
   const field=(label, value)=>{const box=el('div','result-field');box.append(el('span','result-label',label),value);return box;};

@@ -4,7 +4,7 @@ import { isCatalog30Race, isStage4Race } from '../sim/augment.js';
 import { teamOf } from '../sim/teams.js';
 import { makeRaceResultAugmentList, raceResultAugmentRows } from './race-result-augments.js';
 import { makeAG06MenuSymbol } from './ag06-menu.js';
-import { makeResultPresentation, resultTime, finalTime, resultGap, fastestResultLap } from './race-results-presentation.js';
+import { makeResultPresentation, makeResultStandings } from './race-results-presentation.js';
 import { makeCareerReward } from './career-reward-view.js?v=helmet4';
 
 const FRAME_BUDGET_MS = 5; // 제안: 다음 그리기·터치 이벤트에 계산 시간을 넘겨준다
@@ -37,9 +37,10 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   const dock = el('div', { className: 'race-results-dock', hidden: true }, status, trigger, dockHome);
   const title = el('h2', { id: 'race-results-title', textContent: '경기 결과' });
   const summary = el('p', { id: 'race-results-summary' });
-  const rows = el('tbody');
-  const table = el('table', {},
-    el('thead', {}, el('tr', {}, ...(display?['순위','차량','완주 기록','차이','최고 랩','점수']:['순위','차량','완주 기록','점수']).map(t => el('th', { scope: 'col', textContent: t })))),
+  const modernStandings=display?makeResultStandings(root.ownerDocument,course):null;
+  const rows = modernStandings?.rows??el('tbody');
+  const table = modernStandings?.table??el('table', {},
+    el('thead', {}, el('tr', {}, ...['순위','차량','완주 기록','점수'].map(t => el('th', { scope: 'col', textContent: t })))),
     rows);
   table.setAttribute('aria-label', course + ' 경기 결과');
   const augmentTitle = showAugmentResults
@@ -250,21 +251,18 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
         syncLeave();
         if (v.result) {
           if(display)display.render({entries:v.result.entries,playerId:player,slot:playerCar.slot,lapTimes:playerCar.session.lapTimes,augmentRows:ownRows,nameFor});
-          const fastest=fastestResultLap(v.result.entries), leader=v.result.entries[0];
-          rows.replaceChildren(...v.result.entries.map(r => {
-            const time = el('td', {}, el('span', { textContent: display?resultTime(finalTime(r)):timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
+          if(modernStandings)modernStandings.render(v.result.entries,player,nameFor);
+          else rows.replaceChildren(...v.result.entries.map(r => {
+            const time = el('td', {}, el('span', { textContent: timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
             if (r.sportingReview){
               const penalty=r.sportingReview.seconds;
-              time.append(el('small',{className:'race-results-penalty',textContent:display?(penalty?'추돌 +'+penalty+'초':'추돌 경고'):penalty?
+              time.append(el('small',{className:'race-results-penalty',textContent:penalty?
                 `주행 기록 ${timeLabel(r.elapsedTime)} · 추돌 페널티 +${penalty}초`:'위험 추돌 경고 · 시간 가산 없음'}));
             }
-            if (!display && Number.isFinite(r.bestLap)) time.append(el('small', { textContent: `최고 랩 ${timeLabel(r.bestLap)}` }));
-            const who=el('td',{className:'result-table-driver',textContent:display?nameFor(r.carId):r.carId===player?'내 차':teamOf(r.carId)?.name??r.carId});
-            const best=display?el('td',{className:fastest!==null&&r.bestLap===fastest?'result-best-lap':'',textContent:resultTime(r.bestLap)}):null;
-            const rankCell=el('th',{scope:'row',textContent:String(r.rank)});
-            if(display&&r.carId===player){rankCell.append(el('span',{className:'result-you',textContent:'YOU'}));}
-            const tr = el('tr', {}, rankCell,
-              who,time,...(display?[el('td',{textContent:resultGap(r,leader)}),best]:[]),el('td', { textContent: String(r.points) }));
+            if (Number.isFinite(r.bestLap)) time.append(el('small', { textContent: `최고 랩 ${timeLabel(r.bestLap)}` }));
+            const tr = el('tr', {}, el('th', { scope: 'row', textContent: String(r.rank) }),
+              el('td', { textContent: r.carId === player ? '내 차' : teamOf(r.carId)?.name ?? r.carId }),
+              time, el('td', { textContent: String(r.points) }));
             if (r.carId === player) tr.className = 'race-results-player';
             return tr;
           }));
