@@ -5,9 +5,12 @@
 - 이유: PR #202 독립 검수(통과) 뒤 사용자 지시. 30FPS로 묶인 기기는 화질만 끝까지 내려가고 안내가 남았고, 4초만 느린 배율 1 PC는 0.75에서 돌아오지 않았다. main `e38537f`에서 시작했다. 병합·배포하지 않았다. 규칙과 표는 `docs/ONLINE-LAG.md` 2절.
 - 내용: (1) 낮춘 뒤 10%(제안) 넘게 빨라지지 않으면 낮추기 전 화질로 되돌리고 더 낮추지 않으며 안내를 지운다. (2) 48FPS 이상이 20초(제안) 이어지면 한 번만 한 단계 올린다. 다시 느려지면 내려오고 그 뒤로는 올리지 않는다. (3) 진단 글에 '화질을 낮춰도 빨라지지 않음'.
 - **한 단계만 보고 포기하지 않는다:** 해상도는 낮추기 시작한 화질과 견주며 0.75까지 마저 본 뒤 판단한다. 주사율 때문에 30 → 30 → 60FPS가 되는 기기와 조금씩만 빨라지는 기기를 놓치지 않으려는 것이다. 대신 묶인 배율 3 기기는 되돌아오기까지 20초가 걸린다.
+- **PR을 만든 뒤 찾아 고친 결함:** 묶인 기기가 출발 직후 3초쯤 버벅이다 풀리면 화질 덕분으로 잘못 보고 낮은 화질에 남았다. 그만둘 때 처음 화질로 한 번 돌아가 견주게 했다. 버벅임 1~6초는 모두 원래 화질로 돌아온다. 약 8초 동안 서서히 풀리는 배율 1 PC 한 경우는 거울까지 꺼진 채 남는다(한계).
 - 물리·서버·통신 형식·`js/sim`은 바꾸지 않았다. 싱글 결과 비교는 돌리지 않았다.
-- 통과(화면 없음): `npm test` 1375/1375, `app:check`, `check:prd`, `check:augments`, 온라인 Node 239/239, `worker.test`·`doors.test` 25/25, Node ↔ workerd 비교 14/14, workerd 온라인 묶음 241 통과·1 건너뜀(Node HTTP 전용).
+- 통과(화면 없음): `npm test` 1375/1375, `app:check`, `check:prd`, `check:augments`, 온라인 Node 240/240, `worker.test`·`doors.test` 25/25, Node ↔ workerd 비교 14/14, workerd 온라인 묶음 242 통과·1 건너뜀(Node HTTP 전용).
 - 통과(로컬 Chromium, 차례로): `o1m-trouble` 세 기기(`phone` 낮추면 빨라짐, `back` 거울은 효과 없음, `pc` 묶인 기기. 프레임 간격을 정해 흉내 냈다), `friends.check` `play`·`wait`·`refuse`·`closed`, `o1m-grid`, `o1m22-lobby`, `o1m2-augment`, `o1-return`, `o1-quality-ui`, `o1c-service-ui`, `o1c-browser`, Cloudflare `browser.check`, `patch-notes-design`, `app-update`, `app-auto-update` 5항목(v0.2.88 배포본, 자동 적용, 손상, 중단, 여러 창).
+- 위 화면 검사 중 `o1m-grid`·`o1m2-augment`·`o1-return`·`o1c-service-ui`·`o1c-browser`·`patch-notes-design`·`app-update`·`app-auto-update`는 이 결함을 고치기 직전 코드로 돌렸다. 나머지와 화면 없는 검사는 고친 뒤 다시 돌렸다.
+- `o1m-trouble pc`가 재실행에서 한 번 실패해 위 결함을 찾았다. 검사가 정한 프레임 간격 0.7초보다 실제 그리기가 늦은 순간이 섞인 것으로 보여 간격을 1초로 늘렸다.
 - 바꾼 검사: `o1-auto-quality`의 '다시 올리지 않는다'·'무조건 4단계까지 내려간다' 기대는 새 규칙과 반대라 새 규칙에 맞게 다시 썼다. 처음 쓴 검사 두 개는 느린 시간 계산을 잘못해 실패했고 검사를 고쳤다. `o1m-trouble back`은 열어 둔 진단 창이 버튼을 덮어 실패해 창을 닫고 진행하게 했다.
 - 미실행: 실제 온라인 서버, 실기기(저전력 모드 iPhone 포함), WebKit, 전체 `npm run test:browser`, `app-auto-update`의 v0.2.73~v0.2.87 항목, 화면에서 '한 번 올리기'(이 환경이 느려 48FPS를 만들 수 없어 계산 검사로만 확인).
 - 다음 작업: 독립 검수 → 사용자 병합 → 30초 리타이어(별도 PR).
