@@ -42,7 +42,7 @@ try{
     const c=room.deck.cars[id];room.deck={...room.deck,cars:{...room.deck.cars,[id]:{...c,offer:{...c.offer,candidates:['L03',...c.offer.candidates.filter(x=>x!=='L03')].slice(0,3)}}}};room.sendOffer(seat(d));
     await until(async()=>(await d.cards())[0]==='L03','그리드 계약 후보');const card=d.p.locator(O+'[data-card-id=L03]');
     assert.match(await card.innerText(),new RegExp('출발 전 '+rank+'위 → 3위'));assert.match(await card.getAttribute('aria-label'),new RegExp('출발 전 '+rank+'위에서 3위로'));
-    await d.press(O+'[data-pick="0"]');await d.press(O+'#detail');assert.match(await d.p.locator(O+'#dialog').innerText(),new RegExp('출발 전 '+rank+'위에서 3위로'));await photo(d,'grid-contract');
+    await d.press(O+'[data-pick="0"]');await d.press(O+'#detail');assert.match(await d.p.locator(O+'#dialog').innerText(),new RegExp('출발 전 '+rank+'위에서 3위로[^]*먼저 확정한 사람이 3위'));await photo(d,'grid-contract');
     await d.p.keyboard.press('Escape');room.deck={...room.deck,cars:{...room.deck.cars,[id]:deck.cars[id]}};room.sendOffer(seat(d));await until(async()=>JSON.stringify(await d.cards())===JSON.stringify(offer(d)),'원래 후보');
   }
   // 태블릿: 리롤 연타. 한 번 누를 때마다 서버가 확정한 카드로 바뀐다

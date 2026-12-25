@@ -1,6 +1,6 @@
 // 자동 생성 파일. 고치지 말고 `npm run app:pack` 으로 다시 만든다.
-const REVISION = "ed942eefd80f3312";
-const BYTES = 58760737;
+const REVISION = "208a17b09794fba1";
+const BYTES = 58760747;
 const FILES = [
 ["academy.html","sha256-2qvmm+em0tTZz0qLBl/rWiF5fF/VdjxxSOIF11FkS9M="],
 ["ag-180.png","sha256-AojRoWmAOgivtE6iPxYKgtDdJgFeFqt9l+sQ+UY8z4w="],
@@ -304,7 +304,7 @@ const FILES = [
 ["js/sim/augment-selection.js","sha256-FFRUHnXaTtP25h0kuE2u6fBeNNQqqdvQv2dHnRhTRDs="],
 ["js/sim/augment-synergy.js","sha256-QR/UJCHDq1E3yr95eag93erKYWe2fCtQxh1ZP8gjLD0="],
 ["js/sim/augment-trial-effects.js","sha256-3VzaiR0Kh7JkSQqNSAz1X5ve0eYqQQDsl2HxDCoUco8="],
-["js/sim/augment.js","sha256-WXfXfuI20Z7k32uqmYX4BIZqcubBRyG5VIeByslBI7M="],
+["js/sim/augment.js","sha256-/TJtAIK2rDUAE+Cl3aG3aGxNlKANqgvQh+X3glxVJhk="],
 ["js/sim/blue-flags.js","sha256-ejXamfT04Jmy3HQl+0Ef36R8tC75Tug+XaQhDW23Jm4="],
 ["js/sim/car.js","sha256-5rw4SHHv0xelcfTNQ87SiDzlU1eBk4tNYbKJ0t8/mZM="],
 ["js/sim/career-achievements.js","sha256-xV5xIrmJ7HO8CURCy4qNDnhgKBk2u3/9qw9eQUscOUQ="],

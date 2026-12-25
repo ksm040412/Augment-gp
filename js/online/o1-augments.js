@@ -13,8 +13,10 @@ import {patch} from './o1-patch.js';
 const MODE='candidate',EVENT_TICKS=60;
 export const cardName=id=>trialCard(id,MODE,INTEGRATED_FACTORS)?.name??id;
 
-// 그리드 계약의 싱글 문구는 8번 칸 출발을 전제로 한다. 온라인에서는 서버가 알려 준 내 출발 순위로 바꾼다(글자만, 효과는 그대로).
-export const onlineCardText=(id,text,{position})=>id==='L03'?text.replace('출발 전 8위','출발 전 '+position+'위'):text;
+// 그리드 계약의 싱글 문구는 8번 칸 출발을 전제로 한다. 온라인에서는 서버가 알려 준 내 출발 순위로 바꾸고,
+// 설명 끝에 두 사람이 함께 고를 때의 규칙을 붙인다(글자만, 효과는 그대로).
+export const onlineCardText=(id,text,{position})=>id==='L03'?text.replace('출발 전 8위','출발 전 '+position+'위')
+  +(text.includes('3위로 이동')?' 상대도 고르면 먼저 확정한 사람이 3위, 나중에 확정한 사람이 4위로 가요.':''):text;
 
 // 서버가 보낸 조각을 이어 붙여 지금 상태를 만든다. 재접속하면 처음부터 다시 받는다.
 export function createAugmentStore(){

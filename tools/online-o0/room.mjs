@@ -302,9 +302,12 @@ export class O0Room {
       next=x.state;receipts[carId]=x.receipt;
     }
     if(lap>1)settleSharedOpponentStage(this.race,raceStandings);
-    const contracts=takers.filter(id=>receipts[id].cardId==='L03');
-    // 둘 다 그리드 계약이면 3·4번 칸을 나눠 갖고, 누가 앞인지는 경기 시드의 따로 둔 난수로 정한다 (제안).
-    if(contracts.length===2&&nextFloat(createRng(streamSeed(this.race.seed,'online-grid-contract')))<.5)contracts.reverse();
+    // 둘 다 그리드 계약이면 먼저 확정한 사람이 3번 칸, 나중 사람이 4번 칸이다(사용자 결정 2026-12-25).
+    // decisions 는 서버가 확정을 받은 순서 그대로다. 시간이 끝나 자동으로 고른 사람은 확정한 사람 뒤에 선다.
+    const locked=[...this.decisions.keys()],turn=id=>locked.includes(id)?locked.indexOf(id):locked.length;
+    const contracts=takers.filter(id=>receipts[id].cardId==='L03').sort((a,b)=>turn(a)-turn(b));
+    // 둘 다 확정하지 않았으면 먼저 고른 사람이 없으므로 경기 시드의 따로 둔 난수로 정한다 (제안).
+    if(contracts.length===2&&!contracts.some(id=>this.decisions.has(id))&&nextFloat(createRng(streamSeed(this.race.seed,'online-grid-contract')))<.5)contracts.reverse();
     if(contracts.length&&!grantSharedGridContracts(this.race,contracts,this.order,receipts))throw Error('grant: L03');
     for(const id of takers)if(!contracts.includes(id)&&!grantTrialAugment(this.race,id,receipts[id].cardId))throw Error('grant: '+receipts[id].cardId);
     this.deck=next;

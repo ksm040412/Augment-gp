@@ -213,7 +213,7 @@ export function grantTrialGridContract(race,carId,initialOrder,remainingRerolls,
 }
 
 // 온라인 8대: 출발 전에 그리드 계약을 고른 사람들을 3번 칸부터 차례로 세운다(제안). 한 사람이면 위 거래와 같은 자리다.
-// 누가 앞인지는 부르는 쪽(방)이 경기 시드로 정해 carIds 순서로 넘긴다. 하나라도 맞지 않으면 아무것도 바꾸지 않는다.
+// 누가 앞인지는 부르는 쪽(방)이 먼저 확정한 순서로 정해 carIds 순서로 넘긴다. 하나라도 맞지 않으면 아무것도 바꾸지 않는다.
 export function grantSharedGridContracts(race,carIds,initialOrder,receipts) {
   if(race.tick!==0||!race.lights||race.contact.pairs.size||race.finishOrder.length||!carIds.length||new Set(carIds).size!==carIds.length
       ||race.cars.some((c,i)=>c.id!==initialOrder[i]||c.session.tick!==0||c.session.started||c.session.pending))return false;

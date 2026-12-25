@@ -76,16 +76,24 @@ test('화면이 보낸 카드 이름·효과·수치는 쓰지 않는다',()=>{
   assert.deepEqual(cards(g,'car-0'),[want]);
   g.room.handle(a.seat,{type:'augments',d:{$:{cards:[{id:'L08'}]}}});g.run(()=>g.room.race.tick>500);assert.deepEqual(cards(g,'car-0'),[want]);assert.ok(!JSON.stringify(a.last).includes('999'));
 });
-test('그리드 계약: 혼자면 3번 칸, 둘 다면 3·4번 칸을 시드로 나눈다. 같은 시드와 선택이면 늘 같다',()=>{
-  const grid=(seed,...ids)=>{const {g}=start(seed);for(const id of ids)offerCard(g.room,id,'L03');for(const p of g.players)p.pick=()=>0;g.stage();
+test('그리드 계약: 혼자면 3번 칸, 둘 다면 먼저 확정한 사람이 3번, 나중 사람이 4번 칸이다',()=>{
+  const grid=(seed,...ids)=>{const {g}=start(seed);for(const id of ids)offerCard(g.room,id,'L03');for(const p of g.players)p.pick=ids.length===2?null:()=>0;g.stage();
     assert.equal(g.room.phase,'RACING');assert.deepEqual(g.room.race.cars.map(c=>c.slot),[1,2,3,4,5,6,7,8]);return {g,order:g.room.race.cars.map(c=>c.id)};};
   assert.equal(grid(73,'car-0').order[2],'car-0');assert.equal(grid(73,'car-0').order.at(-1),'car-1');
   const one=grid(73,'car-1');assert.equal(one.order[2],'car-1');assert.equal(one.order.at(-1),'car-0');
+  // 확정 순서만 다르게 한다. 차 번호나 시드와 관계없이 먼저 확정한 사람이 앞이다. late 는 확정하지 않고 시간이 끝난 사람
+  const race=(seed,first,late=false)=>{const {g,a,b}=start(seed),[x,y]=first==='car-0'?[a,b]:[b,a];assert.equal(x.seat.carId,first);
+    for(const id of ['car-0','car-1'])offerCard(g.room,id,'L03');assert.equal(pick(g,x),undefined);g.pass(100);
+    if(late){y.pick=null;x.pick=null;g.stage();}else assert.equal(pick(g,y),undefined);
+    assert.equal(g.room.phase,'RACING');return g.room.race.cars.map(c=>c.id).slice(2,4);};
+  for(const seed of [1,2,3,4,73])for(const [first,second] of [['car-0','car-1'],['car-1','car-0']]){
+    assert.deepEqual(race(seed,first),[first,second]);assert.deepEqual(race(seed,first,true),[first,second],'자동 선택은 확정한 사람 뒤');}
+  // 둘 다 확정하지 않으면 시드로 나눈다. 같은 시드면 늘 같다.
   const heads=new Set();
   for(let seed=1;seed<=12;seed++){const x=grid(seed,'car-0','car-1');assert.deepEqual([...x.order.slice(2,4)].sort(),['car-0','car-1']);assert.deepEqual(grid(seed,'car-0','car-1').order,x.order);heads.add(x.order[2]);
     for(const id of ['car-0','car-1'])assert.equal(x.g.room.deck.cars[id].remainingRerolls,2);
     assert.deepEqual(x.order.filter(id=>!['car-0','car-1'].includes(id)),x.g.room.order.filter(id=>!['car-0','car-1'].includes(id)),'다른 차의 순서는 그대로');}
-  assert.equal(heads.size,2,'시드에 따라 두 사람 모두 앞에 설 수 있다');
+  assert.equal(heads.size,2,'둘 다 자동 선택이면 시드에 따라 두 사람 모두 앞에 설 수 있다');
   const {g}=grid(2,'car-0','car-1');g.players.forEach(p=>p.pick=()=>0);g.run(()=>g.room.race.tick>2500);const seen=g.players[0].last.cars;assert.equal(seen.length,8);
 });
 test('카드를 두 번 받지 않는다. 다시 경기에서는 카드·리롤·선택이 모두 처음부터다',()=>{
