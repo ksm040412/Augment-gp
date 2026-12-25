@@ -3,6 +3,7 @@
 import {loadAG07Pack} from '../render/3d/ag07-pack.js';
 import {createHarborScene} from '../render/3d/harbor-scene.js';
 import {poseAt} from '../sim/track.js';
+import {DEFAULT_PERSON} from './o1-people.js';
 import {mountO1RaceHud} from './o1-race-hud.js';
 import {mountO1Augments} from './o1-augments.js';
 import {createAG07Audio} from '../ui/ag07-audio.js';
@@ -57,7 +58,7 @@ export function o1Lineup(selfId,size=2){
   return {humanId,others:ids.filter(id=>id!==selfId),show};
 }
 
-export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null}){
+export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,onInput,readFrame,onRenderSubmitted=()=>{},onFault=()=>{},isCurrent=()=>true,augments=null,me=DEFAULT_PERSON,rival=null}){
   const {humanId,others:otherIds,show}=o1Lineup(selfId,size),artPack=await loadAG07Pack(trackId);
   if(!isCurrent())throw new Error('O1 view superseded');
   const stage=$('o1-stage'),canvas=$('o1-canvas'),signals=$('o1-lights'),message=$('o1-message'),rearSlot=$('o1-rear');
@@ -70,12 +71,20 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   let go=false,lit=0,goUntil=0,resumeUntil=0,note='',cue=null,lastSelfRecovery=null,latestTick=null;
   let idleSelf=null,idleRival=null;
   let showRear=true,wantSound=true,unlocking=false,contextLost=false,dirty=true;
-  const scene=createHarborScene(canvas,{maxDpr:1.5,track,view:'cockpit',artPack,boards:artPack.filterBrakeBoards?artPack.filterBrakeBoards(trackDef?.brakeBoards??null):trackDef?.brakeBoards??null,
+  const scene=createHarborScene(canvas,{maxDpr:1.5,playerLivery:me.livery,playerHelmet:me.helmet,track,view:'cockpit',artPack,boards:artPack.filterBrakeBoards?artPack.filterBrakeBoards(trackDef?.brakeBoards??null):trackDef?.brakeBoards??null,
     player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
-    rivals:{ids:otherIds.map(show),poses:()=>rivals}});
+    rivals:{ids:otherIds.map(show),poses:()=>rivals,skinned:show(humanId)}});
   const hud=mountO1RaceHud({root:$('view3d'),track,selfId:show(selfId),rivalIds:otherIds.map(show),humanId:show(humanId),laps}),audio=createAG07Audio(),input=controls();
   const mountCards=()=>augments&&size===8?mountO1Augments({root:$('view3d'),ownedNode:hud.ownedNode,rivalNode:$('o1-rival-cards'),store:augments,rivalId:humanId,laps:laps()}):null;
   let cards=mountCards();
+  // 상대의 닉네임·스킨·헬멧. 상대가 나중에 들어와도 장면을 다시 열지 않고 입힌다.
+  let rivalWorn=null;
+  function setRival(person){
+    const p=person??DEFAULT_PERSON,name=person?person.nickname:'상대';
+    $('o1-rival-name').textContent=$('o1-rival-name').title=name;hud.setRival(name);
+    const key=p.livery+'|'+p.helmet;if(key===rivalWorn)return;
+    rivalWorn=key;scene.setRivalLook(p);dirty=true;
+  }
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -150,12 +159,13 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     // 발동 소리는 출발 신호 소리에 양보한다.
     const heard=cards?.update({live:phase==='RACING'&&go&&!p.done,now,tick:state.tick});if(heard)cue??=heard;
     const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
-    showText($('o1-rival-input'),'상대 · '+(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
+    showText($('o1-rival-act'),(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
     const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
       idleSelf?.state==='warn'?(idleSelf.why==='blocked'?'벽에 막혀 있어요 · ':'조작이 없어요 · ')+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
   }
+  setRival(rival);
   req=requestAnimationFrame(frame);
   // Requested only through the check=1 browser probe; no renderer stats query in the draw loop.
   let visualBuild=null;
@@ -164,13 +174,13 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     const s=scene.stats(),detail=s.artDetail;
     visualBuild={pack:s.art,body:detail?.vehicles?.authorship,mounted:detail?.vehicles?.mounted,
       cockpitTriangles:detail?.cockpit?.triangles,boards:detail?.landscape?.brakingDistance?.boards,
-      halo:s.car.pillar.opacity,helmet:s.car.playerHelmet};
+      halo:s.car.pillar.opacity,helmet:s.car.playerHelmet,livery:s.car.playerLivery};
     return visualBuild;
   }
-  return {trackId,setView,clearInput,
+  return {trackId,setView,clearInput,setRival,
     // 경기 길이만 바뀌면 3D 장면은 두고 카드 설명만 새 길이로 다시 붙인다.
     lapsChanged(){cards?.destroy();cards=mountCards();},setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
-    stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),self:{...player},
+    stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),rivalLook:frames?scene.stats().car.rivalLook:null,self:{...player},
       others:rivals.map(p=>({...p})),input:{...input.sample()}}),
     dispose(){
       if(disposed)return;disposed=true;off();listeners.abort();ro.disconnect();cancelAnimationFrame(req);audio.dispose();

@@ -213,11 +213,18 @@ const blocked = () => new Response('<!doctype html><html lang="ko"><meta charset
   '<p>시즌·차고·커리어 기록은 그대로입니다. 앱 홈에서 오프라인 저장을 다시 눌러 주세요.</p><p><a style="color:#5ef5ec" href="' + HOME + '">앱 홈으로</a></p></body></html>',
   { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 
+// 멀티플레이는 저장하지 않는다. 인터넷이 없을 때 열면 브라우저 오류 대신 이유와 돌아갈 길을 보여 준다.
+const needsNet = () => new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Augment GP</title>' +
+  '<body style="font:16px system-ui;background:#0c131a;color:#f5fafc;padding:12vh 8vw;line-height:1.7"><h1 style="font-size:22px">멀티플레이는 인터넷이 필요해요</h1>' +
+  '<p>연결한 뒤 다시 열어 주세요. 오프라인 저장을 해 두었다면 싱글플레이는 그대로 할 수 있어요.</p><p><a style="color:#5ef5ec;display:inline-block;padding:10px 0" href="' + HOME + '">메인 메뉴로</a></p></body></html>',
+  { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+const direct = (request, url) => request.mode === 'navigate' && url.startsWith(ROOT + 'online') ? fetch(request).catch(needsNet) : fetch(request);
+
 async function serve(e, url) {
   const request = e.request;
   let version = await current().catch(() => null);
   if (version && !await caches.has(version.name)) { serving = null; version = await current().catch(() => null); }
-  if (!version || !version.hash.has(url)) return fetch(request); // 저장본을 지운 뒤이거나 제공 중인 버전에 없는 파일
+  if (!version || !version.hash.has(url)) return direct(request, url); // 저장본을 지운 뒤이거나 제공 중인 버전에 없는 파일
   if (request.mode !== 'navigate' && e.clientId) {
     // 저장 목록에 없는 화면(온라인 대전 등)은 화면과 부품 모두 서버의 같은 버전을 쓴다
     const page = await self.clients.get(e.clientId);

@@ -1,5 +1,6 @@
 // 연결 시험 계산. 화면을 모른다. 1초에 4번 신호를 보내 왕복 시간을 잰다.
-import {suggestedSocketURL} from './o1-session.js';
+import {isRoomCode} from './o1-code.js';
+import {serverFor} from './o1-server.js';
 export const PROBE=Object.freeze({seconds:30,everyMs:250,lostMs:3000,openMs:10000,retryMs:500});
 const PLACES={ICN:'서울(인천)',NRT:'도쿄',HND:'도쿄',KIX:'오사카',FUK:'후쿠오카',OKA:'오키나와',TPE:'타이베이',HKG:'홍콩',SIN:'싱가포르',KUL:'쿠알라룸푸르',
   LAX:'로스앤젤레스',SJC:'새너제이',SEA:'시애틀'};
@@ -11,11 +12,11 @@ export function summarize(samples){
 }
 export async function runProbe({entry,openSocket,page,access='',seconds=PROBE.seconds,onProgress=()=>{},stop=null,
   now=()=>performance.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
-  const endpoint=suggestedSocketURL(page);
-  if(!endpoint)return {ok:false,reason:'no-server'};
+  const endpoint=serverFor(page);
+  if(!endpoint)return {ok:false,reason:'no-address'};
   let door;
   try{door=await entry({endpoint,action:'probe',access});}catch(e){return {ok:false,reason:e?.reason??'blocked',step:'https'};}
-  if(!/^\/online\/room\/[0-9A-F]{8}$/.test(door?.path))return {ok:false,reason:'no-server'};
+  if(!isRoomCode(door?.code)||door.path!=='/online/room/'+door.code)return {ok:false,reason:'no-server'};
   const target=new URL(door.path,endpoint).href,samples=[],pings=new Map();
   let ws=null,ready=false,id=0,lost=0,drops=0,refused=null,room=null,connects=0;
   function connect(){

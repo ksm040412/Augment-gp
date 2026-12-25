@@ -19,3 +19,5 @@ textarea{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,monospace;color:in
 [hidden]{display:none!important}
 .go a{display:inline-block;min-height:44px;padding:10px 0;color:#83eee6;font-weight:700}
 .note{color:#aabac5;font-size:14px}
+details{margin:12px 0;padding:10px 14px;border:1px solid #37505f;border-radius:9px}summary{min-height:32px;cursor:pointer;font-weight:700}
+#door-close{background:#6a3420;border-color:#c97a58}

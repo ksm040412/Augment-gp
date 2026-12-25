@@ -1,7 +1,7 @@
 // Cloudflare 진입점. 화면 파일은 정적 자산으로 바로 나가고, 여기에는 입장·방 연결 요청만 온다.
 import { ENTRY_MAX_BYTES, ENTRY_PATH, codeOfPath, entryStatus, readEntry, roomPath } from '../../online-o0/entry.mjs';
 import { O0_PROTOCOL } from '../../online-o0/config.mjs';
-import { accessConfig } from './access.mjs';
+import { acceptsOrigin, clientOf, keyCheck } from './access.mjs';
 export { OnlineRoom } from './room-object.mjs';
 export { OnlineLobby } from './lobby-object.mjs';
 
@@ -16,23 +16,27 @@ async function bodyText(request){
   return Buffer.concat(parts).toString('utf8');
 }
 async function enter(request,env,url){
-  const origin=request.headers.get('Origin')??undefined;
-  let config=null;try{config=accessConfig(env,url.origin);}catch{/* 키가 없거나 형식이 틀림 */}
-  const allowed=config?config.acceptsOrigin(origin):origin===undefined||origin===url.origin;
+  // 공식 게임 주소와 이 서버의 화면에서 온 요청만 받는다. 어디서 왔는지 말하지 않는 요청도 거절한다.
+  const origin=request.headers.get('Origin'),allowed=acceptsOrigin(origin,url.origin),who=clientOf(request);
   const reply=body=>Response.json(body,{status:body.reason?entryStatus(body.reason):200,
-    headers:{'cache-control':'no-store','x-content-type-options':'nosniff',vary:'Origin',...(allowed&&origin?{'access-control-allow-origin':origin}:{})}});
+    headers:{'cache-control':'no-store','x-content-type-options':'nosniff',vary:'Origin',...(allowed?{'access-control-allow-origin':origin}:{})}});
   if(!allowed)return reply({reason:'forbidden-origin'});
-  if(!config)return reply({reason:'not-configured'});
   const want=readEntry(await bodyText(request)??'x'.repeat(ENTRY_MAX_BYTES+1));
   if(want.reason)return reply(want);
-  if(!config.verifyAccess(want.access))return reply({reason:'invalid-access'});
+  if(want.action==='probe'||want.action==='switch'){
+    const verify=keyCheck(env,url.origin);if(!verify)return reply({reason:'not-configured'});
+    const ok=verify(want.access);
+    if(await lobbyOf(env).keyTried(who,ok))return reply({reason:'too-many-tries'});
+    if(!ok)return reply({reason:'invalid-access'});
+    if(want.action==='switch')return reply(await lobbyOf(env).switch(want.closed));
+  }
   if(env.ONLINE_ENABLED==='0')return reply({reason:'drive-disabled'});
   const entrance=/^[A-Z]{3}$/.test(request.cf?.colo??'')?{entrance:request.cf.colo}:{};
   if(want.action==='join'||want.action==='resume'){
-    const found=await lobbyOf(env).lookup(want.code);
+    const found=await lobbyOf(env).lookup(want.code,who,want.action);
     return reply(found.kind==='race'?{code:want.code,path:roomPath(want.code),...entrance}:{reason:found.reason??'invalid-room'});
   }
-  const kind=want.action==='probe'?'probe':'race',made=await lobbyOf(env).reserve(kind);
+  const kind=want.action==='probe'?'probe':'race',made=await lobbyOf(env).reserve(kind,who);
   if(made.reason)return reply(made);
   if(!await roomOf(env,made.code).open({code:made.code,kind,origin:url.origin})){await lobbyOf(env).close(made.code,'failed');return reply({reason:'server-busy'});}
   return reply({code:made.code,path:roomPath(made.code),...entrance});
@@ -44,10 +48,9 @@ export default {
     try{
       if(url.pathname===ENTRY_PATH)return request.method==='POST'?await enter(request,env,url):plain(405);
       if(code){
-        let config;try{config=accessConfig(env,url.origin);}catch{return plain(503);}
-        if(!config.acceptsOrigin(request.headers.get('Origin')??undefined))return plain(403);
+        if(!acceptsOrigin(request.headers.get('Origin'),url.origin))return plain(403);
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return plain(426);
-        const found=await lobbyOf(env).lookup(code);
+        const found=await lobbyOf(env).lookup(code,clientOf(request),'socket');
         if(found.reason)return plain(entryStatus(found.reason));
         return await roomOf(env,code).fetch(request);
       }

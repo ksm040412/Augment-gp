@@ -5,6 +5,12 @@ export const LIMITS=Object.freeze({
   rooms:4, probes:4,               // 동시에 열 수 있는 방과 연결 시험 수
   roomSeconds:30*60, probeSeconds:60, // 방 하나가 가장 오래 살아 있을 수 있는 시간
   dailyShare:0.8,                  // 하루 무료 한도의 80%까지만 새 방에 쓴다
+  // 접속 키가 없는 입장을 지키는 값. 같은 인터넷 주소(같은 집·같은 사지방) 단위로 센다.
+  tryWindowMs:10*60_000,           // 이 시간 안의 횟수를 센다
+  wrongCodes:12,                   // 틀린 방 코드
+  creates:8,                       // 방 만들기
+  ownRooms:3,                      // 한 곳에서 만들어 동시에 열어 둘 수 있는 방
+  tryKeepMs:3600_000,              // 횟수 기록을 지우는 시간
   beatMs:60_000, staleMs:150_000, tombstoneMs:3600_000,
 });
 export const dayOf=t=>new Date(t).toISOString().slice(0,10); // 공식 초기화 시각 = 00:00 UTC

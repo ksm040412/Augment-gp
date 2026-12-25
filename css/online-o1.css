@@ -34,8 +34,6 @@ html,body{touch-action:none}
 @media(max-height:400px){.strip{min-height:28px}.strip b{font-size:16px}.strip button{font-size:11px;padding:2px 7px}.signal{top:calc(var(--top) + 36px)}.instruments{padding:3px 6px}#o1-lobby{font-size:13px}}
 @media(max-width:470px){.strip small{display:none}.strip{gap:5px}.strip button{padding:4px}.strip nav{gap:2px}}
 #o1-rival-input{border-top:1px solid #46616a;margin-top:3px;padding-top:2px;font-size:10px;min-width:74px;color:#f1c8a4}
-#o1-lobby>small:first-child{color:#72ded6;letter-spacing:.1em;font-weight:750;font-size:10px}#o1-lobby>small:last-child{display:block;color:#aabac5;margin-top:8px;font-size:11px}
-#o1-open>label{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:6px;margin:6px 0}
 #o1-create-grid,#o1-again,#o1-ready,#o1-reconnect{background:#075b60;border-color:#2ba9a7}
 #o1-room-code{font:750 19px/1.3 ui-monospace,monospace;letter-spacing:.07em;color:#83eee6}
 #o1-select{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#o1-select>div{display:grid;gap:4px}#o1-select [data-slot]{min-height:43px;background:#193e50;font-weight:750;border-color:#449b9d}#o1-select [data-reroll]{min-height:30px;padding:3px;font-size:12px}#o1-held{color:#c4d5df}
@@ -70,24 +68,9 @@ html,body{touch-action:none}
 
 @media(max-height:400px){.instruments{top:calc(var(--top) + 34px)}.condition-details{top:0;right:calc(100% + 5px)}}
 
-/* 결과 표. 8줄이 낮은 화면에서도 대기실 창 안에서 밀린다. */
-#o1-last table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-#o1-last th,#o1-last td{padding:3px 6px;text-align:left;border-bottom:1px solid #33505f;white-space:nowrap}
-#o1-last tr[data-me]{background:#0d4a4e;font-weight:750}
-/* 낮은 화면에서는 결과 8줄과 다시 경기·나가기 버튼이 밀지 않고 한 번에 보이게 한다. */
-@media(max-height:480px){
-  #o1-lobby[data-result]{padding:8px 14px}
-  #o1-lobby[data-result]>small:first-child,#o1-lobby[data-result]>h1,#o1-lobby[data-result]>#o1-status{display:none}
-  #o1-lobby[data-result] h2{font-size:17px;margin:0 0 2px}
-  #o1-lobby[data-result] p{margin:5px 0}
-  #o1-last th,#o1-last td{padding:1px 6px}
-}
-
-/* 8대: 상대가 장착한 카드(재개한 뒤에 공개)와 결과의 증강 조합 */
+/* 8대: 상대가 장착한 카드(재개한 뒤에 공개) */
 #o1-rival-cards{display:flex;justify-content:flex-end;gap:3px;margin-top:2px}
 #o1-rival-cards img{width:16px;height:16px;object-fit:contain}
-#o1-result-builds{margin:6px 0}#o1-result-builds summary{cursor:pointer;min-height:32px;padding:6px 2px;color:#8ee6df;font-weight:700}
-#o1-result-builds .race-results-augment-chip img{width:21px;height:21px;flex:0 0 auto;object-fit:contain}
 
 /* 대기실의 서킷 10곳·경기 길이. 낮은 화면에서도 준비 버튼까지 한 번에 보이게 촘촘히 놓는다. */
 #o1-setup{border:1px solid #3c5767;border-radius:8px;margin:6px 0;padding:4px 8px 8px;min-width:0}
@@ -99,10 +82,75 @@ html,body{touch-action:none}
 #o1-lobby #o1-setup button[aria-pressed=true]{background:#0b6f70;border-color:#5fe6df;box-shadow:inset 0 0 0 1px #5fe6df}
 #o1-lobby #o1-setup button[aria-pressed=true]:disabled{opacity:1}
 @media(max-width:560px){#o1-courses{grid-template-columns:repeat(3,minmax(0,1fr))}#o1-laps{grid-template-columns:1fr}}
-@media(max-height:480px){#o1-lobby p{margin:.3em 0}#o1-lobby h1{font-size:18px;margin:0 0 3px}#o1-setup{margin:3px 0;padding:2px 6px 6px}#o1-lobby #o1-setup button{min-height:36px}}
-/* 낮은 화면의 대기실: 제목을 접고 준비 상태와 준비 버튼을 한 줄에 놓아 방 나가기까지 밀지 않고 보이게 한다. */
+
+/* 멀티플레이 첫 화면과 대기실. 보통 화면은 넉넉하게, 낮은 가로 화면은 한 번에 보이게 촘촘히 놓는다. */
+#o1-lobby{width:min(94vw,720px)}
+#o1-lobby :is(button,a,input){min-height:44px}
+#o1-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#o1-head small{color:#72ded6;letter-spacing:.1em;font-weight:750;font-size:11px}
+#o1-lobby #o1-head h1{margin:0;font-size:24px}
+#o1-home{display:inline-flex;align-items:center;padding:0 14px;color:#eff7f9;background:#142837;border:1px solid #456071;border-radius:7px;text-decoration:none;font-weight:650;white-space:nowrap}
+#o1-status{color:#d8e8ee}
+#o1-doors{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;margin-top:10px}
+#o1-create-grid{display:grid;align-content:center;gap:2px;min-height:92px;font-size:18px}
+#o1-create-grid small{font-size:12px;color:#bfe9e6;font-weight:550}
+#o1-join-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px 10px;border:1px solid #3c5767;border-radius:8px}
+#o1-join-form label{grid-column:1/-1;font-size:12px;color:#aac3ce}
+#o1-lobby #o1-code{font:750 18px/1 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+#o1-lobby #o1-code::placeholder{color:#58727f}
+#o1-lab{margin-top:10px;padding:8px;border:1px dashed #56707c;border-radius:8px}
+#o1-lab>label{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:6px;margin:0 0 6px}
+#o1-invite{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+#o1-invite>span:first-child{margin-right:4px}#o1-seat{margin-left:auto;color:#9ddedb;font-weight:700}
+#o1-link{background:#075b60;border-color:#2ba9a7}
+.o1-copy-box{display:block;width:100%;height:46px;margin-top:6px;font-size:16px;background:#071721;color:#f4fafb;border:1px solid #527282;user-select:text;-webkit-user-select:text}
+#o1-seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.o1-person{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 9px;background:#0b1c28;border:1px solid #3a5564;border-radius:8px}
+.o1-person[data-state=ready]{border-color:#3fd6b0;background:#0b2a2c}.o1-person[data-state=empty]{border-style:dashed;color:#a9bfca}
+.o1-person-text{display:grid;gap:1px;min-width:0}
+.o1-person-name{display:flex;gap:6px;align-items:center;min-width:0;font-weight:750}.o1-person[data-state=empty] .o1-person-name{font-weight:550;font-size:13px}
+.o1-person-name i{flex:none;font:750 11px/1.5 system-ui;padding:0 5px;border-radius:3px;background:#1d4954;color:#a9f3ec}
+.o1-nick,.o1-person-look{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.o1-person-look{color:#b4c8d2;font-size:11px}.o1-person-note{color:#8ee6df;font-size:12px}
+.o1-arts{display:inline-flex;align-items:center;gap:4px;flex:none}
+.o1-art svg{display:block}.o1-art-car svg{width:58px;height:29px}.o1-art-helmet svg{width:27px;height:24px}
+.o1-art .c0{fill:var(--c0)}.o1-art .c1{fill:var(--c1)}.o1-art .c2{fill:var(--c2)}.o1-art .c3{fill:var(--c3)}
+.o1-art .tire,.o1-art .cab{fill:#0c1115}.o1-art .visor{fill:#111b22;stroke:#a7d8e2;stroke-width:.8}
+.o1-art-car svg{filter:drop-shadow(0 0 1px #dcecf2a0)}.o1-art-helmet svg{filter:drop-shadow(0 0 1px #dcecf2a0)}
+#o1-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#o1-actions{display:contents}#o1-actions[hidden]{display:none}
+#o1-ready{flex:1;font-weight:750}#o1-leave{margin-left:auto}
+#o1-note{color:#aabac5;margin-top:8px;font-size:11px;margin-right:8px}#o1-lobby #o1-diag-open{min-height:32px;padding:2px 9px;margin-top:8px;font-size:12px}
+@media(max-width:560px){#o1-doors,#o1-seats{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px){
-  #o1-lobby:has(#o1-setup:not([hidden]))>h1{display:none}
-  #o1-lobby #o1-setup button{font-size:13px}
-  #o1-setup:not([hidden])~#o1-seats{display:inline-block;margin:0 8px 0 0}
+  #o1-lobby{width:min(97vw,820px);padding:7px 11px;max-height:calc(100dvh - 6px)}
+  #o1-lobby p{margin:3px 0}#o1-lobby #o1-head h1{font-size:18px}#o1-head small{display:none}
+  #o1-status{font-size:12px;line-height:1.3}
+  #o1-lobby:has(#o1-wait:not([hidden])) #o1-head{display:none}
+  #o1-doors{margin-top:6px}#o1-create-grid{min-height:76px}
+  .o1-person{padding:3px 7px}.o1-art-car svg{width:46px;height:23px}.o1-art-helmet svg{width:22px;height:19px}
+  #o1-seats{margin:4px 0;gap:6px}#o1-invite{gap:4px 6px}
+  #o1-lobby #o1-invite button{min-height:36px;padding:3px 9px;font-size:13px}#o1-room-code{font-size:17px}
+  #o1-lobby:has(#o1-wait:not([hidden])) #o1-diag-open{display:none}#o1-lobby:has(#o1-wait:not([hidden])) #o1-note,#o1-lobby:has(#o1-setup:not([hidden])) #o1-mode{display:none}
+  #o1-setup{margin:3px 0;padding:0 6px 4px}#o1-lobby #o1-setup legend{font-size:12px}#o1-laps{margin-top:4px}#o1-courses,#o1-laps{gap:4px}
+  #o1-lobby #o1-setup button{min-height:36px;font-size:13px;padding:2px 4px}
+  #o1-foot{margin-top:4px}#o1-lobby #o1-foot button{min-height:40px}
 }
+/* 아주 낮은 화면(667×320): 두 사람 카드의 준비 상태를 이름 옆으로 올려 한 줄을 줄인다. */
+@media(max-height:350px){
+  #o1-lobby{padding:5px 9px}.o1-person-text{grid-template-columns:minmax(0,1fr) auto;column-gap:6px}.o1-person-look{grid-column:1/-1;grid-row:2}
+  .o1-person-note{grid-row:1;grid-column:2;align-self:center;font-size:11px}
+  #o1-lobby #o1-setup button{min-height:32px;font-size:12px}
+}
+
+/* 결과 창은 3D가 닫힌 뒤에도 보이고, 주행 화면의 '누르기 막음'을 물려받지 않는다. */
+#view3d #race-results,#view3d .race-results-dock{visibility:visible;pointer-events:auto}
+#view3d #race-results{user-select:text;-webkit-user-select:text}
+#view3d[data-result-modal]>:is(.instruments,.signal,#o1-controls){visibility:hidden}
+#o1-stage:has(#view3d[data-result-modal]) .strip{visibility:hidden}
+#o1-again-state{margin:0;color:#bfeee9;font-size:clamp(11px,1.1vw,14px);text-align:right;min-height:1.2em}
+#race-results .result-table-driver .o1-arts{vertical-align:middle;margin-right:5px;gap:2px}
+#race-results .result-table-driver .o1-art-car svg{width:30px;height:15px}#race-results .result-table-driver .o1-art-helmet svg{width:14px;height:12px}
+#race-results .result-table-driver:has(.o1-arts){display:table-cell}#race-results .result-table-driver:has(.o1-arts) .result-driver-name{display:inline-block;vertical-align:middle;max-width:calc(100% - 54px)}
+#view3d #race-results .o1-friend-row>*{background:#2b3a1e;color:#e9f7c9}
+#race-results .result-extras .o1-person{margin-top:6px}
+#o1-rival-name{display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-weight:700}

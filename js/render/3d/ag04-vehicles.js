@@ -253,7 +253,9 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     for(const [group,lod] of [[live,'live'],[far,'far'],[close,'close']]){
       if(!group)continue;
       const detail=lod!=='far',fine=r.own?detail:lod==='close';
-      for(const [role,geometry,tags,overlay] of [...aligned(shapesOf[lod][0],team),...aligned(shapesOf[lod][1]+team,team)]){
+      // skin(온라인 상대): 팀 색 대신 AG 원형 색에서 시작해 그 사람의 스킨을 입힌다. 싱글은 쓰지 않는다.
+      const coat=r.skin?0:team,sign=shapesOf[lod][1]+(r.skin&&lod!=='close'?0:team);
+      for(const [role,geometry,tags,overlay] of [...aligned(shapesOf[lod][0],coat),...aligned(sign,coat)]){
         const m=new T.Mesh(geometry,mat(role,fine));
         m.name=`ag04-${role}-${r.id}${lod==='live'?'':'-'+lod}`;
         if(!r.own)m.layers.enable(mirrorLayer);
@@ -263,7 +265,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     }
     r.root.add(live,far);far.visible=false;
     if(close){r.root.add(close);close.visible=false;}
-    return {...r,live,far,close,nodes,lod:'live',spin:[0,0]};
+    return {...r,live,far,close,nodes,lod:'live',spin:[0,0],kit:r.skin?assets.createLivery?.(nodes)??null:null};
   });
   const byId=new Map(cars.map(c=>[c.id,c]));
   const buildWheel=(name,fine)=>aligned(name,0).map(([role,g])=>{
@@ -328,7 +330,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         const liveMirror=car.own&&!ghost&&texture&&MIRROR_ROLE.has(node.role);
         if(liveMirror){ node.m.material=mirrorSurface;mirrorMeshes++;continue; }
         const base=mat(node.role,node.fine,ghost,!phase||node.role!=='halo');
-        node.m.material=car.own&&node.role==='paint'?paintKit.material(base,node):base;
+        node.m.material=car.own&&node.role==='paint'?paintKit.material(base,node):car.kit&&node.role==='paint'?car.kit.material(base,node):base;
         if(node.role==='halo'&&phase&&!ghost)node.m.material.opacity=pillarOpacity;
       }
       if(ghost)continue;
@@ -351,7 +353,10 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
   }
   const tris=key=>assets.groups.get(key).reduce((a,p)=>a+dim(p),0);
   return {
-    update,setMirrorTexture,setLivery,disposeLivery:paintKit.dispose,
+    update,setMirrorTexture,setLivery,
+    // 온라인 상대의 스킨. 다음 그림부터 바뀐다. 상대가 늦게 들어와도 3D를 다시 열지 않는다.
+    setRivalLivery:(id,liveryId)=>byId.get(id)?.kit?.set(liveryId)??null,
+    disposeLivery(){paintKit.dispose();for(const c of cars)c.kit?.dispose();},
     get liveryId(){return paintKit.current();},
     stats:()=>({mounted,liveryId:paintKit.current(),highWheels:high,nearWheels:near,farWheels:far,closeCars:held.size,contactShadows:shadow,liveMirrors:mirrorMeshes,
       authorship:'AG04-Blender', model:assets.model??'ag04', sourceMeshTris:tris('body'), farMeshTris:tris('bodyFar'),

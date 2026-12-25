@@ -2,11 +2,13 @@
 import {openSocket} from './o1-session.js';
 import {requestEntry} from './o1-entry.js';
 import {runProbe,PROBE} from './o1-probe.js';
+import {serverFor} from './o1-server.js';
 const $=id=>document.getElementById(id);
 const WHY={
   'invalid-access':'접속 키가 맞지 않아요. 다시 확인해 주세요.','authorization-required':'접속 키를 넣어 주세요.',
   'not-configured':'서버에 접속 키가 아직 저장되지 않았어요. 안내서의 "접속 키 저장" 순서를 해 주세요.',
   'no-server':'이 주소에는 온라인 서버가 없어요. Cloudflare에서 받은 주소로 열어 주세요.',
+  'no-address':'온라인 서버 주소가 아직 설정되지 않았어요.','too-many-tries':'틀린 접속 키를 여러 번 넣어서 잠시 막았어요. 10분쯤 뒤에 다시 해 주세요.',
   'room-limit':'지금 다른 시험이 많아요. 잠시 뒤 다시 해 주세요.',
   'daily-limit':'오늘 무료 사용량이 거의 찼어요. 내일 오전 9시(한국 시간) 이후에 다시 해 주세요.',
   'server-busy':'서버가 요청을 받지 못했어요. 오늘 무료 사용량을 다 썼을 수도 있어요.',
@@ -52,6 +54,18 @@ $('test-copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(text);$('test-copied').textContent='복사했어요.';}
   catch{$('test-text').hidden=false;$('test-text').focus();$('test-text').select();$('test-copied').textContent='아래 글을 길게 눌러 복사해 주세요.';}
 };
+// 비상 스위치: 새 방만 막는다. 열려 있는 방과 돌아오기는 막지 않는다.
+async function door(closed){
+  const buttons=[...document.querySelectorAll('#door button')],endpoint=serverFor(location.href);
+  if(!endpoint){$('door-state').textContent=WHY['no-address'];return;}
+  for(const b of buttons)b.disabled=true;$('door-state').textContent='서버에 물어보고 있어요.';
+  try{
+    const r=await requestEntry({endpoint,action:'switch',access:$('test-key').value,...(closed===undefined?{}:{closed})});
+    $('door-state').textContent=(r.closed?'지금은 새 방을 막고 있어요.':'지금은 새 방을 받고 있어요.')+' 열려 있는 방 '+r.rooms+'개.';$('door').dataset.closed=String(r.closed);
+  }catch(e){$('door-state').textContent=WHY[e.reason]??BLOCKED.https;}
+  for(const b of buttons)b.disabled=false;
+}
+$('door-check').onclick=()=>door();$('door-close').onclick=()=>door(true);$('door-open').onclick=()=>door(false);
 const quit=()=>running?.abort();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quit();});
 addEventListener('pagehide',quit);

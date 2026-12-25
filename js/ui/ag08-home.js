@@ -16,16 +16,17 @@ const seasonTotal = CHAMPIONSHIP_SCHEDULE.length;
 const noCareer = '커리어에서 저장 상태를 확인하세요.';
 const tryRead = (fn, fallback = null) => { try { return fn(); } catch { return fallback; } };
 
-// Metadata shared by the five detail views. Native links in the menu stay usable
+// Metadata shared by the six detail views. Native links in the menu stay usable
 // without the telemetry module; the Academy detail CTA starts the actual lesson.
 const destinations = Object.freeze({
   season: ['시즌 진행', '다음 경기', 'NEXT ROUND', '시즌 메뉴 열기', './season.html'],
   quick: ['서킷 트레이닝', '경기 방식', 'RACE FORMAT', '서킷 선택', './ag07.html'],
+  multi: ['멀티플레이', '친구와 달리기', 'PLAY WITH A FRIEND', '멀티플레이 열기', './online-o1.html'],
   academy: ['드라이빙 아카데미', '다음 수업', 'TRAINING PASS', '아카데미 입장', './academy.html'],
   garage: ['차고', '장착한 외형', 'CURRENT LOADOUT', '차고 입장', './garage.html'],
   career: ['커리어', '드라이버 기록', 'DRIVER PROFILE', '커리어 보기', './career.html'],
 });
-const enterEN = {season:'ENTER SEASON MENU', quick:'TRACK SELECT', academy:'START TRAINING', garage:'ENTER GARAGE', career:'VIEW CAREER'};
+const enterEN = {season:'ENTER SEASON MENU', quick:'TRACK SELECT', multi:'OPEN MULTIPLAYER', academy:'START TRAINING', garage:'ENTER GARAGE', career:'VIEW CAREER'};
 function detail(which, text, meter = null, cta = null, href = null) {
   const [kicker, title, subtitle, label, link] = destinations[which];
   return { kicker, title, subtitle, text, meter, label: cta || label, labelEN: enterEN[which], href: href || link };
@@ -73,6 +74,7 @@ export function buildHomeView({season, academy, career}) {
   const s = seasonData(season), a = academyData(academy), p = career?.progress;
   const cards = { season: s.card, academy: a.card,
     quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · '+RACE_FORMATS.map(f=>f.laps).join('·')+'랩 또는 AI 없는 자유주행'),
+    multi: detail('multi', '방을 만들어 링크를 보내거나 코드로 참가 · 친구 2명 + AI 6대 · 인터넷 필요'),
     garage: detail('garage', career ? career.livery + ' · ' + career.helmet + ' | 리버리 ' + career.paints + '/' + career.paintsTotal +
       ' · 헬멧 ' + career.helmets + '/' + career.helmetsTotal : '기본 차량 미리보기 · ' + noCareer),
     career: detail('career', career ? 'Lv. ' + p.level + ' · 누적 ' + p.totalXp + ' XP · 업적 ' + career.earned + '/' + career.total + ' · ' + career.title :
@@ -105,6 +107,11 @@ export function bootHome(doc = document, win = window) {
     link.addEventListener('focus', () => select(link.dataset.hubMenu));
     link.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') select(link.dataset.hubMenu); });
   }
+  // 멀티플레이만 인터넷이 필요하다. 끊겨 있으면 화면을 옮기지 않고 이유를 알린다.
+  for (const link of [...links, at('hub-enter')]) link?.addEventListener('click', e => {
+    if (link.getAttribute('href') !== destinations.multi[4] || win.navigator.onLine !== false) return;
+    e.preventDefault(); at('multi-offline').showModal();
+  });
   // Touch can inspect the detail card independently; tapping the destination
   // itself still opens it in a single gesture, and keyboard links stay native.
   for (const button of doc.querySelectorAll('[data-hub-preview]')) {

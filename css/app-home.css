@@ -63,7 +63,7 @@ body.ag08{margin:0;background:var(--ag-base);word-break:keep-all}
  .menu-inspect{display:inline-grid;place-items:center;flex:none;align-self:stretch;width:44px;min-height:44px;padding:0;border:0;border-bottom:1px solid #93a6ad35;background:#0c1923ce;color:#bed2dd;cursor:pointer;touch-action:manipulation}
  .menu-inspect .ag-icon{width:17px;height:17px}
 }
-/* Phone landscape (also a short desktop viewport): 5 visible targets in 228px.
+/* Phone landscape (also a short desktop viewport): 6 visible targets in 228px (single race and multiplayer share a row).
    All secondary detail lives in the destinations, not in front of the car. */
 @media(orientation:landscape) and (max-height:550px){
  .hub{--gutter:clamp(8px,2.1vw,20px);--rail:clamp(173px,25.5vw,232px);--header:calc(51px + var(--ag-safe-top));--foot:calc(24px + var(--ag-safe-bottom))}
@@ -76,6 +76,8 @@ body.ag08{margin:0;background:var(--ag-base);word-break:keep-all}
  .hub-board{padding:0 max(var(--gutter),var(--ag-safe-right)) 0 max(var(--gutter),var(--ag-safe-left));gap:0}
  .hub-rail{gap:0}.menu-route{min-height:44px;padding:3px 9px;gap:7px}
  .menu-route[data-hub-menu=season]{min-height:54px;margin-bottom:2px}.route-index,.name-en,.route-forward,.menu-inspect,.hub-detail{display:none}
+ .hub-rail{flex-flow:row wrap}.hub-route-row{flex:1 0 100%}.hub-route-row:is(:has([data-hub-menu=quick]),:has([data-hub-menu=multi])){flex:1 0 0}
+ .menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]){padding-inline:6px;justify-content:center}.menu-route:is([data-hub-menu=quick],[data-hub-menu=multi]) .ag-icon{display:none}
  .route-label{gap:1px;flex:1}.menu-route .ag-icon{width:17px;height:17px}.name-ko{font-size:16px;white-space:nowrap}.menu-route[data-hub-menu=season] .name-ko{font-size:20px}
  #hub-season-summary{display:block;color:#b9d9dd;font-size:11px}
  #lessons{position:static;transform:none;color:#aec2cb;font-size:11px}
@@ -102,12 +104,12 @@ body.ag08{margin:0;background:var(--ag-base);word-break:keep-all}
  .name-ko{font-size:18px}.menu-route[data-hub-menu=season] .name-ko{font-size:23px}.name-en,.menu-inspect,.hub-detail{display:none}
  #hub-season-summary{display:block}.hub-footer{font-size:11px}.hub-footer .footer-caption{display:none}.driver-strip{max-width:45%}.xp-strip{max-width:48%}
 }
-.ag08 :is(#storage,#install-help){box-sizing:border-box;max-width:min(490px,calc(100vw - 28px - var(--ag-safe-left) - var(--ag-safe-right)));max-height:calc(100dvh - 24px - var(--ag-safe-top) - var(--ag-safe-bottom));overflow:auto;background:#13212c;color:#ecf5fb;border:1px solid #5a707d;padding:20px 24px;line-height:1.52}
-.ag08 :is(#storage,#install-help)::backdrop{background:#030810b8}
-.ag08 :is(#storage,#install-help) b{font-size:1.2rem}
-.ag08 :is(#storage,#install-help) p{margin:12px 0;color:#c8d8e1}.ag08 :is(#storage,#install-help) .row{display:flex;gap:8px;flex-wrap:wrap}
-.ag08 :is(#storage,#install-help) :is(a,button){display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;text-decoration:none;font:650 .875rem/1.25 var(--ag-sans);color:var(--ag-ink);background:#1c303c;border:var(--ag-hairline);cursor:pointer}
-.ag08 :is(#storage,#install-help) form button{background:var(--ag-accent);color:#042329}.ag08 #install-help mark{background:var(--ag-accent);color:#032127;padding:0 .35em}
+.ag08 :is(#storage,#install-help,#multi-offline){box-sizing:border-box;max-width:min(490px,calc(100vw - 28px - var(--ag-safe-left) - var(--ag-safe-right)));max-height:calc(100dvh - 24px - var(--ag-safe-top) - var(--ag-safe-bottom));overflow:auto;background:#13212c;color:#ecf5fb;border:1px solid #5a707d;padding:20px 24px;line-height:1.52}
+.ag08 :is(#storage,#install-help,#multi-offline)::backdrop{background:#030810b8}
+.ag08 :is(#storage,#install-help,#multi-offline) b{font-size:1.2rem}
+.ag08 :is(#storage,#install-help,#multi-offline) p{margin:12px 0;color:#c8d8e1}.ag08 :is(#storage,#install-help,#multi-offline) .row{display:flex;gap:8px;flex-wrap:wrap}
+.ag08 :is(#storage,#install-help,#multi-offline) :is(a,button){display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;text-decoration:none;font:650 .875rem/1.25 var(--ag-sans);color:var(--ag-ink);background:#1c303c;border:var(--ag-hairline);cursor:pointer}
+.ag08 :is(#storage,#install-help,#multi-offline) form button{background:var(--ag-accent);color:#042329}.ag08 #install-help mark{background:var(--ag-accent);color:#032127;padding:0 .35em}
 .hub [hidden],#intro[hidden],#how[hidden]{display:none!important}
 #intro{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at center,#132e38,#080f15 65%);display:grid;place-content:center;justify-items:center;gap:3vh;animation:ag-home-open 1.5s both}
 #intro img{width:min(28vw,43vh)}#intro strong{font:italic 700 min(6vw,10vh)/1 var(--ag-display)}#intro i{color:var(--ag-accent)}

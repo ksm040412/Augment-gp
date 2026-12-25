@@ -1,10 +1,11 @@
 // 방 하나 = Durable Object 하나. 경기 규칙과 메시지 처리는 Node 서버와 같은 파일(room-host.mjs, room.mjs)이다.
 // 여기서는 소켓 연결, 시간 반복, 재시작 감지, 정리만 맡는다. 경기 상태는 저장하지 않는다.
+import { randomInt } from 'node:crypto';
 import { DurableObject } from 'cloudflare:workers';
 import { createRoomHost } from '../../online-o0/room-host.mjs';
 import { createProbeHost } from '../../online-o0/probe-host.mjs';
 import { bindSocket } from './link.mjs';
-import { accessConfig } from './access.mjs';
+import { keyCheck } from './access.mjs';
 import { LIMITS, FREE } from './limits.mjs';
 
 // Cloudflare 서버 소켓에는 네이티브 ping과 대기열 크기가 없다. 화면이 1.5초마다 보내는 신호가 10초 끊기면 닫는다.
@@ -20,18 +21,19 @@ export class OnlineRoom extends DurableObject {
     super(ctx,env);this.host=null;this.marker=null;this.links=new Set();this.timer=null;
     ctx.blockConcurrencyWhile(async()=>{this.marker=await ctx.storage.get('room')??null;});
   }
-  settings(){return {...SETTINGS,seed:Number(this.env.ONLINE_SEED??1)};}
+  // 방마다 카드와 AI의 난수 시드가 다르다. ONLINE_SEED는 검사에서 같은 경기를 되풀이할 때만 쓴다.
+  settings(){return {...SETTINGS,seed:this.env.ONLINE_SEED===undefined?randomInt(1,0xffffffff):Number(this.env.ONLINE_SEED)};}
   where(){return whereAmI();}
   lobby(){return this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby'),{locationHint:'apac-ne'});}
   // 입장 절차에서 방 목록이 코드를 내준 뒤 한 번만 부른다.
   async open({code,kind,origin}){
     if(this.marker||this.host)return false;
     this.marker={code,kind};await this.ctx.storage.put('room',this.marker);
-    const now=()=>Date.now(),{verifyAccess}=accessConfig(this.env,origin);
+    const now=()=>Date.now();
     this.reason='finished';
     const closed=(c,reason)=>{this.reason=reason;};
-    this.host=kind==='probe'?createProbeHost({now,verifyAccess,authRequired:true,maxProbes:1,where:()=>this.where(),onClosed:c=>closed(c,'finished')})
-      :createRoomHost({...this.settings(),now,verifyAccess,authRequired:true,onRoom:r=>this.onRoom(r),onRoomClosed:closed});
+    this.host=kind==='probe'?createProbeHost({now,verifyAccess:keyCheck(this.env,origin)??(()=>false),authRequired:true,maxProbes:1,where:()=>this.where(),onClosed:c=>closed(c,'finished')})
+      :createRoomHost({...this.settings(),now,onRoom:r=>this.onRoom(r),onRoomClosed:closed});
     this.started=this.beatAt=now();this.sentRequests=this.connects=0;
     this.host.reserve(code);this.pump();return true;
   }
