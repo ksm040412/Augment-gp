@@ -37,7 +37,7 @@
 |[시즌 3위·저장 실패·페널티](evidence/race-results/season-failure.webp)|7|7|8|8|8|
 |[증강 없음](evidence/race-results/no-augments.webp)|8|8|8|8|8|
 
-숫자는 스크롤하는 동안 **온전히 보이는 서로 겹치지 않는 최대 행 개수**이다. 30/30 조건에서 안전 영역, 44px 버튼, 11px 문자, 가로 스크롤, 헤더 겹침, 스크롤 중 내 행 고정 검사 통과. 긴 닉네임·페널티 조건의 좁은 화면만 일부 행이 스크롤된다. [원본 계측 JSON](evidence/race-results/layout-metrics.json). 좌우 노치/아래 여백은 CDP로 667×320(59/21px), 844×390(47/21px), 956×440(62/21px)을 재현했다. 실기기 인증은 아니다.
+숫자는 스크롤하는 동안 **온전히 보이는 서로 겹치지 않는 최대 행 개수**이다. 30/30 조건에서 안전 영역, 44px 버튼, 11px 문자, 가로 스크롤, 헤더 겹침, 스크롤 중 내 행 고정 검사 통과. 긴 닉네임·페널티 조건의 좁은 화면만 일부 행이 스크롤된다. [원본 계측 JSON](evidence/race-results/layout-metrics.json). 좌우 노치/아래 여백은 CDP로 667×320(59/21px), 844×390(47/21px), 956×440(62/21px)을 재현했다. 실기기 인증은 아니다. 성적/순위표 모듈 최종 분리 후 같은 30개 조건을 다시 돌려 JSON의 모든 계측값이 캡처 시점과 정확히 일치함을 확인했다.
 
 [시즌 보상·해금 다섯 크기](evidence/race-results/season-success-detail.webp) · [저장 실패·백업 내용 다섯 크기](evidence/race-results/season-failure-detail.webp) — 오른쪽 순위표 유지, 왼쪽 보상 전환·복귀, 보류 중 나가기 차단·실패 시 확인 취소·재시도 및 기록 무변경 검사. 계산 중 창, 미확정, Esc/키보드 다시 열기 별도 검사 통과. 화면 캡처 과정에서 일부 첫 요청이 30초를 넘겼고, 실제 새 프레임을 다시 그린 후 같은 제한으로 재시도해 캡처했다. 판정 검사 제한을 늘리지 않았다.
 
@@ -51,9 +51,33 @@
 세 경기 모두 기존 QA 운전자·고정 60Hz 계산·기존 finish controller로 실제 8대 완주와 합계 39점 확인. UI의 순위·장수·랩 수를 해당 불변 결과와 비교했고 단일 경기에서 시즌·커리어 저장이 생기지 않음도 확인했다. `race-results-natural.check.mjs`는 소프트웨어 렌더 프레임을 기다리는 마지막 분할 계산만 검사 전용으로 빠르게 소진하며 공식 분류를 변경하지 않는다.
 
 ### 회귀 검사
-- Node `npm test` 1372/1372. `npm run app:pack` 뒤 `app:check` 통과(432개 파일, 58,789,269B, 오프라인 리비전 `cc247c16b0cee3ad`).
-- 기존 `race-results` 2D 568×320 / 3D 844×390 및 667×320 / 2D·3D 자유 주행(5/5), `championship-race`, `championship-checkpoint`(실제 10랩 8대 합계 39), `championship-storage-recovery`, `career-awards-ui` 4크기, `patch-notes-design` 6크기 통과. `race3d` 29/29: 60초 기록, 물리·보간 및 회전·입력 검사 통과(소프트웨어 SwiftShader 평균 17 / 최저 9FPS로 실기기 성능 목표는 확정하지 않는다).
-- 원본 `race-length`: 메뉴 길이 선택 및 10·7·4랩 카드 선택 5크기 통과, **7랩 완주 후 결과 창 90초 제한에서 실패**. 별도 계측에서 플레이어 완주 뒤 tick 16306 → 16808, 완주 1→2/8로 증가했으나 제한 안에 남은 AI의 분할 계산을 끝내지 못했다. 엔진·5ms 분할 예산·기준 시간 변경 없음. 실제 분류/표시 비교는 위 3경기로 통과.
-- 원본 `app-offline`: 재시작·메뉴·시즌 1전·10개 서킷·자유주행 통과, **아카데미 2강 출발 신호 대기(83행) 90초 제한에서 실패**. 아카데미 및 주행 물리는 변경하지 않았다. 기준 80f5ef6의 AGP_ONLY=academy 단독 경로도 똑같은 83행에서 90초 제한을 넘겼다.
-- 원본 menu-flow: 844×390 터치의 첫 stop 단계, 증강 선택 취소 후 앱 홈으로 나가는 중 주소는 app.html로 변경되고 화면 캡처도 홈이었으나 DOMContentLoaded 기다림 15초 제한 초과(85행). 이 단계는 결과 화면 진입 전이다. 결과 관련 경로를 별도로 재검사한다.
+- 최종 순위표 분리 이후 Node `npm test` 1372/1372 (최종 실행 133.9초, 실패 0). `npm run app:pack` 뒤 `app:check` 통과(432개 파일, 58,789,269B, 오프라인 리비전 `cc247c16b0cee3ad`).
+- 최종 분리 뒤 원본 `race-results` 재실행 5/5: 2D 568×320 / 3D 844×390 및 667×320 / 2D·3D 자유 주행(5/5), `championship-race`, `championship-checkpoint`(실제 10랩 8대 합계 39), `championship-storage-recovery`, `career-awards-ui` 4크기, `patch-notes-design` 6크기 통과. `race3d` 29/29: 60초 기록, 물리·보간 및 회전·입력 검사 통과(소프트웨어 SwiftShader 평균 17 / 최저 9FPS로 실기기 성능 목표는 확정하지 않는다).
+- 원본 `race-length`: 메뉴 길이 선택 및 10·7·4랩 카드 선택 5크기 통과, **7랩 완주 후 결과 창 90초 제한에서 실패**. 별도 계측에서 플레이어 완주 뒤 tick 16306 → 16808, 완주 1→2/8로 증가했으나 제한 안에 남은 AI의 분할 계산을 끝내지 못했다. 엔진·5ms 분할 예산·기준 시간 변경 없음. 원본의 4랩 완주 경로는 7랩 실패 뒤 미실행. 실제 분류/표시 비교는 위 3경기로 통과.
+- 원본 `app-offline`: 재시작·메뉴·시즌 1전·10개 서킷·자유주행 통과, **아카데미 2강 출발 신호 대기(83행) 90초 제한에서 실패**. 아카데미 및 주행 물리는 변경하지 않았다. 기준 80f5ef6 및 변경 브랜치 양쪽에서 AGP_ONLY=academy 분할 재실행도 똑같은 83행에서 90초 제한을 넘겼다. 기존 기준에서도 동일하게 재현된다.
+- 원본 menu-flow: 844×390 터치의 첫 stop 단계, 증강 선택 취소 후 앱 홈으로 나가는 중 주소는 app.html로 변경되고 화면 캡처도 홈이었으나 DOMContentLoaded 기다림 15초 제한 초과(85행). 이 단계는 결과 화면 진입 전이다. 같은 조건의 root 분할 검사(기본 주소 및 비교 2D) 통과. finish 분할 검사는 실제 10랩 뒤 결과 대기 화면이 열렸으나 6/8대 완주 시 90초 제한을 넘겼다(112행). [실제 대기 화면](evidence/race-results/waiting-natural.webp). season-finish 분할 역시 시즌 10랩 종료 뒤 8대 순위표 대기 90초 제한 초과(145행). 전체 실행은 첫 stop 실패로 중단되었으며 별도로 실행하지 않은 조합은 미실행이다. 실제 시즌 정상 완주·39점의 엔진/저장은 championship-checkpoint 및 Node의 공식 저장 테스트, 저장/해금 교차 UI는 위의 결정적인 응답 검사로 별도로 확인한다.
 - 실기기 iPhone/iPad Safari / PC Chrome·Edge 성능은 미검증. 브라우저는 Chromium 및 로컬 SwiftShader. 패치노트 디자인 브라우저 검사는 실행했으나 이전 배포본 전체 자동 업데이트(`app-auto-update`)는 별도 미실행. 병합/배포 금지.
+
+### 독립 검수 재현 (저장소의 기존 Playwright 환경)
+```sh
+npm test
+npm run app:pack && npm run app:check
+node tests/race-results.check.mjs
+node tests/race-results-design.check.mjs
+node tests/race-results-natural.check.mjs
+AGP_SHOTS=/tmp/agp-results-review node tests/race-results-design.check.mjs
+node tests/race-length.check.mjs
+node tests/menu-flow.check.mjs
+node tests/menu-flow.check.mjs 844x390 touch root
+node tests/menu-flow.check.mjs 844x390 touch finish
+node tests/menu-flow.check.mjs 844x390 touch season-finish
+node tests/championship-race.check.mjs
+node tests/championship-checkpoint.check.mjs
+node tests/championship-storage-recovery.check.mjs
+node tests/career-awards-ui.check.mjs
+node tests/race3d.check.mjs
+node tests/app-offline.check.mjs
+AGP_ONLY=academy node tests/app-offline.check.mjs
+```
+
+느린 소프트웨어 렌더 환경의 원본 제한과 검증을 그대로 유지했다. 최초 대기 시간 초과 케이스를 자연 주행 검사로 대체하여 성공이라고 표시하지 않았다. #193 등 v0.2.84 작업이 먼저 합쳐지면 v0.2.84와 v0.2.85 패치노트를 모두 유지하고 최종 오프라인 패키지를 재생성해야 한다.

@@ -6,7 +6,7 @@
 - 시안에 맞춰 실제 WebGL 장면 위의 성적 카드/8대 순위표/하단 버튼을 구성했다. 4·7·10랩 실제 시간 막대, 페널티 포함 최종 기록과 차이·최속 랩, 실제 닉네임·시즌 누적/출발→완주·장착 증강/시너지. 보상·저장 오류·코드는 왼쪽 독립 영역으로 이동하며 기존 저장/나가기 보호 및 2D를 유지한다. 표시를 재사용 가능한 DOM 모듈로 분리했다. 공식 경기 계산/순위/저장 형식·AI·온라인·차고/스킨 파일 변경 없음.
 - [설계 및 검수 결과](docs/AG07-RACE-RESULTS.md), [30개 화면 계측](docs/evidence/race-results/layout-metrics.json), [844×390 전후](docs/evidence/race-results/before-after-844x390.webp), [실제 10랩 결과](docs/evidence/race-results/natural-10.webp).
 - 5개 해상도 ×6 조건 30/30 안전 영역·44px 버튼·11px 글자·가로 넘침·내 행 고정 통과. 실제 4/7/10랩 8대 계산과 화면의 기록·증강 2/3/4장 일치. 소프트웨어 렌더 캡처와 실제 경기 계산은 구분했다.
-- 회귀: Node 1372/1372, 기존 race-results 5/5, race3d 29/29, championship-race/checkpoint/storage-recovery, career-awards-ui, app:pack/check 통과. race-length 메뉴/카드 선택 통과, 원본 7랩 결승 후 계산 90초 제한 초과. app-offline 메뉴·시즌·10코스·자유주행 통과, 아카데미 2강 소등 대기 90초 제한 초과. 메뉴 흐름과 마지막 검증 결과는 상세 문서에 별도 기록한다.
+- 회귀: 최종 Node 1372/1372, 최종 race-results 원본 재실행 5/5, race3d 29/29, championship-race/checkpoint/storage-recovery, career-awards-ui, app:pack/check 통과. race-length 메뉴/카드 선택 통과, 원본 7랩 결승 후 계산 90초 제한 초과. app-offline 메뉴·시즌·10코스·자유주행 통과, 아카데미 2강 소등 대기 90초 제한 초과. menu-flow 원본 결과 진입 전 앱 홈 DOMContentLoaded 15초 제한 초과, root 통과, finish 6/8대 완주 대기 90초 제한 초과, season-finish 순위표 대기 90초 제한 초과. 오프라인 아카데미는 기준 main과 변경 브랜치 양쪽 동일 재현. 최종 표시 분리 후 30개 화면 원계측과 정확히 일치. 상세 문서 참조.
 - 실기기 iPhone/iPad 및 PC GPU 검증 없음. 소프트웨어 FPS를 실기기 결과로 간주하지 않는다. data/patch-notes.json v0.2.85와 워커 목록 갱신.
 
 ### 2026-12-25 · 경기 길이 10·7·4랩 선택 (v0.2.83) — 독립 검수 요청
