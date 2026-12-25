@@ -1,6 +1,7 @@
 // The URL is a replayable description, never the authority for season membership or scoring.
 import { upcomingChampionshipRace, recordChampionshipResult, championshipStandings } from '../sim/championship.js';
 import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=helmet4';
+import { raceFormat, lapsField } from '../sim/race-format.js';
 import { getRaceResult } from '../sim/race-results.js';
 import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js?v=helmet4';
 import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer, acknowledgeCareerAwards } from './career-storage.js?v=helmet4';
@@ -9,12 +10,15 @@ export { captureCareerAdmission };
 export const CHAMPIONSHIP_RACE_VERSION = 7;
 const HUB = './season.html';
 const routeFields = Object.freeze(['view','race','season','seasonRound','round','diff','track','seasonSeed','launchSeed']);
-const allowed = new Set([...routeFields, 'cam','branch']);
+const allowed = new Set([...routeFields, 'cam','branch','laps']);
+// 10랩은 주소에 붙이지 않는다 → 이전에 열어 둔 시즌 주소도 그대로 이어진다
+const lapsParam = round => lapsField(round.laps).laps?.toString() ?? null;
 
 function paramsFor(id, round) {
+  const laps=lapsParam(round);
   return new URLSearchParams({view:'3d', race:'1', season:id, seasonRound:String(round.round),
     round:String(round.round), diff:round.difficulty, track:round.trackId,
-    seasonSeed:String(round.seasonSeed), launchSeed:String(round.launchSeed)});
+    seasonSeed:String(round.seasonSeed), launchSeed:String(round.launchSeed),...(laps?{laps}:{})});
 }
 export function championshipRaceHref(state, branchId) {
   const round = upcomingChampionshipRace(state);
@@ -46,7 +50,7 @@ export function admitChampionshipRace(params, { storage } = {}) {
   if (Number.isInteger(number) && number>=1 && number<=state.results.length)
     return {kind:'archived',href:savedHref(state,number,loaded.branchId)};
   const round = upcomingChampionshipRace(state);
-  if (!round || [...paramsFor(state.id,round)].some(([k,v])=>params.get(k)!==v))
+  if (!round || params.get('laps')!==lapsParam(round) || [...paramsFor(state.id,round)].some(([k,v])=>params.get(k)!==v))
     return {kind:'rejected',reason:'저장된 다음 경기와 주소가 다릅니다. 시즌 일정에서 다시 입장해 주세요.'};
   return {kind:'race',state,round,storage,branchId:loaded.branchId,volatile:loaded.volatile};
 }
@@ -61,7 +65,7 @@ export function qualifyingChampionshipRuntime(admission, profile) {
     profile.synergy===true && profile.extendedEvolution===true &&
     profile.damage==='guard' && profile.recovery==='both' && profile.stewarding===false &&
     profile.launchSeed===round.launchSeed && Boolean(race?.launchReaction) && race.seed===round.raceSeed &&
-    race.laps===10 && race.tick===0 && profile.selection===true && profile.opponentSelection===true &&
+    race.laps===round.laps && race.tick===0 && profile.selection===true && profile.opponentSelection===true &&
     race.cars.length===8 && race.byId['car-0']?.isPlayer===true &&
     race.byId['car-0']?.slot===8 && race.byId['car-0'].driver.type==='human' &&
     race.cars.filter(car=>!car.isPlayer&&car.driver.type==='ai').length===7;
@@ -81,11 +85,11 @@ function measuredCareerEvent(race,state,round,cooked,result,branchId){
     final={rank:position.rank,points:position.points,wins:position.wins,podiums:position.podiums,
       rounds:cooked.results.map(r=>({trackId:r.trackId,rank:r.result.entries.find(e=>e.carId==='car-0').rank}))};
   }
-  return careerEvent({runId:state.id,round:round.round,trackId:round.trackId,difficulty:round.difficulty,
+  return careerEvent({runId:state.id,round:round.round,trackId:round.trackId,difficulty:round.difficulty,...lapsField(round.laps),
     rank:mine.rank,points:mine.points,elapsedMs:Math.round(mine.elapsedTime*1000),
     bestLapMs:mine.bestLap===null?null:Math.round(mine.bestLap*1000),fastestLap,
     augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,branchId,
-    ...careerBestLapLoadout(race.byId['car-0']?.session?.lapTimes,mine.bestLap,mine.augments),
+    ...careerBestLapLoadout(race.byId['car-0']?.session?.lapTimes,mine.bestLap,mine.augments,round.laps),
     overtakes:Array.isArray(race.overtakes?.log)?race.overtakes.log.filter(e=>e.passerId==='car-0').length:null,
     final});
 }
@@ -105,8 +109,8 @@ export function championshipFinisher(admission, profile) {
   let pending=null, committed=null, inFlight=null, careerReceipt=null, authentic=null;
   async function persist(result) {
     if (!pending) {
-      if (!result || result!==getRaceResult(race) || !race.cars.every(c=>c.finished && c.session.lap===10 &&
-          c.session.lapTimes.length===10) || !result.entries.every(e=>Array.isArray(e.augments)&&e.augments.length===4))
+      if (!result || result!==getRaceResult(race) || !race.cars.every(c=>c.finished && c.session.lap===round.laps &&
+          c.session.lapTimes.length===round.laps) || !result.entries.every(e=>Array.isArray(e.augments)&&e.augments.length===raceFormat(round.laps).cards))
         return {ok:false,retry:false,message:'공식 8대 완주·증강 기록이 완전하지 않아 점수를 부여하지 않았습니다.'};
       try { pending=recordChampionshipResult(state,{round:round.round,trackId:round.trackId,result});authentic=result; }
       catch { return {ok:false,retry:false,message:'공식 경기 기록을 검증하지 못해 점수를 부여하지 않았습니다.'}; }
@@ -145,7 +149,7 @@ export function championshipFinisher(admission, profile) {
           }catch{careerPending=true;}
         }
       }
-      committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
+      committed={ok:true,seasonVolatile:saved.volatile===true,seasonPoints:championshipStandings(saved.state).find(e=>e.carId==='car-0')?.points,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
         ...(career?{career}:{}),...(careerPending||careerHeld?{careerPending:true}:{}),
         message:saved.volatile?(careerReceipt?'경기 결과가 이 탭에만 있습니다. 기기에 영구 저장한 뒤 커리어에 반영됩니다.':'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.'):
           careerHeld?'시즌 승점은 저장했습니다. 어느 커리어에 속한 경기인지 확인할 수 없어 XP는 보류했습니다. 커리어 화면에서 기록을 확인하세요.':

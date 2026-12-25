@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="./art/ag07/ui/championship-mark.svg">
-  <link rel="stylesheet" href="./css/ag07-selector.css?v=circuit-1">
+  <link rel="stylesheet" href="./css/ag07-selector.css?v=circuit-2">
   <link rel="stylesheet" href="./css/race-loading.css">
 <script defer src="./js/ui/race-loading-entry.js"></script>
-<script type="module" src="./js/ui/ag07-selector.js?v=circuit-1"></script>
+<script type="module" src="./js/ui/ag07-selector.js?v=circuit-2"></script>
   <title>Augment GP · 서킷 트레이닝</title>
 <script type="module" src="./js/ui/app-return.js"></script>
 </head>
@@ -27,6 +27,7 @@
       <fieldset><legend>시점<small>CAMERA</small></legend><label><input type="radio" name="camera" value="tcam"><span>T-Cam</span></label><label><input type="radio" name="camera" value="cockpit" checked><span>콕핏</span></label></fieldset>
       <fieldset><legend>AI 상대<small>AI OPPONENTS</small></legend><label><input type="radio" name="opponents" value="on" checked><span>있음</span></label><label><input type="radio" name="opponents" value="off"><span>없음</span></label></fieldset>
       <fieldset data-race-only><legend>AI 난이도<small>AI DIFFICULTY</small></legend><label><input type="radio" name="difficulty" value="easy"><span>쉬움</span></label><label><input type="radio" name="difficulty" value="normal" checked><span>보통</span></label><label><input type="radio" name="difficulty" value="hard"><span>어려움</span></label></fieldset>
+      <fieldset class="lengths" id="ag07-lengths" data-race-only><legend>경기 길이<small>RACE LENGTH</small></legend></fieldset>
       <fieldset data-race-only data-compare-only hidden><legend>경기 방식<small>MODE</small></legend><label><input type="radio" name="catalog" value="expanded" checked><span>확장 증강</span></label><label><input type="radio" name="catalog" value="comparison"><span>기존 비교</span></label></fieldset>
     </section>
     <p class="note" id="ag07-catalog-note" aria-live="polite">서킷 정보를 불러오는 중입니다.</p>

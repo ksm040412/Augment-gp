@@ -1,5 +1,6 @@
 // AG08 home is a view of accepted local saves. Reading the hub does not settle
 // a race, refresh awards, acknowledge rewards, equip a cosmetic or save a setting.
+import { RACE_FORMATS } from '../sim/race-format.js';
 import { readChampionship, CHAMPIONSHIP_KEY } from './championship-storage.js?v=helmet4';
 import { readCareer, garageViewFromCareer, CAREER_KEY, PREVIEW_CAREER_KEY } from './career-storage.js?v=helmet4';
 import { CHAMPIONSHIP_SCHEDULE, championshipStandings, upcomingChampionshipRace } from '../sim/championship.js';
@@ -71,7 +72,7 @@ export function projectHubCareer(saved) {
 export function buildHomeView({season, academy, career}) {
   const s = seasonData(season), a = academyData(academy), p = career?.progress;
   const cards = { season: s.card, academy: a.card,
-    quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · 10랩 또는 AI 없는 자유주행'),
+    quick: detail('quick', AG07_COURSES.length + '개 서킷 · 8대 · '+RACE_FORMATS.map(f=>f.laps).join('·')+'랩 또는 AI 없는 자유주행'),
     garage: detail('garage', career ? career.livery + ' · ' + career.helmet + ' | 리버리 ' + career.paints + '/' + career.paintsTotal +
       ' · 헬멧 ' + career.helmets + '/' + career.helmetsTotal : '기본 차량 미리보기 · ' + noCareer),
     career: detail('career', career ? 'Lv. ' + p.level + ' · 누적 ' + p.totalXp + ' XP · 업적 ' + career.earned + '/' + career.total + ' · ' + career.title :

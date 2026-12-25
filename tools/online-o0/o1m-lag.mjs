@@ -33,7 +33,7 @@ export function driver(room,seat,seed,careless){
     next=tick+3+Math.floor(nextFloat(rng)*2);last=v;return v;
   };
 }
-export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null}){
+export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
   let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
@@ -54,6 +54,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
   const rtts=[];let recent=new Map(),wallTouch=new Map(),surface=new Map();
   const total=Math.round(seconds*60);
   for(let n=0;n<total&&room.phase!=='ABANDONED';n++){
+    if(room.phase==='PICK')prepick?.(room,links);
     if(room.phase==='PICK')for(const l of links)room.handle(l.seat,{type:'pick',seq:room.seq,slot:0,revision:0});
     for(let q=0;q<SUB;q++){
       wall=(n+q/SUB)*T;
@@ -62,8 +63,8 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
         while(l.down.length&&l.down[0].at<=wall){
           const {m}=l.down.shift(),before=l.motion.metrics().corrections;l.motion.snapshot(m,wall);
           const k=l.motion.metrics(),me=m.cars.find(c=>c.id===l.seat.carId);
-          if(k.corrections>before&&!(n<l.settle))l.corrections.push({m:k.lastCorrectionM,tick:m.tick,speed:me.speed,
-            hitAgo:me.impactTick?m.tick-me.impactTick:null,wallAgo:m.tick-(wallTouch.get(me.id)??-1e9),grass:m.tick-(surface.get(me.id)??-1e9),recovered:m.tick-(recent.get(me.id)??-1e9),spinning:me.spinning});
+          if(k.corrections>before&&!(n<l.settle)){l.corrections.push({m:k.lastCorrectionM,tick:m.tick,speed:me.speed,
+            hitAgo:me.impactTick?m.tick-me.impactTick:null,wallAgo:m.tick-(wallTouch.get(me.id)??-1e9),grass:m.tick-(surface.get(me.id)??-1e9),recovered:m.tick-(recent.get(me.id)??-1e9),spinning:me.spinning});onCorrection?.(l,l.corrections.at(-1));}
           if(m.phase!=='RACING')l.prev=null;
         }
       }
@@ -78,7 +79,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
       c.car.vx=v*Math.cos(c.car.heading);c.car.vy=v*Math.sin(c.car.heading);e.session=c;l.corrections.length=0;l.hops.clear();l.prev=null;l.settle=n+45;
     });
     const rec=room.race.cars.map(c=>c.session.recoveries);
-    room.step(wall);
+    room.step(wall);afterStep?.(room,links);
     room.race.cars.forEach((c,i)=>{if(c.session.recoveries!==rec[i])recent.set(c.id,room.race.tick);if(c.session.wallContact===0)wallTouch.set(c.id,room.race.tick);if(c.session.surface==='grass')surface.set(c.id,room.race.tick);});
     for(const l of links){
       // rest: 첫 사람이 출발 신호 뒤 이 구간(초)에는 손을 떼고 아무것도 하지 않는다.

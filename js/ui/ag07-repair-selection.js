@@ -73,7 +73,7 @@ export function mountRepairOffer({node,button,controls,nav,dialog,openSheet,clos
          live.before!==pending.before||live.after!==pending.after)return;
       const token=pending;pending=null;apply.disabled=true;
       const res=use({offerId:token.offerId});
-      closeSheet(ev);repaint();say(res?.ok?partName(token.part)+' 정비 완료 · 파손도 '+num.format(token.before)+' → '+num.format(token.after):
+      closeSheet(ev);repaint();say(res?.pending?'서버에 정비를 요청했어요.':res?.ok?partName(token.part)+' 정비 완료 · 파손도 '+num.format(token.before)+' → '+num.format(token.after):
         '정비되지 않았어요. 현재 상태를 다시 확인해 주세요.');
     });
   });

@@ -4,6 +4,7 @@ import { PLAYER_ID, raceStandings } from './race.js';
 import { grantTrialAugment, grantTrialGridContract, isCatalog30Race, isStage4Race } from './augment.js';
 import { createTrialSelection, openTrialOffer, rerollTrialOffer, confirmTrialOffer, trialSelectionView } from './augment-selection.js';
 
+import { isSelectionLap, lapsField } from './race-format.js';
 import * as selectionPreviewApi from './augment-selection.js';
 
 import {emergencySelectionView,transactEmergency} from './repair-trade.js';
@@ -17,7 +18,7 @@ export function createRaceSelection(race,seed=race.seed) {
   const scope = { raceId: 'race-'+(++lifecycle), carId: PLAYER_ID };
   race.synergyTrial?.register(scope.carId,scope.raceId);
   const entry = race.byId[scope.carId];
-  let state=createTrialSelection({raceId:scope.raceId,seed,legendaryTrial:race.legendaryTrial,legendaryOverrides:race.legendaryOverrides,...(isCatalog30Race(race)?{catalog30:true}:{stage4:isStage4Race(race)})});
+  let state=createTrialSelection({raceId:scope.raceId,seed,...lapsField(race.laps),legendaryTrial:race.legendaryTrial,legendaryOverrides:race.legendaryOverrides,...(isCatalog30Race(race)?{catalog30:true}:{stage4:isStage4Race(race)})});
   registerRepairBudget(race,scope.carId,()=>state.cars[scope.carId]);
   // Changing only the repair decision invalidates stale equip intents without
   // rotating/reordering the three candidates or consuming candidate RNG.
@@ -62,7 +63,7 @@ export function createRaceSelection(race,seed=race.seed) {
       if(held())return false;
       const lap=entry.session.lap;
       if(!entry.finished&&race.tick>0&&lap===previousLap+1&&entry.session.lapTimes.length===lap
-          && (lap===2||lap===4||lap===6)&&stateView().nextLap===lap+1){
+          && isSelectionLap(race.laps,lap+1)&&stateView().nextLap===lap+1){
         open(lap+1);
         return false; // current tick is already committed; drop this RAF's remaining steps
       }

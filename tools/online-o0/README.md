@@ -42,6 +42,17 @@ node tools/online-o0/o1m-lag.mjs         # 지연·흔들림에서 보정과 튐
 node tools/online-o0/o1m-grid.check.mjs  # 브라우저 2개로 완주·다시 경기·끊김·기권 (약 2분, AGP_REALTIME=1이면 실제 시간)
 ```
 
+## M2-1: 8대 경기의 증강
+
+규칙과 결과는 [ONLINE-M2.md](../../docs/ONLINE-M2.md). 8대 방만 해당하고 1대1은 예전 그대로다. `stage`에 본인용 `view`(후보·보유·시너지 미리보기)와 `rivalLocked`, `selected`에 `carId`를 더했다. `augments`는 본인 카드 상태의 바뀐 부분, `loadouts`는 재개 뒤 공개하는 두 사람의 장착 카드(고르는 중에는 이전까지의 카드만)다.
+
+```sh
+node --test tools/online-o0/o1m2-*.test.mjs               # 싱글과 비교, 선택 흐름, 예측 수치표
+node tools/online-o0/o1m2-single-same.mjs <이전 main 폴더>  # js/sim을 바꿨을 때 싱글 결과가 같은지
+node tools/online-o0/o1m2-lag.mjs 120 0                   # 지연·조합 번호별 효과 보정 (한 번에 약 50초)
+node tools/online-o0/o1m2-augment.check.mjs               # 브라우저 2개로 선택·표시·끊김·결과 (약 2분)
+```
+
 ## 메시지 경계
 
 | 방향 | 로컬 프로토콜 |

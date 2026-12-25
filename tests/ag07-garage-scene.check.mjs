@@ -33,7 +33,7 @@ try{
   if(captures)await p.screenshot({path:join(captures,'scene-front-quarter.png')});
   // The three sign-off paints, using the real chassis. The car camera stays still;
   // only one active film uploads. Switch all twelve to catch repeated allocations.
-  const liveryIds=['original','crimson-edge','world-champion','arctic-white','carbon-black','electric-blue','solar-flare','jade-racing','nebula','ghost','apex-hunter','augment-legend'];
+  const liveryIds=['original','crimson-edge','world-champion','arctic-white','carbon-black','electric-blue','solar-flare','jade-racing','nebula','ghost','apex-hunter','augment-legend','bubblegum','retro-sunset','citrus','checkered','tidal','sakura-night','prism','dragon'];
   let filmTextures=0;
   for(const id of liveryIds){
     await paint(()=>p.evaluate(id=>sc.setLivery(id),id));const m=await get();
@@ -43,7 +43,7 @@ try{
     if(captures&&['crimson-edge','world-champion'].includes(id))await p.screenshot({path:join(captures,id+'.png')});
   }
   await paint(()=>p.evaluate(()=>sc.setLivery('original')));assert.equal((await get()).textures,first.textures);
-  console.log('livery texture counts original='+first.textures+' equipped='+filmTextures+' 12 real paints + return to original');
+  console.log('livery texture counts original='+first.textures+' equipped='+filmTextures+' 20 real paints + return to original');
   for(const id of ['rear-quarter','front','side','rear','top']){
     await paint(()=>p.evaluate(id=>sc.setPreset(id),id));
     assert.equal((await get()).camera.preset,id);

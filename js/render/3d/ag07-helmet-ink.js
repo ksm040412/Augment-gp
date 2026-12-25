@@ -1,7 +1,10 @@
+import {sets} from '../../sim/garage-sets.js';
+import {paintSet,isSet} from './ag07-set-ink.js';
 // Hand-drawn wrap in UV space. x: rear seam → left → face → right → rear seam;
 // y: crown → jaw. All liveries use the same shells. No remote artwork, brand marks,
 // particle effects, or per-frame rasterisation.
 export const HELMET_FINISH=Object.freeze({
+ ...Object.fromEntries(sets.map(([id,,colors,,visor])=>['helmet-'+id,[...colors,visor]])),
  'helmet-original':['#15bdbb','#eef9f5','#07505d','#101b25','#8d9ca7'],
  polar:['#f6f7f7','#a6c1d0','#16c4c5','#2b3c49','#93d9ee'],
  midnight:['#1d242d','#0d151d','#20cfcb','#44525e','#485059'],
@@ -28,6 +31,13 @@ function draw(g,id){
  const rear=(drawRear)=>{for(const x of [0,W]){g.save();g.translate(x,0);drawRear();g.restore();}};
  const ridge=x=>Math.cos(x/W*2*Math.PI);
  g.fillStyle=base;g.fillRect(0,0,W,H);
+ const setId=id.slice(7);
+ if(isSet(setId)){
+   for(const sign of [-1,1]){
+     g.save();g.translate(W/2,0);g.scale(sign*W/1000,H/100);
+     g.beginPath();g.rect(0,0,500,100);g.clip();paintSet(g,setId,true);g.restore();
+   }
+ }else
  if(id==='helmet-original'){
    band(high,x=>-8,x=>77+17*ridge(x));// From behind: one tapering spine and two sweeps that climb into the white crown. No level band.
    rear(()=>{poly(lin,[[-74,88],[74,88],[50,190],[35,330],[0,352],[-35,330],[-50,190]]);poly(high,[[-64,76],[64,76],[42,190],[28,320],[0,338],[-28,320],[-42,190]]);});

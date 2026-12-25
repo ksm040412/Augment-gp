@@ -1,6 +1,7 @@
 // 3-3b presentation of the same horizontal 3-3a panel, scoped above the real
 // 3D canvas (no second renderer, sample rank, preloaded selections or examples).
 import { CATALOG30_AUGMENTS, STAGE4_AUGMENTS, trialCard } from '../sim/augment-catalog.js';
+import { formatOf, lapWindows, lateGrowthMax } from '../sim/race-format.js';
 import { evolutionPreview } from '../sim/evolution.js';
 import { evolutionDetails, evolutionLabel } from './ag07-evolution-view.js';
 import { mountRepairOffer, repairSelectionCss } from './ag07-repair-selection.js';
@@ -22,23 +23,30 @@ const lines={
   R07:['15m 이내 2초 추격 후 정상 추월','5초 가속 +15% · 속도 +10%'],
   R08:['정상 추월당함 · 상대별 랩당 1회','4초 가속 +22%'],
   R19:['2·3위 그립 +5%','선두 랩 완료 후 +12%'],
-  R21:['장착 후 완료 랩마다 가속 증가','최대 +15%'],
-  R22:['9랩 종료 시 바로 앞차와 1초 이내','10랩 가속 +12% · 속도 +10%'],
   L08:['제동력 −20%','가속 +18% · 속도 +15%'],
   L09:['30초 강화 · 15초 불이익 반복','가속 +30% · 속도 +18%'],
   C01:['상시 적용','최고속도 +4%'],C02:['출발 신호 뒤 첫 랩','최대 6초 가속 +40%'],
   C03:['최고속도 −1%','그립 +6%'],C04:['상시 적용','제동력 +15%'],C05:['잔디 추가 감속 −50%','복귀 후 2초 가속 +8%'],
   C07:['그립 −2%','가속 +7%'],R01:['정상 추월 확정 후','3초 가속 +25%'],
   R02:['선두와 순위 한 칸당','최고속도 +1% · 최대 +7%'],R03:['이탈 없는 완주 랩마다','최고속도 +2% · 최대 +4%'],
-  R04:['8·9·10랩 최고속도 +3~9%','가속 +5~15%'],R06:['같은 랩 바로 뒤 10m 이내','제동 +12% · 그립 +8%'],
+  R06:['같은 랩 바로 뒤 10m 이내','제동 +12% · 그립 +8%'],
   L01:['그립 −5%','최고속도 +15%'],L02:['같은 랩 바로 앞 20m 이내','가속 +15% · 속도 +10%'],
   L03:['출발 전 최초 8위 전용','3위 배치 · 리롤 전부 사용'],
-  L05:['제동 120km/h 충전 · 4초','가속 +35% · 속도 +15%'],L06:['8랩까지 가속 5~15% 감소','9·10랩 가속 +35% 외 2종'],
+  L05:['제동 120km/h 충전 · 4초','가속 +35% · 속도 +15%'],
   L07:['벽 접촉·이탈 랩 가속 −10%','정상 가속 +12% 외 3종'],
+};
+// 랩 번호가 들어가는 카드는 그 경기 길이의 카드 자료에서 문구를 만든다
+const plain=bp=>Math.abs(bp)/100,range=list=>{const a=plain(list[0]),b=plain(list.at(-1));return a===b?String(a):a+'~'+b;};
+const lapLines={
+  R04(e,w){const rows=w.spurt.map(lap=>e.table[lap]);return [w.spurt.join('·')+'랩 최고속도 +'+range(rows.map(r=>r.vmax))+'%','가속 +'+range(rows.map(r=>r.engineAccel))+'%'];},
+  R21:(e,w)=>['장착 후 완료 랩마다 가속 증가','최대 +'+plain(lateGrowthMax(e,w.last))+'%'],
+  R22:(e,w)=>[e.gateLap+'랩 종료 시 바로 앞차와 '+e.seconds+'초 이내',w.last+'랩 가속 +'+plain(e.stats.engineAccel)+'% · 속도 +'+plain(e.stats.vmax)+'%'],
+  L06:(e,w,picks)=>[e.throughLap+'랩까지 가속 '+range(picks.map(lap=>e.penalties[lap]))+'% 감소',w.reward.join('·')+'랩 가속 +'+plain(e.rewards[w.last].engineAccel)+'% 외 2종'],
 };
 // Only the explicitly enabled lab reads its own mechanics for the compact
 // face; ordinary and legacy decks retain their accepted card copy.
-export function selectionEffectLines(card,mode=null){
+export function selectionEffectLines(card,mode=null,laps=undefined){
+  if(Object.hasOwn(lapLines,card.id))return lapLines[card.id](card.effects[0],lapWindows(laps),formatOf(laps).selectionLaps);
   if(!mode)return lines[card.id];
   const e=card.effects[0],pct=bp=>(bp<0?'−':'+')+(Math.abs(bp)/100)+'%';
   switch(card.id){
@@ -46,7 +54,6 @@ export function selectionEffectLines(card,mode=null){
     case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+' 외 1종']:lines.L03;
     case 'L04':return ['매 랩 첫 '+(e.durationTicks/60)+'초 · 그립 '+pct(e.stats.grip),'가속 '+pct(e.stats.engineAccel)];
     case 'L05':return ['제동 '+Math.round(e.chargeMps*3.6)+'km/h 충전 · '+(e.durationTicks/60)+'초','가속 '+pct(e.engineAccel)+' · 속도 '+pct(e.vmax)];
-    case 'L06':return [lines.L06[0],'9·10랩 가속 '+pct(e.rewards[9].engineAccel)+' 외 2종'];
     case 'L08':return ['제동력 '+pct(e.stats.brakeDecel),'가속 '+pct(e.stats.engineAccel)+' · 속도 '+pct(e.stats.vmax)];
     case 'L09':return [(e.boostTicks/60)+'초 강화 · '+(e.penaltyTicks/60)+'초 불이익 반복','가속 '+pct(e.boost.engineAccel)+' · 속도 '+pct(e.boost.vmax)];
     case 'L12':return ['순위 한 칸 뒤처질 때마다','속도 '+pct(e.vmaxPerRank)+' · 가속 '+pct(e.accelPerRank)];
@@ -81,17 +88,19 @@ function icon(paths){
   const path=document.createElementNS(SVG,'path');path.setAttribute('d',paths);svg.append(path);
   return svg;
 }
-function badge(id,ghost=false,mode=null,overrides=null){
-  const c=trialCard(id,mode,overrides);
+function badge(id,ghost=false,mode=null,overrides=null,laps=undefined){
+  const c=trialCard(id,mode,overrides,laps);
   return node('span','slt'+(ghost?' ghost':''),{title:c.name},img('f',art['hud:'+c.tier]),img('g',cardIcon(id),c.name));
 }
 function stat(label,id,budget=false){
   return node('div','stat'+(budget?' budget':''),null,span('',label),node('b','',{id}),
     ...(budget?[node('div','steps',{id:'steps','aria-hidden':'true'})]:[]));
 }
-export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,legendaryTrial=null,legendaryOverrides=null,leave=null}) {
-  const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides);
-  const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides);
+export async function createRaceAugmentSelectionView({raceRoot,selection,confirm,onTransition,stage4=false,catalog30=false,catalogSize=0,evolution=false,extendedTrack=null,comboPreview=null,comboUi=null,cardText=null,legendaryTrial=null,legendaryOverrides=null,leave=null}) {
+  const laps=selection.snapshot().totalLaps,format=formatOf(laps); // 경기 길이는 경기 도중 바뀌지 않는다
+  const resolve=id=>trialCard(id,legendaryTrial,legendaryOverrides,laps);
+  const wording=(id,text)=>cardText?cardText(id,text,view):text; // 온라인: 출발 순위처럼 사람마다 다른 문구만 바꾼다. 싱글은 넘기지 않는다
+  const slot=(id,ghost=false)=>badge(id,ghost,legendaryTrial,legendaryOverrides,laps);
   const source=await fetch(cssUrl);
   if(!source.ok)throw new Error('증강 화면 스타일 '+source.status);
   const css=(await source.text()).replaceAll(':root',':host').replace(/^@font-face[^}]+}\r?\n/, '');
@@ -133,6 +142,11 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
       .card[data-card-id=L03] .effect{font-size:clamp(10.5px,1.4vw,12px)}
       .card[data-card-id=L03] .effect strong{font-size:clamp(11px,1.55vw,13.5px)}
     }
+    /* 높이 436~525px(956×440 등): 435px 이하와 같은 여백으로 줄여 장착 버튼까지 한 화면에 들어오게 한다 */
+    @media(orientation:landscape) and (min-height:436px) and (max-height:525px) and (max-width:1099px){
+      .main{padding:3px 0}.context{padding-bottom:6px}.context .title h1{line-height:1.06}.context .line2{min-height:13px;line-height:1.16}
+      .choice{gap:5px}.footer{min-height:56px;padding:4px 0}
+    }
     /* 완성 효과 줄이 붙는 카드만 그림을 조금 줄여 두 줄 자리를 만든다. */
     .card:has(.combo-fx) .category.combo{max-height:19%}
     @media(orientation:landscape) and (max-height:435px){
@@ -158,6 +172,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     .leave{min-width:64px;min-height:44px;padding:0 12px;border:1px solid #5b7990;border-radius:5px;background:#152736;color:#dcebf3;font-size:13px;font-weight:750;white-space:nowrap}
     .leave-end .confirm{clip-path:none;border-radius:5px}.leave-end .confirm:after{display:none}
     .load-error .detail{margin-top:14px}
+    /* 온라인: 남은 시간과 상대 상태를 작은 화면에서도 보인다 */
+    :host([data-online]) .topright .status{display:inline-flex;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
     @media(orientation:landscape) and (max-width:1099px) and (max-height:365px){.topright .status{display:inline-flex;font-size:10px}.status:before{display:none}
       /* 낮은 화면: 44px 나가기 버튼이 위쪽 띠 안에 들어가고 글자는 가운데에 온다 */
       .top:has(.leave){height:46px}.top:has(.leave) .topright{height:auto;align-items:center}
@@ -205,15 +221,15 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     closeSheet:hideDetails,repaint(){view=selection.snapshot();paintState();if(el('repair-offer').hidden)el('choices').querySelector('.card')?.focus({preventScroll:true});},
     say:text=>{el('notice').textContent=text;}
   });
-  const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:undefined):null;
+  const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,{laps,...(extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:{})}):null;
   const comboFor=id=>comboUi?.choiceNotes(comboPreview?.(id));
   function paintCard(i,motion){
-    const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial),card=el('choices').children[i].querySelector('.card');
+    const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial,laps).map(text=>wording(id,text)),card=el('choices').children[i].querySelector('.card');
     const combo=comboFor(id),evo=evoFor(id), evoText=evolution?evolutionLabel(evo,true):'';
     const category=span('category'+(combo?' combo':''),combo?node('span','combo-label',null,combo.compact,...(combo.brief?[span('combo-fx',combo.brief)]:[])):c.tags.join(' · '));
     const comboIcon=combo&&comboUi?.synergyGlyph?.(document,combo.iconId);if(comboIcon)category.prepend(comboIcon);
     if(combo?.ready)category.dataset.ready=combo.stage===1?'1':'2';
-    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+c.desc+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact+(combo.brief?' '+combo.brief:''):''));
+    card.dataset.cardId=id;card.setAttribute('aria-label',c.name+' · '+tiers[c.tier][0]+' · '+wording(id,c.desc)+(evoText?' · '+evoText:'')+(combo?' · '+combo.compact+(combo.brief?' '+combo.brief:''):''));
     card.replaceChildren(img('frame',art['frames:'+c.tier]),span('num',two(i+1)),
       span('badge',icon('m5 12 4.5 4.5L19 7')),img('pic',cardIcon(id)),category,span('cardtitle',c.name),
       span('effect',span('',b[0]),node('strong','',null,b[1])),
@@ -227,9 +243,9 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
   }
   function paintState(){
     const c=view.offer?.candidates[selected],pc=c?resolve(c):null;
-    el('remaining').replaceChildren(String(view.remainingRerolls),node('small','',null,' / 4'));
-    el('steps').replaceChildren(...Array.from({length:4},(_,i)=>node('i',i<view.remainingRerolls?'on':'')));
-    el('slots').replaceChildren(...Array.from({length:4},(_,i)=>view.owned[i]?slot(view.owned[i]):(i===view.owned.length&&c)?slot(c,true):
+    el('remaining').replaceChildren(String(view.remainingRerolls),node('small','',null,' / '+format.rerolls));
+    el('steps').replaceChildren(...Array.from({length:format.rerolls},(_,i)=>node('i',i<view.remainingRerolls?'on':'')));
+    el('slots').replaceChildren(...Array.from({length:format.cards},(_,i)=>view.owned[i]?slot(view.owned[i]):(i===view.owned.length&&c)?slot(c,true):
       span('slt vacant '+(i===view.owned.length?'next':''),i===view.owned.length?'＋':two(i+1))));
     el('preview').replaceChildren(...(pc?[
       node('strong','',null,pc.name+' ',node('small','',null,'미리보기')),
@@ -259,7 +275,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     el('line2').replaceChildren(node('b','',null,(o.lap===1?'출발 전 · ':'현재 ')+v.position+'위'),node('i'),
       v.gapMetres===null?'앞차 없음':'앞차 +'+v.gapMetres.toFixed(1)+'m');
     el('lap').replaceChildren(two(o.lap),node('small','',null,' / '+v.totalLaps));
-    el('which').replaceChildren(two(v.owned.length+1),node('small','',null,' / 04'));
+    el('which').replaceChildren(two(v.owned.length+1),node('small','',null,' / '+two(format.cards)));
     el('choices').replaceChildren(...o.candidates.map((_,i)=>{
       const roll=button(null,'action roll','',{'data-roll':i});
       roll.replaceChildren(icon('M3 4v6h6 M21 20v-6h-6 M4 9a8.5 8.5 0 0 1 15.8-1 M20 15a8.5 8.5 0 0 1-15.8 1'),span('roll-label','리롤'));
@@ -274,7 +290,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     const id=view.offer.candidates[selected],c=resolve(id);detailsOpen=true;memo(e);
     focusBeforeDetails=sh.activeElement;el('app').inert=true;el('details').hidden=false;
     el('dialog').replaceChildren(node('div','label',null,tiers[c.tier][0]+' · '+c.tags.join(' · ')),
-      node('div','head',null,slot(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,c.desc),
+      node('div','head',null,slot(id),node('h2','',{id:'detail-title'},c.name)),node('p','',null,wording(id,c.desc)),
       ...(evoFor(id)?[node('h3','',null,'진화'),node('p','',null,evolutionDetails(evoFor(id)))]:[]),
       ...(comboUi?.choiceDetails(document,comboPreview?.(id))??[]),
       node('h3','',null,'현재 장착'),node('p','',null,view.owned.map(i=>resolve(i).name).join(' · ')||'아직 장착한 카드가 없어요.'),
@@ -303,7 +319,8 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(b.dataset.roll===undefined||(pointer(e)&&performance.now()-lastRollAt<175))return;
     const i=Number(b.dataset.roll),x=selection.reroll({offerId,index:i,expectedCardId:view.offer.candidates[i]});
     if(!x.ok){el('notice').textContent=x.message??lockText[x.error]??'교체할 수 없어요.';return;}
-    lastRollAt=performance.now();view=selection.snapshot();offerId=view.offer.id;
+    lastRollAt=performance.now();if(x.pending)return; // 온라인: 서버의 답이 오면 remote.refresh 가 그린다
+    view=selection.snapshot();offerId=view.offer.id;
     paintCard(i,'reroll');paintState();
     el('notice').textContent=(i+1)+'번 후보가 '+resolve(x.replaced.to).name+'으로 바뀌었어요.';
   });
@@ -335,7 +352,20 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     if(!detailsOpen&&['Digit1','Digit2','Digit3'].includes(e.code)){pick(Number(e.code.at(-1))-1);return true;}
     return false;
   }
-  return {host,key,showing:()=>open,
+  // 온라인 8대 전용. 확정과 리롤의 답이 나중에 오므로 밖에서 다시 그리게 한다. 싱글은 부르지 않는다.
+  const freeze=on=>{for(const b of [...el('choices').querySelectorAll('button'),el('confirm')])b.disabled=on||(b===el('confirm')&&selected===null);};
+  const remote={
+    refresh(){
+      const old=view.offer.candidates;view=selection.snapshot();offerId=view.offer.id;ready=true;
+      view.offer.candidates.forEach((id,i)=>{if(id!==old[i]){paintCard(i,'reroll');el('notice').textContent=(i+1)+'번 후보가 '+resolve(id).name+'으로 바뀌었어요.';}});
+      freeze(false);paintState();
+    },
+    lock(cardId,text){if(detailsOpen)hideDetails();selected=Math.max(0,view.offer.candidates.indexOf(cardId));paintState();ready=false;freeze(true);if(el('repair-offer'))el('repair-offer').hidden=true;
+      el('preview').replaceChildren(node('strong','',null,resolve(view.offer.candidates[selected]).name),span('',text));el('notice').textContent=text;},
+    unlock(text){ready=true;freeze(false);paintState();el('notice').textContent=text;},
+    status(text){const s=sh.querySelector('.status');if(s.textContent!==text)s.textContent=text;},
+  };
+  return {host,key,remote,showing:()=>open,
     sync(v,available){
       const visible=available&&(!!v.offer||!!v.error);
       if(visible!==open){open=visible;host.hidden=!open;raceRoot.inert=open;

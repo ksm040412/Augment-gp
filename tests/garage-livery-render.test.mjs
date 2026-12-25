@@ -7,9 +7,9 @@ import {loadAG04Vehicles,mountAG04Vehicles} from '../js/render/3d/ag04-vehicles.
 import {GARAGE_LIVERIES} from '../js/sim/garage-liveries.js';
 import {ACHIEVEMENTS} from '../js/sim/career-achievements.js';
 
-test('all 12 have stable IDs, real award/level conditions and zero gameplay stats',()=>{
- assert.equal(new Set(GARAGE_LIVERIES.map(x=>x.id)).size,12);
- assert.deepEqual(GARAGE_LIVERIES.filter(x=>x.condition.type==='free').map(x=>x.id),['original','arctic-white','carbon-black']);
+test('all 20 have stable IDs, real award/level conditions and zero gameplay stats',()=>{
+ assert.equal(new Set(GARAGE_LIVERIES.map(x=>x.id)).size,20);
+ assert.deepEqual(GARAGE_LIVERIES.filter(x=>x.condition.type==='free').map(x=>x.id),['original','arctic-white','carbon-black','bubblegum','retro-sunset']);
  const awards=new Map(ACHIEVEMENTS.map(x=>[x.id,x.target]));
  for(const row of GARAGE_LIVERIES){
    assert.equal(Object.keys(row).sort().join(','),'colors,condition,description,id,name,tier');
@@ -47,10 +47,10 @@ test('real kit: original roundtrip, one owner only, production ghost/cockpit/LOD
    const texture=shader.uniforms.agVinyl.value;assert.equal(texture.image.width,512);assert.equal(texture.image.height,256);
    texture.addEventListener('dispose',()=>disposed++);if(prevSkin)assert.notEqual(texture,prevSkin);prevSkin=texture;
  }
- assert.equal(designs.size,11);assert.equal(disposed,10);
- ghost=true;tick();assert.equal(init.material.transparent,true);assert.equal(rig.stats().liveryId,'augment-legend');
+ assert.equal(designs.size,19);assert.equal(disposed,18);
+ ghost=true;tick();assert.equal(init.material.transparent,true);assert.equal(rig.stats().liveryId,'dragon');
  ghost=false;tick();assert.equal(init.material.transparent,false);
- assert.equal(rig.setLivery('stale-custom-id'),'original');tick();assert.equal(disposed,11);
+ assert.equal(rig.setLivery('stale-custom-id'),'original');tick();assert.equal(disposed,19);
  for(const mesh of all)untouched(mesh);
  assert.equal(init.material,original.get(init).material);assert.equal(rig.stats().liveryId,'original');
  // A missing optional paint module or unavailable 2D canvas keeps the original chassis.

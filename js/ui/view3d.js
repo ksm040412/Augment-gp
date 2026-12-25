@@ -28,10 +28,12 @@ import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions }
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js?v=nav1';
+import { ag07CourseFor } from './ag07-courses.js';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { installBlueFlags } from '../sim/blue-flags.js';
 import { createRaceProximityHUD } from './race-proximity.js';
+import { DEFAULT_LAPS, lapsFromParam, formatOf } from '../sim/race-format.js';
 import { parseRaceSetup, raceGridSettings, raceCardSeed, racePaces, raceStyles, setupLine } from './race-setup.js';
 import { createPointerTracker } from '../input/pointer-tracker.js';
 import { acceptClick } from '../input/click-source.js';
@@ -136,6 +138,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   if(AG07&&TRACK_ID!=='harbor-ring')chooserParams.set('track',TRACK_ID);
   if(CIRCUIT&&['easy','hard'].includes(PARAMS.get('diff')))chooserParams.set('diff',PARAMS.get('diff'));
   if(FREE)chooserParams.set('ai','off');
+  const chosenLaps=PARAMS.has('laps')?lapsFromParam(PARAMS.get('laps')):null;
+  if(CIRCUIT&&chosenLaps&&chosenLaps!==DEFAULT_LAPS)chooserParams.set('laps',String(chosenLaps));
   const chooserQuery=chooserParams.toString();
   let seasonApi=null, championship=null, seasonFinish=null, checkpointStore=null, resumedLap=null;
   const leaveHref=ACADEMY?'./academy.html':SEASON_ROUTE?'./season.html':AG07?repairRoutes.repairChooserHref('./ag07.html'+(chooserQuery?'?'+chooserQuery:''),PARAMS):backTo2d;
@@ -144,6 +148,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   const leaveText=ACADEMY?'교육 목록으로':SEASON_ROUTE?'시즌 일정으로':AG07?'서킷 선택으로':'2D 화면으로';
 
   const canvas = el('canvas', { id: 'view3d-canvas' });
+  // 실제로 놓인 화면 크기. iPhone 은 돌리는 도중 resize 신호 때 window.innerWidth 가 옛 값일 수 있어 캔버스가 놓인 크기를 먼저 쓴다
+  const viewSize = () => ({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
   canvas.setAttribute('aria-label', SCENE === 'straight' ? '3D 호환성 시험 장면' : '3D 하버 링 코스 형상 시험 장면');
   const back = el('a', { className: 'btn', href: leaveHref, textContent: '← '+leaveText });
   back.setAttribute('aria-label',leaveText);
@@ -292,7 +298,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
         rearHud.removeAttribute('data-rear');
         return null;
       }
-      rearBox = { x: r.left, y: window.innerHeight - r.bottom, width: r.width, height: r.height };
+      rearBox = { x: r.left, y: viewSize().h - r.bottom, width: r.width, height: r.height };
     }
     if (rearRecoveries !== drive.session.recoveries) {
       rearRecoveries = drive.session.recoveries;
@@ -308,7 +314,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   let paused = false;
   // 60초 FPS 측정 (주행 시작 시각부터 고정 1000ms 구간, 구간마다 실제 그린 프레임 수. 정지·세로·안내창·탭 숨김이 걸친 구간은 뺀다, perf3d.js)
   const perfRec = DRIVE && PERF.perf ? createPerfMeter() : null;
-  let portrait = window.innerHeight > window.innerWidth;
+  const isPortrait = () => { const { w, h } = viewSize(); return h > w; };
+  let portrait = isPortrait();
   let autoAccel = false; // 자동 가속 (PRD 3쪽 옵션). 기본은 끔 (2D 와 같음, 제안)
   let input = { steer: 0, throttle: 0, brake: 0 };
   const touch = createPointerTracker();
@@ -850,7 +857,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     lightDots.forEach((d, k) => d.classList.toggle('on', k < L.lit));
   }
   function checkOrientation() {
-    const now = window.innerHeight > window.innerWidth;
+    const now = isPortrait();
     if (now !== portrait) { interruptPreparation(); clearAll(); }
     if (now && !paused) setPaused(true);
     portrait = now;
@@ -970,7 +977,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     refreshInput();
   }
 
-  let careerOpening=null,playerLivery='original',playerHelmet='helmet-original';
+  let careerOpening=null,playerLivery='original',playerHelmet='helmet-original',playerNickname=null;
   if(SEASON_ROUTE){
     try {
       seasonApi=await import('./championship-race.js?v=helmet4');
@@ -1072,7 +1079,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation&&!benchmark){
-    try{const garage=(await import('./garage-storage.js?v=helmet4')).readGarage();playerLivery=garage.equipped;playerHelmet=garage.helmetEquipped??'helmet-original';}catch{}
+    try{const garage=(await import('./garage-storage.js?v=helmet4')).readGarage();playerLivery=garage.equipped;playerHelmet=garage.helmetEquipped??'helmet-original';playerNickname=garage.ok?garage.nickname:null;}catch{}
   }
   if(ag07Presentation){
     ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,benchmark?{}:ag07PrefsApi.readAG07Preferences());
@@ -1132,6 +1139,8 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     const startReactionOn=ag07RaceOptions.ag07StartReactionEnabled?.(PARAMS,{ag07Ready:!!ag07Presentation,catalog30:catalog30Active})
       ?? (!!ag07Presentation&&PARAMS.get('start')==='1');
     const raceOptions = RACE ? { ...(championship?{seed:championship.round.raceSeed}:{}), carId: PLAYER_CAR, paces: RACE_PACES, styles: raceStyles(), order: RACE_GRID.order,
+      // 경기 길이: 시즌은 저장된 시즌이, 단일 경기는 주소가 정한다. 기존 비교(20종)와 잘못된 주소는 10랩
+      laps: championship?championship.round.laps:stage4Active?DEFAULT_LAPS:chosenLaps??DEFAULT_LAPS,
       jumpStart:startReactionOn,
       startReaction: startReactionOn&&ag07Launch?{seed:ag07Launch.seed,difficulty:RACE_SETUP.difficulty}:null,
       // Match-local, replayable card root seed; the original AI race seed and grid do not change.
@@ -1284,7 +1293,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
           root.dataset.checkpointRestored='true';
           showCheckpoint({ok:true,temporary:saved.temporary});
           if(legacyRules)showLegacyRules();
-          if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(10,drive.session.lap+1);
+          if(!drive.selection.held&&drive.race.tick>0)resumedLap=Math.min(drive.race.laps,drive.session.lap+1);
         }else void saveCheckpoint(checkpoint.snapshot());
         seasonFinish=async result=>{
           const outcome=await settle(result);
@@ -1327,7 +1336,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     if((stage4Active||catalog30Active)&&PARAMS.get('feedback')!=='0'){
       try {
         const {mountAG07AugmentFeedback}=await import('./ag07-augment-feedback.js');
-        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial,legendaryOverrides);
+        if(enableAugmentFeedback(drive.race,drive.carId))augmentNotice=mountAG07AugmentFeedback(root,comboUi?.createComboNotices(),legendaryTrial,legendaryOverrides,drive.race.laps);
       } catch { /* Optional HUD feedback must not stop the actual race. */ }
     }
     if(drive.selection){
@@ -1366,6 +1375,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
       if(!benchmark) {
       if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: () => { clearAll(); pauseBtn.setAttribute('aria-label','경기 결과 열기'); }, championshipFinish:seasonFinish,
         homeHref, coursesHref: AG07 ? leaveHref : './ag07.html',
+        presentation: true, nickname: playerNickname, courseEnglish: ag07CourseFor(TRACK_ID)?.en, carLabel: AG07?'AG07 · 내 차':'내 차',
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);
@@ -1456,7 +1466,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
       },
       onReturn:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(leaveHref);},
       onMain:()=>{if(ag06MenuOpen()&&paused&&!selectionHeld()&&!inputBlocked())location.assign(homeHref);},
-      ...(AG07?{menuOptions:{backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
+      ...(AG07?{menuOptions:{cardSlots:RACE?formatOf(drive.race.laps).cards:undefined,backToAcademy:!!ACADEMY,backToCourses:!ACADEMY&&!championship,backToSeason:!!championship,free:FREE,practice:ag07Practice,trackName:track.name==='하버 링'?'HARBOR RING':track.name,
         extraSettings:ag07Presentation?.AG07_SETTINGS.filter(row=>!!ag07Audio||row.key==='ag07Motion')??[]}}:{}),
     });
     if(academyModule?.manualOnly(ACADEMY)){
@@ -1507,8 +1517,11 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     });
   }
 
+  let sizedW = 0, sizedH = 0, sizeDirty = false;
   const resize = () => {
-    scene.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    ({ w: sizedW, h: sizedH } = viewSize());
+    sizeDirty = false;
+    scene.resize(sizedW, sizedH, window.devicePixelRatio || 1);
     rearDirty = true;
     rearTooSmall = false;
     proximity?.invalidateLayout();
@@ -1518,6 +1531,16 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
   resize();
+  // 창 신호를 놓치거나 신호 때 옛 크기를 읽었어도, 캔버스가 놓인 크기가 바뀌면 다음 프레임을 그리기 직전에 다시 맞춘다
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; }).observe(canvas);
+  const syncSize = () => {
+    if (!sizeDirty) return;
+    sizeDirty = false;
+    const { w, h } = viewSize();
+    if (w === sizedW && h === sizedH) return;
+    resize();
+    if (drive) checkOrientation();
+  };
   if(raceLoading?.failed())return;
   raceLoading?.step(4);
 
@@ -1532,6 +1555,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     if (st.status !== 'running') return;
     if(benchmark?.skipFrame?.()){raf=requestAnimationFrame(loop);return;}
     if(raceLoading?.failed()){st.status='failed';st.reason='loading-timeout';return;}
+    syncSize();
     const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0;
     last = now;
     const benchActive=benchmark?.beforeFrame(now)??true;

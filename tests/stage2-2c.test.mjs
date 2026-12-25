@@ -212,7 +212,7 @@ test('[2-2c] 파일 규칙: race-loop 는 sim 안 순수 계산, 장면은 경�
   const code = rl.replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /Math\.random|Date\.now|performance|window|document|requestAnimationFrame|THREE/);
   assert.doesNotMatch(rl, /결승선 전|출발 대기|hud3d|view3d|mock|perf3d/);
-  assert.deepEqual([...new Set([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]))].sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './lap-checkpoint.js', './opponent-augments.js', './race-selection.js', './race.js', './session.js', './start-reaction.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존, 출발 반응·랩 이어하기(아래에서 순수인지 함께 검사) */);
+  assert.deepEqual([...new Set([...rl.matchAll(/from '([^']+)'/g)].map((m) => m[1]))].sort(), ['./ai.js', './augment.js', './clock.js', './drivers.js', './lap-checkpoint.js', './opponent-augments.js', './race-format.js', './race-selection.js', './race.js', './session.js', './start-reaction.js', './tap-latch.js'] /* 순수 사람·AI 선택, v0.2.47 짧은 조향 탭 보존, 출발 반응·랩 이어하기(아래에서 순수인지 함께 검사) */);
   for (const f of ['start-reaction', 'lap-checkpoint']) assert.doesNotMatch(read(`js/sim/${f}.js`).replace(/\/\/.*$/gm, ''), /Math\.random|Date\.now|performance\.now|window|document|localStorage|requestAnimationFrame|THREE|ui\/|render\//, f);
   const scene = read('js/render/3d/harbor-scene.js');
   assert.doesNotMatch(scene, /race-loop|race\.js|stepRace|createAiDriver|raceStandings/);

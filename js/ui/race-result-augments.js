@@ -16,8 +16,8 @@ function trialRuleLabel(card,mode,overrides) {
   return null;
 }
 
-export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null) {
-  const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides);
+export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null,laps, { includePlayerOnly=false } = {}) {
+  const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides,laps);
   if (!Array.isArray(result?.entries)) return EMPTY;
   const rows = result.entries.map(({ carId, rank, augments }) => {
     const player = carId === playerId;
@@ -36,7 +36,7 @@ export function raceResultAugmentRows(result, playerId, stage4 = false, catalog3
     return Object.freeze({ carId, rank, player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards),
       ...(archive?{combos:Object.freeze((archive.combos??[]).filter(x=>typeof x.label==='string'&&x.ingredients?.length&&x.ingredients.every(id=>seen.has(id))).map(x=>Object.freeze({label:x.label+(x.stage===1?' 1단계':''),lap:x.completedLap,...(archive.iconForSynergy?.(x.id)?{iconUrl:archive.iconForSynergy(x.id)}:{})})))}:{}) });
   });
-  return rows.some(row => !row.player && row.cards.length) ? Object.freeze(rows) : EMPTY;
+  return rows.some(row => (includePlayerOnly || !row.player) && row.cards.length) ? Object.freeze(rows) : EMPTY;
 }
 
 export function makeRaceResultAugmentList(doc, rows) {

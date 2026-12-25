@@ -1,6 +1,7 @@
 // PRD §5 / SYNERGIES.md: offline ingredient tracking only. Do not feed this into stats,
 // RNG, offers or trigger processing. Recipes (not their effects) are proposal data.
-import { TRIAL_SELECTION_LAPS } from './augment-selection.js';
+import { savedFormat, formatOf, lapsField } from './race-format.js';
+const lapsOf=state=>formatOf(state.laps).selectionLaps;
 import { CATALOG30_AUGMENTS } from './augment-catalog.js';
 
 const list = text => Object.freeze(text.split(' '));
@@ -54,13 +55,13 @@ const blankCars = carIds => Object.freeze(Object.fromEntries(carIds.map(id=>[id,
 
 // Caller supplies IDs from the course-eligible catalog, not drawn offers. The default
 // is conservative (29, no unapproved L05). This is not a replacement for offer validation.
-export function createSynergyState({raceId, carIds, cardIds=Object.keys(CATALOG30_AUGMENTS).filter(id=>id!=='L05')} = {}) {
-  if (!ID(raceId) || !Array.isArray(carIds) || !carIds.length || carIds.length>8
+export function createSynergyState({raceId, carIds, cardIds=Object.keys(CATALOG30_AUGMENTS).filter(id=>id!=='L05'), laps} = {}) {
+  if (!savedFormat(laps) || !ID(raceId) || !Array.isArray(carIds) || !carIds.length || carIds.length>8
       || [...carIds].some(id=>!ID(id)) || new Set(carIds).size!==carIds.length
       || !Array.isArray(cardIds) || [...cardIds].some(id=>!CARD(id)) || new Set(cardIds).size!==cardIds.length) {
     throw new TypeError('Invalid synergy roster or catalog');
   }
-  return Object.freeze({raceId, cardIds:Object.freeze([...cardIds]), cars:blankCars(carIds), ended:false});
+  return Object.freeze({raceId, cardIds:Object.freeze([...cardIds]), cars:blankCars(carIds), ended:false, ...lapsField(savedFormat(laps).laps)});
 }
 
 const rejected = (state,error) => Object.freeze({state,ok:false,error});
@@ -75,7 +76,7 @@ export function recordSynergyReceipt(state, receipt) {
   if (!state.cardIds.includes(cardId) || typeof offerId!=='string' || !offerId) return rejected(state,'invalid-card-or-offer');
   const prior=state.cars[carId], existing=prior.find(record=>record.offerId===offerId);
   if (existing) return existing.lap===lap && existing.cardId===cardId ? accepted(state) : rejected(state,'changed-receipt');
-  if (prior.length>=TRIAL_SELECTION_LAPS.length || lap!==TRIAL_SELECTION_LAPS[prior.length]
+  if (prior.length>=lapsOf(state).length || lap!==lapsOf(state)[prior.length]
       || prior.some(record=>record.cardId===cardId)) return rejected(state,'invalid-acquisition-order');
   // Future evolution data attaches to the original ID, never a replacement card.
   const next=Object.freeze([...prior,Object.freeze({cardId,lap,offerId})]);
@@ -148,7 +149,7 @@ export function synergyView(state,carId) {
 // Projection never records, consumes a draw/reroll, activates or grants anything.
 export function previewSynergyChoice(state,carId,cardId) {
   if (state.ended || !Object.hasOwn(state.cars,carId) || !state.cardIds.includes(cardId)) return null;
-  const prior=state.cars[carId], lap=TRIAL_SELECTION_LAPS[prior.length];
+  const prior=state.cars[carId], lap=lapsOf(state)[prior.length];
   if (lap===undefined || prior.some(record=>record.cardId===cardId)) return null;
   return viewOf(state,carId,[...prior,{cardId,lap}]);
 }

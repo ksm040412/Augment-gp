@@ -2,11 +2,13 @@
 import { trialCatalog, planGridContract } from './augment-catalog.js';
 import * as catalogVersion from './augment-catalog.js';
 import { isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './track.js';
+import { FULL_FORMAT, formatOf, savedFormat, lapsField } from './race-format.js';
 import { createRng, nextFloat, streamSeed } from './rng.js';
 
 const SCHEMA = 'agp-trial-selection-v1', U32 = 2 ** 32;
-export const TRIAL_SELECTION_LAPS = Object.freeze([1,3,5,7]);
-export const TRIAL_REROLLS = 4;
+export const TRIAL_SELECTION_LAPS = FULL_FORMAT.selectionLaps;
+export const TRIAL_REROLLS = FULL_FORMAT.rerolls;
+const lapsOf=state=>formatOf(state.laps).selectionLaps;
 export const TRIAL_RECOVERY_POLICIES = Object.freeze({poolOtherTiers:'pool-other-eligible-tiers'});
 const CAR_IDS = Object.freeze(Array.from({length:8},(_,i)=>'car-'+i));
 const TIERS = ['common','rare','legendary'];
@@ -60,7 +62,9 @@ export function trialTierOrder(seed) {
 // raceId identifies the selection lifecycle; only seed sets the deterministic draws.
 export const legendaryOfferVersion=1;
 export const legendaryRetestOfferVersion=1;
-export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog30,legendaryTrial=null,legendaryOverrides=null}={}) {
+export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog30,legendaryTrial=null,legendaryOverrides=null,laps}={}) {
+  const format=savedFormat(laps);
+  if(!format)throw new RangeError('Invalid race length');
   if(legendaryTrial!==null&&(!catalog30||!catalogVersion.isLegendaryTrial?.(legendaryTrial)))throw new TypeError('Invalid legendary experiment');
   const overrides=legendaryOverrides===null?null:catalogVersion.normalizeLegendaryOverrides?.(legendaryTrial,legendaryOverrides)??null;
   if(stage4!==undefined&&typeof stage4!=='boolean')throw new TypeError('Invalid Stage 4 selector option');
@@ -71,10 +75,10 @@ export function createTrialSelection({raceId,seed,carIds=CAR_IDS,stage4,catalog3
   const ids=Array.from(carIds);
   if(ids.some(id=>!ID(id))||new Set(ids).size!==ids.length) throw new TypeError('Invalid trial car IDs');
   const cars=Object.freeze(Object.fromEntries(ids.map(id=>[id,Object.freeze({
-    id, rngState:selectionSeed(seed,'car:'+id), remainingRerolls:TRIAL_REROLLS,
+    id, rngState:selectionSeed(seed,'car:'+id), remainingRerolls:format.rerolls,
     owned:Object.freeze([]), history:Object.freeze([]), offer:null,
   })])));
-  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4||catalog30?stage4TierOrder(seed):trialTierOrder(seed),cars,
+  return Object.freeze({schema:SCHEMA,raceId,seed,tierOrder:stage4||catalog30?stage4TierOrder(seed):trialTierOrder(seed),cars,...lapsField(format.laps),
     ...(legendaryTrial?{legendaryTrial}:{}),...(overrides?{legendaryOverrides:overrides}:{}),...(stage4?{stage4:true}:catalog30?{catalog30:true}:{})});
 }
 
@@ -85,7 +89,7 @@ const success = (state,car,extra) => Object.freeze({
 
 function scopeError(state, req) {
   if(!object(state)||state.schema!==SCHEMA||!object(state.cars)) return 'invalid-state';
-  if(!object(req)||!ID(req.raceId)||!ID(req.carId)||!TRIAL_SELECTION_LAPS.includes(req.lap)) return 'invalid-request';
+  if(!object(req)||!ID(req.raceId)||!ID(req.carId)||!lapsOf(state).includes(req.lap)) return 'invalid-request';
   if(req.raceId!==state.raceId) return 'wrong-race';
   if(!Object.hasOwn(state.cars,req.carId)) return 'unknown-car';
   return null;
@@ -130,7 +134,7 @@ function eligible(id,car,lap,context) {
   return true;
 }
 
-const catalog=state=>trialCatalog(state.stage4,state.catalog30,state.legendaryTrial,state.legendaryOverrides);
+const catalog=state=>trialCatalog(state.stage4,state.catalog30,state.legendaryTrial,state.legendaryOverrides,state.laps);
 function poolFor(state,car,tier,lap,context) {
   return Object.values(catalog(state))
     .filter(c=>c.tier===tier&&!car.owned.includes(c.id)&&eligible(c.id,car,lap,context))
@@ -144,7 +148,7 @@ export function futureTrialCandidatePools(state,carId,candidateId) {
   if(!offer?.candidates.includes(candidateId))return null;
   const after={...car,owned:[...car.owned,candidateId]};
   const context={...offer.context,preStart:false};
-  return TRIAL_SELECTION_LAPS.slice(car.history.length+1).map((lap,i)=>
+  return lapsOf(state).slice(car.history.length+1).map((lap,i)=>
     poolFor(state,after,state.tierOrder[car.history.length+1+i],lap,context));
 }
 
@@ -159,8 +163,8 @@ function prepareOffer(state,req) {
   const car=state.cars[req.carId];
   if(car.offer) return {bad:'offer-already-open'};
   const index=car.history.length;
-  if(index===TRIAL_SELECTION_LAPS.length) return {bad:'selection-complete'};
-  if(req.lap!==TRIAL_SELECTION_LAPS[index]) return {bad:'unexpected-lap'};
+  if(index===lapsOf(state).length) return {bad:'selection-complete'};
+  if(req.lap!==lapsOf(state)[index]) return {bad:'unexpected-lap'};
   const context=contextData(req.context,state,req.lap);
   if(!context) return {bad:'invalid-context'};
   const tier=state.tierOrder[index];
@@ -281,7 +285,7 @@ export function trialSelectionView(state,carId) {
   if(!object(state)||state.schema!==SCHEMA||!Object.hasOwn(state.cars,carId)) return null;
   const car=state.cars[carId],o=car.offer;
   return Object.freeze({raceId:state.raceId,carId,tierOrder:state.tierOrder,...(state.legendaryTrial?{legendaryTrial:state.legendaryTrial}:{}),...(state.legendaryOverrides?{legendaryOverrides:state.legendaryOverrides}:{}),...(state.catalog30?{catalog30:true}:{}),
-    nextLap:TRIAL_SELECTION_LAPS[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
+    nextLap:lapsOf(state)[car.history.length]??null,owned:car.owned,remainingRerolls:car.remainingRerolls,
     offer:o?Object.freeze({id:o.id,tier:o.tier,lap:o.lap,revision:o.revision,candidates:o.candidates,recovery:o.recovery,
       rerollLocks:Object.freeze(o.candidates.map((_,i)=>!car.remainingRerolls?'reroll-budget-exhausted':
         replacementPool(state,car,o,i).length?null:'reroll-pool-exhausted'))}):null});

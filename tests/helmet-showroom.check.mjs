@@ -56,7 +56,7 @@ try{
    await p.setViewportSize({width,height});await settle();
    const fit=await p.evaluate(()=>{const e=document.querySelector('#garage-canvas').getBoundingClientRect(),rect=b=>({x:b.x,y:b.y,width:b.width,height:b.height});
      return {inner:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,canvas:rect(e),head:rect(document.querySelector('.garage-head').getBoundingClientRect()),count:document.querySelectorAll('[data-helmet-id]').length};});
-   assert.ok(!fit.overflow&&fit.canvas.width>230&&fit.canvas.height>120);assert.equal(fit.count,12);
+   assert.ok(!fit.overflow&&fit.canvas.width>230&&fit.canvas.height>120);assert.equal(fit.count,20);
    evidence.layouts.push({width,height,...fit});if(dir){await p.screenshot({path:join(dir,'helmet-selection-'+width+'.png'),animations:'disabled'});}
  }
  const before=await snap();

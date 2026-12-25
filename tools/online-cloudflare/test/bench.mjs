@@ -23,7 +23,7 @@ for(const [i,p] of peers.entries()){
  p.ws.addEventListener('message',e=>{
   const binary=typeof e.data!=='string',size=binary?e.data.byteLength:Buffer.byteLength(e.data),m=binary?p.messages.at(-1):JSON.parse(e.data);
   out.bytes+=size;out.messages++;if(binary){snaps.bytes+=size;snaps.n++;}p.messages.length=0;
-  if(ai&&m?.type==='snapshot'&&m.phase==='RACING'){racing=true;stage=1;}
+  if(ai&&m?.type==='snapshot'&&m.phase==='RACING')racing=true;
   if(m.type==='stage'&&!m.locked){stage=m.seq;racing=false;if(i===0)last=null;say(p,{type:'pick',seq:m.seq,slot:i,revision:m.revision});}
   if(m.type==='go'||(m.type==='applied'&&m.phase==='RACING'))racing=true;
   if(m.type==='result')seen.add(i),p.result=m;

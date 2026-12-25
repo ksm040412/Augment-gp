@@ -1,3 +1,4 @@
+import {setRows} from './garage-sets.js';
 // Cosmetic catalogue only. Persistent state contains stable IDs, never performance data.
 const free=()=>({type:'free',target:1,label:'기본 제공'});
 const level=n=>({type:'level',target:n,label:'드라이버 레벨 '+n});
@@ -14,7 +15,8 @@ const rows=[
  ['ghost','GHOST','epic',['#B9C4D0','#4C5969','#EEF4F7','#80939F'],award('a08',1,'공식 경기 첫 우승'),'은회색 기체를 분할하는 낮은 대비의 스텔스 패널.'],
  ['apex-hunter','APEX HUNTER','epic',['#161E21','#354339','#CBFF00','#EBF4BD'],award('a14',100,'공식 추월 100회'),'전진 방향으로 정렬된 형광 라임 화살촉.'],
  ['world-champion','WORLD CHAMPION','legendary',['#D9AD53','#171C23','#F7DC90','#9F783E'],award('a22',1,'시즌 첫 종합 우승'),'샴페인 골드 엔드플레이트와 검은 새시 위 월계수.'],
- ['augment-legend','AUGMENT LEGEND','legendary',['#101726','#164856','#00D5C7','#E3B75B'],award('a24',10,'한 시즌 10경기 전승'),'미드나이트 네이비, 금색 AG 모노그램과 청록 결정체.']
+ ['augment-legend','AUGMENT LEGEND','legendary',['#101726','#164856','#00D5C7','#E3B75B'],award('a24',10,'한 시즌 10경기 전승'),'미드나이트 네이비, 금색 AG 모노그램과 청록 결정체.'],
+ ...setRows(false,free,level,award)
 ];
 export const GARAGE_LIVERIES=Object.freeze(rows.map(([id,name,tier,colors,condition,description])=>
  Object.freeze({id,name,tier,colors:Object.freeze(colors),condition:Object.freeze(condition),description})));

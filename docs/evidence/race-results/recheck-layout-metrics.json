@@ -1,0 +1,597 @@
+[
+  {
+    "fixture": "p5-4",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      248
+    ]
+  },
+  {
+    "fixture": "p5-4",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 2,
+    "table": [
+      218,
+      218
+    ],
+    "rail": [
+      245,
+      245
+    ]
+  },
+  {
+    "fixture": "p5-4",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 2,
+    "table": [
+      228,
+      228
+    ],
+    "rail": [
+      255,
+      255
+    ]
+  },
+  {
+    "fixture": "p5-4",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 2,
+    "table": [
+      481,
+      481
+    ],
+    "rail": [
+      528,
+      528
+    ]
+  },
+  {
+    "fixture": "p5-4",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 2,
+    "table": [
+      510,
+      510
+    ],
+    "rail": [
+      561,
+      561
+    ]
+  },
+  {
+    "fixture": "p1-7",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      274
+    ]
+  },
+  {
+    "fixture": "p1-7",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 3,
+    "table": [
+      236,
+      236
+    ],
+    "rail": [
+      263,
+      271
+    ]
+  },
+  {
+    "fixture": "p1-7",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 3,
+    "table": [
+      254,
+      254
+    ],
+    "rail": [
+      281,
+      281
+    ]
+  },
+  {
+    "fixture": "p1-7",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 3,
+    "table": [
+      515,
+      515
+    ],
+    "rail": [
+      562,
+      562
+    ]
+  },
+  {
+    "fixture": "p1-7",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 3,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      595
+    ]
+  },
+  {
+    "fixture": "p8-10",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      343
+    ]
+  },
+  {
+    "fixture": "p8-10",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      236,
+      236
+    ],
+    "rail": [
+      263,
+      326
+    ]
+  },
+  {
+    "fixture": "p8-10",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      285,
+      285
+    ],
+    "rail": [
+      312,
+      337
+    ]
+  },
+  {
+    "fixture": "p8-10",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      637
+    ]
+  },
+  {
+    "fixture": "p8-10",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      673
+    ]
+  },
+  {
+    "fixture": "p5-long",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      343
+    ]
+  },
+  {
+    "fixture": "p5-long",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      236,
+      236
+    ],
+    "rail": [
+      263,
+      326
+    ]
+  },
+  {
+    "fixture": "p5-long",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      285,
+      285
+    ],
+    "rail": [
+      312,
+      337
+    ]
+  },
+  {
+    "fixture": "p5-long",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      637
+    ]
+  },
+  {
+    "fixture": "p5-long",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      673
+    ]
+  },
+  {
+    "fixture": "season-success",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      708
+    ]
+  },
+  {
+    "fixture": "season-success",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      236,
+      236
+    ],
+    "rail": [
+      263,
+      631
+    ]
+  },
+  {
+    "fixture": "season-success",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      285,
+      285
+    ],
+    "rail": [
+      312,
+      640
+    ]
+  },
+  {
+    "fixture": "season-success",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      974
+    ]
+  },
+  {
+    "fixture": "season-success",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      1011
+    ]
+  },
+  {
+    "fixture": "season-failure",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      168,
+      168
+    ],
+    "rail": [
+      193,
+      445
+    ]
+  },
+  {
+    "fixture": "season-failure",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      236,
+      236
+    ],
+    "rail": [
+      263,
+      412
+    ]
+  },
+  {
+    "fixture": "season-failure",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      285,
+      285
+    ],
+    "rail": [
+      312,
+      423
+    ]
+  },
+  {
+    "fixture": "season-failure",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      585,
+      585
+    ],
+    "rail": [
+      632,
+      731
+    ]
+  },
+  {
+    "fixture": "season-failure",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 4,
+    "table": [
+      522,
+      522
+    ],
+    "rail": [
+      573,
+      751
+    ]
+  },
+  {
+    "fixture": "no-augments",
+    "width": 667,
+    "height": 320,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      159,
+      159
+    ],
+    "rail": [
+      184,
+      184
+    ]
+  },
+  {
+    "fixture": "no-augments",
+    "width": 844,
+    "height": 390,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      196,
+      196
+    ],
+    "rail": [
+      223,
+      223
+    ]
+  },
+  {
+    "fixture": "no-augments",
+    "width": 956,
+    "height": 440,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      196,
+      196
+    ],
+    "rail": [
+      223,
+      223
+    ]
+  },
+  {
+    "fixture": "no-augments",
+    "width": 1180,
+    "height": 820,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      388,
+      388
+    ],
+    "rail": [
+      435,
+      435
+    ]
+  },
+  {
+    "fixture": "no-augments",
+    "width": 1366,
+    "height": 768,
+    "bad": [],
+    "count": 8,
+    "initialRows": 8,
+    "initialCards": 0,
+    "table": [
+      403,
+      403
+    ],
+    "rail": [
+      454,
+      454
+    ]
+  }
+]
