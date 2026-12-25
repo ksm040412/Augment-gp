@@ -15,7 +15,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const poll=async(fn,why,ms=45000)=>{const end=performance.now()+ms;while(performance.now()<end){const r=await fn();if(r)return r;await sleep(30);}throw Error('Timed out: '+why);};
 const shot=p=>p.evaluate(()=>window.__agpO1?.snapshot());
 const server=await startO0Server({manual:true,seed:73}), browsers=[],pages=[],errors=[],wires=[];
-const url=server.url.replace('ws:','http:')+'/online-o1.html?lab=1&check=1';
+const url=server.url.replace('ws:','http:')+'/online-o1.html?lab=1&check=1&quality=fixed';
 // 화면이 실제로 쓰는 새 콕핏(js/render/3d/ag07-cockpit.js가 읽는 파일)의 삼각형 수와 비교한다.
 const cockpitBuild=JSON.parse(await readFile(new URL('../../art/ag07/race-cockpit.json',import.meta.url),'utf8'));
 assert.equal(cockpitBuild.stats.visibleTriangles,18818);

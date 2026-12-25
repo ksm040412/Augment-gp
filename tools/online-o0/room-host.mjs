@@ -229,7 +229,7 @@ export function createRoomHost({now,seed=1,aiCount=0,pickMs=20000,resumeMs=3000,
       try{if(r.phase==='RACING'){
         // Clamp overload: do not manufacture catch-up ticks across a long process stall.
         const due=c.debt+Math.max(0,t-c.last);
-        c.debt=Math.min(due,maxCatchupTicks*DT);health.droppedMs+=due-c.debt;
+        c.debt=Math.min(due,maxCatchupTicks*DT);health.droppedMs+=due-c.debt;telemetry.get(r)?.drop(due-c.debt);
         let batch=0;
         while(c.debt+1e-8>=DT&&r.phase==='RACING'){c.debt-=DT;r.step(t);observe(r,t);batch++;}
         health.ticks+=batch;health.maxBatch=Math.max(health.maxBatch,batch);

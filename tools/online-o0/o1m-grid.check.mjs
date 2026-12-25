@@ -20,7 +20,7 @@ try{
     p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
     const cdp=await context.newCDPSession(p),d={p,context,touch,name:touch?'pad':'pc',shot:()=>p.evaluate(()=>window.__agpO1?.snapshot()),press:s=>touch?p.locator(s).tap():p.locator(s).click(),
       status:()=>p.locator('#o1-status').innerText(),finger:(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points})};
-    await p.goto(base+'/online-o1.html?check=1');await p.locator('#o1-create-grid').waitFor();return d;
+    await p.goto(base+'/online-o1.html?check=1&quality=fixed');await p.locator('#o1-create-grid').waitFor();return d;
   };
   const [pc,pad]=await Promise.all([make({viewport:{width:1366,height:768}},false),make({viewport:{width:844,height:390},hasTouch:true,isMobile:true},true)]),both=[pc,pad],all=f=>Promise.all(both.map(f));
   const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};

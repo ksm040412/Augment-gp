@@ -5,14 +5,20 @@ import {moveSession} from '../sim/session.js';
 import {CONTACT,overlapAxes} from '../sim/contact.js';
 import {planParams} from './o1-drive-plan.js';
 
-const MS=DT*1000, MAX_REPLAY=24, MAX_COAST=75;
+const MS=DT*1000;
+// 소식이 늦을 때 내 차를 앞으로 계산하는 순번 수와, 상대를 마지막 속도로 더 보내는 시간(ms). 이보다 오래 끊기면 세워 둔다. (제안, tools/online-o0/o1m-rough.mjs)
+const MAX_REPLAY=40,MAX_COAST=250;
+// 상대를 얼마나 과거로 보여 줄지의 여유(ms). 도착 흔들림(noise)이 CALM 이하인 좋은 통신에서는 전과 같고, 넘은 만큼만 더 늘린다. (제안)
+const MARGIN=60,MARGIN_MAX=240,CALM=25;
+const marginOf=noise=>MARGIN+Math.min(MARGIN_MAX,2*noise+2*Math.max(0,noise-CALM));
 // Impact smoothing is presentation-only. Never replay an impulse.
 // 충돌은 서버만 정하므로 화면은 왕복 시간만큼 앞으로 더 나가 있다가 되돌아온다(뒤에서 세게 받으면 1~2.5m).
 // 한 장에 되돌리지 않고 IMPACT_TAU로 풀어 준다. 부딪힌 상대는 화면 속 내 차를 기준으로 그려서 겹치지 않는다. (제안)
 const IMPACT_TAU=70;
 // 보여 주는 시각은 갑자기 멈추거나 건너뛰지 않고 이 비율 안에서만 빨라지거나 느려진다. 크게 어긋나면 바로 맞춘다. (제안)
-// 상대 차가 한 장에 HOP_M보다 크게 건너뛰면 그 차이를 HOP_TAU 동안 풀어 준다. HOP_MAX_M보다 크면 순간이동(복구)으로 보고 그대로 둔다. (제안)
-const HOP_M=.12,HOP_TAU=90,HOP_MAX_M=6;
+// 상대 차가 한 장에 HOP_M보다 크게 건너뛰면 그 차이를 HOP_TAU 동안 풀어 준다. HOP_MAX_M보다 크면 풀지 않고 바로 그 자리에 그린다.
+// 상대의 복구는 복구 횟수로 따로 안다. 내가 복구한 순간에는 둘레 차의 기준이 바뀌므로 HOP_MAX_OWN_M까지만 푼다. SKIP_M보다 큰 튐은 진단용으로 센다. (제안)
+const HOP_M=.12,HOP_TAU=90,HOP_MAX_M=12,HOP_MAX_OWN_M=6,SKIP_M=.3;
 const SLEW=.06,CLOCK_SLEW=.02,SNAP_MS=250;
 const PAIR_NEAR=8,PAIR_END=18; // metres between centres, presentation only
 const APPROACH_NEAR=12,APPROACH_END=45,APPROACH_MS=350;
@@ -139,6 +145,8 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   let clockSamples=[],rtts=[],arrivalNoise=0,cursor=-Infinity,starved=false,underruns=0,resets=0;
   let errors=[],maxCorrection=0,totalCorrections=0,correctionsOver10cm=0,lastCorrectionM=null,frames=[],lastFrame=null,overflow=0,sameTickSamples=0;
   let firstInput=null,responseMs=null,shownAt=null,tuned=null,tunedAt=null;
+  let skips=0,maxSkip=0;
+  const drawn=new Map(); // 상대 차 → 직전에 그린 모습 (튐 세기)
   const shown=new Map(); // 상대 차 → 직전 목표 자리와 아직 풀지 않은 차이
   const pairs=new Map(); // 부딪힌 상대 → {hit, floor, recoveries, otherRecoveries}
   let impactRebases=0,impactMaxCorrectionM=0,impactResidualM=0,fencedInputs=0;
@@ -165,7 +173,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
   }
   function clearMotion(){
     pending=[];history=[];trace.clear();offset=cleanOffset();starved=false;cursor=-Infinity;shownAt=null;arrivalNoise=0;
-    firstInput=null;pairs.clear();shown.clear();
+    firstInput=null;pairs.clear();shown.clear();drawn.clear();
   }
   function ease(c,t,self){
     const p=shown.get(c.id),dt=p?t-p.t:0;let x=0,y=0;
@@ -173,12 +181,21 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
       const f=Math.exp(-dt/HOP_TAU);x=p.x*f;y=p.y*f;
       const jx=c.x-p.c.x-(c.vx+p.c.vx)*dt/2000,jy=c.y-p.c.y-(c.vy+p.c.vy)*dt/2000,jump=Math.hypot(jx,jy);
       // 자료가 끊겨 세워 둔 차는 속도만큼 밀지 않는다. 끊김 동안 앞으로 나가는 거리는 MAX_COAST까지다.
-      if(!starved&&jump>HOP_M&&jump<HOP_MAX_M){x-=jx;y-=jy;}
+      if(!starved&&jump>HOP_M&&jump<(p.own===self.recoveries?HOP_MAX_M:HOP_MAX_OWN_M)){x-=jx;y-=jy;}
     }
     let out=x||y?{...c,x:c.x+x,y:c.y+y}:c;
     // 부드럽게 푸느라 내 차와 겹쳐 보이게 되면 풀지 않고 바로 제자리에 그린다.
     if(out!==c&&!c.done&&!self.done&&drawnOverlap(self,out)>drawnOverlap(self,c)+.02){x=y=0;out=c;}
-    shown.set(c.id,{c,t,x,y});return out;
+    shown.set(c.id,{c,t,x,y,own:self.recoveries});return out;
+  }
+  // 그린 상대 차가 자기 속도로 설명되지 않게 한 장에 SKIP_M 넘게 움직인 횟수. 재기만 하고 그림은 바꾸지 않는다.
+  function countSkip(c,t){
+    const p=drawn.get(c.id),dt=p?t-p.t:0;
+    if(p&&dt>0&&dt<200&&p.c.recoveries===c.recoveries){
+      const d=Math.hypot(c.x-p.c.x-(c.vx+p.c.vx)*dt/2000,c.y-p.c.y-(c.vy+p.c.vy)*dt/2000);
+      if(d>SKIP_M)skips++;maxSkip=Math.max(maxSkip,d);
+    }
+    drawn.set(c.id,{c,t});return c;
   }
   function snapshot(m,t=now()){
     if(!Number.isFinite(t)||!Number.isFinite(m?.serverNow)||!Number.isSafeInteger(m.tick)||!Array.isArray(m.cars)||
@@ -276,7 +293,7 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
     else{
       const localToServer=clock()??(anchor.serverNow-anchor.arrival);
       const oneWay=clockSamples.length?Math.min(...clockSamples.map(s=>s.rtt))/2:0;
-      const delay=oneWay+60+Math.min(75,2*arrivalNoise);
+      const delay=oneWay+marginOf(arrivalNoise);
       const serverT=t+localToServer,want=serverT-delay,passed=shownAt===null?0:Math.max(0,t-shownAt);
       const behind=want-cursor-passed;
       // never reverse presentation time after a jitter spike, and never stall it for a frame either
@@ -304,19 +321,19 @@ export function createO1Motion({track,selfId,now=()=>performance.now()}){
         if(!pair||a.tick<pair.hit)return base;
         const range=dist(own,peer),u=clamp((PAIR_END-range)/(PAIR_END-PAIR_NEAR),0,1);
         return u>0?nearPairPose(own,peer,self,smooth(u),base):base;
-      }).map(c=>ease(c,t,self));
+      }).map(c=>countSkip(ease(c,t,self),t));
     }
     return {self,others,phase:blocked??anchor.phase,tick:pred.tick};
   }
   function freeze(phase){blocked=phase??'PAUSED';clearMotion();}
   function reset(){
     anchor=null;blocked=null;lastSeq=-1;clearMotion();clockSamples=[];tuned=tunedAt=null;rtts=[];errors=[];frames=[];
-    lastFrame=null;responseMs=lastCorrectionM=null;correctionsOver10cm=0;impactRebases=impactMaxCorrectionM=impactResidualM=fencedInputs=0;maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
+    lastFrame=null;responseMs=lastCorrectionM=null;correctionsOver10cm=0;impactRebases=impactMaxCorrectionM=impactResidualM=fencedInputs=0;skips=maxSkip=maxCorrection=totalCorrections=underruns=resets=overflow=sameTickSamples=0;
   }
   function metrics(){
     const er=sorted(errors),rs=sorted(rtts),f=mean(frames);
     return {errorMeanM:mean(er),errorP95M:quantile(er,0.95),errorSamples:sameTickSamples,maxCorrectionM:maxCorrection,
-      corrections:totalCorrections,correctionsOver10cm,lastCorrectionM,impactRebases,impactMaxCorrectionM,impactResidualM,fencedInputs,interpolationStops:underruns,hardResets:resets,meanRttMs:mean(rs),p95RttMs:quantile(rs,0.95),
+      corrections:totalCorrections,correctionsOver10cm,lastCorrectionM,impactRebases,impactMaxCorrectionM,impactResidualM,fencedInputs,interpolationStops:underruns,rivalSkips:skips,rivalMaxSkipM:maxSkip,hardResets:resets,meanRttMs:mean(rs),p95RttMs:quantile(rs,0.95),
       fps:f?1000/f:null,firstThrottleFrameMs:responseMs,pending:pending.length,droppedInputs:overflow};
   }
   return {snapshot,input,pong,frame,freeze,reset,metrics};

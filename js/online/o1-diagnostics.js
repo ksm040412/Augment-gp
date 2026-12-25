@@ -41,14 +41,16 @@ export function createCadence(){
 
 // Explicit and small allowlist: never export raw protocol messages, room code, seat, access key,
 // private offers or URL query. Samples and thresholds describe the client, not a network diagnosis.
-export function qualityReport({endpoint,phase,connected,render,net,pred,now=new Date()}){
+export function qualityReport({endpoint,phase,connected,render,net,pred,screen=null,now=new Date()}){
   const hz=net.telemetry?.recent,serverTraffic=net.telemetry?.traffic;
   return {format:'agp-online-diagnostic-1',utc:now.toISOString(),endpoint: endpoint||null,phase,connected,
-    rttMs:net.rttSummary,view:render,server:{physicsHz:hz?.physicsHz??null,snapshotHz:hz?.snapshotHz??null,recentRaceMs:hz?.raceMs??null,
+    screen:screen?{widthPx:screen.width,heightPx:screen.height,deviceRatio:screen.ratio,renderWidth:screen.renderWidth,renderHeight:screen.renderHeight,
+      qualityLevel:screen.level,resolutionCap:screen.cap,mirror:screen.mirror,mirrorAutoOff:screen.mirrorOff}:null,
+    rttMs:net.rttSummary,view:render,server:{physicsHz:hz?.physicsHz??null,snapshotHz:hz?.snapshotHz??null,recentRaceMs:hz?.raceMs??null,droppedMs:Number.isFinite(net.telemetry?.droppedMs)?net.telemetry.droppedMs:null,
       roomTrafficBytes:serverTraffic?{rx:serverTraffic.inBytes,tx:serverTraffic.outBytes}:null},
     localApplicationBytes:{rx:net.inBytes,tx:net.outBytes},disconnects:net.drops,lastClose:net.lastDisconnect,
     schedulerStalls:net.schedulerGaps,peakQueuedSendBytes:net.peakQueuedSendBytes,correction:{comparisons:pred?.corrections??null,
       over10cm:pred?.correctionsOver10cm??null,lastM:pred?.lastCorrectionM??null,
       maxM:pred?.maxCorrectionM??null,impacts:pred?.impactRebases??null,impactMaxM:pred?.impactMaxCorrectionM??null,hardResets:pred?.hardResets??null,sameTickErrorP95M:pred?.errorP95M??null,
-      interpolationStops:pred?.interpolationStops??null}};
+      interpolationStops:pred?.interpolationStops??null,rivalSkipsOver30cm:pred?.rivalSkips??null,rivalMaxSkipM:pred?.rivalMaxSkipM??null}};
 }
