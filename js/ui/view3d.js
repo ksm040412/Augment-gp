@@ -28,6 +28,7 @@ import { enableDamage, damageOf, applyDamage, DAMAGE_PARTS, damageTrialOptions }
 import { enableAugmentFeedback, augmentFeedbackView } from '../sim/augment-feedback.js';
 import { bindRaceSelectionBoundary } from '../input/race-selection-boundary.js';
 import { createRaceResultsView } from './race-results.js?v=nav1';
+import { ag07CourseFor } from './ag07-courses.js';
 import { createRaceResumeCountdown } from './race-resume-countdown.js?v=2';
 import { createRaceMinimap } from './race-minimap.js';
 import { installBlueFlags } from '../sim/blue-flags.js';
@@ -973,7 +974,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     refreshInput();
   }
 
-  let careerOpening=null,playerLivery='original',playerHelmet='helmet-original';
+  let careerOpening=null,playerLivery='original',playerHelmet='helmet-original',playerNickname=null;
   if(SEASON_ROUTE){
     try {
       seasonApi=await import('./championship-race.js?v=helmet4');
@@ -1075,7 +1076,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   // 3) 장면 만들기 (실제 주행 모드면 먼저 주행 고리를 만든다: 2D 와 같은 세션·60Hz 시계)
   let lerpPose = null, lerpSteer = null, lerpRoll = null;
   if(ag07Presentation&&!benchmark){
-    try{const garage=(await import('./garage-storage.js?v=helmet4')).readGarage();playerLivery=garage.equipped;playerHelmet=garage.helmetEquipped??'helmet-original';}catch{}
+    try{const garage=(await import('./garage-storage.js?v=helmet4')).readGarage();playerLivery=garage.equipped;playerHelmet=garage.helmetEquipped??'helmet-original';playerNickname=garage.ok?garage.nickname:null;}catch{}
   }
   if(ag07Presentation){
     ag07Prefs=ag07PrefsApi.resolveAG07Preferences(PARAMS,benchmark?{}:ag07PrefsApi.readAG07Preferences());
@@ -1371,6 +1372,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
       if(!benchmark) {
       if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: () => { clearAll(); pauseBtn.setAttribute('aria-label','경기 결과 열기'); }, championshipFinish:seasonFinish,
         homeHref, coursesHref: AG07 ? leaveHref : './ag07.html',
+        presentation: true, nickname: playerNickname, courseEnglish: ag07CourseFor(TRACK_ID)?.en, carLabel: AG07?'AG07 · 내 차':'내 차',
         showAugmentResults: !!ag07Presentation && !ag07Practice,
         readBuildArchive:(!synergyApi&&!extendedEvolution)?null:carId=>{
           const record=synergyApi?.synergyRaceView(drive.race,carId);

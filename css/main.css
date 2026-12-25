@@ -419,6 +419,209 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
 }
 
 
+#view3d[data-result-modal] > :is(.ag06-live,#view3d-bar,#view3d-drive,#view3d-dash,#view3d-lights,#view3d-left-hud,.ag07-clean-meter){visibility:hidden!important}
+#view3d[data-result-modal] > .race-results-dock{opacity:0;pointer-events:none}
+/* AG07 결과 화면: 기존 2D/비교용 창에는 적용하지 않는다. 실 경기 배경 + 독립 성적/순위 패널. */
+#view3d #race-results[data-result-layout][open] {
+  --result-accent:#00ccca; --result-panel:#101c26e0; --result-line:#6a849755;
+  --result-left:max(clamp(32px,5.3vw,86px),env(safe-area-inset-left)); --result-right:max(clamp(32px,5.3vw,86px),env(safe-area-inset-right));
+  --result-top:max(14px,env(safe-area-inset-top)); --result-bottom:max(14px,env(safe-area-inset-bottom));
+  width:min(1440px,calc(100% - var(--result-left) - var(--result-right)));
+  max-height:calc(100dvh - var(--result-top) - var(--result-bottom)); max-width:none;
+  position:fixed; inset:var(--result-top) var(--result-right) var(--result-bottom) var(--result-left);
+  margin:auto; padding:0; gap:clamp(8px,1.4vh,16px); border:0; border-radius:0;
+  background:transparent; box-shadow:none; color:#f3f7fb; font-size:clamp(12px,1.25vw,17px);
+  overflow:hidden; font-variant-numeric:tabular-nums;
+}
+#view3d #race-results[data-result-layout][open]::backdrop {
+  background:linear-gradient(180deg,#0a152475,#07101886 52%,#071018b5);
+}
+#race-results[data-result-layout] [hidden] {display:none!important}
+#view3d #race-results[data-result-layout][open]:is([data-result-phase="waiting"],[data-result-phase="incomplete"]){background:#101c26ed;padding:12px;border:1px solid #6a849755;border-radius:8px}
+#race-results[data-result-layout]:not([data-result-phase="complete"]) .result-english{display:none}
+#view3d #race-results[data-result-layout] .result-masthead {
+  display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:end;
+  gap:8px; min-width:0; padding:2px 0; flex:none;
+}
+#race-results[data-result-layout] .result-heading-copy{min-width:0}
+#race-results[data-result-layout] .result-eyebrow{margin:0 0 4px;color:#b4c5d0;font-size:12px;font-weight:700;letter-spacing:.05em}
+#race-results[data-result-layout] .result-heading-title{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;font-size:clamp(22px,3.1vw,42px);font-weight:850;line-height:1.12;text-shadow:0 2px 8px #07121c}
+#view3d #race-results[data-result-layout] h2{order:0;font-size:inherit;font-weight:850;letter-spacing:-.035em;line-height:inherit;margin:0}
+#race-results[data-result-layout] .result-english{font-family:"AG06 Race",system-ui,sans-serif;font-style:italic;letter-spacing:.015em}
+#race-results[data-result-layout] .result-course-line{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0;color:#c0d2de;font-size:clamp(11px,1.24vw,16px);font-weight:650}
+#view3d #race-results[data-result-layout] .race-results-course{margin:0;font-size:inherit;color:#c0d2de}
+#race-results[data-result-layout] .result-header-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:none;max-width:43%}
+#race-results[data-result-layout] .result-event-status{font-size:clamp(13px,1.8vw,24px);font-weight:840;color:#e8fffc;padding:8px 10px 8px 16px;
+ background:linear-gradient(90deg,#101b2800,#143940b0),repeating-conic-gradient(#9cb2bc22 0% 25%,transparent 0% 50%) 100% 0/22px 22px; border-right:2px solid var(--result-accent)}
+#race-results[data-result-layout][data-result-phase="complete"] #race-results-summary{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;margin:0}
+#race-results[data-result-layout] .result-body{display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);gap:clamp(9px,2vw,32px);min-height:0;overflow:hidden}
+#race-results[data-result-layout] .result-body.result-detail{grid-template-columns:minmax(0,1fr)}
+#race-results[data-result-layout] .result-player-rail{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#race-results[data-result-layout] .result-player-card,#race-results[data-result-layout] .result-standings,#race-results[data-result-layout] .result-extras{
+  min-width:0; border:1px solid var(--result-line);border-radius:9px;background:var(--result-panel);
+  box-shadow:inset 0 1px #9dbac324,0 5px 15px #030a1148;overflow:hidden;
+}
+#race-results[data-result-layout] .result-player-card{--rank-accent:var(--result-accent)}
+#race-results[data-result-layout] .result-player-card[data-podium="1"]{--rank-accent:#f1cd72}
+#race-results[data-result-layout] .result-player-card[data-podium="2"]{--rank-accent:#c3d9e5}
+#race-results[data-result-layout] .result-player-card[data-podium="3"]{--rank-accent:#e6a478}
+#race-results[data-result-layout] .result-rank-hero{
+  display:grid;gap:4px;border-left:5px solid var(--rank-accent);border-bottom:1px solid #536b7a90;
+  padding:clamp(10px,1.8vw,22px);background:linear-gradient(100deg,#17303d,#14212a);position:relative;isolation:isolate
+}
+#race-results[data-result-layout] .result-rank-hero::after{
+  content:'';position:absolute;inset:0 0 0 auto;width:34%;opacity:.4;z-index:-1;
+  background:linear-gradient(55deg,transparent 45%,var(--rank-accent) 46% 49%,transparent 50%) 0 0/32px 50% repeat-x,
+  linear-gradient(125deg,transparent 45%,var(--rank-accent) 46% 49%,transparent 50%) 0 100%/32px 50% repeat-x
+}
+#race-results[data-result-layout] .result-rank{color:#f4fffd;font-size:clamp(28px,4.1vw,61px);line-height:1;white-space:nowrap;font-weight:850;letter-spacing:-.045em}
+#race-results[data-result-layout] .result-player-card:not([data-podium="none"]) .result-rank{color:var(--rank-accent)}
+#race-results[data-result-layout] .result-rank-label,#race-results[data-result-layout] .result-label{font-size:clamp(11px,1.1vw,14px);color:#bacad5;font-weight:550}
+#race-results[data-result-layout] .result-card-content{padding:clamp(8px,1.45vw,20px);display:grid;gap:clamp(7px,1.5vh,14px)}
+#race-results[data-result-layout] .result-intro{display:flex;justify-content:space-between;gap:8px;align-items:start}
+#race-results[data-result-layout] .result-driver,#race-results[data-result-layout] .result-scoring{display:grid;gap:3px;min-width:0}
+#race-results[data-result-layout] .result-driver{flex:1 1 50%;overflow-wrap:anywhere}
+#race-results[data-result-layout] .result-scoring{text-align:right;flex:1 1 50%}
+#race-results[data-result-layout] .result-nickname{color:#f5f9fc;font-size:clamp(12px,1.4vw,19px);line-height:1.25}
+#race-results[data-result-layout] .result-car,#race-results[data-result-layout] .result-progress{color:#c4d2dc;font-size:clamp(11px,1.1vw,14px);line-height:1.25}
+#race-results[data-result-layout] .result-points{color:var(--result-accent);font-size:clamp(19px,2.3vw,33px);line-height:1.02;white-space:nowrap}
+#race-results[data-result-layout] .result-metrics{display:grid;grid-template-columns:1.1fr 1fr;border-block:1px solid var(--result-line);padding-block:8px;gap:7px}
+#race-results[data-result-layout] .result-field{min-width:0;display:grid;gap:3px}
+#race-results[data-result-layout] .result-field+ .result-field{border-left:1px solid var(--result-line);padding-left:8px}
+#race-results[data-result-layout] .result-time{font-size:clamp(14px,2vw,29px);line-height:1.1;white-space:nowrap;font-weight:800;letter-spacing:-.025em}
+#race-results[data-result-layout] .result-gap{grid-column:1/-1;font-size:clamp(11px,1.05vw,14px);color:#acd1d5}
+#race-results[data-result-layout] h3{font-size:clamp(12px,1.4vw,19px);margin:0;font-weight:750}
+#race-results[data-result-layout] .result-lap-chart{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px;margin-top:5px}
+#race-results[data-result-layout] .result-lap{display:grid;gap:2px;justify-items:center;min-width:0}
+#race-results[data-result-layout] .result-lap-track{height:clamp(16px,4vh,36px);width:100%;min-width:0;display:flex;align-items:end;background:#253b47;border:1px solid #58738144;border-radius:2px}
+#race-results[data-result-layout] .result-lap-fill{width:100%;background:#477a83}
+#race-results[data-result-layout] .result-lap.fastest .result-lap-fill{background:#00ccca}
+#race-results[data-result-layout] .result-lap-details{font-size:11px;color:#c8d9df}
+#race-results[data-result-layout] .result-lap-details summary{cursor:pointer;min-height:44px;display:block;color:#f1f8fa;font-weight:700;list-style:none}
+#race-results[data-result-layout] .result-lap-details summary::-webkit-details-marker{display:none}
+#race-results[data-result-layout] .result-lap-caption{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:clamp(12px,1.4vw,19px)}
+#race-results[data-result-layout] .result-lap-caption small{color:#9de3e0;font-size:11px}
+#race-results[data-result-layout] .result-lap-details ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0;padding-left:1.2em}
+#race-results[data-result-layout] .result-lap-number{font-size:11px;color:#bfcdd6;line-height:1.1}
+#race-results[data-result-layout] .result-lap.fastest .result-lap-number{color:#7afaf0;font-weight:800}
+#race-results[data-result-layout] .result-own-augments{border-top:1px solid var(--result-line);padding-top:7px}
+#race-results[data-result-layout] .result-own-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:5px}
+#race-results[data-result-layout] .result-own-chip{display:flex;gap:4px;align-items:center;min-width:0;padding:4px;background:#102b33;border:1px solid #396d75;border-radius:4px;font-size:clamp(11px,1.12vw,14px);overflow-wrap:anywhere;line-height:1.18}
+#race-results[data-result-layout] .result-own-chip[data-tier="legendary"]{border-color:#ad8748}
+#race-results[data-result-layout] .result-own-chip[data-tier="rare"]{border-color:#689dc1}
+#race-results[data-result-layout] .result-own-chip img,#race-results[data-result-layout] .result-own-synergy img{width:20px;height:20px;object-fit:contain;flex:none}
+#race-results[data-result-layout] .result-own-synergy{margin-top:4px;display:flex;align-items:center;gap:4px;color:#81f2e5;font-size:clamp(11px,1.1vw,14px);font-weight:650}
+#race-results[data-result-layout] .result-review{font-size:11px;color:#ffd6a0;margin:5px 0;line-height:1.3}
+#race-results[data-result-layout] .result-extras{margin-top:8px;padding:8px;overflow-wrap:anywhere}
+#race-results[data-result-layout] #race-results-season-note{margin:0 0 6px;font-size:12px;line-height:1.35;color:#a7dfdf}
+#race-results[data-result-layout] [data-season-backup]{font-size:12px}
+#race-results[data-result-layout] [data-season-backup] summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+#race-results[data-result-layout] [data-season-backup] textarea{width:100%;font-size:12px;user-select:text;touch-action:auto}
+#race-results[data-result-layout] .result-standings{display:flex;flex-direction:column;min-height:0}
+#race-results[data-result-layout] .result-table-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:linear-gradient(105deg,#0b171e,#13242e);border-bottom:1px solid var(--result-line)}
+#race-results[data-result-layout] .result-fastest{font-size:clamp(11px,1.1vw,14px);color:#90fff0;font-weight:700;text-align:right}
+#race-results[data-result-layout] .race-results-table{overflow:auto;min-height:0;scrollbar-width:thin;touch-action:pan-y;flex:1}
+#race-results[data-result-layout] table{font-size:clamp(11px,1.35vw,18px);table-layout:fixed;width:100%;height:100%;border-spacing:0}
+#view3d #race-results[data-result-layout] thead th{height:30px;padding:4px 2px;color:#c3d1dc;background:#1b2c37;font-weight:600;font-size:clamp(11px,1.1vw,14px);z-index:3}
+#view3d #race-results[data-result-layout] th,#view3d #race-results[data-result-layout] td{padding:clamp(4px,1.35vh,12px) 3px;border-bottom:1px solid var(--result-line);line-height:1.2;overflow-wrap:anywhere;vertical-align:middle}
+#race-results[data-result-layout] tr:nth-child(even)>*{background:#1b2c362b}
+#race-results[data-result-layout] th:nth-child(1){width:8%}
+#race-results[data-result-layout] th:nth-child(2){width:27%;text-align:left}
+#race-results[data-result-layout] th:nth-child(3){width:21%}
+#race-results[data-result-layout] th:nth-child(4){width:18%}
+#race-results[data-result-layout] th:nth-child(5){width:19%}
+#race-results[data-result-layout] th:nth-child(6){width:7%}
+#race-results[data-result-layout] .result-table-driver{text-align:left;font-weight:700}
+#view3d #race-results[data-result-layout] .race-results-player>*{background:#153c45;border-block:1px solid var(--result-accent);color:#e3fffb;top:30px;bottom:0;z-index:2}
+#race-results[data-result-layout] .race-results-player>*:first-child{border-left:2px solid var(--result-accent)}
+#race-results[data-result-layout] .race-results-player>*:last-child{border-right:2px solid var(--result-accent)}
+#race-results[data-result-layout] .result-you{display:inline-block;margin-inline:4px 0;padding:2px 4px;border-radius:2px;background:var(--result-accent);color:#0a242b;font-size:11px;font-weight:850;line-height:1}
+#view3d #race-results[data-result-layout] .result-best-lap{color:#d6a4ff;font-weight:750}
+#race-results[data-result-layout] .race-results-penalty{display:block;margin:2px 0 0;color:#ffd09a;font-size:11px}
+#view3d #race-results[data-result-layout][open] button{font-size:clamp(11px,1.3vw,17px);min-height:44px;min-width:44px;border-radius:5px;border:1px solid #6f879a88;background:#172631f2;padding-inline:clamp(8px,1.2vw,16px);white-space:normal;line-height:1.15;font-weight:750}
+#view3d #race-results[data-result-layout] button:focus-visible{outline:2px solid #96fffa;outline-offset:-3px}
+#view3d #race-results[data-result-layout][open] #race-results-retry:not(:disabled){background:#00ccca;color:#071e27;border-color:#7ffcf5;box-shadow:0 0 12px #00ccca45}
+#race-results[data-result-layout] footer{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;flex:none}
+#race-results[data-result-layout] footer button{display:inline-flex;align-items:center;justify-content:center;gap:7px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+#race-results[data-result-layout] footer .ag06-menu-symbol{width:21px;height:21px;flex:none;color:currentColor}
+#race-results[data-result-layout] .race-results-augment-tier,#race-results[data-result-layout] .race-results-augment-rule{font-size:11px}
+#race-results[data-result-layout] #race-results-augments{padding:10px}
+#race-results[data-result-layout] .career-reward {font-size:13px}
+#race-results[data-result-layout] .career-reward .career-inline-meta,#race-results[data-result-layout] .career-reward .career-awards-title,#race-results[data-result-layout] .career-reward .career-achievement-list span{font-size:max(11px,.82rem)}
+@media(prefers-reduced-motion:no-preference){
+  #race-results[data-result-layout][open] .result-player-card,#race-results[data-result-layout][open] .result-standings{
+    animation:result-panel-in .28s ease-out both
+  }
+  @keyframes result-panel-in{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(max-height:450px){
+  #view3d #race-results[data-result-layout][open]{
+    --result-left:max(8px,env(safe-area-inset-left));--result-right:max(8px,env(safe-area-inset-right));
+    --result-top:max(4px,env(safe-area-inset-top));--result-bottom:max(4px,env(safe-area-inset-bottom));gap:5px;
+  }
+  #race-results[data-result-layout] .result-body{grid-template-columns:minmax(0,34fr) minmax(0,66fr);gap:8px}
+  #race-results[data-result-layout] .result-body.result-detail{grid-template-columns:minmax(0,1fr)}
+  #race-results[data-result-layout] .result-eyebrow,#race-results[data-result-layout] .result-course-en{display:none}
+  #race-results[data-result-layout] .result-heading-title{font-size:clamp(18px,2.6vw,24px)}
+  #race-results[data-result-layout] .result-course-line{margin-top:2px;font-size:11px}
+  #race-results[data-result-layout] .result-event-status{font-size:12px;padding:6px}
+  #race-results[data-result-layout] .result-header-tools{gap:4px;max-width:54%}
+  #race-results[data-result-layout] .result-rank-hero{display:flex;flex-wrap:wrap;align-items:baseline;padding:6px 8px;gap:2px 5px}
+  #race-results[data-result-layout] .result-rank{font-size:clamp(22px,3.2vw,28px)}
+  #race-results[data-result-layout] .result-player-card[data-podium="none"] .result-rank-label{display:none}
+  #race-results[data-result-layout] .result-card-content{padding:5px 7px;gap:4px}
+  #race-results[data-result-layout] .result-intro{gap:4px}
+  #race-results[data-result-layout] .result-intro .result-label{display:none}
+  #race-results[data-result-layout] .result-metrics{padding-block:3px;gap:1px 4px}
+  #race-results[data-result-layout] .result-field{gap:0;align-content:start}
+  #race-results[data-result-layout] .result-gap{line-height:1.15}
+  #race-results[data-result-layout] .result-field+.result-field{padding-left:4px}
+  #race-results[data-result-layout] .result-lap-chart{gap:3px;margin-top:3px}
+  #race-results[data-result-layout] .result-lap-track{height:18px}
+  #race-results[data-result-layout] .result-own-chip{padding:2px 3px;gap:3px}
+  #race-results[data-result-layout] .result-own-augments{padding-top:3px}
+  #race-results[data-result-layout] .result-own-cards{margin-top:3px}
+  #race-results[data-result-layout] .result-own-synergy{margin-top:2px}
+  #race-results[data-result-layout] .result-own-synergy img{width:16px;height:16px}
+  #race-results[data-result-layout] .result-own-chip img{width:16px;height:16px}
+  #race-results[data-result-layout] .result-table-heading{padding:4px 6px}
+  #view3d #race-results[data-result-layout] thead th{height:20px;padding:2px 1px}
+  #view3d #race-results[data-result-layout] tbody th,#view3d #race-results[data-result-layout] tbody td{height:26px;padding:2px 1px;font-size:12px}
+  #view3d #race-results[data-result-layout] .race-results-player>*{top:20px}
+  #race-results[data-result-layout] table th:nth-child(1){width:10%}
+  #race-results[data-result-layout] table th:nth-child(2){width:22%}
+  #race-results[data-result-layout] table th:nth-child(3){width:23%}
+  #race-results[data-result-layout] table th:nth-child(4){width:19%}
+  #race-results[data-result-layout] .result-you{display:inline-block;max-width:100%;padding:0 1px;margin-left:1px;letter-spacing:-.04em;vertical-align:middle}
+  #race-results[data-result-layout] footer{gap:4px}
+}
+@media(max-height:350px){
+  #race-results[data-result-layout] .result-english,#race-results[data-result-layout] .result-course-extra{font-size:11px}
+  #race-results[data-result-layout] .result-english{display:none}
+  #race-results[data-result-layout] .result-table-heading{padding:3px 5px}
+  #view3d #race-results[data-result-layout] tbody th,#view3d #race-results[data-result-layout] tbody td{height:18px;font-size:11px;padding:1px;line-height:1.15}
+  #race-results[data-result-layout] footer .ag06-menu-symbol{width:15px;height:15px}
+  #race-results[data-result-layout] footer button{gap:3px}
+  #race-results[data-result-layout] .result-card-content{padding:5px;gap:4px}
+  #race-results[data-result-layout] .result-rank-label{line-height:1.1}
+  #race-results[data-result-layout] .result-intro{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #race-results[data-result-layout] .result-driver,#race-results[data-result-layout] .result-scoring{gap:1px}
+  #race-results[data-result-layout] .result-progress{grid-column:1/-1}
+  #race-results[data-result-layout] .result-rank-hero{padding:5px 7px}
+  #race-results[data-result-layout] .result-lap-track{height:13px}
+}
+@media(max-width:520px) and (orientation:portrait){
+  #view3d #race-results[data-result-layout][open]{--result-left:max(8px,env(safe-area-inset-left));--result-right:max(8px,env(safe-area-inset-right))}
+  #race-results[data-result-layout] .result-masthead{align-items:start}
+  #race-results[data-result-layout] .result-english,#race-results[data-result-layout] .result-eyebrow,#race-results[data-result-layout] .result-course-en{display:none}
+  #race-results[data-result-layout] .result-body{grid-template-columns:1fr;grid-template-rows:minmax(0,.75fr) minmax(0,1fr)}
+  #race-results[data-result-layout] .result-body.result-detail{grid-template-rows:minmax(0,1fr)}
+  #race-results[data-result-layout] .result-header-tools{max-width:45%}
+  #race-results[data-result-layout] footer{flex-wrap:wrap}
+  #race-results[data-result-layout] footer button{flex:1 1 42%}
+}
+
+
 /* 3-3c 준비 화면: 도로를 가리지 않고 숫자/문자만 겹친다. */
 #view3d-resume-countdown {
   position: fixed; inset: 43% auto auto 50%; transform: translate(-50%, -50%);
