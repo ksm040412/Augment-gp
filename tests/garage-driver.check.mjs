@@ -52,14 +52,15 @@ try {
  console.log('CAPTURED 7 actual garage angles',JSON.stringify(report.camera['driver-zoom']));
  if(out)await writeFile(join(out,'metrics.json'),JSON.stringify(report,null,2));
  if(!process.env.AGP_DRIVER_CAPTURES_ONLY){
- // Access all real cosmetic choices by committing the existing synthetic ten-round test receipt
+ // Access all real cosmetic choices by committing the three synthetic championship wins in the existing receipt
  // format to this fresh ephemeral localhost origin only. Never run against a user profile.
  const ids=await p.evaluate(async()=>{
    const {CHAMPIONSHIP_SCHEDULE}=await import('./js/sim/championship.js');
    const {mergeCareerReceipts}=await import('./js/ui/career-storage.js?v=helmet4');
    const {GARAGE_HELMETS}=await import('./js/sim/garage-helmets.js');
    const receipts=CHAMPIONSHIP_SCHEDULE.map((trackId,i)=>({epoch:'initial-v1',verified:true,event:{runId:'driver-fit',branchId:'lineage-1',round:i+1,trackId,difficulty:'hard',rank:1,points:10,elapsedMs:398000,bestLapMs:37900,fastestLap:true,augments:['C01','C03','C06','L02'],overtakes:12,recordVersion:'driver-fit-test',final:i===9?{rank:1,points:100,wins:10,podiums:10,rounds:CHAMPIONSHIP_SCHEDULE.map(trackId=>({trackId,rank:1}))}:null}}));
-   if((await mergeCareerReceipts(receipts)).accepted!==10)throw Error('test profile settlement failed');
+   const career=[1,2,3].flatMap(n=>receipts.map(r=>({...r,event:{...r.event,runId:'driver-fit-'+n,branchId:'lineage-'+n}})));
+   if((await mergeCareerReceipts(career)).accepted!==30)throw Error('test profile settlement failed');
    return GARAGE_HELMETS.map(h=>h.id);
  });
  await load();await preset('driver');const stableCamera=(await snap()).camera,initialRequests=glbRequests;

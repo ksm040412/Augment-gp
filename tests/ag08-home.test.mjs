@@ -24,7 +24,7 @@ test('AG08 fresh player: five destinations and header settings, no fictional pla
   const v = buildHomeView(opts);
   assert.deepEqual(Object.keys(v.cards).sort(),['academy','career','garage','quick','season']); assert.equal(v.career.nickname,'루키 드라이버');
   assert.equal(v.career.progress.totalXp,0); assert.equal(v.career.progress.toNext,100);
-  assert.equal(v.career.earned,0); assert.equal(v.career.paints,3); assert.equal(v.career.helmets,3);
+  assert.equal(v.career.earned,0); assert.equal(v.career.paints,5); assert.equal(v.career.helmets,5);
   assert.equal(v.cards.season.title,'1전 · 하버 링'); assert.doesNotMatch(v.cards.season.text,/P[1-8]/);
   assert.deepEqual(v.cards.season.meter,[0,10]); assert.equal(v.cards.academy.href,'./?view=3d&race=1&academy=1');
   assert.match(v.cards.quick.text,/10개 서킷 · 8대 · 10랩/); assert.equal(v.cards.quick.href,'./ag07.html');
@@ -63,6 +63,6 @@ test('AG08 unreadable sources stay unknown independently; do not invent saved pr
   assert.equal(projectHubCareer(readCareer(readOnly('broken'))),null);
   const v=buildHomeView({...opts,career:null,season:{ok:false}});
   assert.equal(v.career,null);assert.equal(v.cards.season.meter,null);assert.doesNotMatch(v.cards.season.text,/0 \/|하버 링/);
-  assert.match(v.cards.garage.text,/기본 차량 미리보기/);assert.doesNotMatch(v.cards.garage.text,/3\/12/);
+  assert.match(v.cards.garage.text,/기본 차량 미리보기/);assert.doesNotMatch(v.cards.garage.text,/3\/12|5\/20/);
   assert.ok(!('settings' in v.cards));assert.match(v.cards.quick.text,/10개/);
 });
