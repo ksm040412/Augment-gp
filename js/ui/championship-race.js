@@ -149,7 +149,7 @@ export function championshipFinisher(admission, profile) {
           }catch{careerPending=true;}
         }
       }
-      committed={ok:true,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
+      committed={ok:true,seasonVolatile:saved.volatile===true,seasonPoints:championshipStandings(saved.state).find(e=>e.carId==='car-0')?.points,checkpointSettled:!branchId||saved.branchId===branchId,href:savedHref(state,round.round,saved.branchId??branchId),
         ...(career?{career}:{}),...(careerPending||careerHeld?{careerPending:true}:{}),
         message:saved.volatile?(careerReceipt?'경기 결과가 이 탭에만 있습니다. 기기에 영구 저장한 뒤 커리어에 반영됩니다.':'경기 결과가 이 탭에만 저장됐습니다. 탭을 닫기 전에 시즌 화면에서 저장 코드를 내보내세요.'):
           careerHeld?'시즌 승점은 저장했습니다. 어느 커리어에 속한 경기인지 확인할 수 없어 XP는 보류했습니다. 커리어 화면에서 기록을 확인하세요.':
