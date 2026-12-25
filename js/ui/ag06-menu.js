@@ -61,6 +61,7 @@ function symbol(d,id){
   n.append(p);
   return n;
 }
+export {symbol as makeAG06MenuSymbol};
 function control(d,action,label,icon,cls=''){
   const b=element(d,'button','ag06-menu-control '+cls);
   b.type='button';b.dataset.ag06Action=action;

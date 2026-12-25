@@ -73,6 +73,8 @@ test('restored official race yields exactly one 39-point classification with the
   assert.ok(result.entries.every(x=>x.augments.length===4));
   const results=await Promise.all([b.finish(result),b.finish(result)]);
   assert.ok(results.every(x=>x.ok));assert.equal(readChampionship(storage).state.results.length,1);
+  const playerPoints=championshipStandings(readChampionship(storage).state).find(c=>c.carId==='car-0').points;
+  assert.ok(results.every(x=>x.seasonPoints===playerPoints),'display receipt must reflect confirmed cumulative player points');
   assert.equal(admitChampionshipRace(params,{storage}).kind,'archived');
   assert.equal(championshipStandings(readChampionship(storage).state).reduce((sum,c)=>sum+c.points,0),39);
 });
