@@ -81,7 +81,21 @@ async function fromDeployed(from, version, seenBefore) {
     p = await launch(c, site); await popup(p).waitFor(); const text = await popup(p).innerText();
     for (const t of ['v0.2.86', '2026. 12. 25', '신규 콘텐츠', '게임플레이 개선', '밸런스 변경', '오류 수정', '확인']) assert.ok(text.includes(t), t);
     assert.deepEqual(await popup(p).locator('[data-patch-version]').evaluateAll((rows) => rows.map((r) => r.dataset.patchVersion)), ({ '0.2.74': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76', '0.2.75'], '0.2.75': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77', '0.2.76'], '0.2.76': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78', '0.2.77'], '0.2.77': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79', '0.2.78'], '0.2.78': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80', '0.2.79'], '0.2.79': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81', '0.2.80'], '0.2.80': ['0.2.86', '0.2.84', '0.2.83', '0.2.82', '0.2.81'], '0.2.81': ['0.2.86', '0.2.84', '0.2.83', '0.2.82'], '0.2.82': ['0.2.86', '0.2.84', '0.2.83'], '0.2.83': ['0.2.86', '0.2.84'] }[seenBefore] ?? ['0.2.86'])); assert.equal(await seen(p), seenBefore, '확인 전에는 본 것으로 적지 않음');
-    await status(p, /오프라인 준비 완료/); assert.equal(await records(p), before); assert.equal(await facts(), data, '새 버전이 읽은 시즌·레벨·업적·리버리·헬멧·설정'); assert.ok(await p.locator('#hub-season-summary').isVisible()); assert.match(await p.locator('#hub-season-summary').innerText(), /3\/10 완료/);
+    await status(p, /오프라인 준비 완료/); assert.equal(await records(p), before);
+    // The new catalog is expected to grow; verify the exact appended definitions and
+    // free/locked status, then compare every original fact (including the raw ledger).
+    const priorFacts=JSON.parse(data), afterFacts=JSON.parse(await facts()), priorGarage=priorFacts[4], afterGarage=afterFacts[4];
+    const added=['bubblegum','retro-sunset','citrus','checkered','tidal','sakura-night','prism','dragon'];
+    for(const [rows,unlocked,prefix] of [['liveries','unlocked',''],['helmets','unlockedHelmets','helmet-']]){
+      const ids=added.map(id=>prefix+id), free=ids.slice(0,2);
+      assert.equal(priorGarage[rows].length,12);assert.equal(afterGarage[rows].length,20);
+      assert.deepEqual(afterGarage[rows].slice(12).map(x=>[x.id,x.available]),ids.map(id=>[id,free.includes(id)]));
+      assert.deepEqual(afterGarage[unlocked].filter(id=>ids.includes(id)),free);
+      afterGarage[rows]=afterGarage[rows].slice(0,12);
+      afterGarage[unlocked]=afterGarage[unlocked].filter(id=>!ids.includes(id));
+    }
+    assert.deepEqual(afterFacts,priorFacts,'새 버전이 읽은 기존 시즌·레벨·업적·리버리·헬멧·설정');
+    assert.ok(await p.locator('#hub-season-summary').isVisible()); assert.match(await p.locator('#hub-season-summary').innerText(), /3\/10 완료/);
     // 확인 전에 앱이 꺼지면 다시 나오고, 확인한 뒤에는 나오지 않는다
     p = await launch(c, site); await popup(p).waitFor(); await confirmSeen(p, '0.2.86');
     await countLoads(c); site.reset();
