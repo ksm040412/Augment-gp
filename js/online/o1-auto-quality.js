@@ -1,14 +1,13 @@
 // 온라인 주행 화면의 자동 화질과 '왜 끊기는지' 판단. 순수 계산이고 물리·입력·서버와 무관하다. 값은 모두 제안이다.
 // 느리면 한 단계씩 낮춰 보고, 빨라지지 않으면 되돌리고 그만둔다(저전력 모드처럼 30FPS로 묶인 기기).
-// 오래 빠르면 한 번만 한 단계 올려 본다. 되돌리기와 올리기가 각각 많아야 한 번이라 오르내림이 되풀이되지 않는다.
+// 오래 빠르면 한 번만 한 단계 올려 본다. 올리기도, 그만두며 되돌리기도 한 번뿐이라 오르내림이 되풀이되지 않는다.
 export const QUALITY=Object.freeze({slowFps:45,windowMs:2000,slowWindows:2,settleMs:1000,gapMs:3000,caps:Object.freeze([1.5,1.25,1,.75]),gain:1.1,fastFps:48,raiseMs:20000});
 export const NET=Object.freeze({lateMs:120,quietMs:700,windowMs:2000,look:5,bad:2,calm:4});
 export const NOTE_MS=6000;
 
 export function createAutoQuality({enabled=true}={}){
   let at=0,mirror=true,kept=false,last=null,from=0,start=null,frames=0,recent=[],fps=null,loweredAt=null;
-  let trial=null,fastMs=0,raised=false,noGain=false;
-  const steps=[]; // 낮추기 전 화질들. 맨 뒤가 바로 전 단계다.
+  let trial=null,check=null,fastMs=0,raised=false,noGain=false,steps=[]; // 낮추기 전 화질들. 맨 뒤가 바로 전 단계다.
   const restart=t=>{last=t;from=t+QUALITY.settleMs;start=null;frames=0;recent=[];};
   const mean=()=>recent.reduce((a,b)=>a+b,0)/recent.length;
   const undo=()=>{const was=steps.pop(),kind=was.mirror!==mirror?'mirror':'resolution';({at,mirror}=was);return kind;};
@@ -19,6 +18,11 @@ export function createAutoQuality({enabled=true}={}){
     steps.push({at,mirror});at=next;return true;
   }
   function judge(t,dpr,hasMirror){
+    if(check){
+      // 처음 화질로 돌아가 봤다. 정말 느려졌을 때만 낮춘 화질로 간다. 아니면 앞서 빨라진 것은 출발 직후의 버벅임이 풀린 것이었다.
+      const was=check;check=null;if(was.fps<=mean()*QUALITY.gain)return null;
+      steps=was.steps;({at}=was);return 'resolution';
+    }
     if(trial){
       if(mean()>trial.fps*QUALITY.gain)trial=null;
       // 한 단계로는 티가 안 나도 두세 단계면 빨라지는 기기가 있다(화면 주사율에 맞춰 30과 60 사이가 없는 기기, 조금씩만 빨라지는 기기).
@@ -26,6 +30,8 @@ export function createAutoQuality({enabled=true}={}){
       else if(!trial.mirror&&lowerResolution(dpr)){loweredAt=t;return 'resolution';}
       else{
         let kind;while(steps.length>trial.depth)kind=undo();
+        // 효과가 있다고 봤던 단계가 남았으면 처음 화질과 한 번 더 견준다. 거울은 맨 마지막 단계라 여기서는 늘 켜져 있다.
+        if(steps.length){check={steps,at,fps:trial.fps};at=0;steps=[];}
         trial=null;noGain=true;return kind;
       }
     }

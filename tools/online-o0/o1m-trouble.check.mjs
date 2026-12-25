@@ -12,8 +12,8 @@ import {connectProbe} from './probe-client.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright'),shots=process.env.AGP_CAPTURES,only=process.argv[2];if(shots)await mkdir(shots,{recursive:true});
 const until=async(f,what,ms=60000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await sleep(50);}throw Error('기다림 초과: '+what);};
 const cases={phone:{width:844,height:390,ratio:3,touch:true,gap:s=>({1.5:1000,1.25:850,1:720,.75:600})[s.resolutionCap]-(s.mirror?0:130),want:['1.5→1.25','1.25→1','1→0.75','거울 끔'],end:[4,.75,false,true,false]},
-  back:{width:844,height:390,ratio:3,touch:true,gap:s=>({1.5:1000,1.25:850,1:720,.75:600})[s.resolutionCap],want:['1.5→1.25','1.25→1','1→0.75','거울 끔','거울 켬'],end:[3,.75,true,false,true]},
-  pc:{width:1366,height:768,ratio:1,touch:false,gap:()=>700,want:['1.5→0.75','0.75→1.5'],end:[0,1.5,true,false,true]}};
+  back:{width:844,height:390,ratio:3,touch:true,gap:s=>({1.5:1000,1.25:850,1:720,.75:600})[s.resolutionCap],want:['1.5→1.25','1.25→1','1→0.75','거울 끔','0.75→1.5','거울 켬','1.5→0.75'],end:[3,.75,true,false,true]},
+  pc:{width:1366,height:768,ratio:1,touch:false,gap:()=>1000,want:['1.5→0.75','0.75→1.5'],end:[0,1.5,true,false,true]}};
 for(const [name,o] of Object.entries(cases)){
   if(only&&only!==name)continue;
   const server=await startO0Server({seed:73});let browser,peer;const errors=[];

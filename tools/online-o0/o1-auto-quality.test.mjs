@@ -28,6 +28,12 @@ test('30FPS로 묶인 기기: 낮춰도 빨라지지 않으면 처음 화질로 
     assert.deepEqual(draw(q,k,60,60,{dpr}),[]);assert.deepEqual(draw(q,k,20,60,{dpr}),[],'그 뒤로는 낮추지 않는다');
   }
 });
+test('묶인 기기가 출발 직후 버벅이다 풀린 것을 화질 덕분으로 보지 않는다',()=>{
+  for(const dpr of [1,2,3])for(const hitch of [1,2,3,4,5,6])for(const low of [15,20,25,28]){
+    const q=createAutoQuality(),k={t:0},rows=draw(q,k,(cap,mirror,t)=>t<hitch?low:30,300,{dpr});
+    assert.deepEqual([q.cap,q.state().level,q.state().noGain,q.note(k.t)],[1.5,0,true,false],[dpr,hitch,low].join(' '));assert.ok(rows.length<=6);
+  }
+});
 test('해상도를 낮추면 빨라지는 기기: 45FPS가 될 때까지만 낮추고 그대로 둔다',()=>{
   // 원래 29.6 → 40.1 → 54.1FPS. 20초 뒤 한 번 올려 보고 느리면 내려온 뒤 멈춘다
   const q=createAutoQuality(),k={t:0},rows=draw(q,k,gpu(6,12.35),600);assert.deepEqual(caps(rows),[1.25,1,1.25,1]);
@@ -39,13 +45,13 @@ test('한 단계로는 티가 안 나는 느린 기기를 일찍 포기하지 �
   // 30.0 → 31.8 → 33.6 → 35.2FPS: 한 단계마다 10%가 안 되지만 합치면 넘는다
   const slow=gpu(26.8,2.9),q=createAutoQuality(),k={t:0};
   assert.ok(slow(1.25,true)<slow(1.5,true)*1.1&&slow(1,true)<slow(1.25,true)*1.1);
-  const rows=draw(q,k,slow,300);assert.deepEqual(caps(rows).slice(0,2),[1.25,1]);assert.ok(q.cap<=1&&q.state().level>=2,'얻은 만큼은 남긴다');assert.ok(rows.length<=4);
+  const rows=draw(q,k,slow,300);assert.deepEqual(caps(rows),[1.25,1,.75,1.5,1],'처음 화질과 한 번 더 견준 뒤 얻은 만큼은 남긴다');assert.deepEqual([q.state().noGain,q.note(k.t)],[true,false]);
   // 주사율에 맞춰 30과 60 사이가 없는 기기: 23.0ms → 19.2 → 16.2ms라 두 단계째에 갑자기 60이 된다
   const v=createAutoQuality(),j={t:0},steps=caps(draw(v,j,vsync(gpu(10.5,5.55)),600));assert.deepEqual(steps,[1.25,1,1.25,1]);assert.equal(v.state().noGain,false);
 });
 test('거울을 꺼도 빨라지지 않으면 다시 켜고, 빨라지면 끈 채로 둔다',()=>{
   const rows=(rear)=>{const q=createAutoQuality(),k={t:0};return [draw(q,k,gpu(18,11,rear),300),q];};
-  const [idle,a]=rows(0);assert.deepEqual(idle.map(r=>[r[2],r[3]]),[[1.25,true],[1,true],[.75,true],[.75,false],[.75,true]]);assert.equal(a.state().noGain,true);
+  const [idle,a]=rows(0);assert.deepEqual(idle.map(r=>[r[2],r[3]]),[[1.25,true],[1,true],[.75,true],[.75,false],[1.5,true],[.75,true]]);assert.equal(a.state().noGain,true);
   const [real,b]=rows(8);assert.deepEqual(real.slice(-1).map(r=>[r[1],r[3]]),[['mirror',false]]);assert.deepEqual([b.state().level,b.state().noGain],[4,false]);
 });
 test('잠깐(4~6초) 느린 PC: 20초 빠르면 처음 화질로 돌아오고, 다시 느려진 뒤에는 올리지 않는다',()=>{
