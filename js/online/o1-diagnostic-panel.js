@@ -13,7 +13,7 @@ export function diagnosticPanel(read){
       (r.endpoint??'서버 미선택')+' · '+r.phase,
       '화면 제출 '+fmt(v.submissionFps,' FPS')+' · 프레임 간격 p95 '+fmt(v.submittedIntervalsMs.p95,'ms')+' · 100ms 초과 '+v.submitGapsOver100ms+'회',
       w?'화면 '+w.widthPx+'×'+w.heightPx+' (배율 '+fmt(w.deviceRatio)+') · 그리는 해상도 '+w.renderWidth+'×'+w.renderHeight:'화면 —',
-      w?'화질 단계 '+w.qualityLevel+' (0이 원래 화질) · 해상도 상한 '+w.resolutionCap+' · 후방 거울 '+(w.mirrorAutoOff?'자동으로 끔':w.mirror?'켬':'끔'):'화질 —',
+      w?'화질 단계 '+w.qualityLevel+' (0이 원래 화질) · 해상도 상한 '+w.resolutionCap+' · 후방 거울 '+(w.mirrorAutoOff?'자동으로 끔':w.mirror?'켬':'끔')+(w.loweringNoGain?' · 화질을 '+(w.qualityLevel?'더 ':'')+'낮춰도 빨라지지 않음':''):'화질 —',
       'RTT 평균 / 중앙 / p95 / 최대 (ms): '+[p.mean,p.median,p.p95,p.max].map(n=>fmt(n)).join(' / '),
       '연속 RTT 차이 평균 '+fmt(p.jitter,'ms')+' · 표본 '+p.n,
       '스냅샷 수신 간격 p50 / p95 / 최대 (ms): '+[a.median,a.p95,a.max].map(n=>fmt(n)).join(' / '),

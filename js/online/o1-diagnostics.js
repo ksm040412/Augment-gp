@@ -45,7 +45,7 @@ export function qualityReport({endpoint,phase,connected,render,net,pred,screen=n
   const hz=net.telemetry?.recent,serverTraffic=net.telemetry?.traffic;
   return {format:'agp-online-diagnostic-1',utc:now.toISOString(),endpoint: endpoint||null,phase,connected,
     screen:screen?{widthPx:screen.width,heightPx:screen.height,deviceRatio:screen.ratio,renderWidth:screen.renderWidth,renderHeight:screen.renderHeight,
-      qualityLevel:screen.level,resolutionCap:screen.cap,mirror:screen.mirror,mirrorAutoOff:screen.mirrorOff}:null,
+      qualityLevel:screen.level,resolutionCap:screen.cap,mirror:screen.mirror,mirrorAutoOff:screen.mirrorOff,loweringNoGain:!!screen.noGain}:null,
     rttMs:net.rttSummary,view:render,server:{physicsHz:hz?.physicsHz??null,snapshotHz:hz?.snapshotHz??null,recentRaceMs:hz?.raceMs??null,droppedMs:Number.isFinite(net.telemetry?.droppedMs)?net.telemetry.droppedMs:null,
       roomTrafficBytes:serverTraffic?{rx:serverTraffic.inBytes,tx:serverTraffic.outBytes}:null},
     localApplicationBytes:{rx:net.inBytes,tx:net.outBytes},disconnects:net.drops,lastClose:net.lastDisconnect,

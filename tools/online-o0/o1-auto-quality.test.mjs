@@ -3,17 +3,68 @@ import assert from 'node:assert/strict';
 import {createAutoQuality,createNetWatch,troubleText,QUALITY} from '../../js/online/o1-auto-quality.js';
 import {createCadence,qualityReport,timing} from '../../js/online/o1-diagnostics.js';
 import {createRaceTelemetry} from './telemetry.mjs';
-// fps로 seconds초 동안 그리고 바뀐 것을 모은다
-function draw(q,clock,fps,seconds,opt){const out=[];for(let i=0;i<fps*seconds;i++){clock.t+=1000/fps;const c=q.frame(clock.t,opt);if(c)out.push([c,q.cap]);}return out;}
-test('느린 기기: 1.5 → 1.25 → 1 → 0.75 → 후방 거울 순으로 한 번씩만 내린다',()=>{
-  const q=createAutoQuality(),k={t:0};
-  assert.deepEqual(draw(q,k,30,60,{dpr:3}),[['resolution',1.25],['resolution',1],['resolution',.75],['mirror',.75]]);
-  assert.equal(q.state().level,4);assert.equal(q.note(k.t),true);
-  assert.deepEqual(draw(q,k,60,120,{dpr:3}),[],'빨라져도 다시 올리지 않는다');assert.equal(q.note(k.t),false,'나아지면 안내를 지운다');
+// seconds초 동안 그리고 [몇 초, 무엇, 해상도 상한, 거울]을 모은다. fps는 숫자이거나 (지금 해상도, 거울 켬, 초) → FPS인 기기다.
+function draw(q,clock,fps,seconds,opt={dpr:3}){
+  const out=[],end=clock.t+seconds*1000,from=clock.t;
+  while(clock.t<end){
+    const s=q.state(),f=typeof fps==='number'?fps:fps(Math.min(opt.dpr,s.cap),!s.mirrorOff,(clock.t-from)/1000);clock.t+=1000/f;
+    const c=q.frame(clock.t,opt);if(c)out.push([Math.round((clock.t-from)/1000),c,q.cap,!q.state().mirrorOff]);
+  }
+  return out;
+}
+const caps=rows=>rows.map(r=>r[2]);
+// 한 장에 걸리는 시간 = 고정 몫 + 해상도 넓이 몫 + 거울 몫 (ms)
+const gpu=(fixed,area,rear=0)=>(cap,mirror)=>1000/(fixed+area*cap*cap+(mirror?rear:0));
+// 화면 주사율에 맞춰 60·30·20으로만 그리는 기기
+const vsync=f=>(...a)=>60/Math.ceil(60/f(...a)-1e-9);
+
+test('30FPS로 묶인 기기: 낮춰도 빨라지지 않으면 처음 화질로 되돌리고 더 낮추지 않으며 안내도 지운다',()=>{
+  for(const [fps,dpr,want] of [[30,3,[1.25,1,.75,1.5]],[1000/33.3,3,[1.25,1,.75,1.5]],[30,2,[1.25,1,.75,1.5]],[30,1,[.75,1.5]],[20,3,[1.25,1,.75,1.5]]]){
+    const q=createAutoQuality(),k={t:0},rows=draw(q,k,fps,30,{dpr});
+    assert.deepEqual(caps(rows),want,fps+' '+dpr);assert.ok(rows.every(r=>r[1]==='resolution'&&r[3]),'거울은 건드리지 않는다');
+    assert.ok(rows.at(-1)[0]<=22,'되돌린 때 '+rows.at(-1)[0]+'초');
+    assert.deepEqual([q.state().level,q.state().noGain,q.note(k.t)],[0,true,false]);
+    assert.deepEqual(draw(q,k,fps,600,{dpr}),[]);assert.equal(q.note(k.t),false);
+    assert.deepEqual(draw(q,k,60,60,{dpr}),[]);assert.deepEqual(draw(q,k,20,60,{dpr}),[],'그 뒤로는 낮추지 않는다');
+  }
 });
-test('나아지면 거기서 멈춘다. 빠른 기기는 처음 화질 그대로다',()=>{
-  const q=createAutoQuality(),k={t:0};assert.equal(draw(q,k,40,8,{dpr:2}).length,1);assert.deepEqual(draw(q,k,55,120,{dpr:2}),[]);assert.equal(q.cap,1.25);
-  for(const fps of [46,60,120]){const f=createAutoQuality(),c={t:0};assert.deepEqual(draw(f,c,fps,120,{dpr:3}),[]);assert.deepEqual([f.cap,f.state().level,f.note(c.t)],[1.5,0,false]);}
+test('해상도를 낮추면 빨라지는 기기: 45FPS가 될 때까지만 낮추고 그대로 둔다',()=>{
+  // 원래 29.6 → 40.1 → 54.1FPS. 20초 뒤 한 번 올려 보고 느리면 내려온 뒤 멈춘다
+  const q=createAutoQuality(),k={t:0},rows=draw(q,k,gpu(6,12.35),600);assert.deepEqual(caps(rows),[1.25,1,1.25,1]);
+  assert.deepEqual([q.state().noGain,q.note(k.t)],[false,false]);
+  // 47FPS로는 올려 볼 만큼 빠르지 않다
+  const p=createAutoQuality(),j={t:0};assert.deepEqual(caps(draw(p,j,cap=>cap>1.25?40:47,300)),[1.25]);
+});
+test('한 단계로는 티가 안 나는 느린 기기를 일찍 포기하지 않는다',()=>{
+  // 30.0 → 31.8 → 33.6 → 35.2FPS: 한 단계마다 10%가 안 되지만 합치면 넘는다
+  const slow=gpu(26.8,2.9),q=createAutoQuality(),k={t:0};
+  assert.ok(slow(1.25,true)<slow(1.5,true)*1.1&&slow(1,true)<slow(1.25,true)*1.1);
+  const rows=draw(q,k,slow,300);assert.deepEqual(caps(rows).slice(0,2),[1.25,1]);assert.ok(q.cap<=1&&q.state().level>=2,'얻은 만큼은 남긴다');assert.ok(rows.length<=4);
+  // 주사율에 맞춰 30과 60 사이가 없는 기기: 23.0ms → 19.2 → 16.2ms라 두 단계째에 갑자기 60이 된다
+  const v=createAutoQuality(),j={t:0},steps=caps(draw(v,j,vsync(gpu(10.5,5.55)),600));assert.deepEqual(steps,[1.25,1,1.25,1]);assert.equal(v.state().noGain,false);
+});
+test('거울을 꺼도 빨라지지 않으면 다시 켜고, 빨라지면 끈 채로 둔다',()=>{
+  const rows=(rear)=>{const q=createAutoQuality(),k={t:0};return [draw(q,k,gpu(18,11,rear),300),q];};
+  const [idle,a]=rows(0);assert.deepEqual(idle.map(r=>[r[2],r[3]]),[[1.25,true],[1,true],[.75,true],[.75,false],[.75,true]]);assert.equal(a.state().noGain,true);
+  const [real,b]=rows(8);assert.deepEqual(real.slice(-1).map(r=>[r[1],r[3]]),[['mirror',false]]);assert.deepEqual([b.state().level,b.state().noGain],[4,false]);
+});
+test('잠깐(4~6초) 느린 PC: 20초 빠르면 처음 화질로 돌아오고, 다시 느려진 뒤에는 올리지 않는다',()=>{
+  const q=createAutoQuality(),k={t:0};draw(q,k,60,30,{dpr:1});
+  assert.equal(draw(q,k,20,6,{dpr:1}).length,1);assert.equal(q.cap,.75);
+  const rows=draw(q,k,60,300,{dpr:1});assert.deepEqual(caps(rows),[1.5]);assert.ok(rows[0][0]>=20&&rows[0][0]<=26,'올린 때 '+rows[0][0]+'초');assert.deepEqual([q.state().level,q.note(k.t)],[0,false]);
+  draw(q,k,20,6,{dpr:1});assert.equal(q.cap,.75);assert.deepEqual(draw(q,k,60,1200,{dpr:1}),[],'두 번째는 올리지 않는다');
+});
+test('잠깐 느려지기를 되풀이해도 오르내림이 이어지지 않는다',()=>{
+  for(const dpr of [1,2,3]){
+    const q=createAutoQuality(),k={t:0};let ups=0,all=0,cap=q.cap;
+    for(let i=0;i<60;i++)for(const [fps,sec] of [[30,7],[60,40]])for(const r of draw(q,k,fps,sec,{dpr})){all++;if(r[2]>cap)ups++;cap=r[2];}
+    assert.ok(ups<=2&&all<=8,dpr+': 올림 '+ups+', 모두 '+all);
+  }
+});
+test('50·60·120FPS 기기는 처음 화질 그대로다',()=>{
+  for(const fps of [46,50,60,120]){const f=createAutoQuality(),c={t:0};assert.deepEqual(draw(f,c,fps,120),[]);assert.deepEqual([f.cap,f.state().level,f.state().noGain,f.note(c.t)],[1.5,0,false,false]);}
+  // 평소 50FPS인 기기도 잠깐 느렸다면 돌아온다
+  const q=createAutoQuality(),k={t:0};draw(q,k,25,6,{dpr:1});assert.equal(q.cap,.75);assert.deepEqual(caps(draw(q,k,50,120,{dpr:1})),[1.5]);
 });
 test('잠깐 느린 것, 멈춘 시간, 화면을 숨긴 시간은 세지 않는다',()=>{
   const q=createAutoQuality(),k={t:0};
@@ -22,11 +73,10 @@ test('잠깐 느린 것, 멈춘 시간, 화면을 숨긴 시간은 세지 않는
   for(let i=0;i<5;i++){draw(q,k,60,3,{dpr:2});k.t+=5000;}
   assert.equal(q.cap,1.5);
 });
-test('배율 1인 PC는 달라지지 않는 단계를 건너뛴다. 이미 끈 거울은 단계로 세지 않는다',()=>{
-  const q=createAutoQuality(),k={t:0};assert.deepEqual(draw(q,k,20,40,{dpr:1}),[['resolution',.75],['mirror',.75]]);
-  const p=createAutoQuality(),j={t:0};assert.deepEqual(draw(p,j,20,40,{dpr:1,hasMirror:false}),[['resolution',.75]]);
-  const off=createAutoQuality({enabled:false}),i={t:0};assert.deepEqual(draw(off,i,20,40,{dpr:3}),[]);assert.equal(off.note(i.t),false);
-  assert.deepEqual(QUALITY.caps,[1.5,1.25,1,.75]);
+test('이미 끈 거울은 단계로 세지 않는다. 고정 모드는 바꾸지 않는다',()=>{
+  const p=createAutoQuality(),j={t:0};assert.deepEqual(caps(draw(p,j,gpu(30,60),40,{dpr:1,hasMirror:false})),[.75]);
+  const off=createAutoQuality({enabled:false}),i={t:0};assert.deepEqual(draw(off,i,20,40),[]);assert.equal(off.note(i.t),false);
+  assert.deepEqual([QUALITY.caps,QUALITY.gain,QUALITY.raiseMs],[[1.5,1.25,1,.75],1.1,20000]);
 });
 // 50ms마다 보낸 자료가 delay(n)만큼 늦게 닿는다. fps로 그린다.
 function run(w,{seconds,delay=()=>0,fps=60,serverStall=()=>0,from=0}){
@@ -50,17 +100,21 @@ test('서버가 늦게 만든 자료와 내 기기가 느린 것은 인터넷 �
 });
 test('진단: 해상도·화질 단계·튐 횟수·화면 크기·서버가 버린 시간이 있고 방 코드·닉네임·키는 없다',()=>{
   let t=0;const tel=createRaceTelemetry({runId:'secret-run',now:()=>t});tel.drop(120.4);tel.drop(-5);tel.drop(NaN);
-  const r=qualityReport({endpoint:'online.test',phase:'RACING',connected:true,render:createCadence().read(0),screen:{width:844,height:390,ratio:3,renderWidth:1055,renderHeight:488,mirror:false,level:4,cap:.75,mirrorOff:true,recentFps:41,code:'secret-code',nickname:'secret-name'},
+  const r=qualityReport({endpoint:'online.test',phase:'RACING',connected:true,render:createCadence().read(0),screen:{width:844,height:390,ratio:3,renderWidth:1055,renderHeight:488,mirror:false,level:4,cap:.75,mirrorOff:true,noGain:true,recentFps:41,code:'secret-code',nickname:'secret-name'},
     net:{rttSummary:timing([]),telemetry:tel.sample(0),key:'secret-key'},pred:{rivalSkips:7,rivalMaxSkipM:1.2}});
-  assert.deepEqual(r.screen,{widthPx:844,heightPx:390,deviceRatio:3,renderWidth:1055,renderHeight:488,qualityLevel:4,resolutionCap:.75,mirror:false,mirrorAutoOff:true});
+  assert.deepEqual(r.screen,{widthPx:844,heightPx:390,deviceRatio:3,renderWidth:1055,renderHeight:488,qualityLevel:4,resolutionCap:.75,mirror:false,mirrorAutoOff:true,loweringNoGain:true});
   assert.deepEqual([r.server.droppedMs,r.correction.rivalSkipsOver30cm,r.correction.rivalMaxSkipM],[120,7,1.2]);
   assert.equal(JSON.stringify(r).includes('secret'),false);
   assert.equal(qualityReport({render:null,net:{rttSummary:null},phase:'LOBBY'}).server.droppedMs,null,'옛 서버');
 });
 
-test('사람이 거울을 켜면 그 뒤로 자동으로 끄지 않고, 자동으로 끈 상태는 새 화면까지 이어진다',()=>{
-  const q=createAutoQuality(),k={t:0};draw(q,k,30,60,{dpr:3});assert.deepEqual([q.state().mirrorOff,q.state().level],[true,4]);
+test('사람이 거울을 켜면 그 뒤로 자동으로 끄지 않는다. 자동으로 끈 상태는 새 화면까지 이어진다',()=>{
+  const heavy=gpu(18,11,8),q=createAutoQuality(),k={t:0};draw(q,k,heavy,60);assert.deepEqual([q.state().mirrorOff,q.state().level],[true,4]);
   q.pause();assert.equal(q.state().mirrorOff,true);
-  q.keepMirror();assert.deepEqual([q.state().mirrorOff,q.state().level],[false,3]);assert.deepEqual(draw(q,k,20,40,{dpr:3}),[]);assert.equal(q.state().mirrorOff,false);
-  const early=createAutoQuality(),j={t:0};early.keepMirror();assert.deepEqual(draw(early,j,30,60,{dpr:3}).map(x=>x[0]),['resolution','resolution','resolution']);
+  q.keepMirror();assert.deepEqual([q.state().mirrorOff,q.state().level],[false,3]);assert.ok(draw(q,k,heavy,60).every(r=>r[3]));assert.equal(q.state().mirrorOff,false);
+  const early=createAutoQuality(),j={t:0};early.keepMirror();assert.ok(draw(early,j,heavy,120).every(r=>r[1]==='resolution'&&r[3]));
+  // 거울을 꺼 보는 5초 사이에 켜도 그대로 켜 둔다
+  const mid=createAutoQuality(),i={t:0};while(!mid.state().mirrorOff)draw(mid,i,heavy,.5);mid.keepMirror();assert.ok(draw(mid,i,heavy,120).every(r=>r[3]));assert.equal(mid.state().mirrorOff,false);
+  // 묶인 기기에서도 직접 켠 거울은 남고 해상도는 돌아온다
+  const lock=createAutoQuality(),l={t:0};lock.keepMirror();draw(lock,l,30,60);assert.deepEqual([lock.cap,lock.state().mirrorOff,lock.state().noGain],[1.5,false,true]);
 });

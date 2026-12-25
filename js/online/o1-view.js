@@ -156,7 +156,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     if(live){
       // 그리기 전에 바꾼다. 그린 뒤 크기를 바꾸면 한 장이 검게 비친다.
       const change=quality.frame(now,{dpr:window.devicePixelRatio||1,hasMirror:showRear&&!!rearBox});
-      if(change==='resolution')resize();else if(change==='mirror')setRear(false);
+      if(change==='resolution')resize();else if(change==='mirror')setRear(!quality.state().mirrorOff);
       showText(trouble,troubleText(net.frame(now),quality.note(now)));
     }else{quality.pause();showText(trouble,'');}
     if(dirty||live){
