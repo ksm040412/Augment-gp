@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {setDriver} from '../../js/sim/race.js';
 import {augmentationView} from '../../js/sim/augment.js';
+import {applyDamage,damageOf} from '../../js/sim/damage.js';
 import {startO0Server} from './server.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const until=async(f,what,ms=40000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await sleep(50);}throw Error('기다림 초과: '+what);};
@@ -60,6 +61,11 @@ try{
   // 3. 3랩: 태블릿은 끊기고 PC는 시간을 넘긴다
   await forward(()=>room.phase==='PICK','3랩 선택');assert.equal(room.seq,2);await all(d=>until(d.open,'두 번째 선택 창'));
   const force=(id,card)=>{const c=room.deck.cars[id],s=room.seats.find(x=>x.carId===id);room.deck={...room.deck,cars:{...room.deck.cars,[id]:{...c,offer:{...c.offer,candidates:[card,...c.offer.candidates.filter(x=>x!==card)].slice(0,3)}}}};if(s.send)room.sendOffer(s);};
+  // 긴급 정비: 앞날개를 부순 상태로 만들고(검사용) 화면에서 리롤 1회로 고친다. 후보는 그대로다
+  applyDamage(room.race,'car-1','frontWing',50);room.sendOffer(room.seats.find(s=>s.carId==='car-1'));await pc.p.locator(O+'#repair-offer').waitFor();
+  const hurt=damageOf(room.race,'car-1').parts.frontWing,rolls=room.deck.cars['car-1'].remainingRerolls,kept=await pc.cards();
+  await pc.press(O+'#repair-offer');await pc.press(O+'#repair-apply');await until(()=>damageOf(room.race,'car-1').parts.frontWing<hurt,'정비 반영');
+  await until(async()=>Number((await pc.p.locator(O+'#remaining').innerText())[0])===rolls-1,'리롤 1회 차감');assert.deepEqual(await pc.cards(),kept);await photo(pc,'repair');
   const tick=room.race.tick,want=offer(pad)[0];await hide(pad,true);await until(()=>!room.seats[0].send,'끊김');await until(async()=>/상대 연결 끊김/.test(await pc.status()),'상대 끊김 표시');
   await sleep(1500);await hide(pad,false);await until(()=>room.seats[0].send,'돌아옴');await until(pad.open,'돌아와도 선택 창');assert.deepEqual(await pad.cards(),[...offer(pad)]);
   await until(()=>room.phase==='RESUME','시간 초과로 확정',26000);assert.equal(room.race.tick,tick,'멈춘 동안 계산이 흐르지 않는다');assert.equal(augmentationView(room.race,'car-0').cards[1].id,want);

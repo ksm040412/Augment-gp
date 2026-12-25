@@ -80,7 +80,7 @@
 
 ## 검사
 
-- 온라인 서버 검사 15개 파일(M1에서 8대 경기 3개 추가)을 Node와 workerd에서 똑같이 실행한다(`test/suite-in-workerd.test.mjs`).
+- 온라인 서버 검사 22개 파일(M2-1에서 증강 6개 추가)을 Node와 workerd에서 똑같이 실행한다(`test/suite-in-workerd.test.mjs`).
 - workerd에서 뺀 파일: `transport`(Node TLS와 HTTP 서버), `o1-relay`(Node 중계 도구), `o1-quality`(리눅스 프로세스 수치), `o1c-hud`(화면 계산). 앞의 입장·키·출처·크기·빈도 항목은 배포 묶음을 직접 두드리는 `test/worker.test.mjs`가 대신 본다.
 - 같은 시드·입력 비교(`test/parity.test.mjs`): 끝난 틱, 순위, 카드, 포인트는 완전히 같다. 위치는 최대 0.28mm 다르다. 실행기마다 `Math.atan2`·`Math.sin`의 마지막 자리가 다를 수 있어서이고, 비트까지 같다고 주장하지 않는다.
 
