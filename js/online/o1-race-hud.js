@@ -18,9 +18,10 @@ export function mountO1RaceHud({root,track,selfId,rivalIds,humanId,laps}){
   return {
     ownedNode:hud.ownedNode,
     setRival(name){rivalTitle.textContent=name+' 차량';},
+    // 미니맵은 싱글처럼 3D 화면과 같은 장마다 옮긴다.
+    move(p,rivalPoses){map.update(p,rivalPoses,false);},
     update(p,rivalPoses,state){
       cars[0].finished=!!p.done;rivalPoses.forEach((r,i)=>{cars[i+1].finished=!!r.done;});
-      map.update(p,rivalPoses,false);
       const grid=!state.go,max=laps(),lap=p.done?max:Number.isInteger(p.lap)?Math.min(max,p.lap+1):null;
       hud.update({view:state.view,lap,maxLaps:max,rank:p.rank,total:cars.length,
         tick:state.tick,grid,locked:!p.launched,finished:!!p.done,spin:!!p.spinning,recoveries:p.recoveries,

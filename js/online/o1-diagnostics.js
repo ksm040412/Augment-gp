@@ -52,5 +52,6 @@ export function qualityReport({endpoint,phase,connected,render,net,pred,screen=n
     schedulerStalls:net.schedulerGaps,peakQueuedSendBytes:net.peakQueuedSendBytes,correction:{comparisons:pred?.corrections??null,
       over10cm:pred?.correctionsOver10cm??null,lastM:pred?.lastCorrectionM??null,
       maxM:pred?.maxCorrectionM??null,impacts:pred?.impactRebases??null,impactMaxM:pred?.impactMaxCorrectionM??null,hardResets:pred?.hardResets??null,sameTickErrorP95M:pred?.errorP95M??null,
-      interpolationStops:pred?.interpolationStops??null,rivalSkipsOver30cm:pred?.rivalSkips??null,rivalMaxSkipM:pred?.rivalMaxSkipM??null}};
+      interpolationStops:pred?.interpolationStops??null,rivalSkipsOver30cm:pred?.rivalSkips??null,rivalMaxSkipM:pred?.rivalMaxSkipM??null,
+      rivalJoltOver5cmPercent:pred?.rivalJoltFrames?round(100*pred.rivalJolts/pred.rivalJoltFrames):null}};
 }

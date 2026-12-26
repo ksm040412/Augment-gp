@@ -107,11 +107,11 @@ test('서버가 늦게 만든 자료와 내 기기가 느린 것은 인터넷 �
 test('진단: 해상도·화질 단계·튐 횟수·화면 크기·서버가 버린 시간이 있고 방 코드·닉네임·키는 없다',()=>{
   let t=0;const tel=createRaceTelemetry({runId:'secret-run',now:()=>t});tel.drop(120.4);tel.drop(-5);tel.drop(NaN);
   const r=qualityReport({endpoint:'online.test',phase:'RACING',connected:true,render:createCadence().read(0),screen:{width:844,height:390,ratio:3,renderWidth:1055,renderHeight:488,mirror:false,level:4,cap:.75,mirrorOff:true,noGain:true,recentFps:41,code:'secret-code',nickname:'secret-name'},
-    net:{rttSummary:timing([]),telemetry:tel.sample(0),key:'secret-key'},pred:{rivalSkips:7,rivalMaxSkipM:1.2}});
+    net:{rttSummary:timing([]),telemetry:tel.sample(0),key:'secret-key'},pred:{rivalSkips:7,rivalMaxSkipM:1.2,rivalJolts:3,rivalJoltFrames:400}});
   assert.deepEqual(r.screen,{widthPx:844,heightPx:390,deviceRatio:3,renderWidth:1055,renderHeight:488,qualityLevel:4,resolutionCap:.75,mirror:false,mirrorAutoOff:true,loweringNoGain:true});
-  assert.deepEqual([r.server.droppedMs,r.correction.rivalSkipsOver30cm,r.correction.rivalMaxSkipM],[120,7,1.2]);
+  assert.deepEqual([r.server.droppedMs,r.correction.rivalSkipsOver30cm,r.correction.rivalMaxSkipM,r.correction.rivalJoltOver5cmPercent],[120,7,1.2,.75]);
   assert.equal(JSON.stringify(r).includes('secret'),false);
-  assert.equal(qualityReport({render:null,net:{rttSummary:null},phase:'LOBBY'}).server.droppedMs,null,'옛 서버');
+  const none=qualityReport({render:null,net:{rttSummary:null},phase:'LOBBY'});assert.equal(none.server.droppedMs,null,'옛 서버');assert.equal(none.correction.rivalJoltOver5cmPercent,null,'아직 잰 것이 없다');
 });
 
 test('사람이 거울을 켜면 그 뒤로 자동으로 끄지 않는다. 자동으로 끈 상태는 새 화면까지 이어진다',()=>{

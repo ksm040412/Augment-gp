@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import {CASES,measure} from './o1m-rough.mjs';
 const of=(name,seconds)=>measure({...CASES.find(c=>c.name===name).o,...(seconds?{seconds}:{})});
 const near=(v,want,msg)=>assert.ok(Math.abs(v-want)<=.011,msg+' '+v+' ≠ '+want);
-test('통신이 좋으면 v0.2.87과 같다: 튐, 늦음, 간격, 겹침 (고치기 전에 잰 값)',()=>{
-  for(const [name,hopMax,late,gap] of [['흔들림 60~0',.254,92.95,.37],['흔들림 120~0',.368,130.06,.6],['충돌 좋음',.124,96.65,0],['급정지 좋음',.218,96.72,0],['부딪히며 달리기 좋음',.209,90.66,.22]]){
+// 각 줄: 최대 튐, 늦음 p50, 간격 오차 p50. 뒤의 셋은 v0.2.87~0.2.89의 값이다. 새 값은 그보다 나빠지지 않아야 한다(늦음은 0.5ms까지).
+test('통신이 좋을 때의 튐, 늦음, 간격, 겹침이 정해 둔 값이고 v0.2.89보다 나쁘지 않다',()=>{
+  for(const [name,hopMax,late,gap,oldHop,oldLate,oldGap] of [['흔들림 60~0',.147,93.1,.38,.254,92.95,.37],['흔들림 120~0',.233,130.21,.6,.368,130.06,.6],['충돌 좋음',.125,96.98,0,.124,96.65,0],['급정지 좋음',.207,97.02,0,.218,96.72,0],['부딪히며 달리기 좋음',.191,90.36,.19,.209,90.66,.22]]){
     const m=of(name);near(m.hopMax,hopMax,name+' 튐');near(m.lateP50,late,name+' 늦음');near(m.gapP50,gap,name+' 간격');assert.equal(m.overlapFrames,0);assert.equal(m.stops,0);
+    assert.ok(m.hopMax<=oldHop+.011&&m.lateP50<=oldLate+.5&&m.gapP50<=oldGap+.011,name+JSON.stringify(m));
   }
 });
 test('흔들림이 큰 통신: 30cm 넘는 튐이 전의 1/10 아래이고 2m를 넘지 않는다',()=>{

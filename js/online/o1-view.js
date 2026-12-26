@@ -11,6 +11,7 @@ import {createKeyState,KEYMAP} from '../input/key-state.js';
 import {createPointerTracker} from '../input/pointer-tracker.js';
 import {combineInputs} from '../input/combine.js';
 import {bindTouchButtons,isGameKey} from '../input/dom-bindings.js';
+import {rollStep} from './o1-motion.js';
 import {createAutoQuality,createNetWatch,troubleText} from './o1-auto-quality.js';
 
 const $=id=>document.getElementById(id), ZERO=Object.freeze({steer:0,throttle:0,brake:0,steerHeld:false});
@@ -147,9 +148,9 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     // In lobby, picks and countdown the world is frozen: update HUD and audio,
     // but do not enqueue the identical AG07/rear GPU work on every refresh.
     if(p.x!==player.x||p.y!==player.y||p.heading!==player.heading||rows.some((r,i)=>r.x!==rivals[i].x||r.y!==rivals[i].y||r.heading!==rivals[i].heading))dirty=true;
-    player=p;latestTick=state.tick;
     // Wheel roll is visual distance, never an input to the authority or lap progression.
-    if(phase==='RACING'){ownRoll+=(p.vx*Math.cos(p.heading)+p.vy*Math.sin(p.heading))*dt;for(const r of rows)rolls.set(r.id,rolls.get(r.id)+(r.vx*Math.cos(r.heading)+r.vy*Math.sin(r.heading))*dt);}
+    if(phase==='RACING'){ownRoll+=rollStep(player,p,dt);rows.forEach((r,i)=>rolls.set(r.id,rolls.get(r.id)+rollStep(rivals[i],r,dt)));}
+    player=p;latestTick=state.tick;
     rivals=rows.map(r=>({...r,id:show(r.id),roll:rolls.get(r.id),ghost:!!r.done}));
     if(lastSelfRecovery!==p.recoveries){scene.resetRearMirror();lastSelfRecovery=p.recoveries;}
     const live=phase==='RACING'&&go;
@@ -160,7 +161,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
       showText(trouble,troubleText(net.frame(now),quality.note(now)));
     }else{quality.pause();showText(trouble,'');}
     if(dirty||live){
-      scene.frame(dt,showRear&&rearBox?{now,fps:20,box:rearBox}:null);dirty=false;
+      scene.frame(dt,showRear&&rearBox?{now,fps:20,box:rearBox}:null);hud.move(p,rivals);dirty=false; // 3D·후방 거울·미니맵이 같은 위치를 쓴다
       frames++;onRenderSubmitted(now);if(frames===1||!stage.hasAttribute('data-rendered'))stage.dataset.rendered='ag07';
     }
     const raw=input.sample();audio.update({active:phase==='RACING'&&wantSound,view:scene.view,player:p,rivals,
