@@ -1,5 +1,24 @@
 # 진행 기록
 
+### 2026-12-26 · 자동 화질의 거울 시험 + 30초 리타이어 (v0.2.91) — 독립 검수 요청
+
+- 이유: PR #205 독립 검수(통과) 뒤 사용자 지시. main `19866bf`에서 시작했다. 병합·배포하지 않았다.
+- **1) 자동 화질(별도 커밋 `3d179e2`):** 해상도를 낮춰도 빨라지지 않으면 처음 해상도로 돌아간 뒤 거울만 한 번 꺼 본다. 10%(제안) 넘게 빨라지면 끈 채로 두고 아니면 다시 켠다. 사람이 직접 켠 거울은 끄지 않는다. 묶인 30FPS 기기는 처음 화질과 거울로 돌아온다. 변경 횟수에 한도가 있다. 규칙은 `docs/ONLINE-LAG.md` 2절.
+- **2) 30초 리타이어:** 규칙은 `docs/RETIRE.md`, 코드는 `js/sim/retire.js`. 싱글은 플레이어 완주부터, 온라인은 연결된 채 직접 몰아 먼저 완주한 사람부터 1800번 계산이다. 정확히 1800번째는 완주다.
+- **작업 중 사용자가 정한 것(2026-12-26):** (1) 들어온 사람에게는 크게 '완주!'와 순위, 달리는 사람에게는 큰 카운트다운. (2) 그 뒤에 검은 네모를 깔지 않는다. (3) 리타이어한 차도 진행 거리로 정한 순위의 점수를 받는다. 앞서 제안한 0점을 대신하고, 한 경기 합계는 늘 39점이다.
+- 제안: 마지막 10초 붉은 숫자, 리타이어한 순위도 순위별 횟수·포디움에 그대로 넣기.
+- 이전 버전 비교: 서킷 10곳 × 10·7·4랩 30경기(시드 11, 플레이어 자리도 AI)의 매 계산 해시가 v0.2.90과 같고 리타이어 0대. `o1m2-single-same` 시드 11·22·33·44도 같다. 가장 늦은 차는 플레이어 자리보다 29.1초 뒤(루멘 시티 10랩)였다. 난이도 쉬움이나 플레이어가 크게 앞선 경기에서는 리타이어가 가끔 나온다.
+- **한계:** 리타이어가 든 시즌 저장·코드는 v0.2.90 이하의 옛 화면이 열지 못한다. 서버만 먼저 배포하면 옛 화면은 카운트다운 없이 기록 자리에 '—'가 나온다.
+- 새 검사: `tests/retire.test.mjs`(7), `tools/online-o0/o1-retire.test.mjs`(12), `o1m-retire.check.mjs`(브라우저 2개, 휴대폰·PC 크기에서 겹침·잘림).
+- 바꾼 기존 검사: '플레이어 완주 뒤 10분까지 기다린다'는 옛 규칙을 보던 `stage2-4`·`stage3-0`·`race-length-run`, 모두 완주한다고 본 `o1-grid`·`o1-grid-idle`·`o1m22-settings`·`o1m22-circuits`를 새 규칙에 맞췄다. 온라인 결과는 `o1m-result.mjs`가 경기 상태에서 규칙을 따로 다시 계산해 맞춰 본다. `o1m-grid`의 완주 안내는 새 큰 글자를 본다.
+- 만드는 중 실패와 처리: 리타이어 뒤에도 카드를 받을 수 있던 것을 막았다. `o1m-trouble pc`가 이 환경에서 잠깐 뜬 '인터넷이 불안정해요'를 화질 안내로 잘못 봐 실패해, 화질 안내가 없는지와 안내가 결국 사라지는지를 나눠 보게 했다.
+- 통과(화면 없음): `npm test` 1383/1383, `app:check`, `check:prd`, `check:augments`, 온라인 Node 264/264, `worker.test`·`doors.test` 25/25, Node ↔ workerd 비교 14/14, workerd 온라인 묶음 258 통과·1 건너뜀(Node HTTP 전용).
+- 통과(로컬 Chromium, 차례로): `o1m-retire`, `o1m-trouble` 네 기기(`phone`·`back`·`pc`·`rear`), `o1m-grid`, `o1m22-lobby`, `o1m2-augment`, `o1-return`, `o1c-browser`, `o1c-service-ui`, `o1-quality-ui`, `o1-browser`, Cloudflare `browser.check`, `friends.check` `play`·`wait`·`refuse`·`closed`, `race-results`(2대 리타이어 추가), `race-results-design`, `championship-screens`(리타이어 결과 추가)·`-race`·`-checkpoint`·`-design`·`-storage-recovery`, `race-length`, `menu-flow`의 완주·시즌(844×390 터치, 1366×768 키보드), `championship-browser`·`-final-branch`, `patch-notes-design`, `app-update`, `app-auto-update`의 v0.2.89·v0.2.90 업데이트와 `auto`·`break`·`kill`·`multi`.
+- 실제 10전 시즌 계산(`championship-season-regression`, 시드 59371): 80대·800랩·390점, 저장에서 이어 달리기 2번 모두 같음.
+- 브라우저 검사 첫 실행의 실패 3개와 처리: `o1c-service-ui`·`o1-quality-ui`는 검사용 가짜 화면에 새 함수 `setFinishClock`이 없어 실패해 넣었다. `o1m-grid`는 세워 둔 PC 차가 규칙대로 리타이어했는데 8대 모두 완주 기록이 있다고 기대해 실패했다. 규칙을 따로 다시 계산한 값과 맞춰 보게 바꿨다. 다시 돌릴 때 `o1m-grid`가 '코드 복사' 안내(2.5초만 보임)를 못 봐 한 번 실패했고 그대로 다시 돌려 통과했다. 이번에 바꾸지 않은 곳이고 느린 환경 탓으로 보이지만 확정한 것은 아니다.
+- 미실행: 실제 온라인 서버, 실기기, WebKit, 전체 `npm run test:browser`, `app-auto-update`의 v0.2.73–v0.2.88 항목, `menu-flow`의 정지·자유주행 항목, `o1-browser-matrix`·`o1c-hud-layout`, `o1m-grid`의 실제 시간(7분) 완주.
+- 다음 작업: 독립 검수 → 사용자 병합 → 사용자 배포(서버와 화면을 함께) → 실기기 확인.
+
 ### 2026-12-26 · 멀티플레이 상대 차의 작은 덜컥임 제거 (v0.2.90) — 독립 검수 요청
 
 - 이유: 사용자가 실기기 멀티플레이에서 "AI 움직임이 싱글과 달리 순간이동하는 느낌"이라고 했고, 독립 검수가 통신이 좋아도 생기는 것을 재현했다. main `709d737`에서 시작했다. 병합·배포하지 않았다. 원인, 값(모두 제안), 전체 비교표는 `docs/ONLINE-LAG.md` 1-2절.

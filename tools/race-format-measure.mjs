@@ -67,7 +67,7 @@ export function runRace(course, seed, laps = 10) {
   const entries = out.result.entries.map((e) => ({ carId: e.carId, rank: e.rank, points: e.points, elapsed: e.elapsedTime, best: e.bestLap, augments: e.augments }));
   hash.update(JSON.stringify([entries, ai.receipts.map((r) => [r.carId, r.lap, r.cardId, r.tick, r.spentRerolls])]));
   return { course, seed, laps, l05: isStage4Harbor(track), trace: hash.digest('hex'), ticks: race.tick, startRerolls, tiers: ai.tierOrder, picks, entries, synergies,
-    aiPicks: ai.receipts.length, errors: ai.errors.length, lapsDone: race.cars.every((c) => c.session.lapTimes.length === laps),
+    aiPicks: ai.receipts.length, errors: ai.errors.length, lapsDone: race.cars.every((c) => race.retired?.includes(c.id) || c.session.lapTimes.length === laps),
     order: grid.order };
 }
 

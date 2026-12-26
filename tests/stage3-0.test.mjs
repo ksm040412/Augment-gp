@@ -240,7 +240,7 @@ test('3-0 finish clears each live car; frozen classification/reopen is read-only
   assert.throws(()=>drawAugmentIndex(r,'race',5));
 });
 
-test('3-0 an exhausted settle clears active state without fake results or points',()=>{
+test('3-0 an exhausted settle retires the rest, archives their cards and clears active state',()=>{
   const r=race({laps:1});
   grantAugment(r,carA,card('Abandoned',timer('acquire',360)));
   place(r,'car-0',track.length-.35,35);
@@ -248,10 +248,11 @@ test('3-0 an exhausted settle clears active state without fake results or points
   const finish=createRaceFinish(r,{limitTicks:2});
   assert.equal(finish.snapshot().phase,'settling');
   assert.equal(finish.advance(),2);
-  assert.equal(finish.snapshot().phase,'incomplete');
-  assert.equal(finish.snapshot().result,null);
+  assert.equal(finish.snapshot().phase,'complete');
+  const mine=finish.snapshot().result.entries.find(e=>e.carId===carA);
+  assert.deepEqual([mine.retired,mine.points,mine.finishTime,mine.augments],[true,[10,8,6,5,4,3,2,1][mine.rank-1],null,['Abandoned']]);
   assert.deepEqual(ad(r).cards,[]);
-  assert.equal(finishedAugmentIds(r,carA),null);
+  assert.deepEqual(finishedAugmentIds(r,carA),['Abandoned']);
   assert.equal(grantAugment(r,carA,card('NotAgain',stat('grip',100))),false);
 });
 
@@ -262,7 +263,8 @@ test('3-0 terminal empty races cannot be revived by a later grant or first draw'
   stepRace(r);
   const finish=createRaceFinish(r,{limitTicks:1});
   assert.equal(finish.advance(),1);
-  assert.deepEqual(finish.snapshot(),{phase:'incomplete',finished:1,total:8,result:null});
+  const {phase,finished,result}=finish.snapshot();
+  assert.deepEqual([phase,finished,result.entries.filter(e=>e.retired).length],['complete',1,7]);
   assert.equal(grantAugment(r,carA,card('TooLate',stat('vmax',400))),false);
   assert.throws(()=>drawAugmentIndex(r,carA,2),RangeError);
 });

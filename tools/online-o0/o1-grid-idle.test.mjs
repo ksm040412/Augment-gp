@@ -8,15 +8,14 @@ import {speedOf} from '../../js/sim/car.js';
 import {createRng,nextFloat} from '../../js/sim/rng.js';
 import {T,of,rig} from './o1m-rig.mjs';
 import {driver} from './o1m-lag.mjs';
+import {checkResult} from './o1m-result.mjs';
 import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 const start=(seed=73)=>{const g=rig(seed),a=g.join(),b=g.join();g.ready();return {g,a,b,car:p=>g.room.race.byId[p.seat.carId]};};
 const ticks=(g,n)=>{const end=g.room.race.tick+n;g.run(()=>g.room.race.tick>=end);};
 // b를 25초 늦게 출발시켜 a가 확실히 먼저 완주하게 한다.
 const late=()=>{const x=start(),{g,a,b,car}=x;b.rest=true;g.run(()=>g.room.race.tick>g.room.goTick+1500);b.rest=false;g.run(()=>car(a).finished);assert.equal(car(b).finished,false);return x;};
 const once=(g,a)=>{
-  const r=g.room.result,ids=r.entries.map(e=>e.carId);assert.equal(g.room.counters.results,1);assert.equal(new Set(ids).size,8);
-  assert.deepEqual(r.entries.map(e=>e.rank),[1,2,3,4,5,6,7,8]);assert.equal(r.entries.reduce((n,e)=>n+e.points,0),39);assert.equal(r.pointsTotal,39);
-  assert.deepEqual(ids,g.room.race.finishOrder);if(a)for(const m of of(a,'result'))assert.deepEqual(m,r);return r;
+  const r=checkResult(g.room);if(a)for(const m of of(a,'result'))assert.deepEqual(m,r);return r;
 };
 for(const how of ['leave','detach'])test('완주한 뒤 '+how+': 기권이 아니고 순위와 기록이 그대로다',()=>{
   const {g,a,b,car}=start();g.run(()=>car(a).finished);assert.equal(g.room.phase,'RACING');

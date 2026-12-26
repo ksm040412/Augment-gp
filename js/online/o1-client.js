@@ -16,6 +16,7 @@ import {diagnosticPanel} from './o1-diagnostic-panel.js';
 import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
 import {createO1View} from './o1-view.js';
+import {cleanFinishClock} from './o1-finish-clock.js';
 import {createAutoQuality} from './o1-auto-quality.js';
 import {mountO1Condition,serviceOf} from './o1-condition.js';
 import {buildTrack} from '../sim/track.js';
@@ -71,7 +72,7 @@ disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectB
 const neutral=()=>({steer:0,throttle:0,brake:0});
 let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,epoch=0;
 let settings={...DEFAULT_SETTINGS,rev:0,leftMs:null},settingsAt=0,wish=null,opening=null,drawn=false; // settings = 서버가 확정한 방 설정, wish = 답을 기다리는 내 선택
-let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(),augments=createAugmentStore();
+let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[],finishClock=null;const idle=new Map(),augments=createAugmentStore();
 let picker=null,pickerFor=null; // 8대의 선택 창 (싱글과 같은 화면). 못 열면 아래의 간단한 선택 칸을 쓴다
 // 조작이 없는 차 → 서버가 알린 상태
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
@@ -250,7 +251,7 @@ async function prepare(trackId){
           notice();paint();});
       }});
     if(ticket!==epoch){instance.dispose();return;}
-    view=instance;opening=null;view.setRival(other());view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
+    view=instance;opening=null;view.setRival(other());view.setPhase(phase);view.setIdle(idle);view.setFinishClock(finishClock);if(authority)view.setSignal?.(authority);
     paint();
   }catch(e){if(ticket!==epoch)return;opening=null;sceneFailed=true;session.disconnect('scene');status(courseName(trackId)+' 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
 }
@@ -291,7 +292,7 @@ function drawOffer(){
 function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
-    size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
+    size=m.aiCount+2;idle.clear();view?.setIdle(idle);finishClock=null;view?.setFinishClock(null);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
     $('o1-key').value='';$('o1-code').value='';$('o1-room-code').textContent=showCode(m.code);setHash(m.code,m.carId);shown=null;resultView.close();
     applyPhase(m.phase);setSettings(m,at);
     if(view?.trackId===m.trackId){motion.reset();view.setPhase(phase);view.clearInput();input=neutral();status('같은 차량에 재접속했습니다.');}
@@ -338,6 +339,7 @@ function message(m,at){
     result=m;applyPhase('FINISHED');drawResult();
     status('경기가 끝났어요. 온라인 결과는 커리어에 저장되지 않아요.');paint();return;
   }
+  if(m.type==='finishClock'){finishClock=cleanFinishClock(m);view?.setFinishClock(finishClock);return;}
   if(m.type==='idle'){
     idle.set(m.carId,{state:m.state,why:m.why,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
   }
