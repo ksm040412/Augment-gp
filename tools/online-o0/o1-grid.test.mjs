@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {LOBBY_GRACE_MS,LOBBY_WAIT_MS,RACE_GRACE_MS} from './room.mjs';
 import {createRoomHost} from './room-host.mjs';
 import {T,of,rig} from './o1m-rig.mjs';
+import {checkResult} from './o1m-result.mjs';
 import {WIRE_VERSION} from '../../js/online/o1-wire.js';
 const LOBBY_MS=5*60_000;
 test('클라이언트가 보낸 위치·순위·결과는 쓰지 않는다',()=>{
@@ -51,7 +52,7 @@ test('다시 경기: 두 사람이 모두 눌러야 시작하고, 결과와 순�
   g.ready();assert.equal(g.room.phase,'RACING');assert.notEqual(g.room.runId,run);assert.equal(g.room.race.tick,0);
   assert.equal(a.welcomes.at(-1).race,1);assert.equal(a.welcomes.at(-1).token,a.welcomes[0].token);
   g.run();assert.equal(g.room.phase,'FINISHED');const [x,y]=[a,b].map(p=>of(p,'result').at(-1));
-  assert.deepEqual(x,y);assert.notEqual(x.resultId,first.resultId);assert.equal(x.pointsTotal,39);assert.notDeepEqual(x.entries,first.entries);
+  assert.deepEqual(x,y);assert.notEqual(x.resultId,first.resultId);checkResult(g.room,x);assert.notDeepEqual(x.entries,first.entries);
   g.room.leave(b.seat);g.room.handle(a.seat,{type:'again'});assert.equal(g.room.phase,'FINISHED');assert.equal(of(a,'again').at(-1).seats[1].out,true);
 });
 function hosted(options={}){

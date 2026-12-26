@@ -18,7 +18,7 @@ export function createO1ResultView({root,home=null,onAgain,onLeave}){
     const button=(id,text,icon)=>{const b=el('button',{type:'button',id,textContent:text});b.prepend(makeAG06MenuSymbol(document,icon));return b;};
     const swap=el('button',{type:'button',className:'race-results-switch',textContent:'증강 조합 보기',hidden:!augmentRows.length});
     const title=el('h2',{id:'race-results-title',textContent:'경기 결과'});
-    const summary=el('p',{id:'race-results-summary',textContent:mine?'내 차 '+mine.rank+'위'+(Number.isFinite(mine.points)?' · '+mine.points+'점':''):'경기 결과'});
+    const summary=el('p',{id:'race-results-summary',textContent:mine?'내 차 '+mine.rank+'위'+(mine.retired?' · 리타이어':'')+(Number.isFinite(mine.points)?' · '+mine.points+'점':''):'경기 결과'});
     const augmentTitle=el('h3',{id:'race-results-augment-title',textContent:'장착한 증강'});
     const panel=el('section',{id:'race-results-augments',hidden:true},augmentTitle,el('p',{className:'race-results-augment-note',textContent:'8대가 이번 경기에서 실제로 장착한 카드입니다.'}),
       el('p',{className:'race-results-augment-scrollhint',textContent:'↓ 아래로 스크롤'}));
@@ -38,7 +38,7 @@ export function createO1ResultView({root,home=null,onAgain,onLeave}){
       el('header',{className:'result-masthead'},el('div',{className:'result-heading-copy'},el('p',{className:'result-eyebrow',textContent:'AUGMENT GP // MULTIPLAYER'}),
         el('div',{className:'result-heading-title'},el('span',{className:'result-english',textContent:'RACE RESULTS //'}),title),
         el('div',{className:'result-course-line'},el('p',{className:'race-results-course',textContent:course.ko+' · 온라인'}),...(course.en?[el('span',{className:'result-course-en',textContent:' · '+course.en})]:[]),
-          el('span',{className:'result-course-extra',textContent:laps+'/'+laps+'랩'})),summary),
+          el('span',{className:'result-course-extra',textContent:(mine?.retired?mine.laps:laps)+'/'+laps+'랩'})),summary),
         el('div',{className:'result-header-tools'},el('span',{className:'result-event-status',textContent:'경기 종료'}),swap)),
       body,state,el('footer',{},closeButton,...(menu?[menu]:[]),leave,again));
     dialog.dataset.resultLayout='ag07';dialog.dataset.resultPhase='complete';dialog.dataset.scroll='';
@@ -53,9 +53,9 @@ export function createO1ResultView({root,home=null,onAgain,onLeave}){
       if(e.carId===friend)tr.classList.add('o1-friend-row');
     });
     if(friend){
-      const rank=result.entries.find(e=>e.carId===friend)?.rank;
+      const {rank,retired}=result.entries.find(e=>e.carId===friend)??{};
       display.extras.hidden=false;display.extras.id='race-results-extra';
-      display.extras.append(el('h3',{textContent:'함께 달린 상대'}),personCard(people[friend],{note:(rank?rank+'위':'')+(forfeits.includes(friend)?' · 기권':'')}));
+      display.extras.append(el('h3',{textContent:'함께 달린 상대'}),personCard(people[friend],{note:(rank?rank+'위':'')+(retired?' · 리타이어':'')+(forfeits.includes(friend)?' · 기권':'')}));
     }
     const reopen=el('button',{type:'button',id:'race-results-open',textContent:'결과 보기'}),dockLeave=el('button',{type:'button',id:'o1-dock-leave',textContent:'방 나가기'});
     const dock=el('div',{className:'race-results-dock'},el('span',{id:'race-results-status',textContent:'경기 종료'}),reopen,dockLeave);

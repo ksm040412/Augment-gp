@@ -191,11 +191,11 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
     else if(!saving)location.assign('./season.html');
   }); // 같은 모드·난이도로 새 경기, 이전 기록에 누적하지 않음
 
-  let phase = 'racing', announced = -1, notified = false;
+  let phase = 'racing', announced = -1, shownLeft = null, notified = false;
   function waitingView(v) {
     title.textContent = '결과 계산 중';
     completedLaps();
-    summary.textContent = `완주 ${v.finished}/${v.total} · 다른 차가 완주하면 순위를 보여 드려요.` + (championshipFinish ? ' 시즌 점수를 저장한 뒤 나갈 수 있어요.' : '');
+    summary.textContent = `완주 ${v.finished}/${v.total} · 경기 시간 ${state.secondsLeft()??0}초 안에 못 들어온 차는 리타이어예요.` + (championshipFinish ? ' 시즌 점수를 저장한 뒤 나갈 수 있어요.' : '');
     body.hidden = true;
     if(display){eventState.textContent='결과 계산 중';dialog.dataset.resultPhase='waiting';}
     if (championshipFinish) { retry.disabled = true; setRetryText('결과 계산 중…'); }
@@ -221,11 +221,10 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
         v = state.snapshot();
       }
       if (v.phase === 'settling') {
-        if (v.finished !== announced) {
-          status.textContent = `완주 ${v.finished}/${v.total} · 결과 계산 중`;
-          if (dialog.open) waitingView(v);
-        }
-        announced = v.finished;
+        if (v.finished !== announced) status.textContent = `완주 ${v.finished}/${v.total} · 결과 계산 중`;
+        const left = state.secondsLeft();
+        if (dialog.open && (v.finished !== announced || left !== shownLeft)) waitingView(v);
+        announced = v.finished; shownLeft = left;
       } else if (v.phase !== phase || trigger.hidden) {
         status.textContent = v.phase === 'complete' ? '경기 종료' : '결과를 확정하지 못했습니다';
         trigger.hidden = false;
@@ -253,7 +252,7 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
           if(display)display.render({entries:v.result.entries,playerId:player,slot:playerCar.slot,lapTimes:playerCar.session.lapTimes,augmentRows:ownRows,nameFor});
           if(modernStandings)modernStandings.render(v.result.entries,player,nameFor);
           else rows.replaceChildren(...v.result.entries.map(r => {
-            const time = el('td', {}, el('span', { textContent: timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
+            const time = el('td', {}, el('span', { textContent: r.retired ? '리타이어' : timeLabel(r.adjustedElapsedTime??r.elapsedTime) }));
             if (r.sportingReview){
               const penalty=r.sportingReview.seconds;
               time.append(el('small',{className:'race-results-penalty',textContent:penalty?

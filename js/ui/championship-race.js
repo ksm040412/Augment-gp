@@ -75,7 +75,7 @@ export function qualifyingChampionshipRuntime(admission, profile) {
 // Unique fastest is awarded only with eight trustworthy official lap measurements.
 function measuredCareerEvent(race,state,round,cooked,result,branchId){
   const mine=result.entries.find(row=>row.carId==='car-0');
-  const bests=result.entries.map(e=>e.bestLap);
+  const bests=result.entries.filter(e=>!(e.retired&&e.bestLap===null)).map(e=>e.bestLap); // 한 랩도 못 끝낸 리타이어는 견줄 기록이 없다
   const fastestLap=bests.every(v=>Number.isFinite(v)&&v>0)
     ? bests.filter(t=>Math.abs(t-Math.min(...bests))<1e-7).length===1 && Math.abs(mine.bestLap-Math.min(...bests))<1e-7
     : null;
@@ -109,8 +109,8 @@ export function championshipFinisher(admission, profile) {
   let pending=null, committed=null, inFlight=null, careerReceipt=null, authentic=null;
   async function persist(result) {
     if (!pending) {
-      if (!result || result!==getRaceResult(race) || !race.cars.every(c=>c.finished && c.session.lap===round.laps &&
-          c.session.lapTimes.length===round.laps) || !result.entries.every(e=>Array.isArray(e.augments)&&e.augments.length===raceFormat(round.laps).cards))
+      if (!result || result!==getRaceResult(race) || !race.cars.every(c=>race.retired?.includes(c.id) ? !c.finished&&!c.isPlayer : c.finished && c.session.lap===round.laps &&
+          c.session.lapTimes.length===round.laps) || !result.entries.every(e=>Array.isArray(e.augments)&&(e.retired||e.augments.length===raceFormat(round.laps).cards)))
         return {ok:false,retry:false,message:'공식 8대 완주·증강 기록이 완전하지 않아 점수를 부여하지 않았습니다.'};
       try { pending=recordChampionshipResult(state,{round:round.round,trackId:round.trackId,result});authentic=result; }
       catch { return {ok:false,retry:false,message:'공식 경기 기록을 검증하지 못해 점수를 부여하지 않았습니다.'}; }
