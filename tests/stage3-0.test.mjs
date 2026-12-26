@@ -250,7 +250,7 @@ test('3-0 an exhausted settle retires the rest, archives their cards and clears 
   assert.equal(finish.advance(),2);
   assert.equal(finish.snapshot().phase,'complete');
   const mine=finish.snapshot().result.entries.find(e=>e.carId===carA);
-  assert.deepEqual([mine.retired,mine.points,mine.finishTime,mine.augments],[true,0,null,['Abandoned']]);
+  assert.deepEqual([mine.retired,mine.points,mine.finishTime,mine.augments],[true,[10,8,6,5,4,3,2,1][mine.rank-1],null,['Abandoned']]);
   assert.deepEqual(ad(r).cards,[]);
   assert.deepEqual(finishedAugmentIds(r,carA),['Abandoned']);
   assert.equal(grantAugment(r,carA,card('NotAgain',stat('grip',100))),false);

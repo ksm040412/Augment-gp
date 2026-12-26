@@ -20,7 +20,7 @@ try{
       for(let i=state.results.length;i<n;i++){
         const {trackId,round}=upcomingChampionshipRace(state);
         const entries=[10,8,6,5,4,3,2,1].map((points,k)=>({rank:k+1,carId:'car-'+((k+(i&&i+1))%8),points,elapsedTime:400+k,bestLap:38+k/10,finishTime:405+k,augments:['C01','L04','R05','C03']}));
-        const s=recordChampionshipResult(state,{round,trackId,result:{entries:i?entries:entries.map((e,k)=>k<6?e:{...e,points:0,elapsedTime:null,finishTime:null,retired:true,laps:9}),pointsTotal:i?39:36}});
+        const s=recordChampionshipResult(state,{round,trackId,result:{entries:i?entries:entries.map((e,k)=>k<6?e:{...e,elapsedTime:null,finishTime:null,retired:true,laps:9}),pointsTotal:39}});
         const written=await saveChampionshipLocked(s,{expectedState:state});if(!written.ok)throw Error(written.error);state=s;
       }return state.id;
     },n);
@@ -41,7 +41,7 @@ try{
     await page.getByLabel('가져올 시즌 코드').fill('invalid');await trigger(by('기록 확인'));assert.match(await page.locator('#feedback').innerText(),/유효한/);
     await page.getByLabel('가져올 시즌 코드').fill(code);await trigger(by('기록 확인'));await trigger(by('취소'));assert.equal(await count(),0);
     const id=await fixture(1);await page.goto(base+'season.html?result=1&id='+id);await page.getByRole('heading',{name:'하버 링 결과'}).waitFor();await fit();await page.reload();assert.equal(await count(),1);
-    await page.getByRole('heading',{name:'하버 링 결과'}).waitFor();assert.deepEqual((await page.locator('tbody tr').allInnerTexts()).map(t=>/리타이어/.test(t)&&/\+0/.test(t)),[0,0,0,0,0,0,1,1].map(Boolean));if(process.env.AGP_CAPTURES)await page.screenshot({path:process.env.AGP_CAPTURES+'/season-retired-'+width+'.png'});
+    await page.getByRole('heading',{name:'하버 링 결과'}).waitFor();assert.deepEqual((await page.locator('tbody tr').allInnerTexts()).map(t=>/리타이어/.test(t)&&/\+[12]\b/.test(t)),[0,0,0,0,0,0,1,1].map(Boolean));if(process.env.AGP_CAPTURES)await page.screenshot({path:process.env.AGP_CAPTURES+'/season-retired-'+width+'.png'});
     await trigger(by('획득 증강'));assert.equal(await page.locator('.build-list .line').count(),8);
     await trigger(by('누적 순위'));assert.equal(await page.locator('tbody tr').count(),8);
     await trigger(by('다음 경기 소개'));await page.getByRole('heading',{name:'에어로 필드'}).waitFor();

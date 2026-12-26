@@ -48,10 +48,10 @@ try{
   const rows=await all(d=>d.p.locator('#race-results tbody tr').evaluateAll(n=>n.map(r=>[r.dataset.car,...[...r.cells].filter((_,i)=>i!==1).map(c=>c.textContent.replace('YOU',''))])));
   assert.deepEqual(rows[0],rows[1],'두 화면이 같은 결과');assert.deepEqual(rows[0].map(r=>[r[0],Number(r[1]),Number(r[5])]),truth.entries.map(e=>[e.carId,e.rank,e.points]));
   truth.entries.forEach((e,i)=>{const [,,time,gap,best]=rows[0][i];assert.match(best,/^\d+:\d\d\.\d{3}$/);if(e.retired)assert.deepEqual([time,gap],['리타이어','—']);else assert.match(time,/^\d+:\d\d\.\d{3}$/);});
-  assert.match(await pc.p.locator('#race-results-summary').innerText(),/^내 차 \d위 · 리타이어 · 0점$/);assert.equal(await pc.p.locator('.result-rank-label').innerText(),'리타이어');assert.doesNotMatch(await pad.p.locator('#race-results-summary').innerText(),/리타이어/);
+  assert.match(await pc.p.locator('#race-results-summary').innerText(),/^내 차 \d위 · 리타이어 · [1-6]점$/);assert.equal(await pc.p.locator('.result-rank-label').innerText(),'리타이어');assert.doesNotMatch(await pad.p.locator('#race-results-summary').innerText(),/리타이어/);
   assert.match(await pad.p.locator('#race-results-extra').textContent(),/리타이어/);await all(async d=>{assert.equal(await d.clock(),'');await photo(d,'result');
     const wide=await d.p.evaluate(()=>[...document.querySelectorAll('#race-results td,#race-results .result-rank-label,#race-results .result-time')].filter(e=>e.checkVisibility()&&e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+e.textContent));assert.deepEqual(wide,[],d.name+' 글자 잘림');});
-  step('30초가 지나 6대가 리타이어, 두 화면이 서버와 같은 순위·0점·최고 랩을 보인다');
+  step('30초가 지나 6대가 리타이어, 두 화면이 서버와 같은 순위·점수·최고 랩을 보인다');
   await all(d=>d.press('#race-results-retry'));await until(()=>room.phase==='LOBBY','대기실');assert.equal(room.race.finishClock,undefined);await all(async d=>assert.equal(await d.clock(),''));
   assert.deepEqual(errors,[]);step('다시 경기에는 시계가 남지 않는다');
 }finally{await Promise.allSettled(browsers.map(b=>b.close()));await server.close?.();process.exitCode??=0;}

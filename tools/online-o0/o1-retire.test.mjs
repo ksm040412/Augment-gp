@@ -24,13 +24,13 @@ for(const [name,offset] of [['29.9초',-6],['정확히 30초',0],['30.1초',6]])
   assert.deepEqual(g.room.race.finishClock,{carId:'car-0',from,until:from+1800});
   x.step(1800+offset-1-(g.room.race.tick-from));if(g.room.phase==='RACING'){x.cross('car-1');assert.equal(car(b).finishTick,from+1800+offset);}
   assert.equal(g.room.phase,'FINISHED');const r=checkResult(g.room),mine=r.entries.at(-1);assert.equal(mine.carId,'car-1');
-  assert.deepEqual([!!mine.retired,mine.points,r.pointsTotal,g.room.race.tick],offset>0?[true,0,38,from+1800]:[false,1,39,from+1800+offset]);
+  assert.deepEqual([!!mine.retired,mine.points,r.pointsTotal,g.room.race.tick],offset>0?[true,1,39,from+1800]:[false,1,39,from+1800+offset]);
   if(offset>0)assert.ok(mine.bestLap>0,'끝낸 랩의 최고 랩');
   for(const p of [a,b]){assert.deepEqual(of(p,'result'),[r]);assert.deepEqual(of(p,'finishClock'),[{type:'finishClock',carId:'car-0',from,until:from+1800,tick:from}]);}
 });
 test('여러 대 리타이어: 사람과 AI에 같은 규칙, 진행 거리 순, 두 화면 결과 일치',()=>{
   const x=start(),{g,a,b}=x;x.cross('car-3','car-1');x.step(300);x.cross('car-5');x.step(2000);
-  assert.equal(g.room.phase,'FINISHED');const r=checkResult(g.room);assert.equal(r.pointsTotal,24);
+  assert.equal(g.room.phase,'FINISHED');const r=checkResult(g.room);assert.deepEqual(r.entries.map(e=>e.points),[10,8,6,5,4,3,2,1]);
   assert.deepEqual(r.entries.slice(3).map(e=>e.carId),g.room.order.filter(id=>!['car-1','car-3','car-5'].includes(id)),'결승선에 가까운 순');
   assert.deepEqual(of(a,'result'),of(b,'result'));assert.deepEqual(r.forfeits,[],'리타이어는 기권이 아니다');
   assert.ok(r.entries.every(e=>e.augments.length===g.room.laps.length),'리타이어한 차의 카드도 남는다');assert.equal(Object.keys(r.builds).length,8);

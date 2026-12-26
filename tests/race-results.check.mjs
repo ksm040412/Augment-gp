@@ -78,14 +78,14 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
     assert.ok(stats.tick > stats.finishTick); // 플레이어 뒤에도 일반 물리가 몇 틱 더 돌았다.
     assert.ok(stats.frames > 2); // 한 프레임에서 다 돌리지 않았다.
     assert.ok(stats.geom.fits && stats.geom.horizontal <= 1 && stats.geom.buttons.length === 4 && stats.geom.buttons.every(h => h >= 44), JSON.stringify(stats.geom));
-    assert.deepEqual(points.map(Number), [10,8,6,5,4,3,2,1].map((n, i) => i < 8 - late.length ? n : 0));
+    assert.deepEqual(points.map(Number), [10,8,6,5,4,3,2,1]);
     const times = await dialog.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.cells[2].textContent));
     assert.deepEqual(times.map((v) => v.startsWith('리타이어')), Array.from({ length: 8 }, (_, i) => i >= 8 - late.length));
     if (late.length) { assert.equal(stats.tick, stats.finishTick + 1800); await dialog.screenshot({ path: process.env.AGP_CAPTURES ? process.env.AGP_CAPTURES + '/retired-' + (is3d ? '3d' : '2d') + '.png' : undefined }); }
     assert.equal(await dialog.locator('tbody tr').count(), 8);
     assert.equal(await dialog.getByRole('button', {name:'증강 조합 보기'}).count(), 0);
     const first = (await read()).result;
-    assert.equal(first.pointsTotal, late.length ? 36 : 39);
+    assert.equal(first.pointsTotal, 39);
     assert.deepEqual(first.entries.filter(e => !e.retired).map(e => e.carId), stats.finalOrder);
     assert.deepEqual(first.entries.filter(e => e.retired).map(e => e.carId).sort(), late);
     for (let i=0;i<2;i++) {
@@ -110,7 +110,7 @@ async function checkRoute(query, size, is3d, { course = '하버 링', practice =
     assert.equal((await read()).phase, 'racing');
     assert.equal((await read()).result, null);
     assert.deepEqual(errors, []);
-    console.log(`통과 ${is3d ? '3D' : '2D'} ${size.width}×${size.height} · 8대 ${late.length ? '36점, 2대 리타이어' : '39점'} · ${stats.tick-stats.finishTick}틱 나눠 계산 · 닫기/재열기/회전/새 경기`);
+    console.log(`통과 ${is3d ? '3D' : '2D'} ${size.width}×${size.height} · 8대 39점${late.length ? ', 2대 리타이어' : ''} · ${stats.tick-stats.finishTick}틱 나눠 계산 · 닫기/재열기/회전/새 경기`);
   } finally { await ctx.close(); }
 }
 

@@ -115,15 +115,15 @@ test('2-4 동일 물리 틱 안 보간 기록 순서와 정확 동률 출발 칸
   assert.deepEqual(result.entries.slice(-3).map(e => [e.carId,e.points]), [['car-3',3],['car-1',2],['car-2',1]]);
 });
 
-test('2-4 한도에 걸리면 못 들어온 차를 진행 순서대로 리타이어·0점으로 확정한다', () => {
+test('2-4 한도에 걸리면 못 들어온 차를 진행 순서대로 리타이어·순위 점수로 확정한다', () => {
   const r = late({ frozen: true });
   const m = createRaceFinish(r, { limitTicks: 12 });
   runPlayer(r);
   const tick = r.tick;
   assert.equal(m.advance(), 12);
   const { phase, finished, result } = m.snapshot();
-  assert.deepEqual([phase, finished, result.pointsTotal], ['complete', 1, 10]);
-  assert.deepEqual(result.entries.map(e => [e.carId, e.rank, e.points, !!e.retired]), [[PLAYER_ID, 1, 10, false], ...[1,2,3,4,5,6,7].map(i => ['car-'+i, i + 1, 0, true])]);
+  assert.deepEqual([phase, finished, result.pointsTotal], ['complete', 1, 39]);
+  assert.deepEqual(result.entries.map(e => [e.carId, e.rank, e.points, !!e.retired]), [[PLAYER_ID, 1, 10, false], ...[1,2,3,4,5,6,7].map(i => ['car-'+i, i + 1, [8,6,5,4,3,2,1][i - 1], true])]);
   assert.strictEqual(getRaceResult(r), result);
   assert.equal(m.advance(), 0);
   assert.equal(r.tick, tick + 12);

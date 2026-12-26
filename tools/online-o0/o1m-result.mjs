@@ -14,8 +14,8 @@ export function checkResult(room,r=room.result){
     assert.ok(clock,'사람이 직접 완주하지 않았는데 리타이어가 나왔다');assert.equal(race.tick,clock.until);
     late.sort((a,b)=>validProgress(race,b)-validProgress(race,a));
     assert.deepEqual(r.entries.slice(done.length).map(e=>[e.carId,e.points,e.finishTime,e.elapsedTime,e.bestLap,e.retired,e.laps]),
-      late.map(c=>[c.id,0,null,null,c.session.lapTimes.length?Math.min(...c.session.lapTimes):null,true,c.session.lap]));
+      late.map((c,i)=>[c.id,POINTS[done.length+i],null,null,c.session.lapTimes.length?Math.min(...c.session.lapTimes):null,true,c.session.lap]));
   }
-  assert.equal(r.pointsTotal,POINTS.slice(0,done.length).reduce((n,p)=>n+p,0));
+  assert.equal(r.pointsTotal,39);
   return r;
 }

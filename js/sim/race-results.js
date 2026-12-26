@@ -33,10 +33,10 @@ export function getRaceResult(race) {
     if (augments) entry.augments = augments;
     return Object.freeze(entry);
   });
-  // 리타이어: 완주한 차 다음에 진행 거리 순. 완주 기록이 없고 0점(제안)이다. 끝낸 랩의 최고 랩은 남긴다.
+  // 리타이어: 완주한 차 다음에 진행 거리 순이고 그 순위의 점수를 받는다(사용자 결정 2026-12-26). 완주 기록은 없다. 끝낸 랩의 최고 랩은 남긴다.
   for (const id of retired) {
     const { session } = race.byId[id], augments = finishedAugmentIds(race, id);
-    entries.push(Object.freeze({ carId: id, rank: entries.length + 1, points: 0, finishTime: null, elapsedTime: null,
+    entries.push(Object.freeze({ carId: id, rank: entries.length + 1, points: RACE_POINTS[entries.length], finishTime: null, elapsedTime: null,
       bestLap: session.bestLap, retired: true, laps: session.lap, ...(augments ? { augments } : {}) }));
   }
   const result = Object.freeze({ entries: Object.freeze(entries), pointsTotal: entries.reduce((n, v) => n + v.points, 0) });

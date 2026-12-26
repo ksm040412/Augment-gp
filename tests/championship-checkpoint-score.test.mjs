@@ -21,7 +21,7 @@ import {enableDamageRecovery} from '../js/sim/damage-recovery.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 
 // late: 마지막 랩에 멈춰 세운 AI. 플레이어 완주 뒤 30초 안에 못 들어와 리타이어한다.
-for(const late of [[],['car-1','car-2']])test('restored official race yields exactly one '+(late.length?'36-point classification with two retirements':'39-point classification')+' with the original admitted object',async()=>{
+for(const late of [[],['car-1','car-2']])test('restored official race yields exactly one '+(late.length?'39-point classification with two retirements':'39-point classification')+' with the original admitted object',async()=>{
   const storage=createChampionshipMemoryStorage(), season=createChampionship({seed:93,difficulty:'normal',id:'restore-score'});
   assert.ok(saveChampionship(season,{storage,expectedState:null}).ok);
   const params=new URL(championshipRaceHref(season,readChampionship(storage).branchId),'https://example.invalid/').searchParams;
@@ -70,9 +70,9 @@ for(const late of [[],['car-1','car-2']])test('restored official race yields exa
   assert.deepEqual(choices,[3,5,7]);assert.ok(b.race.byId['car-0'].finished,'QA pilot completed the course');
   const end=createRaceFinish(b.race);
   for(let n=0;n<750&&end.snapshot().phase==='settling';n++)end.advance();
-  const result=end.snapshot().result;assert.equal(result?.pointsTotal,late.length?36:39);
+  const result=end.snapshot().result;assert.equal(result?.pointsTotal,39);
   assert.ok(b.race.cars.every(c=>late.includes(c.id)?!c.finished:c.finished&&c.session.lap===10));
-  assert.deepEqual(result.entries.filter(e=>e.retired).map(e=>[e.carId,e.points,e.finishTime]).sort(),late.map(id=>[id,0,null]));
+  assert.deepEqual(result.entries.filter(e=>e.retired).map(e=>[e.points,e.finishTime]),late.length?[[2,null],[1,null]]:[]);assert.deepEqual(result.entries.filter(e=>e.retired).map(e=>e.carId).sort(),late);
   if(late.length){assert.deepEqual(result.entries.slice(6).map(e=>e.retired),[true,true]);assert.equal(b.race.tick,b.race.byId['car-0'].finishTick+1800);}
   assert.equal(opponentAugmentReport(b.race).receipts.length,28);
   assert.ok(result.entries.every(x=>x.augments.length===4));
@@ -81,6 +81,6 @@ for(const late of [[],['car-1','car-2']])test('restored official race yields exa
   const playerPoints=championshipStandings(readChampionship(storage).state).find(c=>c.carId==='car-0').points;
   assert.ok(results.every(x=>x.seasonPoints===playerPoints),'display receipt must reflect confirmed cumulative player points');
   assert.equal(admitChampionshipRace(params,{storage}).kind,'archived');
-  assert.equal(championshipStandings(readChampionship(storage).state).reduce((sum,c)=>sum+c.points,0),late.length?36:39);
+  assert.equal(championshipStandings(readChampionship(storage).state).reduce((sum,c)=>sum+c.points,0),39);
   assert.deepEqual(readChampionship(storage).state.results[0].result.entries.map(e=>[e.carId,e.rank,e.points,e.finishTime,!!e.retired]),result.entries.map(e=>[e.carId,e.rank,e.points,e.finishTime,!!e.retired]));
 });

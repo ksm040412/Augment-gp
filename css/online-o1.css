@@ -25,8 +25,8 @@ html,body{touch-action:none}
 .signal{position:absolute;top:calc(var(--top) + 45px);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #o1-message:not(:empty){display:inline-block;padding:4px 8px;font-weight:700;color:#79f2dc;background:#101c2bed;border-radius:4px}
 /* 문제가 이어질 때만 보이는 작은 안내 */
-#o1-finish-clock:not([hidden]){display:block;width:max-content;max-width:min(46vw,440px);margin:3px auto 0;padding:2px 14px 5px;background:#101c2bb8;border-radius:6px;white-space:normal}
-#o1-finish-clock strong{display:block;font-size:clamp(30px,10vh,80px);line-height:1;font-weight:800;font-style:italic;font-variant-numeric:tabular-nums;color:#ffd27a}
+#o1-finish-clock:not([hidden]){display:block;width:max-content;max-width:min(46vw,440px);margin:3px auto 0;padding:0;background:none;border-radius:0;white-space:normal;text-shadow:0 0 2px #06101a,0 0 3px #06101a,0 1px 4px #06101ae6,0 2px 10px #06101a99}
+#o1-finish-clock strong{display:block;font-size:clamp(30px,10vh,80px);line-height:1;font-weight:800;font-style:italic;font-variant-numeric:tabular-nums;color:#ffd27a;-webkit-text-stroke:5px #06101acc;paint-order:stroke fill}
 #o1-finish-clock small{display:block;margin-top:2px;font-size:clamp(12px,1.9vh,16px);font-weight:650;color:#f2f7fa}
 #o1-finish-clock[data-urgent] strong{color:#ff7a5c}
 #o1-finish-clock[data-kind=done] strong{color:#79f2dc}
