@@ -13,7 +13,7 @@
 - 만드는 중 실패와 처리: 새 `double-tap`이 처음에 출발 전 주소를 '되돌아감'으로 잘못 세어 그 결과를 버리고 고쳤다. `menu-flow` 정지 부분이 아카데미가 열리자마자 눌러 실패해, 0.8초 뒤에 누르게 했다. `academy-icons`는 다른 검사와 함께 돌릴 때 시간이 넘어 따로 다시 돌렸다.
 - 통과(화면 없음): `npm test` 1383/1383, `app:check`, `race-loading-build --check`.
 - 통과(로컬 Chromium): `double-tap`(844×390·1180×820의 출발·연습·다시 경기 두 번, 세 크기의 아카데미·돌아가기·오류 화면, 667×320 레이스 출발), `garage-portrait`, `academy-icons`, `view3d` 44/44, `harbor3d`, `menu-flow` 완주(844×390 터치 4번 연속, 1366×768 키보드)·시즌·첫 주소, `race-loading`, `garage-browser`, `academy-ui`, `academy-drive-ui`, `race-results`, `circuit-training`.
-- 진행 중(결과를 적기 전에는 통과가 아니다): `menu-flow` 정지 부분 8조합, `double-tap`의 다시 경기 세 번 넘게 누르기.
+- 통과(이어서): `menu-flow` 정지 부분(844×390·667×375·1180×820·1366×768 × 터치·키보드 8가지), `double-tap`의 다시 경기 3번 600ms·4번 400ms·5번 250ms(844×390·1180×820).
 - 미실행: 실기기(아이패드 Safari·사지방 PC·휴대폰), WebKit, `test:browser` 전체를 한 번에 돌리기, 온라인 검사(바꾸지 않아 생략).
 - 다음 작업: v0.2.93 병합 → 최신 main 합치기·`app:pack` → PR → 독립 검수 → 사용자 병합.
 
