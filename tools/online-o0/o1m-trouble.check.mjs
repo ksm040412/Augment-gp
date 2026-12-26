@@ -36,7 +36,7 @@ for(const [name,o] of Object.entries(cases)){
     await until(async()=>{const {text,s}=await read();if(s.resolutionCap!==before.resolutionCap)steps.push(before.resolutionCap+'→'+s.resolutionCap);if(s.mirror!==before.mirror)steps.push('거울 '+(s.mirror?'켬':'끔'));before=s;seen||=text;return steps.length>=o.want.length;},'화질 단계 '+o.want,110000);
     assert.deepEqual(steps,o.want);assert.equal(before.renderWidth,Math.floor(o.width*Math.min(o.ratio,o.end[1])));
     const same=s=>assert.deepEqual([s.qualityLevel,s.resolutionCap,s.mirror,s.mirrorAutoOff,s.loweringNoGain],o.end),stopped=o.end[4];same(before);assert.equal(await p.locator('#o1-rear').isVisible(),o.end[2]);
-    if(stopped){await sleep(6500);const r=await read();same(r.s);assert.equal(r.text,'','그만둔 뒤에는 안내도 없다');}else assert.match((await read()).text,/기기가 느려 화질을 낮췄어요/);
+    if(stopped){await sleep(6500);const r=await read();same(r.s);assert.doesNotMatch(r.text,/기기가 느려/,'그만둔 뒤에는 안내도 없다');await until(async()=>(await read()).text==='','안내 없음');}else assert.match((await read()).text,/기기가 느려 화질을 낮췄어요/);
     console.log('통과: '+name+' 화질 '+steps.join(' · '));
     if(shots)await p.screenshot({path:join(shots,'slow-'+name+'.png')});
     // 거울은 사람이 다시 켤 수 있고, 켠 뒤에는 자동으로 끄지 않는다

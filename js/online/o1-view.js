@@ -12,6 +12,7 @@ import {createPointerTracker} from '../input/pointer-tracker.js';
 import {combineInputs} from '../input/combine.js';
 import {bindTouchButtons,isGameKey} from '../input/dom-bindings.js';
 import {rollStep} from './o1-motion.js';
+import {finishClockText} from './o1-finish-clock.js';
 import {createAutoQuality,createNetWatch,troubleText} from './o1-auto-quality.js';
 
 const $=id=>document.getElementById(id), ZERO=Object.freeze({steer:0,throttle:0,brake:0,steerHeld:false});
@@ -71,7 +72,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   let player={...start,id:selfId,speed:0},rivals=otherIds.map(id=>({...start,id:show(id),roll:0}));
   const rolls=new Map(otherIds.map(id=>[id,0]));let ownRoll=0,rivalSeat=null,phase='LOBBY',disposed=false,req=0,previous=0,hudAt=-Infinity,frames=0,rearBox=null;
   let go=false,lit=0,goUntil=0,resumeUntil=0,note='',cue=null,lastSelfRecovery=null,latestTick=null;
-  let idleSelf=null,idleRival=null;
+  let idleSelf=null,idleRival=null,finishClock=null;
   let showRear=true,wantSound=true,unlocking=false,contextLost=false,dirty=true;
   const scene=createHarborScene(canvas,{maxDpr:1.5,playerLivery:me.livery,playerHelmet:me.helmet,track,view:'cockpit',artPack,boards:artPack.filterBrakeBoards?artPack.filterBrakeBoards(trackDef?.brakeBoards??null):trackDef?.brakeBoards??null,
     player:{id:show(selfId),pose:()=>player,speed:()=>player.speed||0,steer:()=>player.steer||0,roll:()=>ownRoll,ghost:()=>!!player.done},
@@ -89,7 +90,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   }
   const off=input.attach({allowed:()=>!disposed&&!contextLost&&drivable(phase)&&!document.hidden,input:onInput});
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
-  const net=createNetWatch(),trouble=$('o1-trouble');
+  const net=createNetWatch(),trouble=$('o1-trouble'),clockText=$('o1-finish-clock');
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
   stage.dataset.self=selfId;stage.dataset.view=scene.view;stage.dataset.phase=phase;
   stage.removeAttribute('data-rendered');
@@ -173,6 +174,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
     showText($('o1-rival-act'),(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
+    showText(clockText,phase==='RACING'&&finishClock?finishClockText(finishClock,{tick:state.tick,done:!!p.done,name:$('o1-rival-name').textContent}):'');
     const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
       idleSelf?.state==='warn'?(idleSelf.why==='blocked'?'벽에 막혀 있어요 · ':'조작이 없어요 · ')+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
@@ -193,7 +195,7 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   const screen=()=>({width:Math.round(canvas.clientWidth),height:Math.round(canvas.clientHeight),ratio:window.devicePixelRatio||1,renderWidth:canvas.width,renderHeight:canvas.height,mirror:showRear&&!!rearBox,...quality.state()});
   return {trackId,screen,setView,clearInput,setRival,
     // 경기 길이만 바뀌면 3D 장면은 두고 카드 설명만 새 길이로 다시 붙인다.
-    lapsChanged(){cards?.destroy();cards=mountCards();},setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setStatus(text){note=String(text??'');},
+    lapsChanged(){cards?.destroy();cards=mountCards();},setPhase,setSignal,setIdle(m){idleSelf=m.get(selfId)??null;idleRival=m.get(humanId)??null;},setFinishClock(clock){finishClock=clock;},setStatus(text){note=String(text??'');},
     stats:()=>({frames,tick:latestTick,selfId,phase,view:scene.view,rendered:frames>0,art:artPack.id,visualBuild:artEvidence(),rivalLook:frames?scene.stats().car.rivalLook:null,self:{...player},
       others:rivals.map(p=>({...p})),input:{...input.sample()}}),
     dispose(){
@@ -201,6 +203,6 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
       scene.resetRearMirror();scene.disposeDriverAppearance();scene.renderer.dispose();scene.renderer.forceContextLoss();
       // A later room gets its own canvas/context; never initialize WebGL on an explicitly lost canvas.
       canvas.replaceWith(canvas.cloneNode(false));stage.removeAttribute('data-rendered');stage.removeAttribute('data-self');stage.dataset.phase='LOBBY';
-      signals.hidden=true;showText(message,'');showText(trouble,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
+      signals.hidden=true;showText(message,'');showText(trouble,'');showText(clockText,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
     }};
 }

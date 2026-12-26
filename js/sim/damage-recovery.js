@@ -115,7 +115,8 @@ const validOffer = (x) => (Number.isSafeInteger(x) && x >= 0) || (typeof x === '
 export function archivedRepair(race) { return states.get(race)?.archive ?? null; }
 export function endRaceRepair(race) {
   const s = states.get(race);
-  if (!s || s.archive || race.finishOrder.length !== s.byId.size || !race.cars.every(x => x.finished)) return false;
+  if (!s || s.archive || race.finishOrder.length + (race.retired?.length ?? 0) !== s.byId.size ||
+    !race.cars.every(x => x.finished || race.retired?.includes(x.id))) return false;
   s.archive = Object.freeze(Object.fromEntries([...s.byId].map(([id, row]) => [
     id, Object.freeze({ meters: row.meters, emergencyUses: row.emergencyLaps.length,
       history: row.history, lastReset: row.lastReset }),

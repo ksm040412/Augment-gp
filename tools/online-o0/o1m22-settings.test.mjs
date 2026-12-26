@@ -2,6 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {of,rig,T} from './o1m-rig.mjs';
+import {checkResult} from './o1m-result.mjs';
 import {LOBBY_GRACE_MS} from './room.mjs';
 import {createRoomHost} from './room-host.mjs';
 import {ONLINE_COURSES,neededMs,settingsFault} from '../../js/online/o1-settings.js';
@@ -69,7 +70,7 @@ test('경기 중과 선택 중에 재접속해도 같은 서킷과 길이를 받
   const offer=of(b,'stage').at(-1).view;assert.equal(back(b).phase,'PICK');assert.deepEqual(of(b,'stage').at(-1).view,offer);assert.equal(offer.totalLaps,7);
   g.stage();g.run(()=>g.room.race.tick>900);assert.equal(back(a).phase,'RACING');
   g.auto=false;g.run(()=>g.room.phase==='PICK');assert.equal(g.room.seq,2);assert.equal(back(a).phase,'PICK');
-  g.auto=true;g.stage();g.run();assert.equal(g.room.phase,'FINISHED');assert.equal(of(a,'result').at(-1).pointsTotal,39);assert.deepEqual(of(a,'result').at(-1).forfeits,[]);
+  g.auto=true;g.stage();g.run();assert.equal(g.room.phase,'FINISHED');checkResult(g.room,of(a,'result').at(-1));assert.deepEqual(of(a,'result').at(-1).forfeits,[]);
 });
 test('다시 경기는 설정을 유지한 채 대기실로 가고, 거기서 바꿀 수 있다',()=>{
   const {g,a,b}=fresh();change(g,a,'crescent-bay',4);for(const p of g.players)g.prepare(p);g.stage();g.run();

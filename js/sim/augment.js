@@ -565,6 +565,18 @@ export function settleAugmentStep(race, step) {
   if (race.finishOrder.length === race.cars.length) endRaceAugments(race);
 }
 
+// 리타이어한 차의 장착 카드·진화·시너지를 완주한 차와 같은 결과 기록으로 남긴다. 새로 발동시키지 않는다.
+export function retireAugments(race, carIds) {
+  const runtime = races.get(race);
+  if (runtime) for (const id of carIds) {
+    for (const { data, progress } of runtime.cars.get(id) ?? []) if (data === STAGE4_AUGMENTS.C06) cancelC06(progress[0]);
+    race.synergyTrial?.finish(id);
+    finishAugmentCar(runtime, id, isEvolutionRace(race));
+    if (feedbackScope(race, id)) publishFeedback(race, id, race.tick, null, null);
+  }
+  endRaceAugments(race); // 8대가 모두 들어왔을 때와 같은 끝
+}
+
 // Terminal incomplete/abandoned runs get no fabricated standings; clear only working state.
 export function endRaceAugments(race) {
   const runtime = runtimeOf(race);

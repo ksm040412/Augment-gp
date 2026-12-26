@@ -234,14 +234,14 @@ function roundResult(s){
   const entries=record.result.entries,me=entries.find(e=>e.carId==='car-0'),sub={...s,results:s.results.slice(0,round)},scored=championshipStandings(sub),
     before=championshipStandings({...s,results:s.results.slice(0,round-1)});
   const rows=entries.map(e=>{const a=scored.find(v=>v.carId===e.carId),b=before.find(v=>v.carId===e.carId);const change=b.rank-a.rank;
-    return {player:e.carId==='car-0',cells:['P'+e.rank,driver(e.carId),lapTime(e.adjustedElapsedTime??e.elapsedTime),lapTime(e.bestLap),'+'+e.points,String(a.points),'P'+a.rank+(round===1?'':change===0?' (=)':change>0?' (↑'+change+')':' (↓'+(-change)+')')]};
+    return {player:e.carId==='car-0',cells:['P'+e.rank,driver(e.carId),e.retired?'리타이어':lapTime(e.adjustedElapsedTime??e.elapsedTime),lapTime(e.bestLap),'+'+e.points,String(a.points),'P'+a.rank+(round===1?'':change===0?' (=)':change>0?' (↑'+change+')':' (↓'+(-change)+')')]};
   });
   main.append(heading('OFFICIAL RESULTS　 /　 ROUND '+pad(round),course(record.trackId).ko+' 결과','P'+me.rank+' · 플레이어 +'+me.points+'점'),
     tabs([['results','경기 기록'],['cards','획득 증강'],['points','누적 순위']],['results','cards','points'].includes(tab)?tab:'results',k=>go('result',{tab:k})));
   const careerHost=el('div','result-career');careerHost.dataset.careerRun=s.id;careerHost.dataset.careerRound=String(round);
   main.append(careerHost);syncCareerUI(false);
   if(tab==='cards'){
-    const list=el('div','build-list');entries.forEach(e=>list.append(group('line',el('b','','P'+e.rank),el('div','',team(e.carId)),el('span','',cardNames(e)))));main.append(panel('경기별 증강 조합',list));
+    const list=el('div','build-list');entries.forEach(e=>list.append(group('line',el('b','','P'+e.rank),el('div','',team(e.carId)+(e.retired?' · 리타이어':'')),el('span','',cardNames(e)))));main.append(panel('경기별 증강 조합',list));
   }else if(tab==='points')main.append(panel(round+'전 종료 시 순위',standings(sub)));
   else main.append(panel('공식 분류',table('경기 시간은 정산된 기록입니다.',['순위','차량 / 팀','경기 기록','베스트랩','승점','누적','종합'],rows)));
   const navigation=actions();if(archiveView)navigation.append(s.results.length===10?button('시즌 최종 결산',()=>go('final'),true):button('다른 저장본 보기',manageCopies,true));
@@ -259,7 +259,7 @@ function final(s){
   if(tab==='history'){
     const byRound=el('div','history');for(const rec of s.results){
       const d=el('details'),p=rec.result.entries.find(e=>e.carId==='car-0');d.append(el('summary','',pad(rec.round)+'　'+course(rec.trackId).ko+'　·　P'+p.rank+'　+'+p.points+'점'),
-        table('전 차량 · 공식 순위와 획득 증강',['순위','차량 / 팀','득점','증강 조합'],rec.result.entries.map(e=>({player:e.carId==='car-0',cells:['P'+e.rank,team(e.carId),String(e.points),cardNames(e)]}))),button('경기 상세',()=>go('result',{round:rec.round,tab:'results'})));byRound.append(d);
+        table('전 차량 · 공식 순위와 획득 증강',['순위','차량 / 팀','득점','증강 조합'],rec.result.entries.map(e=>({player:e.carId==='car-0',cells:['P'+e.rank,team(e.carId)+(e.retired?' · 리타이어':''),String(e.points),cardNames(e)]}))),button('경기 상세',()=>go('result',{round:rec.round,tab:'results'})));byRound.append(d);
     }main.append(panel('경기별 순위 · 포인트 · 조합',byRound));
   }else main.append(panel('최종 순위표',standings(s)));
   main.append(actions(button('새 시즌',()=>{archiveView=null;go('new');},true),button('시즌 메뉴',rootHome)));
