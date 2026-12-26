@@ -91,3 +91,16 @@ test('거울은 본 화면이 계산한 자리를 다시 계산하지 않고, �
   assert.equal(during, false); assert.equal(world.matrixWorldAutoUpdate, true); assert.equal(m.failed(), false);
   m.prepare((c) => { assert.ok(target?.isRenderTarget); assert.ok(c.layers.isEnabled(MIRROR_LAYER)); }); assert.equal(target, null);
 });
+
+test('거울 속 먼 차도 몸체와 칠한 색은 가까울 때와 같다 (온라인 상대 스킨 포함)', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (u) => new Response(await readFile(new URL(u))));
+  const kit = await loadRaceCar(), scene = new T.Scene();
+  const roots = [0, 1, 2].map((i) => { const root = new T.Group(); root.position.x = -30 * i; scene.add(root); return { id: 'car-' + i, own: i === 0, root, ghost: () => false, ...(i === 1 ? { skin: true } : {}) }; });
+  const rig = mountAG04Vehicles(kit, { scene, roots });
+  rig.update({ wheelOwners: roots, cockpitOwn: true, camera: eye(), cull: true });
+  for (const i of [1, 2]) {
+    const back = roots[i].root.getObjectByName('ag04-rear-view-car-car-' + i), live = roots[i].root.getObjectByName('ag04-car-car-' + i);
+    assert.ok(back.visible); assert.deepEqual(back.children.map((m) => m.geometry), live.children.map((m) => m.geometry));
+    for (const m of back.children) assert.ok(m.layers.isEnabled(MIRROR_LAYER) && !m.layers.isEnabled(0), m.name);
+  }
+});

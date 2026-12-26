@@ -20,8 +20,9 @@ export function pickCloseCars(cars,held,limit=CLOSE_CARS){
   return cars.filter(c=>held.has(c.id)?c.distance<limit.leave&&c.forward>limit.behind:c.distance<limit.enter&&c.forward>limit.ahead)
     .map(c=>[c.distance-(held.has(c.id)?limit.edge:0),c.id]).sort((a,b)=>a[0]-b[0]).slice(0,limit.count).map(c=>c[1]);
 }
-// The rear view is 240x80 pixels: from this far behind a car is drawn with the
-// distant model there (제안). The main view is not affected.
+// The rear view is 240x80 pixels: from this far behind a car gets the distant wheels
+// there (제안). Its body stays the same one: the distant body has no accent paint on
+// the nose and front wing, and that shows. The main view is not affected.
 export const REAR_CARS=Object.freeze({simple:14,slack:1});
 const REAR_WIDTH=Math.tan(MIRROR.vfov*Math.PI/360)*MIRROR.width/MIRROR.height, WHEEL_REACH=.6;
 const WHEELS=Object.freeze([
@@ -291,7 +292,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         m.name=`ag04-${role}-${r.id}${lod==='live'?'':'-'+lod}`;
         if(role==='halo')m.renderOrder=10;
         group.add(m);nodes.push({role,m,detail,lod,fine,tags,overlay,use:''});
-        if(rear&&lod==='far'){                  // the same distant geometry, for the rear view only
+        if(rear&&lod==='live'){                 // the same body and paint, for the rear view only
           const back=new T.Mesh(geometry,mat(role,fine,false,true,'rear'));back.name=`ag04-${role}-${r.id}-rear`;back.layers.set(mirrorLayer);
           rear.add(back);nodes.push({role,m:back,detail,lod:'rear',fine,tags,overlay,use:'rear'});
         }
@@ -354,14 +355,15 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     mirrorSurface.color.set(map?0xffffff:0x93abb7);
     if(changed)mirrorSurface.needsUpdate=true;
   }
-  // Which model of a car the rear view needs: none (cannot be in the picture), the
-  // near one, or from REAR_CARS.simple metres behind the distant one.
+  // How the rear view shows a car: none (cannot be in the picture), near, or from
+  // REAR_CARS.simple metres behind simple (distant wheels, its own body materials).
   function rearView(car){
     if(!own?.root.visible)return 'none';
     way.set(1,0,0).applyQuaternion(own.root.quaternion);
     const dx=car.root.position.x-own.root.position.x,dz=car.root.position.z-own.root.position.z,
       behind=-(dx*way.x+dz*way.z)-MIRROR.back,side=Math.abs(dz*way.x-dx*way.z);
     if(behind<-3||behind>MIRROR.far+3||side>(behind+3)*REAR_WIDTH+3)return 'none';
+    if(car.lod==='far')return 'near';            // the main view already uses the distant model
     return behind>REAR_CARS.simple+(car.rearView==='simple'?-REAR_CARS.slack:REAR_CARS.slack)?'simple':'near';
   }
   // cull: the camera already stands where this frame is drawn from, so wheels outside its picture are left out.
@@ -411,7 +413,7 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         matrix.multiplyMatrices(car.root.matrix,baseMatrix);
         const melt=car.spin[w.front?0:1];
         if(!crop||seen()){drawnWheels++;for(const b of tiles.get(profile))place(b,melt);}
-        if(rear!=='none'){rearWheels++;for(const b of rearTiles.get(PROFILES[rear==='simple'?2:1][w.front?0:1]))place(b,melt);}
+        if(rear!=='none'){rearWheels++;for(const b of rearTiles.get(PROFILES[farLOD||rear==='simple'?2:1][w.front?0:1]))place(b,melt);}
         if(farLOD)far++;else if(car.own)high++;else near++;
       }
     }
