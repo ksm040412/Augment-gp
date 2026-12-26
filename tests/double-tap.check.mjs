@@ -37,8 +37,8 @@ try {
     for (const [part, free, label] of [['race', false, '레이스 출발'], ['free', true, '연습 출발']]) if (PARTS.includes(part)) for (const gap of GAPS) {
       const p = await open(), at = await start(p, free); const done = twice(p, at, gap); const seen = stays(p, `${label} 두 번 ${gap}ms → 경기 유지`, /ag07\.html/); await done; await seen; await p.context().close();
     }
-    // 다시 경기는 같은 주소를 새로 여는 동안 두 번째 누름이 옛 화면에 닿으므로, 세 번 누르기도 본다
-    if (PARTS.includes('retry')) for (const [gap, n] of [...GAPS.map((g) => [g, 2]), [250, 3]]) {
+    // 다시 경기는 같은 주소를 새로 여는 동안 두 번째 누름이 옛 화면에 닿으므로, 세 번 넘게 누르기도 본다 (고치기 전에는 여기서 실패했다)
+    if (PARTS.includes('retry')) for (const [gap, n] of [...GAPS.map((g) => [g, 2]), [600, 3], [400, 4], [250, 5]]) {
       const p = await open(true); await p.goto(base + '?view=3d&race=1&art=ag07&track=harbor-ring&laps=4'); await awaitRace(p); await driveToFinish(p, 'click');
       if (!await p.locator('#race-results[open]').count()) await p.locator('#race-results-open').click().catch(() => {});
       await p.locator('#race-results tbody tr').nth(7).waitFor({ timeout: 90000 }); const at = await middle(p.locator('#race-results-retry')); await p.evaluate(() => { window.__old = true; });
