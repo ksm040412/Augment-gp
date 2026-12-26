@@ -214,6 +214,13 @@ test('온라인 서버 주소 자리는 한 줄뿐이고 비어 있거나 우리
   for(const f of shipped)if(f!=='js/online/o1-server.js')assert.doesNotMatch(read(f),/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/,f);
 });
 
+test('친구 화면의 새 스타일 이름은 친구 화면에서만 쓴다 (결과표의 친구 줄을 깨뜨린 적이 있다)',()=>{
+  const css=read('css/online-o1.css'),at=css.indexOf('/* 친구 화면(멀티플레이 안)');assert.ok(at>0);
+  const names=new Set([...css.slice(at).matchAll(/\.(o1-[a-z-]+)/g)].map(m=>m[1]).filter(n=>!n.startsWith('o1-person')));assert.ok(names.size>=10&&names.has('o1-friend-item'));
+  for(const n of names){const used=new RegExp('(?<![\\w-])'+n+'(?![\\w-])');assert.doesNotMatch(css.slice(0,at),used,n);
+    for(const f of shipped)if(!f.startsWith('css/')&&f!=='js/online/o1-friends.js')assert.doesNotMatch(read(f),used,n+' '+f);}
+});
+
 test('멀티플레이는 메인 메뉴의 링크로만 이어지고, 저장은 차고 읽기 한 곳뿐이다',()=>{
   assert.match(read('online-o1.html'), /src="\.\/js\/online\/o1-client\.js"/);
   for(const f of shipped){
