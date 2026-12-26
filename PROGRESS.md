@@ -10,7 +10,7 @@
 - 검사 기준: `o1-motion` 20개는 고치지 않고 모두 통과한다. `o1-rough`의 '예전과 똑같음' 검사만 새 값으로 바꾸고 예전보다 나쁘지 않은지도 함께 본다. 새 검사 `o1-jolt.test.mjs`(시드 3개, 네 가지 화면, 충돌 뒤 위치, 스핀 방향, 바퀴).
 - 만드는 중 실패와 처리: 급정지 나쁨의 '30cm 튐 0장'이 0.307m 한 장으로 실패했다. 기준은 두고 내 차 충돌 보정을 70 → 75ms로 부드럽게 해 통과했다. 부딪힌 뒤 상대 위치 오차가 좋은 통신에서 커진 것을 새로 재서 찾아 고쳤다. `o1m-trouble` 세 기기는 새로 넣은 기대 문구가 이 환경(1초에 한 장)에서 '—'로 나와 실패했고 검사를 고쳐 다시 돌렸다.
 - 물리, 서버 60Hz, 스냅샷 20Hz, 통신 형식, `js/sim`, 자동 화질 규칙은 바꾸지 않았다. 그래서 싱글 결과 비교는 돌리지 않았다.
-- 통과(화면 없음): `npm test` 1375/1375, `app:check`, `check:prd`, `check:augments`, @SERVER@.
+- 통과(화면 없음): `npm test` 1375/1375, `app:check`, `check:prd`, `check:augments`, 온라인 Node 249/249, `worker.test`·`doors.test` 25/25, Node ↔ workerd 비교 14/14, workerd 온라인 묶음 242 통과·1 건너뜀(Node HTTP 전용). 온라인 Node는 처음에 검사용 복사본에 `ws` 패키지가 빠져 8개 파일이 실패했고, 채운 뒤 그 파일들만 다시 돌렸다. 새 `o1-jolt`는 오래 걸리는 계산이라 workerd 묶음에 넣지 않았다(Node에서만).
 - 통과(로컬 Chromium, 차례로): `o1m-grid`(미니맵 위치 = 3D 위치 확인 추가), `o1m-trouble` 세 기기, `friends.check` `play`·`wait`·`refuse`·`closed`, `o1m22-lobby`, `o1m2-augment`, `o1-return`, `o1c-browser`, `o1c-service-ui`, `o1-quality-ui`, `o1-browser`, Cloudflare `browser.check`, `patch-notes-design`, `app-update`, `app-auto-update`의 v0.2.88·v0.2.89 업데이트와 `auto`·`break`·`kill`·`multi`.
 - 미실행: 실제 온라인 서버, 실기기, WebKit, 전체 `npm run test:browser`, `app-auto-update`의 v0.2.73~v0.2.87 항목, `o1-browser-matrix`·`o1c-hud-layout`.
 - 다음 작업: 독립 검수 → 사용자 병합 → 사용자 배포 뒤 실기기 확인 → 30초 리타이어(별도 PR).
