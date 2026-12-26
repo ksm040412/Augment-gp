@@ -681,3 +681,4 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
 }
 
 #view3d-checkpoint-status button:not([hidden]) { pointer-events: auto; margin-inline-start: .5em; }
+#race-results .result-retired{color:#ffb38a;font-weight:700}

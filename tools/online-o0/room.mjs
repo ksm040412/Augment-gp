@@ -28,6 +28,7 @@ import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
 import { emergencySelectionView, transactEmergency } from '../../js/sim/repair-trade.js';
 import { registerRepairBudget } from '../../js/sim/repair-budget.js';
 import { O1ContactWire } from './o1-contact-wire.mjs';
+import { retireLate, startFinishClock } from '../../js/sim/retire.js';
 import { getRaceResult } from '../../js/sim/race-results.js';
 import { createRng, nextFloat, streamSeed } from '../../js/sim/rng.js';
 import { WIRE_VERSION } from '../../js/online/o1-wire.js';
@@ -149,6 +150,7 @@ export class O0Room {
     else this.sendSelectionState(seat);
     if(this.grid){seat.status=null;this.sendStatus(seat);seat.send({type:'loadouts',cars:this.shownCards});}
     for(const s of this.seats)if(this.idleState(s)!=='off')seat.send(this.idleMessage(s));
+    if(this.race.finishClock)seat.send(this.clockMessage());
     if(this.result){
       if(!seat.sawResult){seat.sawResult=true;this.returnedAt=this.now();} // 늦게 본 사람에게도 결과를 볼 시간을 준다
       seat.send(this.result);this.againState();
@@ -187,6 +189,15 @@ export class O0Room {
       Object.assign(s,{ready,loaded:false,again:false,appliedSeq:-1,nextSeq:null,steer:0,queue:[],op:-1,forfeit:false,idle:0,blocked:0,blockedAt:null,auto:false,pressing:false,gas:false,sawResult:false,status:null,cue:0});
     }
   }
+  // 30초 리타이어. 두 사람 중 연결된 채 자기 차를 직접 몰아 먼저 완주한 사람부터 센다(2026-12-25 사용자 결정).
+  // 끊기거나 조작이 없어 AI가 몰던 차, 기권한 사람의 차가 들어온 것으로는 시작하지 않는다.
+  watchFinish(){
+    if(!this.o1||this.race.finishClock)return;
+    const first=this.race.finishOrder.find(id=>this.race.byId[id].finishTick===this.race.tick&&this.seats.some(s=>s.carId===id&&s.send&&!s.auto&&!s.out));
+    if(!first)return;
+    startFinishClock(this.race,first);this.broadcast(this.clockMessage());
+  }
+  clockMessage(){return {type:'finishClock',...this.race.finishClock,tick:this.race.tick};}
   finished(seat){return this.race.byId[seat.carId].finished;}
   // 조작이 없는 사람 안내. 스냅샷 형식은 그대로 두고 상태가 바뀔 때만 따로 보낸다.
   isBlocked(s){return s.blocked>=BLOCKED.ticks-BLOCKED.warnTicks;}
@@ -555,6 +566,7 @@ export class O0Room {
     const prior=this.o1?[...this.race.contact.pairs.values()]:null;
     stepRace(this.race);this.counters.steps++;
     if(this.o1)this.contactWire.afterStep(this.race,prior);
+    this.watchFinish();
     this.watchIdle();
     // Acknowledgment is advanced only after the authority has actually stepped
     // under this seat's control. Input submission cannot imply simulated time.
@@ -565,11 +577,11 @@ export class O0Room {
     // 두 사람 중 앞선 사람이 다음 선택 랩에 들어가면 모두 멈춘다. 8대에서 기권한 사람의 차는 기준이 아니다.
     if(this.seq<this.laps.length&&this.seats.some(s=>!(this.grid&&s.out)&&this.race.byId[s.carId].session.lap>=this.laps[this.seq]-1)){this.open(now);if(this.grid)return;}
     if(this.grid&&this.race.tick%3===0)for(const s of this.seats)this.sendStatus(s,this.race.tick%STATUS_TICKS!==0);
-    if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)){
+    if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)||retireLate(this.race)){
       this.phase='FINISHED';this.terminalAt=now;
       const full=getRaceResult(this.race);
       const entries=full?.entries??raceStandings(this.race).map(r=>({carId:r.id,rank:r.position,finishTime:r.finishTime,
-        ...(this.o1?{elapsedTime:Math.max(0,r.finishTime-this.goTick*DT),bestLap:this.race.byId[r.id].session.bestLap}:{})}));
+        ...(this.o1?{elapsedTime:r.finished?Math.max(0,r.finishTime-this.goTick*DT):null,bestLap:this.race.byId[r.id].session.bestLap,...(r.finished?{}:{retired:true,laps:r.lap})}:{})}));
       this.result={type:'result',resultId:this.runId+':1',entries,pointsTotal:full?.pointsTotal??null,tick:this.race.tick,
         // 결과 화면이 싱글과 같은 표를 그리는 데 쓰는 두 사람의 랩 기록과 출발 칸
         ...(this.o1?{people:this.people(),lapTimes:Object.fromEntries(this.seats.map(s=>[s.carId,[...this.race.byId[s.carId].session.lapTimes]])),

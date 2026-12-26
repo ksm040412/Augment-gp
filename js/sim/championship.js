@@ -53,15 +53,28 @@ export function upcomingChampionshipRace(s) {
     launchSeed:streamSeed(s.seed,'championship-v1:launch:'+round),raceSeed:streamSeed(s.seed,'championship-v1:race:'+round)});
 }
 
+const cardList=(v,n,trackId)=>exactArray(v,n) && v.every(id=>typeof id==='string' && owns(cards,id) &&
+  (id!=='L05'||trackId==='harbor-ring')) && new Set(v).size===n;
 // Copy only official classification, times and confirmed acquisition IDs; no live car/driver/card objects.
 // Sporting decisions are already reflected in the official order. Never re-sort by the unadjusted finish time.
-function officialSummary(r, trackId, cardCount) {
+// 30초 리타이어(js/sim/retire.js)한 차는 완주한 차 뒤에 진행 거리 순으로 오고 점수는 순위대로다. 시즌은 플레이어 완주부터 세므로 플레이어는 리타이어하지 않는다.
+// 리타이어가 없는 기록은 이전 저장본과 글자까지 같다.
+function officialSummary(r, trackId, {cards:cardCount,laps}) {
   check(plain(r) && r.pointsTotal === 39 && exactArray(r.entries,8),'8대의 공식 결과·39점이 필요합니다.');
+  let out=0;
   const seen = new Set();
   const entries=r.entries.map((e,i)=>{
+    const retired=plain(e) && owns(e,'retired') && e.retired===true;
     check(plain(e) && carIds.includes(e.carId) && !seen.has(e.carId) &&
-      e.rank===i+1 && e.points===RACE_POINTS[i],'참가 차량·공식 순위·배점이 맞지 않습니다.');
+      e.rank===i+1 && e.points===RACE_POINTS[i] && (retired||!out),'참가 차량·공식 순위·배점이 맞지 않습니다.');
     seen.add(e.carId);
+    if (retired) {
+      out++;
+      check(e.carId!=='car-0' && e.finishTime===null && e.elapsedTime===null && Number.isSafeInteger(e.laps) && e.laps>=0 && e.laps<laps &&
+        (e.bestLap===null || (time(e.bestLap) && e.bestLap>0 && e.laps>0)),'리타이어 기록이 올바르지 않습니다.');
+      check(Array.isArray(e.augments) && e.augments.length<=cardCount && cardList(e.augments,e.augments.length,trackId),'리타이어한 차의 증강 기록이 올바르지 않습니다.');
+      return freeze({carId:e.carId,rank:e.rank,points:e.points,finishTime:null,elapsedTime:null,bestLap:e.bestLap,retired:true,laps:e.laps,augments:freeze([...e.augments])});
+    }
     check(time(e.finishTime) && time(e.elapsedTime) && e.elapsedTime<=e.finishTime &&
       (e.bestLap===null || (time(e.bestLap) && e.bestLap>0 && e.bestLap<=e.elapsedTime)),'경기 기록이 올바르지 않습니다.');
     const row={carId:e.carId,rank:e.rank,points:e.points,finishTime:e.finishTime,elapsedTime:e.elapsedTime,bestLap:e.bestLap};
@@ -72,8 +85,7 @@ function officialSummary(r, trackId, cardCount) {
         Math.abs(e.adjustedElapsedTime-e.elapsedTime-seconds)<1e-7,'가산 시간 기록이 맞지 않습니다.');
       row.adjustedElapsedTime=e.adjustedElapsedTime; row.penaltySeconds=seconds;
     }
-    check(exactArray(e.augments,cardCount) && e.augments.every(id=>typeof id==='string' && owns(cards,id) &&
-      (id!=='L05'||trackId==='harbor-ring')) && new Set(e.augments).size===cardCount,
+    check(cardList(e.augments,cardCount,trackId),
       '공식 경기에서 실제 획득한 서로 다른 증강 '+cardCount+'장이 필요합니다.');
     row.augments=freeze([...e.augments]);
     return freeze(row);
@@ -82,7 +94,7 @@ function officialSummary(r, trackId, cardCount) {
 }
 function ledgerRecord(row,i,s){
   check(plain(row) && row.round===i+1 && row.trackId===CHAMPIONSHIP_SCHEDULE[i],'경기 번호와 고정 코스 순서가 다릅니다.');
-  return freeze({round:row.round,trackId:row.trackId,result:officialSummary(row.result,row.trackId,savedFormat(s.laps).cards)});
+  return freeze({round:row.round,trackId:row.trackId,result:officialSummary(row.result,row.trackId,savedFormat(s.laps))});
 }
 export function validateChampionship(s){
   try{
