@@ -56,7 +56,7 @@ try{
  await ok.click();await modal.waitFor({state:'detached'});
  // Real season menu with actual single-current note UI (same exported view used by
  // automatic app notification); this yields the reference-comparison screenshots.
- await p.goto(base+'season.html');await p.waitForFunction(()=>document.querySelector('#build-number')?.textContent.includes('0.2.91'));
+ await p.goto(base+'season.html');await p.waitForFunction(()=>document.querySelector('#build-number')?.textContent.includes('0.2.92'));
  const open=n=>p.evaluate(async x=>{const {openDialog}=await import('./js/ui/patch-notes-view.js');openDialog('업데이트 완료',[x]);},n);
  // 수정 한 줄뿐인 최신 노트는 낮은 화면에서도 다 보일 수 있다. 창·단추 검사는 똑같이 하고, 꼭 밀어 봐야 하는 검사는 내용이 있는 최근 노트로 한다.
  await open(notes[0]);await modal.waitFor();
@@ -76,9 +76,9 @@ try{
  await ok.click();await modal.waitFor({state:'detached'});
  // Real app home auto entry, with exactly the prior seen version on this ephemeral origin.
  await p.evaluate(()=>localStorage.setItem('augment-gp.patch-notes.v1',JSON.stringify({seen:'0.2.84'})));
- await p.goto(base+'app.html');await modal.waitFor();assert.deepEqual(await modal.locator('.patch-version').allInnerTexts(),['v0.2.91','v0.2.90','v0.2.89','v0.2.88','v0.2.87','v0.2.86','v0.2.85']);
+ await p.goto(base+'app.html');await modal.waitFor();assert.deepEqual(await modal.locator('.patch-version').allInnerTexts(),['v0.2.92','v0.2.91','v0.2.90','v0.2.89','v0.2.88','v0.2.87','v0.2.86','v0.2.85']);
  if(out)await p.screenshot({path:join(out,'patch-app-home.png')});
- await ok.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('augment-gp.patch-notes.v1'))?.seen==='0.2.91');
+ await ok.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('augment-gp.patch-notes.v1'))?.seen==='0.2.92');
  assert.deepEqual(errors,[]);
  console.log('PASS patch-notes actual season + application',JSON.stringify(measurements));
 }finally{await ctx.close();await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

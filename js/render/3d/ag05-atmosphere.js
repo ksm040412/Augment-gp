@@ -406,7 +406,7 @@ function installReceivers(roots,casters){
       maxRatio=Math.max(maxRatio,values[i]);
     }
   }
-  return {update,stats:()=>({shadeActors:liveRoots.length,receiveMeshes:receivers.length,
+  return {update,finish:linkMaterial,stats:()=>({shadeActors:liveRoots.length,receiveMeshes:receivers.length,
     currentlyShaded:darkened,strongestDirectAttenuation:+maxRatio.toFixed(3)})};
 }
 
@@ -469,5 +469,5 @@ export function installAG05Atmosphere({renderer,scene,track,meshes,ambient,sun,s
     const n=Number.isFinite(now)?Math.floor(Math.max(0,now)*.012)%7200:0;
     if(n!==tide){tide=n;water.uniforms.tide.value=tide/12;}
     receive.update();
-  },stats,textureSources:()=>maps.slice()};
+  },finish:receive.finish,stats,textureSources:()=>maps.slice()};
 }
