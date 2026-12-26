@@ -1,6 +1,6 @@
 # 진행 기록
 
-### 2026-12-26 · 멀티플레이 친구 화면과 서버 보완 (v0.2.93, M3-2 [PR 1]) — v0.2.92 병합 대기
+### 2026-12-26 · 멀티플레이 친구 화면과 서버 보완 (v0.2.93, M3-2 [PR 1]) — 독립 검수 통과, 사용자 병합 대기
 
 - 이유: 사용자 지시(M3-2). 1단계 서버는 독립 검수를 통과했다. 규칙, 값(모두 제안), 한계는 `docs/ONLINE-FRIENDS.md`.
 - **화면:** 멀티플레이 첫 화면의 '친구'. 코드·링크로 신청, 수락·거절·취소·삭제·차단·해제, 백업 코드, 다른 기기 끊기, ID 바꾸기·삭제. 온라인 ID는 버튼을 누를 때만 만들고, 링크를 여는 것만으로는 신청하지 않는다.
@@ -10,7 +10,9 @@
 - 만드는 중 실패와 처리: `o1m-retire`가 이 브랜치에서 돌릴 때마다(6번) 실패하고 main에서는 통과해 위 P1을 확인했다. `friends-ui`가 끊긴 기기에 이유가 보이지 않는 결함을 찾아 고쳤다. 새 서버 검사 2개의 첫 실패는 검사 쪽 문제(돌린 시계, 방의 동시 연결 수)였다.
 - 통과(로컬): `npm test` 1384/1384, `app:check`, 온라인 Node 287/287, `worker`·`doors`·`friends-server` 47/47, 비교 14/14, workerd 276 통과·1 건너뜀, 브라우저 `friends-ui`·`friends.check`·`browser.check`·`o1m-retire`·`o1m22-lobby`·`o1m2-augment`·`app-offline`. `o1-return`은 #208을 합치기 전에만 돌렸다(통과). 결과 화면 844×390·1366×768을 눈으로 봤다.
 - 미실행: 실제 배포·사용량, 실기기, WebKit, 전체 `npm run test:browser`.
-- 다음 작업: v0.2.92(#209) 병합 뒤 최신 main 합치기 → `app:pack` → PR → 독립 검수 → 사용자 병합·배포. 그 뒤 [PR 2] 접속 표시와 초대.
+- **최신 main 합침(`35c7bd0`, v0.2.92):** 충돌은 버전·패치노트·진행 기록·`ag-worker.js`뿐이었고 양쪽 기록을 모두 남겼다. 친구 코드는 바꾸지 않았다. `patch-notes-design`·`app-auto-update`의 버전 기준을 v0.2.93으로 옮기고 v0.2.92 배포본 항목을 더했다.
+- 합친 뒤 다시 통과: `npm test` 1390/1390, `app:check`, `tools/online-cloudflare`의 `npm test` 337 통과·1 건너뜀(Node 전용), 브라우저 `friends-ui` 세 부분·`friends.check` 네 부분·`o1m-retire`·`app-offline`·`patch-notes-design`, `app-auto-update`의 v0.2.92 업데이트와 `auto`·`break`·`kill`·`multi`. `o1m22-lobby`·`o1m2-augment`·`o1-return`과 온라인 Node 묶음은 합친 뒤에는 따로 돌리지 않았다.
+- 다음 작업: 사용자 병합 → 사용자 배포(서버와 화면) → 실기기 확인. 그 뒤 [PR 2] 접속 표시와 초대.
 
 ### 2026-12-26 · 3D 그리기 부담 줄이기 (v0.2.92) — 독립 검수 통과 뒤 거울 색 수정, 병합 대기
 
