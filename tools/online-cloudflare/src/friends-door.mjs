@@ -23,7 +23,7 @@ export function readFriends(text){
   return out;
 }
 export const friendsStatus=reason=>({'signed-out':401,'forbidden-origin':403,'no-such-code':404,'not-found':404,'wrong-backup':404,
-  'too-many-tries':429,'friends-daily':429,'friends-new-limit':429,'friends-off':503,'friends-busy':503,'invalid-message':400,'bad-code':400}[reason]??409);
+  'too-many-tries':429,'friends-daily':429,'friends-new-limit':429,'place-new-limit':429,'friends-off':503,'friends-busy':503,'invalid-message':400,'bad-code':400}[reason]??409);
 let restDay=null; // 하루 상한에 닿은 날. 같은 서버 조각에서는 친구 객체를 더 부르지 않는다.
 const today=()=>Math.floor(Date.now()/86400_000);
 export async function friendsDoor(request,env,url,text){

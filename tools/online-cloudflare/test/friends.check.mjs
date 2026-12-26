@@ -12,9 +12,9 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const root=resolve(here,'../../..'),SITE='https://ksm040412.github.io/Augment-gp/',shots=process.env.AGP_CAPTURES;if(shots)await mkdir(shots,{recursive:true});
 const until=async(f,what,ms=40000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await sleep(40);}throw Error('기다림 초과: '+what);};
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
-const script=await bundle({contents:`import worker from '../src/worker.mjs';import {OnlineRoom as R} from '../src/room-object.mjs';import {OnlineLobby as L} from '../src/lobby-object.mjs';import {setDriver} from '../../../js/sim/race.js';
+const script=await bundle({contents:`import worker from '../src/worker.mjs';import {OnlineRoom as R} from '../src/room-object.mjs';import {OnlineLobby as L} from '../src/lobby-object.mjs';import {clock} from '../src/gate.mjs';import {setDriver} from '../../../js/sim/race.js';
   export default worker;
-  export class OnlineLobby extends L{now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;} raise(v){this.add(this.now(),v);} open(){return this.sql.exec("SELECT code FROM rooms WHERE state='open'").toArray().map(r=>r.code);}}
+  export class OnlineLobby extends L{now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;clock.now=()=>Date.now()+this.ahead;} raise(v){this.add(this.now(),v);} open(){return this.sql.exec("SELECT code FROM rooms WHERE state='open'").toArray().map(r=>r.code);}}
   export class OnlineRoom extends R{
     now(){return Date.now()+(this.ahead??0);} skip(ms){this.ahead=(this.ahead??0)+ms;} seats(){return this.host?[...this.host.rooms.values()][0]?.seats.map(s=>[s.carId,!!s.send])??[]:[];}
     // 경기 계산은 그대로 두고 기다리는 시간만 줄인다: 기본 AI에게 맡겨 여러 순번을 한꺼번에 계산한다.

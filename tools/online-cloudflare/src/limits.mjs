@@ -15,6 +15,14 @@ export const LIMITS=Object.freeze({
   wakeMs:30_000,
   beatMs:60_000, staleMs:150_000, tombstoneMs:3600_000,
 });
+// 방 목록 객체를 부르기 전에 worker가 기억으로 거르는 값(같은 인터넷 주소, src/gate.mjs). 맞는 코드도 센다. 모두 제안이다.
+// 동시에 여는 방이 4개(8명)뿐이다. 재접속은 한 번 끊길 때 한 사람이 최대 8번쯤 시도하므로 8명이 함께 두 번 끊겨도 막히지 않게 넉넉히 둔다.
+// 하루 값을 한 곳이 다 써도 하루 요청 상한 80,000의 10%다: (600+1200+200+2000)×2 = 8,000.
+export const GATE=Object.freeze({windowMs:10*60_000,places:5000,kinds:Object.freeze({
+  join:{window:30,day:600}, resume:{window:120,day:1200}, create:{window:20,day:200},
+  socket:{window:200,day:2000},    // 방 주소에 바로 연결. 참가·만들기·재접속마다 한 번씩 뒤따른다
+  key:{window:30,day:200},         // 접속 키를 쓰는 연결 시험과 비상 스위치
+})});
 // 친구 기능의 상한. 방과 따로 센다. 방은 하루 한도의 80%까지 쓰므로 친구는 남은 20% 안에서만 쓴다(값은 모두 제안, docs/ONLINE-FRIENDS.md).
 // 하루 쓰기 10만 행·읽기 500만 행은 계정 전체 한도이고, 넘으면 방도 열리지 않는다(Cloudflare 문서, 2026-12-26 확인).
 export const FRIENDS=Object.freeze({
@@ -24,6 +32,7 @@ export const FRIENDS=Object.freeze({
   creates:5, wrongBackups:8, newBackups:5, wrongCodes:12, asks:30,
   perMinute:60, dayPerPlace:1000,  // 같은 인터넷 주소의 요청
   dayRequests:10_000, dayReads:1_000_000, dayWrites:30_000, dayNew:300,
+  dayNewPerPlace:30,               // 한 곳이 하루 새 ID를 다 써서 다른 사람이 못 만드는 일을 막는다
 });
 export const dayOf=t=>new Date(t).toISOString().slice(0,10); // 공식 초기화 시각 = 00:00 UTC
 export const maxSeconds=(kind,l=LIMITS)=>kind==='probe'?l.probeSeconds:l.roomSeconds;

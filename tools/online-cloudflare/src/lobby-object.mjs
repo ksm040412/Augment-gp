@@ -74,7 +74,11 @@ export class OnlineLobby extends DurableObject {
   // way(참가·재접속·직접 연결)마다 따로 세어, 코드를 여러 번 틀린 사람도 하던 경기에는 돌아올 수 있다.
   lookup(code,from='unknown',way='join'){
     const t=this.now(),who=this.id(from);this.add(t,{requests:2,worker:1});
-    if(this.tried(who,way,t)>=this.limits().wrongCodes)return {reason:'too-many-tries'};
+    if(this.tried(who,way,t)>=this.limits().wrongCodes){
+      // wait: 가장 오래된 기록이 빠져 한 번 더 해 볼 수 있을 때까지 남은 시간. 그동안 worker가 이 객체를 부르지 않는다.
+      const first=this.sql.exec('SELECT MIN(at) AS at FROM (SELECT at FROM tries WHERE who=? AND kind=? ORDER BY at DESC LIMIT ?)',who,way,this.limits().wrongCodes).one().at;
+      return {reason:'too-many-tries',wait:first+this.limits().tryWindowMs-t};
+    }
     const r=this.sql.exec('SELECT kind,seen,state FROM rooms WHERE code=?',code).toArray()[0];
     if(!r||r.kind!=='race'&&way!=='socket'){this.note(who,way,t);return {reason:'invalid-room'};}
     if(r.state==='open')return t-r.seen<this.limits().staleMs?{kind:r.kind}:{reason:'server-restarted'};

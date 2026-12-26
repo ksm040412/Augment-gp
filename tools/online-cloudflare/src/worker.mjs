@@ -2,6 +2,7 @@
 import { ENTRY_MAX_BYTES, ENTRY_PATH, codeOfPath, entryStatus, readEntry, roomPath } from '../../online-o0/entry.mjs';
 import { O0_PROTOCOL } from '../../online-o0/config.mjs';
 import { acceptsOrigin, clientOf, keyCheck } from './access.mjs';
+import { gate } from './gate.mjs';
 import { FRIENDS_PATH, friendsDoor } from './friends-door.mjs';
 export { OnlineRoom } from './room-object.mjs';
 export { OnlineLobby } from './lobby-object.mjs';
@@ -25,6 +26,8 @@ async function enter(request,env,url){
   if(!allowed)return reply({reason:'forbidden-origin'});
   const want=readEntry(await bodyText(request)??'x'.repeat(ENTRY_MAX_BYTES+1));
   if(want.reason)return reply(want);
+  const kind={probe:'key',switch:'key'}[want.action]??want.action;
+  if(!gate.pass(who,kind))return reply({reason:kind==='create'?'too-many-rooms':'too-many-tries'});
   if(want.action==='probe'||want.action==='switch'){
     const verify=keyCheck(env,url.origin);if(!verify)return reply({reason:'not-configured'});
     const ok=verify(want.access);
@@ -36,11 +39,12 @@ async function enter(request,env,url){
   const entrance=/^[A-Z]{3}$/.test(request.cf?.colo??'')?{entrance:request.cf.colo}:{};
   if(want.action==='join'||want.action==='resume'){
     const found=await lobbyOf(env).lookup(want.code,who,want.action);
+    if(found.wait)gate.hold(who,kind,found.wait);
     return reply(found.kind==='race'?{code:want.code,path:roomPath(want.code),...entrance}:{reason:found.reason??'invalid-room'});
   }
-  const kind=want.action==='probe'?'probe':'race',made=await lobbyOf(env).reserve(kind,who);
+  const purpose=want.action==='probe'?'probe':'race',made=await lobbyOf(env).reserve(purpose,who);
   if(made.reason)return reply(made);
-  if(!await roomOf(env,made.code).open({code:made.code,kind,origin:url.origin})){await lobbyOf(env).close(made.code,'failed');return reply({reason:'server-busy'});}
+  if(!await roomOf(env,made.code).open({code:made.code,kind:purpose,origin:url.origin})){await lobbyOf(env).close(made.code,'failed');return reply({reason:'server-busy'});}
   return reply({code:made.code,path:roomPath(made.code),...entrance});
 }
 export default {
@@ -53,7 +57,9 @@ export default {
       if(code){
         if(!acceptsOrigin(request.headers.get('Origin'),url.origin))return plain(403);
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return plain(426);
-        const found=await lobbyOf(env).lookup(code,clientOf(request),'socket');
+        const who=clientOf(request);if(!gate.pass(who,'socket'))return plain(429);
+        const found=await lobbyOf(env).lookup(code,who,'socket');
+        if(found.wait)gate.hold(who,'socket',found.wait);
         if(found.reason)return plain(entryStatus(found.reason));
         return await roomOf(env,code).fetch(request);
       }

@@ -191,6 +191,11 @@ test('하루 상한: 요청·읽기·쓰기·새 ID를 따로 세고, 닿으면 
   const p=await pair(m);assert.ok(p.w2);p.host.close();p.guest.close();
   const s=await store(m);assert.equal((await s.used()).requests,6);await s.skip(86400_000);assert.equal((await s.used()).requests,0);assert.ok((await s.act({action:'state',token:a.token},'x')).me);
   for(const [limits,n] of [[{dayReads:60},60],[{dayWrites:30},30]]){const k=await fresh(t,limits),b=await person(k,'챠');let i=0;while(!(await b.say('state')).reason)assert.ok(++i<n);assert.equal((await b.say('state')).reason,'friends-daily');}
+  // 한 곳이 10시간 넘게 계속 만들어도 30개에서 멈추고, 다른 곳은 그대로 만든다
+  const greedy=await fresh(t),hog={ip:'192.0.2.70'},clock=await store(greedy);let made=0,why='';
+  for(let turn=0;turn<62;turn++){for(let i=0;i<FRIENDS.creates;i++){const r=await ask(greedy,{action:'create'},hog);if(r.token)made++;else why=r.reason;}if(turn<8||turn%20===0)await clock.skip(FRIENDS.windowMs+1);}
+  assert.deepEqual([made,why],[FRIENDS.dayNewPerPlace,'place-new-limit']);assert.ok((await ask(greedy,{action:'create'})).token,'다른 곳');
+  await clock.skip(86400_000);assert.ok((await ask(greedy,{action:'create'},hog)).token,'다음 날');assert.equal((await clock.raw()).daily.length,1,'지난날 기록은 지운다');
   const few=await fresh(t,{dayNew:2,dayPerPlace:4}),me={ip:'192.0.2.8'};const one=await ask(few,{action:'create'},me);await ask(few,{action:'create'},me);assert.equal((await ask(few,{action:'create'},me)).reason,'friends-new-limit');
   assert.ok((await ask(few,{action:'state',token:one.token},me)).me);assert.equal((await ask(few,{action:'state',token:one.token},me)).reason,'too-many-tries','한 곳에서 하루에 쓸 수 있는 양');assert.ok((await ask(few,{action:'state',token:one.token})).me);
   // 방(80%)과 친구를 더해도 계정 한도 안이다

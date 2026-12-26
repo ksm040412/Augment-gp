@@ -26,7 +26,7 @@ export class OnlineFriends extends DurableObject {
       `blocks(id TEXT NOT NULL,other TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(id,other)) WITHOUT ROWID`,
       `tries(who TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL)`,
       `usage(day INTEGER PRIMARY KEY,requests INTEGER NOT NULL,reads INTEGER NOT NULL,writes INTEGER NOT NULL,made INTEGER NOT NULL)`,
-      `daily(who TEXT PRIMARY KEY,day INTEGER NOT NULL,n INTEGER NOT NULL) WITHOUT ROWID`,
+      `daily(who TEXT PRIMARY KEY,day INTEGER NOT NULL,n INTEGER NOT NULL,made INTEGER NOT NULL) WITHOUT ROWID`,
     ])this.sql.exec('CREATE TABLE IF NOT EXISTS '+q);
     for(const q of ['devices_id ON devices(id)','requests_dst ON requests(dst)','blocks_other ON blocks(other)','tries_who ON tries(who,kind,at)'])this.sql.exec('CREATE INDEX IF NOT EXISTS '+q);
     if(!this.meta('schema'))this.sql.exec('INSERT INTO meta VALUES(?,?)','schema',SCHEMA);
@@ -47,12 +47,12 @@ export class OnlineFriends extends DurableObject {
     this.reads=this.writes=0;
     const used=this.usage();
     if(used.requests>=l.dayRequests||used.reads>=l.dayReads||used.writes>=l.dayWrites)return no('friends-daily');
-    const mine=this.q('SELECT day,n FROM daily WHERE who=?',who)[0],n=mine?.day===day?mine.n:0;
+    const mine=this.q('SELECT day,n,made FROM daily WHERE who=?',who)[0],today=mine?.day===day,n=today?mine.n:0,madeHere=today?mine.made:0;
     if(n>=l.dayPerPlace)return no('too-many-tries');
     return this.ctx.storage.transactionSync(()=>{
       if(!used.requests){this.q('DELETE FROM usage WHERE day<?',day-7);this.q('DELETE FROM daily WHERE day<?',day);this.q('DELETE FROM tries WHERE at<?',t-l.windowMs);}
-      const made=used.made,out=this.run(want,{t,l,who,made});
-      this.q('INSERT INTO daily VALUES(?,?,1) ON CONFLICT(who) DO UPDATE SET n=CASE WHEN day=excluded.day THEN n+1 ELSE 1 END,day=excluded.day',who,day);
+      const made=used.made,out=this.run(want,{t,l,who,made,madeHere});
+      this.q('INSERT INTO daily VALUES(?,?,1,?) ON CONFLICT(who) DO UPDATE SET n=CASE WHEN day=excluded.day THEN n+1 ELSE 1 END,made=CASE WHEN day=excluded.day THEN made ELSE 0 END+excluded.made,day=excluded.day',who,day,out.created?1:0);
       // 이 줄을 쓰는 일 자체(1행)까지 더한다.
       this.q('INSERT INTO usage VALUES(?,1,?,?,?) ON CONFLICT(day) DO UPDATE SET requests=requests+1,reads=reads+excluded.reads,writes=writes+excluded.writes,made=made+excluded.made',
         day,this.reads+1,this.writes+1,out.created?1:0);
@@ -90,6 +90,7 @@ export class OnlineFriends extends DurableObject {
   create({token,profile},c){
     const old=token&&this.owner(token,c);if(old)return this.view(old); // 두 번 눌러도 새 ID가 생기지 않는다
     if(this.tried(c.who,'create',c)>=c.l.creates)return no('too-many-tries');
+    if(c.madeHere>=c.l.dayNewPerPlace)return no('place-new-limit');
     if(c.made>=c.l.dayNew)return no('friends-new-limit');
     const id=randomBytes(16).toString('hex'),p=cleanPerson(profile);
     let code;do{code=pick(FRIEND_LENGTH);}while(this.q('SELECT 1 FROM people WHERE code=?',code).length);
