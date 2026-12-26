@@ -14,8 +14,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "OnlineRoom" },
-      { "name": "LOBBY", "class_name": "OnlineLobby" }
+      { "name": "LOBBY", "class_name": "OnlineLobby" },
+      { "name": "FRIENDS", "class_name": "OnlineFriends" }
     ]
   },
-  "migrations": [{ "tag": "m0", "new_sqlite_classes": ["OnlineRoom", "OnlineLobby"] }]
+  // 이미 올린 m0은 고치지 않는다. 새 저장소는 새 줄로만 더한다.
+  "migrations": [
+    { "tag": "m0", "new_sqlite_classes": ["OnlineRoom", "OnlineLobby"] },
+    { "tag": "m3-friends", "new_sqlite_classes": ["OnlineFriends"] }
+  ]
 }

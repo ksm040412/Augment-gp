@@ -2,8 +2,10 @@
 import { ENTRY_MAX_BYTES, ENTRY_PATH, codeOfPath, entryStatus, readEntry, roomPath } from '../../online-o0/entry.mjs';
 import { O0_PROTOCOL } from '../../online-o0/config.mjs';
 import { acceptsOrigin, clientOf, keyCheck } from './access.mjs';
+import { FRIENDS_PATH, friendsDoor } from './friends-door.mjs';
 export { OnlineRoom } from './room-object.mjs';
 export { OnlineLobby } from './lobby-object.mjs';
+export { OnlineFriends } from './friends-object.mjs';
 
 const HINT={locationHint:'apac-ne'};
 const lobbyOf=env=>env.LOBBY.get(env.LOBBY.idFromName('lobby'),HINT);
@@ -47,6 +49,7 @@ export default {
     if(url.protocol!=='https:')return plain(403);
     try{
       if(url.pathname===ENTRY_PATH)return request.method==='POST'?await enter(request,env,url):plain(405);
+      if(url.pathname===FRIENDS_PATH)return request.method==='POST'?await friendsDoor(request,env,url,await bodyText(request)):plain(405);
       if(code){
         if(!acceptsOrigin(request.headers.get('Origin'),url.origin))return plain(403);
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return plain(426);

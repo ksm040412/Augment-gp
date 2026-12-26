@@ -15,6 +15,16 @@ export const LIMITS=Object.freeze({
   wakeMs:30_000,
   beatMs:60_000, staleMs:150_000, tombstoneMs:3600_000,
 });
+// 친구 기능의 상한. 방과 따로 센다. 방은 하루 한도의 80%까지 쓰므로 친구는 남은 20% 안에서만 쓴다(값은 모두 제안, docs/ONLINE-FRIENDS.md).
+// 하루 쓰기 10만 행·읽기 500만 행은 계정 전체 한도이고, 넘으면 방도 열리지 않는다(Cloudflare 문서, 2026-12-26 확인).
+export const FRIENDS=Object.freeze({
+  friends:50, pending:20, blocks:100, devices:10,
+  tokenDays:365,                   // 이 기간 한 번도 쓰지 않은 기기의 번호표는 만료
+  windowMs:10*60_000,              // 아래 다섯 값은 이 시간 안의 횟수
+  creates:5, wrongBackups:8, newBackups:5, wrongCodes:12, asks:30,
+  perMinute:60, dayPerPlace:1000,  // 같은 인터넷 주소의 요청
+  dayRequests:10_000, dayReads:1_000_000, dayWrites:30_000, dayNew:300,
+});
 export const dayOf=t=>new Date(t).toISOString().slice(0,10); // 공식 초기화 시각 = 00:00 UTC
 export const maxSeconds=(kind,l=LIMITS)=>kind==='probe'?l.probeSeconds:l.roomSeconds;
 // 이미 쓴 양 + 열려 있는 방이 끝까지 쓸 수 있는 양 + 새 방 하나. 이 합이 상한을 넘으면 새 방만 막는다.
