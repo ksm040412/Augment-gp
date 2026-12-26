@@ -172,7 +172,10 @@ for (const [name, init] of [
   const s = await waitFor(page, (x) => x.status === 'failed', 5000);
   const text = await page.textContent('#view3d-msg');
   check(`${name}: 안내 표시 (빈 화면 아님)`, s?.reason === 'no-webgl2' && s.msgShown && text.includes('3D 화면을 실행할 수 없습니다') && text.includes(name === 'WebGL 1만 가능' ? 'WebGL 1만 가능' : '그래픽 가속'), s?.detail);
-  check(`${name}: Three.js·3D 장면 파일을 내려받지 않음`, !log.requests.some((u) => /\/vendor\/three\/|\/js\/render\/3d\//.test(u)));
+  // 미니맵의 차 색은 car-livery.js 색 표를 쓴다. 이 파일 하나만 허용하고, 다른 파일을 끌어오지 않는 색 자료인지도 확인한다
+  const files3d = [...new Set(log.requests.map((u) => new URL(u).pathname.slice(BASE.length)).filter((f) => /^(vendor\/three|js\/render\/3d)\//.test(f)))];
+  check(`${name}: Three.js·3D 장면 파일을 내려받지 않음 (색 표 car-livery.js 만)`, files3d.every((f) => f === 'js/render/3d/car-livery.js'), files3d.join(', '));
+  check(`${name}: car-livery.js 는 다른 파일을 불러오지 않는 색 자료`, !/^\s*(import\b|export\b.*\bfrom\b)|\bimport\s*\(/m.test(readFileSync(new URL('../js/render/3d/car-livery.js', import.meta.url), 'utf8')));
   check(`${name}: 콘솔 오류 0건`, log.errors.length === 0, log.errors.join(' | '));
   await page.click('#view3d-msg a');
   await page.waitForFunction(() => window.__agp && window.__agp.snapshot().loaded, null, { timeout: 8000 });

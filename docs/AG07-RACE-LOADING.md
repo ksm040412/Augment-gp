@@ -10,6 +10,8 @@
 - 8초 후 안내. 완료 단계, 실제 체크포인트 replay yield 및 앱 경로 내 Resource Timing 완료 응답마다 45초 무응답 감시를 갱신한다(완료 막대는 실제 단계만 표시). 숨김 탭은 감시를 멈추고 복귀 시 재설정한다. Resource Timing은 큰 단일 파일의 중간 수신량을 알 수 없으므로 45초 무응답은 오류 확정이 아닌 대기 안내(계속 기다리기 / 다시 시도 / 돌아가기)로 표시한다. 대기 중에도 입력/경기 시계는 막힌 채 로딩을 완료할 수 있다. 명시적인 실패 및 사용자 복귀·재시도에는 종전 오류/취소 경계를 유지한다.
 - 외부 파일 로드 실패 시 기존 AG07 허용 축소그래픽은 그대로 유지. CSS/필수 모듈/코스 실패 시 이유와 재시도/복귀. 로딩 이미지 실패는 장식만 숨기고 경기 로드를 중단하지 않는다.
 
+- **두 번 누르기 보호 (v0.2.94):** 출발 버튼과 '돌아가기'는 같은 자리에 있다. 로딩 화면이 처음 그려진 뒤 0.7초(`BACK_GUARD_MS`, 사용자 결정) 동안 누른 '돌아가기'만 무시한다. 메뉴 위의 로딩 화면과 페이지가 바뀐 뒤의 로딩 화면이 각각 따로 잰다. 화면이 바빠 늦게 처리돼도 실제로 누른 시각(`event.timeStamp`)으로 잰다. 오류 화면의 버튼은 막지 않는다. 검사: `tests/double-tap.check.mjs`.
+
 ## 증거
 [5개 요구 해상도+세로](evidence/race-loading/layouts.jpg) · [메뉴 전환](evidence/race-loading/menu-transition.jpg) · [모듈 실패](evidence/race-loading/module-failure.jpg) · [CSS 실패](evidence/race-loading/style-failure.jpg) · [코스 실패](evidence/race-loading/course-failure.jpg) · [무응답](evidence/race-loading/timeout.jpg).
 [배치 원자료](evidence/race-loading/layout.json) · [느린 네트워크 프레임 원자료](evidence/race-loading/slow-timeline.json) · [실제 시간표기 연속 캡처](evidence/race-loading/slow-sequence.jpg).

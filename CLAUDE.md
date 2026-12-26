@@ -109,6 +109,7 @@
   - 크레센트 베이의 좁은 절벽 길은 1m 벽을 난간처럼 **그리기만** 한다(`openWall`, **제안**). 충돌은 벽 그대로다. 글라스 게이트는 옛 01·02 문과 공용 시설을 숨긴다.
   - 연결은 `ag07-course-art.js`의 코스별 블록과 stats 이름표 한 줄이다. 코스를 더할 때 다른 블록을 지우지 않는다 (`tests/ag07-<코스>*.mjs`, `docs/AG07-<코스>.md`).
 - **블렌더 레이싱카·콕핏 (2026-12-23):** 모양은 `tools/race-car-models/`(bpy, 저장소 밖 가상환경)에서 고치고 `art/ag07/race-car.glb`·`race-cockpit.*`를 다시 만든다. 색·거칠기는 `car-livery.js` `RACE_CAR_FINISH`(**제안**)만 고친다. 차와 콕핏은 한 벌이라 하나라도 못 불러오면 둘 다 AG04 차·예전 콕핏으로 돌아간다. 내 차 8만(차·헬멧·콕핏 합계)·바로 앞차 2대만 3만·다른 가까운 차 15,312·먼 차 4,652 삼각형, 차 파일 3.2MB 예산과 전후 가림 측정(`shoot.mjs sight`)을 지킨다. 바로 앞차 전환 거리는 `CLOSE_CARS`(**제안**) 한 곳, 차 반사는 `carDaylight` 그림 한 장뿐이다(매 프레임 주변 촬영 금지) (`tests/ag07-race-car*.mjs`, `docs/AG07-RACE-CAR-MODELS.md`).
+- **화면이 바뀐 직후의 두 번째 누름 (v0.2.94, 실기기 확인 전):** 로딩 화면의 '돌아가기'는 화면이 나온 뒤 0.7초(`BACK_GUARD_MS`, 사용자 결정) 동안만, 아카데미의 수업 링크는 화면이 열린 뒤 0.7초(`OPEN_GUARD_MS`, **제안**) 동안만 무시한다. 처리한 때가 아니라 누른 때(`event.timeStamp`)로 잰다. 오류 화면의 버튼은 막지 않는다. `race-loading-entry.js`를 고치면 `node tools/race-loading-build.mjs`로 `index.html`도 다시 만든다 (`tests/double-tap.check.mjs`, `tests/garage-portrait.check.mjs`, `tests/academy-icons.check.mjs`).
 - 3D 화면은 그리기 전용이다. 경기 계산(`js/sim/`)·입력·난수 순서를 바꾸지 않는다. 평면 좌표 (x, y)를 3D (x, 0, y)에 대응시키고, 카메라는 차량 ID로 추적 대상을 찾는다 (PRD 11·14쪽).
 - 한 작업이 30~60분보다 크면 검증 가능한 작은 작업으로 나누고, 첫 미완료 작업만 끝낸다.
 - 2026-12-21 예외: 온라인 기획 개정과 O0(무료 서버 조사·로컬 기술 검증)를 먼저 수행한다. O1 이후 정식 구현·외부 배포는 별도 승인 대상이다.
