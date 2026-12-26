@@ -166,3 +166,47 @@ html,body{touch-action:none}
   #race-results .result-table-driver .o1-art-car{display:none}#race-results .result-table-driver .o1-arts{margin-right:3px}
   #race-results .result-table-driver:has(.o1-arts) .result-driver-name{max-width:calc(100% - 19px)}
 }
+
+/* 친구 화면(멀티플레이 안). 열려 있는 동안 첫 화면의 다른 칸은 숨긴다. */
+#o1-lobby[data-friends]>:not(#o1-friends){display:none!important}
+#o1-lobby[data-friends]{overflow:hidden;display:flex;flex-direction:column;height:min(640px,calc(100dvh - 16px))}
+#o1-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#o1-me{min-width:0}#o1-me .o1-person{height:100%}
+#o1-friends-open{display:grid;align-content:center;min-width:132px;padding:4px 12px;font-size:16px}
+#o1-friends-open small{font-size:11px;color:#b4d3da;font-weight:550}
+#o1-friends-open[data-new]{border-color:#ffd27a}#o1-friends-open[data-new] small{color:#ffd27a;font-weight:750}
+#o1-friends{display:flex;flex-direction:column;flex:1;min-height:0;touch-action:pan-y}
+#o1-friends-head{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}#o1-friends p{word-break:keep-all}#o1-lobby #o1-friends-head h2{margin:0 auto 0 0;font-size:22px;outline:none}
+#o1-friends button{padding:4px 12px;font-weight:650}
+#o1-friends button.main{background:#075b60;border-color:#2ba9a7}#o1-friends button.danger{background:#4a2a26;border-color:#a0604f}
+#o1-friends button:disabled{opacity:.55}
+#o1-lobby #o1-friends-say{order:1;flex:1 0 100%;min-height:1.4em;margin:6px 0;color:#8ee6df}#o1-lobby #o1-friends-say[data-bad]{color:#ffd0a8}
+#o1-friends-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px}
+#o1-lobby #o1-friends-tabs button{padding:4px;white-space:nowrap}
+#o1-friends-tabs button[aria-pressed=true]{background:#0b6f70;border-color:#5fe6df;box-shadow:inset 0 0 0 1px #5fe6df}
+#o1-friends-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:1px 2px 8px}
+#o1-friends-body h3{margin:12px 0 6px;font-size:14px;color:#9ddedb}
+#o1-friends-body p{margin:4px 0 8px}.o1-lost{color:#ffd0a8;font-weight:700}.o1-small{font-size:13px;color:#bccfd8}
+#o1-my-friend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}
+#o1-my-code{font:750 18px/1.3 ui-monospace,monospace;letter-spacing:.05em;color:#83eee6;margin-right:auto;white-space:nowrap}
+.o1-friend-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;margin-bottom:8px}
+.o1-friend-form label{grid-column:1/-1;font-size:12px;color:#aac3ce}
+#o1-lobby .o1-friend-form input{min-width:0;width:100%;font:700 16px/1 ui-monospace,monospace}
+.o1-nudge{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:8px;font-size:13px;border:1px solid #7c6a3f;border-radius:8px;background:#2a2617}
+.o1-nudge span{flex:1;min-width:0}.o1-nudge button{flex:none}
+.o1-friend-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch;margin-bottom:6px}
+.o1-friend-row>:only-child{grid-column:1/-1}.o1-friend-buttons{display:flex;gap:6px}
+.o1-friend-row .o1-person-note{font-family:ui-monospace,monospace}
+.o1-ask{display:grid;gap:8px;max-width:620px;margin:0 auto}.o1-ask p{margin:0}
+.o1-ask-buttons{display:flex;gap:8px;flex-wrap:wrap}.o1-ask-buttons button{flex:1;white-space:nowrap}
+.o1-big-code{font:750 clamp(17px,3.2vw,24px)/1.4 ui-monospace,monospace;letter-spacing:.04em;color:#83eee6;text-align:center;overflow-wrap:anywhere}
+.o1-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.o1-switch,.o1-friend-row{grid-template-columns:minmax(0,1fr)}.o1-friend-buttons button{flex:1}.o1-nudge{flex-wrap:wrap}.o1-nudge span{flex-basis:100%}}
+@media(max-height:480px){
+  #o1-lobby[data-friends]{height:calc(100dvh - 6px)}#o1-lobby #o1-friends-head h2{font-size:17px}
+  #o1-lobby #o1-friends-head button{min-height:36px}#o1-friends-head{flex-wrap:nowrap;margin-bottom:5px}
+  #o1-lobby #o1-friends-head h2{margin-right:0;white-space:nowrap}#o1-friends-head button{white-space:nowrap}
+  #o1-lobby #o1-friends-say{order:0;flex:1 1 0;min-width:0;min-height:0;margin:0 4px;font-size:12px;line-height:1.25}
+  #o1-friends-tabs{margin-bottom:5px}#o1-lobby #o1-friends-tabs button{min-height:36px}
+  #o1-friends-open{font-size:15px;min-height:44px}.o1-friend-row{margin-bottom:4px}
+}
