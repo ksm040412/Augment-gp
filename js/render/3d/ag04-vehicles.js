@@ -2,6 +2,7 @@
 // chassis/axle pose; this module never reads or mutates simulation sessions.
 import * as T from '../../../vendor/three/three.module.js';
 import { GHOST_LOOK } from './car-livery.js';
+import { MIRROR } from './rear-mirror.js';
 
 const DIR = new URL('../../../art/ag04/', import.meta.url);
 const PAINT = new Set(['main','secondary','wing','ink','dark','light']);
@@ -19,6 +20,10 @@ export function pickCloseCars(cars,held,limit=CLOSE_CARS){
   return cars.filter(c=>held.has(c.id)?c.distance<limit.leave&&c.forward>limit.behind:c.distance<limit.enter&&c.forward>limit.ahead)
     .map(c=>[c.distance-(held.has(c.id)?limit.edge:0),c.id]).sort((a,b)=>a[0]-b[0]).slice(0,limit.count).map(c=>c[1]);
 }
+// The rear view is 240x80 pixels: from this far behind a car is drawn with the
+// distant model there (제안). The main view is not affected.
+export const REAR_CARS=Object.freeze({simple:14,slack:1});
+const REAR_WIDTH=Math.tan(MIRROR.vfov*Math.PI/360)*MIRROR.width/MIRROR.height, WHEEL_REACH=.6;
 const WHEELS=Object.freeze([
   { x:1.55,y:.33,z:.80,front:true },
   { x:1.55,y:.33,z:-.80,front:true },
@@ -144,6 +149,19 @@ function geometryBy(assets,name){
   }
   return new Map([...bins].map(([role,ps])=>[role,appendGeometry(assets,ps)]));
 }
+// Colours, directions and finish values are stored as 16-bit fractions (finer than the
+// 8-bit picture), so merging does not cost more graphics memory than separate panels.
+function compact(geo,keys){
+  for(const key of keys){
+    const {array,count,itemSize}=geo.getAttribute(key),top=key==='normal'?32767:65535,out=new (key==='normal'?Int16Array:Uint16Array)(count*4);
+    for(let i=0;i<count;i++)for(let k=0;k<itemSize;k++)out[i*4+k]=Math.round(array[i*itemSize+k]*top);
+    geo.setAttribute(key,new T.InterleavedBufferAttribute(new T.InterleavedBuffer(out,4),itemSize,0,true));   // 8 bytes, still 3 numbers
+  }
+  return geo;
+}
+// Rivals only: everything that already shares one material becomes one mesh. The
+// team graphics stay after the body panels, the order they were drawn in before.
+const MERGED={halo:'carbon','mirror-right':'mirror-left'};
 function tint(assets,group,team){
   const geo=new T.BufferGeometry();
   for(const key of ['position','normal','uv','ag04RM','agPart'])if(group.geo.getAttribute(key))geo.setAttribute(key,group.geo.getAttribute(key));
@@ -222,8 +240,10 @@ function shadowBatch(scene,count){
 export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialProfile=null, liveryId='original', daylight=null}){
   const common=new Map(),shapes=new Map(),tiles=new Map();
   const hd=assets.model==='race-car',sky=hd?daylight?.()??null:null;
-  const mat=(role,high=true,ghost=false,solid=true)=>{
-    const key=[role,high,ghost,solid].join(':');
+  // use: a material that alternates between two kinds of draw (body/turning wheel, main/rear
+  // view) makes three.js look its program up again every time, so each kind keeps its own copy.
+  const mat=(role,high=true,ghost=false,solid=true,use='')=>{
+    const key=[role,high,ghost,solid,use].join(':');
     if(!common.has(key)){
       if(MIRROR_ROLE.has(role)){
         common.set(key,new T.MeshStandardMaterial({color:0x4b6170,roughness:.32,metalness:.43,side:T.DoubleSide,depthWrite:!ghost,transparent:ghost,opacity:ghost ? .4 : 1}));
@@ -242,30 +262,45 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     if(!shapes.has(name))shapes.set(name,geometryBy(assets,name));
     return shapes.get(name);
   };
+  const packed=(body,sign,team)=>{
+    const key='merged:'+body,rows=(name,want)=>assets.groups.get(name).filter(p=>{const role=modelRole(p.role,false);return (role==='paint')===want;});
+    if(!shapes.has(key)){
+      const bins=new Map();
+      for(const p of rows(body,false)){const own=modelRole(p.role,false),role=MERGED[own]??own;if(!bins.has(role))bins.set(role,[]);bins.get(role).push(p);}
+      shapes.set(key,new Map([...bins].map(([role,ps])=>{const part=appendGeometry(assets,ps);compact(part.geo,['normal','ag04RM']);return [role,part];})));
+    }
+    const coat=appendGeometry(assets,[...rows(body,true),...rows(sign,true)]);compact(coat.geo,['normal','ag04RM']);
+    return [...shapes.get(key),['paint',coat]].map(([role,geo])=>[role,compact(tint(assets,geo,team),['color']),geo.tags,false]);
+  };
   const nameIsOverlay=shape=>shape.startsWith('team');
   const aligned=(shape,team)=>[...template(shape)].map(([role,geo])=>[role,tint(assets,geo,team),geo.tags,nameIsOverlay(shape)]);
   const cars=roots.map((r,i)=>{
     const team=Number(r.id.slice(4));
     if(!Number.isInteger(team)||team<0||team>7)throw new Error('AG04 invalid mounted car ID');
-    const live=new T.Group(),far=new T.Group(),close=!r.own&&assets.groups.has('bodyClose')?new T.Group():null;
-    live.name='ag04-car-'+r.id;far.name='ag04-far-car-'+r.id;if(close)close.name='ag04-close-car-'+r.id;
+    const live=new T.Group(),far=new T.Group(),close=!r.own&&assets.groups.has('bodyClose')?new T.Group():null,
+      rear=r.own?null:new T.Group(),merge=!r.own&&!r.skin;
+    live.name='ag04-car-'+r.id;far.name='ag04-far-car-'+r.id;if(close)close.name='ag04-close-car-'+r.id;if(rear)rear.name='ag04-rear-view-car-'+r.id;
     const nodes=[],shapesOf={live:[!r.own&&assets.groups.has('bodyNear')?'bodyNear':'body','team'],far:['bodyFar','teamFar'],close:['bodyClose','teamClose']};
     for(const [group,lod] of [[live,'live'],[far,'far'],[close,'close']]){
       if(!group)continue;
       const detail=lod!=='far',fine=r.own?detail:lod==='close';
       // skin(온라인 상대): 팀 색 대신 AG 원형 색에서 시작해 그 사람의 스킨을 입힌다. 싱글은 쓰지 않는다.
       const coat=r.skin?0:team,sign=shapesOf[lod][1]+(r.skin&&lod!=='close'?0:team);
-      for(const [role,geometry,tags,overlay] of [...aligned(shapesOf[lod][0],coat),...aligned(sign,coat)]){
+      for(const [role,geometry,tags,overlay] of merge?packed(shapesOf[lod][0],sign,coat):[...aligned(shapesOf[lod][0],coat),...aligned(sign,coat)]){
         const m=new T.Mesh(geometry,mat(role,fine));
         m.name=`ag04-${role}-${r.id}${lod==='live'?'':'-'+lod}`;
-        if(!r.own)m.layers.enable(mirrorLayer);
         if(role==='halo')m.renderOrder=10;
-        group.add(m);nodes.push({role,m,detail,lod,fine,tags,overlay});
+        group.add(m);nodes.push({role,m,detail,lod,fine,tags,overlay,use:''});
+        if(rear&&lod==='far'){                  // the same distant geometry, for the rear view only
+          const back=new T.Mesh(geometry,mat(role,fine,false,true,'rear'));back.name=`ag04-${role}-${r.id}-rear`;back.layers.set(mirrorLayer);
+          rear.add(back);nodes.push({role,m:back,detail,lod:'rear',fine,tags,overlay,use:'rear'});
+        }
       }
     }
     r.root.add(live,far);far.visible=false;
     if(close){r.root.add(close);close.visible=false;}
-    return {...r,live,far,close,nodes,lod:'live',spin:[0,0],kit:r.skin?assets.createLivery?.(nodes)??null:null};
+    if(rear){r.root.add(rear);rear.visible=false;}
+    return {...r,live,far,close,rear,rearView:'none',nodes,lod:'live',spin:[0,0],kit:r.skin?assets.createLivery?.(nodes.filter(n=>n.lod!=='rear'))??null:null};
   });
   const byId=new Map(cars.map(c=>[c.id,c]));
   const buildWheel=(name,fine)=>aligned(name,0).map(([role,g])=>{
@@ -273,13 +308,23 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
       g.setAttribute('agSpin',new T.InstancedBufferAttribute(new Float32Array(cars.length*2),1).setUsage(T.DynamicDrawUsage));
       if(!g.getAttribute('agPart'))g.setAttribute('agPart',new T.BufferAttribute(new Uint8Array(g.getAttribute('position').count),1));
     }
-    return bindBatch(scene,g,mat(role,fine),cars.length*2,'ag04-'+name+'-'+role,mirrorLayer);
+    const b=bindBatch(scene,g,mat(role,fine,false,true,'wheel'),cars.length*2,'ag04-'+name+'-'+role,0);b.visible=false;return b;
+  });
+  const rearTiles=new Map();
+  const buildRearWheel=name=>tiles.get(name).map(b=>{
+    const g=new T.BufferGeometry(),role=b.name.slice(('ag04-'+name+'-').length);
+    for(const [key,a] of Object.entries(b.geometry.attributes))g.setAttribute(key,key==='agSpin'?new T.InstancedBufferAttribute(new Float32Array(cars.length*2),1).setUsage(T.DynamicDrawUsage):a);
+    g.setIndex(b.geometry.index);g.boundingSphere=b.geometry.boundingSphere;
+    const m=bindBatch(scene,g,mat(role,false,false,true,'rear-wheel'),cars.length*2,b.name+'-rear',0);
+    m.layers.set(mirrorLayer);m.visible=false;return m;
   });
   for(const [i,row] of PROFILES.entries()){
     for(const name of row)if(assets.groups.has(name))tiles.set(name,buildWheel(name,i===0||i===3));
   }
+  if(cars.some(c=>!c.own))for(const name of [...PROFILES[1],...PROFILES[2]])rearTiles.set(name,buildRearWheel(name));
   const held=new Set(),ahead=new T.Vector3(1,0,0);
-  const all=[...tiles.values()].flat();
+  const all=[...tiles.values(),...rearTiles.values()].flat();
+  const frustum=new T.Frustum(),clip=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),WHEEL_REACH),way=new T.Vector3();
   const shade=shadowBatch(scene,cars.length);
   const loc=new T.Vector3(),scale=new T.Vector3(1,1,1),baseMatrix=new T.Matrix4(),
         matrix=new T.Matrix4(),wheelQ=new T.Quaternion(),wheelE=new T.Euler(0,0,0,'YXZ');
@@ -297,7 +342,9 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     return result;
   }
   if(liveryId!=='original')setLivery(liveryId);
-  let mounted=0,shadow=0,high=0,near=0,far=0,mirrorMeshes=0;
+  let mounted=0,shadow=0,high=0,near=0,far=0,mirrorMeshes=0,drawnWheels=0,rearWheels=0;
+  const place=(b,spin)=>{if(hd)b.geometry.getAttribute('agSpin').setX(b.count,spin);b.setMatrixAt(b.count++,matrix);};
+  const seen=()=>{ball.center.setFromMatrixPosition(matrix);return frustum.intersectsSphere(ball);};
 
   function setMirrorTexture(map){
     if(map===texture)return;
@@ -307,9 +354,22 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
     mirrorSurface.color.set(map?0xffffff:0x93abb7);
     if(changed)mirrorSurface.needsUpdate=true;
   }
-  function update({wheelOwners,cockpitOwn,pillarOpacity=.25,camera=null}){
+  // Which model of a car the rear view needs: none (cannot be in the picture), the
+  // near one, or from REAR_CARS.simple metres behind the distant one.
+  function rearView(car){
+    if(!own?.root.visible)return 'none';
+    way.set(1,0,0).applyQuaternion(own.root.quaternion);
+    const dx=car.root.position.x-own.root.position.x,dz=car.root.position.z-own.root.position.z,
+      behind=-(dx*way.x+dz*way.z)-MIRROR.back,side=Math.abs(dz*way.x-dx*way.z);
+    if(behind<-3||behind>MIRROR.far+3||side>(behind+3)*REAR_WIDTH+3)return 'none';
+    return behind>REAR_CARS.simple+(car.rearView==='simple'?-REAR_CARS.slack:REAR_CARS.slack)?'simple':'near';
+  }
+  // cull: the camera already stands where this frame is drawn from, so wheels outside its picture are left out.
+  function update({wheelOwners,cockpitOwn,pillarOpacity=.25,camera=null,cull=false}){
     for(const mesh of all)mesh.count=0;
-    high=near=far=shadow=mounted=mirrorMeshes=0;
+    high=near=far=shadow=mounted=mirrorMeshes=drawnWheels=rearWheels=0;
+    const crop=cull&&!!camera;
+    if(crop){camera.updateMatrixWorld();frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
     const camX=camera?.position.x??own?.root.position.x??0, camZ=camera?.position.z??own?.root.position.z??0;
     if(hd){
       if(camera)camera.getWorldDirection(ahead);else if(own)ahead.set(1,0,0).applyQuaternion(own.root.quaternion);
@@ -324,12 +384,17 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         farLOD=!car.own&&distance>BATCH_DIST+(car.lod==='far'?-BATCH_SLACK:BATCH_SLACK), detail=!farLOD, lod=farLOD?'far':held.has(car.id)?'close':'live', phase=car.own&&cockpitOwn&&pillarOpacity<1,
         ghost=!!car.ghost?.();
       car.lod=lod;car.live.visible=lod==='live';car.far.visible=farLOD;if(car.close)car.close.visible=lod==='close';
+      const rear=car.rear?rearView(car):'none';
+      if(rear!==car.rearView){
+        car.rearView=rear;car.rear.visible=rear==='simple';
+        for(const node of car.nodes)if(node.lod!=='rear')node.m.layers[rear==='near'?'enable':'disable'](mirrorLayer);
+      }
       for(const [k,s] of [owner.spinF,owner.spinR].entries())car.spin[k]=Math.max(0,Math.min(1,car.spin[k]+(s?.blur?.14:-.14)));
       mounted++;
-      for(const node of car.nodes)if(node.lod===lod){
+      for(const node of car.nodes)if(node.lod===lod||(node.lod==='rear'&&rear==='simple')){
         const liveMirror=car.own&&!ghost&&texture&&MIRROR_ROLE.has(node.role);
         if(liveMirror){ node.m.material=mirrorSurface;mirrorMeshes++;continue; }
-        const base=mat(node.role,node.fine,ghost,!phase||node.role!=='halo');
+        const base=mat(node.role,node.fine,ghost,!phase||node.role!=='halo',node.use);
         node.m.material=car.own&&node.role==='paint'?paintKit.material(base,node):car.kit&&node.role==='paint'?car.kit.material(base,node):base;
         if(node.role==='halo'&&phase&&!ghost)node.m.material.opacity=pillarOpacity;
       }
@@ -344,21 +409,37 @@ export function mountAG04Vehicles(assets,{scene, roots, mirrorLayer=1, materialP
         wheelQ.setFromEuler(wheelE);
         baseMatrix.compose(loc.set(w.x,w.y,w.z),wheelQ,scale);
         matrix.multiplyMatrices(car.root.matrix,baseMatrix);
-        for(const b of tiles.get(profile)){if(hd)b.geometry.getAttribute('agSpin').setX(b.count,car.spin[w.front?0:1]);b.setMatrixAt(b.count++,matrix);}
+        const melt=car.spin[w.front?0:1];
+        if(!crop||seen()){drawnWheels++;for(const b of tiles.get(profile))place(b,melt);}
+        if(rear!=='none'){rearWheels++;for(const b of rearTiles.get(PROFILES[rear==='simple'?2:1][w.front?0:1]))place(b,melt);}
         if(farLOD)far++;else if(car.own)high++;else near++;
       }
     }
-    for(const b of all)if(b.count){b.instanceMatrix.needsUpdate=true;if(hd)b.geometry.getAttribute('agSpin').needsUpdate=true;}
+    for(const b of all)if((b.visible=b.count>0)){b.instanceMatrix.needsUpdate=true;if(hd)b.geometry.getAttribute('agSpin').needsUpdate=true;}
     shade.count=shadow;if(shadow)shade.instanceMatrix.needsUpdate=true;
+  }
+  // The finishes a race only needs later (a recovering or finished car, the other
+  // camera). Building their programs then would stop one frame for a long time.
+  // finish: a course that adds its own light to car materials applies it here too.
+  function warm({renderer,camera,rear=false,extra=[],finish=null}){
+    const group=new T.Group(),done=new Set(),add=(geometry,material)=>{if(!done.has(material)){done.add(material);finish?.(material);group.add(new T.Mesh(geometry,material));}};
+    for(const car of cars)for(const node of car.nodes){
+      if(rear?car.own:node.lod==='rear')continue;
+      const base=mat(node.role,node.fine,true,true,node.use);
+      add(node.m.geometry,car.own&&node.role==='paint'?paintKit.material(base,node):car.kit&&node.role==='paint'?car.kit.material(base,node):base);
+      if(car.own&&node.role==='halo')add(node.m.geometry,mat('halo',node.fine,false,true,node.use));
+    }
+    renderer.compile(group,camera,scene);
+    for(const o of extra)renderer.compile(o,camera,scene);
   }
   const tris=key=>assets.groups.get(key).reduce((a,p)=>a+dim(p),0);
   return {
-    update,setMirrorTexture,setLivery,
+    update,warm,setMirrorTexture,setLivery,
     // 온라인 상대의 스킨. 다음 그림부터 바뀐다. 상대가 늦게 들어와도 3D를 다시 열지 않는다.
     setRivalLivery:(id,liveryId)=>byId.get(id)?.kit?.set(liveryId)??null,
     disposeLivery(){paintKit.dispose();for(const c of cars)c.kit?.dispose();},
     get liveryId(){return paintKit.current();},
-    stats:()=>({mounted,liveryId:paintKit.current(),highWheels:high,nearWheels:near,farWheels:far,closeCars:held.size,contactShadows:shadow,liveMirrors:mirrorMeshes,
+    stats:()=>({mounted,liveryId:paintKit.current(),highWheels:high,nearWheels:near,farWheels:far,closeCars:held.size,drawnWheels,rearWheels,contactShadows:shadow,liveMirrors:mirrorMeshes,
       authorship:'AG04-Blender', model:assets.model??'ag04', sourceMeshTris:tris('body'), farMeshTris:tris('bodyFar'),
       frontWheelTris:tris('front'), rearWheelTris:tris('rear')}),
   };
