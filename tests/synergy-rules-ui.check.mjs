@@ -162,7 +162,9 @@ async function sprint(){
     const hud=await p.evaluate(()=>({strip:[...document.querySelectorAll('.ag07-combo-strip>span')].map(n=>[n.dataset.stage,n.title]),done:__agp3d.snapshot().ag07.synergy.completed.map(x=>[x.id,x.type,x.stage??2])}));
     assert.ok(hud.done.length&&hud.done.every(x=>x[2]===2),JSON.stringify(hud));assert.ok(hud.strip.length&&hud.strip.every(x=>!/1단계/.test(x[1])));
     if(shots)await p.screenshot({path:shots+'/sprint-hud.png'});
-    for(let i=0;i<60&&!await p.locator('.race-results-combo').count();i++)await p.evaluate(()=>__rulesQa.run(300));
+    const view=p.locator('#race-results-open');for(let i=0;i<60&&!await view.isVisible();i++)await p.evaluate(()=>__rulesQa.run(300));
+    if(!await p.locator('#race-results[open]').count())await p.waitForTimeout(1500);if(!await p.locator('#race-results[open]').count())await view.click();
+    await p.getByRole('button',{name:'증강 조합 보기'}).click();await p.locator('.race-results-combo').first().waitFor();
     const result=await p.locator('.race-results-combo').allTextContents();assert.ok(result.length);assert.doesNotMatch(result.join(' '),/1단계/);
     if(shots)await p.screenshot({path:shots+'/sprint-result.png'});
     console.log('PASS 4랩 2장 완성: 시드 '+seed,full.text,JSON.stringify(hud.strip),result.join(' / '));done=true;
