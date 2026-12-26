@@ -1,6 +1,8 @@
 // 시너지 규칙 2 · 그리드 계약 화면 검사 (Chromium, 소프트웨어 WebGL. 실기기 결과가 아니다)
 //   AGP_RULES_ONLY=legacy  실제 v0.2.81(341d9bb) 파일로 저장한 시즌 경기를 새 코드로 이어 달린다
+//   AGP_RULES_ONLY=rules2  실제 v0.2.91(4e25d1e) 파일로 저장한 시즌 경기를 옛 카드 수치로 이어 달린다
 //   AGP_RULES_ONLY=choice  선택 화면의 1단계·완성 문구, L03 카드, HUD 작동 표시
+//   AGP_RULES_ONLY=sprint  4랩 경기의 2장 완성: 선택 화면·HUD·결과 화면
 //   AGP_RULES_SHOTS=폴더   사진 저장
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -8,7 +10,7 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {startServer,BASE} from '../tools/serve.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const OLD='341d9bb',only=process.env.AGP_RULES_ONLY,shots=process.env.AGP_RULES_SHOTS;if(shots)mkdirSync(shots,{recursive:true});
+const only=process.env.AGP_RULES_ONLY,shots=process.env.AGP_RULES_SHOTS;if(shots)mkdirSync(shots,{recursive:true});
 const root=new URL('..',import.meta.url),server=await startServer(0),origin='http://127.0.0.1:'+server.address().port,base=origin+BASE;
 const browser=await chromium.launch({executablePath:process.env.AGP_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 const errors=[],prefix='augment-gp.championship.checkpoint.v1.';
@@ -35,7 +37,7 @@ async function context(storageState){
     Object.defineProperty(crypto,'getRandomValues',{value(b){if(b instanceof Uint32Array&&b.length===1){b[0]=93;return b;}return orig(b);}});});
   return c;
 }
-async function useOld(c){
+async function useOld(c,OLD){
   await c.route(url=>url.href.startsWith(base),async route=>{
     const path=decodeURIComponent(new URL(route.request().url()).pathname.slice(BASE.length))||'index.html';
     if(!/\.(?:js|mjs|html|css|json)$/.test(path))return route.continue();
@@ -51,41 +53,43 @@ const ready=p=>p.waitForFunction(()=>window.__rulesQa&&window.__agp3d?.snapshot(
 const cards=p=>p.locator('#race-augment-overlay .card[data-card-id]');
 const pick=async(p,id)=>{await (id?p.locator('#race-augment-overlay .card[data-card-id='+id+']'):cards(p).first()).evaluate(n=>n.click());await p.locator('#race-augment-overlay #confirm').evaluate(n=>n.click());};
 const saved=p=>p.evaluate(k=>{const n=Object.keys(localStorage).find(x=>x.startsWith(k));return n?JSON.parse(localStorage.getItem(n)):null;},prefix);
-const rules=p=>p.evaluate(async()=>{const r=__rulesQa.race(),{legendaryOverridesOf}=await import('./js/sim/augment.js');return {rules:r.synergyTrial?.rules??1,l03:legendaryOverridesOf(r)?.l03??null};});
+const rules=p=>p.evaluate(async()=>{const r=__rulesQa.race(),{legendaryOverridesOf}=await import('./js/sim/augment.js');return {rules:r.synergyTrial?.rules??1,l03:legendaryOverridesOf(r)?.l03??null,set:legendaryOverridesOf(r)?.rules??null};});
 async function drive(p,until,max=90){let last;for(let i=0;i<max;i++){const x=await p.evaluate(()=>{__rulesQa.run(300);const s=__agp3d.snapshot();return {held:!!s.raceSelection?.offer,tick:s.drive.tick};});last=x;if(until(x))return x;}throw Error('도달하지 못함 '+JSON.stringify([last,await p.evaluate(()=>{const s=__rulesQa.race().byId['car-0'].session;return [s.lap,s.s,document.body.innerText.slice(0,300)];})]));}
 
-async function legacy(){
-  const a=await context();await useOld(a);const p=await open(a);await p.goto(base+'season.html');
+// was: 1 = v0.2.81(규칙 표시 없음), 2 = v0.2.91(synergyRules 2)
+async function legacy(was){
+  const mark=was===1?undefined:2,said=was===1?'이전 시너지 규칙으로 이어집니다':'이전 카드 규칙으로 이어집니다';
+  const a=await context();await useOld(a,was===1?'341d9bb':'4e25d1e');const p=await open(a);await p.goto(base+'season.html');
   await p.getByRole('button',{name:/새 시즌/}).click();
   for(const name of ['시즌 생성','1전 경기 소개','경기 시작'])await p.getByRole('button',{name,exact:true}).click();
   await p.waitForURL('**/*seasonRound=1*');const url=p.url();await ready(p);
   await pick(p);await p.waitForFunction(k=>{const n=Object.keys(localStorage).find(x=>x.startsWith(k));return n&&JSON.parse(localStorage.getItem(n)).payload?.rows?.length>0;},prefix);
-  const before=await saved(p);assert.equal(Object.hasOwn(before.payload,'synergyRules'),false,'v0.2.81 저장에는 규칙 표시가 없다');
+  const before=await saved(p);assert.equal(before.payload.synergyRules,mark,'옛 저장의 규칙 표시');
   const owned=before.payload.rows.find(r=>r[0]==='e')[1],storage=await a.storageState();await a.close();
 
   const b=await context(storage);await useNew(b);const q=await open(b);await q.goto(url);
   await q.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(q);
-  assert.deepEqual(await rules(q),{rules:1,l03:null});
+  assert.deepEqual(await rules(q),was===1?{rules:1,l03:null,set:null}:{rules:2,l03:'2',set:null});
   await q.evaluate(()=>__rulesQa.run(0)); // 그리기를 쉬어 느린 소프트웨어 렌더링이 안내 8초를 다 쓰지 않게 한다
-  const notice=q.getByText('이전 시너지 규칙으로 이어집니다',{exact:false});await notice.waitFor();
+  const notice=q.getByText(said,{exact:false});await notice.waitFor();
   assert.deepEqual(await q.evaluate(()=>{const a=document.querySelector('#view3d-checkpoint-status').getBoundingClientRect();return [...document.querySelectorAll('#view3d-pause,#pads button,#lights,.ag07-minimap')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&a.left<r.right&&a.right>r.left&&a.top<r.bottom&&a.bottom>r.top;}).map(n=>n.id||n.className);}),[],'안내가 버튼·HUD를 덮지 않는다');
-  if(shots)await q.screenshot({path:shots+'/legacy-notice.png'});
+  if(shots)await q.screenshot({path:shots+'/legacy-notice-'+was+'.png'});
   assert.deepEqual(await q.evaluate(()=>__agp3d.snapshot().raceSelection.owned),[owned]);
   await q.evaluate(()=>__rulesQa.pilot());await drive(q,x=>x.held);await pick(q);
   await q.waitForFunction(([k,n])=>{const x=Object.keys(localStorage).find(y=>y.startsWith(k));return JSON.parse(localStorage.getItem(x)).sequence>n;},[prefix,before.sequence]);
-  const after=await saved(q);assert.equal(Object.hasOwn(after.payload,'synergyRules'),false,'이어 달린 뒤에도 예전 규칙으로 저장');
+  const after=await saved(q);assert.equal(after.payload.synergyRules,mark,'이어 달린 뒤에도 예전 규칙으로 저장');
   // 한 번 더 닫았다 열어도 예전 규칙으로 이어진다
-  await q.goto(url);await q.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(q);assert.equal((await rules(q)).rules,1);
+  await q.goto(url);await q.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(q);assert.equal((await rules(q)).rules,was);
   // 이 경기를 처음부터 다시 하면 새 규칙이다
   await b.close();const c=await context();await useNew(c);const n=await open(c);await n.goto(base+'season.html');
   await n.getByRole('button',{name:/새 시즌/}).click();
   for(const name of ['시즌 생성','1전 경기 소개','경기 시작'])await n.getByRole('button',{name,exact:true}).click();
-  await n.waitForURL('**/*seasonRound=1*');await ready(n);assert.deepEqual(await rules(n),{rules:2,l03:'2'});
+  await n.waitForURL('**/*seasonRound=1*');await ready(n);assert.deepEqual(await rules(n),{rules:3,l03:'2',set:'3'});
   await pick(n);await n.waitForFunction(k=>{const x=Object.keys(localStorage).find(y=>y.startsWith(k));return x&&JSON.parse(localStorage.getItem(x)).payload?.rows?.length>0;},prefix);
-  assert.equal((await saved(n)).payload.synergyRules,2);
-  const u=n.url();await n.goto(u);await n.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(n);assert.equal((await rules(n)).rules,2);
-  assert.equal(await n.getByText('이전 시너지 규칙으로',{exact:false}).count(),0);await c.close();
-  console.log('PASS 실제 v0.2.81 저장 → 옛 규칙으로 이어하기·재저장·재개, 새 시즌은 새 규칙');
+  assert.equal((await saved(n)).payload.synergyRules,3);
+  const u=n.url();await n.goto(u);await n.waitForSelector('[data-checkpoint-restored="true"]',{state:'attached',timeout:120000});await ready(n);assert.equal((await rules(n)).rules,3);
+  assert.equal(await n.getByText(/이전 (시너지|카드) 규칙으로/).count(),0);await c.close();
+  console.log('PASS 실제 '+(was===1?'v0.2.81':'v0.2.91')+' 저장 → 옛 규칙으로 이어하기·재저장·재개, 새 시즌은 새 규칙');
 }
 async function choice(){
   const c=await context();await useNew(c);const p=await open(c),cdp=await c.newCDPSession(p);
@@ -93,11 +97,11 @@ async function choice(){
   // 첫 선택에 L03이 나오는 시즌 시드를 게임과 같은 계산으로 찾는다
   const {createTrialSelection,openTrialOffer}=await import('../js/sim/augment-selection.js'),{raceCardSeed}=await import('../js/ui/race-setup.js'),{courseTrack}=await import('../tools/find-synergy-seeds.mjs');
   const track=courseTrack('harbor-ring'),order=['car-1','car-2','car-3','car-4','car-5','car-6','car-7','car-0'];
-  const offer=seed=>openTrialOffer(createTrialSelection({raceId:'x',seed:raceCardSeed(seed,1,59),catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'}}),{raceId:'x',carId:'car-0',lap:1,context:{track,preStart:true,initialOrder:order,order}}).offer.candidates;
+  const offer=seed=>openTrialOffer(createTrialSelection({raceId:'x',seed:raceCardSeed(seed,1,59),catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2',rules:'3'}}),{raceId:'x',carId:'car-0',lap:1,context:{track,preStart:true,initialOrder:order,order}}).offer.candidates;
   let seed=1;while(!offer(seed).includes('L03'))seed++;
   await p.goto(url(seed));await cards(p).first().waitFor();await ready(p);
   const card=p.locator('#race-augment-overlay .card[data-card-id=L03]');
-  assert.match((await card.locator('.effect').innerText()).replace(/\s+/g,' '),/리롤 최대 2개.*3위 이내 속도·가속 \+6% 외 1종$/);
+  assert.match((await card.locator('.effect').innerText()).replace(/\s+/g,' '),/리롤 최대 2개.*3위 이내 속도·가속 \+3%$/);
   const fits=()=>p.locator('#race-augment-overlay').evaluate(h=>[...h.shadowRoot.querySelectorAll('.card')].flatMap(c=>{
     const bad=[],box=n=>c.querySelector(n)?.getBoundingClientRect(),t=box('.cardtitle'),a=box('.category.combo'),e=c.querySelector('.effect'),r=e.getBoundingClientRect(),f=c.getBoundingClientRect();
     if(a&&a.bottom>t.top+.5)bad.push(c.dataset.cardId+' 시너지 줄이 이름을 덮음');if(r.left<f.left||r.right>f.right+.5||r.bottom>f.bottom)bad.push(c.dataset.cardId+' 효과 글자 넘침');
@@ -116,7 +120,7 @@ async function choice(){
     assert.ok(r.foot,n+' 아래 버튼이 화면 밖');if(/^(667|844|932|956)/.test(n))assert.deepEqual(r.lines,[1,1],n);});
   // 전체 효과는 상세 창에 그대로 있다
   await card.evaluate(n=>n.click());await p.locator('#race-augment-overlay #detail').evaluate(n=>n.click());
-  assert.match(await p.locator('#race-augment-overlay #dialog').innerText(),/최고속도 \+6%, 가속 \+6%, 그립 \+3%/);await p.locator('#race-augment-overlay #detail-back').evaluate(n=>n.click());
+  assert.match(await p.locator('#race-augment-overlay #dialog').innerText(),/최고속도 \+3%, 가속 \+3%\./);await p.locator('#race-augment-overlay #detail-back').evaluate(n=>n.click());
   await p.evaluate(()=>__rulesQa.attach());await pick(p,'L03');
   assert.equal(await p.evaluate(()=>__agp3d.snapshot().raceSelection.remainingRerolls),2);
   // 이어지는 선택: 1단계·완성 문구를 실제 선택 화면에서 본다
@@ -140,5 +144,30 @@ async function choice(){
     const hit=[...document.querySelectorAll('#pads button,#view3d-pause')].some(b=>{const r=b.getBoundingClientRect();return r.width&&s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top;});return hit?'button':null;});assert.equal(bad,null,n);});
   console.log('PASS 선택 화면 문구(1단계 '+ready1+'·완성 '+ready2+'), L03 카드·리롤 2개, HUD 표시, 화면 6종');
 }
-try{if(only!=='choice')await legacy();if(only!=='legacy')await choice();assert.deepEqual(errors,[]);}
+// 4랩: 두 번째 선택에서 같은 계열을 고르면 '1단계' 없이 바로 완성이다. 완주 결과 화면까지 같은 말을 한다.
+async function sprint(){
+  const c=await context();await useNew(c);const p=await open(c);
+  const url=s=>base+'?view=3d&race=1&art=ag07&track=harbor-ring&dpr=1&launchSeed=59&laps=4&seasonSeed='+s;
+  for(let seed=1,done=false;!done;seed++){
+    assert.ok(seed<12,'같은 계열 두 장이 나오는 시드를 찾지 못함');
+    await p.goto(url(seed));await cards(p).first().waitFor();await ready(p);await p.evaluate(()=>__rulesQa.attach());
+    const first=await cards(p).evaluateAll(l=>l.map(n=>({id:n.dataset.cardId,text:n.querySelector('.category')?.textContent??''})));
+    for(const x of first)assert.doesNotMatch(x.text,/\d\/3/,'4랩은 3장을 말하지 않는다');
+    await pick(p,(first.find(x=>/1\/2/.test(x.text))??first[0]).id);await drive(p,x=>x.held);
+    const seen=await cards(p).evaluateAll(l=>l.map(n=>({id:n.dataset.cardId,stage:n.querySelector('.category')?.dataset.ready??null,text:n.querySelector('.category')?.textContent??''})));
+    for(const x of seen)assert.doesNotMatch(x.text,/1단계/);
+    const full=seen.find(x=>x.stage==='2');if(!full)continue;
+    assert.match(full.text,/완성/);if(shots)await p.screenshot({path:shots+'/sprint-choice.png'});
+    await pick(p,full.id);await p.evaluate(()=>__rulesQa.run(120));
+    const hud=await p.evaluate(()=>({strip:[...document.querySelectorAll('.ag07-combo-strip>span')].map(n=>[n.dataset.stage,n.title]),done:__agp3d.snapshot().ag07.synergy.completed.map(x=>[x.id,x.type,x.stage??2])}));
+    assert.ok(hud.done.length&&hud.done.every(x=>x[2]===2),JSON.stringify(hud));assert.ok(hud.strip.length&&hud.strip.every(x=>!/1단계/.test(x[1])));
+    if(shots)await p.screenshot({path:shots+'/sprint-hud.png'});
+    for(let i=0;i<60&&!await p.locator('.race-results-combo').count();i++)await p.evaluate(()=>__rulesQa.run(300));
+    const result=await p.locator('.race-results-combo').allTextContents();assert.ok(result.length);assert.doesNotMatch(result.join(' '),/1단계/);
+    if(shots)await p.screenshot({path:shots+'/sprint-result.png'});
+    console.log('PASS 4랩 2장 완성: 시드 '+seed,full.text,JSON.stringify(hud.strip),result.join(' / '));done=true;
+  }
+  await c.close();
+}
+try{const want=x=>!only||only===x;if(want('legacy'))await legacy(1);if(want('rules2'))await legacy(2);if(want('choice'))await choice();if(want('sprint'))await sprint();assert.deepEqual(errors,[]);}
 finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

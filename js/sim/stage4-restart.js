@@ -2,7 +2,8 @@
 import { FORWARD_STOP_SPEED } from './car.js';
 import { deltaS } from './track.js';
 
-const km100=100/3.6;
+// 기준 속도는 카드 효과의 belowKmh 가 정한다. 없으면(규칙 2까지) 100km/h 그대로다.
+const below=at=>(at.belowKmh??100)/3.6;
 const definition=Object.freeze({kind:'strict-restart',engineAccel:2000,durationTicks:240});
 export const STAGE4_C06=Object.freeze({id:'C06',effects:Object.freeze([definition])});
 const recorded=new WeakMap();
@@ -13,6 +14,8 @@ function attachData(race,carId){
   return state;
 }
 export const initC06=attachData;
+// 카드 수치 규칙 3(제안): 같은 효과를 다른 기준 속도에서 켠다
+export const restartBelow=belowKmh=>Object.freeze({...definition,belowKmh});
 export const c06Active=(at,tick)=>tick>=at.from&&tick<at.until;
 export function stage4RestartAudit(race,carId){
   const state=recorded.get(race)?.get(carId);
@@ -55,14 +58,14 @@ export function settleC06(at,car,race,tick,row,{terminal=false,evolved=false}={}
   const lap=row.lap+1;
   if(st.lastLap===lap && (!evolved||st.usesThisLap>=2))return;
   const reason=invalidate(row,car,race);
-  const crosses=m?.advanced&&m.beforeSpeed>=km100&&m.afterSpeed<km100;
+  const line=below(at),crosses=m?.advanced&&m.beforeSpeed>=line&&m.afterSpeed<line;
   if(reason) {
     if(crosses)count(st,reason);
     drop(st,reason);
     return;
   }
   if(crosses){
-    if(!(m.serviceBrake>0&&m.afterServiceBrakeSpeed<km100)){
+    if(!(m.serviceBrake>0&&m.afterServiceBrakeSpeed<line)){
       count(st,m.serviceBrake>0?'brake-alone-did-not-cross':'not-service-brake');
       drop(st,'new-unqualified-crossing');
       return;
@@ -74,7 +77,7 @@ export function settleC06(at,car,race,tick,row,{terminal=false,evolved=false}={}
     return;
   }
   if(!st.pending)return;
-  // Reacceleration may legitimately take this tick from below to above 100,
+  // Reacceleration may legitimately take this tick from below to above the line,
   // but must be real committed positive gain on both speed measures.
   if(m.throttle>0&&m.brake===0&&m.afterSpeed>m.beforeSpeed&&m.afterForward>m.beforeForward){
     if(m.withoutSelf&&!(m.withoutSelf.speed>m.beforeSpeed&&m.withoutSelf.forward>m.beforeForward)){
@@ -92,7 +95,7 @@ export function settleC06(at,car,race,tick,row,{terminal=false,evolved=false}={}
       return;
     }
   }
-  if(m.afterSpeed>=km100)drop(st,'above-threshold-without-qualifying-gain');
+  if(m.afterSpeed>=line)drop(st,'above-threshold-without-qualifying-gain');
 }
 
 // If a real base pulse overlaps the evolution line, replace its still-live

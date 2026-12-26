@@ -51,9 +51,13 @@ export function selectionEffectLines(card,mode=null,laps=undefined){
   const e=card.effects[0],pct=bp=>(bp<0?'−':'+')+(Math.abs(bp)/100)+'%';
   switch(card.id){
     case 'L01':return ['그립 '+pct(card.effects.find(x=>x.stat==='grip').bp),'최고속도 '+pct(card.effects.find(x=>x.stat==='vmax').bp)];
-    case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+' 외 1종']:lines.L03;
+    case 'L03':return e.stats?['출발 전 8위 → 3위 · 리롤 최대 '+e.maxSpend+'개',e.holdPlace+'위 이내 속도·가속 '+pct(e.stats.vmax)+(e.stats.grip?' 외 1종':'')]:lines.L03;
     case 'L04':return ['매 랩 첫 '+(e.durationTicks/60)+'초 · 그립 '+pct(e.stats.grip),'가속 '+pct(e.stats.engineAccel)];
     case 'L05':return ['제동 '+Math.round(e.chargeMps*3.6)+'km/h 충전 · '+(e.durationTicks/60)+'초','가속 '+pct(e.engineAccel)+' · 속도 '+pct(e.vmax)];
+    // 규칙 3에서 숫자가 바뀐 카드도 그 경기의 카드 자료에서 읽는다
+    case 'C06':return [(e.belowKmh??100)+'km/h 미만으로 감속 후 재가속',(e.durationTicks/60)+'초 가속 '+pct(e.engineAccel)];
+    case 'C09':return [e.belowKmh+'km/h 미만','가속 '+pct(e.stats.engineAccel)];
+    case 'L07':return ['벽 접촉·이탈 랩 가속 '+pct(e.failed.engineAccel),'정상 가속 '+pct(e.active.engineAccel)+' 외 3종'];
     case 'L08':return ['제동력 '+pct(e.stats.brakeDecel),'가속 '+pct(e.stats.engineAccel)+' · 속도 '+pct(e.stats.vmax)];
     case 'L09':return [(e.boostTicks/60)+'초 강화 · '+(e.penaltyTicks/60)+'초 불이익 반복','가속 '+pct(e.boost.engineAccel)+' · 속도 '+pct(e.boost.vmax)];
     case 'L12':return ['순위 한 칸 뒤처질 때마다','속도 '+pct(e.vmaxPerRank)+' · 가속 '+pct(e.accelPerRank)];
@@ -221,7 +225,7 @@ export async function createRaceAugmentSelectionView({raceRoot,selection,confirm
     closeSheet:hideDetails,repaint(){view=selection.snapshot();paintState();if(el('repair-offer').hidden)el('choices').querySelector('.card')?.focus({preventScroll:true});},
     say:text=>{el('notice').textContent=text;}
   });
-  const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,{laps,...(extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:{})}):null;
+  const evoFor=id=>evolution?evolutionPreview(id,view.offer.lap,{laps,overrides:legendaryOverrides,...(extendedTrack?{extended:true,track:extendedTrack,rank:view.position}:{})}):null;
   const comboFor=id=>comboUi?.choiceNotes(comboPreview?.(id));
   function paintCard(i,motion){
     const id=view.offer.candidates[i],c=resolve(id),b=selectionEffectLines(c,legendaryTrial,laps).map(text=>wording(id,text)),card=el('choices').children[i].querySelector('.card');

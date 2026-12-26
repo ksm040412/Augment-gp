@@ -20,7 +20,9 @@ function run({seed,mode,aiCount=0,settings=aiCount&&mode==='o1'?{trackId:'harbor
 }
 // 글라스 게이트 7랩(시드 73)은 접촉이 많고 10분이라 수학 함수 마지막 자리 차이(1조분의 1m)가 끝에는 6m까지 커진다.
 // 그래서 오차를 늘리는 대신 두 쪽에 같은 수학 함수를 넣고 비트까지 같은지 본다. 서킷 자료를 처음 만들 때부터 적용되도록 이 서킷은 여기서만 쓴다.
-export const CASES=[{seed:73,mode:'o1'},{seed:59,mode:'o1'},{seed:1,mode:'o1'},{seed:73,mode:'o1',aiCount:6},{seed:59,mode:'o1',aiCount:6},{seed:1,mode:'o1',aiCount:6},{seed:41,mode:'o1',aiCount:6,scripted:true,maxTicks:7200},{seed:73,mode:'o1',aiCount:6,settings:{trackId:'glass-gate',laps:7},sameMath:true},{seed:59,mode:'o1',aiCount:6,settings:{trackId:'lumen-city',laps:4}},{seed:1,mode:'o1',aiCount:6,settings:{trackId:'crescent-bay',laps:7}},{seed:73,mode:null,aiCount:6},{seed:19,mode:null,aiCount:6},{seed:41,mode:'o1',scripted:true,maxTicks:7200}];
+// 규칙 3(v0.2.95)의 하버 링 시드 1도 같은 까닭으로 갈라진다. 코스 자료부터 같은 함수로 만들어야 하므로 새 프로세스인 parity-same.test.mjs에서 비트까지 본다.
+export const FRESH_CASES=[{seed:1,mode:'o1',aiCount:6,sameMath:true}];
+export const CASES=[{seed:73,mode:'o1'},{seed:59,mode:'o1'},{seed:1,mode:'o1'},{seed:73,mode:'o1',aiCount:6},{seed:59,mode:'o1',aiCount:6},{seed:11,mode:'o1',aiCount:6},{seed:41,mode:'o1',aiCount:6,scripted:true,maxTicks:7200},{seed:73,mode:'o1',aiCount:6,settings:{trackId:'glass-gate',laps:7},sameMath:true},{seed:59,mode:'o1',aiCount:6,settings:{trackId:'lumen-city',laps:4}},{seed:1,mode:'o1',aiCount:6,settings:{trackId:'crescent-bay',laps:7}},{seed:73,mode:null,aiCount:6},{seed:19,mode:null,aiCount:6},{seed:41,mode:'o1',scripted:true,maxTicks:7200}];
 export function compare(a,b){
   let worst=0,first=null;const n=Math.min(a.trace.length,b.trace.length);
   for(let i=0;i<n;i++)a.trace[i].forEach((c,k)=>c.forEach((v,j)=>{const d=Math.abs(v-b.trace[i][k][j]);if(d&&first===null)first=(i+1)*20;if(d>worst)worst=d;}));

@@ -1,9 +1,11 @@
-// 시너지 규칙 2 (제안, 2026-12-24). 규칙 1은 synergy-runtime-v1.js에 그대로 두고 예전 랩 저장을 이어 갈 때만 쓴다.
+// 시너지 규칙 2·3 (제안). 규칙 3(v0.2.95)은 4랩 경기에서만 계열 2장을 완성으로 본다. 수치와 7·10랩은 규칙 2와 같다.
+// 카드 수치 규칙 표시(rules:'3')가 있는 경기만 규칙 3이므로 카드와 시너지의 규칙이 어긋나지 않는다.
+// 규칙 2 (2026-12-24): 규칙 1은 synergy-runtime-v1.js에 그대로 두고 예전 랩 저장을 이어 갈 때만 쓴다.
 // Every matching receipt goes through the existing ingredient ledger, never a draw,
 // temporary card, evolved name, replayed input or mutable UI model.
 import {SYNERGY_RECIPES,createSynergyState,recordSynergyReceipt,synergyView,previewSynergyChoice,familyTierView} from './augment-synergy.js';
 import {formatOf,lapWindows} from './race-format.js';
-import {trialCatalog} from './augment-catalog.js';
+import {trialCatalog,isRules3} from './augment-catalog.js';
 import {isCatalog30Race,augmentationView,AUGMENT_STAT_CAPS,AUGMENT_STAT_FLOOR} from './augment.js';
 import {isStage4Harbor,deltaS} from './track.js';
 import {speedOf} from './car.js';
@@ -11,7 +13,8 @@ import {acquisitionLap} from './shared-stage.js';
 import {evolutionCorners,observeCornerPassage} from './evolution-corners.js';
 import {ownedCount,reachableMissing} from './synergy-runtime-v1.js';
 
-export const SYNERGY_RULES=2;
+export const SYNERGY_RULES=3; // 지금 정식 경기의 규칙 번호. 한 경기의 번호는 race.synergyTrial.rules
+export const familyNeed=(rules,laps)=>rules>=3&&formatOf(laps).cards<3?2:3; // 카드를 2장만 받는 경기에서는 2장이 완성
 // 모든 수치는 제안. 단위 bp(100 = 1%). 계열은 [1단계, 완성] 순서이고 1단계는 완성의 약 40%다.
 const V='vmax',A='engineAccel',G='grip',B='brakeDecel';
 const deepFreeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(deepFreeze);Object.freeze(x);}return x;};
@@ -86,7 +89,7 @@ const freeze=Object.freeze;
 const ticks=seconds=>seconds*60;
 // 지금 재료로 작동하는 시너지: 계열 하나(1단계 또는 완성) + 특수 전부 + 궁극 하나
 function chosen(rt,view,records){
- const family=familyTierView(records,id=>available(rt,id));
+ const family=familyTierView(records,id=>available(rt,id),rt.familyNeed);
  return [...(family?[family]:[]),...view.matches.filter(m=>available(rt,m.id)&&
   (m.type==='ultimate'?m.id===view.ultimateCandidate:m.type==='special'&&!m.blockedBy))];
 }
@@ -97,7 +100,8 @@ const initial=()=>({entries:new Map(),mask:0,lastTick:-1,finished:false,since:{}
 export function enableSynergies(race){
  if(!isCatalog30Race(race)||race.tick!==0||race.synergyTrial||race.cars.some(c=>augmentationView(race,c.id).cards.length))return false;
  const cardIds=Object.keys(trialCatalog(false,true,race.legendaryTrial,race.legendaryOverrides)).filter(id=>id!=='L05'||isStage4Harbor(race.track));
- const rt={rules:SYNERGY_RULES,cars:new Map(race.cars.map(c=>[c.id,initial()])),archive:new Map(),cardIds,
+ const rules=isRules3(race.legendaryOverrides)?3:2;
+ const rt={rules,familyNeed:familyNeed(rules,race.laps),cars:new Map(race.cars.map(c=>[c.id,initial()])),archive:new Map(),cardIds,
   cornerCourse:evolutionCorners(race.track).length>0,register(carId,raceId){
     const st=this.cars.get(carId);if(!st||st.ledger)return;
     st.ledger=createSynergyState({raceId,carIds:[carId],cardIds,laps:formatOf(race.laps).laps});
@@ -166,7 +170,7 @@ function preview(race,carId,candidateId,futurePools=[]){
  for(const def of SYNERGY_RECIPES){
    if(!available(rt,def.id)||def.blockedBy||st.entries.has(def.id)&&def.type!=='family'||completes.some(x=>x.id===def.id&&x.stage!==1))continue;
    if(def.type==='family'&&family?.stage===2||def.type==='ultimate'&&v.ultimateCandidate)continue;
-   const slots=def.type==='family'?[def.members,def.members,def.members]:def.slots;
+   const slots=def.type==='family'?Array(rt.familyNeed).fill(def.members):def.slots;
    const need=slots.length,have=ownedCount(slots,v.owned);
    if(have>=need||need-have>pools.length||have<=ownedCount(slots,v.owned.slice(0,-1)))continue;
    const reachable=reachableMissing(slots,v.owned,pools,need-have);

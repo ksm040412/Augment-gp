@@ -24,10 +24,10 @@ function run(edit) {
 }
 const places = (out, label) => Number((out.match(new RegExp(`${label} 본문 참조 ID \\d+개 · (\\d+)곳`)) || [])[1]);
 
-test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 140 · SYNERGIES 169 · PRD 51곳)', { skip: !hasPython && 'python3 없음' }, () => {
+test('실제 문서: 모두 통과, 조사가 붙은 ID까지 센 참조 수 (AUGMENTS 146 · SYNERGIES 169 · PRD 51곳)', { skip: !hasPython && 'python3 없음' }, () => {
   const r = run();
   assert.equal(r.code, 0, r.out);
-  assert.equal(places(r.out, 'AUGMENTS.md'), 140);
+  assert.equal(places(r.out, 'AUGMENTS.md'), 146);
   assert.equal(places(r.out, 'SYNERGIES.md'), 169);
   assert.equal(places(r.out, 'PRD.md'), 51);
 });

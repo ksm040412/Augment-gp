@@ -11,6 +11,7 @@ import { deltaS, isCatalog30Track, isStage4Harbor, powerZonesForTrack } from './
 import { DT } from './params.js';
 import * as c06Runtime from './stage4-restart.js';
 const { initC06, c06Active, settleC06, cancelC06, evolveC06Window } = c06Runtime;
+const isRestart = data => data.effects[0].kind === 'strict-restart'; // C06. 규칙마다 카드 객체가 다르므로 효과 종류로 가린다
 import { feedbackScope, captureFeedback, noteFeedback, publishFeedback } from './augment-feedback.js';
 
 import { catalog30NeedsRank, catalog30NeedsSettledRank, catalog30Progress, commitCatalog30Effect,
@@ -173,7 +174,7 @@ function installAugment(race, carId, definition, gridPrepared = false, stage4Tra
     progress: data.effects.map(effect => {
       const at = { from: 0, until: 0, steps: 0 };
       if (effect.kind === 'timed' && effect.trigger === 'acquire') setTimer(at, race.tick + 1, effect.durationTicks);
-      if (effect.kind === 'strict-restart') at.special = initC06(race,carId);
+      if (effect.kind === 'strict-restart') { at.special = initC06(race,carId); if (effect.belowKmh) at.belowKmh = effect.belowKmh; }
       if (effect.kind === 'catalog30') at.special = initCatalog30Effect(effect,acquisitionLap(race,car.session),Math.max(openingTick,race.tick+1));
       if (effect.kind === 'trial') {
         at.special = initTrialState(effect,car.session,openingTick,zones,acquisitionLap(race,car.session));
@@ -499,7 +500,7 @@ export function settleAugmentStep(race, step) {
     if (car.finished) {
       const row = rows[i];
       if (row?.motion?.c06) for (const {data,progress} of runtime.cars.get(car.id)??[]) {
-        if (data === STAGE4_AUGMENTS.C06) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
+        if (isRestart(data)) settleC06(progress[0],car,race,race.tick,row,{terminal:true});
       }
       // Finish is itself a checkpoint-qualified lap event. Archive a detached
       // result before deleting this car's mutable ledger; never alter its finishing tick.
@@ -569,7 +570,7 @@ export function settleAugmentStep(race, step) {
 export function retireAugments(race, carIds) {
   const runtime = races.get(race);
   if (runtime) for (const id of carIds) {
-    for (const { data, progress } of runtime.cars.get(id) ?? []) if (data === STAGE4_AUGMENTS.C06) cancelC06(progress[0]);
+    for (const { data, progress } of runtime.cars.get(id) ?? []) if (isRestart(data)) cancelC06(progress[0]);
     race.synergyTrial?.finish(id);
     finishAugmentCar(runtime, id, isEvolutionRace(race));
     if (feedbackScope(race, id)) publishFeedback(race, id, race.tick, null, null);
@@ -581,7 +582,7 @@ export function retireAugments(race, carIds) {
 export function endRaceAugments(race) {
   const runtime = runtimeOf(race);
   for (const cards of runtime.cars.values()) for (const {data,progress} of cards) {
-    if (data === STAGE4_AUGMENTS.C06) cancelC06(progress[0]);
+    if (isRestart(data)) cancelC06(progress[0]);
   }
   runtime.cars.clear();
   runtime.draws.clear();

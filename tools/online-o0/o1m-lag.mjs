@@ -33,9 +33,9 @@ export function driver(room,seat,seed,careless){
     next=tick+3+Math.floor(nextFloat(rng)*2);last=v;return v;
   };
 }
-export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null,stall=null,draw=null}){
+export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null,stall=null,draw=null,rules}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
-  let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,settings:cars===8?{trackId:'harbor-ring',laps:10}:null,now:()=>wall}),track=room.race.track;
+  let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,settings:cars===8?{trackId:'harbor-ring',laps:10}:null,rules,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
   const oneWay=()=>base/2+(spread?-Math.log(1-nextFloat(rng)*.999)*spread/2:0);
   // stall {first,every,ms}: 이 동안 닿을 자료는 모두 끝날 때 한꺼번에 닿는다(순서 보장 연결이 잠깐 막힌 모습)

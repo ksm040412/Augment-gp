@@ -12,6 +12,7 @@ import {readChampionship,saveChampionship} from '../js/ui/championship-storage.j
 import {admitChampionshipRace,championshipRaceHref} from '../js/ui/championship-race.js';
 import {openChampionshipCheckpoint,readChampionshipCheckpoint} from '../js/ui/championship-checkpoint.js';
 import {parseRaceSetup,raceGridSettings,raceCardSeed,racePaces,raceStyles} from '../js/ui/race-setup.js';
+import {INTEGRATED_FACTORS} from '../js/ui/ag07-race-options.js';
 import {ag07LaunchPlan} from '../js/ui/ag07-launch.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {createRaceFinish} from '../js/sim/race-results.js';
@@ -51,7 +52,7 @@ if(!process.env.AGP_CAP_ISOLATED){
   const pilot=createAiDriver('car-0',track,{pace:mode==='long-analog'?0.78:1});
   const drive=createRaceLoop(track,{carId:'car-0',seed:r.raceSeed,order:raceGridSettings(params).order,paces:racePaces(setup),styles:raceStyles(),
     lights:launch.lights,selectAugments:true,selectOpponentAugments:true,catalog30:true,
-    selectionSeed:raceCardSeed(seed,r.round,launch.seed),legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'},
+    selectionSeed:raceCardSeed(seed,r.round,launch.seed),legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS,
     evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,startReaction:{seed:launch.seed,difficulty:setup.difficulty}});
   const race=drive.race;assert.ok(enableDamage(race,damageTrialOptions('guard')));
   assert.ok(enableDamageRecovery(race,{mode:'both',trackLength:track.length,balance:{autoAmount:5}}));

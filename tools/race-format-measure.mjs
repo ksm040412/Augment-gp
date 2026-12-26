@@ -1,6 +1,7 @@
 // 경기 길이별 측정·비교 도구 (개발용, 게임은 부르지 않는다).
 //   node tools/race-format-measure.mjs --laps=10 --seeds=11,22,33 --courses=harbor-ring,... --out=파일.json
 //   node tools/race-format-measure.mjs --compare=이전.json,지금.json
+//   --rules=2 는 v0.2.94까지의 카드·시너지 규칙으로 달린다(옛 저장이 쓰는 경로가 그대로인지 이전 main과 비교할 때)
 // 실제 8대 경기(증강·진화·시너지·파손·출발 반응)를 화면 없이 끝까지 달린다. 플레이어 자리도 기존 AI 가 운전하고
 // 후보 중 첫 장을 고른다. trace 는 매 계산의 8대 자세·속도·랩과 AI 난수 상태를 모두 넣은 sha256 이다
 // → 두 결과의 trace 가 같으면 난수 순서까지 같은 경기다.
@@ -17,17 +18,18 @@ import { enableSynergies, synergyRaceView } from '../js/sim/synergy-runtime.js';
 import { enableDamage, damageTrialOptions } from '../js/sim/damage.js';
 import { enableDamageRecovery } from '../js/sim/damage-recovery.js';
 import { opponentAugmentReport } from '../js/sim/opponent-augments.js';
+import { INTEGRATED_FACTORS, AG07_RULES2_LEGENDARY } from '../js/ui/ag07-race-options.js';
 import { isStage4Harbor } from '../js/sim/track.js';
 import { CHAMPIONSHIP_SCHEDULE } from '../js/sim/championship.js';
 
 const P = 'car-0';
-export function runRace(course, seed, laps = 10) {
+export function runRace(course, seed, laps = 10, rules = INTEGRATED_FACTORS) {
   const track = courseTrack(course);
   const q = new URLSearchParams({ view: '3d', race: '1', art: 'ag07', track: course, seasonSeed: String(seed), launchSeed: String(seed * 7 + 5), round: String(CHAMPIONSHIP_SCHEDULE.indexOf(course) + 1) });
   const grid = raceGridSettings(q), setup = parseRaceSetup(q), launch = ag07LaunchPlan(q, null);
   const drive = createRaceLoop(track, { carId: P, seed, order: grid.order, paces: racePaces(setup), styles: raceStyles(), lights: launch.lights,
     selectAugments: true, selectOpponentAugments: true, catalog30: true, selectionSeed: raceCardSeed(seed, setup.round, launch.seed),
-    legendaryTrial: 'candidate', legendaryOverrides: { l04: 'c', l08: '17', l03: '2' }, evolution: true, extendedEvolution: true,
+    legendaryTrial: 'candidate', legendaryOverrides: rules, evolution: true, extendedEvolution: true,
     enableSynergy: enableSynergies, startReaction: { seed: launch.seed, difficulty: setup.difficulty }, ...(laps === 10 ? {} : { laps }) });
   const { race } = drive;
   if (race.laps !== laps) throw new Error('경기 길이가 적용되지 않았습니다: ' + race.laps);
@@ -82,7 +84,7 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file://').href) {
   } else {
     const rows = [];
     for (const course of (arg.courses ?? CHAMPIONSHIP_SCHEDULE.join(',')).split(',')) for (const seed of (arg.seeds ?? '11,22,33').split(',').map(Number)) {
-      const t = Date.now(); rows.push(runRace(course, seed, Number(arg.laps ?? 10)));
+      const t = Date.now(); rows.push(runRace(course, seed, Number(arg.laps ?? 10), arg.rules === '2' ? AG07_RULES2_LEGENDARY : INTEGRATED_FACTORS));
       console.log(course, seed, rows.at(-1).ticks, rows.at(-1).trace.slice(0, 12), Date.now() - t + 'ms');
       if (arg.out) writeFileSync(arg.out, JSON.stringify(rows)); // 중간에 멈춰도 끝난 경기는 남는다
     }

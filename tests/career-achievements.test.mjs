@@ -7,6 +7,7 @@ import {careerView} from '../js/sim/career.js';
 import {courseTrack,paramsFor,raceSetup} from '../tools/find-synergy-seeds.mjs';
 import {gridOrder} from '../js/sim/race.js';
 import {createTrialSelection,openTrialOffer,confirmTrialOffer} from '../js/sim/augment-selection.js';
+import {INTEGRATED_FACTORS} from '../js/ui/ag07-race-options.js';
 
 const neutral=['C01','C03','R01','R03'], legs=['L01','L02','R01','C01'];
 const make=(runId='demo',round=1,rank=5,opts={})=>({runId,round,trackId:TRACKS[round-1],difficulty:'normal',rank,
@@ -104,7 +105,7 @@ test('actual natural opening offers permit 32 distinct confirmed acquisitions in
     const track=courseTrack(course),found=new Set();
     for(let seasonSeed=1;seasonSeed<=600;seasonSeed++){
       const {grid,seed}=raceSetup(paramsFor(course,seasonSeed));
-      const state=createTrialSelection({raceId:'reach',seed,catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'}});
+      const state=createTrialSelection({raceId:'reach',seed,catalog30:true,legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS});
       const req={raceId:'reach',carId:'car-0',lap:1,context:{track,order:gridOrder(grid.order),initialOrder:gridOrder(grid.order),preStart:true}};
       const opened=openTrialOffer(state,req);assert.ok(opened.ok);
       for(const cardId of opened.offer.candidates){

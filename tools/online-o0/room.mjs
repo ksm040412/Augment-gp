@@ -68,13 +68,14 @@ const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
 const rounded = value=>Math.round(value*1000)/1000;
 
 export class O0Room {
-  constructor(code,{seed=1,aiCount=0,diagnostic=false,mode=null,pickMs=20000,resumeMs=3000,ttlMs=Infinity,settings=null,now=()=>performance.now()}={}){
+  constructor(code,{seed=1,aiCount=0,diagnostic=false,mode=null,pickMs=20000,resumeMs=3000,ttlMs=Infinity,settings=null,rules=INTEGRATED_FACTORS,now=()=>performance.now()}={}){ // rules: 검사가 옛 규칙의 경기를 다시 달릴 때만 준다. 접속 메시지로는 바꿀 수 없다
     if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
     if(mode!==null&&(mode!=='o1'||diagnostic))throw new RangeError('invalid-drive-mode');
     this.o1=mode==='o1';this.grid=this.o1&&aiCount===6; // grid = 2명 + AI 6대, 증강 실제 적용
     this.diagnostic=diagnostic===true; this.code=code; this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.seed=seed; this.aiCount=aiCount; this.round=0;
     this.ttlMs=ttlMs; // 방을 쓸 수 있는 시간. 끝까지 달릴 수 없는 경기는 시작하지 않는다
+    this.rules=rules;
     this.settings=settings??(this.grid?DEFAULT_SETTINGS:DUEL_SETTINGS); this.rev=0; this.host=null; this.lobbyAt=this.created;
     this.seats=[]; this.runId=randomUUID(); this.build();
   }
@@ -100,7 +101,7 @@ export class O0Room {
     this.order=race.cars.map(c=>c.id);
     this.humanLaps=createHumanLaps(this.order.filter(id=>GRID_SEATS.includes(id)||!this.grid),this.goTick);
     if(this.grid){ // 싱글플레이(race-loop.js)와 같은 순서로 같은 규칙을 켠다
-      enableCatalog30(race,'candidate',INTEGRATED_FACTORS);enableEvolution(race,true);enableSynergies(race);
+      enableCatalog30(race,'candidate',this.rules);enableEvolution(race,true);enableSynergies(race);
       enableSharedAugmentFeedback(race,GRID_SEATS);
     }
     const styles=raceStyles(),paces=racePaces({round:1,difficulty:'normal'});
@@ -121,7 +122,7 @@ export class O0Room {
     enableDamageRecovery(race,{mode:'both',trackLength:circuit.length,balance:{autoAmount:5}});
     this.deck=createTrialSelection({raceId:this.runId,seed:cardSeed,laps:raceLaps,
       carIds:this.order,catalog30:true,legendaryTrial:'candidate',
-      legendaryOverrides:this.grid?INTEGRATED_FACTORS:AG07_LEGACY_LEGENDARY});
+      legendaryOverrides:this.grid?this.rules:AG07_LEGACY_LEGENDARY});
     if(this.o1)for(const id of this.grid?GRID_SEATS:this.order)registerRepairBudget(race,id,()=>this.deck.cars[id]);
   }
   // back: 새로 고친 화면이 알려 주는 원래 차 번호. 대기실에서 그 자리가 끊겨 있을 때만 그 자리를 이어받는다. 재접속 토큰은 새로 만든다.

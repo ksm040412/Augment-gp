@@ -9,7 +9,10 @@ import {resolve} from 'node:path';
 import {createO1Motion} from '../../js/online/o1-motion.js';
 import {recover} from '../../js/sim/session.js';
 import {lagRun,quantile} from './o1m-lag.mjs';
-const seconds=60,run=(name,o)=>({name,o:{seconds,...o}});
+import {AG07_RULES2_LEGENDARY} from '../../js/ui/ag07-race-options.js';
+// 여기서 재는 것은 그림 코드(o1-motion.js)다. 카드 수치가 바뀌면 같은 시드라도 다른 경기가 되어 정해 둔 값과 견줄 수 없으므로 경기는 규칙 2로 고정한다.
+export const SAME_RACE=AG07_RULES2_LEGENDARY;
+const seconds=60,run=(name,o)=>({name,o:{seconds,rules:SAME_RACE,...o}});
 const stall=ms=>({first:9000,every:7000,ms}),good={base:56,spread:0},real={base:56,spread:27};
 export const CASES=[
   ...[[60,0],[120,0],[200,0],[56,27],[105,35],[180,45],[80,70],[100,130]].map(([base,spread])=>run('흔들림 '+base+'~'+spread,{link:{base,spread}})),
