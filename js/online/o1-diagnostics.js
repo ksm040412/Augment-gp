@@ -45,12 +45,13 @@ export function qualityReport({endpoint,phase,connected,render,net,pred,screen=n
   const hz=net.telemetry?.recent,serverTraffic=net.telemetry?.traffic;
   return {format:'agp-online-diagnostic-1',utc:now.toISOString(),endpoint: endpoint||null,phase,connected,
     screen:screen?{widthPx:screen.width,heightPx:screen.height,deviceRatio:screen.ratio,renderWidth:screen.renderWidth,renderHeight:screen.renderHeight,
-      qualityLevel:screen.level,resolutionCap:screen.cap,mirror:screen.mirror,mirrorAutoOff:screen.mirrorOff}:null,
+      qualityLevel:screen.level,resolutionCap:screen.cap,mirror:screen.mirror,mirrorAutoOff:screen.mirrorOff,loweringNoGain:!!screen.noGain}:null,
     rttMs:net.rttSummary,view:render,server:{physicsHz:hz?.physicsHz??null,snapshotHz:hz?.snapshotHz??null,recentRaceMs:hz?.raceMs??null,droppedMs:Number.isFinite(net.telemetry?.droppedMs)?net.telemetry.droppedMs:null,
       roomTrafficBytes:serverTraffic?{rx:serverTraffic.inBytes,tx:serverTraffic.outBytes}:null},
     localApplicationBytes:{rx:net.inBytes,tx:net.outBytes},disconnects:net.drops,lastClose:net.lastDisconnect,
     schedulerStalls:net.schedulerGaps,peakQueuedSendBytes:net.peakQueuedSendBytes,correction:{comparisons:pred?.corrections??null,
       over10cm:pred?.correctionsOver10cm??null,lastM:pred?.lastCorrectionM??null,
       maxM:pred?.maxCorrectionM??null,impacts:pred?.impactRebases??null,impactMaxM:pred?.impactMaxCorrectionM??null,hardResets:pred?.hardResets??null,sameTickErrorP95M:pred?.errorP95M??null,
-      interpolationStops:pred?.interpolationStops??null,rivalSkipsOver30cm:pred?.rivalSkips??null,rivalMaxSkipM:pred?.rivalMaxSkipM??null}};
+      interpolationStops:pred?.interpolationStops??null,rivalSkipsOver30cm:pred?.rivalSkips??null,rivalMaxSkipM:pred?.rivalMaxSkipM??null,
+      rivalJoltOver5cmPercent:pred?.rivalJoltFrames?round(100*pred.rivalJolts/pred.rivalJoltFrames):null}};
 }

@@ -33,7 +33,7 @@ export function driver(room,seat,seed,careless){
     next=tick+3+Math.floor(nextFloat(rng)*2);last=v;return v;
   };
 }
-export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null,stall=null}){
+export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,contacts=true,careless=false,stage=null,rest=null,trace=null,prepick=null,afterStep=null,onCorrection=null,stall=null,draw=null}){
   const {base,spread}=typeof link==='string'?LINKS[link]:link,rng=createRng(seed+17);
   let wall=0;const room=new O0Room('LAG',{seed,mode:'o1',aiCount:cars-2,settings:cars===8?{trackId:'harbor-ring',laps:10}:null,now:()=>wall}),track=room.race.track;
   if(!contacts)room.race.contacts=false;
@@ -53,6 +53,8 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
   });
   for(const l of links){if(room.grid)room.handle(l.seat,{type:'loaded',rev:room.rev});room.handle(l.seat,{type:'ready',rev:room.rev});}
   if(cars===2)for(const l of links)room.handle(l.seat,{type:'pick',seq:1,slot:0,revision:0});
+  // draw(순번): 다음 장까지의 ms. 주지 않으면 계산 한 번에 한 장(60FPS)씩 그린다. 사람마다 같은 시각에 그린다.
+  let drawAt=0,drawn=0;const drawTo=end=>{while(draw&&drawAt<end){for(const l of links)show(l,drawAt);drawAt+=draw(drawn++);}};
   const rtts=[];let recent=new Map(),wallTouch=new Map(),surface=new Map();
   const total=Math.round(seconds*60);
   for(let n=0;n<total&&room.phase!=='ABANDONED';n++){
@@ -70,6 +72,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
           if(m.phase!=='RACING')l.prev=null;
         }
       }
+      if(q<SUB-1)drawTo(wall+T/SUB-1e-6);
     }
     if(n%90===0)for(const l of links){const sent=wall;l.ut=reach(l.ut);
       l.up.push({at:l.ut,run(){const at=wall;l.dt=reach(l.dt);const back=l.dt;l.down.push({at:back,m:null,pong:true});l.down.pop();l.pongs??=[];l.pongs.push({at:back,sent,server:at});}});}
@@ -81,7 +84,7 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
       c.car.vx=v*Math.cos(c.car.heading);c.car.vy=v*Math.sin(c.car.heading);e.session=c;l.corrections.length=0;l.hops.clear();l.prev=null;l.settle=n+45;
     });
     const rec=room.race.cars.map(c=>c.session.recoveries);
-    room.step(wall);afterStep?.(room,links);
+    room.step(wall);afterStep?.(room,links,wall);
     room.race.cars.forEach((c,i)=>{if(c.session.recoveries!==rec[i])recent.set(c.id,room.race.tick);if(c.session.wallContact===0)wallTouch.set(c.id,room.race.tick);if(c.session.surface==='grass')surface.set(c.id,room.race.tick);});
     for(const l of links){
       // rest: 첫 사람이 출발 신호 뒤 이 구간(초)에는 손을 떼고 아무것도 하지 않는다.
@@ -91,23 +94,27 @@ export function lagRun({link,cars=8,seconds=60,seed=73,motionOf=createO1Motion,c
         // brake: 앞차가 갑자기 끝까지 밟아 선다
         stage.brake&&l.i===1&&room.race.tick===room.goTick+120?{steer:0,throttle:0,brake:1}:null;
       if(v){const m={type:'input',seq:++l.seq,stageSeq:room.seq,...v};if(l.motion.input(m,wall)){l.ut=reach(l.ut);l.up.push({at:l.ut,run:()=>room.handle(l.seat,m)});}}
-      const f=l.motion.frame(wall);if(n<l.settle||!f.self||f.phase!=='RACING'){l.prev=null;continue;}
+      if(!draw)show(l,wall);
+    }
+    drawTo((n+1)*T-1e-6);
+  }
+  function show(l,at){
+      const f=l.motion.frame(at),dt=l.prev?at-l.shownAt:0;if(Math.floor(at/T)<l.settle||!f.self||f.phase!=='RACING'){l.prev=null;return;}
       const now=new Map([f.self,...f.others].map(c=>[c.id,c]));
       if(l.prev)for(const [id,c] of now){
         const p=l.prev.get(id);if(!p||c.recoveries!==p.recoveries)continue;
         // 화면에서 한 장 사이에 움직인 거리 − 그 차의 속도로 갔어야 할 거리
-        const hop=Math.hypot(c.x-p.x-(c.vx+p.vx)/2*T/1000,c.y-p.y-(c.vy+p.vy)/2*T/1000);
+        const hop=Math.hypot(c.x-p.x-(c.vx+p.vx)/2*dt/1000,c.y-p.y-(c.vy+p.vy)/2*dt/1000);
         const who=id===f.self.id?'self':'other';if(!l.hops.has(who))l.hops.set(who,[]);l.hops.get(who).push(hop);
-        trace?.({l,who,id,hop,tick:room.race.tick,c,p,f});
+        trace?.({l,who,id,hop,tick:room.race.tick,c,p,f,at,dt});
       }
       for(const c of f.others)if(!c.done&&!f.self.done){const d=depth(f.self,c);l.overlap=Math.max(l.overlap,d);if(d>.1)l.overlapFrames++;}
-      l.prev=now;
-    }
+      l.prev=now;l.shownAt=at;
   }
   return {room,links,rtts,summary(){
     const all=links.flatMap(l=>l.corrections),hop=w=>links.flatMap(l=>l.hops.get(w)??[]);
     const hit=all.filter(c=>c.hitAgo!==null&&c.hitAgo<=12),rest=all.filter(c=>!hit.includes(c));
-    const pick=a=>({p99:round(quantile(a,.99)),max:round(a.length?Math.max(...a):null),over30cm:a.filter(v=>v>.3).length,frames:a.length});
+    const pick=a=>({p99:round(quantile(a,.99)),max:round(a.length?a.reduce((x,y)=>Math.max(x,y),0):null),over30cm:a.filter(v=>v>.3).length,frames:a.length});
     return {link,cars,rttMeanMs:round(rtts.reduce((a,b)=>a+b,0)/rtts.length,0),rttP95Ms:round(quantile(rtts,.95),0),corrections:all.length,over10cm:all.filter(c=>c.m>.1).length,
       maxNearHitM:round(hit.length?Math.max(...hit.map(c=>c.m)):null),maxOtherM:round(rest.length?Math.max(...rest.map(c=>c.m)):null),hits:room.race.cars.reduce((n,c)=>n+c.contact.count,0),
       overlapMaxM:round(Math.max(...links.map(l=>l.overlap))),overlapFrames:links.reduce((n,l)=>n+l.overlapFrames,0),

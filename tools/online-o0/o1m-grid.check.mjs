@@ -58,6 +58,13 @@ try{
     assert.equal(await d.p.locator('#o1-map .race-minimap__rival').count(),7);assert.equal(await d.p.locator('#o1-map .race-minimap__player').count(),1);
     assert.equal(await d.p.locator('#view3d-rear-mirror').isVisible(),true);assert.match(await d.p.locator('#o1-rival-input').innerText(),/^루키 드라이버 · /);await inside(d,'#view3d div, #view3d button, #view3d span');
   });
+  // 미니맵의 원은 같은 장에 3D로 그린 상대 위치와 같다. 후방 거울은 같은 3D 차를 비춘다.
+  const maps=await all(d=>d.p.evaluate(async()=>{
+    const {buildMinimapGeometry}=await import('./js/ui/race-minimap.js'),{buildTrack}=await import('./js/sim/track.js'),g=buildMinimapGeometry(buildTrack((await (await fetch('./data/tracks.json')).json()).tracks['harbor-ring'])),out=[];let last='';
+    for(let n=0;n<400&&out.length<4;n++){await new Promise(r=>setTimeout(r,16));const v=window.__agpO1.snapshot().view,key=v.others.map(o=>o.x).join();if(key===last)continue;last=key;
+      out.push(v.others.map(o=>[document.querySelector('#o1-map [data-car-id="'+o.id+'"]').getAttribute('transform'),'translate('+g.x(o.x)+' '+g.y(o.y)+')']));}
+    return out;}));
+  for(const m of maps){assert.equal(m.length,4,'움직이는 네 장');for(const rows of m)for(const [shown,want] of rows)assert.equal(shown,want);}
   await lift();step('두 사람이 직접 출발했고 8대·미니맵·후방·순위가 보인다');
   // 완주까지: 두 사람 차를 기본 AI에 맡긴다. 규칙·물리·결과 계산은 실제 방 그대로다.
   const forward=async(run,done,what)=>{if(realtime)return until(done,what,12*60_000);
