@@ -28,6 +28,7 @@ import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
 import { emergencySelectionView, transactEmergency } from '../../js/sim/repair-trade.js';
 import { registerRepairBudget } from '../../js/sim/repair-budget.js';
 import { O1ContactWire } from './o1-contact-wire.mjs';
+import { createHumanLaps } from './human-laps.mjs';
 import { retireLate, startFinishClock } from '../../js/sim/retire.js';
 import { getRaceResult } from '../../js/sim/race-results.js';
 import { createRng, nextFloat, streamSeed } from '../../js/sim/rng.js';
@@ -97,6 +98,7 @@ export class O0Room {
       race.overtakes=createOvertakeState(2);race.contact=createContactState(race);
     }
     this.order=race.cars.map(c=>c.id);
+    this.humanLaps=createHumanLaps(this.order.filter(id=>GRID_SEATS.includes(id)||!this.grid),this.goTick);
     if(this.grid){ // 싱글플레이(race-loop.js)와 같은 순서로 같은 규칙을 켠다
       enableCatalog30(race,'candidate',INTEGRATED_FACTORS);enableEvolution(race,true);enableSynergies(race);
       enableSharedAugmentFeedback(race,GRID_SEATS);
@@ -198,6 +200,8 @@ export class O0Room {
     startFinishClock(this.race,first);this.broadcast(this.clockMessage());
   }
   clockMessage(){return {type:'finishClock',...this.race.finishClock,tick:this.race.tick};}
+  // 이 사람이 직접 몬 랩과 경기(human-laps.mjs). 다시 경기를 만들면 새로 시작한다. 결과 메시지에는 넣지 않는다.
+  humanRecord(seat){return this.humanLaps.view(this.race,seat.carId);}
   finished(seat){return this.race.byId[seat.carId].finished;}
   // 조작이 없는 사람 안내. 스냅샷 형식은 그대로 두고 상태가 바뀔 때만 따로 보낸다.
   isBlocked(s){return s.blocked>=BLOCKED.ticks-BLOCKED.warnTicks;}
@@ -564,7 +568,9 @@ export class O0Room {
     // Transitions on wall time never spend stopped wall time on physics.
     if(before!=='RACING'||this.phase!=='RACING')return;
     const prior=this.o1?[...this.race.contact.pairs.values()]:null;
+    this.humanLaps.before(this.race,new Map(this.seats.map(s=>[s.carId,s.human])));
     stepRace(this.race);this.counters.steps++;
+    this.humanLaps.after(this.race);
     if(this.o1)this.contactWire.afterStep(this.race,prior);
     this.watchFinish();
     this.watchIdle();
