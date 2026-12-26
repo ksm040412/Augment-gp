@@ -85,7 +85,9 @@ async function stopFlows() {
   await press(sheet.getByRole('button', { name: '메인 메뉴' })); await home(); ok('단일 경기: 증강 선택 중 나가기(취소 후 후보·리롤 그대로) → 앱 홈');
   await startSingle(); await chooseCard(page, 'click'); await segment(page, 600); await pauseToHome(/메인 메뉴로 나가면 이번 경기 진행과 장착한 증강을 잃습니다/); ok('단일 경기: 정지 → 확인 → 앱 홈');
   await startSingle(true); await pauseToHome(/랩타임은 사라집니다/); ok('자유주행: 정지 → 확인 → 앱 홈');
-  await fromHome('academy', /academy\.html/); await press(page.locator('#academy-continue')); await page.waitForURL(/academy=1/); await awaitRace(page);
+  await fromHome('academy', /academy\.html/);
+  await page.waitForTimeout(800); // 화면이 열린 직후 0.7초는 두 번 누르기로 보고 무시한다 (double-tap.check.mjs 가 확인)
+  await press(page.locator('#academy-continue')); await page.waitForURL(/academy=1/); await awaitRace(page);
   await pauseToHome(/이 수업의 시작 지점부터/); ok('아카데미: 정지 → 확인 → 앱 홈');
   // 메뉴 화면들도 '메인 메뉴' 한 번으로 앱 홈
   for (const p of ['garage.html', 'career.html', 'academy.html', 'ag07.html', 'season.html', 'season.html#settings']) {
