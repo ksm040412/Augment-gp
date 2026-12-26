@@ -16,7 +16,7 @@ try{
     const b=await chromium.launch({executablePath:process.env.AGP_CHROMIUM,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});browsers.push(b);
     const c=await b.newContext(options),p=await c.newPage();p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message));
     await p.goto(base+'/online-o1.html?check=1&quality=fixed');await p.locator('#o1-create-grid').waitFor();
-    return {p,name:touch?'pad':'pc',press:s=>touch?p.locator(s).tap():p.locator(s).click(),clock:()=>p.locator('#o1-finish-clock').textContent()};
+    return {p,name:touch?'pad':'pc',press:s=>touch?p.locator(s).tap():p.locator(s).click(),clock:()=>p.locator('#o1-finish-clock').evaluate(e=>e.checkVisibility()?[...e.children].map(c=>c.textContent).join('|'):'')};
   };
   const [pc,pad]=await Promise.all([make({viewport:{width:1366,height:768}},false),make({viewport:{width:844,height:390},hasTouch:true,isMobile:true},true)]),both=[pc,pad],all=f=>Promise.all(both.map(f));
   const photo=async(d,n)=>{if(shots)await d.p.screenshot({path:join(shots,n+'-'+d.name+'.png'),timeout:60000});};
@@ -30,15 +30,15 @@ try{
   await until(()=>room.seq===room.laps.length&&room.phase==='RACING','선택 끝');await all(async d=>assert.equal(await d.clock(),'','아직 시계가 없다'));
   const cross=id=>{held.delete(id);place(room,id,.3,35);};
   cross('car-3');await until(()=>room.race.byId['car-3'].finished,'AI 완주');await sleep(500);assert.equal(room.race.finishClock,undefined);await all(async d=>assert.equal(await d.clock(),'','AI 완주로는 시작하지 않는다'));
-  cross('car-0');await until(()=>room.race.finishClock,'시계');await all(d=>until(async()=>/리타이어/.test(await d.clock()),'카운트다운'));still=true;await sleep(600);
-  const left=()=>Math.ceil((room.race.finishClock.until-room.race.tick)/60),seconds=async d=>Number((await d.clock()).match(/(\d+)초/)[1]);
-  assert.match(await pc.clock(),/^.+ 완주! \d+초 안에 못 들어오면 리타이어$/);assert.match(await pad.clock(),/^\d+초 뒤 결과 · 그때까지 못 들어온 차는 리타이어$/);
+  cross('car-0');await until(()=>room.race.finishClock,'시계');await all(d=>until(async()=>/\d+초$|^\d+\|/.test(await d.clock()),'카운트다운'));still=true;await sleep(600);
+  const left=()=>Math.ceil((room.race.finishClock.until-room.race.tick)/60),seconds=async d=>Number((await d.clock()).match(/(\d+)초$|^(\d+)\|/).slice(1).find(Boolean));
+  assert.match(await pc.clock(),/^\d+\|.+ 완주 · 못 들어오면 리타이어$/);assert.match(await pad.clock(),/^완주! 2위\|남은 차 \d+초$/);assert.equal(await pad.p.locator('#o1-message').textContent(),'');
   await all(async d=>assert.ok(Math.abs(await seconds(d)-left())<=1,d.name+' '+await d.clock()+' '+left()));
   const fits=async(d,w,h)=>{await d.p.setViewportSize({width:w,height:h});await sleep(1200);await photo(d,'clock-'+w+'x'+h);assert.deepEqual(await d.p.evaluate(()=>{
     const e=document.getElementById('o1-finish-clock'),r=e.getBoundingClientRect(),out=[];if(!r.width||r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)out.push('화면 밖');if(e.scrollWidth>e.clientWidth+1)out.push('잘림');
     for(const q of document.querySelectorAll('.strip,.instruments,#o1-message,#o1-map,#o1-rear,#pads button,.ag06-timing,.ag06-telemetry')){const b=q.getBoundingClientRect();if(q.checkVisibility()&&b.width&&Math.min(b.right,r.right)-Math.max(b.left,r.left)>1&&Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top)>1)out.push('겹침 '+(q.id||q.className));}return out;}),[],d.name+' '+w+'×'+h);};
-  for(const [w,h] of [[844,390],[667,320]])await fits(pad,w,h);await pad.p.setViewportSize({width:844,height:390});for(const [w,h] of [[1366,768],[1024,768]])await fits(pc,w,h);await pc.p.setViewportSize({width:1366,height:768});
-  step('사람이 들어오자 두 화면에 이유와 남은 시간이 나오고, 네 크기에서 가리거나 잘리지 않는다');
+  for(const [w,h] of [[844,390],[667,320]])await fits(pad,w,h);await pad.p.setViewportSize({width:844,height:390});for(const [w,h] of [[1366,768],[1024,768]])await fits(pc,w,h);await pc.p.setViewportSize({width:667,height:320});await sleep(300);for(const [w,h] of [[844,390],[667,320]])await fits(pc,w,h);await pc.p.setViewportSize({width:1366,height:768});
+  step('사람이 들어오자 두 화면에 이유와 남은 시간이 나오고, 두 역할 모두 휴대폰과 PC 크기에서 가리거나 잘리지 않는다');
   // 끊김과 복귀
   still=false;await hide(pc,true);await until(()=>!room.seats[1].send,'떠남');await hide(pc,false);await until(()=>room.seats[1].send,'돌아옴');
   await until(async()=>/리타이어/.test(await pc.clock()),'돌아온 뒤 카운트다운');still=true;await sleep(600);assert.ok(Math.abs(await seconds(pc)-left())<=1);assert.ok(left()>0,'아직 30초 전');still=false;

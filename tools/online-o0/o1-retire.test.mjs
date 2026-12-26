@@ -5,7 +5,7 @@ import {of,rig} from './o1m-rig.mjs';
 import {place} from './o1m-place.mjs';
 import {checkResult} from './o1m-result.mjs';
 import {IDLE,RACE_GRACE_MS} from './room.mjs';
-import {cleanFinishClock,finishClockText} from '../../js/online/o1-finish-clock.js';
+import {cleanFinishClock,finishPanel} from '../../js/online/o1-finish-clock.js';
 const LAPS=4,ticks=(g,n)=>{const end=g.room.race.tick+n;g.run(()=>g.room.race.tick>=end);};
 const go=(g,id)=>place(g.room,id,.3,35);
 // 모두 마지막 랩 결승선 앞에 세워 두고 선택 단계를 모두 넘긴 경기. held 의 차는 풀어 줄 때까지 서 있다.
@@ -77,9 +77,12 @@ test('1대1도 같은 규칙이다',()=>{
   assert.equal(g.room.phase,'FINISHED');const [r]=of(a,'result');assert.deepEqual(of(b,'result'),[r]);
   assert.deepEqual(r.entries.map(e=>[e.carId,e.rank,!!e.retired,e.finishTime===null,e.elapsedTime===null,e.bestLap>0]),[[one,1,false,false,false,true],[two,2,true,true,true,true]]);
 });
-test('화면 문구: 남은 사람에게는 이유와 남은 시간, 먼저 들어온 사람에게는 남은 시간',()=>{
-  const clock=cleanFinishClock({type:'finishClock',carId:'car-0',from:1000,until:2800,tick:1000}),say=(tick,done)=>finishClockText(clock,{tick,done,name:'하늘'});
-  assert.equal(say(1000),'하늘 완주! 30초 안에 못 들어오면 리타이어');assert.equal(say(980),say(1000));assert.equal(say(2741),'하늘 완주! 1초 안에 못 들어오면 리타이어');assert.equal(say(2740),'하늘 완주! 1초 안에 못 들어오면 리타이어');assert.equal(say(2739),'하늘 완주! 2초 안에 못 들어오면 리타이어');
-  assert.equal(say(2200,true),'10초 뒤 결과 · 그때까지 못 들어온 차는 리타이어');assert.match(say(9999),/ 0초/);assert.equal(finishClockText(null,{tick:5}),'');assert.equal(finishClockText(clock,{}),'');
+test('화면: 들어온 사람은 크게 완주!, 달리는 사람은 크게 남은 초와 이유',()=>{
+  const clock=cleanFinishClock({type:'finishClock',carId:'car-0',from:1000,until:2800,tick:1000}),run=tick=>finishPanel(clock,{tick,name:'하늘',rank:5});
+  assert.deepEqual(run(1000),{kind:'count',big:'30',small:'하늘 완주 · 못 들어오면 리타이어',urgent:false});
+  assert.deepEqual([980,1060,1061,2199,2200,2740,2799,2800,9999].map(t=>[run(t).big,run(t).urgent]),[['30',false],['29',false],['29',false],['11',false],['10',true],['1',true],['1',true],['0',true],['0',true]]);
+  assert.deepEqual(finishPanel(clock,{tick:2200,done:true,rank:1}),{kind:'done',big:'완주! 1위',small:'남은 차 10초',urgent:false});
+  assert.deepEqual(finishPanel(null,{tick:5,done:true,rank:3}),{kind:'done',big:'완주! 3위',small:'다른 차를 기다리는 중',urgent:false},'시계가 없어도 완주는 보인다');
+  assert.equal(finishPanel(null,{tick:5}),null);assert.equal(finishPanel(clock,{}),null);
   for(const bad of [null,{carId:'x',from:1,until:2},{carId:'car-0',from:5,until:5},{carId:'car-0',from:'1',until:9}])assert.equal(cleanFinishClock(bad),null);
 });

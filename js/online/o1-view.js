@@ -12,7 +12,7 @@ import {createPointerTracker} from '../input/pointer-tracker.js';
 import {combineInputs} from '../input/combine.js';
 import {bindTouchButtons,isGameKey} from '../input/dom-bindings.js';
 import {rollStep} from './o1-motion.js';
-import {finishClockText} from './o1-finish-clock.js';
+import {finishPanel} from './o1-finish-clock.js';
 import {createAutoQuality,createNetWatch,troubleText} from './o1-auto-quality.js';
 
 const $=id=>document.getElementById(id), ZERO=Object.freeze({steer:0,throttle:0,brake:0,steerHeld:false});
@@ -92,6 +92,11 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
   const listeners=new AbortController(),listen=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:listeners.signal});
   const net=createNetWatch(),trouble=$('o1-trouble'),clockText=$('o1-finish-clock');
   const showText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+  // 완주·카운트다운 큰 글자. 바뀐 때만 다시 쓴다.
+  function drawFinish(v){
+    showText(clockText.children[0],v?.big??'');showText(clockText.children[1],v?.small??'');
+    clockText.hidden=!v;if(v&&clockText.dataset.kind!==v.kind)clockText.dataset.kind=v.kind;clockText.toggleAttribute('data-urgent',!!v?.urgent);
+  }
   stage.dataset.self=selfId;stage.dataset.view=scene.view;stage.dataset.phase=phase;
   stage.removeAttribute('data-rendered');
   function setView(v){
@@ -174,8 +179,8 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
     const rivalInput=rows.find(r=>r.id===humanId).input||ZERO;
     showText($('o1-rival-act'),(rivalSeat?.out?'기권 (AI 운전)':rows.find(r=>r.id===humanId).done?'완주':rivalSeat&&!rivalSeat.connected?'끊김 (AI 운전)':idleRival?.state==='ai'?'조작 없음 (AI 운전)':(rivalInput.steer<0?'◀ ':rivalInput.steer>0?'▶ ':'')+(rivalInput.brake?'제동':rivalInput.throttle?'가속':'타력')));
     signals.hidden=phase!=='RACING'||go;Array.from(signals.children).forEach((d,i)=>d.classList.toggle('lit',i<lit));
-    showText(clockText,phase==='RACING'&&finishClock?finishClockText(finishClock,{tick:state.tick,done:!!p.done,name:$('o1-rival-name').textContent}):'');
-    const status=note||(p.done&&phase==='RACING'?'완주! 다른 차를 기다리는 중':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
+    drawFinish(phase==='RACING'?finishPanel(finishClock,{tick:state.tick,done:!!p.done,rank:p.rank,name:$('o1-rival-name').textContent}):null);
+    const status=note||(p.done&&phase==='RACING'?'':idleSelf?.state==='ai'?'AI가 대신 운전 중 · 조작하면 바로 돌려받아요':
       idleSelf?.state==='warn'?(idleSelf.why==='blocked'?'벽에 막혀 있어요 · ':'조작이 없어요 · ')+Math.max(1,Math.ceil((idleSelf.until-now)/1000))+'초 뒤 AI가 대신 운전해요':p.awaitRelease&&go&&!p.launched?'가속을 놓고 다시 누르세요':phase==='RESUME'&&resumeUntil>now?'재개 '+Math.ceil((resumeUntil-now)/1000):now<goUntil?'GO':'');
     showText(message,status);
   }
@@ -203,6 +208,6 @@ export async function createO1View({selfId,size=2,trackId,track,trackDef,laps,on
       scene.resetRearMirror();scene.disposeDriverAppearance();scene.renderer.dispose();scene.renderer.forceContextLoss();
       // A later room gets its own canvas/context; never initialize WebGL on an explicitly lost canvas.
       canvas.replaceWith(canvas.cloneNode(false));stage.removeAttribute('data-rendered');stage.removeAttribute('data-self');stage.dataset.phase='LOBBY';
-      signals.hidden=true;showText(message,'');showText(trouble,'');showText(clockText,'');cards?.destroy();hud.destroy();rearSlot.hidden=false;
+      signals.hidden=true;showText(message,'');showText(trouble,'');drawFinish(null);cards?.destroy();hud.destroy();rearSlot.hidden=false;
     }};
 }

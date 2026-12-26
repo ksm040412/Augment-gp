@@ -71,6 +71,7 @@ try{
     for(;!['FINISHED','ABANDONED'].includes(run.phase)&&!done();await sleep(5)){hurry(run);for(let i=0;i<240&&run.phase==='RACING'&&!done();i++)run.step(performance.now());}assert.ok(done(),what);};
   // 3·5·7랩 선택: 서버 쪽에서 첫 카드로 마감을 앞당긴다 (시간 초과와 같은 결과)
   const hurry=run=>{if(run.phase==='PICK'&&!realtime)run.deadline=0;};
+  const done=(d,what)=>until(async()=>/^완주! \d위/.test(await d.p.locator('#o1-finish-clock').innerText()),what);
   const said=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-message').innerText()),what),label=(d,re,what)=>until(async()=>re.test(await d.p.locator('#o1-rival-input').innerText()),what);
   async function finish(run){
     const auto=()=>{for(const s of run.seats)if(s.send)setDriver(run.race,s.carId,run.ais.get(s.carId),{log:false});};
@@ -95,9 +96,9 @@ try{
   await pc.p.keyboard.down('ArrowUp');await until(()=>pcCar.driver.type==='human'&&!pcSeat.auto,'바로 돌려받음');await until(async()=>await pc.p.locator('#o1-message').innerText()==='','안내가 사라짐');
   await pc.p.keyboard.up('ArrowUp');step('조작이 없으면 10초 전에 안내하고 AI가 몰다가, 누르면 바로 돌려준다');
   // 완주한 사람(태블릿)이 다른 앱에 17초 다녀온다. PC는 다시 손을 떼서 한참 뒤에 있다.
-  await forward(room,()=>padCar.finished,'태블릿 완주');await said(pad,/완주! 다른 차를 기다리는 중/,'완주 안내');await hide(pad,true);await until(()=>!padSeat.send,'완주 뒤 떠남');
+  await forward(room,()=>padCar.finished,'태블릿 완주');await done(pad,'완주 안내');await hide(pad,true);await until(()=>!padSeat.send,'완주 뒤 떠남');
   await label(pc,/· 완주$/,'상대 완주 표시');await sleep(17000);assert.equal(room.phase,'RACING');assert.equal(padSeat.out,false);
-  assert.match(await pad.status(),/완주 기록은 그대로/);await hide(pad,false);await until(()=>padSeat.send,'15초가 지나도 돌아옴');await said(pad,/완주! 다른 차를 기다리는 중/,'돌아온 뒤 완주 안내');
+  assert.match(await pad.status(),/완주 기록은 그대로/);await hide(pad,false);await until(()=>padSeat.send,'15초가 지나도 돌아옴');await done(pad,'돌아온 뒤 완주 안내');
   step('완주한 뒤 17초 떠났다가 자동으로 돌아왔다. 기권이 아니다');
   await finish(room);assert.deepEqual(room.result.forfeits,[]);assert.equal(room.counters.results,1);const first=await results(room);
   await all(async d=>assert.doesNotMatch(await d.p.locator('#race-results').innerText(),/기권/));assert.ok(first.some(r=>r.car==='car-0')&&first.some(r=>r.car==='car-1'));await photo(pc,'result');await photo(pad,'result');
