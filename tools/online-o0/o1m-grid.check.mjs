@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {setDriver} from '../../js/sim/race.js';
 import {startO0Server} from './server.mjs';
+import {checkResult} from './o1m-result.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const until=async(f,what,ms=40000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await sleep(50);}throw Error('기다림 초과: '+what);};
 const server=await startO0Server({seed:73}),base=server.url.replace('ws:','http:').replace(/\/$/,''),browsers=[],errors=[],shots=process.env.AGP_CAPTURES,realtime=process.env.AGP_REALTIME==='1';
@@ -83,7 +84,9 @@ try{
     await all(d=>until(async()=>await d.p.locator('#race-results').isVisible(),'결과 화면'));const [a,b]=[await table(pc),await table(pad)],truth=run.result;
     assert.deepEqual(a.map(r=>[r.car,parseInt(r.cells[0]),...r.cells.slice(2)]),b.map(r=>[r.car,parseInt(r.cells[0]),...r.cells.slice(2)]),'두 화면이 같은 결과');
     assert.deepEqual(a.map(r=>r.car),truth.entries.map(e=>e.carId));assert.deepEqual(a.map(r=>Number(r.cells[5])),truth.entries.map(e=>e.points));
-    assert.equal(a.reduce((n,r)=>n+Number(r.cells[5]),0),39);assert.ok(a.every(r=>/^\d+:\d\d\.\d{3}$/.test(r.cells[2])&&/^\d+:\d\d\.\d{3}$/.test(r.cells[4])));
+    assert.equal(a.reduce((n,r)=>n+Number(r.cells[5]),0),39);checkResult(run);
+    // 완주한 차는 기록, 30초 안에 못 들어온 차는 '리타이어'. 최고 랩은 모두 있다.
+    const time=/^\d+:\d\d\.\d{3}$/;truth.entries.forEach((e,i)=>{if(e.retired)assert.equal(a[i].cells[2],'리타이어');else assert.match(a[i].cells[2],time);assert.match(a[i].cells[4],time);});
     await all(d=>inside(d,'#race-results td, #race-results button'));
     await all(async d=>{for(const id of ['#race-results-retry','#o1-result-leave']){const r=await d.p.locator(id).boundingBox();assert.ok(r.y>=0&&r.y+r.height<=d.p.viewportSize().height,d.name+' '+id+' 밀지 않아도 보인다 '+JSON.stringify(r));}});return a;
   }
