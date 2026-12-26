@@ -82,6 +82,11 @@ export function createRearMirror(renderer, world, fps) {
   return {
     reset,
     failed: () => failed,
+    // 거울용 셰이더를 미리 만든다 (그리지는 않는다). 거울은 색 처리 방식이 본 화면과 달라 따로 만들어야 한다.
+    prepare(build) {
+      const old = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+      try { renderer.setRenderTarget(target); build(camera); } finally { renderer.setRenderTarget(old, face, mip); }
+    },
     // An opt-in art car may sample the last completed existing rear pass.
     // Keep camera/layers/render cadence the same and do not expose a stale texture.
     currentTexture: () => ready && !failed ? target.texture : null,
@@ -104,7 +109,10 @@ export function createRearMirror(renderer, world, fps) {
           // 렌더 타깃은 화면 DPR과 무관한 고정 픽셀. 메인 카메라와 메시에 손대지 않는다.
           renderer.setRenderTarget(target);
           renderer.autoClear = true;
-          renderer.render(world, camera);
+          // 바로 앞의 본 화면이 모든 물체의 자리를 이미 계산했다. 같은 프레임에 다시 계산하지 않는다.
+          const placed = world.matrixWorldAutoUpdate;
+          world.matrixWorldAutoUpdate = false;
+          try { renderer.render(world, camera); } finally { world.matrixWorldAutoUpdate = placed; }
           lastCalls = renderer.info.render.calls;
           lastTriangles = renderer.info.render.triangles;
           extraCalls += lastCalls;
