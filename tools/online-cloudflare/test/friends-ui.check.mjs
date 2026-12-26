@@ -83,9 +83,9 @@ async function meet(){
   for(const bad of ['#friend=','#friend=AGP-1234','#friend=%00']){await c.p.goto('about:blank');await c.p.goto(PAGE+bad);await c.says(/친구 링크가 잘렸거나/);assert.equal(new URL(c.p.url()).hash,'');}
   step('친구 링크는 확인 버튼을 눌러야 신청한다. 잘린 링크는 이유를 알린다');
   // 3. 수락
-  await a.press('#o1-friends-open');await a.idle();await a.go('신청 보기');await a.sees(/받은 신청 1/);assert.equal(await a.at('.o1-friend-row .o1-nick').textContent(),MARK,'닉네임은 글자로만');await fits(a,'received');
+  await a.press('#o1-friends-open');await a.idle();await a.go('신청 보기');await a.sees(/받은 신청 1/);assert.equal(await a.at('.o1-friend-item .o1-nick').textContent(),MARK,'닉네임은 글자로만');await fits(a,'received');
   await a.go(MARK+' 수락');await a.says(/친구가 됐어요/);await a.tab('friends');await a.sees(/친구 1/);assert.deepEqual(await counts(),{people:2,requests:0,friends:1,devices:2});await fits(a,'friends');
-  await b.reload();const row=b.at('.o1-friend-row');assert.equal(await row.locator('.o1-nick').textContent(),LONG);assert.deepEqual(await row.locator('.o1-person').evaluate(e=>[e.dataset.livery,e.dataset.helmet]),['electric-blue','helmet-dragon']);assert.equal(await row.locator('.o1-person-note').textContent(),A);
+  await b.reload();const row=b.at('.o1-friend-item');assert.equal(await row.locator('.o1-nick').textContent(),LONG);assert.deepEqual(await row.locator('.o1-person').evaluate(e=>[e.dataset.livery,e.dataset.helmet]),['electric-blue','helmet-dragon']);assert.equal(await row.locator('.o1-person-note').textContent(),A);
   assert.equal((await b.p.content()).includes('secret@example.test'),false);step('신청 → 수락: 두 화면에 서로의 닉네임·스킨·헬멧·친구 코드만 보인다');
   // 4. 신청 안내와 취소·거절
   await a.add(A);await a.says(/내 친구 코드예요/);await a.add('AGP-2222-2222');await a.says(/그런 친구 코드가 없어요/);assert.equal(await a.at('#o1-friend-input').inputValue(),'AGP-2222-2222','틀린 코드는 고칠 수 있게 남긴다');await a.add('안녕');await a.says(/코드를 읽을 수 없어요/);

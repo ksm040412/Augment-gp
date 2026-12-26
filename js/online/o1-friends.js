@@ -89,7 +89,7 @@ export function createFriends({root,opener,api,page=()=>location.href,onToggle,n
   }
   function question(text,yes,go,{danger=true,extra=[]}={}){
     const no=button('취소',settle);no.dataset.no='';
-    return el('div',{className:'o1-ask'},el('p',{textContent:text}),...extra,el('div',{className:'o1-ask-buttons'},button(yes,go,{cls:danger?'danger':'main'}),no));
+    return el('div',{className:'o1-ask'},el('p',{textContent:text}),...extra,el('div',{className:'o1-ask-buttons'},button(yes,go,{cls:danger?'o1-act-danger':'o1-act-main'}),no));
   }
   const then=(action,more,done)=>async()=>{const r=await act(action,more,done);if(r){ask=null;paint();title.focus();}};
   function asking(){
@@ -107,21 +107,21 @@ export function createFriends({root,opener,api,page=()=>location.href,onToggle,n
     // 백업 코드는 서버에도 원래 글자로 남지 않는다. 여기서 한 번만 보인다.
     const shown=el('strong',{className:'o1-big-code',id:'o1-backup-code',textContent:q.code});
     return el('div',{className:'o1-ask'},el('p',{textContent:'백업 코드예요. 지금 한 번만 보여요. 메모장이나 종이에 적어 두세요. 이 코드를 아는 사람은 내 온라인 ID를 쓸 수 있으니 친구에게도 알려 주지 마세요.'}),shown,
-      el('div',{className:'o1-ask-buttons'},button('백업 코드 복사',b=>copyText(q.code,b,'백업 코드 복사',body),{cls:'main'}),button('적어 뒀어요',()=>{say('백업 코드를 만들었어요.');settle();})));
+      el('div',{className:'o1-ask-buttons'},button('백업 코드 복사',b=>copyText(q.code,b,'백업 코드 복사',body),{cls:'o1-act-main'}),button('적어 뒀어요',()=>{say('백업 코드를 만들었어요.');settle();})));
   }
   function row(raw,buttons=[],tag=''){
     const code=typeof raw?.code==='string'?raw.code:'',card=personCard(cleanPerson(raw),{tag,note:code});
-    return el('div',{className:'o1-friend-row'},card,...(buttons.length?[el('div',{className:'o1-friend-buttons'},...buttons)]:[]));
+    return el('div',{className:'o1-friend-item'},card,...(buttons.length?[el('div',{className:'o1-friend-buttons'},...buttons)]:[]));
   }
   const list=(name,rows,make,empty)=>[el('h3',{textContent:name+(rows.length?' '+rows.length:'')}),...(rows.length?rows.map(make):[el('p',{className:'o1-small',textContent:empty})])];
   function start(){
     // 온라인 ID가 아직 없다. 화면을 여는 것만으로는 만들지 않는다.
     return [...(api.lost()?[el('p',{className:'o1-lost',textContent:FRIEND_WHY['signed-out']})]:[]),el('p',{textContent:'친구를 추가하려면 온라인 ID가 필요해요. 이메일, 전화번호, 이름은 받지 않아요. 친구에게는 닉네임, 차량 스킨, 헬멧, 친구 코드만 보여요.'}),
-      button('온라인 ID 만들기',async()=>{const r=await call('create');if(!r)return;if(r.reason)fail(r);else say('온라인 ID를 만들었어요.');title.focus();},{cls:'main'}),el('h3',{textContent:'다른 기기에서 쓰던 ID가 있나요?'}),restoreForm()];
+      button('온라인 ID 만들기',async()=>{const r=await call('create');if(!r)return;if(r.reason)fail(r);else say('온라인 ID를 만들었어요.');title.focus();},{cls:'o1-act-main'}),el('h3',{textContent:'다른 기기에서 쓰던 ID가 있나요?'}),restoreForm()];
   }
   function form(id,label,holder,go,text){
     const input=el('input',{id,placeholder:holder,maxLength:200,spellcheck:false,autocomplete:'off',value:drafts[id]??'',oninput:()=>{drafts[id]=input.value;}});input.setAttribute('autocapitalize','characters');input.setAttribute('enterkeyhint','send');
-    const f=el('form',{className:'o1-friend-form'},el('label',{htmlFor:id,textContent:label}),input,el('button',{type:'submit',className:'main',textContent:text,disabled:busy}));
+    const f=el('form',{className:'o1-friend-form'},el('label',{htmlFor:id,textContent:label}),input,el('button',{type:'submit',className:'o1-act-main',textContent:text,disabled:busy}));
     f.onsubmit=e=>{e.preventDefault();if(busy)return;const v=input.value;input.blur();go(v);};return f;
   }
   const restoreForm=()=>form('o1-backup-input','백업 코드','AGB-…',v=>{const code=readBackupCode(v);if(!code)say('백업 코드를 읽을 수 없어요. AGB로 시작하는 24글자를 모두 넣어 주세요.',true);else restore(code);},'이 ID 쓰기');
@@ -139,14 +139,14 @@ export function createFriends({root,opener,api,page=()=>location.href,onToggle,n
       if(d.received.length)out.push(el('div',{className:'o1-nudge'},el('span',{textContent:'받은 친구 신청이 '+d.received.length+'개 있어요.'}),button('신청 보기',()=>{tab='requests';paint();})));
       return [...out,...list('친구',d.friends,p=>row(p,[button('삭제',person('unfriend',p),{name:p.nickname}),button('차단',person('block',p),{name:p.nickname})]),'아직 친구가 없어요. 내 코드나 링크를 친구에게 보내거나, 친구에게 받은 코드를 위 칸에 넣어 신청하세요. 친구가 수락하면 여기에 나와요.')];
     }
-    if(tab==='requests')return [...list('받은 신청',d.received,p=>row(p,[button('수락',()=>act('accept',{code:p.code},p.nickname+' 님과 친구가 됐어요!'),{cls:'main',name:p.nickname}),button('거절',()=>act('reject',{code:p.code},'신청을 거절했어요. 상대에게 따로 알리지 않아요.'),{name:p.nickname}),button('차단',person('block',p),{name:p.nickname})]),'받은 신청이 없어요.'),
+    if(tab==='requests')return [...list('받은 신청',d.received,p=>row(p,[button('수락',()=>act('accept',{code:p.code},p.nickname+' 님과 친구가 됐어요!'),{cls:'o1-act-main',name:p.nickname}),button('거절',()=>act('reject',{code:p.code},'신청을 거절했어요. 상대에게 따로 알리지 않아요.'),{name:p.nickname}),button('차단',person('block',p),{name:p.nickname})]),'받은 신청이 없어요.'),
       ...list('보낸 신청',d.sent,p=>row(p,[button('신청 취소',()=>act('cancel',{code:p.code},'신청을 취소했어요.'),{name:p.nickname})]),'보낸 신청이 없어요.')];
     if(tab==='blocked')return list('차단한 사람',d.blocked,p=>row(p,[button('차단 해제',()=>act('unblock',{code:p.code},'차단을 풀었어요. 친구가 되려면 다시 신청해야 해요.'),{name:p.nickname})]),'차단한 사람이 없어요. 차단하면 그 사람의 신청이 보이지 않아요. 상대에게는 알리지 않아요.');
     return [mine(),el('h3',{textContent:'백업 코드'}),el('p',{className:'o1-small',textContent:d.me.backup?'백업 코드가 있어요. 잊어버렸다면 새로 만들어 주세요. 새로 만들면 전 코드는 쓸 수 없어요.':'아직 없어요. 다른 기기에서도 같은 친구 목록을 쓰거나, 기록이 지워졌을 때 되찾는 데 필요해요.'}),
-      button(d.me.backup?'새 백업 코드 만들기':'백업 코드 만들기',()=>d.me.backup?confirm({kind:'renew'}):backup(),{cls:d.me.backup?'':'main'}),
+      button(d.me.backup?'새 백업 코드 만들기':'백업 코드 만들기',()=>d.me.backup?confirm({kind:'renew'}):backup(),{cls:d.me.backup?'':'o1-act-main'}),
       el('h3',{textContent:'다른 ID로 바꾸기'}),restoreForm(),
       el('h3',{textContent:'연결된 기기 '+d.me.devices+'대'}),button('다른 기기 모두 끊기',()=>confirm({kind:'cutoff'})),
-      el('h3',{textContent:'온라인 ID 삭제'}),button('온라인 ID 지우기',()=>confirm({kind:'delete'}),{cls:'danger'})];
+      el('h3',{textContent:'온라인 ID 삭제'}),button('온라인 ID 지우기',()=>confirm({kind:'delete'}),{cls:'o1-act-danger'})];
   }
   function badge(){
     const n=data?.received.length??0;opener.querySelector('small').textContent=n?'받은 신청 '+n+'개':'추가하고 관리하기';opener.toggleAttribute('data-new',n>0);
@@ -160,7 +160,7 @@ export function createFriends({root,opener,api,page=()=>location.href,onToggle,n
     tabs.replaceChildren(...TABS.map(([key,name])=>{
       const n=!data?0:{friends:data.friends.length,requests:data.received.length}[key]??0,b=el('button',{type:'button',textContent:name+(n?' '+n:''),onclick:()=>{tab=key;say();paint();body.scrollTop=0;tabs.querySelector('[data-tab='+key+']').focus();}});
       b.dataset.tab=key;b.setAttribute('aria-pressed',String(tab===key));return b;}));
-    body.replaceChildren(...(ask?[asking()]:data?content():api.has()?[el('p',{className:'o1-small',textContent:busy?'친구 목록을 불러오고 있어요.':'친구 목록을 불러오지 못했어요.'}),...(busy?[]:[button('다시 불러오기',()=>refresh(true),{cls:'main'})])]:start()));
+    body.replaceChildren(...(ask?[asking()]:data?content():api.has()?[el('p',{className:'o1-small',textContent:busy?'친구 목록을 불러오고 있어요.':'친구 목록을 불러오지 못했어요.'}),...(busy?[]:[button('다시 불러오기',()=>refresh(true),{cls:'o1-act-main'})])]:start()));
     body.scrollTop=top;
     if(inside)((id&&document.getElementById(id))||title).focus({preventScroll:true});
   }
