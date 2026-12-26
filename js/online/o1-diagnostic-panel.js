@@ -21,6 +21,7 @@ export function diagnosticPanel(read){
       '서버 물리 '+fmt(s.physicsHz,' Hz')+' · 스냅샷 '+fmt(s.snapshotHz,' Hz')+' · 서버가 버린 시간 '+fmt(s.droppedMs,'ms'),
       '이 좌석 수신 / 송신 '+r.localApplicationBytes.rx+' / '+r.localApplicationBytes.tx+' B · 끊김 '+r.disconnects+'회',
       '상대 차 튐(30cm 초과) '+fmt(k.rivalSkipsOver30cm)+'회 · 최대 '+fmt(k.rivalMaxSkipM,'m')+' · 자료가 비어 멈춘 횟수 '+fmt(k.interpolationStops)+'회',
+      '상대 차 작은 덜컥임(5cm 초과) '+fmt(k.rivalJoltOver5cmPercent,'%'),
       '10cm 초과 보정 '+fmt(k.over10cm)+'회 · 최근 / 최대 '+fmt(k.lastM,'m')+' / '+fmt(k.maxM,'m')+' · 강제 재설정 '+fmt(k.hardResets)+'회',
       '그중 충돌 때 '+fmt(k.impacts)+'회 · 최대 '+fmt(k.impactMaxM,'m'),
       '마지막 화면 / 스냅샷 경과 '+fmt(v.lastSubmitAgeMs,'ms')+' / '+fmt(v.lastSnapAgeMs,'ms'),

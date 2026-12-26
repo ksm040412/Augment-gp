@@ -39,6 +39,7 @@ node --test tests/static.test.mjs
 
 ```sh
 node tools/online-o0/o1m-lag.mjs         # 지연·흔들림에서 보정과 튐 (약 20초)
+node tools/online-o0/o1m-jolt.mjs        # 상대 차의 작은 덜컥임과 방향 떨림 (약 20초)
 node tools/online-o0/o1m-grid.check.mjs  # 브라우저 2개로 완주·다시 경기·끊김·기권 (약 2분, AGP_REALTIME=1이면 실제 시간)
 ```
 

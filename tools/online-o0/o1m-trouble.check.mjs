@@ -49,7 +49,7 @@ for(const [name,o] of Object.entries(cases)){
       if(shots)await p.screenshot({path:join(shots,'net-'+w+'x'+h+'.png')});assert.deepEqual(bad,[],w+'×'+h);
     }
     await p.locator('#o1-quality').dispatchEvent('click');const panel=await p.locator('#o1-quality-panel [data-values]').textContent();
-    for(const re of [/화면 \d+×\d+/,{phone:/화질 단계 3 .*후방 거울 켬$/m,back:/화질 단계 3 .*후방 거울 켬 · 화질을 더 낮춰도 빨라지지 않음/,pc:/화질 단계 0 .*후방 거울 켬 · 화질을 낮춰도 빨라지지 않음/}[name],/상대 차 튐\(30cm 초과\) \d+회/,/서버가 버린 시간 \d+ms/])assert.match(panel,re);
+    for(const re of [/화면 \d+×\d+/,{phone:/화질 단계 3 .*후방 거울 켬$/m,back:/화질 단계 3 .*후방 거울 켬 · 화질을 더 낮춰도 빨라지지 않음/,pc:/화질 단계 0 .*후방 거울 켬 · 화질을 낮춰도 빨라지지 않음/}[name],/상대 차 튐\(30cm 초과\) \d+회/,/상대 차 작은 덜컥임\(5cm 초과\) [\d.]+%/,/서버가 버린 시간 \d+ms/])assert.match(panel,re);
     const report=JSON.stringify(await p.evaluate(()=>__agpO1.snapshot().quality));for(const secret of [room.code,room.seats[0].token,room.runId])assert.equal(report.includes(secret),false);
     if(name!=='phone'){ // 새 방(새 3D 화면)에서도 맞춘 화질이 이어진다
       await p.locator('#o1-quality-panel [data-close]').click();await p.locator('#o1-leave').dispatchEvent('click');await until(()=>p.locator('#o1-create-grid').isVisible(),'첫 화면');await p.locator('#o1-create-grid').click();
