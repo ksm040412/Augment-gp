@@ -30,7 +30,7 @@ test('real kit: original roundtrip, one owner only, production ghost/cockpit/LOD
  const paint=nodes(roots[1]).filter(m=>m.name.startsWith('ag04-paint'));
  const all=roots.flatMap(nodes);
  const color=m=>m.geometry.getAttribute('color');
- const original=new Map(all.map(m=>[m,{rgb:new Float32Array(color(m).array),geom:m.geometry,index:m.geometry.index,material:m.material}]));
+ const original=new Map(all.map(m=>[m,{rgb:color(m).array.slice(),geom:m.geometry,index:m.geometry.index,material:m.material}]));
  const init=nodes(roots[1]).filter(m=>m.name.startsWith('ag04-paint')&&!m.name.endsWith('-far'))[0];
  function untouched(m){assert.equal(m.geometry,original.get(m).geom);assert.equal(m.geometry.index,original.get(m).index);assert.deepEqual(color(m).array,original.get(m).rgb);}
  function tick(){rig.update({wheelOwners:roots,cockpitOwn:true,pillarOpacity:.25});}

@@ -16,6 +16,15 @@ const labels={completed:['완료','COMPLETE'],started:['진행 중','IN PROGRESS
 const store=academyStore(),list=document.querySelector('#academy-lessons'),next=document.querySelector('#academy-continue');
 const prevPage=document.querySelector('#academy-prev'),nextPage=document.querySelector('#academy-next'), progress=document.querySelector('#academy-progress');
 const segments=LESSONS.map(()=>el('i','lic-segment')); progress.append(...segments);
+// 앱 홈에서 '드라이빙 아카데미'를 두 번 누르면 두 번째 손가락이 막 열린 이 화면의 수업 카드에 닿는다.
+// 화면이 열린 뒤 OPEN_GUARD_MS(제안) 동안 누른 수업 링크만 무시한다. 늦게 처리돼도 실제로 누른 시각으로 잰다.
+const OPEN_GUARD_MS=700; let shown=performance.now();
+requestAnimationFrame(()=>{shown=performance.now();});
+window.addEventListener('pageshow',e=>{if(e.persisted)shown=performance.now();});
+window.addEventListener('click',e=>{
+  if(e.timeStamp-shown>=OPEN_GUARD_MS||!e.target.closest?.('#academy-lessons a,#academy-continue'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+},true);
 const num=n=>String(n).padStart(2,'0'), hashPage=()=>location.hash==='#page-2'?2:location.hash==='#page-1'?1:null;
 let page=hashPage()??Math.ceil(store.snapshot().current/4);
 function render(){

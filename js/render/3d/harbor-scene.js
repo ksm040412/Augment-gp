@@ -486,7 +486,7 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
     if (experimentCars || experimentCockpit) {
       const cockpitOwn = current === 'cockpit' && followId === ownCar.id;
       placeRivalHead();
-      experimentCars?.update({ wheelOwners, cockpitOwn, pillarOpacity, camera });
+      experimentCars?.update({ wheelOwners, cockpitOwn, pillarOpacity, camera, cull: true });
       experimentCockpit?.update({ visible: wheel.tilt.visible, steerAngle: wheel.mesh.rotation.x, speed: player.speed() });
     }
   }
@@ -523,8 +523,21 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
       const m = new THREE.Mesh(g, meshes.wall.material);
       m.layers.set(MIRROR_LAYER);
       scene.add(m);
+      m.updateMatrixWorld();
     }
     rearMirror = createRearMirror(renderer, scene, fps);
+  }
+
+  // 경기 중에 처음 쓰이는 재질(고스트, T-Cam 헬멧)의 셰이더를 첫 화면 바로 뒤에 만들어 둔다. 그림은 바꾸지 않는다.
+  const warmed = { main: false, rear: false };
+  function warmLater(kind) {
+    if (warmed[kind]) return;
+    warmed[kind] = true;
+    if (!experimentCars?.warm) return;
+    try {
+      if (kind === 'main') experimentCars.warm({ renderer, camera, extra: driverMount ? [driverMount.object] : [], finish: experimentAtmosphere?.finish });
+      else rearMirror.prepare(cam => experimentCars.warm({ renderer, camera: cam, rear: true, finish: experimentAtmosphere?.finish }));
+    } catch (error) { console.warn('미리 준비하지 못한 재질은 처음 쓰일 때 준비합니다.', error); }
   }
 
   return {
@@ -573,6 +586,8 @@ export function createHarborScene(canvas, { maxDpr = 1.5, track, view = 'overvie
         if (!rearMirror) prepareRearMirror(rear.fps);
         rearMirror.frame(rear.now, drawnPose, rear.box);
       } else rearMirror?.reset();
+      warmLater('main');
+      if (rearMirror?.currentTexture()) warmLater('rear');
       frameNo += 1;
       if (probeQueue.length) probeQueue = probeQueue.filter((r) => r.step()); // 검사 요청이 있을 때만
     },

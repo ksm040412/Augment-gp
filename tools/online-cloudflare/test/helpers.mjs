@@ -15,9 +15,9 @@ export async function bundle({entry,contents,alias={}}){
     plugins:[{name:'swap',setup(b){b.onResolve({filter:/.*/},a=>{const hit=alias[a.path];return hit&&!a.importer.includes('/shim-')?{path:resolve(here,hit)}:undefined;});}}]});
   return r.outputFiles[0].text;
 }
-export async function startOnline({entry='../src/worker.mjs',bindings={ONLINE_ACCESS_KEY:KEY},persist,https=false,assets,inspectorPort,cf,port=0}={}){
+export async function startOnline({entry='../src/worker.mjs',bindings={ONLINE_ACCESS_KEY:KEY},persist,objects={},https=false,assets,inspectorPort,cf,port=0}={}){
   const script=typeof entry==='string'?await bundle({entry}):entry.script;
-  const mf=new Miniflare({modules:true,script,...COMPAT,bindings,durableObjects:{ROOMS:{className:'OnlineRoom',useSQLite:true},LOBBY:{className:'OnlineLobby',useSQLite:true}},
+  const mf=new Miniflare({modules:true,script,...COMPAT,bindings,durableObjects:{ROOMS:{className:'OnlineRoom',useSQLite:true},LOBBY:{className:'OnlineLobby',useSQLite:true},...objects},
     ...(persist?{durableObjectsPersist:persist}:{}),...(https?{https:true}:{}),...(assets?{assets:{directory:assets,binding:'ASSETS',routerConfig:{has_user_worker:true},assetConfig:{html_handling:'none',not_found_handling:'none'}}}:{}),
     ...(inspectorPort!==undefined?{inspectorPort}:{}),...(cf?{cf}:{cf:false}),log:new Log(LogLevel.ERROR),...(https?{handleRuntimeStdio:quietTls}:{}),host:'127.0.0.1',port,telemetry:{enabled:false}});
   await mf.ready;return mf;
