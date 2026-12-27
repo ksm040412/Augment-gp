@@ -85,7 +85,8 @@ async function finish() {
     assert.deepEqual(picks, [...f.selectionLaps]);
     const rows = page.locator('#race-results tbody tr'); await page.locator('#race-results-dock-home').waitFor(); await page.locator('#race-results[open]').waitFor({ timeout: 90000 }); // 결과 창은 저절로 열린다
     await rows.nth(7).waitFor({ timeout: 90000 }); await shot(page, `result-${f.laps}`);
-    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => /career|championship/.test(k)).length), 0, '단일 경기는 시즌·커리어에 남지 않는다');
+    // 단일 경기는 시즌·커리어 정산(경험치·통계)에 남지 않고, 서킷 개인 기록만 남는다
+    assert.deepEqual(await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('augment-gp.career.v1')); return [Object.keys(localStorage).filter((k) => /championship/.test(k)).length, c.events.length, c.achievements.earned.length, c.trackRecords.map((r) => r.laps)]; }), [0, 0, 0, [f.laps]]);
     await page.locator('#race-results footer').getByRole('button', { name: '서킷 선택' }).tap(); await page.waitForURL(/ag07\.html/); await menuReady(page); assert.equal(await checked(page), String(f.laps), '돌아와도 같은 길이');
     await context.close(); console.log(`OK ${f.laps}랩 완주: ${picks.join('·')}랩 증강 → 결과 → 서킷 선택`);
   }

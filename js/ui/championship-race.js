@@ -3,7 +3,8 @@ import { upcomingChampionshipRace, recordChampionshipResult, championshipStandin
 import { readChampionship, saveChampionshipLocked, exportChampionshipCode, flushCareerReceipts } from './championship-storage.js?v=helmet4';
 import { raceFormat, lapsField } from '../sim/race-format.js';
 import { getRaceResult } from '../sim/race-results.js';
-import { CAREER_RECORD_VERSION, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js?v=helmet4';
+import { careerRecordVersion, careerBestLapLoadout, careerEvent, careerRoundView } from '../sim/career.js?v=helmet4';
+import { officialAG07Race } from './track-record-race.js';
 import { captureCareerAdmission, careerReceiptEpoch, validCareerAdmission, ambiguousCareerReceipt, readCareer, acknowledgeCareerAwards } from './career-storage.js?v=helmet4';
 export { captureCareerAdmission };
 
@@ -60,15 +61,8 @@ export function admitChampionshipRace(params, { storage } = {}) {
 export function qualifyingChampionshipRuntime(admission, profile) {
   if (admission?.kind!=='race') return false;
   const {round}=admission, {race}=profile;
-  return profile.ag07===true && profile.trackId===round.trackId && profile.fullCatalog===true &&
-    profile.cardCount===(round.trackId==='harbor-ring'?32:31) && profile.legendary==='integrated' &&
-    profile.synergy===true && profile.extendedEvolution===true &&
-    profile.damage==='guard' && profile.recovery==='both' && profile.stewarding===false &&
-    profile.launchSeed===round.launchSeed && Boolean(race?.launchReaction) && race.seed===round.raceSeed &&
-    race.laps===round.laps && race.tick===0 && profile.selection===true && profile.opponentSelection===true &&
-    race.cars.length===8 && race.byId['car-0']?.isPlayer===true &&
-    race.byId['car-0']?.slot===8 && race.byId['car-0'].driver.type==='human' &&
-    race.cars.filter(car=>!car.isPlayer&&car.driver.type==='ai').length===7;
+  return officialAG07Race(profile) && profile.trackId===round.trackId && profile.launchSeed===round.launchSeed &&
+    race.seed===round.raceSeed && race.laps===round.laps && race.byId['car-0'].slot===8;
 }
 
 // Observe existing official classification, not DOM, last-rendered timers, or player slot.
@@ -88,7 +82,7 @@ function measuredCareerEvent(race,state,round,cooked,result,branchId){
   return careerEvent({runId:state.id,round:round.round,trackId:round.trackId,difficulty:round.difficulty,...lapsField(round.laps),
     rank:mine.rank,points:mine.points,elapsedMs:Math.round(mine.elapsedTime*1000),
     bestLapMs:mine.bestLap===null?null:Math.round(mine.bestLap*1000),fastestLap,
-    augments:mine.augments,recordVersion:CAREER_RECORD_VERSION,branchId,
+    augments:mine.augments,recordVersion:careerRecordVersion(race.synergyTrial?.rules),branchId,
     ...careerBestLapLoadout(race.byId['car-0']?.session?.lapTimes,mine.bestLap,mine.augments,round.laps),
     overtakes:Array.isArray(race.overtakes?.log)?race.overtakes.log.filter(e=>e.passerId==='car-0').length:null,
     final});

@@ -493,6 +493,10 @@ body[data-mode="view3d"] > :not(#view3d):not(.boot-error):not(#race-augment-over
 #race-results[data-result-layout] .result-field+ .result-field{border-left:1px solid var(--result-line);padding-left:8px}
 #race-results[data-result-layout] .result-time{font-size:clamp(14px,2vw,29px);line-height:1.1;white-space:nowrap;font-weight:800;letter-spacing:-.025em}
 #race-results[data-result-layout] .result-gap{grid-column:1/-1;font-size:clamp(11px,1.05vw,14px);color:#acd1d5}
+#race-results[data-result-layout] .result-record{display:grid;gap:2px}
+#race-results[data-result-layout] .result-record[hidden]{display:none}
+#race-results[data-result-layout] .result-record p{margin:0;font-size:clamp(11px,1.05vw,14px);line-height:1.25;color:#acd1d5}
+#race-results[data-result-layout] .result-record .result-record-new{color:var(--result-accent);font-weight:750}
 #race-results[data-result-layout] h3{font-size:clamp(12px,1.4vw,19px);margin:0;font-weight:750}
 #race-results[data-result-layout] .result-lap-chart{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px;margin-top:5px}
 #race-results[data-result-layout] .result-lap{display:grid;gap:2px;justify-items:center;min-width:0}

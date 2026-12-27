@@ -74,6 +74,17 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
   const elapsed=el('strong','result-time','—'), gap=el('span','result-gap','—'), best=el('strong','result-time','—');
   const elapsedField=field('완주 기록',elapsed);
   const metrics=el('div','result-metrics');metrics.append(elapsedField,field('최고 랩',best),gap);
+  // 단일 경기에서만 채운다. 시즌은 보상 칸이, 온라인은 기록이 없어 비워 둔다
+  const record=el('section','result-record');record.hidden=true;record.setAttribute('role','status');
+  const setRecord=saved=>{
+    if(!saved)return;
+    const lines=[];
+    if(saved.ok)for(const [name,change] of [['개인 베스트 랩',saved.lap],[saved.laps+'랩 완주',saved.finish]]){
+      if(change.kind==='first')lines.push(el('p','',name+' 첫 기록'));
+      if(change.kind==='improved')lines.push(el('p','result-record-new','NEW RECORD · '+name+' '+(change.deltaMs/1000).toFixed(3)+'초 단축'));
+    }else lines.push(el('p','','이번 개인 기록을 저장하지 못했습니다.'));
+    record.replaceChildren(...lines);record.hidden=!lines.length;
+  };
   const chart=el('div','result-lap-chart');chart.setAttribute('aria-label','랩별 실제 기록');
   const lapDetails=el('details','result-lap-details'), lapList=el('ol');
   const lapSummary=el('summary'),lapCaption=el('span','result-lap-caption');
@@ -82,7 +93,7 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
   const lapSection=el('section','result-laps');lapSection.append(lapDetails);
   const augments=el('section','result-own-augments');augments.hidden=true;
   const reviews=el('section','result-reviews');reviews.hidden=true;
-  const content=el('div','result-card-content');content.append(intro,metrics,lapSection,augments,reviews);
+  const content=el('div','result-card-content');content.append(intro,metrics,record,lapSection,augments,reviews);
   const card=el('section','result-player-card');card.append(hero,content);
   const extras=el('section','result-extras');extras.hidden=true;
   const rail=el('div','result-player-rail');rail.append(card,extras);rail.tabIndex=0;rail.setAttribute('aria-label','내 성적 및 경기 상세 기록');
@@ -146,5 +157,5 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
         '주행 기록 '+resultTime(r.elapsedTime)+' · 추돌 페널티 +'+r.sportingReview.seconds+'초':'위험 추돌 경고 · 시간 가산 없음')));
     }
   }
-  return {rail, extras, tableHead, render, setSeason, fastest};
+  return {rail, extras, tableHead, render, setSeason, setRecord, fastest};
 }

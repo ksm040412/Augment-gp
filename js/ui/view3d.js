@@ -245,7 +245,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
   let ag06CardsTick=-1, ag06Cards=[];
   let ag06PauseRelease=null;
   const ag06MenuOpen=()=>!!ag06Ui?.menu.isOpen();
-  let raceResults = null;
+  let raceResults = null, trackRecorder = null;
   let selectionView=null,selectionBoundary=null,wasSelectionHeld=false;
   let synergyApi=null,comboUi=null,extendedEvolution=false,comboTick=-1,comboState=null;
   const currentCombos=()=>{
@@ -1206,6 +1206,14 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
       if(preset)for(const [part,value] of Object.entries(preset))applyDamage(drive.race,drive.carId,part,value,{source:'test'});
     }
     if (RACE && ag07Presentation && !championship && !ACADEMY) installBlueFlags(drive.race);
+    // 단일 경기의 개인 기록. 정식 규칙이 아닌 경기(시험 주소·연습·20종)는 null 이고, 실패해도 경기는 그대로다
+    if (RACE && !championship && !ACADEMY && !benchmark) try {
+      trackRecorder=(await import('./track-record-race.js')).trackRecorder({
+        race:drive.race, trackId:TRACK_ID, difficulty:RACE_SETUP.difficulty, fixture:damagePlan?.fixture??null, ag07:!!ag07Presentation,
+        fullCatalog:catalog30Active&&!ag07Practice, cardCount:ag07CatalogSize, legendary:legendaryPreset, synergy:!!synergyApi, extendedEvolution,
+        damage:damageTrial?damagePlan?.profile:null, recovery:repairApi?.readRepairMode(drive.race), stewarding:!!sportingTrial,
+        selection:!!drive.selection, opponentSelection:!!opponentAugmentReport(drive.race)});
+    } catch (error) { console.warn('Track records unavailable; the race continues without saving them.', error); }
     if(ACADEMY){
       try{
         academy=academyModule.createAcademySession(ACADEMY,drive);
@@ -1377,7 +1385,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     }
     if (CIRCUIT) {
       if(!benchmark) {
-      if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: () => { clearAll(); pauseBtn.setAttribute('aria-label','경기 결과 열기'); }, championshipFinish:seasonFinish,
+      if(RACE&&!ACADEMY)raceResults = createRaceResultsView(drive.race, { root, onFinish: () => { clearAll(); pauseBtn.setAttribute('aria-label','경기 결과 열기'); void trackRecorder?.().then(r => raceResults.showRecord(r)); }, championshipFinish:seasonFinish,
         homeHref, coursesHref: AG07 ? leaveHref : './ag07.html',
         presentation: true, nickname: playerNickname, courseEnglish: ag07CourseFor(TRACK_ID)?.en, carLabel: AG07?'AG07 · 내 차':'내 차',
         showAugmentResults: !!ag07Presentation && !ag07Practice,
