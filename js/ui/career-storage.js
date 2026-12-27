@@ -6,6 +6,7 @@ import {
   careerNickname, validateCareerHistory, careerView,
 } from '../sim/career.js?v=helmet4';
 
+import { mergeTrackRecords, trackRecordChange } from '../sim/track-records.js';
 import { ACHIEVEMENTS, CAREER_TITLES, achievementProgress } from '../sim/career-achievements.js?v=helmet4';
 
 import { GARAGE_HELMETS } from '../sim/garage-helmets.js?v=helmet4';
@@ -119,6 +120,7 @@ function local() { try { return globalThis.localStorage; } catch { return null; 
 function fresh(epoch = CAREER_INITIAL_EPOCH) {
   return {version:CAREER_VERSION,epoch,nickname:DEFAULT_CAREER_NICKNAME,events:[],achievements:blankAwards(),garage:blankPaint(GARAGE_ORIGINAL),helmets:blankPaint(HELMET_ORIGINAL)};
 }
+const recordsField=rows=>rows.length?{trackRecords:rows}:{};
 function parseLedger(raw) {
   if(typeof raw !== 'string' || !raw.length || raw.length > MAX_CHARS) throw Error('size');
   const x = JSON.parse(raw);
@@ -128,7 +130,8 @@ function parseLedger(raw) {
   const events = x.events.map(careerEvent);
   if(new Set(events.map(careerRaceId)).size !== events.length) throw Error('duplicate');
   validateCareerHistory(events);
-  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,achievements:checkedAwards(x.achievements),garage:cleanPaint(x.version>=3?x.garage:null,garageCatalog,GARAGE_ORIGINAL),helmets:cleanPaint(x.version>=4?x.helmets:null,helmetCatalog,HELMET_ORIGINAL)};
+  // 단일 경기 기록은 있을 때만 칸이 생긴다. 망가진 줄은 버리고 시즌 기록은 그대로 연다
+  return {version:CAREER_VERSION,epoch:x.epoch,nickname,events,...recordsField(mergeTrackRecords(x.trackRecords)),achievements:checkedAwards(x.achievements),garage:cleanPaint(x.version>=3?x.garage:null,garageCatalog,GARAGE_ORIGINAL),helmets:cleanPaint(x.version>=4?x.helmets:null,helmetCatalog,HELMET_ORIGINAL)};
 }
 function read(store, p) {
   let raw;
@@ -283,6 +286,16 @@ export async function mergeCareerReceipts(receipts, options = {}) {
     } catch { return fail('invalid',old.raw); }
   });
 }
+/** 단일 경기 기록 저장. 경험치·통계·도전과제는 건드리지 않는다. epoch 는 경기를 시작할 때의 커리어 세대(그 뒤 초기화했으면 저장하지 않음) */
+export async function saveTrackRecord(row,options={}){
+  return writeLocked(options,(old,write)=>{
+    if(options.epoch&&options.epoch!==old.data.epoch)return fail('conflict',old.raw);
+    const before=mergeTrackRecords(old.data.trackRecords),next=mergeTrackRecords(before,[row]);
+    if(!mergeTrackRecords([row]).length)return fail('invalid',old.raw);
+    const change=trackRecordChange(careerView(old.data.events,old.data.nickname).tracks,before,row);
+    return equal(before,next)?{...old,change}:write({...old.data,trackRecords:next},{change});
+  });
+}
 export async function refreshCareerAchievements(options={}){
   return writeLocked(options,(old,write)=>{
     const achievements=projectAwards(old.data.events,old.data.achievements);
@@ -407,7 +420,9 @@ function compareBackup(old,backup) {
   const garage=mergePaint(before.garage,backup.garage,derived.garage,GARAGE_LIVERIES.filter(x=>x.condition.type==='free').map(x=>x.id),GARAGE_ORIGINAL);
   const helmets=mergePaint(before.helmetState,backup.helmets,derived.helmetState,GARAGE_HELMETS.filter(x=>x.condition.type==='free').map(x=>x.id),HELMET_ORIGINAL);
   const newLiveries=garage.unlocked.filter(id=>!before.unlocked.includes(id)).length,newHelmets=helmets.unlocked.filter(id=>!before.unlockedHelmets.includes(id)).length;
-  return {data:{...old.data,events,nickname,achievements,garage,helmets},summary:{
+  const records=mergeTrackRecords(old.data.trackRecords,backup.trackRecords), had=new Set((old.data.trackRecords??[]).map(r=>JSON.stringify(r)));
+  return {data:{...old.data,events,nickname,...recordsField(records),achievements,garage,helmets},summary:{
+    addedRecords:records.filter(r=>!had.has(JSON.stringify(r))).length,
     currentLivery:before.equipped,nextLivery:garage.equipped,currentHelmet:before.helmetEquipped,nextHelmet:helmets.equipped,
     newLiveries,newHelmets,newAppearanceCount:newLiveries+newHelmets,
     current:map.size,backup:backup.events.length,added:add.length,duplicates,conflicts,skipped,relation,

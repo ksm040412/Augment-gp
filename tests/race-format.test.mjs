@@ -106,6 +106,11 @@ test('이전 커리어 저장본·코드와 화면 값이 그대로다', async (
   assert.deepEqual(c.data.events, JSON.parse(legacy.careerRaw).events);
   const now = JSON.parse(JSON.stringify(careerView(c.data.events)));
   // 10랩 기록에는 새 칸이 생기지 않는다 → 이전 결과와 완전히 같다
+  // 카드 규칙 3부터는 옛 기록이 '이전 카드 규칙' 칸(versions)에 그대로 남고, 맨 위의 지금 규칙 기록만 비어 있다
+  for (const t of now.tracks) {
+    assert.deepEqual([t.bestLap, t.bestFinish], [null, null]); const [old] = t.versions; assert.equal(old.recordVersion, 'ag07-season-21cf414-v1');
+    t.bestLap = old.bestLap; t.bestFinish = old.bestFinish;
+  }
   assert.deepEqual(now, legacy.careerView);
   const empty = memory(), p = previewCareerImport(legacy.careerCode, { storage: empty });
   assert.ok((await commitCareerImport(p.token, { storage: empty, confirmed: true })).ok);

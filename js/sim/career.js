@@ -6,9 +6,15 @@ import { DEFAULT_LAPS, savedFormat, lapsField } from './race-format.js';
 import { trialCatalog } from './augment-catalog.js';
 
 export const CAREER_VERSION = 4;
-export const CAREER_RECORD_VERSION = 'ag07-season-21cf414-v1';
+// 기록 버전 = 서로 견줘도 되는 카드 규칙. 규칙 1·2(표시 없음 포함)는 한 묶음이고 규칙 3부터 따로 견준다.
+// v0.2.95로 달린 시즌 경기는 규칙 3이지만 옛 이름으로 저장돼 있어 옛 묶음에 남는다.
+const OLD_RECORD_VERSION = 'ag07-season-21cf414-v1';
+export const CAREER_RECORD_VERSION = 'ag07-cards-rules-3';
+/** 경기 규칙 번호(race.synergyTrial.rules) → 기록 버전. 인자가 없으면 지금 규칙 */
+export const careerRecordVersion = (...rules) => !rules.length || rules[0]===3 ? CAREER_RECORD_VERSION : OLD_RECORD_VERSION;
 export const DEFAULT_CAREER_NICKNAME = '루키 드라이버';
 const cards = trialCatalog(true, true, 'candidate');
+export const isCareerCard=(id,trackId)=>typeof id==='string'&&Object.hasOwn(cards,id)&&(id!=='L05'||trackId==='harbor-ring');
 const levels = 100;
 // Acquisitions are official start-of-lap decisions, not mid-lap events.
 // 길이를 기록하기 전 이벤트에는 laps 가 없다 → 10랩으로 읽고, 다시 쓸 때도 칸을 더하지 않는다.
@@ -64,8 +70,7 @@ export function careerEvent(v) {
   need(int(v.elapsedMs,1) && (v.bestLapMs===null || int(v.bestLapMs,1,v.elapsedMs)) &&
     (v.fastestLap===null || typeof v.fastestLap==='boolean') && !(v.fastestLap && v.bestLapMs===null),
     '공식 경기·랩 기록이 올바르지 않습니다.');
-  need(dense(v.augments,format.cards) && v.augments.every(id=>typeof id==='string' && Object.hasOwn(cards,id) &&
-    (id!=='L05' || v.trackId==='harbor-ring')) && new Set(v.augments).size===format.cards,
+  need(dense(v.augments,format.cards) && v.augments.every(id=>isCareerCard(id,v.trackId)) && new Set(v.augments).size===format.cards,
     '공식 장착 증강 '+format.cards+'장이 필요합니다.');
   need((v.overtakes===null || int(v.overtakes,0,0x7fffffff)) && validId(v.recordVersion), '추월 기록·기록 버전을 확인하세요.');
   need((v.round===10) === object(v.final) && (v.round===10 || v.final===null), '최종전에만 공식 결산을 연결하세요.');
@@ -131,7 +136,7 @@ function walk(events,consume) {
   }
 }
 export function validateCareerHistory(events) { walk(events,null); return true; }
-function change(ms,old) {
+export function recordChange(ms,old) {
   if (ms===null || (old && ms>=old.ms)) return {kind:'none',previousMs:old?.ms??null,currentMs:ms,deltaMs:null};
   return {kind:old?'improved':'first',previousMs:old?.ms??null,currentMs:ms,deltaMs:old?old.ms-ms:null};
 }
@@ -158,7 +163,7 @@ function project(events,nickname,wanted=null) {
     // 최고 랩은 길이와 관계없이 함께, 총 경기 시간은 같은 길이끼리만 비교한다
     const laps=careerEventLaps(e);
     // 10랩은 이전 버전과 같은 칸(bestFinish)만 쓰고, 짧은 경기 기록이 생길 때만 bestFinishes 를 더한다
-    const full=laps===DEFAULT_LAPS, lapRecord=change(e.bestLapMs,bucket.bestLap), finishRecord=change(e.elapsedMs,full?bucket.bestFinish:bucket.bestFinishes?.[laps]);
+    const full=laps===DEFAULT_LAPS, lapRecord=recordChange(e.bestLapMs,bucket.bestLap), finishRecord=recordChange(e.elapsedMs,full?bucket.bestFinish:bucket.bestFinishes?.[laps]);
     const result=ms=>({ms,...lapsField(laps),difficulty:e.difficulty,augments:e.augments.slice(),runId:e.runId,seasonNumber:run.number,round:e.round,recordVersion:e.recordVersion});
     if (lapRecord.kind!=='none') bucket.bestLap={...result(e.bestLapMs),augments:(e.bestLapAugments??e.augments).slice(),
       lapNumber:e.bestLapRound??null,combinationAt:e.bestLapRound==null?'finish':'lap'};

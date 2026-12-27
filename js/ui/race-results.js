@@ -202,6 +202,8 @@ export function createRaceResultsView(race, { root = document.body, onFinish = (
   }
   return {
     snapshot: state.snapshot,
+    /** 단일 경기의 개인 기록 저장 결과 (track-record-race.js) */
+    showRecord(saved) { display?.setRecord(saved); },
     /** 정지 버튼·Esc: 완주한 뒤에는 결과 창을 다시 연다. 계산 중이면 기다리는 화면을 연다 */
     show() {
       const v = state.snapshot();

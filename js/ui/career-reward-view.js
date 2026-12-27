@@ -94,7 +94,7 @@ export function makeCareerReward(doc,detail,{animate=false}={}){
   if(reward.season)parts.push('시즌 완주 +'+reward.season);
   if(reward.champion)parts.push('시즌 챔피언 +'+reward.champion);
   panel.append(text(doc,'p','career-inline-meta','Lv. '+after.level+' · '+parts.join(' · ')));
-  for(const [name,record] of [['개인 베스트 랩',lapRecord],[savedFormat(detail.event?.laps).laps+'랩 완주',finishRecord]]){
+  for(const [name,record] of [['시즌 베스트 랩',lapRecord],['시즌 '+savedFormat(detail.event?.laps).laps+'랩 완주',finishRecord]]){
     if(record?.kind==='first')panel.append(text(doc,'p','career-record-flag',name+' 첫 기록 · '+time(record.currentMs)));
     if(record?.kind==='improved')panel.append(text(doc,'p','career-record-flag','NEW RECORD · '+name+' '+time(record.currentMs)+' · '+n(record.deltaMs)+'ms 단축'));
   }
