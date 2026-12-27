@@ -36,7 +36,11 @@ try{
    assert.deepEqual(await dialog.locator('.result-own-chip').evaluateAll(a=>a.map(x=>x.dataset.cardId)),mine.augments);
    assert.deepEqual((await snap(page)).raceResult.result,result.result);
    assert.equal(await dialog.locator('tbody tr').count(),8);
-   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>/career|championship/.test(k)).length),0);
+   // 단일 경기는 시즌 저장·커리어 정산을 만들지 않고, 결과 화면과 같은 서킷 개인 기록 한 줄만 남긴다 (v0.2.96)
+   await page.waitForFunction(()=>localStorage.getItem('augment-gp.career.v1'));
+   const saved=await page.evaluate(()=>({keys:Object.keys(localStorage).filter(k=>/career|championship/.test(k)),career:JSON.parse(localStorage.getItem('augment-gp.career.v1'))}));
+   assert.deepEqual(saved.keys,['augment-gp.career.v1']);assert.equal(saved.career.events.length,0);assert.equal(saved.career.trackRecords.length,1);
+   assert.equal(saved.career.trackRecords[0].finish.ms,Math.round(mine.elapsedTime*1000));assert.deepEqual(saved.career.trackRecords[0].finish.augments,mine.augments);
    assert.deepEqual(errors,[]);
    console.log('PASS',laps+'랩','실제 8대 완주',mine.rank+'위',mine.points+'점','증강',mine.augments.join('/'),'실제 기록과 UI 일치');
    if(shots)await page.screenshot({path:shots+'/natural-'+laps+'.png',timeout:30000});
