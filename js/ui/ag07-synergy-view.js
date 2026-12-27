@@ -11,6 +11,7 @@ const nameOf=id=>(trialCard(id)??trialCard(id,'candidate'))?.name??id;
 const names=ids=>ids.map(nameOf).join(' · ');
 const list=v=>Array.isArray(v)?v:[];
 // 규칙 2의 계열은 1단계(2장)와 완성(3장)으로 나뉜다. 단계가 없는 항목(특수·궁극·예전 규칙)은 완성이다.
+// 카드를 2장만 받는 4랩 경기(규칙 3)는 2장이 바로 완성이라 '1단계'가 나오지 않는다. 단계는 경기 계산이 정하고 화면은 읽기만 한다.
 export const stageWord=x=>x?.stage===1?'1단계':'완성';
 const shortName=x=>x.type==='family'?String(x.label).split(' · ')[0]:x.label;
 const strength=(a,b)=>(a.stage===1)-(b.stage===1)||priority(a,b);

@@ -5,6 +5,7 @@ import { deltaS, isCatalog30Track } from './track.js';
 import { acquisitionLap } from './shared-stage.js';
 import { evolutionCorners, observeCornerPassage, precisionCorners } from './evolution-corners.js';
 import { formatOf, isSelectionLap, scaledRequirement } from './race-format.js';
+import { isRules3 } from './augment-catalog.js';
 const specs={
  C06:['재점화',[3,3,2,2],'랩','장착 뒤 정상 랩 완료','랩당 첫 2회 실제 재가속 시 5초간 가속 +25%'],
  R03:['완벽한 궤적',[3,3,2,2],'랩','연속 무이탈·무접촉 랩','최고속도 +8% · 그립 +10%'],
@@ -17,13 +18,15 @@ const specs={
  R02:['반란의 주역',null,'','장착 순위 대비 상승 또는 선두 근접 수비','선두 수비 구간 검증 전'],
  R06:['철벽',null,'회','지정 코너 근접 수비','수비 구간 검증 전'],
 };
+// 카드 수치 규칙 3(제안): 완벽한 궤적만 낮춘다. 규칙 표시가 없는 저장은 위 값 그대로다.
+const R03_RULES3=Object.freeze({reward:'최고속도 +5% · 그립 +6%',vmax:500,grip:600});
 const NIGHT_RANK=[3,3,2,1], NIGHT_GUARD=[5,4,3,2], NIGHT_CORNERS=[12,10,8,5];
 export function evolutionPreview(id,acquiredLap,context=null){
  const entry=Object.hasOwn(specs,id)?specs[id]:null;
  if(!entry||!isSelectionLap(context?.laps,acquiredLap))return null;
  const {laps,selectionLaps}=formatOf(context?.laps),k=selectionLaps.indexOf(acquiredLap);
  const need=values=>scaledRequirement(values,k,laps),after=laps-acquiredLap,lastPick=k===selectionLaps.length-1;
- const [name,requirements,unit,description,reward]=entry;
+ const [name,requirements,unit,description,first]=entry,reward=id==='R03'&&isRules3(context?.overrides)?R03_RULES3.reward:first;
  if(context?.extended&&isCatalog30Track(context.track)){
    const rank=context.rank,n=evolutionCorners(context.track).length,hasGates=n>0;
    let data;
@@ -57,10 +60,10 @@ export function evolutionPreview(id,acquiredLap,context=null){
  return {id,name,acquiredLap,available:!!requirements,required:requirements?need(requirements):null,unit,description,reward};
 }
 export function createEvolution(id,car,race,context=null){
- const p=evolutionPreview(id,acquisitionLap(race,car.session),{...context,laps:race.laps});
+ const p=evolutionPreview(id,acquisitionLap(race,car.session),{...context,laps:race.laps,overrides:race.legendaryOverrides});
  if(!p)return null;
  const s=car.session;
- return {...p,raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,
+ return {...p,...(id==='R03'&&isRules3(race.legendaryOverrides)?{rules3:true}:{}),raw:0,evolvedTick:null,lastTick:race.tick,grantTick:race.tick,covered:!s.started||s.time-s.lapStart<=1/60+1e-8,
    ...(p.available&&['C03','C04','C05','R06','R02'].includes(id)?{cornerState:{}}:{}),
    dirty:s.surface==='grass',seen:p.id==='C07'||p.id==='R01'?new Set():null};
 }
@@ -136,7 +139,7 @@ export function evolvedWindow(e,tick){
 }
 export function evolvedProjection(id,car,tick,at,e){
  switch(id){
-   case 'R03':return [['vmax',800,stat],['grip',1000,stat]];
+   case 'R03':return e?.rules3?[['vmax',R03_RULES3.vmax,stat],['grip',R03_RULES3.grip,stat]]:[['vmax',800,stat],['grip',1000,stat]];
    case 'C05':return tick>=e.pulseFrom&&tick<e.pulseUntil?[['engineAccel',1000,exitBonus]]:[];
   case 'C04':return tick>=e.pulseFrom&&tick<e.pulseUntil?
     [['brakeDecel',2000,stat],['engineAccel',1000,exitBonus]]:[['brakeDecel',2000,stat]];

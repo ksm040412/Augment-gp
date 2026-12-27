@@ -12,11 +12,12 @@ import {damageTrialOptions,enableDamage} from '../js/sim/damage.js';
 import {enableDamageRecovery} from '../js/sim/damage-recovery.js';
 import {installBlueFlags} from '../js/sim/blue-flags.js';
 import {racePaces,raceStyles,raceGridSettings,raceCardSeed} from '../js/ui/race-setup.js';
+import {INTEGRATED_FACTORS} from '../js/ui/ag07-race-options.js';
 function run(trackId,seed,slow,blue){
  const t=courseTrack(trackId),styles=raceStyles(),grid=raceGridSettings(new URLSearchParams('seasonSeed='+seed));
  const paces={...racePaces({difficulty:'normal',round:1})};if(slow)paces['car-7']=.72; // car-7 long-distance traffic fixture only
  const d=createRaceLoop(t,{seed:1,order:grid.order,paces,styles,selectAugments:true,selectOpponentAugments:true,
-   startReaction:{seed:59,difficulty:'normal'},catalog30:true,legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'},enableSynergy:enableSynergies,
+   startReaction:{seed:59,difficulty:'normal'},catalog30:true,legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS,enableSynergy:enableSynergies,
    evolution:true,extendedEvolution:true,selectionSeed:raceCardSeed(seed,1,59)});
  const r=d.race;if(blue)installBlueFlags(r);enableDamage(r,damageTrialOptions('guard'));
  enableDamageRecovery(r,{mode:'both',trackLength:t.length,balance:{autoAmount:5}});

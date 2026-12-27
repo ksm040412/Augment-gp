@@ -1124,14 +1124,17 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     }catch(error){console.warn('AG07 variable launch unavailable; keeping the standard race start.',error);}
   }
   if (DRIVE) {
-    // 규칙이 바뀌기 전(v0.2.81까지)에 시작해 저장한 시즌 경기는 끝까지 그때 규칙으로 이어 간다.
-    let enableSynergy=synergyApi?.enableSynergies,legacyRules=false;
+    // 규칙이 바뀌기 전에 시작해 저장한 시즌 경기는 끝까지 그때 규칙으로 이어 간다.
+    // 표시 없음 = v0.2.81까지(규칙 1), 2 = v0.2.94까지(규칙 2), 3 = 지금
+    let enableSynergy=synergyApi?.enableSynergies,legacyRules=0;
     if(championship&&synergyApi)try{
       const {readChampionshipCheckpoint}=await import('./championship-checkpoint.js?v=helmet4');
       const prior=readChampionshipCheckpoint(championship);
-      if(prior.kind==='checkpoint'&&prior.payload.synergyRules!==2){
+      if(prior.kind==='checkpoint'&&prior.payload.synergyRules===undefined){
         enableSynergy=(await import('../sim/synergy-runtime-v1.js')).enableSynergiesV1;
-        legendaryOverrides=ag07RaceOptions.AG07_LEGACY_LEGENDARY;legacyRules=true;
+        legendaryOverrides=ag07RaceOptions.AG07_LEGACY_LEGENDARY;legacyRules=1;
+      }else if(prior.kind==='checkpoint'&&prior.payload.synergyRules===2){
+        legendaryOverrides=ag07RaceOptions.AG07_RULES2_LEGENDARY;legacyRules=2;
       }
     }catch(error){fail('championship-rules','저장된 경기의 이전 규칙을 불러오지 못했습니다.','기존 시즌과 랩 저장은 그대로입니다. 새로고침 후 다시 시도하세요.',String(error.message??error));return;}
     // Cached older route code can still support deliberate opt-in without
@@ -1156,7 +1159,7 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
     }else drive=RACE?createRaceLoop(track,raceOptions):FREE?createFreeDrive(track,{carId:PLAYER_CAR}):createDriveLoop(track,{carId:PLAYER_CAR});
     if(legendaryPreset&&!ACADEMY){
       const applied=augmentRuntime.legendaryOverridesOf?.(drive.race);
-      if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'||applied?.l03!==legendaryOverrides.l03){
+      if(augmentRuntime.legendaryTrialOf?.(drive.race)!=='candidate'||applied?.l04!=='c'||applied?.l08!=='17'||applied?.l03!==legendaryOverrides.l03||applied?.rules!==legendaryOverrides.rules){
         // Admission occurs before the selector/renderer starts. Old loop
         // modules can ignore a field, so verify what was actually installed.
         legendaryTrial=null;legendaryOverrides=null;legendaryPreset=null;
@@ -1303,8 +1306,9 @@ export async function startView3d({ backTo2d = './?race=1', raceLoading = window
         };
         // 규칙이 바뀐 사실을 첫 화면이 나온 뒤 8초 동안 알린다. 저장 오류 안내가 있으면 그쪽이 먼저다.
         function showLegacyRules(){
-          root.dataset.synergyRules='1';
-          legacyNotice='이 경기는 이전 시너지 규칙으로 이어집니다 · 다음 경기부터 새 규칙';
+          root.dataset.synergyRules=String(legacyRules);
+          legacyNotice=legacyRules===1?'이 경기는 이전 시너지 규칙으로 이어집니다 · 다음 경기부터 새 규칙':
+            '이 경기는 이전 카드 규칙으로 이어집니다 · 다음 경기부터 새 규칙';
           if(checkpointStatus.hidden){checkpointMessage.textContent=legacyNotice;checkpointStatus.hidden=false;}
           const wait=setInterval(()=>{
             if(st.firstFrameMs===null)return;

@@ -110,10 +110,10 @@ test('기권한 사람은 기다리지 않는다. 카드는 AI가 모는 동안�
   assert.equal(g.room.phase,'PICK');pick(g,a);assert.equal(g.room.phase,'RESUME');g.stage();assert.equal(cards(g,'car-1').length,2);
   toStage(g,3);const h=g.room;assert.equal(h.phase,'PICK');h.leave(a.seat);assert.equal(h.phase,'ABANDONED');
 });
-test('방 처리 전체(이진 형식·버전 3)에서도 선택이 오간다',()=>{
+test('방 처리 전체(이진 형식·버전 5)에서도 선택이 오간다',()=>{
   let now=0;const host=createRoomHost({seed:73,now:()=>now,wireOnly:true,lobbyMs:300000});
   const open=()=>{const got=[];let up=true;const link={isOpen:()=>up,buffered:()=>0,send:v=>typeof v==='string'&&got.push(JSON.parse(v)),close(){up=false;},terminate(){up=false;}};const c=host.connect(link);return {got,say:m=>c.message(JSON.stringify(m)),last:t=>got.findLast(m=>m.type===t)};};
-  assert.equal(WIRE_VERSION,4);const a=open(),b=open();a.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});b.say({type:'join',mode:'o1',code:a.last('welcome').code,wire:WIRE_VERSION});
+  assert.equal(WIRE_VERSION,5);const a=open(),b=open();a.say({type:'create',mode:'o1',aiCount:6,wire:WIRE_VERSION});b.say({type:'join',mode:'o1',code:a.last('welcome').code,wire:WIRE_VERSION});
   for(const p of [a,b]){p.say({type:'loaded',rev:0});p.say({type:'ready',rev:0});}assert.equal(a.last('stage').view.offer.candidates.length,3);
   a.say({type:'pick',seq:1,slot:0,revision:0});b.say({type:'pick',seq:1,slot:0,revision:0});assert.equal(a.last('applied').phase,'RACING');assert.equal(a.last('loadouts').cars['car-1'].length,1);
 });

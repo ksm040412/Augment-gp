@@ -1,4 +1,4 @@
-// 시너지 규칙 2(계열 2단계)와 그리드 계약 개편. 규칙 1은 night-synergy-engine.test.mjs 가 고정한다.
+// 시너지 규칙 2(계열 2단계)와 그리드 계약 개편. 지금 정식 규칙(3)으로 돌리고, 규칙 3에서 달라진 것은 synergy-rules-3.test.mjs 가 본다. 규칙 1은 night-synergy-engine.test.mjs 가 고정한다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRace,stepRace,setDriver,goTickOf,raceStandings,raceView} from '../js/sim/race.js';
@@ -111,7 +111,7 @@ test('레드존은 한계 돌파의 그립 손실을 모두 없애고 도박이 
 });
 test('완벽한 머신·역전의 서막·최후의 질주는 정해진 조건에서만 켜진다',()=>{
   const p=fixture(['R03','L07']);clear(p);place(p,P,300,50);const at=augRow(p,'L07');
-  const clean=stat(p,'engineAccel');near(clean,1200+T['perfect-machine'].stats.engineAccel);at.dirty=true;near(stat(p,'engineAccel'),-1000);
+  const clean=stat(p,'engineAccel');near(clean,trialCard('L07','candidate',NOW).effects[0].active.engineAccel+T['perfect-machine'].stats.engineAccel);at.dirty=true;near(stat(p,'engineAccel'),-1000);
   const c=fixture(['R02','R04']);clear(c);place(c,P,300,50,6);const before=stat(c,'engineAccel');place(c,P,300,50,7);near(stat(c,'engineAccel')-before,500+T.comeback.stats.engineAccel);
   const f=fixture(['L06','R04','L04']);clear(f);f.tick+=700;for(const x of f.cars)x.session.tick=f.tick;place(f,P,300,50,1);
   near(stat(f,'engineAccel'),T['final-sprint'].early.engineAccel);
@@ -184,11 +184,11 @@ test('그리드 계약 능력치는 3위 이내에서만 켜지고 되찾으면 
     const card=readAG06Owned({drive:d,authoritative:true}).find(c=>c.id==='L03');assert.equal(card.active,!!on);assert.match(card.stateText,on?/발동 중/:/3위 이내/);
   }
 });
-test('랩 저장: 새 경기는 synergyRules 2를 남기고, 예전 저장은 예전 규칙으로만 이어진다',async()=>{
+test('랩 저장: 새 경기는 synergyRules 3을 남기고, 예전 저장은 예전 규칙으로만 이어진다',async()=>{
   const seed=seedWithL03(),make=legacy=>{const d=loop(seed,{legacy});let last;const c=d.enableLapCheckpoints({onCheckpoint:p=>{last=p;}});return {d,c,get last(){return last;}};};
   const now=make(false),old=make(true);equip(now.d,'L03');equip(old.d,'L03');
-  assert.equal(now.last.synergyRules,2);assert.equal(Object.hasOwn(old.last,'synergyRules'),false);
-  assert.ok(validLapCheckpoint(now.last));assert.equal(validLapCheckpoint({...now.last,synergyRules:3}),false);
+  assert.equal(now.last.synergyRules,3);assert.equal(Object.hasOwn(old.last,'synergyRules'),false);
+  assert.ok(validLapCheckpoint(now.last));assert.equal(validLapCheckpoint({...now.last,synergyRules:4}),false);
   const again=make(true);assert.equal(await again.c.restore(JSON.parse(JSON.stringify(old.last))),true);
   assert.equal(again.d.selection.snapshot().remainingRerolls,0);assert.equal(again.d.race.synergyTrial.rules,undefined);
   const next=make(false);assert.equal(await next.c.restore(JSON.parse(JSON.stringify(now.last))),true);assert.equal(next.d.selection.snapshot().remainingRerolls,2);

@@ -14,7 +14,8 @@ import {enableDamage,damageTrialOptions} from '../js/sim/damage.js';
 import {enableDamageRecovery,readRepairMode} from '../js/sim/damage-recovery.js';
 const harbor='harbor-ring';
 const courses=[harbor,...Object.keys(JSON.parse(readFileSync(new URL('../data/ag07-courses.json',import.meta.url))).tracks)];
-const pin=Object.freeze({l04:'c',l08:'17',l03:'2'});
+const pin=Object.freeze({l04:'c',l08:'17',l03:'2'}); // 규칙 2 (v0.2.94까지). 저장을 이어 갈 때 쓰므로 값이 바뀌면 안 된다
+const official=Object.freeze({...pin,rules:'3'});
 
 function launchRace({course=harbor,seasonSeed=10,query='',ag07Ready=true}={}){
  const track=courseTrack(course),params=paramsFor(course,seasonSeed);
@@ -44,7 +45,7 @@ test('explicit integrated and legacy cached entry retain their original route se
   assert.equal(ag07LegendaryPreset(p,true),'integrated');
   // Cached previous views only call the legacy resolver. They must stay official.
   assert.equal(ag07LegendaryTrial(p,true),null);
-  assert.deepEqual(ag07LegendaryOverrides(p,'candidate'),pin);
+  assert.deepEqual(ag07LegendaryOverrides(p,'candidate'),official);
   const a=new URLSearchParams(),b=new URLSearchParams();carryAG07RaceOptions(p,a);carryAG07RaceOptions(p,b,{comparison:true});
   assert.equal(String(a),'legendary=integrated');assert.equal(String(b),'');
   assert.equal(ag07LegendaryTrial(p,false),null);

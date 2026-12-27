@@ -8,6 +8,7 @@ import {resolve} from 'node:path';
 import {createO1Motion} from '../../js/online/o1-motion.js';
 import {createRng,nextFloat} from '../../js/sim/rng.js';
 import {lagRun,quantile} from './o1m-lag.mjs';
+import {SAME_RACE} from './o1m-rough.mjs';
 export const BANDS=Object.freeze({'0~12m':[0,12],'12~45m':[12,45],'45~120m':[45,120]});
 // 화면이 그려지는 간격(ms). 불규칙은 60Hz 화면이 가끔 한두 장을 거르는 모습이다.
 export const DRAWS=Object.freeze({
@@ -16,11 +17,11 @@ export const DRAWS=Object.freeze({
 });
 const drawOf=name=>name==='불규칙'?DRAWS[name]():DRAWS[name];
 const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-export function jolts({link={base:56,spread:27},seconds=75,seed=73,fps='60',motionOf=createO1Motion,...rest}={}){
+export function jolts({link={base:56,spread:27},seconds=75,seed=73,fps='60',motionOf=createO1Motion,rules=SAME_RACE,...rest}={}){
   const real=new Map(),last=new Map(),late=[],out=Object.fromEntries(Object.keys(BANDS).map(k=>[k,{drawn:[],truth:[],mine:[],turnDrawn:[],turnTruth:[]}]));
   const truthAt=(id,t)=>{const [a,b]=real.get(id);if(a.n!==b.n)return b;const u=Math.max(0,Math.min(1,(t-b.at)/(1000/60)));return {n:b.n,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,heading:a.heading+turn(a.heading,b.heading)*u};};
   const F=1000/60,step=(p0,p1,p2,d1,d2)=>[100*F*Math.hypot((p2.x-p1.x)/d2-(p1.x-p0.x)/d1,(p2.y-p1.y)/d2-(p1.y-p0.y)/d1),180/Math.PI*F*Math.abs(turn(p1.heading,p2.heading)/d2-turn(p0.heading,p1.heading)/d1)];
-  const run=lagRun({link,seconds,seed,motionOf,draw:drawOf(fps),...rest,
+  const run=lagRun({link,seconds,seed,rules,motionOf,draw:drawOf(fps),...rest,
     afterStep:(room,links,wall)=>{for(const l of links)l.room=room;for(const c of room.race.cars){const {x,y,heading}=c.session.car,now={x,y,heading,at:wall,n:c.session.recoveries};real.set(c.id,[real.get(c.id)?.[1]??now,now]);}},
     trace:({l,who,id,c,p,f,dt,at})=>{
       if(who==='self'||!real.has(id))return;

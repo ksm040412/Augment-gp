@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {jolts,BANDS,DRAWS,line} from './o1m-jolt.mjs';
 import {CASES,measure} from './o1m-rough.mjs';
+import {INTEGRATED_FACTORS} from '../../js/ui/ag07-race-options.js';
 import {createO1Motion,rollStep} from '../../js/online/o1-motion.js';
 import {buildTrack} from '../../js/sim/track.js';
 import {createSession} from '../../js/sim/session.js';
@@ -23,6 +24,12 @@ for(const seed of [73,11,29])test('왕복 56~27, 60FPS, 시드 '+seed+': 5cm 초
 });
 for(const fps of Object.keys(DRAWS).filter(k=>k!=='60'))test('왕복 56~27, '+fps+' 화면, 시드 3개: 5cm 초과(초속 3m 변화) 0.5% 이하',()=>{
   for(const seed of [73,11,29]){const m=jolts({seed,fps,seconds:35});for(const k of Object.keys(BANDS))assert.ok(m[k].drawn.over5<=.5,seed+' '+k+' '+line(m));}
+});
+// 위 검사는 정해 둔 같은 경기다. 지금 카드 수치의 경기는 시드마다 부딪히는 횟수가 달라 한 경기로 정하지 않고 12경기 평균으로 같은 기준을 본다.
+test('지금 카드 규칙의 경기 12개: 30·60FPS 평균도 5cm 초과 0.5% 이하',()=>{
+  for(const fps of ['30','60']){const sum=Object.fromEntries(Object.keys(BANDS).map(k=>[k,0]));
+    for(let seed=1;seed<=12;seed++){const m=jolts({seed,fps,seconds:35,rules:INTEGRATED_FACTORS});for(const k in sum)sum[k]+=m[k].drawn.over5/12;}
+    for(const k in sum)assert.ok(sum[k]<=.5,fps+' '+k+' '+sum[k]);}
 });
 test('부딪히며 달려도 5cm 초과 0.5% 이하이고, 부딪힌 상대가 전보다 제자리에 가깝다',()=>{
   const o=CASES.find(c=>c.name==='부딪히며 달리기 좋음').o;let sum=0;

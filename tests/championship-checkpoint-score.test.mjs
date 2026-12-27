@@ -7,6 +7,7 @@ import {createChampionshipMemoryStorage,readChampionship,saveChampionship} from 
 import {admitChampionshipRace,championshipFinisher,championshipRaceHref} from '../js/ui/championship-race.js';
 import {courseTrack} from '../tools/find-synergy-seeds.mjs';
 import {parseRaceSetup,raceGridSettings,raceCardSeed,racePaces,raceStyles} from '../js/ui/race-setup.js';
+import {INTEGRATED_FACTORS} from '../js/ui/ag07-race-options.js';
 import {ag07LaunchPlan} from '../js/ui/ag07-launch.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {createRaceFinish} from '../js/sim/race-results.js';
@@ -30,7 +31,7 @@ for(const late of [[],['car-1','car-2']])test('restored official race yields exa
   const build=onCheckpoint=>{
     const drive=createRaceLoop(track,{carId:'car-0',seed:r.raceSeed,order:raceGridSettings(params).order,paces:racePaces(setup),styles:raceStyles(),
       lights:launch.lights,selectAugments:true,selectOpponentAugments:true,catalog30:true,
-      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'},
+      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS,
       evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,startReaction:{seed:r.launchSeed,difficulty:setup.difficulty}});
     const race=drive.race;assert.equal(race.tick,0);
     assert.ok(enableDamage(race,damageTrialOptions('guard')));

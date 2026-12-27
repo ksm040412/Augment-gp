@@ -136,6 +136,8 @@ function cardData(id,row,receipt,tick,finished,sessionLap,authoritative,committe
   let trigger=triggers[id]??lapTriggers[id]?.(lapWindows(laps))??null;
   if(mode){
     const effect=card.effects[0];
+    if(id==='C06')trigger='해당 랩의 첫 정상 제동으로 '+(effect.belowKmh??100)+'km/h 미만이 된 뒤 실제로 재가속하면';
+    if(id==='C09')trigger='실제 속도가 '+effect.belowKmh+'km/h 미만일 때';
     if(id==='L04')trigger='장착한 랩부터 매 랩 첫 '+(effect.durationTicks*DT)+'초';
     if(id==='L03'&&effect.holdPlace)trigger='현재 '+effect.holdPlace+'위 이내인 동안 · 되찾으면 다시 켜짐';
     if(id==='L09')trigger='장착 후 실제 주행 틱 기준 · '+(effect.boostTicks*DT)+'초 강화와 '+(effect.penaltyTicks*DT)+'초 불이익 반복';

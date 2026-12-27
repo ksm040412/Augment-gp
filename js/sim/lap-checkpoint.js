@@ -34,7 +34,7 @@ function proof(drive){
 }
 function refusal(){throw new Error('일치하지 않거나 지원되지 않는 랩 체크포인트입니다.');}
 export function validLapCheckpoint(p){
-  if(!p||p.v!==1||![LAP_CHECKPOINT_RULES,JUMP_CHECKPOINT_RULES].includes(p.rules)||(p.blueFlagsVersion!==undefined&&p.blueFlagsVersion!==1)||(p.synergyRules!==undefined&&p.synergyRules!==2)||!int(p.setup,0,0xffffffff)||
+  if(!p||p.v!==1||![LAP_CHECKPOINT_RULES,JUMP_CHECKPOINT_RULES].includes(p.rules)||(p.blueFlagsVersion!==undefined&&p.blueFlagsVersion!==1)||![undefined,2,3].includes(p.synergyRules)||!int(p.setup,0,0xffffffff)||
      !int(p.tick,0,MAX_TICKS)||!savedFormat(p.laps)||!int(p.lap,1,savedFormat(p.laps).laps)||!int(p.witness,0,0xffffffff)||
      !Array.isArray(p.rows)||p.rows.length>MAX_ROWS)return false;
   let n=0,transactions=0;
