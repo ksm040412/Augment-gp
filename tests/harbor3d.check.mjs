@@ -82,8 +82,8 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
   const { ctx, page, log } = await open({ viewport: { width: 1280, height: 720 } }, URL3D);
   const s = await waitFor(page, (x) => x.status === 'running' && x.frames > 20);
   check('?view=3d 진입: 하버 링 시험(3D-1 코스 + 3D-2 차량·T-Cam) 실행 중', s?.status === 'running' && s.scene === 'harbor' && s.label.includes('하버 링') && s.version === VERSION, `${s?.status} ${s?.label}`);
-  check('Three.js r187 로컬 모듈 + 코스 파일(data/tracks.json) 사용', s?.revision === '187' && log.requests.some((u) => u.endsWith(`${BASE}data/tracks.json`))
-    && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/harbor-scene.js`)) && log.requests.some((u) => u.endsWith(`${BASE}js/render/3d/track-geometry.js`)));
+  check('Three.js r187 로컬 모듈 + 코스 파일(data/tracks.json) 사용', s?.revision === '187' && log.requests.some((u) => new URL(u).pathname === `${BASE}data/tracks.json`)
+    && log.requests.some((u) => new URL(u).pathname === `${BASE}js/render/3d/harbor-scene.js`) && log.requests.some((u) => new URL(u).pathname === `${BASE}js/render/3d/track-geometry.js`));
   check('코스 자료 그대로: 하버 링 2302m, 중심선 점 1151개', s?.track.name === '하버 링' && Math.abs(s.track.length - track.length) < 1e-6 && s.track.count === track.count, `${s?.track.length.toFixed(1)}m`);
   const g = s.geometry;
   // 3D-1 첫 작업: 정점 20722 · 삼각형 20720 · 호출 5회 → 두 번째 작업(경계선·연석): 정점 26116 · 삼각형 25716 · 호출 6회
@@ -639,7 +639,8 @@ const barCovered = (p) => p.v < 0.09; // 위쪽 버튼 줄
 
 // ===== 3. 파일 실패: 코스 파일·하버 링 장면 파일 404 → 안내와 2D 복귀
 for (const [name, file, reason] of [['코스 파일 tracks.json', 'data/tracks.json', 'data'], ['harbor-scene.js', 'js/render/3d/harbor-scene.js', 'module'], ['track-geometry.js', 'js/render/3d/track-geometry.js', 'module']]) {
-  const route = { match: `**/${file}`, handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
+  // 주소 뒤에 ?v= 같은 판 표시가 붙어도 같은 파일로 본다
+  const route = { match: (u) => u.pathname === BASE + file, handler: (r) => r.fulfill({ status: 404, body: 'not found' }) };
   const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } }, URL3D, { route });
   const s = await waitFor(page, (x) => x.status === 'failed', 8000);
   check(`${name} 실패: 이유 표시`, s?.reason === reason && s.msgShown && s.msgTitle.includes('불러오지 못했습니다'), `${s?.reason} ${s?.detail}`);
