@@ -1,13 +1,18 @@
 // 온라인 주행 화면의 자동 화질과 '왜 끊기는지' 판단. 순수 계산이고 물리·입력·서버와 무관하다. 값은 모두 제안이다.
 // 느리면 한 단계씩 낮춰 보고, 빨라지지 않으면 되돌리고 그만둔다(저전력 모드처럼 30FPS로 묶인 기기).
-// 오래 빠르면 한 번만 한 단계 올려 본다. 올리기도, 그만두며 되돌리기도 한 번뿐이라 오르내림이 되풀이되지 않는다.
+// 해상도가 소용없으면 그만두기 전에 처음 해상도에서 거울만 꺼 본다. 거울 때문에 느린 기기는 끈 채로 둔다.
+// 오래 빠르면 한 번만 한 단계 올려 본다. 올리기, 되돌리기, 거울 시험, 처음 화질 확인이 모두 한 번뿐이라 오르내림이 되풀이되지 않는다.
 export const QUALITY=Object.freeze({slowFps:45,windowMs:2000,slowWindows:2,settleMs:1000,gapMs:3000,caps:Object.freeze([1.5,1.25,1,.75]),gain:1.1,fastFps:48,raiseMs:20000});
 export const NET=Object.freeze({lateMs:120,quietMs:700,windowMs:2000,look:5,bad:2,calm:4});
 export const NOTE_MS=6000;
 
 export function createAutoQuality({enabled=true}={}){
   let at=0,mirror=true,kept=false,last=null,from=0,start=null,frames=0,recent=[],fps=null,loweredAt=null;
-  let trial=null,check=null,fastMs=0,raised=false,noGain=false,steps=[]; // 낮추기 전 화질들. 맨 뒤가 바로 전 단계다.
+  let trial=null,fastMs=0,raised=false,noGain=false,steps=[]; // 낮추기 전 화질들. 맨 뒤가 바로 전 단계다.
+  // base: 처음 화질을 다시 재는 중, rear: 처음 해상도에서 거울만 꺼 보는 중. 둘 다 low(효과가 있어 보였던 낮은 해상도)를 기억한다.
+  // stopped: 시험이 끝났다. 그 뒤에는 꺼 둔 거울을 한 번 켜 보고(hold = 끈 때의 FPS) 정하는 것만 남는다.
+  let mirrorTried=false,base=null,rear=null,stopped=false,rechecked=false,hold=null;
+  let proved=false,proof=null; // 다 낮췄는데도 느리면 처음 화질과 한 번 견준다. proof = 견주는 동안 기억해 둔 낮춘 화질
   const restart=t=>{last=t;from=t+QUALITY.settleMs;start=null;frames=0;recent=[];};
   const mean=()=>recent.reduce((a,b)=>a+b,0)/recent.length;
   const undo=()=>{const was=steps.pop(),kind=was.mirror!==mirror?'mirror':'resolution';({at,mirror}=was);return kind;};
@@ -17,11 +22,25 @@ export function createAutoQuality({enabled=true}={}){
     if(next<0)return false;
     steps.push({at,mirror});at=next;return true;
   }
+  const useLow=(low,fps)=>{if(!low||low.fps<=fps*QUALITY.gain)return false;at=low.at;return true;};
   function judge(t,dpr,hasMirror){
-    if(check){
-      // 처음 화질로 돌아가 봤다. 정말 느려졌을 때만 낮춘 화질로 간다. 아니면 앞서 빨라진 것은 출발 직후의 버벅임이 풀린 것이었다.
-      const was=check;check=null;if(was.fps<=mean()*QUALITY.gain)return null;
-      steps=was.steps;({at}=was);return 'resolution';
+    if(stopped)return recheck();
+    if(proof){
+      const was=proof;proof=null;
+      if(was.fps<=mean()*QUALITY.gain){stopped=noGain=true;return null;}
+      ({at,steps}=was);if(!was.mirror&&kept)steps.pop();else mirror=was.mirror;
+      return mirror?'resolution':'mirror';
+    }
+    if(base){
+      // 처음 화질로 돌아가 다시 쟀다. 앞서 잰 값은 출발 직후의 버벅임일 수 있어 쓰지 않는다.
+      const {low}=base,fps=mean();base=null;
+      if(!mirrorTried&&mirror&&!kept&&hasMirror&&fps<QUALITY.slowFps){rear={low,fps};mirrorTried=true;mirror=false;return 'mirror';}
+      stopped=noGain=true;return useLow(low,fps)?'resolution':null;
+    }
+    if(rear){
+      const {low,fps}=rear,off=mean();rear=null;stopped=true;
+      if(off>fps*QUALITY.gain){loweredAt=t;return off<QUALITY.slowFps&&useLow(low,fps)?'resolution':null;}
+      mirror=true;noGain=true;useLow(low,fps);return 'mirror';
     }
     if(trial){
       if(mean()>trial.fps*QUALITY.gain)trial=null;
@@ -30,21 +49,33 @@ export function createAutoQuality({enabled=true}={}){
       else if(!trial.mirror&&lowerResolution(dpr)){loweredAt=t;return 'resolution';}
       else{
         let kind;while(steps.length>trial.depth)kind=undo();
-        // 효과가 있다고 봤던 단계가 남았으면 처음 화질과 한 번 더 견준다. 거울은 맨 마지막 단계라 여기서는 늘 켜져 있다.
-        if(steps.length){check={steps,at,fps:trial.fps};at=0;steps=[];}
-        trial=null;noGain=true;return kind;
+        // 처음 화질로 돌아가 한 번 더 잰다. 효과가 있다고 봤던 단계가 남았거나 거울을 아직 안 꺼 봤을 때다.
+        const low=steps.length?{at,fps:trial.fps}:null;trial=null;steps=[];
+        if(low||!mirrorTried){base={low};at=0;}else stopped=noGain=true;
+        return kind;
       }
     }
-    if(noGain)return null;
     if(recent.every(v=>v<QUALITY.slowFps)){
       const depth=steps.length,before=mean();let kind=null;
       if(lowerResolution(dpr))kind='resolution';
-      else if(mirror&&!kept&&hasMirror){steps.push({at,mirror});mirror=false;kind='mirror';}
+      else if(mirror&&!kept&&hasMirror){steps.push({at,mirror});mirror=false;mirrorTried=true;kind='mirror';}
+      else if(steps.length&&!proved){proved=true;proof={at,mirror,steps,fps:before};kind=mirror?'resolution':'mirror';at=0;mirror=true;steps=[];return kind;}
       if(kind){trial={depth,fps:before,mirror:kind==='mirror'};loweredAt=t;}
       return kind;
     }
     if(!raised&&steps.length&&fastMs>=QUALITY.raiseMs){raised=true;return undo();}
     return null;
+  }
+  // 꺼 둔 거울은 딱 한 번 켜 본다. 그래도 느리면(버벅임이 뒤늦게 풀린 것일 수 있다) 바로, 빨라졌으면 오래 빠른 뒤에.
+  function recheck(){
+    const fps=mean();
+    if(hold!==null){
+      const was=hold;hold=null;
+      if(mirror&&!kept&&fps<QUALITY.slowFps&&was>fps*QUALITY.gain){mirror=false;return 'mirror';}
+      noGain=true;return null;
+    }
+    if(mirror||rechecked||fps>=QUALITY.slowFps&&fastMs<QUALITY.raiseMs)return null;
+    rechecked=true;hold=fps;mirror=true;return 'mirror';
   }
   return {
     get cap(){return QUALITY.caps[at];},
@@ -64,11 +95,16 @@ export function createAutoQuality({enabled=true}={}){
       return change;
     },
     // 사람이 거울을 직접 켜면 그 뒤로 자동으로 끄지 않는다.
-    keepMirror(){kept=true;if(!mirror){undo();trial=null;}},
+    keepMirror(){
+      kept=true;if(mirror)return;
+      if(rear){useLow(rear.low,rear.fps);rear=null;stopped=noGain=true;}
+      else if(!stopped){undo();trial=null;}
+      mirror=true;
+    },
     // 정지·선택·숨김: 이 사이의 시간은 느린 것으로 세지 않는다.
     pause(){last=null;},
     // 낮춘 직후와, 낮췄는데도 계속 느린 동안만 알린다. 낮춰도 소용없어 그만둔 뒤에는 알리지 않는다.
-    note:t=>!noGain&&steps.length>0&&(t-loweredAt<NOTE_MS||fps!==null&&fps<QUALITY.slowFps),
+    note:t=>!noGain&&!rear&&(at>0||!mirror)&&(t-loweredAt<NOTE_MS||fps!==null&&fps<QUALITY.slowFps),
     state:()=>({level:at+Number(!mirror),cap:QUALITY.caps[at],mirrorOff:!mirror,noGain,recentFps:fps===null?null:Math.round(fps*10)/10}),
   };
 }

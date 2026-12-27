@@ -47,7 +47,7 @@ export function makeResultStandings(doc, course) {
       const who=el('td','result-table-driver');
       const name=el('span','result-driver-name',nameFor(r.carId)??'—');
       name.title=name.textContent;name.setAttribute('aria-label',name.textContent);who.append(name);
-      const time=el('td');time.append(el('span','',resultTime(finalTime(r))));
+      const time=el('td');time.append(el('span',r.retired?'result-retired':'',r.retired?'리타이어':resultTime(finalTime(r))));
       if(r.sportingReview)time.append(el('small','race-results-penalty',r.sportingReview.seconds?'추돌 +'+r.sportingReview.seconds+'초':'추돌 경고'));
       const best=el('td',fastest!==null&&r.bestLap===fastest?'result-best-lap':'',resultTime(r.bestLap));
       const tr=el('tr',own?'race-results-player':'');
@@ -98,13 +98,13 @@ export function makeResultPresentation(doc, { nickname, carLabel, season, lapCou
     const mine=entries.find(r=>r.carId===playerId);
     const leader=entries[0];
     if(!mine)return;
-    card.dataset.podium=mine.rank<=3?String(mine.rank):'none';
+    card.dataset.podium=mine.rank<=3&&!mine.retired?String(mine.rank):'none';
     rank.textContent='P'+mine.rank+' // '+mine.rank+'위';
-    rankLabel.textContent=mine.rank===1?'우승':mine.rank<=3?'포디움':'완주 순위';
+    rankLabel.textContent=mine.retired?'리타이어':mine.rank===1?'우승':mine.rank<=3?'포디움':'완주 순위';
     points.textContent=known(mine.points)?'+'+mine.points+'점':'—';
     if(season)setSeason(null,true);
-    else progress.textContent='출발 → 완주  '+gridChange(slot,mine.rank);
-    elapsed.textContent=resultTime(finalTime(mine)); gap.textContent='1위와 차이 '+(mine===leader?'0.000초':resultGap(mine,leader));
+    else progress.textContent=mine.retired?'완료 '+(mine.laps??0)+'/'+lapCount+'랩 · 시간 안에 못 들어옴':'출발 → 완주  '+gridChange(slot,mine.rank);
+    elapsed.textContent=mine.retired?'리타이어':resultTime(finalTime(mine)); gap.textContent='1위와 차이 '+(mine===leader?'0.000초':resultGap(mine,leader));
     best.textContent=resultTime(mine.bestLap);
     const series=resultLapSeries(lapTimes,lapCount);
     chart.replaceChildren(...series.map(l=>{

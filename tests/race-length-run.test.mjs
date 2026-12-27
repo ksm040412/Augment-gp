@@ -50,11 +50,14 @@ for (const f of RACE_FORMATS) test(`${f.laps}랩 경기: 증강 ${f.cards}장, �
   const b = make(f.laps, null); assert.ok(await b.saves.restore(saved, { yieldTask: async () => {} })); assert.equal(b.d.race.tick, saved.tick);
   while (b.d.race.tick < d.race.tick) { if (b.d.selection.held) pick(b.d); b.step(log[b.d.race.tick + 1]); }
   assert.deepEqual(state(b.d), state(d));
+  // 새로 고침 뒤 이어 달린 경기도 완주 뒤 30초 판정까지 같은 결과다
+  const again = createRaceFinish(b.d.race); while (again.snapshot().phase === 'settling') again.advance();
   // 다른 길이의 경기로는 열리지 않는다
   const other = RACE_FORMATS.find((x) => x !== f && x.laps >= saved.lap) ?? RACE_FORMATS[0];
   if (other !== f) await assert.rejects(make(other.laps, null).saves.restore(saved, { yieldTask: async () => {} }));
   const end = createRaceFinish(d.race); for (let i = 0; i < 4000 && end.snapshot().phase === 'settling'; i++) end.advance();
   const out = end.snapshot(), report = opponentAugmentReport(d.race);
+  assert.deepEqual(again.snapshot(), out); assert.equal(b.d.race.tick, d.race.tick);
   assert.equal(out.phase, 'complete'); assert.deepEqual(out.result.entries.map((e) => e.rank), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.ok(out.result.entries.every((e) => e.augments.length === f.cards)); assert.equal(report.errors.length, 0); assert.equal(report.receipts.length, 7 * f.cards);
 });

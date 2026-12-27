@@ -9,6 +9,11 @@ import {createO1ResultView} from './o1-result-view.js';
 import {readGarage} from '../ui/garage-storage.js?v=helmet4';
 import {ag07CourseFor} from '../ui/ag07-courses.js';
 import {requestEntry} from './o1-entry.js';
+import {copyText} from './o1-copy.js';
+import {friendOfHash} from './o1-friend-code.js';
+import {createFriends} from './o1-friends.js';
+import {createFriendsApi} from './o1-friends-api.js';
+import {createIdStore} from './o1-id-store.js';
 import {createInputPace} from './o1-input-pace.js';
 import {causeText,createReturn} from './o1-return.js';
 import {blockO1Zoom} from './o1-gestures.js';
@@ -16,6 +21,7 @@ import {diagnosticPanel} from './o1-diagnostic-panel.js';
 import {createCadence,qualityReport} from './o1-diagnostics.js';
 import {createO1Motion} from './o1-motion.js';
 import {createO1View} from './o1-view.js';
+import {cleanFinishClock} from './o1-finish-clock.js';
 import {createAutoQuality} from './o1-auto-quality.js';
 import {mountO1Condition,serviceOf} from './o1-condition.js';
 import {buildTrack} from '../sim/track.js';
@@ -33,7 +39,7 @@ lobby.innerHTML=`
   <header id="o1-head"><div><small>AUGMENT GP // MULTIPLAYER</small><h1>멀티플레이</h1></div><a id="o1-home" href="./app.html">메인 메뉴</a></header>
   <p id="o1-status" role="status">방을 만들어 친구에게 링크를 보내거나, 받은 코드로 참가하세요.</p>
   <div id="o1-open">
-    <div id="o1-me"></div>
+    <div id="o1-top"><div id="o1-me"></div><button type="button" id="o1-friends-open"><b>친구</b><small></small></button></div>
     <div id="o1-doors">
       <button type="button" id="o1-create-grid"><b>방 만들기</b><small>나 + 친구 1명 + AI 6대</small></button>
       <form id="o1-join-form"><label for="o1-code">방 코드</label><input id="o1-code" maxlength="200" placeholder="ABCD-EFGH" spellcheck="false" autocapitalize="characters" autocomplete="off" enterkeyhint="go"><button type="submit" id="o1-join">코드로 참가</button></form>
@@ -44,6 +50,7 @@ lobby.innerHTML=`
       <button type="button" id="o1-create">1대1 방 만들기 (시험)</button>
     </div>
   </div>
+  <section id="o1-friends" aria-label="친구" hidden></section>
   <div id="o1-wait" hidden>
     <div id="o1-invite"><span>방 코드 <strong id="o1-room-code"></strong></span><button type="button" id="o1-link">링크 복사</button><button type="button" id="o1-share">공유</button><button type="button" id="o1-copy">코드 복사</button><span id="o1-seat"></span></div>
     <div id="o1-seats"></div>
@@ -71,7 +78,7 @@ disconnectBtn.title='연결을 끊고 15초 재접속 유예 시험';disconnectB
 const neutral=()=>({steer:0,throttle:0,brake:0});
 let phase='OFFLINE',connection='initial',motion=null,view=null,load=null,epoch=0;
 let settings={...DEFAULT_SETTINGS,rev:0,leftMs:null},settingsAt=0,wish=null,opening=null,drawn=false; // settings = 서버가 확정한 방 설정, wish = 답을 기다리는 내 선택
-let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[];const idle=new Map(),augments=createAugmentStore();
+let authority=null,authorityAt=0,frame=null,deck=null,offer=null,deadline=null,requestPending=false,result=null,size=2,againSeats=[],finishClock=null;const idle=new Map(),augments=createAugmentStore();
 let picker=null,pickerFor=null; // 8대의 선택 창 (싱글과 같은 화면). 못 열면 아래의 간단한 선택 칸을 쓴다
 // 조작이 없는 차 → 서버가 알린 상태
 let input=neutral(),lastInputAt=null,lastFrameAt=null,sceneFailed=false;
@@ -114,6 +121,7 @@ function notice(){
 function comeBack(){if(document.hidden)return;if(!session.state().connected)backAt=performance.now();back.comeBack();notice();}
 function paint(){
   const s=session.state(),racing=['RACING','RESUME'].includes(phase);
+  if(s.canResume||connection==='connecting'||s.connected)friends.close(); // 방에 들어가면 친구 화면을 닫는다
   disconnectBtn.hidden=!s.connected||!racing;
   $('o1-stage').toggleAttribute('data-away',s.canResume&&!s.connected);
   lobby.hidden=resultView.showing()||connection==='connected'&&(racing&&!!view&&!sceneFailed||phase==='PICK'&&!!picker?.showing());
@@ -142,6 +150,9 @@ function dropScene(){
 }
 // 선택 창은 서킷·길이에 묶여 있다. 3D가 멈춰 다시 열 때는 그대로 두고 설정이 바뀔 때만 버린다.
 function dropPicker(){pickerFor=null;picker?.dispose();picker=null;}
+// 친구 화면은 방·경기와 이어져 있지 않다. 친구 서버가 멈춰도 여기 말고는 달라지지 않는다.
+const friendsApi=createFriendsApi({endpoint:serverFor(location.href),store:createIdStore(),profile:myself});
+const friends=createFriends({root:$('o1-friends'),opener:$('o1-friends-open'),api:friendsApi,onToggle:on=>lobby.toggleAttribute('data-friends',on)});
 function resetView(){
   setCondition(null);tookOver=false;augments.reset();dropScene();dropPicker();authority=null;wish=null;
   pace.clear();input=neutral();lastInputAt=null;lastFrameAt=null;deck=offer=result=deadline=null;againSeats=[];sceneFailed=false;requestPending=false;
@@ -160,7 +171,7 @@ const WHY={'no-address':'온라인 서버 주소가 아직 설정되지 않았�
   'invalid-room':'그런 방이 없어요. 코드가 맞는지 확인하거나 친구에게 링크를 다시 받아 주세요.',
   'room-ended':'이미 끝난 방이에요. 새 방을 만들거나 친구에게 새 링크를 받아 주세요.','server-restarted':'서버가 다시 시작되어 그 방은 사라졌어요. 새 방을 만들어 주세요.',
   'room-full':'방이 꽉 찼거나 이미 경기를 시작했어요. 다른 앱에서 연 화면이 자리를 잡고 있다면 그 화면을 닫고 2분 뒤 다시 해 주세요.',
-  'too-many-tries':'틀린 방 코드를 여러 번 넣어서 잠시 막았어요. 10분쯤 뒤에 다시 해 주세요.',
+  'too-many-tries':'방 코드를 여러 번 넣어서 잠시 막았어요. 10분쯤 뒤에 다시 해 주세요.',
   'too-many-rooms':'짧은 시간에 방을 많이 만들었어요. 이미 만든 방을 쓰거나 10분쯤 뒤에 다시 해 주세요.',
   'room-limit':'지금 열려 있는 방이 많아서 새 방을 만들 수 없어요. 몇 분 뒤 다시 해 주세요. 친구 방에는 들어갈 수 있어요.',
   'daily-limit':'오늘 온라인 사용량이 거의 찼어요. 새 방은 오전 9시(한국 시간)부터 다시 만들 수 있어요. 이미 있는 방에는 들어갈 수 있어요.',
@@ -250,7 +261,7 @@ async function prepare(trackId){
           notice();paint();});
       }});
     if(ticket!==epoch){instance.dispose();return;}
-    view=instance;opening=null;view.setRival(other());view.setPhase(phase);view.setIdle(idle);if(authority)view.setSignal?.(authority);
+    view=instance;opening=null;view.setRival(other());view.setPhase(phase);view.setIdle(idle);view.setFinishClock(finishClock);if(authority)view.setSignal?.(authority);
     paint();
   }catch(e){if(ticket!==epoch)return;opening=null;sceneFailed=true;session.disconnect('scene');status(courseName(trackId)+' 3D 장면을 열 수 없습니다. WebGL 2와 게임 파일을 확인한 뒤 방을 나가 다시 시도하세요.');paint();}
 }
@@ -291,7 +302,7 @@ function drawOffer(){
 function message(m,at){
   if(m.type==='welcome'){
     const rematch=!m.resumed&&!!view; // 같은 방의 다시 경기. 계산 순번이 0부터 다시 시작한다
-    size=m.aiCount+2;idle.clear();view?.setIdle(idle);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
+    size=m.aiCount+2;idle.clear();view?.setIdle(idle);finishClock=null;view?.setFinishClock(null);authority=null;result=deck=offer=null;againSeats=[];$('o1-stage').dataset.size=size;picker?.close();augments.reset();
     $('o1-key').value='';$('o1-code').value='';$('o1-room-code').textContent=showCode(m.code);setHash(m.code,m.carId);shown=null;resultView.close();
     applyPhase(m.phase);setSettings(m,at);
     if(view?.trackId===m.trackId){motion.reset();view.setPhase(phase);view.clearInput();input=neutral();status('같은 차량에 재접속했습니다.');}
@@ -338,6 +349,7 @@ function message(m,at){
     result=m;applyPhase('FINISHED');drawResult();
     status('경기가 끝났어요. 온라인 결과는 커리어에 저장되지 않아요.');paint();return;
   }
+  if(m.type==='finishClock'){finishClock=cleanFinishClock(m);view?.setFinishClock(finishClock);return;}
   if(m.type==='idle'){
     idle.set(m.carId,{state:m.state,why:m.why,until:at+(m.leftMs??0)});view?.setIdle(idle);return;
   }
@@ -417,8 +429,17 @@ $('o1-join-form').onsubmit=e=>{
   if(!code){status('방 코드는 8글자예요. 숫자 0·1과 글자 I·L·O·U는 쓰지 않아요. 초대 링크를 통째로 붙여 넣어도 돼요.');return;}
   $('o1-code').blur();enter('join',{code});
 };
+// 친구 링크(#friend=코드)는 확인 창만 연다. 버튼을 누르기 전에는 신청하지 않는다.
+function openFriendLink(){
+  const code=friendOfHash(location.hash);if(code===undefined)return false;
+  const s=session.state(),busy=s.canResume||s.connected||connection==='connecting',now=busy?readCode($('o1-room-code').textContent):null;
+  setHash(now,now?s.carId:null);
+  if(busy)status('지금 방에 있어요. 방에서 나간 뒤 친구 링크를 다시 열어 주세요.');else friends.invite(code);
+  return true;
+}
 // 초대 링크(#room=코드)로 열면 바로 들어간다.
 function openInvite(){
+  if(openFriendLink())return;
   const code=codeOfHash(location.hash);if(code===undefined)return;
   const busy=session.state().canResume||connection==='connecting';
   if(busy){
@@ -439,24 +460,13 @@ for(const box of ['o1-courses','o1-laps'])$(box).onclick=e=>{
   if(session.change(next)){wish=next;drawSetup();}
 };
 $('o1-ready').onclick=()=>{if(session.ready())status('준비 완료. 다른 운전자를 기다립니다.');paint();};
-// 복사가 막힌 기기에서는 글을 골라 두고 직접 복사하게 한다.
-async function copy(text,button,label){
-  let done=false;
-  try{await navigator.clipboard.writeText(text);done=true;}
-  catch{
-    const box=document.createElement('textarea');box.value=text;box.readOnly=true;box.className='o1-copy-box';lobby.append(box);box.select();
-    try{done=document.execCommand('copy');}catch{}
-    if(done)box.remove();else{box.setAttribute('aria-label','길게 눌러 복사할 글');setTimeout(()=>box.remove(),20000);}
-  }
-  button.textContent=done?'복사했어요':'직접 복사해 주세요';setTimeout(()=>{button.textContent=label;},2500);
-}
 const roomNow=()=>readCode($('o1-room-code').textContent);
-$('o1-copy').onclick=()=>copy(showCode(roomNow()),$('o1-copy'),'코드 복사');
-$('o1-link').onclick=()=>copy(inviteLink(location.href,roomNow()),$('o1-link'),'링크 복사');
+$('o1-copy').onclick=()=>copyText(showCode(roomNow()),$('o1-copy'),'코드 복사',lobby);
+$('o1-link').onclick=()=>copyText(inviteLink(location.href,roomNow()),$('o1-link'),'링크 복사',lobby);
 $('o1-share').onclick=async()=>{
   const url=inviteLink(location.href,roomNow());
   try{await navigator.share({title:'증강 GP 멀티플레이',text:'증강 GP에서 같이 달려요! 방 코드 '+showCode(roomNow()),url});}
-  catch(e){if(e?.name!=='AbortError')copy(url,$('o1-link'),'링크 복사');}
+  catch(e){if(e?.name!=='AbortError')copyText(url,$('o1-link'),'링크 복사',lobby);}
 };
 $('o1-leave').onclick=leaveRoom;
 $('o1-reconnect').onclick=()=>{back.byUser();try{session.resume()}catch{status('서버에 다시 연결하지 못했습니다.');}};
@@ -480,6 +490,7 @@ addEventListener('pagehide',e=>{if(!e.persisted&&phase==='LOBBY'&&authority?.sea
 document.addEventListener('visibilitychange',()=>{if(document.hidden)session.disconnect('hidden');});
 document.addEventListener('visibilitychange',comeBack);
 addEventListener('pageshow',comeBack);
+for(const type of ['visibilitychange','online'])(type==='online'?window:document).addEventListener(type,()=>{if(!document.hidden&&(friends.isOpen()||!$('o1-open').hidden))friends.refresh();});
 addEventListener('online',comeBack);
 setInterval(()=>{if(back.stuck())session.disconnect('timeout');notice();},250);
 addEventListener('blur',()=>{view?.clearInput();if(input.steer||input.throttle||input.brake)onInput(neutral());});
@@ -499,3 +510,5 @@ $('o1-me').append(personCard(myself(),{tag:'나'}));
 paint();
 if(!lab&&!serverFor(location.href))status(WHY['no-address']);
 openInvite();
+// 온라인 ID가 있는 기기에서만 받은 신청 수를 한 번 묻는다. 실패해도 조용히 넘어간다.
+if(!friends.isOpen()&&!location.hash)friends.refresh();

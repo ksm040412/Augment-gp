@@ -7,19 +7,22 @@ import {createChampionshipMemoryStorage,readChampionship,saveChampionship} from 
 import {admitChampionshipRace,championshipFinisher,championshipRaceHref} from '../js/ui/championship-race.js';
 import {courseTrack} from '../tools/find-synergy-seeds.mjs';
 import {parseRaceSetup,raceGridSettings,raceCardSeed,racePaces,raceStyles} from '../js/ui/race-setup.js';
+import {INTEGRATED_FACTORS} from '../js/ui/ag07-race-options.js';
 import {ag07LaunchPlan} from '../js/ui/ag07-launch.js';
 import {createRaceLoop} from '../js/sim/race-loop.js';
 import {createRaceFinish} from '../js/sim/race-results.js';
 import {createAiDriver} from '../js/sim/ai.js';
 import {carAhead,nearbyTraffic} from '../js/sim/contact.js';
 import {sessionView} from '../js/sim/session.js';
-import {goTickOf} from '../js/sim/race.js';
+import {goTickOf,setDriver} from '../js/sim/race.js';
+import {createStationaryDriver} from '../js/sim/drivers.js';
 import {enableSynergies} from '../js/sim/synergy-runtime.js';
 import {enableDamage,damageTrialOptions} from '../js/sim/damage.js';
 import {enableDamageRecovery} from '../js/sim/damage-recovery.js';
 import {opponentAugmentReport} from '../js/sim/opponent-augments.js';
 
-test('restored official race yields exactly one 39-point classification with the original admitted object',async()=>{
+// late: 마지막 랩에 멈춰 세운 AI. 플레이어 완주 뒤 30초 안에 못 들어와 리타이어한다.
+for(const late of [[],['car-1','car-2']])test('restored official race yields exactly one '+(late.length?'39-point classification with two retirements':'39-point classification')+' with the original admitted object',async()=>{
   const storage=createChampionshipMemoryStorage(), season=createChampionship({seed:93,difficulty:'normal',id:'restore-score'});
   assert.ok(saveChampionship(season,{storage,expectedState:null}).ok);
   const params=new URL(championshipRaceHref(season,readChampionship(storage).branchId),'https://example.invalid/').searchParams;
@@ -28,7 +31,7 @@ test('restored official race yields exactly one 39-point classification with the
   const build=onCheckpoint=>{
     const drive=createRaceLoop(track,{carId:'car-0',seed:r.raceSeed,order:raceGridSettings(params).order,paces:racePaces(setup),styles:raceStyles(),
       lights:launch.lights,selectAugments:true,selectOpponentAugments:true,catalog30:true,
-      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:{l04:'c',l08:'17',l03:'2'},
+      selectionSeed:raceCardSeed(r.seasonSeed,r.round,r.launchSeed),legendaryTrial:'candidate',legendaryOverrides:INTEGRATED_FACTORS,
       evolution:true,extendedEvolution:true,enableSynergy:enableSynergies,startReaction:{seed:r.launchSeed,difficulty:setup.difficulty}});
     const race=drive.race;assert.equal(race.tick,0);
     assert.ok(enableDamage(race,damageTrialOptions('guard')));
@@ -62,13 +65,16 @@ test('restored official race yields exactly one 39-point classification with the
   const choices=[];
   for(let j=0;j<60_000&&!b.race.byId['car-0'].finished;j++){
     if(b.drive.selection.held){choices.push(b.drive.selection.snapshot().offer.lap);choose(b);}
+    if(b.race.byId['car-0'].session.lap===9)for(const id of late)if(b.race.byId[id].driver.type==='ai')setDriver(b.race,id,createStationaryDriver(id),{log:false});
     b.step(ask(b));
   }
   assert.deepEqual(choices,[3,5,7]);assert.ok(b.race.byId['car-0'].finished,'QA pilot completed the course');
   const end=createRaceFinish(b.race);
   for(let n=0;n<750&&end.snapshot().phase==='settling';n++)end.advance();
   const result=end.snapshot().result;assert.equal(result?.pointsTotal,39);
-  assert.ok(b.race.cars.every(c=>c.finished&&c.session.lap===10));
+  assert.ok(b.race.cars.every(c=>late.includes(c.id)?!c.finished:c.finished&&c.session.lap===10));
+  assert.deepEqual(result.entries.filter(e=>e.retired).map(e=>[e.points,e.finishTime]),late.length?[[2,null],[1,null]]:[]);assert.deepEqual(result.entries.filter(e=>e.retired).map(e=>e.carId).sort(),late);
+  if(late.length){assert.deepEqual(result.entries.slice(6).map(e=>e.retired),[true,true]);assert.equal(b.race.tick,b.race.byId['car-0'].finishTick+1800);}
   assert.equal(opponentAugmentReport(b.race).receipts.length,28);
   assert.ok(result.entries.every(x=>x.augments.length===4));
   const results=await Promise.all([b.finish(result),b.finish(result)]);
@@ -77,4 +83,5 @@ test('restored official race yields exactly one 39-point classification with the
   assert.ok(results.every(x=>x.seasonPoints===playerPoints),'display receipt must reflect confirmed cumulative player points');
   assert.equal(admitChampionshipRace(params,{storage}).kind,'archived');
   assert.equal(championshipStandings(readChampionship(storage).state).reduce((sum,c)=>sum+c.points,0),39);
+  assert.deepEqual(readChampionship(storage).state.results[0].result.entries.map(e=>[e.carId,e.rank,e.points,e.finishTime,!!e.retired]),result.entries.map(e=>[e.carId,e.rank,e.points,e.finishTime,!!e.retired]));
 });

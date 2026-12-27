@@ -28,6 +28,8 @@ import { enableDamageRecovery } from '../../js/sim/damage-recovery.js';
 import { emergencySelectionView, transactEmergency } from '../../js/sim/repair-trade.js';
 import { registerRepairBudget } from '../../js/sim/repair-budget.js';
 import { O1ContactWire } from './o1-contact-wire.mjs';
+import { createHumanLaps } from './human-laps.mjs';
+import { retireLate, startFinishClock } from '../../js/sim/retire.js';
 import { getRaceResult } from '../../js/sim/race-results.js';
 import { createRng, nextFloat, streamSeed } from '../../js/sim/rng.js';
 import { WIRE_VERSION } from '../../js/online/o1-wire.js';
@@ -66,13 +68,14 @@ const fraction = (v,min)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=1;
 const rounded = value=>Math.round(value*1000)/1000;
 
 export class O0Room {
-  constructor(code,{seed=1,aiCount=0,diagnostic=false,mode=null,pickMs=20000,resumeMs=3000,ttlMs=Infinity,settings=null,now=()=>performance.now()}={}){
+  constructor(code,{seed=1,aiCount=0,diagnostic=false,mode=null,pickMs=20000,resumeMs=3000,ttlMs=Infinity,settings=null,rules=INTEGRATED_FACTORS,now=()=>performance.now()}={}){ // rules: 검사가 옛 규칙의 경기를 다시 달릴 때만 준다. 접속 메시지로는 바꿀 수 없다
     if (![0,6].includes(aiCount)) throw new RangeError('ai-count');
     if(mode!==null&&(mode!=='o1'||diagnostic))throw new RangeError('invalid-drive-mode');
     this.o1=mode==='o1';this.grid=this.o1&&aiCount===6; // grid = 2명 + AI 6대, 증강 실제 적용
     this.diagnostic=diagnostic===true; this.code=code; this.now=now; this.created=now();
     this.pickMs=pickMs; this.resumeMs=resumeMs; this.seed=seed; this.aiCount=aiCount; this.round=0;
     this.ttlMs=ttlMs; // 방을 쓸 수 있는 시간. 끝까지 달릴 수 없는 경기는 시작하지 않는다
+    this.rules=rules;
     this.settings=settings??(this.grid?DEFAULT_SETTINGS:DUEL_SETTINGS); this.rev=0; this.host=null; this.lobbyAt=this.created;
     this.seats=[]; this.runId=randomUUID(); this.build();
   }
@@ -96,8 +99,9 @@ export class O0Room {
       race.overtakes=createOvertakeState(2);race.contact=createContactState(race);
     }
     this.order=race.cars.map(c=>c.id);
+    this.humanLaps=createHumanLaps(this.order.filter(id=>GRID_SEATS.includes(id)||!this.grid),this.goTick);
     if(this.grid){ // 싱글플레이(race-loop.js)와 같은 순서로 같은 규칙을 켠다
-      enableCatalog30(race,'candidate',INTEGRATED_FACTORS);enableEvolution(race,true);enableSynergies(race);
+      enableCatalog30(race,'candidate',this.rules);enableEvolution(race,true);enableSynergies(race);
       enableSharedAugmentFeedback(race,GRID_SEATS);
     }
     const styles=raceStyles(),paces=racePaces({round:1,difficulty:'normal'});
@@ -118,7 +122,7 @@ export class O0Room {
     enableDamageRecovery(race,{mode:'both',trackLength:circuit.length,balance:{autoAmount:5}});
     this.deck=createTrialSelection({raceId:this.runId,seed:cardSeed,laps:raceLaps,
       carIds:this.order,catalog30:true,legendaryTrial:'candidate',
-      legendaryOverrides:this.grid?INTEGRATED_FACTORS:AG07_LEGACY_LEGENDARY});
+      legendaryOverrides:this.grid?this.rules:AG07_LEGACY_LEGENDARY});
     if(this.o1)for(const id of this.grid?GRID_SEATS:this.order)registerRepairBudget(race,id,()=>this.deck.cars[id]);
   }
   // back: 새로 고친 화면이 알려 주는 원래 차 번호. 대기실에서 그 자리가 끊겨 있을 때만 그 자리를 이어받는다. 재접속 토큰은 새로 만든다.
@@ -149,6 +153,7 @@ export class O0Room {
     else this.sendSelectionState(seat);
     if(this.grid){seat.status=null;this.sendStatus(seat);seat.send({type:'loadouts',cars:this.shownCards});}
     for(const s of this.seats)if(this.idleState(s)!=='off')seat.send(this.idleMessage(s));
+    if(this.race.finishClock)seat.send(this.clockMessage());
     if(this.result){
       if(!seat.sawResult){seat.sawResult=true;this.returnedAt=this.now();} // 늦게 본 사람에게도 결과를 볼 시간을 준다
       seat.send(this.result);this.againState();
@@ -187,6 +192,17 @@ export class O0Room {
       Object.assign(s,{ready,loaded:false,again:false,appliedSeq:-1,nextSeq:null,steer:0,queue:[],op:-1,forfeit:false,idle:0,blocked:0,blockedAt:null,auto:false,pressing:false,gas:false,sawResult:false,status:null,cue:0});
     }
   }
+  // 30초 리타이어. 두 사람 중 연결된 채 자기 차를 직접 몰아 먼저 완주한 사람부터 센다(2026-12-25 사용자 결정).
+  // 끊기거나 조작이 없어 AI가 몰던 차, 기권한 사람의 차가 들어온 것으로는 시작하지 않는다.
+  watchFinish(){
+    if(!this.o1||this.race.finishClock)return;
+    const first=this.race.finishOrder.find(id=>this.race.byId[id].finishTick===this.race.tick&&this.seats.some(s=>s.carId===id&&s.send&&!s.auto&&!s.out));
+    if(!first)return;
+    startFinishClock(this.race,first);this.broadcast(this.clockMessage());
+  }
+  clockMessage(){return {type:'finishClock',...this.race.finishClock,tick:this.race.tick};}
+  // 이 사람이 직접 몬 랩과 경기(human-laps.mjs). 다시 경기를 만들면 새로 시작한다. 결과 메시지에는 넣지 않는다.
+  humanRecord(seat){return this.humanLaps.view(this.race,seat.carId);}
   finished(seat){return this.race.byId[seat.carId].finished;}
   // 조작이 없는 사람 안내. 스냅샷 형식은 그대로 두고 상태가 바뀔 때만 따로 보낸다.
   isBlocked(s){return s.blocked>=BLOCKED.ticks-BLOCKED.warnTicks;}
@@ -553,8 +569,11 @@ export class O0Room {
     // Transitions on wall time never spend stopped wall time on physics.
     if(before!=='RACING'||this.phase!=='RACING')return;
     const prior=this.o1?[...this.race.contact.pairs.values()]:null;
+    this.humanLaps.before(this.race,new Map(this.seats.map(s=>[s.carId,s.human])));
     stepRace(this.race);this.counters.steps++;
+    this.humanLaps.after(this.race);
     if(this.o1)this.contactWire.afterStep(this.race,prior);
+    this.watchFinish();
     this.watchIdle();
     // Acknowledgment is advanced only after the authority has actually stepped
     // under this seat's control. Input submission cannot imply simulated time.
@@ -565,11 +584,11 @@ export class O0Room {
     // 두 사람 중 앞선 사람이 다음 선택 랩에 들어가면 모두 멈춘다. 8대에서 기권한 사람의 차는 기준이 아니다.
     if(this.seq<this.laps.length&&this.seats.some(s=>!(this.grid&&s.out)&&this.race.byId[s.carId].session.lap>=this.laps[this.seq]-1)){this.open(now);if(this.grid)return;}
     if(this.grid&&this.race.tick%3===0)for(const s of this.seats)this.sendStatus(s,this.race.tick%STATUS_TICKS!==0);
-    if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)){
+    if(this.race.finishOrder.length===this.order.length&&this.race.cars.every(c=>c.finished)||retireLate(this.race)){
       this.phase='FINISHED';this.terminalAt=now;
       const full=getRaceResult(this.race);
       const entries=full?.entries??raceStandings(this.race).map(r=>({carId:r.id,rank:r.position,finishTime:r.finishTime,
-        ...(this.o1?{elapsedTime:Math.max(0,r.finishTime-this.goTick*DT),bestLap:this.race.byId[r.id].session.bestLap}:{})}));
+        ...(this.o1?{elapsedTime:r.finished?Math.max(0,r.finishTime-this.goTick*DT):null,bestLap:this.race.byId[r.id].session.bestLap,...(r.finished?{}:{retired:true,laps:r.lap})}:{})}));
       this.result={type:'result',resultId:this.runId+':1',entries,pointsTotal:full?.pointsTotal??null,tick:this.race.tick,
         // 결과 화면이 싱글과 같은 표를 그리는 데 쓰는 두 사람의 랩 기록과 출발 칸
         ...(this.o1?{people:this.people(),lapTimes:Object.fromEntries(this.seats.map(s=>[s.carId,[...this.race.byId[s.carId].session.lapTimes]])),

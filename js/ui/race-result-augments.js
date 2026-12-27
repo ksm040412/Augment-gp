@@ -19,7 +19,7 @@ function trialRuleLabel(card,mode,overrides) {
 export function raceResultAugmentRows(result, playerId, stage4 = false, catalog30 = false, readBuildArchive = null,legendaryTrial=null,legendaryOverrides=null,laps, { includePlayerOnly=false } = {}) {
   const catalog=trialCatalog(stage4,catalog30,legendaryTrial,legendaryOverrides,laps);
   if (!Array.isArray(result?.entries)) return EMPTY;
-  const rows = result.entries.map(({ carId, rank, augments }) => {
+  const rows = result.entries.map(({ carId, rank, augments, retired }) => {
     const player = carId === playerId;
     // Complete results only: archived per-car records, never active candidates or rivals' live states.
     const archive=readBuildArchive?.(carId),evolved=(archive?.evolutions??[]).filter(e=>e.evolved&&Number.isSafeInteger(e.evolvedTick));
@@ -33,7 +33,7 @@ export function raceResultAugmentRows(result, playerId, stage4 = false, catalog3
       const evo=evolved.find(x=>x.id===id),rule=trialRuleLabel(card,legendaryTrial,legendaryOverrides);
       cards.push(Object.freeze({ id, name, tier, tierLabel: AG06_RARITIES[tier].label, ...(evo?{evolvedName:evo.name}:{}),...(rule?{rule,description:card.desc}:{}) }));
     }
-    return Object.freeze({ carId, rank, player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards),
+    return Object.freeze({ carId, rank, ...(retired ? { retired: true } : {}), player, name: player ? '내 차' : teamOf(carId)?.name ?? '차량', cards: Object.freeze(cards),
       ...(archive?{combos:Object.freeze((archive.combos??[]).filter(x=>typeof x.label==='string'&&x.ingredients?.length&&x.ingredients.every(id=>seen.has(id))).map(x=>Object.freeze({label:x.label+(x.stage===1?' 1단계':''),lap:x.completedLap,...(archive.iconForSynergy?.(x.id)?{iconUrl:archive.iconForSynergy(x.id)}:{})})))}:{}) });
   });
   return rows.some(row => (includePlayerOnly || !row.player) && row.cards.length) ? Object.freeze(rows) : EMPTY;
@@ -49,12 +49,12 @@ export function makeRaceResultAugmentList(doc, rows) {
   const list = el('ol', 'race-results-augment-list');
   list.setAttribute('role', 'list');
   list.setAttribute('aria-label', '완주 순위 순서로 본 차량별 증강 조합');
-  for (const { carId, rank, player, name, cards, combos } of rows) {
+  for (const { carId, rank, player, name, cards, combos, retired } of rows) {
     const item = el('li', 'race-results-augment-car');
     item.dataset.carId = carId;
     if (player) item.classList.add('race-results-player');
     const heading = el('h4', 'race-results-augment-team');
-    heading.append(el('span', 'race-results-augment-rank', rank + '위'), el('span', '', name));
+    heading.append(el('span', 'race-results-augment-rank', rank + '위' + (retired ? ' · 리타이어' : '')), el('span', '', name));
     item.append(heading);
     if (cards.length) {
       const chips = el('ul', 'race-results-augment-cards');

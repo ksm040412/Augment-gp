@@ -365,7 +365,8 @@ export function restoreDamage(race, data) {
 export const archivedDamage = (race) => states.get(race)?.archive ?? null;
 export function endRaceDamage(race) {
   const st = states.get(race);
-  if (!st || st.archive || race.finishOrder.length !== st.cars.size || !race.cars.every(c => c.finished)) return false;
+  if (!st || st.archive || race.finishOrder.length + (race.retired?.length ?? 0) !== st.cars.size ||
+    !race.cars.every(c => c.finished || race.retired?.includes(c.id))) return false;
   const cars = Object.freeze(Object.fromEntries([...st.cars.keys()].map(id => [id, damageOf(race, id)])));
   st.archive = Object.freeze({ cars, hits: st.log.length });
   for (const id of st.cars.keys()) st.cars.set(id, newCar());

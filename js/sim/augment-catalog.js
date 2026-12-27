@@ -1,5 +1,5 @@
 import { cardsForLaps } from './race-format.js';
-import { STAGE4_C06 } from './stage4-restart.js';
+import { STAGE4_C06, restartBelow } from './stage4-restart.js';
 // PRD v1.9 §6 / docs/AUGMENTS.md, Stage 3 trial only: 6 common, 5 rare, 6 legendary.
 // Values are the documented trial design, not retuned or selected automatically.
 const frozen = value => {
@@ -143,6 +143,20 @@ const retestL08=frozen({'20':CATALOG30_AUGMENTS.L08,'15':candidate.L08,
 const retestL03=frozen({'1':candidate.L03,
   '2':revise('L03','출발 전 8위에서 3위로 이동하고 리롤을 최대 2개 소모. 3위 이내인 동안 최고속도 +6%, 가속 +6%, 그립 +3%.',
     [trial('grid-hold',{initialSlot:8,destinationSlot:3,maxSpend:2,holdPlace:3,stats:{vmax:600,engineAccel:600,grip:300}})])});
+// 카드 수치 규칙 3(제안, v0.2.95): 정식 카드 다섯 장만 바꾼다. 카드 ID·등급·순서는 같아 추첨이 달라지지 않는다.
+// 규칙 표시(rules:'3')가 없는 저장은 위의 카드 그대로 이어 간다. R03 진화와 4랩 시너지도 같은 표시를 본다(isRules3).
+const rules3=frozen({
+  C06:revise('C06','매 랩 처음 실제 제동으로 140km/h 미만 감속 후 재가속하면 4초간 가속 +20%. 정지 출발 제외.',[restartBelow(140)]),
+  C09:revise('C09','180km/h 미만에서 가속 +13%.',[{...e0('C09'),belowKmh:180}]),
+  L03:revise('L03','출발 전 8위에서 3위로 이동하고 리롤을 최대 2개 소모. 3위 이내인 동안 최고속도 +3%, 가속 +3%.',
+    [{...retestL03['2'].effects[0],stats:{vmax:300,engineAccel:300}}]),
+  L07:revise('L07','최고속도·그립·제동력 +7%, 가속 +8%. 벽 또는 이탈 시 그 랩만 가속 −10%로 교체',
+    [{...e0('L07'),active:{vmax:700,grip:700,brakeDecel:700,engineAccel:800}}]),
+  L08:revise('L08','최고속도 +10%, 가속 +12%, 제동력 −17%.',
+    [{...retestL08['17'].effects[0],stats:{vmax:1000,engineAccel:1200,brakeDecel:-1700}}]),
+});
+const officialRules3=frozen({...candidate,L04:retestL04.c,...rules3});
+export const isRules3=overrides=>overrides?.rules==='3';
 const retestDecks=frozen(Object.fromEntries(Object.entries(retestL03).flatMap(([c,L03])=>Object.entries(retestL04).flatMap(([a,L04])=>
   Object.entries(retestL08).map(([b,L08])=>[c+a+b,c==='1'&&a==='b'&&b==='15'?candidate:{...candidate,L03,L04,L08}])))));
 const validChoice=(map,key)=>typeof key==='string'&&Object.hasOwn(map,key);
@@ -150,14 +164,16 @@ export function normalizeLegendaryOverrides(mode,overrides){
   if(overrides==null)return null;
   if(mode!=='candidate'||typeof overrides!=='object'||Array.isArray(overrides)||
      ![null,Object.prototype].includes(Object.getPrototypeOf(overrides))||
-     Object.keys(overrides).some(k=>!['l03','l04','l08'].includes(k))||
+     Object.keys(overrides).some(k=>!['l03','l04','l08','rules'].includes(k))||
+     // 규칙 3은 정식 묶음 하나뿐이다. 예전 비교값과 섞지 않는다
+     Object.hasOwn(overrides,'rules')&&!(isRules3(overrides)&&overrides.l03==='2'&&overrides.l04==='c'&&overrides.l08==='17')||
      Object.hasOwn(overrides,'l03')&&!validChoice(retestL03,overrides.l03)||
      Object.hasOwn(overrides,'l04')&&!validChoice(retestL04,overrides.l04)||
      Object.hasOwn(overrides,'l08')&&!validChoice(retestL08,overrides.l08)){
     throw new RangeError('Invalid legendary retest options');
   }
   const {l03,l04,l08}=overrides;
-  return l03||l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{}),...(l03?{l03}:{})}):null;
+  return l03||l04||l08?Object.freeze({...(l04?{l04}:{}),...(l08?{l08}:{}),...(l03?{l03}:{}),...(isRules3(overrides)?{rules:'3'}:{})}):null;
 }
 export function trialCatalog(stage4,catalog30,mode,overrides,laps){
   return cardsForLaps(baseCatalog(stage4,catalog30,mode,overrides),laps);
@@ -166,6 +182,7 @@ function baseCatalog(stage4,catalog30,mode,overrides){
   if(catalog30!==true)return stage4===true?STAGE4_AUGMENTS:TRIAL_AUGMENTS;
   if(mode==='candidate'&&overrides){
     const arms=normalizeLegendaryOverrides(mode,overrides);
+    if(isRules3(arms))return officialRules3;
     if(arms)return retestDecks[(arms.l03??'1')+(arms.l04??'b')+(arms.l08??'15')];
   }
   return isLegendaryTrial(mode)?experiments[mode]:CATALOG30_AUGMENTS;

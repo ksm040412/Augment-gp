@@ -214,12 +214,22 @@ test('온라인 서버 주소 자리는 한 줄뿐이고 비어 있거나 우리
   for(const f of shipped)if(f!=='js/online/o1-server.js')assert.doesNotMatch(read(f),/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/,f);
 });
 
+test('친구 화면의 새 스타일 이름은 친구 화면에서만 쓴다 (결과표의 친구 줄을 깨뜨린 적이 있다)',()=>{
+  const css=read('css/online-o1.css'),at=css.indexOf('/* 친구 화면(멀티플레이 안)');assert.ok(at>0);
+  const names=new Set([...css.slice(at).matchAll(/\.(o1-[a-z-]+)/g)].map(m=>m[1]).filter(n=>!n.startsWith('o1-person')));assert.ok(names.size>=10&&names.has('o1-friend-item'));
+  for(const n of names){const used=new RegExp('(?<![\\w-])'+n+'(?![\\w-])');assert.doesNotMatch(css.slice(0,at),used,n);
+    for(const f of shipped)if(!f.startsWith('css/')&&f!=='js/online/o1-friends.js')assert.doesNotMatch(read(f),used,n+' '+f);}
+});
+
 test('멀티플레이는 메인 메뉴의 링크로만 이어지고, 저장은 차고 읽기 한 곳뿐이다',()=>{
   assert.match(read('online-o1.html'), /src="\.\/js\/online\/o1-client\.js"/);
   for(const f of shipped){
     const s=read(f);
     if(o1Only(f)){
-      assert.doesNotMatch(s,/localStorage|sessionStorage|indexedDB|XMLHttpRequest|navigator\.sendBeacon/,f);
+      // 온라인에서 저장소를 쓰는 곳은 온라인 번호표를 두는 한 파일, 한 열쇠뿐이다.
+      const ids=f==='js/online/o1-id-store.js';
+      if(ids){assert.deepEqual([...new Set(s.match(/augment-gp\.[\w.-]+/g))],['augment-gp.online-id.v1']);assert.equal(s.match(/localStorage/g).length,1);}
+      assert.doesNotMatch(ids?s.replace('globalThis.localStorage',''):s,/localStorage|sessionStorage|indexedDB|XMLHttpRequest|navigator\.sendBeacon/,f);
       if(!/^js\/online\/o1-session\.js$/.test(f))
         assert.doesNotMatch(s,/new\s+WebSocket\s*\(/,f);
       // 저장 모듈은 화면 파일 한 곳에서 차고를 '읽기'로만 쓴다. 이메일·기록·커리어 저장은 부르지 않는다.

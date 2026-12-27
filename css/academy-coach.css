@@ -34,7 +34,7 @@
 #view3d[data-academy-lesson] .ac-coach[data-failed]{border-color:#ffb443}
 #view3d[data-academy-lesson] .ac-coach[data-failed] .ac-board-task::before{content:'!';color:#ffb443}
 #view3d[data-academy-lesson] #view3d-drive{top:var(--ac-edge-y);right:var(--ac-edge-r);z-index:6;gap:0;padding:1px 2px;min-height:var(--ac-tools-h);border:var(--ac-rule);border-radius:9px;background:linear-gradient(120deg,#283e4ece,#1d3041de);box-shadow:0 2px 8px #06132142;align-items:center;justify-content:center}
-#view3d.ag06.ag07[data-academy-lesson] #view3d-drive button:not([hidden]):not(#view3d-auto){width:var(--ac-tools-h);min-width:var(--ac-tools-h);height:var(--ac-tools-h);min-height:var(--ac-tools-h);border:0;border-radius:6px;background:transparent;box-shadow:none;color:#edf6f9;display:grid;place-items:center}
+#view3d.ag06.ag07[data-academy-lesson] #view3d-drive button:not([hidden]):not(#view3d-auto){width:var(--ac-tools-h);min-width:var(--ac-tools-h);height:var(--ac-tools-h);min-height:var(--ac-tools-h);border:0;border-radius:6px;background:transparent;box-shadow:none;color:#edf6f9;display:grid;place-items:center;align-content:center}
 #view3d.ag06.ag07[data-academy-lesson] #view3d-drive button:active{background:#42d9d644!important}
 #view3d[data-academy-lesson] #view3d-drive #view3d-recover,#view3d[data-academy-lesson] #view3d-drive #view3d-auto{display:none!important}
 #view3d[data-academy-lesson] #view3d-view{order:0;--ag06-icon:url("../assets/academy/ui/view.svg")!important}

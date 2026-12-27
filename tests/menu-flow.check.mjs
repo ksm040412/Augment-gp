@@ -85,7 +85,9 @@ async function stopFlows() {
   await press(sheet.getByRole('button', { name: '메인 메뉴' })); await home(); ok('단일 경기: 증강 선택 중 나가기(취소 후 후보·리롤 그대로) → 앱 홈');
   await startSingle(); await chooseCard(page, 'click'); await segment(page, 600); await pauseToHome(/메인 메뉴로 나가면 이번 경기 진행과 장착한 증강을 잃습니다/); ok('단일 경기: 정지 → 확인 → 앱 홈');
   await startSingle(true); await pauseToHome(/랩타임은 사라집니다/); ok('자유주행: 정지 → 확인 → 앱 홈');
-  await fromHome('academy', /academy\.html/); await press(page.locator('#academy-continue')); await page.waitForURL(/academy=1/); await awaitRace(page);
+  await fromHome('academy', /academy\.html/);
+  await page.waitForTimeout(800); // 화면이 열린 직후 0.7초는 두 번 누르기로 보고 무시한다 (double-tap.check.mjs 가 확인)
+  await press(page.locator('#academy-continue')); await page.waitForURL(/academy=1/); await awaitRace(page);
   await pauseToHome(/이 수업의 시작 지점부터/); ok('아카데미: 정지 → 확인 → 앱 홈');
   // 메뉴 화면들도 '메인 메뉴' 한 번으로 앱 홈
   for (const p of ['garage.html', 'career.html', 'academy.html', 'ag07.html', 'season.html', 'season.html#settings']) {
@@ -95,6 +97,17 @@ async function stopFlows() {
 }
 const padsVisible = () => page.evaluate(() => ['#pads button', '#view3d-recover', '#view3d-auto'].flatMap((q) => [...document.querySelectorAll(q)]).filter((n) => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden').length);
 const results = () => page.locator('#race-results[open]');
+/** 완주 직후: 정지 버튼으로 결과 창을 연다. 누르기 직전에 남은 차 계산이 끝나면 결과 창이 스스로 열리며 버튼을 가리므로,
+    못 누른 것은 결과 창이 실제로 열려 있을 때만 정상으로 본다. 정지 버튼으로 여는 것 자체는 아래 '완주 뒤 정지 버튼'이 늘 확인한다 */
+async function openResults() {
+  for (let i = 0; i < 3 && !await results().count(); i++) {
+    // 키보드는 막 스스로 열린 창을 Esc 가 닫을 수 있어 다시 누른다 (사람과 같은 순서)
+    if (input === 'keys') await page.keyboard.press('Escape');
+    else try { await page.locator('#view3d-pause').tap({ timeout: 4000 }); } catch (e) { if (!await results().count()) throw e; }
+    await results().waitFor({ timeout: 2000 }).catch(() => {});
+  }
+  await results().waitFor({ timeout: 5000 });
+}
 /** 결과 표: 휴대폰 가로에서 몇 줄이 온전히 보이는지, 밀어도 내 줄이 보이는지 */
 async function checkTable() {
   const seen = () => page.evaluate(() => { const box = document.querySelector('.race-results-table').getBoundingClientRect(), head = document.querySelector('#race-results thead th').getBoundingClientRect().bottom;
@@ -108,7 +121,7 @@ async function finishFlow() {
   await startSingle(); if (input === 'touch') assert.ok(await padsVisible() > 0 || await page.locator('#race-augment-overlay').isVisible());
   await driveToFinish(page, 'click');
   const dockHome = page.locator('#race-results-dock-home'); await dockHome.waitFor(); assert.equal(await padsVisible(), 0, tag + ' 완주하면 조작 버튼이 없다');
-  if (!await results().count()) { await pause(); await results().waitFor(); } assert.ok(await page.locator('#race-results-home').isVisible(), '계산 중에도 나갈 수 있다');
+  await openResults(); assert.ok(await page.locator('#race-results-home').isVisible(), '계산 중에도 나갈 수 있다');
   await results().locator('tbody tr').nth(7).waitFor({ timeout: 90000 }); assert.equal(await results().locator('h2').first().textContent(), '경기 결과');
   assert.deepEqual(await results().locator('footer button:visible').allTextContents(), ['화면 보기', '메인 메뉴', '서킷 선택', '다시 경기']);
   const colors = await results().locator('footer button').evaluateAll((n) => n.map((b) => getComputedStyle(b).backgroundColor)); assert.equal(new Set(colors.slice(0, 3)).size, 1); assert.notEqual(colors[3], colors[0], '하나만 강조');
@@ -141,7 +154,7 @@ async function seasonFinish() {
   // 저장이 끝나기 전에 나가는 버튼이 한 번이라도 보이는지 화면이 바뀔 때마다 기록한다
   await page.evaluate(() => { window.__early = []; const see = () => { const n = JSON.parse(localStorage.getItem('augment-gp.championship.v1') ?? 'null')?.state?.results.length; for (const q of ['#race-results-home', '#race-results-dock-home']) if (n === 0 && document.querySelector(q)?.getClientRects().length) window.__early.push(q); requestAnimationFrame(see); }; see(); });
   await driveToFinish(page, 'click'); await page.waitForTimeout(200);
-  if (!await results().count() && !await saved()) { await pause(); await results().waitFor(); assert.match(await results().innerText(), /시즌 점수를 저장한 뒤 나갈 수 있어요|경기 결과/); }
+  if (!await results().count() && !await saved()) { await openResults(); assert.match(await results().innerText(), /시즌 점수를 저장한 뒤 나갈 수 있어요|경기 결과/); }
   await results().locator('tbody tr').nth(7).waitFor({ timeout: 90000 }); await page.locator('#race-results-home:visible').waitFor({ timeout: 30000 });
   assert.equal(await saved(), 1); assert.deepEqual(await page.evaluate(() => window.__early), [], '저장 전에는 나가는 버튼이 없다'); assert.equal(await page.locator('#race-results-courses').count(), 0); await shot('season-results');
   await press(page.locator('#race-results-home')); await home(); assert.equal(await saved(), 1); ok('시즌: 완주 → 결과 저장 → 앱 홈 (저장 전 나가기 버튼 없음, 점수 1경기 저장)');
