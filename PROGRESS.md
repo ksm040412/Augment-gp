@@ -7,7 +7,9 @@
 - 바꾸지 않은 것: 물리·AI·카드 수치·경기 결과·경험치·통계·도전과제·온라인 규약(`WIRE_VERSION` 5). 서버 배포가 필요 없다.
 - 한계: v0.2.95로 달린 시즌 기록은 이전 이름으로 저장돼 있어 이전 칸에 남는다. 이전 버전 탭에서 커리어를 저장하면 단일 경기 기록이 빠질 수 있다.
 - 고친 검사 기대값: `race-format`의 '이전 커리어 화면 값'(옛 기록이 이전 규칙 칸으로 옮겨짐), `race-length`의 '단일 경기는 커리어에 남지 않는다'(정산은 0건, 개인 기록만 1건). 둘 다 이번 결정으로 바뀐 동작이다.
-- 검사 결과: `npm test` 1407/1407, `check:prd`·`check:augments` 통과. 관련 화면 검사는 실행 중이며 아직 결과를 적지 않았다.
+- 검사 결과: `npm test` 1407/1407, `check:prd`·`check:augments` 통과. Chromium 화면 검사 통과: `track-records`(새 검사), `career-page`, `career-awards-ui`, `ag08-home-data`, `race-results`, `race-results-design`, `race-results-natural`(4·7랩), `race-length finish`, `championship-race`·`checkpoint`·`screens`, `patch-notes-design`, `app-offline`, `app-auto-update`(배포했던 v0.2.73~v0.2.95 각각에서 업데이트, auto·break·kill·multi).
+- 첫 실행 실패 3개와 처리: `race-results-natural`은 단일 경기의 커리어 저장이 0건이라고 기대했다(정산 0건·개인 기록 1건이고 결과 화면과 같은지 보게 바꿈). `app-auto-update` 두 개는 버전 목록에 v0.2.96이 덜 반영됐고, 옛 기록이 맨 위 칸에 있다고 기대했다(옛 기록이 이전 규칙 칸에 그대로 있는지 확인한 뒤 나머지를 전부 비교). 게임 코드는 이 실패 때문에 바꾸지 않았다.
+- 골라 돌린 이유: 커리어 저장·결과 화면·시즌 입장 조건·버전 갱신을 바꿨다.
 - 미실행: 전체 `npm run test:browser`, `menu-flow`, 온라인 화면 검사(온라인 파일을 바꾸지 않음), 아이패드·아이폰·사지방 PC 실기기.
 - 다음 작업(승인 전, 시작하지 않음): 2단계 온라인 기록 저장, 3단계 전체·친구 순위표.
 
