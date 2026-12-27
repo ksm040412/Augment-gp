@@ -1,6 +1,6 @@
 # 진행 기록
 
-### 2026-12-26 · 카드·시너지 규칙 3 (v0.2.95) — 독립 검수 요청
+### 2026-12-26 · 카드·시너지 규칙 3 (v0.2.95) — 독립 검수 통과, 사용자 병합 대기
 
 - 이유: 밸런스 측정 보고의 독립 검수 뒤 사용자가 정한 값이다. main `4e25d1e`(v0.2.91)에서 시작했다. 병합·배포하지 않았다. PR은 v0.2.94가 병합된 뒤 만든다.
 - 내용: L07·L08·L03·R03 진화를 낮추고 C09·C06이 켜지는 속도를 올렸다. 4랩 경기만 계열 2장이 완성이다. 값(모두 제안), 전후 표, 판단은 `docs/BALANCE-RULES-3.md`.
@@ -16,7 +16,13 @@
 - 통과(화면 없음): `npm test` 1394/1394, `check:prd`, `check:augments`, 온라인 Node 282/282, `tools/online-cloudflare` 316 통과·1 건너뜀(원래 Node 전용).
 - 통과(로컬 Chromium, 차례로): `synergy-rules-ui` 네 부분(실제 v0.2.81·v0.2.91 파일로 저장한 시즌 이어하기, 선택 화면·HUD 문구, 4랩 2장 완성의 선택·HUD·결과), `championship-checkpoint`, `championship-checkpoint-capacity`, `race-length`, `o1m2-augment`, `friends.check refuse`(옛 화면 거절 안내 포함). `race-length`는 처음에 내가 건 130초 제한에 끊겨 남은 완주 부분을 다시 돌려 통과했다. 새로 쓴 4랩 화면 검사는 결과 창을 여는 방법이 틀려 두 번 실패한 뒤 고쳤다.
 - 미실행: 실제 온라인 서버, 실기기, WebKit, 전체 `npm run test:browser`(카드 수치와 문구만 바뀌어 관련 검사만 골랐다).
-- 다음: v0.2.94 병합 → 최신 main 합치기 → `app:pack`과 검사 다시 → PR → 독립 검수 → 사용자 병합 → 서버와 화면을 함께 배포.
+- **사용자 결정(2026-12-26):** L07은 더 낮추지 않고 그대로 낸다.
+- **최신 main 합치기:** v0.2.94(#211, main `99b6b0c`)를 합쳤다. 충돌은 `js/version.js`·`data/patch-notes.json`·`PROGRESS.md`·`ag-worker.js`뿐이었고, 패치노트와 진행 기록은 양쪽을 다 남겼다. 카드·시너지·온라인 코드는 바꾸지 않았다. `app-auto-update`·`patch-notes-design` 검사의 기준 버전만 v0.2.95로 옮기고 v0.2.94 배포본 항목을 더했다.
+- 합친 뒤 통과(화면 없음): `npm test` 1401/1401, `app:check`, `check:prd`, `check:augments`, `tools/online-o0` Node 288/288, `tools/online-cloudflare` 338 통과·1 건너뜀(Node 전용). 온라인 검사는 파일별로 나눠 돌렸다.
+- 합친 뒤 통과(로컬 Chromium): `synergy-rules-ui` 네 부분, `app-offline`, `patch-notes-design`, `friends.check refuse`(버전이 다른 화면 거절), `app-auto-update`의 v0.2.94에서 업데이트·auto·break·kill·multi.
+- 합친 뒤 실패와 처리: `synergy-rules-ui`의 옛 저장 두 부분은 git 기록이 없는 복사본에서 돌려 옛 파일을 못 꺼내 실패했다. 저장소에서 다시 돌려 통과했다. `app-auto-update`는 새 패치노트에도 '등가교환'이 있어 두 줄이 잡혔다. v0.2.72 항목의 '등가교환: 제동 −17%'를 정확히 보게 고쳤다.
+- 합친 뒤 미실행: 실제 온라인 서버, 실기기, WebKit, `test:browser` 전체, `championship-checkpoint`·`race-length`·`o1m2-augment`(합치기 전에 통과), `app-auto-update`의 v0.2.93 이전 배포본 항목.
+- 다음: 사용자 병합 → 사용자가 서버 배포(그 전까지 멀티플레이 안 됨). 새 작업은 시작하지 않는다.
 
 ### 2026-12-26 · 두 번 누르기 취소·차고 세로 잘림·아카데미 아이콘 (v0.2.94) — 독립 검수 통과, 사용자 병합 대기
 
